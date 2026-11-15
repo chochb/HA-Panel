@@ -1,0 +1,10 @@
+[versions]
+agp = "9.1.1"
+okhttp = "5.4.0"
+
+[libraries]
+okhttpbom = { group = "com.squareup.okhttp3", name = "okhttp-bom", version.ref = "okhttp" }
+okhttp = { group = "com.squareup.okhttp3", name = "okhttp" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }

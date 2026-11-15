@@ -1,0 +1,205 @@
+package io.github.chochb.hapanel
+
+import android.app.Activity
+import android.content.Intent
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextClock
+import android.widget.TextView
+
+class MainActivity : Activity(), HaClient.Listener {
+    private var client: HaClient? = null
+    private val binders = HashMap<String, MutableList<(EntityState?) -> Unit>>()
+    private var status: TextView? = null
+    private var connText = ""
+    private var latText = ""
+    private val defs = Layouts.ARBEITSZIMMER
+    private val ref: ClientRef = { client }
+
+    private val prefs by lazy { getSharedPreferences("cfg", MODE_PRIVATE) }
+    private val url: String get() = prefs.getString("url", "") ?: ""
+    private val token: String get() = prefs.getString("token", "") ?: ""
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        readConfig(intent)
+        buildUi()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (readConfig(intent)) {
+            client?.stop(); client = null
+            buildUi()
+            startClient()
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        startClient()
+    }
+
+    override fun onStop() {
+        client?.stop(); client = null
+        super.onStop()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemUi()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun hideSystemUi() {
+        window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            or View.SYSTEM_UI_FLAG_FULLSCREEN
+            or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+            or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN)
+    }
+
+    /** Konfiguration per adb: am start ... --es url <url> --es token <token> */
+    private fun readConfig(i: Intent?): Boolean {
+        val u = i?.getStringExtra("url")
+        val t = i?.getStringExtra("token")
+        if (u.isNullOrBlank() && t.isNullOrBlank()) return false
+        val e = prefs.edit()
+        if (!u.isNullOrBlank()) e.putString("url", u.trim())
+        if (!t.isNullOrBlank()) e.putString("token", t.trim())
+        e.apply()
+        i?.removeExtra("token")
+        return true
+    }
+
+    private fun startClient() {
+        if (client != null || url.isBlank() || token.isBlank()) return
+        val ids = (defs.map { it.entity } + Layouts.WEATHER).distinct()
+        client = HaClient(url, token, ids, this).also { it.start() }
+    }
+
+    private fun bind(id: String, f: (EntityState?) -> Unit) {
+        binders.getOrPut(id) { mutableListOf() }.add(f)
+    }
+
+    private fun buildUi() {
+        binders.clear()
+        status = null
+        val root = FrameLayout(this).apply { setBackgroundColor(C.BG) }
+        if (url.isBlank() || token.isBlank()) {
+            root.addView(TextView(this).apply {
+                setTextColor(C.TEXT); textSize = 18f
+                setPadding(dpi(24), dpi(24), dpi(24), dpi(24))
+                text = "Nicht konfiguriert.\n\nadb shell am start -n $packageName/.MainActivity " +
+                    "--es url http://<ha>:8123 --es token <token>"
+            })
+            setContentView(root)
+            return
+        }
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dpi(16), dpi(12), dpi(16), dpi(16))
+        }
+        col.addView(header())
+
+        val cols = if (resources.configuration.screenWidthDp >= 600) 2 else 1
+        val gap = dpi(10)
+        var row: LinearLayout? = null
+        var inRow = 0
+        fun closeRow() {
+            val r = row
+            if (r != null && inRow in 1 until cols) r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = gap })
+            row = null; inRow = 0
+        }
+        for (d in defs) {
+            val v: View = when (d) {
+                is LightDef -> LightTile(this, d, ref).also { t -> bind(d.entity) { t.update(it) } }
+                is CoverDef -> CoverTile(this, d, ref).also { t -> bind(d.entity) { t.update(it) } }
+                is ClimateDef -> ClimateTile(this, d, ref).also { t -> bind(d.entity) { t.update(it) } }
+            }
+            if (d is ClimateDef || cols == 1) {
+                closeRow()
+                col.addView(v, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = gap })
+            } else {
+                if (row == null || inRow == cols) {
+                    closeRow()
+                    val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                    col.addView(r, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = gap })
+                    row = r
+                }
+                row!!.addView(v, LinearLayout.LayoutParams(0, WRAP, 1f).apply { if (inRow > 0) marginStart = gap })
+                inRow++
+            }
+        }
+        closeRow()
+        scroll.addView(col)
+        root.addView(scroll)
+        setContentView(root)
+        client?.let { c -> onChanged(c.states.keys.toSet()) }
+    }
+
+    private fun header(): View {
+        val h = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val time = TextClock(this).apply {
+            format24Hour = "HH:mm"; format12Hour = "HH:mm"; textSize = 44f; setTextColor(C.TEXT)
+        }
+        h.addView(time)
+        val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(16), 0, 0, 0) }
+        info.addView(TextClock(this).apply {
+            format24Hour = "EEEE, d. MMMM"; format12Hour = "EEEE, d. MMMM"; textSize = 16f; setTextColor(C.DIM)
+        })
+        val weather = TextView(this).apply { textSize = 16f; setTextColor(C.DIM) }
+        info.addView(weather)
+        h.addView(info, LinearLayout.LayoutParams(0, WRAP, 1f))
+        val st = TextView(this).apply { textSize = 13f; setTextColor(C.DIM); gravity = Gravity.END }
+        h.addView(st)
+        status = st
+        // Lange auf Uhr oder Status druecken = App beenden (zurueck zu ShellyElevate)
+        time.setOnLongClickListener { finish(); true }
+        st.setOnLongClickListener { finish(); true }
+        bind(Layouts.WEATHER) { s -> weather.text = weatherText(s) }
+        renderStatus()
+        return h
+    }
+
+    private fun weatherText(s: EntityState?): String {
+        if (s == null) return ""
+        val t = s.attrs.optDouble("temperature", Double.NaN)
+        val unit = s.attrs.optString("temperature_unit", "°C")
+        val cond = COND[s.state] ?: s.state
+        return if (t.isNaN()) cond else "${fmt1(t)} $unit · $cond"
+    }
+
+    private fun renderStatus() {
+        status?.text = listOf(connText, latText).filter { it.isNotEmpty() }.joinToString("\n")
+    }
+
+    override fun onConnection(text: String, ok: Boolean) {
+        connText = text; renderStatus()
+    }
+
+    override fun onChanged(ids: Set<String>) {
+        val c = client ?: return
+        for (id in ids) binders[id]?.forEach { it(c.states[id]) }
+    }
+
+    override fun onLatency(entityId: String, ms: Long) {
+        latText = "Δ $ms ms"; renderStatus()
+    }
+
+    companion object {
+        val COND = mapOf(
+            "clear-night" to "klar", "cloudy" to "bewölkt", "fog" to "Nebel", "hail" to "Hagel",
+            "lightning" to "Gewitter", "lightning-rainy" to "Gewitter", "partlycloudy" to "teils bewölkt",
+            "pouring" to "Starkregen", "rainy" to "Regen", "snowy" to "Schnee", "snowy-rainy" to "Schneeregen",
+            "sunny" to "sonnig", "windy" to "windig", "windy-variant" to "windig", "exceptional" to "Unwetter",
+        )
+    }
+}
