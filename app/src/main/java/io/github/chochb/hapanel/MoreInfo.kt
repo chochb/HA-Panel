@@ -38,6 +38,10 @@ object MoreInfo {
             "script", "scene", "button", "input_button", "lock" -> listOf("toggle")
             else -> emptyList()
         }
+        if (Ha.domain(id) == "weather") {
+            state.visibility = android.view.View.GONE
+            col.addView(WeatherMoreInfo.build(p, id, own), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(16) })
+        }
         for (t in feats) {
             Features.create(JSONObject().put("type", t), id, p, own)?.let {
                 col.addView(it, LinearLayout.LayoutParams(MATCH, ctx.dpi(52)).apply { topMargin = ctx.dpi(14) })

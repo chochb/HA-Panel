@@ -13,7 +13,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-class EntityState(var state: String, var attrs: JSONObject)
+class EntityState(var state: String, var attrs: JSONObject, var lc: Double = 0.0)
 
 /** Minimaler HA-WebSocket-Client: auth, subscribe_entities (nur gewaehlte IDs), call_service. */
 class HaClient(
@@ -162,7 +162,7 @@ class HaClient(
         ev.optJSONObject("a")?.let { a ->
             for (id in a.keys()) {
                 val o = a.getJSONObject(id)
-                states[id] = EntityState(o.optString("s"), o.optJSONObject("a") ?: JSONObject())
+                states[id] = EntityState(o.optString("s"), o.optJSONObject("a") ?: JSONObject(), o.optDouble("lc", 0.0))
                 changed += id
             }
         }
@@ -172,6 +172,7 @@ class HaClient(
                 val st = states[id] ?: continue
                 diff.optJSONObject("+")?.let { plus ->
                     if (plus.has("s")) st.state = plus.getString("s")
+                    if (plus.has("lc")) st.lc = plus.optDouble("lc", st.lc)
                     plus.optJSONObject("a")?.let { pa -> for (k in pa.keys()) st.attrs.put(k, pa.get(k)) }
                 }
                 diff.optJSONObject("-")?.optJSONArray("a")?.let { ra ->
