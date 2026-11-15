@@ -23,9 +23,22 @@ object Cards {
         // bubble-card ohne grid_options: volle Breite
         val cols = when (val c = go?.opt("columns")) { is Number -> c.toInt(); "full" -> 12; else -> colsDef }
         val bottomFeatures = card.optJSONArray("features")?.length() ?: 0
-        val rowsDef = if (type == "tile" && (bottomFeatures == 0 || card.optString("features_position") == "inline")) 1 else 0
+        val rowsDef = when {
+            type == "tile" && (bottomFeatures == 0 || card.optString("features_position") == "inline") -> 1
+            type == "thermostat" -> Thermostat.defaultRows(card)
+            type == "weather-forecast" -> weatherRows(card)
+            else -> 0
+        }
         val rows = when (val r = go?.opt("rows")) { is Number -> r.toInt(); "auto" -> 0; else -> rowsDef }
         return SectionGrid.LP(cols, rows)
+    }
+
+    /** HA getGridOptions der Wetterkarte. */
+    private fun weatherRows(card: JSONObject): Int {
+        var r = 1
+        if (card.optBoolean("show_current", true)) r += 1
+        if (card.optBoolean("show_forecast", true)) { r += 1; if (card.optString("forecast_type", "daily") == "daily") r += 1 }
+        return r
     }
 
     fun create(card: JSONObject, p: Panel): View? {
@@ -39,12 +52,10 @@ object Cards {
             "tile" -> tile(card, p)
             "heading" -> heading(card, p)
             "clock" -> clock(card, p)
-            "weather-forecast" -> weather(card, p)
+            "weather-forecast" -> WeatherCard(p, card, card.optJSONObject("grid_options")?.opt("rows") == "auto").also {
+                attachActions(it, p, card, card.optString("entity"), "more-info") }
             "button", "shortcut" -> button(card, p)
-            "thermostat" -> tile(JSONObject(card.toString()).put("type", "tile")
-                .put("features", JSONArray().put(JSONObject().put("type", "target-temperature")).also { a ->
-                    card.optJSONArray("features")?.let { f -> for (i in 0 until f.length()) a.put(f.get(i)) }
-                }), p)
+            "thermostat" -> Thermostat.card(card, p)
             "vertical-stack", "horizontal-stack" -> stack(card, p)
             "grid" -> gridCard(card, p)
             "markdown" -> Templates.markdownCard(card, p)

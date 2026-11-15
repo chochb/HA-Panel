@@ -96,7 +96,7 @@ object Features {
                         val b = iconButton(ctx, Ha.HVAC_ICON[m] ?: "mdi:thermostat") {
                             p.callEntity("climate.set_hvac_mode", id, JSONObject().put("hvac_mode", m))
                         }
-                        if (st?.state == m) b.background = pressBg(ctx, C.BTN_ACTIVE, C.BTN_ACTIVE)
+                        if (st?.state == m) (Thermostat.MODE_COLOR[m] ?: C.BTN_ACTIVE).let { col -> b.background = pressBg(ctx, col, col) }
                         row.addView(b, LinearLayout.LayoutParams(0, MATCH, 1f).apply { if (row.childCount > 0) marginStart = ctx.dpi(6) })
                     }
                 }
