@@ -152,7 +152,7 @@ class MainActivity : Activity(), HaClient.Listener {
 
     fun navigate(path: String) {
         if (path.startsWith("#")) {
-            Toast.makeText(this, "Pop-up $path folgt", Toast.LENGTH_SHORT).show()
+            if (!Bubble.openPopup(path, panel)) Toast.makeText(this, "Pop-up $path nicht gefunden", Toast.LENGTH_SHORT).show()
             return
         }
         val parts = path.trim('/').split('/')
@@ -171,6 +171,7 @@ class MainActivity : Activity(), HaClient.Listener {
 
     private fun render() {
         panel.clear()
+        Bubble.popups.clear()
         status = null
         val root = FrameLayout(this).apply { setBackgroundColor(C.BG) }
         val cfg = config

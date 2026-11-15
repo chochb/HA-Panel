@@ -18,6 +18,11 @@ class Panel(val act: MainActivity) {
     private val subMakers = ArrayList<(HaClient) -> Int>()
     private val subIds = ArrayList<Int>()
 
+    /** Aktiver Geltungsbereich (Pop-up): Registrierungen werden beim Schliessen entfernt. */
+    var scope: MutableList<() -> Unit>? = null
+    /** Wird nach ausgefuehrten Aktionen aufgerufen (Pop-up mit close_on_click). */
+    var afterAction: (() -> Unit)? = null
+
     fun state(id: String): EntityState? = client?.states?.get(id)
 
     /** Bindet f an die Entitaet (sofort + bei jeder Aenderung). own sammelt Abmeldungen (Dialoge). */
@@ -26,13 +31,14 @@ class Panel(val act: MainActivity) {
         if (id.isNullOrEmpty()) return
         val list = binders.getOrPut(id) { mutableListOf() }
         list += f
-        own?.add { list.remove(f) }
+        (own ?: scope)?.add { list.remove(f) }
     }
 
     fun visibility(view: View, conds: JSONArray?, entity: String?) {
         if (conds == null || conds.length() == 0) return
         val v = Vis(view, conds, entity)
         visibles += v
+        scope?.add { visibles.remove(v) }
         apply(v)
     }
 
@@ -43,6 +49,13 @@ class Panel(val act: MainActivity) {
 
     /** Abo, das bei jedem (Neu-)Verbinden neu angelegt wird. */
     fun subscription(make: (HaClient) -> Int) {
+        val sc = scope
+        if (sc != null) {
+            // Pop-up: nur solange offen, ohne Neuanlage nach Reconnect
+            val id = client?.let { make(it) } ?: -1
+            if (id >= 0) sc.add { client?.unsubscribe(id) }
+            return
+        }
         subMakers += make
         client?.let { c -> make(c).takeIf { it >= 0 }?.let { subIds += it } }
     }
@@ -92,7 +105,9 @@ class Panel(val act: MainActivity) {
         action?.optString("action")?.takeIf { it.isNotEmpty() } ?: fallback
 
     fun run(action: JSONObject?, entity: String?, fallback: String) {
-        when (actionOf(action, fallback)) {
+        val a0 = actionOf(action, fallback)
+        if (a0 in setOf("toggle", "perform-action", "call-service")) afterAction?.invoke()
+        when (a0) {
             "toggle" -> entity?.let { confirm(action) { toggle(it) } }
             "perform-action", "call-service" -> {
                 val a = action ?: return

@@ -14,12 +14,13 @@ import org.json.JSONObject
 /** Baut native Views aus Lovelace-Kartenkonfigurationen. Unbekannte Karten: null (gezaehlt). */
 object Cards {
     private val KNOWN = setOf("tile", "heading", "clock", "weather-forecast", "button", "shortcut", "thermostat",
-        "vertical-stack", "horizontal-stack", "grid", "markdown", "custom:mushroom-template-card")
+        "vertical-stack", "horizontal-stack", "grid", "markdown", "custom:mushroom-template-card", "custom:bubble-card", "picture")
 
     fun lp(card: JSONObject): SectionGrid.LP {
         val type = card.optString("type")
         val go = card.optJSONObject("grid_options")
         val colsDef = when (type) { "tile" -> 6; "button", "shortcut" -> 3; else -> 12 }
+        // bubble-card ohne grid_options: volle Breite
         val cols = when (val c = go?.opt("columns")) { is Number -> c.toInt(); "full" -> 12; else -> colsDef }
         val bottomFeatures = card.optJSONArray("features")?.length() ?: 0
         val rowsDef = if (type == "tile" && (bottomFeatures == 0 || card.optString("features_position") == "inline")) 1 else 0
@@ -48,6 +49,8 @@ object Cards {
             "grid" -> gridCard(card, p)
             "markdown" -> Templates.markdownCard(card, p)
             "custom:mushroom-template-card" -> Templates.mushroomTemplate(card, p)
+            "custom:bubble-card" -> Bubble.card(card, p)
+            "picture" -> Bubble.picture(card, p, lp(card).rows > 0)
             else -> null
         } ?: return null
         p.visibility(v, card.optJSONArray("visibility"), card.optString("entity").ifEmpty { null })
