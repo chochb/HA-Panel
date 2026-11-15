@@ -21,7 +21,7 @@ object Features {
         "target-temperature", "target-humidity", "humidifier-modes", "humidifier-toggle", "water-heater-operation-modes",
         "media-player-playback", "media-player-volume-buttons", "media-player-volume-slider", "media-player-source", "media-player-sound-mode",
         "lock-commands", "lock-open-door", "vacuum-commands", "vacuum-fan-speed", "lawn-mower-commands",
-        "counter-actions", "timer-actions", "update-actions", "button", "select-options", "numeric-input", "alarm-modes"
+        "counter-actions", "timer-actions", "update-actions", "button", "select-options", "numeric-input", "alarm-modes", "trend-graph"
     )
 
     private val PRESET_ICON = mapOf("none" to "mdi:circle-medium", "eco" to "mdi:leaf", "away" to "mdi:account-arrow-right",
@@ -351,6 +351,8 @@ object Features {
                     }
                 }
             }
+
+            "trend-graph" -> if (d == "sensor") TrendGraph(p, id, f) { col() } else null
 
             else -> null
         }
