@@ -19,13 +19,16 @@ class EntityState(var state: String, var attrs: JSONObject)
 class HaClient(
     private val baseUrl: String,
     private val token: String,
-    private val entityIds: List<String>,
     private val listener: Listener,
 ) {
     interface Listener {
         fun onConnection(text: String, ok: Boolean)
+        /** Nach erfolgreicher Anmeldung: Layout holen und Entitaeten abonnieren. */
+        fun onReady()
         fun onChanged(ids: Set<String>)
         fun onLatency(entityId: String, ms: Long)
+        fun onLayout(config: JSONObject)
+        fun onLayoutChanged(urlPath: String)
     }
 
     val states = HashMap<String, EntityState>()
@@ -40,6 +43,9 @@ class HaClient(
     private var stopped = false
     private var authOk = false
     private val pending = HashMap<String, Long>()
+    private var entitySubId = -1
+    private var lovelaceSubId = -1
+    private val layoutReqs = HashSet<Int>()
 
     fun start() {
         stopped = false
@@ -104,25 +110,39 @@ class HaClient(
             "auth_ok" -> {
                 authOk = true
                 backoffMs = 1000L
+                entitySubId = -1
                 listener.onConnection("verbunden", true)
+                lovelaceSubId = nextId++
                 socket.send(
-                    JSONObject()
-                        .put("id", nextId++)
-                        .put("type", "subscribe_entities")
-                        .put("entity_ids", JSONArray(entityIds))
-                        .toString()
+                    JSONObject().put("id", lovelaceSubId).put("type", "subscribe_events")
+                        .put("event_type", "lovelace_updated").toString()
                 )
+                listener.onReady()
             }
             "auth_invalid" -> {
                 stopped = true
                 listener.onConnection("Token ungültig: ${msg.optString("message")}", false)
                 socket.close(1000, null)
             }
-            "event" -> msg.optJSONObject("event")?.let { applyEvent(it) }
-            "result" -> if (!msg.optBoolean("success", true)) {
-                val err = msg.optJSONObject("error")?.optString("message") ?: "?"
-                Log.w(TAG, "Fehler: $err")
-                listener.onConnection("Aktion fehlgeschlagen: $err", true)
+            "event" -> {
+                val id = msg.optInt("id", -1)
+                val ev = msg.optJSONObject("event") ?: return
+                when (id) {
+                    entitySubId -> applyEvent(ev)
+                    lovelaceSubId -> ev.optJSONObject("data")?.optString("url_path")?.let { listener.onLayoutChanged(it) }
+                }
+            }
+            "result" -> {
+                val id = msg.optInt("id", -1)
+                val ok = msg.optBoolean("success", true)
+                if (layoutReqs.remove(id)) {
+                    if (ok) msg.optJSONObject("result")?.let { listener.onLayout(it) }
+                    else listener.onConnection("Dashboard: ${msg.optJSONObject("error")?.optString("message")}", true)
+                } else if (!ok) {
+                    val err = msg.optJSONObject("error")?.optString("message") ?: "?"
+                    Log.w(TAG, "Fehler: $err")
+                    listener.onConnection("Fehler: $err", true)
+                }
             }
         }
     }
@@ -160,6 +180,28 @@ class HaClient(
         val now = SystemClock.uptimeMillis()
         for (id in changed) pending.remove(id)?.let { listener.onLatency(id, now - it) }
         listener.onChanged(changed)
+    }
+
+    /** Abo auf genau diese Entitaeten (ersetzt ein vorheriges). */
+    fun setEntities(ids: Collection<String>) {
+        val s = ws ?: return
+        if (!authOk) return
+        if (entitySubId >= 0) {
+            s.send(JSONObject().put("id", nextId++).put("type", "unsubscribe_events")
+                .put("subscription", entitySubId).toString())
+        }
+        states.clear()
+        entitySubId = nextId++
+        s.send(JSONObject().put("id", entitySubId).put("type", "subscribe_entities")
+            .put("entity_ids", JSONArray(ids)).toString())
+    }
+
+    fun fetchLayout(urlPath: String) {
+        val s = ws ?: return
+        if (!authOk) return
+        val id = nextId++
+        layoutReqs += id
+        s.send(JSONObject().put("id", id).put("type", "lovelace/config").put("url_path", urlPath).toString())
     }
 
     fun call(

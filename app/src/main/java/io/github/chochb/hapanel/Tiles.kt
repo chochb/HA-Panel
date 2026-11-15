@@ -23,6 +23,7 @@ class LightTile(ctx: Context, private val def: LightDef, private val client: Cli
     private var available = false
     private var dimmable = true
     private var fraction = 1f
+    private var title = def.title(null)
     private var dragging = false
     private var downX = 0f
     private var downY = 0f
@@ -41,6 +42,7 @@ class LightTile(ctx: Context, private val def: LightDef, private val client: Cli
         if (dragging) return
         available = st != null && st.state != "unavailable"
         on = st?.state == "on"
+        title = def.title(st)
         if (st != null) {
             val modes = st.attrs.optJSONArray("supported_color_modes")
             if (modes != null) dimmable = (0 until modes.length()).any { modes.optString(it) != "onoff" }
@@ -70,7 +72,7 @@ class LightTile(ctx: Context, private val def: LightDef, private val client: Cli
         val pad = context.dpf(18f)
         val base = h / 2f + pName.textSize * 0.35f
         pName.color = if (available) C.TEXT else C.DIM
-        c.drawText(def.name, pad, base, pName)
+        c.drawText(title, pad, base, pName)
         val v = when {
             !available -> "nicht verfügbar"
             on && dimmable -> "${(fraction * 100).roundToInt()} %"
@@ -128,7 +130,7 @@ class CoverTile(ctx: Context, private val def: CoverDef, private val client: Cli
         label.setTextColor(C.TEXT)
         label.textSize = 18f
         label.gravity = Gravity.CENTER_VERTICAL
-        label.text = def.name
+        label.text = def.title(null)
         addView(label, LayoutParams(0, MATCH, 1f))
         def.tapScript?.let { script ->
             label.setOnClickListener {
@@ -147,13 +149,13 @@ class CoverTile(ctx: Context, private val def: CoverDef, private val client: Cli
 
     fun update(st: EntityState?) {
         if (st == null || st.state == "unavailable") {
-            label.text = "${def.name}\nnicht verfügbar"; return
+            label.text = "${def.title(st)}\nnicht verfügbar"; return
         }
         val pos = if (st.attrs.has("current_position")) " · ${st.attrs.optInt("current_position")} %" else ""
         val s = when (st.state) {
             "open" -> "offen"; "closed" -> "zu"; "opening" -> "öffnet"; "closing" -> "schließt"; else -> st.state
         }
-        label.text = "${def.name}\n$s$pos"
+        label.text = "${def.title(st)}\n$s$pos"
     }
 }
 
@@ -161,6 +163,7 @@ class CoverTile(ctx: Context, private val def: CoverDef, private val client: Cli
 @SuppressLint("ViewConstructor")
 class ClimateTile(ctx: Context, private val def: ClimateDef, private val client: ClientRef) : LinearLayout(ctx) {
     private val current = TextView(ctx)
+    private val nameView = TextView(ctx)
     private val targetView = TextView(ctx)
     private val modes = LinearLayout(ctx)
     private var target: Double? = null
@@ -178,7 +181,8 @@ class ClimateTile(ctx: Context, private val def: ClimateDef, private val client:
         val wide = ctx.resources.configuration.screenWidthDp >= 600
 
         val top = LinearLayout(ctx).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        top.addView(TextView(ctx).apply { text = def.name; textSize = 20f; setTextColor(C.TEXT) }, LayoutParams(0, WRAP, 1f))
+        nameView.text = def.title(null); nameView.textSize = 20f; nameView.setTextColor(C.TEXT)
+        top.addView(nameView, LayoutParams(0, WRAP, 1f))
         current.textSize = 28f
         current.setTextColor(C.TEXT)
         top.addView(current)
@@ -219,6 +223,7 @@ class ClimateTile(ctx: Context, private val def: ClimateDef, private val client:
 
     fun update(st: EntityState?) {
         last = st
+        nameView.text = def.title(st)
         modes.removeAllViews()
         if (st == null || st.state == "unavailable") {
             current.text = "–"; targetView.text = "n. v."; return

@@ -3,6 +3,7 @@ package io.github.chochb.hapanel
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -10,6 +11,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextClock
 import android.widget.TextView
+import org.json.JSONObject
 
 class MainActivity : Activity(), HaClient.Listener {
     private var client: HaClient? = null
@@ -17,16 +19,20 @@ class MainActivity : Activity(), HaClient.Listener {
     private var status: TextView? = null
     private var connText = ""
     private var latText = ""
-    private val defs = Layouts.ARBEITSZIMMER
+    private var layout: PanelLayout? = null
+    private var layoutJson = ""
     private val ref: ClientRef = { client }
 
     private val prefs by lazy { getSharedPreferences("cfg", MODE_PRIVATE) }
     private val url: String get() = prefs.getString("url", "") ?: ""
     private val token: String get() = prefs.getString("token", "") ?: ""
+    private val dashboard: String get() = prefs.getString("dashboard", "") ?: ""
+    private val configured: Boolean get() = url.isNotBlank() && token.isNotBlank() && dashboard.isNotBlank()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         readConfig(intent)
+        loadCachedLayout()
         buildUi()
     }
 
@@ -35,6 +41,7 @@ class MainActivity : Activity(), HaClient.Listener {
         setIntent(intent)
         if (readConfig(intent)) {
             client?.stop(); client = null
+            loadCachedLayout()
             buildUi()
             startClient()
         }
@@ -65,23 +72,33 @@ class MainActivity : Activity(), HaClient.Listener {
             or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN)
     }
 
-    /** Konfiguration per adb: am start ... --es url <url> --es token <token> */
+    /** Konfiguration per adb: am start ... --es url <url> --es token <token> --es dashboard <url_path> */
     private fun readConfig(i: Intent?): Boolean {
-        val u = i?.getStringExtra("url")
-        val t = i?.getStringExtra("token")
-        if (u.isNullOrBlank() && t.isNullOrBlank()) return false
+        if (i == null) return false
+        var changed = false
         val e = prefs.edit()
-        if (!u.isNullOrBlank()) e.putString("url", u.trim())
-        if (!t.isNullOrBlank()) e.putString("token", t.trim())
+        for (key in listOf("url", "token", "dashboard")) {
+            val v = i.getStringExtra(key)?.trim()
+            if (!v.isNullOrEmpty()) { e.putString(key, v); changed = true }
+        }
+        if (i.getStringExtra("dashboard") != null) e.remove("layout") // anderes Dashboard: Cache verwerfen
         e.apply()
-        i?.removeExtra("token")
-        return true
+        i.removeExtra("token")
+        return changed
+    }
+
+    private fun loadCachedLayout() {
+        layoutJson = prefs.getString("layout", "") ?: ""
+        layout = try {
+            if (layoutJson.isEmpty()) null else LayoutParser.parse(JSONObject(layoutJson))
+        } catch (e: Exception) {
+            Log.w(HaClient.TAG, "Layout-Cache defekt", e); null
+        }
     }
 
     private fun startClient() {
-        if (client != null || url.isBlank() || token.isBlank()) return
-        val ids = (defs.map { it.entity } + Layouts.WEATHER).distinct()
-        client = HaClient(url, token, ids, this).also { it.start() }
+        if (client != null || !configured) return
+        client = HaClient(url, token, this).also { it.start() }
     }
 
     private fun bind(id: String, f: (EntityState?) -> Unit) {
@@ -92,12 +109,12 @@ class MainActivity : Activity(), HaClient.Listener {
         binders.clear()
         status = null
         val root = FrameLayout(this).apply { setBackgroundColor(C.BG) }
-        if (url.isBlank() || token.isBlank()) {
+        if (!configured) {
             root.addView(TextView(this).apply {
                 setTextColor(C.TEXT); textSize = 18f
                 setPadding(dpi(24), dpi(24), dpi(24), dpi(24))
                 text = "Nicht konfiguriert.\n\nadb shell am start -n $packageName/.MainActivity " +
-                    "--es url http://<ha>:8123 --es token <token>"
+                    "--es url http://<ha>:8123 --es token <token> --es dashboard <url_path>"
             })
             setContentView(root)
             return
@@ -109,6 +126,26 @@ class MainActivity : Activity(), HaClient.Listener {
         }
         col.addView(header())
 
+        val lay = layout
+        if (lay == null || lay.tiles.isEmpty()) {
+            col.addView(TextView(this).apply {
+                setTextColor(C.DIM); textSize = 16f; setPadding(0, dpi(24), 0, 0)
+                text = if (lay == null) "Lade Dashboard „$dashboard“ …" else "Dashboard „$dashboard“ enthält keine unterstützten Kacheln."
+            })
+        } else {
+            addTiles(col, lay.tiles)
+            if (lay.skipped > 0) col.addView(TextView(this).apply {
+                setTextColor(C.DIM); textSize = 12f; setPadding(0, dpi(12), 0, 0)
+                text = "${lay.skipped} Karte(n) nicht unterstützt"
+            })
+        }
+        scroll.addView(col)
+        root.addView(scroll)
+        setContentView(root)
+        client?.let { c -> onChanged(c.states.keys.toSet()) }
+    }
+
+    private fun addTiles(col: LinearLayout, defs: List<TileDef>) {
         val cols = if (resources.configuration.screenWidthDp >= 600) 2 else 1
         val gap = dpi(10)
         var row: LinearLayout? = null
@@ -139,10 +176,6 @@ class MainActivity : Activity(), HaClient.Listener {
             }
         }
         closeRow()
-        scroll.addView(col)
-        root.addView(scroll)
-        setContentView(root)
-        client?.let { c -> onChanged(c.states.keys.toSet()) }
     }
 
     private fun header(): View {
@@ -164,7 +197,7 @@ class MainActivity : Activity(), HaClient.Listener {
         // Lange auf Uhr oder Status druecken = App beenden (zurueck zu ShellyElevate)
         time.setOnLongClickListener { finish(); true }
         st.setOnLongClickListener { finish(); true }
-        bind(Layouts.WEATHER) { s -> weather.text = weatherText(s) }
+        layout?.weather?.let { w -> bind(w) { s -> weather.text = weatherText(s) } }
         renderStatus()
         return h
     }
@@ -181,8 +214,32 @@ class MainActivity : Activity(), HaClient.Listener {
         status?.text = listOf(connText, latText).filter { it.isNotEmpty() }.joinToString("\n")
     }
 
+    // --- HaClient.Listener ---
+
     override fun onConnection(text: String, ok: Boolean) {
         connText = text; renderStatus()
+    }
+
+    override fun onReady() {
+        val c = client ?: return
+        layout?.let { if (it.entityIds.isNotEmpty()) c.setEntities(it.entityIds) }
+        c.fetchLayout(dashboard)
+    }
+
+    override fun onLayout(config: JSONObject) {
+        val json = config.toString()
+        if (json == layoutJson && layout != null) return
+        layoutJson = json
+        prefs.edit().putString("layout", json).apply()
+        val old = layout?.entityIds
+        layout = LayoutParser.parse(config)
+        buildUi()
+        val ids = layout!!.entityIds
+        if (ids != old) client?.setEntities(ids)
+    }
+
+    override fun onLayoutChanged(urlPath: String) {
+        if (urlPath == dashboard) client?.fetchLayout(dashboard)
     }
 
     override fun onChanged(ids: Set<String>) {
