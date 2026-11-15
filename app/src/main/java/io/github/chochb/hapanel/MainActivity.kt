@@ -226,9 +226,19 @@ class MainActivity : Activity(), HaClient.Listener {
         frame.swipeEnabled = view.optBoolean("subview") != true
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(this).apply { isFillViewport = true; isVerticalScrollBarEnabled = false }
+        // Breite wie hui-sections-view: Rand 32 (8 bis 600 dp), Abschnitte 320..500 dp, Abstand 32,
+        // Anzahl begrenzt durch max_columns (Standard 4) und die Summe der column_span
+        val wDp = resources.configuration.screenWidthDp
+        val colGap = if (wDp <= 600) 8 else 32
+        val secs = view.optJSONArray("sections")
+        val spanSum = secs?.let { a -> (0 until a.length()).sumOf { i -> a.optJSONObject(i)?.optInt("column_span", 1)?.coerceAtLeast(1) ?: 0 } } ?: 0
+        val fit = ((wDp + colGap) / (320 + colGap)).coerceIn(1, view.optInt("max_columns", 4).coerceAtLeast(1))
+        val colCount = if (spanSum > 0) minOf(fit, spanSum) else 1
+        val contentW = minOf(wDp - 2 * colGap, colCount * 500 + (colCount - 1) * colGap)
+        val side = if (secs == null) 12 else ((wDp - contentW) / 2).coerceAtLeast(colGap)
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dpi(12), dpi(12), dpi(12), dpi(20))
+            setPadding(dpi(side), dpi(8), dpi(side), dpi(20))
         }
         fun add(v: View, top: Int = 8) = col.addView(v, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dpi(top) })
 
@@ -240,23 +250,28 @@ class MainActivity : Activity(), HaClient.Listener {
         header?.optJSONObject("card")?.let { c -> Cards.create(c, panel)?.let { add(it) } }
         if (!badgesTop) addBadges()
 
-        view.optJSONArray("sections")?.let { secs ->
-            val maxCols = view.optInt("max_columns", 4)
-            val w = resources.configuration.screenWidthDp - 24
-            val cols = ((w + 8) / (320 + 8)).coerceIn(1, maxCols)
-            val grids = (0 until secs.length()).mapNotNull { i ->
-                val s = secs.optJSONObject(i) ?: return@mapNotNull null
-                SectionGrid(this).also { g ->
-                    Cards.addAll(g, s.optJSONArray("cards"), panel)
-                    panel.visibility(g, s.optJSONArray("visibility"), null)
+        secs?.let { a ->
+            // zeilenweise wie das CSS-Grid in HA (align-items: flex-start), Breiten in Pixeln exakt
+            val innerPx = resources.displayMetrics.widthPixels - 2 * dpi(side)
+            val gapPx = dpi(colGap)
+            val colPx = (innerPx - (colCount - 1) * gapPx) / colCount.toFloat()
+            var row: LinearLayout? = null
+            var used = 0
+            for (i in 0 until a.length()) {
+                val s = a.optJSONObject(i) ?: continue
+                val g = SectionGrid(this)
+                Cards.addAll(g, s.optJSONArray("cards"), panel)
+                panel.visibility(g, s.optJSONArray("visibility"), null)
+                if (colCount == 1) { add(g, 8); continue }
+                val span = s.optInt("column_span", 1).coerceIn(1, colCount)
+                var r = row
+                if (r == null || used + span > colCount) {
+                    r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
+                    add(r, 8); row = r; used = 0
                 }
-            }
-            if (cols == 1) grids.forEach { add(it, 12) } else {
-                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                val columns = (0 until cols).map { LinearLayout(this).apply { orientation = LinearLayout.VERTICAL } }
-                columns.forEachIndexed { i, c -> row.addView(c, LinearLayout.LayoutParams(0, WRAP, 1f).apply { if (i > 0) marginStart = dpi(12) }) }
-                grids.forEachIndexed { i, g -> columns[i % cols].addView(g, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dpi(12) }) }
-                add(row, 0)
+                val wPx = (colPx * span + gapPx * (span - 1)).toInt()
+                r.addView(g, LinearLayout.LayoutParams(wPx, WRAP).apply { if (used > 0) marginStart = gapPx })
+                used += span
             }
         }
         view.optJSONArray("cards")?.takeIf { it.length() > 0 }?.let { cards ->
@@ -273,7 +288,10 @@ class MainActivity : Activity(), HaClient.Listener {
         scroll.addView(col)
         page.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
         footer?.let {
-            val box = FrameLayout(this).apply { setPadding(dpi(12), dpi(6), dpi(12), dpi(10)); setBackgroundColor(C.BG) }
+            // Fusszeile wie HA: hoechstens max_width (Standard 600), mittig
+            val fW = minOf(view.optJSONObject("footer")?.optInt("max_width", 600) ?: 600, wDp - 2 * colGap)
+            val fSide = ((wDp - fW) / 2).coerceAtLeast(colGap)
+            val box = FrameLayout(this).apply { setPadding(dpi(fSide), dpi(6), dpi(fSide), dpi(10)); setBackgroundColor(C.BG) }
             box.addView(it, FrameLayout.LayoutParams(MATCH, WRAP))
             page.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
         }
