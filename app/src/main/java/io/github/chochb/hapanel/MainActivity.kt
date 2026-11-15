@@ -358,7 +358,31 @@ class MainActivity : Activity(), HaClient.Listener {
             AppLog.add(if (ok) "beim Panel-Builder angemeldet" else "Panel-Builder nicht verfuegbar: ${msg.optJSONObject("error")?.optString("message")}")
             // HA laedt eigene Integrationen nach dem Start verzoegert: spaeter erneut versuchen
             if (!ok) handler.postDelayed({ if (client === c && connected) registerDevice(c) }, 30_000)
-        }) { ev -> if (ev.optString("type") == "render") handlePreview(ev) }
+        }) { ev ->
+            when (ev.optString("type")) {
+                "render" -> handlePreview(ev)
+                "set_dashboard" -> setDashboard(ev)
+            }
+        }
+    }
+
+    /** Auftrag aus dem Panel-Builder: anderes Dashboard anzeigen (wie per adb --es dashboard). */
+    private fun setDashboard(ev: JSONObject) {
+        val c = client ?: return
+        val path = ev.optString("url_path").trim()
+        val res = JSONObject().put("type", "hapanel/device/render_result").put("request_id", ev.optString("request_id"))
+        if (path.isEmpty()) { c.request(res.put("error", "url_path fehlt")) { _, _ -> }; return }
+        c.request(res.put("ok", true).put("dashboard", path)) { _, _ -> }
+        AppLog.add("Dashboard vom Panel-Builder: $path")
+        handler.postDelayed({
+            prefs.edit().putString("dashboard", path).remove("layout").apply()
+            client?.stop(); client = null
+            subscribedIds = emptySet()
+            viewIndex = 0
+            loadCache()
+            render()
+            startClient()
+        }, 300)
     }
 
     /** Auftrag: Entwurf unsichtbar mit demselben Code aufbauen und als JPEG zurueckschicken, oder den Bildschirm. */
