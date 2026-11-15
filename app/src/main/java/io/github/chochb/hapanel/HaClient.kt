@@ -46,6 +46,8 @@ class HaClient(
     private var entitySubId = -1
     private var lovelaceSubId = -1
     private val layoutReqs = HashSet<Int>()
+    private val callbacks = HashMap<Int, (Boolean, JSONObject) -> Unit>()
+    private val eventHandlers = HashMap<Int, (JSONObject) -> Unit>()
 
     fun start() {
         stopped = false
@@ -111,6 +113,7 @@ class HaClient(
                 authOk = true
                 backoffMs = 1000L
                 entitySubId = -1
+                callbacks.clear(); eventHandlers.clear(); layoutReqs.clear()
                 listener.onConnection("verbunden", true)
                 lovelaceSubId = nextId++
                 socket.send(
@@ -127,6 +130,7 @@ class HaClient(
             "event" -> {
                 val id = msg.optInt("id", -1)
                 val ev = msg.optJSONObject("event") ?: return
+                eventHandlers[id]?.let { it(ev); return }
                 when (id) {
                     entitySubId -> applyEvent(ev)
                     lovelaceSubId -> ev.optJSONObject("data")?.optString("url_path")?.let { listener.onLayoutChanged(it) }
@@ -135,7 +139,10 @@ class HaClient(
             "result" -> {
                 val id = msg.optInt("id", -1)
                 val ok = msg.optBoolean("success", true)
-                if (layoutReqs.remove(id)) {
+                val cb = callbacks.remove(id)
+                if (cb != null) {
+                    cb(ok, msg)
+                } else if (layoutReqs.remove(id)) {
                     if (ok) msg.optJSONObject("result")?.let { listener.onLayout(it) }
                     else listener.onConnection("Dashboard: ${msg.optJSONObject("error")?.optString("message")}", true)
                 } else if (!ok) {
@@ -196,12 +203,52 @@ class HaClient(
             .put("entity_ids", JSONArray(ids)).toString())
     }
 
+    /** Einzelne Anfrage, cb(ok, ganze Antwort). */
+    fun request(payload: JSONObject, cb: (Boolean, JSONObject) -> Unit): Int {
+        val s = ws ?: return -1
+        if (!authOk) return -1
+        val id = nextId++
+        callbacks[id] = cb
+        s.send(payload.put("id", id).toString())
+        return id
+    }
+
+    /** Abo (subscribe_*, render_template ...): Ereignisse gehen an onEvent. Rueckgabe: Abo-ID. */
+    fun subscribe(payload: JSONObject, onEvent: (JSONObject) -> Unit): Int {
+        val s = ws ?: return -1
+        if (!authOk) return -1
+        val id = nextId++
+        eventHandlers[id] = onEvent
+        s.send(payload.put("id", id).toString())
+        return id
+    }
+
+    fun unsubscribe(subId: Int) {
+        if (eventHandlers.remove(subId) == null) return
+        ws?.send(JSONObject().put("id", nextId++).put("type", "unsubscribe_events").put("subscription", subId).toString())
+    }
+
     fun fetchLayout(urlPath: String) {
         val s = ws ?: return
         if (!authOk) return
         val id = nextId++
         layoutReqs += id
         s.send(JSONObject().put("id", id).put("type", "lovelace/config").put("url_path", urlPath).toString())
+    }
+
+    /** Aufruf mit beliebigem target-Objekt (wie im Dashboard), z. B. {"entity_id": "..."} */
+    fun callObj(domain: String, service: String, target: JSONObject?, data: JSONObject, track: String?): Boolean {
+        val s = ws ?: return false
+        if (!authOk) return false
+        val msg = JSONObject()
+            .put("id", nextId++)
+            .put("type", "call_service")
+            .put("domain", domain)
+            .put("service", service)
+            .put("service_data", data)
+        if (target != null && target.length() > 0) msg.put("target", target)
+        if (track != null) pending[track] = SystemClock.uptimeMillis()
+        return s.send(msg.toString())
     }
 
     fun call(

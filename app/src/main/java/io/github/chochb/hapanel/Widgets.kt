@@ -1,0 +1,156 @@
+package io.github.chochb.hapanel
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.drawable.GradientDrawable
+import android.util.TypedValue
+import android.view.GestureDetector
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import android.widget.LinearLayout
+import android.widget.TextView
+import org.json.JSONObject
+import kotlin.math.abs
+
+/** Icon aus dem MDI-Font, optional im getoenten Kreis. */
+class IconView(ctx: Context, val sizeDp: Int, circle: Boolean) : TextView(ctx) {
+    private val bg = if (circle) GradientDrawable().apply { shape = GradientDrawable.OVAL } else null
+
+    init {
+        typeface = Mdi.typeface
+        gravity = Gravity.CENTER
+        includeFontPadding = false
+        setTextSize(TypedValue.COMPLEX_UNIT_DIP, if (circle) sizeDp * 0.6f else sizeDp.toFloat())
+        if (bg != null) background = bg
+    }
+
+    fun set(icon: String?, color: Int, tint: Boolean = true) {
+        text = Mdi.glyph(icon) ?: Mdi.glyph("mdi:help-circle-outline")
+        setTextColor(color)
+        bg?.setColor(if (tint) (color and 0x00FFFFFF) or 0x33000000 else C.BTN)
+    }
+
+    fun lp(): LinearLayout.LayoutParams = LinearLayout.LayoutParams(context.dpi(sizeDp), context.dpi(sizeDp))
+}
+
+fun iconButton(ctx: Context, icon: String, onClick: () -> Unit): TextView = TextView(ctx).apply {
+    typeface = Mdi.typeface
+    text = Mdi.glyph(icon)
+    setTextSize(TypedValue.COMPLEX_UNIT_DIP, 22f)
+    setTextColor(C.TEXT)
+    gravity = Gravity.CENTER
+    includeFontPadding = false
+    background = pressBg(ctx, C.BTN, C.BTN_ACTIVE)
+    isClickable = true
+    setOnClickListener { onClick() }
+}
+
+fun buttonRow(ctx: Context, views: List<View>): LinearLayout = LinearLayout(ctx).apply {
+    orientation = LinearLayout.HORIZONTAL
+    views.forEachIndexed { i, v ->
+        addView(v, LinearLayout.LayoutParams(0, MATCH, 1f).apply { if (i > 0) marginStart = ctx.dpi(6) })
+    }
+}
+
+/** Waagerechter Regler: Ziehen oder Tippen, Wert wird beim Loslassen gemeldet. */
+@SuppressLint("ClickableViewAccessibility")
+class Slider(ctx: Context, private val onCommit: (Float) -> Unit) : View(ctx) {
+    var color = C.ACCENT
+    private var frac = 0f
+    private var dragging = false
+    private var downX = 0f
+    private var downY = 0f
+    private val slop = ViewConfiguration.get(ctx).scaledTouchSlop
+    private val rect = RectF()
+    private val clip = Path()
+    private val radius = ctx.dpf(10f)
+    private val pTrack = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = C.BTN }
+    private val pFill = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    fun set(f: Float) {
+        if (dragging) return
+        frac = f.coerceIn(0f, 1f); invalidate()
+    }
+
+    override fun onDraw(c: Canvas) {
+        rect.set(0f, 0f, width.toFloat(), height.toFloat())
+        c.drawRoundRect(rect, radius, radius, pTrack)
+        if (frac > 0f) {
+            clip.reset(); clip.addRoundRect(rect, radius, radius, Path.Direction.CW)
+            c.save(); c.clipPath(clip)
+            pFill.color = color; pFill.alpha = 200
+            c.drawRect(0f, 0f, width * frac, height.toFloat(), pFill)
+            c.restore()
+        }
+    }
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; dragging = false }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = abs(e.x - downX)
+                if (!dragging && dx > slop && dx > abs(e.y - downY)) {
+                    dragging = true; parent.requestDisallowInterceptTouchEvent(true)
+                }
+                if (dragging) { frac = (e.x / width).coerceIn(0f, 1f); invalidate() }
+            }
+            MotionEvent.ACTION_UP -> {
+                if (dragging || (abs(e.x - downX) < slop && abs(e.y - downY) < slop)) {
+                    frac = (e.x / width).coerceIn(0f, 1f); invalidate()
+                    dragging = false
+                    onCommit(frac)
+                }
+                dragging = false
+            }
+            MotionEvent.ACTION_CANCEL -> dragging = false
+        }
+        return true
+    }
+}
+
+/**
+ * tap/hold/double_tap-Aktionen einer Karte an eine View haengen. prefix "icon_" fuer Tile-Icons.
+ * Mit double_tap wartet ein Tipp kurz (wie im HA-Frontend).
+ */
+@SuppressLint("ClickableViewAccessibility")
+fun attachActions(v: View, p: Panel, card: JSONObject, entity: String?, defTap: String, prefix: String = "", defHold: String = "more-info") {
+    val tap = card.optJSONObject(prefix + "tap_action")
+    val hold = card.optJSONObject(prefix + "hold_action")
+    val dbl = card.optJSONObject(prefix + "double_tap_action")
+    val hasDbl = p.actionOf(dbl, "none") != "none"
+    val gd = GestureDetector(v.context, object : GestureDetector.SimpleOnGestureListener() {
+        override fun onDown(e: MotionEvent) = true
+        override fun onSingleTapUp(e: MotionEvent): Boolean {
+            if (!hasDbl) p.run(tap, entity, defTap)
+            return true
+        }
+        override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+            if (hasDbl) p.run(tap, entity, defTap)
+            return true
+        }
+        override fun onDoubleTap(e: MotionEvent): Boolean {
+            if (hasDbl) p.run(dbl, entity, "none")
+            return true
+        }
+        override fun onLongPress(e: MotionEvent) {
+            p.run(hold, entity, defHold)
+        }
+    })
+    v.isClickable = true
+    v.setOnTouchListener { view, e ->
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> view.isPressed = true
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> view.isPressed = false
+        }
+        gd.onTouchEvent(e)
+        true
+    }
+}
+
+fun cardBg(ctx: Context) = pressBg(ctx, C.TILE, 0xFF2C3037.toInt(), 12f)

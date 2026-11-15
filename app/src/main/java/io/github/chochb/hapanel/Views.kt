@@ -30,8 +30,8 @@ fun Context.dpi(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 fun roundBg(color: Int, radius: Float): GradientDrawable =
     GradientDrawable().apply { setColor(color); cornerRadius = radius }
 
-fun pressBg(ctx: Context, normal: Int, pressed: Int): StateListDrawable {
-    val r = ctx.dpf(12f)
+fun pressBg(ctx: Context, normal: Int, pressed: Int, radiusDp: Float = 12f): StateListDrawable {
+    val r = ctx.dpf(radiusDp)
     return StateListDrawable().apply {
         addState(intArrayOf(android.R.attr.state_pressed), roundBg(pressed, r))
         addState(intArrayOf(), roundBg(normal, r))

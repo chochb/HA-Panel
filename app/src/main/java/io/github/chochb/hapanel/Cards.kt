@@ -1,0 +1,246 @@
+package io.github.chochb.hapanel
+
+import android.graphics.Typeface
+import android.text.TextUtils
+import android.util.Log
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextClock
+import android.widget.TextView
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Baut native Views aus Lovelace-Kartenkonfigurationen. Unbekannte Karten: null (gezaehlt). */
+object Cards {
+    private val KNOWN = setOf("tile", "heading", "clock", "weather-forecast", "button", "shortcut", "thermostat",
+        "vertical-stack", "horizontal-stack", "grid")
+
+    fun lp(card: JSONObject): SectionGrid.LP {
+        val type = card.optString("type")
+        val go = card.optJSONObject("grid_options")
+        val colsDef = when (type) { "tile" -> 6; "button", "shortcut" -> 3; else -> 12 }
+        val cols = when (val c = go?.opt("columns")) { is Number -> c.toInt(); "full" -> 12; else -> colsDef }
+        val bottomFeatures = card.optJSONArray("features")?.length() ?: 0
+        val rowsDef = if (type == "tile" && (bottomFeatures == 0 || card.optString("features_position") == "inline")) 1 else 0
+        val rows = when (val r = go?.opt("rows")) { is Number -> r.toInt(); "auto" -> 0; else -> rowsDef }
+        return SectionGrid.LP(cols, rows)
+    }
+
+    fun create(card: JSONObject, p: Panel): View? {
+        val type = card.optString("type")
+        if (type !in KNOWN) {
+            p.unsupported++
+            Log.i(HaClient.TAG, "Karte nicht unterstuetzt: $type")
+            return null
+        }
+        val v: View = when (type) {
+            "tile" -> tile(card, p)
+            "heading" -> heading(card, p)
+            "clock" -> clock(card, p)
+            "weather-forecast" -> weather(card, p)
+            "button", "shortcut" -> button(card, p)
+            "thermostat" -> tile(JSONObject(card.toString()).put("type", "tile")
+                .put("features", JSONArray().put(JSONObject().put("type", "target-temperature")).also { a ->
+                    card.optJSONArray("features")?.let { f -> for (i in 0 until f.length()) a.put(f.get(i)) }
+                }), p)
+            "vertical-stack", "horizontal-stack" -> stack(card, p)
+            "grid" -> gridCard(card, p)
+            else -> null
+        } ?: return null
+        p.visibility(v, card.optJSONArray("visibility"), card.optString("entity").ifEmpty { null })
+        return v
+    }
+
+    fun addAll(g: SectionGrid, cards: JSONArray?, p: Panel, full: Boolean = false) {
+        if (cards == null) return
+        for (i in 0 until cards.length()) {
+            val c = cards.optJSONObject(i) ?: continue
+            val v = create(c, p) ?: continue
+            val lp = lp(c)
+            g.addView(v, if (full) SectionGrid.LP(12, lp.rows) else lp)
+        }
+    }
+
+    private fun tile(card: JSONObject, p: Panel): View {
+        val ctx = p.act
+        val id = card.optString("entity")
+        val vertical = card.optBoolean("vertical", false)
+        val root = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = cardBg(ctx)
+            setPadding(ctx.dpi(10), ctx.dpi(8), ctx.dpi(10), ctx.dpi(8))
+        }
+        val row = LinearLayout(ctx).apply {
+            orientation = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val icon = IconView(ctx, 36, true)
+        val name = TextView(ctx).apply {
+            textSize = 14f; setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }
+        val state = TextView(ctx).apply { textSize = 12f; setTextColor(C.DIM); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        val texts = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            if (vertical) gravity = Gravity.CENTER_HORIZONTAL
+            addView(name); addView(state)
+        }
+        row.addView(icon, icon.lp())
+        if (vertical) row.addView(texts, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = ctx.dpi(6) })
+        else row.addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(10) })
+
+        val feats = card.optJSONArray("features")?.let { a ->
+            (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { f -> Features.create(f, id, p) } }
+        } ?: emptyList()
+        val inline = card.optString("features_position") == "inline" && !vertical
+        if (inline && feats.isNotEmpty()) {
+            row.addView(feats[0], LinearLayout.LayoutParams(0, ctx.dpi(40), 1.3f).apply { marginStart = ctx.dpi(8) })
+        }
+        root.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
+        if (!inline) feats.forEach { root.addView(it, LinearLayout.LayoutParams(MATCH, ctx.dpi(40)).apply { topMargin = ctx.dpi(8) }) }
+
+        val hideState = card.optBoolean("hide_state", false)
+        if (hideState) state.visibility = View.GONE
+        val iconCfg = card.optString("icon").ifEmpty { null }
+        p.bind(id) {
+            val st = p.state(id)
+            name.text = Ha.cardName(card, "name", st, id)
+            val col = if (Ha.isActive(st)) Ha.activeColor(Ha.domain(id), st) else C.DIM
+            icon.set(iconCfg ?: Ha.icon(id, st), col)
+            if (!hideState) state.text = Ha.stateContent(id, st, card.opt("state_content"))
+        }
+        attachActions(root, p, card, id, "more-info")
+        attachActions(icon, p, card, id, if (Ha.domain(id) in Ha.TOGGLEABLE) "toggle" else "more-info", "icon_")
+        return root
+    }
+
+    private fun heading(card: JSONObject, p: Panel): View {
+        val ctx = p.act
+        val title = card.optString("heading_style", "title") == "title"
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(ctx.dpi(4), ctx.dpi(8), ctx.dpi(4), ctx.dpi(2))
+        }
+        card.optString("icon").takeIf { it.isNotEmpty() }?.let {
+            val ic = IconView(ctx, if (title) 20 else 16, false)
+            ic.set(it, if (title) C.TEXT else C.DIM, false)
+            row.addView(ic, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginEnd = ctx.dpi(8) })
+        }
+        row.addView(TextView(ctx).apply {
+            text = card.optString("heading")
+            textSize = if (title) 17f else 13f
+            setTextColor(if (title) C.TEXT else C.DIM)
+            if (title) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        })
+        if (card.has("tap_action")) attachActions(row, p, card, null, "none", defHold = "none")
+        return row
+    }
+
+    private val DATE_PART = mapOf(
+        "weekday-short" to "EEE", "weekday-long" to "EEEE", "day-numeric" to "d.", "day-2-digit" to "dd.",
+        "month-short" to "MMM", "month-long" to "MMMM", "month-numeric" to "M.", "month-2-digit" to "MM.",
+        "year-numeric" to "yyyy", "year-2-digit" to "yy",
+    )
+
+    private fun clock(card: JSONObject, p: Panel): View {
+        val ctx = p.act
+        val size = when (card.optString("clock_size")) { "medium" -> 36f; "large" -> 52f; else -> 26f }
+        val fmt = if (card.optBoolean("show_seconds")) "HH:mm:ss" else "HH:mm"
+        val col = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            if (!card.optBoolean("no_background")) background = cardBg(ctx)
+            setPadding(ctx.dpi(8), ctx.dpi(6), ctx.dpi(8), ctx.dpi(6))
+        }
+        col.addView(TextClock(ctx).apply {
+            format24Hour = fmt; format12Hour = fmt; textSize = size; setTextColor(C.TEXT); includeFontPadding = false
+        })
+        val parts = card.optJSONArray("date_format").toList().mapNotNull { DATE_PART[it] }
+        if (parts.isNotEmpty()) {
+            val df = parts.joinToString(" ")
+            col.addView(TextClock(ctx).apply { format24Hour = df; format12Hour = df; textSize = 12f; setTextColor(C.DIM) })
+        }
+        return col
+    }
+
+    private fun weather(card: JSONObject, p: Panel): View? {
+        if (!card.optBoolean("show_current", true)) {
+            p.unsupported++ // Vorhersage folgt in Stufe B
+            return null
+        }
+        val ctx = p.act
+        val id = card.optString("entity")
+        val root = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            background = cardBg(ctx); setPadding(ctx.dpi(12), ctx.dpi(8), ctx.dpi(12), ctx.dpi(8))
+        }
+        val icon = IconView(ctx, 44, false)
+        val temp = TextView(ctx).apply { textSize = 28f; setTextColor(C.TEXT) }
+        val cond = TextView(ctx).apply { textSize = 13f; setTextColor(C.DIM) }
+        root.addView(icon, icon.lp())
+        root.addView(temp, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(10) })
+        root.addView(cond, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(12) })
+        p.bind(id) {
+            val st = p.state(id)
+            icon.set(Ha.icon(id, st), C.ACCENT, false)
+            val t = st?.attrs?.optDouble("temperature", Double.NaN) ?: Double.NaN
+            temp.text = if (t.isNaN()) "–" else "${fmt1(t)} ${st?.attrs?.optString("temperature_unit", "°C")}"
+            val n = (card.opt("name") as? String)?.trim().orEmpty()
+            cond.text = listOf(Ha.stateText(id, st), n).filter { it.isNotEmpty() }.joinToString("\n")
+        }
+        attachActions(root, p, card, id, "more-info")
+        return root
+    }
+
+    private fun button(card: JSONObject, p: Panel): View {
+        val ctx = p.act
+        val id = card.optString("entity").ifEmpty { null }
+        val col = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            background = cardBg(ctx); setPadding(ctx.dpi(6), ctx.dpi(6), ctx.dpi(6), ctx.dpi(6))
+        }
+        val icon = IconView(ctx, 30, false)
+        val label = TextView(ctx).apply { textSize = 13f; setTextColor(C.TEXT); gravity = Gravity.CENTER; maxLines = 2 }
+        if (card.optBoolean("show_icon", true)) col.addView(icon, LinearLayout.LayoutParams(WRAP, WRAP))
+        val showName = card.optBoolean("show_name", true)
+        val showState = card.optBoolean("show_state", false)
+        if (showName || showState) col.addView(label, LinearLayout.LayoutParams(WRAP, WRAP))
+        val iconCfg = card.optString("icon").ifEmpty { null }
+        p.bind(id) {
+            val st = id?.let { p.state(it) }
+            icon.set(iconCfg ?: id?.let { Ha.icon(it, st) } ?: "mdi:gesture-tap",
+                if (id != null && Ha.isActive(st)) Ha.activeColor(Ha.domain(id), st) else C.TEXT, false)
+            val n = card.optString("label").ifEmpty { null } ?: Ha.cardName(card, "name", st, id)
+            label.text = listOfNotNull(if (showName) n else null, if (showState && id != null) Ha.stateText(id, st) else null).joinToString("\n")
+        }
+        val defTap = if (id != null && Ha.domain(id) in Ha.TOGGLEABLE) "toggle" else if (id != null) "more-info" else "none"
+        attachActions(col, p, card, id, defTap, defHold = if (id != null) "more-info" else "none")
+        return col
+    }
+
+    private fun stack(card: JSONObject, p: Panel): View? {
+        val ctx = p.act
+        val horizontal = card.optString("type") == "horizontal-stack"
+        val box = LinearLayout(ctx).apply { orientation = if (horizontal) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL }
+        val cards = card.optJSONArray("cards") ?: return null
+        for (i in 0 until cards.length()) {
+            val v = cards.optJSONObject(i)?.let { create(it, p) } ?: continue
+            val lp = if (horizontal) LinearLayout.LayoutParams(0, WRAP, 1f).apply { if (box.childCount > 0) marginStart = ctx.dpi(8) }
+            else LinearLayout.LayoutParams(MATCH, WRAP).apply { if (box.childCount > 0) topMargin = ctx.dpi(8) }
+            box.addView(v, lp)
+        }
+        return if (box.childCount == 0) null else box
+    }
+
+    private fun gridCard(card: JSONObject, p: Panel): View? {
+        val n = card.optInt("columns", 3).coerceIn(1, 12)
+        val g = SectionGrid(p.act, n)
+        val cards = card.optJSONArray("cards") ?: return null
+        for (i in 0 until cards.length()) {
+            val c = cards.optJSONObject(i) ?: continue
+            create(c, p)?.let { g.addView(it, SectionGrid.LP(1, 0)) }
+        }
+        return if (g.childCount == 0) null else g
+    }
+}

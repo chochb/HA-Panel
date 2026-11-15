@@ -1,0 +1,171 @@
+package io.github.chochb.hapanel
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Locale
+
+/** Wissen ueber HA-Domains: Standard-Icons, Zustandstexte, Toggle-Aktionen. */
+object Ha {
+    fun domain(id: String) = id.substringBefore('.', "")
+
+    fun friendly(st: EntityState?, id: String): String =
+        st?.attrs?.optString("friendly_name")?.takeIf { it.isNotEmpty() } ?: id
+
+    /** Name aus Kartenkonfiguration: String direkt, sonst (Objekt/Liste/fehlend) friendly_name. */
+    fun cardName(card: JSONObject, key: String, st: EntityState?, id: String?): String? {
+        val v = card.opt(key)
+        if (v is String && v.isNotBlank()) return v
+        if (id == null) return null
+        return friendly(st, id)
+    }
+
+    val TOGGLEABLE = setOf("light", "switch", "input_boolean", "fan", "automation", "siren", "humidifier",
+        "cover", "script", "scene", "button", "input_button", "lock", "media_player", "group", "valve")
+
+    fun isActive(st: EntityState?): Boolean {
+        val s = st?.state ?: return false
+        return s !in setOf("off", "closed", "unavailable", "unknown", "idle", "standby", "paused", "locked", "not_home", "0")
+    }
+
+    fun activeColor(domain: String, st: EntityState?): Int = when (domain) {
+        "light" -> C.ACCENT
+        "climate" -> if (st?.attrs?.optString("hvac_action") == "heating") C.HEAT else 0xFF8BC34A.toInt()
+        "cover" -> 0xFF9C7CF4.toInt()
+        "media_player" -> 0xFF4FC3F7.toInt()
+        "binary_sensor" -> 0xFFFF9800.toInt()
+        else -> 0xFF64B5F6.toInt()
+    }
+
+    fun toggleCall(id: String, st: EntityState?): Pair<String, String> = when (val d = domain(id)) {
+        "script" -> "script" to "turn_on"
+        "scene" -> "scene" to "turn_on"
+        "button", "input_button" -> d to "press"
+        "lock" -> "lock" to (if (st?.state == "locked") "unlock" else "lock")
+        "cover" -> "cover" to "toggle"
+        "light", "switch", "input_boolean", "fan", "automation", "siren", "humidifier", "media_player", "valve" -> d to "toggle"
+        else -> "homeassistant" to "toggle"
+    }
+
+    fun icon(id: String, st: EntityState?): String {
+        st?.attrs?.optString("icon")?.takeIf { it.isNotEmpty() }?.let { return it }
+        val on = isActive(st)
+        val dc = st?.attrs?.optString("device_class") ?: ""
+        return when (domain(id)) {
+            "light" -> if (on) "mdi:lightbulb" else "mdi:lightbulb-off"
+            "switch" -> if (on) "mdi:toggle-switch-variant" else "mdi:toggle-switch-variant-off"
+            "input_boolean" -> if (on) "mdi:check-circle-outline" else "mdi:close-circle-outline"
+            "cover" -> when (dc) {
+                "shutter", "blind" -> if (on) "mdi:window-shutter-open" else "mdi:window-shutter"
+                "garage" -> if (on) "mdi:garage-open" else "mdi:garage"
+                else -> if (on) "mdi:window-open" else "mdi:window-closed"
+            }
+            "climate" -> "mdi:thermostat"
+            "media_player" -> if (st?.state == "off") "mdi:speaker-off" else "mdi:speaker"
+            "script" -> "mdi:script-text"
+            "scene" -> "mdi:palette"
+            "button", "input_button" -> "mdi:button-pointer"
+            "automation" -> "mdi:robot"
+            "person" -> "mdi:account"
+            "image" -> "mdi:image"
+            "weather" -> "mdi:" + (WEATHER_ICON[st?.state] ?: "weather-partly-cloudy")
+            "sensor" -> when (dc) {
+                "temperature" -> "mdi:thermometer"
+                "humidity" -> "mdi:water-percent"
+                "power" -> "mdi:flash"
+                "energy" -> "mdi:lightning-bolt"
+                "battery" -> "mdi:battery"
+                "duration" -> "mdi:timer-outline"
+                else -> "mdi:eye"
+            }
+            "binary_sensor" -> when (dc) {
+                "door", "garage_door", "opening" -> if (on) "mdi:door-open" else "mdi:door-closed"
+                "window" -> if (on) "mdi:window-open-variant" else "mdi:window-closed-variant"
+                "motion", "occupancy", "presence" -> if (on) "mdi:motion-sensor" else "mdi:motion-sensor-off"
+                else -> if (on) "mdi:checkbox-marked-circle" else "mdi:radiobox-blank"
+            }
+            else -> "mdi:bookmark"
+        }
+    }
+
+    fun stateText(id: String, st: EntityState?): String {
+        if (st == null) return "–"
+        val s = st.state
+        if (s == "unavailable") return "Nicht verfügbar"
+        if (s == "unknown") return "Unbekannt"
+        val dc = st.attrs.optString("device_class")
+        return when (domain(id)) {
+            "sensor", "number", "input_number" -> {
+                val unit = st.attrs.optString("unit_of_measurement")
+                val num = s.toDoubleOrNull()
+                val v = if (num != null) fmtNum(s) else s
+                if (unit.isNotEmpty()) "$v $unit" else v
+            }
+            "binary_sensor" -> when (dc) {
+                "door", "window", "garage_door", "opening" -> if (s == "on") "Offen" else "Geschlossen"
+                "motion", "occupancy", "presence" -> if (s == "on") "Erkannt" else "Frei"
+                else -> if (s == "on") "An" else "Aus"
+            }
+            "cover" -> {
+                val t = mapOf("open" to "Offen", "closed" to "Geschlossen", "opening" to "Öffnet", "closing" to "Schließt")[s] ?: s
+                if (st.attrs.has("current_position") && s != "closed") "$t · ${st.attrs.optInt("current_position")} %" else t
+            }
+            "climate" -> {
+                val cur = st.attrs.optDouble("current_temperature", Double.NaN)
+                val m = HVAC[s] ?: s
+                if (cur.isNaN()) m else "$m · ${fmt1(cur)} °C"
+            }
+            "media_player" -> mapOf("playing" to "Spielt", "paused" to "Pausiert", "idle" to "Inaktiv", "off" to "Aus",
+                "on" to "An", "standby" to "Standby", "buffering" to "Lädt")[s] ?: s
+            "script" -> if (s == "on") "Läuft" else "Aus"
+            "weather" -> COND[s] ?: s
+            "light", "switch", "input_boolean", "fan", "automation", "siren", "humidifier" -> if (s == "on") "An" else "Aus"
+            "lock" -> if (s == "locked") "Verriegelt" else if (s == "unlocked") "Entriegelt" else s
+            "person", "device_tracker" -> if (s == "home") "Zuhause" else if (s == "not_home") "Abwesend" else s
+            else -> s
+        }
+    }
+
+    /** state_content einer Tile-Karte (String oder Liste). */
+    fun stateContent(id: String, st: EntityState?, content: Any?): String {
+        val keys: List<String> = when (content) {
+            is String -> listOf(content)
+            is JSONArray -> (0 until content.length()).map { content.optString(it) }
+            else -> return stateText(id, st)
+        }
+        if (st == null) return "–"
+        return keys.mapNotNull { k ->
+            when (k) {
+                "state" -> stateText(id, st)
+                "current_position" -> if (st.attrs.has(k)) "${st.attrs.optInt(k)} %" else null
+                "last_changed", "last_updated" -> null
+                else -> st.attrs.opt(k)?.takeIf { it != JSONObject.NULL }?.toString()?.takeIf { it.isNotEmpty() }
+            }
+        }.joinToString(" · ")
+    }
+
+    fun fmtNum(s: String): String {
+        val d = s.toDoubleOrNull() ?: return s
+        val dec = s.substringAfter('.', "").length
+        return String.format(Locale.GERMANY, "%.${dec}f", d)
+    }
+
+    val HVAC = mapOf("off" to "Aus", "heat" to "Heizen", "cool" to "Kühlen", "auto" to "Auto",
+        "heat_cool" to "Heizen/Kühlen", "dry" to "Trocknen", "fan_only" to "Lüften")
+
+    val HVAC_ICON = mapOf("off" to "mdi:power", "heat" to "mdi:fire", "cool" to "mdi:snowflake", "auto" to "mdi:thermostat-auto",
+        "heat_cool" to "mdi:sun-snowflake-variant", "dry" to "mdi:water-percent", "fan_only" to "mdi:fan")
+
+    val COND = mapOf(
+        "clear-night" to "Klar", "cloudy" to "Bewölkt", "fog" to "Nebel", "hail" to "Hagel",
+        "lightning" to "Gewitter", "lightning-rainy" to "Gewitter, Regen", "partlycloudy" to "Teilweise bewölkt",
+        "pouring" to "Starkregen", "rainy" to "Regen", "snowy" to "Schnee", "snowy-rainy" to "Schneeregen",
+        "sunny" to "Sonnig", "windy" to "Windig", "windy-variant" to "Windig", "exceptional" to "Unwetter",
+    )
+
+    val WEATHER_ICON = mapOf(
+        "clear-night" to "weather-night", "cloudy" to "weather-cloudy", "fog" to "weather-fog", "hail" to "weather-hail",
+        "lightning" to "weather-lightning", "lightning-rainy" to "weather-lightning-rainy", "partlycloudy" to "weather-partly-cloudy",
+        "pouring" to "weather-pouring", "rainy" to "weather-rainy", "snowy" to "weather-snowy", "snowy-rainy" to "weather-snowy-rainy",
+        "sunny" to "weather-sunny", "windy" to "weather-windy", "windy-variant" to "weather-windy-variant", "exceptional" to "alert-circle-outline",
+    )
+}

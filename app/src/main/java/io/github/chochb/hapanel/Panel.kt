@@ -1,0 +1,122 @@
+package io.github.chochb.hapanel
+
+import android.app.AlertDialog
+import android.view.View
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Laufzeit-Kontext einer gerenderten Ansicht: Zustaende, Bindungen, Sichtbarkeit, Aktionen. */
+class Panel(val act: MainActivity) {
+    val client: HaClient? get() = act.client
+    var userId: String? = null
+    val screenWidthDp: Int get() = act.resources.configuration.screenWidthDp
+    var unsupported = 0
+
+    private val binders = HashMap<String, MutableList<() -> Unit>>()
+    private class Vis(val view: View, val conds: JSONArray, val entity: String?)
+    private val visibles = ArrayList<Vis>()
+    private val subMakers = ArrayList<(HaClient) -> Int>()
+    private val subIds = ArrayList<Int>()
+
+    fun state(id: String): EntityState? = client?.states?.get(id)
+
+    /** Bindet f an die Entitaet (sofort + bei jeder Aenderung). own sammelt Abmeldungen (Dialoge). */
+    fun bind(id: String?, own: MutableList<() -> Unit>? = null, f: () -> Unit) {
+        f()
+        if (id.isNullOrEmpty()) return
+        val list = binders.getOrPut(id) { mutableListOf() }
+        list += f
+        own?.add { list.remove(f) }
+    }
+
+    fun visibility(view: View, conds: JSONArray?, entity: String?) {
+        if (conds == null || conds.length() == 0) return
+        val v = Vis(view, conds, entity)
+        visibles += v
+        apply(v)
+    }
+
+    private fun apply(v: Vis) {
+        val vis = if (Visibility.eval(v.conds, this, v.entity)) View.VISIBLE else View.GONE
+        if (v.view.visibility != vis) v.view.visibility = vis
+    }
+
+    /** Abo, das bei jedem (Neu-)Verbinden neu angelegt wird. */
+    fun subscription(make: (HaClient) -> Int) {
+        subMakers += make
+        client?.let { c -> make(c).takeIf { it >= 0 }?.let { subIds += it } }
+    }
+
+    fun resubscribe() {
+        val c = client ?: return
+        subIds.clear()
+        for (m in subMakers) m(c).takeIf { it >= 0 }?.let { subIds += it }
+    }
+
+    fun clear() {
+        client?.let { c -> subIds.forEach { c.unsubscribe(it) } }
+        subIds.clear(); subMakers.clear()
+        binders.clear(); visibles.clear(); unsupported = 0
+    }
+
+    fun changed(ids: Set<String>) {
+        for (id in ids) binders[id]?.toList()?.forEach { it() }
+        visibles.forEach { apply(it) }
+    }
+
+    fun refreshAll() {
+        binders.values.flatten().forEach { it() }
+        visibles.forEach { apply(it) }
+    }
+
+    fun tick() = visibles.forEach { apply(it) }
+
+    // --- Aktionen ---
+
+    fun call(svc: String, target: JSONObject?, data: JSONObject = JSONObject(), track: String? = null) {
+        val parts = svc.split('.', limit = 2)
+        if (parts.size != 2) return
+        val tr = track ?: target?.opt("entity_id")?.let { it as? String }
+        client?.callObj(parts[0], parts[1], target, data, tr)
+    }
+
+    fun callEntity(svc: String, id: String, data: JSONObject = JSONObject()) =
+        call(svc, JSONObject().put("entity_id", id), data, id)
+
+    fun toggle(id: String) {
+        val (d, s) = Ha.toggleCall(id, state(id))
+        callEntity("$d.$s", id)
+    }
+
+    fun actionOf(action: JSONObject?, fallback: String): String =
+        action?.optString("action")?.takeIf { it.isNotEmpty() } ?: fallback
+
+    fun run(action: JSONObject?, entity: String?, fallback: String) {
+        when (actionOf(action, fallback)) {
+            "toggle" -> entity?.let { confirm(action) { toggle(it) } }
+            "perform-action", "call-service" -> {
+                val a = action ?: return
+                val svc = a.optString("perform_action").ifEmpty { a.optString("service") }
+                if (svc.isEmpty()) return
+                val data = a.optJSONObject("data") ?: a.optJSONObject("service_data") ?: JSONObject()
+                val target = a.optJSONObject("target")
+                confirm(a) { call(svc, target, data, entity) }
+            }
+            "navigate" -> action?.optString("navigation_path")?.let { path -> confirm(action) { act.navigate(path) } }
+            "more-info" -> entity?.let { MoreInfo.show(this, it) }
+            else -> {}
+        }
+    }
+
+    private fun confirm(action: JSONObject?, f: () -> Unit) {
+        val c = action?.opt("confirmation")
+        if (c == null || c == false || c == JSONObject.NULL) { f(); return }
+        val o = c as? JSONObject
+        AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(o?.optString("title")?.ifEmpty { null })
+            .setMessage(o?.optString("text")?.ifEmpty { null } ?: "Wirklich ausführen?")
+            .setPositiveButton("Ja") { _, _ -> f() }
+            .setNegativeButton("Abbrechen", null)
+            .show()
+    }
+}

@@ -1,0 +1,103 @@
+package io.github.chochb.hapanel
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Calendar
+
+/** Sichtbarkeitsbedingungen von Karten/Badges (Dashboard-Form). Unbekannte Bedingungen gelten als erfuellt. */
+object Visibility {
+    fun eval(conds: JSONArray?, p: Panel, defEntity: String?): Boolean {
+        if (conds == null) return true
+        for (i in 0 until conds.length()) {
+            val c = conds.optJSONObject(i) ?: continue
+            if (!one(c, p, defEntity)) return false
+        }
+        return true
+    }
+
+    private fun entityOf(c: JSONObject, def: String?): String? =
+        c.optString("entity").ifEmpty { c.optString("entity_id") }.ifEmpty { def ?: "" }.ifEmpty { null }
+
+    private fun matches(v: String, spec: Any?): Boolean = when (spec) {
+        is JSONArray -> (0 until spec.length()).any { spec.optString(it) == v }
+        null -> false
+        else -> spec.toString() == v
+    }
+
+    private fun one(c: JSONObject, p: Panel, def: String?): Boolean = when (c.optString("condition")) {
+        "state" -> {
+            val st = entityOf(c, def)?.let { p.state(it) }
+            val v = st?.let { if (c.has("attribute")) it.attrs.optString(c.getString("attribute")) else it.state }
+            when {
+                v == null -> c.has("state_not")
+                c.has("state") -> matches(v, c.opt("state"))
+                c.has("state_not") -> !matches(v, c.opt("state_not"))
+                else -> true
+            }
+        }
+        "numeric_state" -> {
+            val st = entityOf(c, def)?.let { p.state(it) }
+            val n = st?.let {
+                if (c.has("attribute")) it.attrs.optDouble(c.getString("attribute"), Double.NaN) else it.state.toDoubleOrNull() ?: Double.NaN
+            } ?: Double.NaN
+            !n.isNaN() &&
+                (!c.has("above") || n > c.optDouble("above")) &&
+                (!c.has("below") || n < c.optDouble("below"))
+        }
+        "or" -> c.optJSONArray("conditions")?.let { a -> (0 until a.length()).any { a.optJSONObject(it)?.let { o -> one(o, p, def) } == true } } ?: true
+        "and" -> eval(c.optJSONArray("conditions"), p, def)
+        "not" -> c.optJSONArray("conditions")?.let { a -> (0 until a.length()).none { a.optJSONObject(it)?.let { o -> one(o, p, def) } == true } } ?: true
+        "time" -> time(c)
+        "screen" -> screen(c.optString("media_query"), p.screenWidthDp)
+        "user" -> p.userId?.let { uid -> c.optJSONArray("users")?.let { u -> (0 until u.length()).any { u.optString(it) == uid } } ?: true } ?: true
+        else -> true
+    }
+
+    private fun secs(s: String): Int? {
+        val parts = s.split(":").map { it.toIntOrNull() ?: return null }
+        return parts.getOrElse(0) { 0 } * 3600 + parts.getOrElse(1) { 0 } * 60 + parts.getOrElse(2) { 0 }
+    }
+
+    private val WD = listOf("sun", "mon", "tue", "wed", "thu", "fri", "sat")
+
+    private fun time(c: JSONObject): Boolean {
+        val cal = Calendar.getInstance()
+        val now = cal.get(Calendar.HOUR_OF_DAY) * 3600 + cal.get(Calendar.MINUTE) * 60 + cal.get(Calendar.SECOND)
+        c.optJSONArray("weekdays")?.let { w ->
+            val today = WD[cal.get(Calendar.DAY_OF_WEEK) - 1]
+            if ((0 until w.length()).none { w.optString(it) == today }) return false
+        }
+        val a = c.optString("after").takeIf { it.isNotEmpty() }?.let { secs(it) }
+        val b = c.optString("before").takeIf { it.isNotEmpty() }?.let { secs(it) }
+        return when {
+            a != null && b != null -> if (a <= b) now in a until b else now >= a || now < b
+            a != null -> now >= a
+            b != null -> now < b
+            else -> true
+        }
+    }
+
+    private fun screen(q: String, w: Int): Boolean {
+        if (q.isEmpty()) return true
+        val min = Regex("min-width:\\s*(\\d+)").find(q)?.groupValues?.get(1)?.toIntOrNull()
+        val max = Regex("max-width:\\s*(\\d+)").find(q)?.groupValues?.get(1)?.toIntOrNull()
+        return (min == null || w >= min) && (max == null || w <= max)
+    }
+
+    /** Alle Entitaeten einer Konfiguration (rekursiv), fuer das Abo. */
+    fun collectEntities(o: Any?, out: MutableSet<String>) {
+        when (o) {
+            is JSONObject -> for (k in o.keys()) {
+                val v = o.opt(k)
+                if ((k == "entity" || k == "entity_id" || k == "image_entity" || k == "source_player") && v is String && v.contains('.')) out += v
+                else if ((k == "entity_id" || k == "entities") && v is JSONArray) {
+                    for (i in 0 until v.length()) {
+                        val e = v.opt(i)
+                        if (e is String && e.contains('.')) out += e else collectEntities(e, out)
+                    }
+                } else collectEntities(v, out)
+            }
+            is JSONArray -> for (i in 0 until o.length()) collectEntities(o.opt(i), out)
+        }
+    }
+}
