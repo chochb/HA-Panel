@@ -121,7 +121,7 @@ object Cards {
             val st = p.state(id)
             name.text = Ha.cardName(card, "name", st, id)
             val col = if (Ha.isActive(st)) Ha.activeColor(Ha.domain(id), st) else C.DIM
-            icon.set(iconCfg ?: Ha.icon(id, st), col)
+            icon.set(iconCfg ?: Icons.forEntity(id, st), col)
             if (!hideState) state.text = Ha.stateContent(id, st, card.opt("state_content"))
             if (showPic) {
                 val u = st?.attrs?.optString("entity_picture")?.takeIf { it.isNotEmpty() }
@@ -202,7 +202,7 @@ object Cards {
             root.addView(cur)
             p.bind(id) {
                 val st = p.state(id)
-                icon.set(Ha.icon(id, st), C.ACCENT, false)
+                icon.set(Icons.forEntity(id, st), C.ACCENT, false)
                 val t = st?.attrs?.optDouble("temperature", Double.NaN) ?: Double.NaN
                 temp.text = if (t.isNaN()) "–" else "${fmt1(t)} ${st?.attrs?.optString("temperature_unit", "°C")}"
                 val n = (card.opt("name") as? String)?.trim().orEmpty()
@@ -253,7 +253,7 @@ object Cards {
         val iconCfg = card.optString("icon").ifEmpty { null }
         p.bind(id) {
             val st = id?.let { p.state(it) }
-            icon.set(iconCfg ?: id?.let { Ha.icon(it, st) } ?: "mdi:gesture-tap",
+            icon.set(iconCfg ?: id?.let { Icons.forEntity(it, st) } ?: "mdi:gesture-tap",
                 if (id != null && Ha.isActive(st)) Ha.activeColor(Ha.domain(id), st) else C.TEXT, false)
             val n = card.optString("label").ifEmpty { null } ?: Ha.cardName(card, "name", st, id)
             label.text = listOfNotNull(if (showName) n else null, if (showState && id != null) Ha.stateText(id, st) else null).joinToString("\n")

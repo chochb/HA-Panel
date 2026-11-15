@@ -25,7 +25,12 @@ class MainActivity : Activity(), HaClient.Listener {
     private var viewIndex = 0
     private var subscribedIds: Set<String> = emptySet()
     private var status: TextView? = null
-    private var connText = ""
+    private var dot: View? = null
+    private var connected = false
+    private var wasConnected = false
+    private var lastSwipeDir = 0
+    private val hideStatus = Runnable { status?.visibility = View.GONE }
+    private val refreshIcons = Runnable { panel.refreshAll() }
     private val handler = Handler(Looper.getMainLooper())
     private val ticker = object : Runnable {
         override fun run() { panel.tick(); handler.postDelayed(this, 30_000) }
@@ -40,6 +45,9 @@ class MainActivity : Activity(), HaClient.Listener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Mdi.init(this)
+        AppLog.init(this)
+        AppLog.add("Start ${BuildConfigLite.VERSION}")
+        Icons.onLoaded = { handler.removeCallbacks(refreshIcons); handler.postDelayed(refreshIcons, 300) }
         panel = Panel(this)
         readConfig(intent)
         loadCache()
@@ -50,6 +58,7 @@ class MainActivity : Activity(), HaClient.Listener {
         super.onNewIntent(intent)
         setIntent(intent)
         if (intent.getBooleanExtra("dump", false)) { window.decorView.post { dump(window.decorView, 0) }; return }
+        if (intent.getBooleanExtra("log", false)) { showLog(); return }
         intent.getStringExtra("nav")?.let { navigate(it); return }
         if (readConfig(intent)) {
             client?.stop(); client = null
@@ -164,7 +173,29 @@ class MainActivity : Activity(), HaClient.Listener {
             key.toIntOrNull() != null -> key.toInt()
             else -> (0 until views.length()).firstOrNull { views.optJSONObject(it)?.optString("path") == key } ?: return
         }
-        if (idx in 0 until views.length()) { viewIndex = idx; render() }
+        if (idx in 0 until views.length()) { lastSwipeDir = 0; viewIndex = idx; render() }
+    }
+
+    /** Wischen: nur zwischen Ansichten, die keine Unteransicht sind. */
+    private fun swipe(dir: Int) {
+        val views = config?.optJSONArray("views") ?: return
+        val main = (0 until views.length()).filter { views.optJSONObject(it)?.optBoolean("subview") != true }
+        val pos = main.indexOf(viewIndex)
+        if (pos < 0) return
+        val next = main.getOrNull(pos + dir) ?: return
+        lastSwipeDir = dir
+        viewIndex = next
+        render()
+    }
+
+    private fun showLog() {
+        val tv = TextView(this).apply {
+            text = AppLog.tail(200).ifEmpty { "(leer)" }; textSize = 11f; setTextColor(C.TEXT)
+            typeface = android.graphics.Typeface.MONOSPACE; setPadding(dpi(12), dpi(12), dpi(12), dpi(12))
+        }
+        val sv = ScrollView(this).apply { addView(tv); post { fullScroll(View.FOCUS_DOWN) } }
+        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("HA Panel – Log").setView(sv).setPositiveButton("Schließen", null).show()
     }
 
     // --- Rendern ---
@@ -191,6 +222,9 @@ class MainActivity : Activity(), HaClient.Listener {
         if (viewIndex >= views.length()) viewIndex = 0
         val view = views.optJSONObject(viewIndex) ?: JSONObject()
 
+        val frame = SwipeFrame(this) { swipe(it) }.apply { setBackgroundColor(C.BG) }
+        frame.swipeEnabled = view.optBoolean("subview") != true
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(this).apply { isFillViewport = true; isVerticalScrollBarEnabled = false }
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -230,48 +264,82 @@ class MainActivity : Activity(), HaClient.Listener {
             Cards.addAll(g, cards, panel, full = true)
             add(g, 12)
         }
-        view.optJSONObject("footer")?.optJSONObject("card")?.let { c -> Cards.create(c, panel)?.let { add(it, 12) } }
+        val footer = view.optJSONObject("footer")?.optJSONObject("card")?.let { c -> Cards.create(c, panel) }
         if (panel.unsupported > 0) add(TextView(this).apply {
             setTextColor(C.DIM); textSize = 11f; gravity = Gravity.CENTER
             text = "${panel.unsupported} Karte(n) noch nicht unterstützt"
         }, 16)
 
         scroll.addView(col)
-        root.addView(scroll)
-        addStatus(root)
-        setContentView(root)
+        page.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        footer?.let {
+            val box = FrameLayout(this).apply { setPadding(dpi(12), dpi(6), dpi(12), dpi(10)); setBackgroundColor(C.BG) }
+            box.addView(it, FrameLayout.LayoutParams(MATCH, WRAP))
+            page.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
+        }
+        frame.addView(page)
+        addStatus(frame)
+        setContentView(frame)
+        if (lastSwipeDir != 0) {
+            page.translationX = lastSwipeDir * resources.displayMetrics.widthPixels * 0.25f
+            page.alpha = 0.4f
+            page.animate().translationX(0f).alpha(1f).setDuration(180).start()
+            lastSwipeDir = 0
+        }
     }
 
     private fun addStatus(root: FrameLayout) {
         val st = TextView(this).apply {
-            textSize = 12f; setTextColor(C.TEXT)
-            background = roundBg(0xCC8B2E2E.toInt(), dpf(8f))
-            setPadding(dpi(10), dpi(4), dpi(10), dpi(4))
+            textSize = 13f; setTextColor(C.TEXT)
+            background = roundBg(0xE6303540.toInt(), dpf(10f))
+            setPadding(dpi(14), dpi(8), dpi(14), dpi(8))
+            visibility = View.GONE
         }
-        root.addView(st, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.END).apply {
-            topMargin = dpi(6); marginEnd = dpi(6)
+        root.addView(st, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            bottomMargin = dpi(80); marginStart = dpi(16); marginEnd = dpi(16)
         })
         status = st
-        renderStatus()
+        val d = View(this).apply {
+            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0xFFE53935.toInt()) }
+            visibility = if (connected) View.GONE else View.VISIBLE
+            setOnLongClickListener { showLog(); true }
+        }
+        root.addView(d, FrameLayout.LayoutParams(dpi(12), dpi(12), Gravity.TOP or Gravity.END).apply { topMargin = dpi(6); marginEnd = dpi(6) })
+        dot = d
     }
 
-    private fun renderStatus() {
+    /** Kurze Meldung (verschwindet nach ms), immer auch ins Log. */
+    fun notify(text: String, ms: Long = 6000, error: Boolean = true) {
+        AppLog.add(if (error) "Fehler: $text" else text)
         val s = status ?: return
-        s.text = connText
-        s.visibility = if (connText.isEmpty() || connText == "verbunden") View.GONE else View.VISIBLE
+        s.text = text
+        s.setTextColor(if (error) 0xFFFFCDD2.toInt() else C.TEXT)
+        s.visibility = View.VISIBLE
+        handler.removeCallbacks(hideStatus)
+        handler.postDelayed(hideStatus, ms)
     }
 
     // --- HaClient.Listener ---
 
     override fun onConnection(text: String, ok: Boolean) {
-        connText = text; renderStatus()
+        if (ok) {
+            if (wasConnected && !connected) notify("Wieder verbunden", 3000, false) else AppLog.add("verbunden")
+            wasConnected = true
+        } else if (connected) {
+            notify("Verbindung zu HA getrennt")
+        } else if (text != "verbinde …") AppLog.add(text)
+        connected = ok
+        dot?.visibility = if (ok) View.GONE else View.VISIBLE
     }
+
+    override fun onError(text: String) = notify(text)
 
     override fun onReady() {
         val c = client ?: return
         c.request(JSONObject().put("type", "auth/current_user")) { ok, msg ->
             if (ok) { panel.userId = msg.optJSONObject("result")?.optString("id"); panel.tick() }
         }
+        Icons.load(c)
         subscribedIds = emptySet()
         if (config != null) subscribeEntities()
         c.fetchLayout(dashboard)

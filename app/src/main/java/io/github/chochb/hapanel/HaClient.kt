@@ -23,6 +23,8 @@ class HaClient(
 ) {
     interface Listener {
         fun onConnection(text: String, ok: Boolean)
+        /** Fehler einer Anfrage/Aktion (kurz anzeigen, protokollieren). */
+        fun onError(text: String)
         /** Nach erfolgreicher Anmeldung: Layout holen und Entitaeten abonnieren. */
         fun onReady()
         fun onChanged(ids: Set<String>)
@@ -144,11 +146,11 @@ class HaClient(
                     cb(ok, msg)
                 } else if (layoutReqs.remove(id)) {
                     if (ok) msg.optJSONObject("result")?.let { listener.onLayout(it) }
-                    else listener.onConnection("Dashboard: ${msg.optJSONObject("error")?.optString("message")}", true)
+                    else listener.onError("Dashboard: ${msg.optJSONObject("error")?.optString("message")}")
                 } else if (!ok) {
                     val err = msg.optJSONObject("error")?.optString("message") ?: "?"
                     Log.w(TAG, "Fehler: $err")
-                    listener.onConnection("Fehler: $err", true)
+                    listener.onError(err)
                 }
             }
         }

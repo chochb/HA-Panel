@@ -31,7 +31,10 @@ class IconView(ctx: Context, val sizeDp: Int, circle: Boolean) : TextView(ctx) {
     }
 
     fun set(icon: String?, color: Int, tint: Boolean = true) {
-        text = Mdi.glyph(icon) ?: Mdi.glyph("mdi:help-circle-outline")
+        text = Mdi.glyph(icon) ?: run {
+            if (!icon.isNullOrEmpty()) Icons.logMissing(icon)
+            Mdi.glyph("mdi:circle-outline")
+        }
         setTextColor(color)
         bg?.setColor(if (tint) (color and 0x00FFFFFF) or 0x33000000 else C.BTN)
     }

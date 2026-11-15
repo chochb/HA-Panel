@@ -63,7 +63,7 @@ object Bubble {
             val st = id?.let { p.state(it) }
             name.text = card.optString("name").ifEmpty { null } ?: id?.let { Ha.friendly(st, it) } ?: ""
             val active = id != null && (type == "switch" || type == "slider") && Ha.isActive(st)
-            icon.set(iconCfg ?: id?.let { Ha.icon(it, st) } ?: "mdi:gesture-tap",
+            icon.set(iconCfg ?: id?.let { Icons.forEntity(it, st) } ?: "mdi:gesture-tap",
                 if (active) Ha.activeColor(Ha.domain(id!!), st) else C.TEXT, active)
             if (showState && id != null) state.text = Ha.stateText(id, st)
         }
@@ -95,7 +95,7 @@ object Bubble {
             val iconCfg = b.optString("icon").ifEmpty { null }
             p.bind(id) {
                 val st = id?.let { p.state(it) }
-                ic.set(iconCfg ?: id?.let { Ha.icon(it, st) } ?: "mdi:circle", if (id != null && Ha.isActive(st) && Ha.domain(id) != "button") Ha.activeColor(Ha.domain(id), st) else C.TEXT, true)
+                ic.set(iconCfg ?: id?.let { Icons.forEntity(it, st) } ?: "mdi:circle", if (id != null && Ha.isActive(st) && Ha.domain(id) != "button") Ha.activeColor(Ha.domain(id), st) else C.TEXT, true)
             }
             val defTap = if (id != null && Ha.domain(id) in Ha.TOGGLEABLE) "toggle" else if (id != null) "more-info" else "none"
             attachActions(ic, p, b, id, defTap, defHold = if (id != null) "more-info" else "none")

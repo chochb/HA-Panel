@@ -46,7 +46,7 @@ object MoreInfo {
         p.bind(id, own) {
             val st = p.state(id)
             name.text = Ha.friendly(st, id)
-            icon.set(Ha.icon(id, st), if (Ha.isActive(st)) Ha.activeColor(Ha.domain(id), st) else C.DIM)
+            icon.set(Icons.forEntity(id, st), if (Ha.isActive(st)) Ha.activeColor(Ha.domain(id), st) else C.DIM)
             state.text = Ha.stateText(id, st)
         }
         d.setContentView(col)

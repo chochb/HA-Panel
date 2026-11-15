@@ -22,6 +22,17 @@ object Ha {
     val TOGGLEABLE = setOf("light", "switch", "input_boolean", "fan", "automation", "siren", "humidifier",
         "cover", "script", "scene", "button", "input_button", "lock", "media_player", "group", "valve")
 
+    /** Kann die Entitaet umgeschaltet werden? (wie HA: media_player nur mit TURN_ON+TURN_OFF) */
+    fun canToggle(id: String, st: EntityState?): Boolean {
+        val sf = st?.attrs?.optInt("supported_features", 0) ?: 0
+        return when (domain(id)) {
+            "media_player" -> sf and 128 != 0 && sf and 256 != 0
+            "cover" -> sf and 3 != 0
+            "climate", "sensor", "binary_sensor", "weather", "person", "device_tracker", "image" -> false
+            else -> domain(id) in TOGGLEABLE
+        }
+    }
+
     fun isActive(st: EntityState?): Boolean {
         val s = st?.state ?: return false
         return s !in setOf("off", "closed", "unavailable", "unknown", "idle", "standby", "paused", "locked", "not_home", "0")

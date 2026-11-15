@@ -60,7 +60,7 @@ object Badges {
                 val iconCfg = card.optString("icon").ifEmpty { null }
                 p.bind(id) {
                     val st = p.state(id)
-                    icon.set(iconCfg ?: Ha.icon(id, st), if (Ha.isActive(st)) Ha.activeColor(Ha.domain(id), st) else C.DIM, false)
+                    icon.set(iconCfg ?: Icons.forEntity(id, st), if (Ha.isActive(st)) Ha.activeColor(Ha.domain(id), st) else C.DIM, false)
                     val parts = listOfNotNull(
                         if (showName) Ha.cardName(card, "name", st, id) else null,
                         if (showState) Ha.stateText(id, st) else null,

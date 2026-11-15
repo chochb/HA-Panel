@@ -108,7 +108,9 @@ class Panel(val act: MainActivity) {
         val a0 = actionOf(action, fallback)
         if (a0 in setOf("toggle", "perform-action", "call-service")) afterAction?.invoke()
         when (a0) {
-            "toggle" -> entity?.let { confirm(action) { toggle(it) } }
+            "toggle" -> entity?.let { e ->
+                if (Ha.canToggle(e, state(e))) confirm(action) { toggle(e) } else MoreInfo.show(this, e)
+            }
             "perform-action", "call-service" -> {
                 val a = action ?: return
                 val svc = a.optString("perform_action").ifEmpty { a.optString("service") }
