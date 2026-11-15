@@ -14,7 +14,7 @@ import org.json.JSONObject
 /** Baut native Views aus Lovelace-Kartenkonfigurationen. Unbekannte Karten: null (gezaehlt). */
 object Cards {
     private val KNOWN = setOf("tile", "heading", "clock", "weather-forecast", "button", "shortcut", "thermostat",
-        "vertical-stack", "horizontal-stack", "grid")
+        "vertical-stack", "horizontal-stack", "grid", "markdown", "custom:mushroom-template-card")
 
     fun lp(card: JSONObject): SectionGrid.LP {
         val type = card.optString("type")
@@ -46,6 +46,8 @@ object Cards {
                 }), p)
             "vertical-stack", "horizontal-stack" -> stack(card, p)
             "grid" -> gridCard(card, p)
+            "markdown" -> Templates.markdownCard(card, p)
+            "custom:mushroom-template-card" -> Templates.mushroomTemplate(card, p)
             else -> null
         } ?: return null
         p.visibility(v, card.optJSONArray("visibility"), card.optString("entity").ifEmpty { null })
