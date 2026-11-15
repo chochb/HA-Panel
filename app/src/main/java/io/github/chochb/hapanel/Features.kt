@@ -107,6 +107,33 @@ object Features {
 
             "toggle" -> iconButton(ctx, "mdi:power") { p.toggle(id) }
 
+            "cover-position-favorite", "cover-tilt-favorite" -> {
+                // Favoriten stehen in der Entitaets-Registry (options.cover.favorite_positions)
+                val tilt = f.optString("type") == "cover-tilt-favorite"
+                val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+                p.subscription { c ->
+                    c.request(JSONObject().put("type", "config/entity_registry/get").put("entity_id", id)) { ok, msg ->
+                        if (!ok) return@request
+                        val favs = msg.optJSONObject("result")?.optJSONObject("options")?.optJSONObject("cover")
+                            ?.optJSONArray(if (tilt) "favorite_tilt_positions" else "favorite_positions") ?: return@request
+                        row.removeAllViews()
+                        for (i in 0 until favs.length()) {
+                            val pos = favs.optInt(i)
+                            val b = TextView(ctx).apply {
+                                text = "$pos %"; textSize = 14f; setTextColor(C.TEXT); gravity = Gravity.CENTER
+                                background = pressBg(ctx, C.BTN, C.BTN_ACTIVE); isClickable = true
+                                setOnClickListener {
+                                    if (tilt) p.callEntity("cover.set_cover_tilt_position", id, JSONObject().put("tilt_position", pos))
+                                    else p.callEntity("cover.set_cover_position", id, JSONObject().put("position", pos))
+                                }
+                            }
+                            row.addView(b, LinearLayout.LayoutParams(0, MATCH, 1f).apply { if (i > 0) marginStart = ctx.dpi(6) })
+                        }
+                    }
+                }
+                row
+            }
+
             else -> null
         }
     }

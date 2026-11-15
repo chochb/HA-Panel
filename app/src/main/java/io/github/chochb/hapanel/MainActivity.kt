@@ -120,6 +120,7 @@ class MainActivity : Activity(), HaClient.Listener {
 
     private fun startClient() {
         if (client != null || !configured) return
+        Images.baseUrl = url; Images.token = token
         client = HaClient(url, token, this).also { it.start() }
     }
 

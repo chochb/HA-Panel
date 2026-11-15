@@ -87,7 +87,14 @@ object Cards {
             if (vertical) gravity = Gravity.CENTER_HORIZONTAL
             addView(name); addView(state)
         }
-        row.addView(icon, icon.lp())
+        val iconBox = android.widget.FrameLayout(ctx)
+        iconBox.addView(icon, android.widget.FrameLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)))
+        val pic = android.widget.ImageView(ctx).apply {
+            scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+            background = roundBg(C.BTN, ctx.dpf(8f)); clipToOutline = true; visibility = View.GONE
+        }
+        iconBox.addView(pic, android.widget.FrameLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)))
+        row.addView(iconBox, LinearLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)))
         if (vertical) row.addView(texts, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = ctx.dpi(6) })
         else row.addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(10) })
 
@@ -101,6 +108,7 @@ object Cards {
         root.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
         if (!inline) feats.forEach { root.addView(it, LinearLayout.LayoutParams(MATCH, ctx.dpi(40)).apply { topMargin = ctx.dpi(8) }) }
 
+        val showPic = card.optBoolean("show_entity_picture", false)
         val hideState = card.optBoolean("hide_state", false)
         if (hideState) state.visibility = View.GONE
         val iconCfg = card.optString("icon").ifEmpty { null }
@@ -110,6 +118,11 @@ object Cards {
             val col = if (Ha.isActive(st)) Ha.activeColor(Ha.domain(id), st) else C.DIM
             icon.set(iconCfg ?: Ha.icon(id, st), col)
             if (!hideState) state.text = Ha.stateContent(id, st, card.opt("state_content"))
+            if (showPic) {
+                val u = st?.attrs?.optString("entity_picture")?.takeIf { it.isNotEmpty() }
+                if (u == null) { pic.visibility = View.GONE; pic.tag = null }
+                else Images.load(u, pic, ctx.dpi(72)) { ok -> pic.visibility = if (ok) View.VISIBLE else View.GONE }
+            }
         }
         attachActions(root, p, card, id, "more-info")
         attachActions(icon, p, card, id, if (Ha.domain(id) in Ha.TOGGLEABLE) "toggle" else "more-info", "icon_")
@@ -165,29 +178,55 @@ object Cards {
     }
 
     private fun weather(card: JSONObject, p: Panel): View? {
-        if (!card.optBoolean("show_current", true)) {
-            p.unsupported++ // Vorhersage folgt in Stufe B
-            return null
-        }
         val ctx = p.act
         val id = card.optString("entity")
+        val showCurrent = card.optBoolean("show_current", true)
+        val showForecast = card.optBoolean("show_forecast", true)
         val root = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            orientation = LinearLayout.VERTICAL
             background = cardBg(ctx); setPadding(ctx.dpi(12), ctx.dpi(8), ctx.dpi(12), ctx.dpi(8))
         }
-        val icon = IconView(ctx, 44, false)
-        val temp = TextView(ctx).apply { textSize = 28f; setTextColor(C.TEXT) }
-        val cond = TextView(ctx).apply { textSize = 13f; setTextColor(C.DIM) }
-        root.addView(icon, icon.lp())
-        root.addView(temp, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(10) })
-        root.addView(cond, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(12) })
-        p.bind(id) {
-            val st = p.state(id)
-            icon.set(Ha.icon(id, st), C.ACCENT, false)
-            val t = st?.attrs?.optDouble("temperature", Double.NaN) ?: Double.NaN
-            temp.text = if (t.isNaN()) "–" else "${fmt1(t)} ${st?.attrs?.optString("temperature_unit", "°C")}"
-            val n = (card.opt("name") as? String)?.trim().orEmpty()
-            cond.text = listOf(Ha.stateText(id, st), n).filter { it.isNotEmpty() }.joinToString("\n")
+        if (showCurrent) {
+            val cur = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            val icon = IconView(ctx, 44, false)
+            val temp = TextView(ctx).apply { textSize = 28f; setTextColor(C.TEXT) }
+            val cond = TextView(ctx).apply { textSize = 13f; setTextColor(C.DIM) }
+            cur.addView(icon, icon.lp())
+            cur.addView(temp, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(10) })
+            cur.addView(cond, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(12) })
+            root.addView(cur)
+            p.bind(id) {
+                val st = p.state(id)
+                icon.set(Ha.icon(id, st), C.ACCENT, false)
+                val t = st?.attrs?.optDouble("temperature", Double.NaN) ?: Double.NaN
+                temp.text = if (t.isNaN()) "–" else "${fmt1(t)} ${st?.attrs?.optString("temperature_unit", "°C")}"
+                val n = (card.opt("name") as? String)?.trim().orEmpty()
+                cond.text = listOf(Ha.stateText(id, st), n).filter { it.isNotEmpty() }.joinToString("\n")
+            }
+        }
+        if (showForecast) {
+            val type = card.optString("forecast_type", "daily")
+            val slots = card.optInt("forecast_slots", 5).coerceIn(1, 24)
+            val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+            root.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply { if (showCurrent) topMargin = ctx.dpi(8) })
+            val df = java.text.SimpleDateFormat(if (type == "hourly") "HH" else "EEE", java.util.Locale.GERMANY)
+            val iso = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
+            p.subscription { c ->
+                c.subscribe(JSONObject().put("type", "weather/subscribe_forecast").put("forecast_type", type).put("entity_id", id)) { ev ->
+                    val fc = ev.optJSONArray("forecast") ?: return@subscribe
+                    row.removeAllViews()
+                    for (i in 0 until minOf(slots, fc.length())) {
+                        val f = fc.optJSONObject(i) ?: continue
+                        val time = try { iso.parse(f.optString("datetime").take(19))?.let { df.format(it) } } catch (e: Exception) { null } ?: ""
+                        val slot = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+                        slot.addView(TextView(ctx).apply { text = time; textSize = 11f; setTextColor(C.DIM) })
+                        slot.addView(IconView(ctx, 20, false).apply { set("mdi:" + (Ha.WEATHER_ICON[f.optString("condition")] ?: "weather-partly-cloudy"), C.TEXT, false) })
+                        val t = f.optDouble("temperature", Double.NaN)
+                        slot.addView(TextView(ctx).apply { text = if (t.isNaN()) "" else "${Math.round(t)}°"; textSize = 12f; setTextColor(C.TEXT) })
+                        row.addView(slot, LinearLayout.LayoutParams(0, WRAP, 1f))
+                    }
+                }
+            }
         }
         attachActions(root, p, card, id, "more-info")
         return root
