@@ -362,7 +362,22 @@ class MainActivity : Activity(), HaClient.Listener {
             when (ev.optString("type")) {
                 "render" -> handlePreview(ev)
                 "set_dashboard" -> setDashboard(ev)
+                "navigate" -> navigateRemote(ev)
             }
+        }
+    }
+
+    /** Auftrag aus der Vergleichsansicht: Ansicht/Unteransicht wechseln, Pop-up (#hash) öffnen oder schließen. */
+    private fun navigateRemote(ev: JSONObject) {
+        val c = client ?: return
+        val path = ev.optString("path")
+        runOnUiThread {
+            val base = path.substringBefore('#')
+            val hash = path.substringAfter('#', "")
+            Bubble.closePopup()
+            if (base.isNotEmpty()) navigate(base)
+            if (hash.isNotEmpty()) handler.postDelayed({ navigate("#$hash") }, 250)
+            c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", ev.optString("request_id")).put("ok", true)) { _, _ -> }
         }
     }
 
@@ -394,7 +409,7 @@ class MainActivity : Activity(), HaClient.Listener {
         val quality = ev.optInt("quality", 85).coerceIn(30, 95)
         val started = android.os.SystemClock.elapsedRealtime()
         if (ev.optString("source") == "screen") {
-            try { reply(capture(window.decorView, scale, quality, started)) }
+            try { reply(captureScreen(scale, quality, started)) }
             catch (e: Exception) { reply(JSONObject().put("error", "Bildschirm: ${e.message}")) }
             return
         }
@@ -473,6 +488,30 @@ class MainActivity : Activity(), HaClient.Listener {
         cv.drawColor(C.BG)
         cv.scale(scale, scale)
         for (v in parts) { v.draw(cv); cv.translate(0f, v.height.toFloat()) }
+        val out = java.io.ByteArrayOutputStream()
+        bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, out)
+        bmp.recycle()
+        return JSONObject().put("image", android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP))
+            .put("width", w).put("height", h).put("duration_ms", (android.os.SystemClock.elapsedRealtime() - started).toInt())
+    }
+
+    /** Bildschirm wie sichtbar: Hauptfenster plus offenes Pop-up (eigenes Fenster) mit Abdunklung. */
+    private fun captureScreen(scale: Float, quality: Int, started: Long): JSONObject {
+        val root = window.decorView
+        val w = (root.width * scale).toInt().coerceAtLeast(1)
+        val h = (root.height * scale).toInt().coerceAtLeast(1)
+        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val cv = android.graphics.Canvas(bmp)
+        cv.scale(scale, scale)
+        root.draw(cv)
+        val dlg = Bubble.current
+        val dv = dlg?.window?.decorView
+        if (dlg?.isShowing == true && dv != null) {
+            cv.drawColor(0x99000000.toInt())
+            val a = IntArray(2); val b = IntArray(2)
+            root.getLocationOnScreen(a); dv.getLocationOnScreen(b)
+            cv.save(); cv.translate((b[0] - a[0]).toFloat(), (b[1] - a[1]).toFloat()); dv.draw(cv); cv.restore()
+        }
         val out = java.io.ByteArrayOutputStream()
         bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, out)
         bmp.recycle()

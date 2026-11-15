@@ -132,8 +132,14 @@ object Bubble {
         return col
     }
 
+    /** Gerade offenes Pop-up (für Screenshot und Fernsteuerung durch den Panel-Builder). */
+    var current: Dialog? = null
+
+    fun closePopup() { current?.dismiss(); current = null }
+
     fun openPopup(hash: String, p: Panel): Boolean {
         val card = popups[hash] ?: return false
+        closePopup()
         val ctx = p.act
         val own = ArrayList<() -> Unit>()
         val d = Dialog(ctx)
@@ -150,7 +156,9 @@ object Bubble {
         d.setOnDismissListener {
             own.forEach { it() }
             p.afterAction = null
+            if (current === d) current = null
         }
+        current = d
         d.show()
         return true
     }
