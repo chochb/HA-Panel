@@ -216,11 +216,12 @@ class HaClient(
     }
 
     /** Abo (subscribe_*, render_template ...): Ereignisse gehen an onEvent. Rueckgabe: Abo-ID. */
-    fun subscribe(payload: JSONObject, onEvent: (JSONObject) -> Unit): Int {
+    fun subscribe(payload: JSONObject, onResult: ((Boolean, JSONObject) -> Unit)? = null, onEvent: (JSONObject) -> Unit): Int {
         val s = ws ?: return -1
         if (!authOk) return -1
         val id = nextId++
         eventHandlers[id] = onEvent
+        if (onResult != null) callbacks[id] = onResult
         s.send(payload.put("id", id).toString())
         return id
     }

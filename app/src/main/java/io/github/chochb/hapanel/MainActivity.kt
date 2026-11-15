@@ -224,6 +224,20 @@ class MainActivity : Activity(), HaClient.Listener {
 
         val frame = SwipeFrame(this) { swipe(it) }.apply { setBackgroundColor(C.BG) }
         frame.swipeEnabled = view.optBoolean("subview") != true
+        val page = buildPage(view, panel)
+        frame.addView(page)
+        addStatus(frame)
+        setContentView(frame)
+        if (lastSwipeDir != 0) {
+            page.translationX = lastSwipeDir * resources.displayMetrics.widthPixels * 0.25f
+            page.alpha = 0.4f
+            page.animate().translationX(0f).alpha(1f).setDuration(180).start()
+            lastSwipeDir = 0
+        }
+    }
+
+    /** Seite einer Ansicht aufbauen (sichtbare Ansicht und Vorschau nutzen denselben Code). */
+    private fun buildPage(view: JSONObject, p: Panel): LinearLayout {
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(this).apply { isFillViewport = true; isVerticalScrollBarEnabled = false }
         // Breite wie hui-sections-view: Rand 32 (8 bis 600 dp), Abschnitte 320..500 dp, Abstand 32,
@@ -245,9 +259,9 @@ class MainActivity : Activity(), HaClient.Listener {
         val header = view.optJSONObject("header")
         val badges = view.optJSONArray("badges")
         val badgesTop = header?.optString("badges_position") == "top"
-        fun addBadges() { if (badges != null && badges.length() > 0) add(Badges.row(badges, panel)) }
+        fun addBadges() { if (badges != null && badges.length() > 0) add(Badges.row(badges, p)) }
         if (badgesTop) addBadges()
-        header?.optJSONObject("card")?.let { c -> Cards.create(c, panel)?.let { add(it) } }
+        header?.optJSONObject("card")?.let { c -> Cards.create(c, p)?.let { add(it) } }
         if (!badgesTop) addBadges()
 
         secs?.let { a ->
@@ -260,8 +274,8 @@ class MainActivity : Activity(), HaClient.Listener {
             for (i in 0 until a.length()) {
                 val s = a.optJSONObject(i) ?: continue
                 val g = SectionGrid(this)
-                Cards.addAll(g, s.optJSONArray("cards"), panel)
-                panel.visibility(g, s.optJSONArray("visibility"), null)
+                Cards.addAll(g, s.optJSONArray("cards"), p)
+                p.visibility(g, s.optJSONArray("visibility"), null)
                 if (colCount == 1) { add(g, 8); continue }
                 val span = s.optInt("column_span", 1).coerceIn(1, colCount)
                 var r = row
@@ -276,13 +290,13 @@ class MainActivity : Activity(), HaClient.Listener {
         }
         view.optJSONArray("cards")?.takeIf { it.length() > 0 }?.let { cards ->
             val g = SectionGrid(this)
-            Cards.addAll(g, cards, panel, full = true)
+            Cards.addAll(g, cards, p, full = true)
             add(g, 12)
         }
-        val footer = view.optJSONObject("footer")?.optJSONObject("card")?.let { c -> Cards.create(c, panel) }
-        if (panel.unsupported > 0) add(TextView(this).apply {
+        val footer = view.optJSONObject("footer")?.optJSONObject("card")?.let { c -> Cards.create(c, p) }
+        if (p.unsupported > 0) add(TextView(this).apply {
             setTextColor(C.DIM); textSize = 11f; gravity = Gravity.CENTER
-            text = "${panel.unsupported} Karte(n) noch nicht unterstützt"
+            text = "${p.unsupported} Karte(n) noch nicht unterstützt"
         }, 16)
 
         scroll.addView(col)
@@ -295,15 +309,7 @@ class MainActivity : Activity(), HaClient.Listener {
             box.addView(it, FrameLayout.LayoutParams(MATCH, WRAP))
             page.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
         }
-        frame.addView(page)
-        addStatus(frame)
-        setContentView(frame)
-        if (lastSwipeDir != 0) {
-            page.translationX = lastSwipeDir * resources.displayMetrics.widthPixels * 0.25f
-            page.alpha = 0.4f
-            page.animate().translationX(0f).alpha(1f).setDuration(180).start()
-            lastSwipeDir = 0
-        }
+        return page
     }
 
     private fun addStatus(root: FrameLayout) {
@@ -337,6 +343,89 @@ class MainActivity : Activity(), HaClient.Listener {
         handler.postDelayed(hideStatus, ms)
     }
 
+    // --- Echtbild fuer den Panel-Builder (Integration hapanel) ---
+
+    private var previewBusy = false
+
+    private fun registerDevice(c: HaClient) {
+        val dm = resources.displayMetrics
+        val id = android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: "unbekannt"
+        val name = prefs.getString("name", "")?.ifEmpty { null } ?: "${android.os.Build.MODEL} · $dashboard"
+        val payload = JSONObject().put("type", "hapanel/device/subscribe").put("device_id", id).put("name", name)
+            .put("model", android.os.Build.MODEL).put("width", dm.widthPixels).put("height", dm.heightPixels)
+            .put("density", dm.density.toDouble()).put("app_version", BuildConfigLite.VERSION).put("dashboard", dashboard)
+        c.subscribe(payload, onResult = { ok, msg ->
+            AppLog.add(if (ok) "beim Panel-Builder angemeldet" else "Panel-Builder nicht verfuegbar: ${msg.optJSONObject("error")?.optString("message")}")
+            // HA laedt eigene Integrationen nach dem Start verzoegert: spaeter erneut versuchen
+            if (!ok) handler.postDelayed({ if (client === c && connected) registerDevice(c) }, 30_000)
+        }) { ev -> if (ev.optString("type") == "render") handlePreview(ev) }
+    }
+
+    /** Auftrag: Entwurf unsichtbar mit demselben Code aufbauen und als JPEG zurueckschicken, oder den Bildschirm. */
+    private fun handlePreview(ev: JSONObject) {
+        val c = client ?: return
+        val reqId = ev.optString("request_id")
+        fun reply(res: JSONObject) { c.request(res.put("type", "hapanel/device/render_result").put("request_id", reqId)) { _, _ -> } }
+        val scale = ev.optDouble("scale", 1.0).toFloat().coerceIn(0.1f, 1f)
+        val quality = ev.optInt("quality", 85).coerceIn(30, 95)
+        val started = android.os.SystemClock.elapsedRealtime()
+        if (ev.optString("source") == "screen") {
+            try { reply(capture(window.decorView, scale, quality, started)) }
+            catch (e: Exception) { reply(JSONObject().put("error", "Bildschirm: ${e.message}")) }
+            return
+        }
+        if (previewBusy) { reply(JSONObject().put("error", "Display rendert gerade eine andere Vorschau")); return }
+        // Entwurf ohne views: das auf dem Display geladene Dashboard verwenden
+        val cfg = ev.optJSONObject("config")?.takeIf { it.has("views") } ?: config
+            ?: run { reply(JSONObject().put("error", "kein Dashboard geladen")); return }
+        previewBusy = true
+        var host: FrameLayout? = null
+        var p: Panel? = null
+        val decor = window.decorView as android.view.ViewGroup
+        try {
+            val views = cfg.optJSONArray("views") ?: JSONArray()
+            val view = views.optJSONObject(ev.optInt("view", 0)) ?: JSONObject()
+            // Entitaeten des Entwurfs mit abonnieren (bleiben bis zum naechsten Layout-Wechsel)
+            val need = HashSet<String>(); Visibility.collectEntities(cfg, need)
+            if (!subscribedIds.containsAll(need)) { subscribedIds = subscribedIds + need; c.setEntities(subscribedIds) }
+            val saved = HashMap(Bubble.popups)
+            val pp = Panel(this).apply { userId = panel.userId }
+            p = pp
+            val page = try { buildPage(view, pp) } finally { Bubble.popups.clear(); Bubble.popups.putAll(saved) }
+            // sichtbar (TextClock & Co. laufen), aber neben den Bildschirm geschoben und ohne Touch
+            val h = object : FrameLayout(this) {
+                override fun dispatchTouchEvent(e: android.view.MotionEvent?) = false
+            }
+            h.setBackgroundColor(C.BG)
+            h.translationX = resources.displayMetrics.widthPixels * 2f
+            h.addView(page, FrameLayout.LayoutParams(MATCH, MATCH))
+            decor.addView(h, android.view.ViewGroup.LayoutParams(MATCH, MATCH))
+            host = h
+        } catch (e: Exception) {
+            host?.let { decor.removeView(it) }; p?.clear(); previewBusy = false
+            reply(JSONObject().put("error", "Aufbau fehlgeschlagen: ${e.message}")); return
+        }
+        handler.postDelayed({
+            try { p?.refreshAll(); reply(capture(host!!, scale, quality, started)) }
+            catch (e: Exception) { reply(JSONObject().put("error", "Rendern fehlgeschlagen: ${e.message}")) }
+            finally { host?.let { decor.removeView(it) }; p?.clear(); previewBusy = false }
+        }, 1800)
+    }
+
+    private fun capture(v: View, scale: Float, quality: Int, started: Long): JSONObject {
+        val w = (v.width * scale).toInt().coerceAtLeast(1)
+        val h = (v.height * scale).toInt().coerceAtLeast(1)
+        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val cv = android.graphics.Canvas(bmp)
+        cv.scale(scale, scale)
+        v.draw(cv)
+        val out = java.io.ByteArrayOutputStream()
+        bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, out)
+        bmp.recycle()
+        return JSONObject().put("image", android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP))
+            .put("width", w).put("height", h).put("duration_ms", (android.os.SystemClock.elapsedRealtime() - started).toInt())
+    }
+
     // --- HaClient.Listener ---
 
     override fun onConnection(text: String, ok: Boolean) {
@@ -362,6 +451,7 @@ class MainActivity : Activity(), HaClient.Listener {
         if (config != null) subscribeEntities()
         c.fetchLayout(dashboard)
         panel.resubscribe()
+        registerDevice(c)
     }
 
     override fun onLayout(config: JSONObject) {
