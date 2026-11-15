@@ -104,12 +104,9 @@ object Bubble {
         return row
     }
 
-    fun openPopup(hash: String, p: Panel): Boolean {
-        val card = popups[hash] ?: return false
+    /** Inhalt eines Pop-ups (Kopf, Karten); auch fuer das Echtbild im Builder. */
+    fun popupView(card: JSONObject, p: Panel, own: MutableList<() -> Unit>, onClose: () -> Unit): LinearLayout {
         val ctx = p.act
-        val own = ArrayList<() -> Unit>()
-        val d = Dialog(ctx)
-        d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val col = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             background = roundBg(0xFF1C1F24.toInt(), ctx.dpf(20f))
@@ -120,19 +117,30 @@ object Bubble {
         head.addView(icon, icon.lp())
         head.addView(TextView(ctx).apply { text = card.optString("name"); textSize = 17f; setTextColor(C.TEXT) },
             LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(10) })
-        head.addView(iconButton(ctx, "mdi:close") { d.dismiss() }, LinearLayout.LayoutParams(ctx.dpi(44), ctx.dpi(44)))
+        head.addView(iconButton(ctx, "mdi:close") { onClose() }, LinearLayout.LayoutParams(ctx.dpi(44), ctx.dpi(44)))
         col.addView(head)
         val grid = SectionGrid(ctx)
+        val prev = p.scope
         p.scope = own
-        if (card.optBoolean("close_on_click")) p.afterAction = { d.dismiss() }
         try {
             Cards.addAll(grid, card.optJSONArray("cards"), p)
         } finally {
-            p.scope = null
+            p.scope = prev
         }
-        val closeOnClick = card.optBoolean("close_on_click")
         val scroll = ScrollView(ctx).apply { addView(grid) }
         col.addView(scroll, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(12) })
+        return col
+    }
+
+    fun openPopup(hash: String, p: Panel): Boolean {
+        val card = popups[hash] ?: return false
+        val ctx = p.act
+        val own = ArrayList<() -> Unit>()
+        val d = Dialog(ctx)
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val closeOnClick = card.optBoolean("close_on_click")
+        if (closeOnClick) p.afterAction = { d.dismiss() }
+        val col = popupView(card, p, own) { d.dismiss() }
         d.setContentView(col)
         d.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         d.window?.setLayout((ctx.resources.displayMetrics.widthPixels * 0.94).toInt(), WRAP)

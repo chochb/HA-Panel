@@ -391,14 +391,29 @@ class MainActivity : Activity(), HaClient.Listener {
             val saved = HashMap(Bubble.popups)
             val pp = Panel(this).apply { userId = panel.userId }
             p = pp
-            val page = try { buildPage(view, pp) } finally { Bubble.popups.clear(); Bubble.popups.putAll(saved) }
+            val popupHash = ev.optString("popup").removePrefix("#")
+            var popupCard: JSONObject? = null
+            val page = try {
+                buildPage(view, pp).also { popupCard = if (popupHash.isNotEmpty()) Bubble.popups[popupHash] ?: Bubble.popups["#$popupHash"] else null }
+            } finally { Bubble.popups.clear(); Bubble.popups.putAll(saved) }
+            if (popupHash.isNotEmpty() && popupCard == null) throw IllegalStateException("Pop-up #$popupHash nicht in dieser Ansicht")
             // sichtbar (TextClock & Co. laufen), aber neben den Bildschirm geschoben und ohne Touch
             val h = object : FrameLayout(this) {
                 override fun dispatchTouchEvent(e: android.view.MotionEvent?) = false
             }
             h.setBackgroundColor(C.BG)
             h.translationX = resources.displayMetrics.widthPixels * 2f
-            h.addView(page, FrameLayout.LayoutParams(MATCH, MATCH))
+            val pc = popupCard
+            if (pc != null) {
+                // Pop-up wie im Dialog: 94 % Breite, unten
+                val pv = Bubble.popupView(pc, pp, ArrayList()) {}
+                captureView = pv
+                h.addView(pv, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.94).toInt(), FrameLayout.LayoutParams.WRAP_CONTENT,
+                    android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL))
+            } else {
+                captureView = page
+                h.addView(page, FrameLayout.LayoutParams(MATCH, MATCH))
+            }
             decor.addView(h, android.view.ViewGroup.LayoutParams(MATCH, MATCH))
             host = h
         } catch (e: Exception) {
@@ -406,10 +421,39 @@ class MainActivity : Activity(), HaClient.Listener {
             reply(JSONObject().put("error", "Aufbau fehlgeschlagen: ${e.message}")); return
         }
         handler.postDelayed({
-            try { p?.refreshAll(); reply(capture(host!!, scale, quality, started)) }
+            try {
+                p?.refreshAll()
+                val cv = captureView
+                reply(when {
+                    ev.optString("popup").isNotEmpty() && cv != null -> capture(cv, scale, quality, started)
+                    ev.optBoolean("full") && cv is android.view.ViewGroup -> captureFull(cv, scale, quality, started)
+                    else -> capture(host!!, scale, quality, started)
+                })
+            }
             catch (e: Exception) { reply(JSONObject().put("error", "Rendern fehlgeschlagen: ${e.message}")) }
             finally { host?.let { decor.removeView(it) }; p?.clear(); previewBusy = false }
         }, 1800)
+    }
+
+    private var captureView: View? = null
+
+    /** Ganze Seite: ScrollView-Inhalt in voller Hoehe statt nur des sichtbaren Ausschnitts. */
+    private fun captureFull(page: android.view.ViewGroup, scale: Float, quality: Int, started: Long): JSONObject {
+        val parts = (0 until page.childCount).map { page.getChildAt(it) }.filter { it.visibility != View.GONE }
+            .map { if (it is ScrollView && it.childCount > 0) it.getChildAt(0) else it }
+        val total = parts.sumOf { it.height }.coerceAtLeast(1)
+        val w = (page.width * scale).toInt().coerceAtLeast(1)
+        val h = (total * scale).toInt().coerceIn(1, 16000)
+        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val cv = android.graphics.Canvas(bmp)
+        cv.drawColor(C.BG)
+        cv.scale(scale, scale)
+        for (v in parts) { v.draw(cv); cv.translate(0f, v.height.toFloat()) }
+        val out = java.io.ByteArrayOutputStream()
+        bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, out)
+        bmp.recycle()
+        return JSONObject().put("image", android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP))
+            .put("width", w).put("height", h).put("duration_ms", (android.os.SystemClock.elapsedRealtime() - started).toInt())
     }
 
     private fun capture(v: View, scale: Float, quality: Int, started: Long): JSONObject {
@@ -447,6 +491,7 @@ class MainActivity : Activity(), HaClient.Listener {
             if (ok) { panel.userId = msg.optJSONObject("result")?.optString("id"); panel.tick() }
         }
         Icons.load(c)
+        Registry.load(c) { runOnUiThread { if (config != null) render() } }
         subscribedIds = emptySet()
         if (config != null) subscribeEntities()
         c.fetchLayout(dashboard)

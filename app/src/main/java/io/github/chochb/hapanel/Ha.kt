@@ -15,10 +15,14 @@ object Ha {
     fun cardName(card: JSONObject, key: String, st: EntityState?, id: String?): String? {
         val v = card.opt(key)
         if (v is String && v.isNotBlank()) return v
-        // HA 2025.x: name als Objekt/Liste {type: entity|device|area|text}; text wird uebernommen, sonst Anzeigename
+        // HA 2025.x: name als Objekt/Liste {type: entity|device|area|text}, Namen aus den Registern
         val parts = when (v) { is org.json.JSONObject -> listOf(v); is org.json.JSONArray -> (0 until v.length()).mapNotNull { v.optJSONObject(it) }; else -> emptyList() }
-        val texts = parts.mapNotNull { if (it.optString("type") == "text") it.optString("text").ifEmpty { null } else null }
-        if (texts.isNotEmpty() && texts.size == parts.size) return texts.joinToString(" ")
+        if (parts.isNotEmpty()) {
+            val fr = if (id != null) friendly(st, id) else ""
+            val s = parts.mapNotNull { if (id != null) Registry.part(it, id, fr) else if (it.optString("type") == "text") it.optString("text") else null }
+                .filter { it.isNotBlank() }.joinToString(" ")
+            if (s.isNotBlank()) return s
+        }
         if (id == null) return null
         return friendly(st, id)
     }

@@ -125,6 +125,13 @@ object Cards {
             clipToOutline = true; visibility = View.GONE
         }
         iconBox.addView(pic, android.widget.FrameLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)))
+        // Abzeichen (ha-tile-badge): 16 dp, oben rechts 3 dp ueber den Symbolkreis hinaus
+        val badgeBg = android.graphics.drawable.GradientDrawable().apply { cornerRadius = ctx.dpf(8f) }
+        val badge = HaUi.iconText(ctx, "mdi:circle", 12f, android.graphics.Color.WHITE).apply {
+            background = badgeBg; visibility = View.GONE; translationX = ctx.dpf(3f); translationY = -ctx.dpf(3f)
+        }
+        iconBox.addView(badge, android.widget.FrameLayout.LayoutParams(ctx.dpi(16), ctx.dpi(16), Gravity.TOP or Gravity.END))
+        iconBox.clipChildren = false; content.clipChildren = false; content.clipToPadding = false
         content.addView(iconBox, LinearLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)))
         if (vertical) content.addView(texts, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(10) })
         else content.addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(10) })
@@ -164,6 +171,9 @@ object Cards {
             val col = StateColor.tileColor(id, st, cfgColor)
             icon.set(iconCfg ?: Icons.forEntity(id, st), col, false)
             iconBg.setColor(HaUi.alpha(col, 0.2f))
+            val b = TileBadge.of(id, st)
+            if (b == null) badge.visibility = View.GONE
+            else { badge.visibility = View.VISIBLE; badge.text = Mdi.glyph(b.first); badgeBg.setColor(b.second) }
             if (!hideState) state.text = Ha.stateContent(id, st, card.opt("state_content"))
             if (showPic) {
                 val u = st?.attrs?.optString("entity_picture")?.takeIf { it.isNotEmpty() }
