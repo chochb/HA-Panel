@@ -402,12 +402,33 @@ class MainActivity : Activity(), HaClient.Listener {
         }
     }
 
+    /** Fehler einer Vorschau mit Schluessel (Integration uebersetzt als app_<key>), Text englisch. */
+    private class PreviewError(val key: String, val detail: String, text: String) : Exception(text)
+
+    /** Fehlerantwort: englischer Text (aeltere Integration zeigt ihn roh), dazu error_key und ggf. error_detail. */
+    private fun errorReply(key: String, text: String, detail: String? = null): JSONObject =
+        JSONObject().put("error", text).put("error_key", key).apply { if (!detail.isNullOrEmpty()) put("error_detail", detail) }
+
+    /** render_result schicken; lehnt eine aeltere Integration error_key/error_detail ab (invalid_format), ohne sie erneut. */
+    private fun sendResult(c: HaClient, res: JSONObject) {
+        c.request(res) { ok, msg ->
+            if (!ok && res.has("error_key") && msg.optJSONObject("error")?.optString("code") == "invalid_format") {
+                res.remove("error_key"); res.remove("error_detail"); res.remove("id")
+                c.request(res) { _, _ -> }
+            }
+        }
+    }
+
     /** Auftrag aus dem Panel-Builder: anderes Dashboard anzeigen (wie per adb --es dashboard). */
     private fun setDashboard(ev: JSONObject) {
         val c = client ?: return
         val path = ev.optString("url_path").trim()
         val res = JSONObject().put("type", "hapanel/device/render_result").put("request_id", ev.optString("request_id"))
-        if (path.isEmpty()) { c.request(res.put("error", "url_path fehlt")) { _, _ -> }; return }
+        if (path.isEmpty()) {
+            val e = errorReply("url_path_missing", "Dashboard path is missing")
+            for (k in e.keys()) res.put(k, e.get(k))
+            sendResult(c, res); return
+        }
         c.request(res.put("ok", true).put("dashboard", path)) { _, _ -> }
         AppLog.add("Dashboard vom Panel-Builder: $path")
         handler.postDelayed({
@@ -425,19 +446,19 @@ class MainActivity : Activity(), HaClient.Listener {
     private fun handlePreview(ev: JSONObject) {
         val c = client ?: return
         val reqId = ev.optString("request_id")
-        fun reply(res: JSONObject) { c.request(res.put("type", "hapanel/device/render_result").put("request_id", reqId)) { _, _ -> } }
+        fun reply(res: JSONObject) { sendResult(c, res.put("type", "hapanel/device/render_result").put("request_id", reqId)) }
         val scale = ev.optDouble("scale", 1.0).toFloat().coerceIn(0.1f, 1f)
         val quality = ev.optInt("quality", 85).coerceIn(30, 95)
         val started = android.os.SystemClock.elapsedRealtime()
         if (ev.optString("source") == "screen") {
             try { reply(captureScreen(scale, quality, started)) }
-            catch (e: Exception) { reply(JSONObject().put("error", "Bildschirm: ${e.message}")) }
+            catch (e: Exception) { reply(errorReply("screen_failed", "Screen capture failed: ${e.message}", e.message)) }
             return
         }
-        if (previewBusy) { reply(JSONObject().put("error", "Display rendert gerade eine andere Vorschau")); return }
+        if (previewBusy) { reply(errorReply("busy", "Display is rendering another preview")); return }
         // Entwurf ohne views: das auf dem Display geladene Dashboard verwenden
         val cfg = ev.optJSONObject("config")?.takeIf { it.has("views") } ?: config
-            ?: run { reply(JSONObject().put("error", "kein Dashboard geladen")); return }
+            ?: run { reply(errorReply("no_dashboard", "No dashboard loaded")); return }
         previewBusy = true
         var host: FrameLayout? = null
         var p: Panel? = null
@@ -456,7 +477,7 @@ class MainActivity : Activity(), HaClient.Listener {
             val page = try {
                 buildPage(view, pp).also { popupCard = if (popupHash.isNotEmpty()) Bubble.popups[popupHash] ?: Bubble.popups["#$popupHash"] else null }
             } finally { Bubble.popups.clear(); Bubble.popups.putAll(saved) }
-            if (popupHash.isNotEmpty() && popupCard == null) throw IllegalStateException("Pop-up #$popupHash nicht in dieser Ansicht")
+            if (popupHash.isNotEmpty() && popupCard == null) throw PreviewError("popup_missing", "#$popupHash", "Pop-up #$popupHash is not in this view")
             // sichtbar (TextClock & Co. laufen), aber neben den Bildschirm geschoben und ohne Touch
             val h = object : FrameLayout(this) {
                 override fun dispatchTouchEvent(e: android.view.MotionEvent?) = false
@@ -478,7 +499,8 @@ class MainActivity : Activity(), HaClient.Listener {
             host = h
         } catch (e: Exception) {
             host?.let { decor.removeView(it) }; p?.clear(); previewBusy = false
-            reply(JSONObject().put("error", "Aufbau fehlgeschlagen: ${e.message}")); return
+            reply(if (e is PreviewError) errorReply(e.key, e.message ?: e.key, e.detail)
+                  else errorReply("build_failed", "Building failed: ${e.message}", e.message)); return
         }
         handler.postDelayed({
             try {
@@ -490,7 +512,7 @@ class MainActivity : Activity(), HaClient.Listener {
                     else -> capture(host!!, scale, quality, started)
                 })
             }
-            catch (e: Exception) { reply(JSONObject().put("error", "Rendern fehlgeschlagen: ${e.message}")) }
+            catch (e: Exception) { reply(errorReply("render_failed", "Rendering failed: ${e.message}", e.message)) }
             finally { host?.let { decor.removeView(it) }; p?.clear(); previewBusy = false }
         }, 1800)
     }
