@@ -1,0 +1,610 @@
+package io.github.chochb.hapanel
+
+import android.annotation.SuppressLint
+import android.app.AlertDialog
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.icu.text.RelativeDateTimeFormatter
+import android.icu.text.RelativeDateTimeFormatter.AbsoluteUnit
+import android.icu.text.RelativeDateTimeFormatter.Direction
+import android.icu.text.RelativeDateTimeFormatter.RelativeUnit
+import android.icu.util.ULocale
+import android.text.InputType
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.ContextThemeWrapper
+import android.view.Gravity
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.PopupMenu
+import android.widget.TextView
+import android.widget.Toast
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.Collator
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.time.temporal.ChronoUnit
+import java.time.temporal.TemporalAdjusters
+import java.time.temporal.WeekFields
+
+/**
+ * To-do-Liste nach HA (hui-todo-list-card, 2026.11):
+ * Einträge über `todo/item/subscribe`, Abschnitte Aktiv / Kein Status / Erledigt,
+ * Eingabezeile „Eintrag hinzufügen“, Menü „Erledigte Einträge entfernen“, Bearbeiten-Dialog wie dialog-todo-item-editor.
+ * Maße: Kopf 24 sp, Eingabe 16 16 0, Abschnittskopf 14 sp medium (0 16, oben 8), Zeile min. 40 dp mit 20 dp Rand,
+ * Kästchen 20 dp + 16 dp Abstand, Name 16 sp, Beschreibung/Fälligkeit 12 sp (Beschreibung max. 3 Zeilen), Trenner 1 dp (10 dp Abstand).
+ * Nicht umgesetzt: Neu anordnen per Ziehen (MOVE_TODO_ITEM), `theme`.
+ */
+object TodoListCard : CardType {
+    override val types = setOf("todo-list")
+
+    /** Was die Prüfung der Integration zu diesem Typ wissen muss (Schlüssel, Werte, überflüssige Optionen). */
+    override val specs = mapOf(
+        "todo-list" to """
+            {
+              "keys": [
+                "entity",
+                "title",
+                "hide_completed",
+                "hide_create",
+                "hide_section_headers",
+                "display_order",
+                "item_tap_action",
+                "due_date_period"
+              ],
+              "values": {
+                "display_order": {"allowed": ["none", "alpha_asc", "alpha_desc", "duedate_asc", "duedate_desc"]},
+                "item_tap_action": {"allowed": ["edit", "toggle"]}
+              },
+              "superfluous": ["theme"]
+            }
+        """.trimIndent(),
+    )
+
+    // TodoListEntityFeature
+    private const val F_CREATE = 1
+    private const val F_DELETE = 2
+    private const val F_UPDATE = 4
+    private const val F_DUE_DATE = 16
+    private const val F_DUE_DATETIME = 32
+    private const val F_DESCRIPTION = 64
+
+    /** --ha-color-fill-primary-loud-resting (Kästchen), --warning-color (überfällig). */
+    const val PRIMARY = 0xFF009AC7.toInt()
+    private const val WARNING = 0xFFFFA600.toInt()
+
+    override fun create(card: JSONObject, p: Panel): View? {
+        val id = card.optString("entity").takeIf { Ha.domain(it) == "todo" } ?: return null
+        return TodoListView(p, card, id)
+    }
+
+    /** Textfeld eines Eintrags; JSON-null (z. B. description: null) gilt als leer. */
+    fun str(o: JSONObject?, key: String): String = if (o == null || o.isNull(key)) "" else o.optString(key)
+
+    fun supports(p: Panel, id: String, f: Int): Boolean =
+        ((p.state(id)?.attrs?.optInt("supported_features", 0) ?: 0) and f) != 0
+
+    /** Fälligkeit wie HA _getDueDate: Datum allein = Tagesende (lokal). */
+    fun dueOf(item: JSONObject): ZonedDateTime? {
+        val due = str(item, "due").ifEmpty { return null }
+        val zone = ZoneId.systemDefault()
+        return try {
+            if (due.contains('T')) {
+                runCatching { OffsetDateTime.parse(due).atZoneSameInstant(zone) }
+                    .getOrElse { LocalDateTime.parse(due).atZone(zone) }
+            } else {
+                LocalDate.parse(due).atTime(23, 59, 59, 999_000_000).atZone(zone)
+            }
+        } catch (e: Exception) { null }
+    }
+
+    // --- Dienste wie HA (todo.add_item / update_item / remove_item) ---
+
+    private fun target(id: String) = JSONObject().put("entity_id", id)
+
+    fun setStatus(p: Panel, id: String, item: JSONObject) {
+        val next = if (str(item, "status") == "needs_action") "completed" else "needs_action"
+        p.call("todo.update_item", target(id), JSONObject()
+            .put("item", str(item, "uid")).put("rename", str(item, "summary")).put("status", next))
+    }
+
+    fun remove(p: Panel, id: String, uids: List<String>) =
+        p.call("todo.remove_item", target(id), JSONObject().put("item", JSONArray(uids)))
+
+    fun add(p: Panel, id: String, summary: String, description: String? = null, due: String? = null) {
+        val d = JSONObject().put("item", summary)
+        if (!description.isNullOrEmpty()) d.put("description", description)
+        putDue(d, due)
+        p.call("todo.add_item", target(id), d)
+    }
+
+    private fun putDue(d: JSONObject, due: String?) {
+        if (due == null) return
+        if (due.contains('T')) d.put("due_datetime", due) else d.put("due_date", due)
+    }
+
+    // --- Bearbeiten-Dialog (dialog-todo-item-editor) ---
+
+    /** item = null: neuer Eintrag (nur bei due_date_period, wie HA), summary vorbelegt. */
+    fun editDialog(p: Panel, id: String, item: JSONObject?, summary: String = "") {
+        val ctx = p.act
+        val isNew = item == null
+        val canUpdate = supports(p, id, F_UPDATE)
+        val withDesc = supports(p, id, F_DESCRIPTION)
+        val withDate = supports(p, id, F_DUE_DATE) || supports(p, id, F_DUE_DATETIME)
+        val withTime = supports(p, id, F_DUE_DATETIME)
+        var status = str(item, "status").ifEmpty { null } ?: "needs_action"
+        var due: String? = str(item, "due").ifEmpty { null }
+
+        val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(ctx.dpi(24), ctx.dpi(8), ctx.dpi(24), 0) }
+        val top = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val check = TodoCheck(ctx).apply {
+            state = if (status == "completed") TodoCheck.CHECKED else TodoCheck.UNCHECKED
+            isEnabled = canUpdate
+            onTap = {
+                status = if (status == "completed") "needs_action" else "completed"
+                state = if (status == "completed") TodoCheck.CHECKED else TodoCheck.UNCHECKED
+            }
+        }
+        if (!isNew) top.addView(check, LinearLayout.LayoutParams(ctx.dpi(40), ctx.dpi(40)).apply { marginEnd = ctx.dpi(8) })
+        val name = EditText(ctx).apply {
+            setText(if (item == null) summary else str(item, "summary")); hint = I18n.s(R.string.todo_summary); setTextColor(C.TEXT)
+            setHintTextColor(C.DIM); isSingleLine = true; isEnabled = isNew || canUpdate
+        }
+        top.addView(name, LinearLayout.LayoutParams(0, WRAP, 1f))
+        box.addView(top)
+        val desc = EditText(ctx).apply {
+            setText(str(item, "description")); hint = I18n.s(R.string.todo_description); setTextColor(C.TEXT)
+            setHintTextColor(C.DIM); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 2; maxLines = 6; isEnabled = isNew || canUpdate
+        }
+        if (withDesc) box.addView(desc, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(8) })
+
+        val dueRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val dueText = TextView(ctx).apply {
+            setTextColor(C.TEXT); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f); minHeight = ctx.dpi(48); gravity = Gravity.CENTER_VERTICAL
+        }
+        val clear = IconView(ctx, 20, false).apply { set("mdi:close", C.DIM, false); setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0) }
+        fun showDue() {
+            val z = due?.let { dueOf(JSONObject().put("due", it)) }
+            val label = I18n.s(R.string.todo_due)
+            dueText.text = if (z == null) "$label: –" else {
+                val df = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(I18n.locale)
+                val tf = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(I18n.locale)
+                "$label: " + z.format(df) + if (due!!.contains('T')) ", " + z.format(tf) else ""
+            }
+            clear.visibility = if (due == null) View.GONE else View.VISIBLE
+        }
+        dueText.setOnClickListener {
+            val z = due?.let { dueOf(JSONObject().put("due", it)) } ?: ZonedDateTime.now()
+            DatePickerDialog(ctx, { _, y, m, d ->
+                val date = LocalDate.of(y, m + 1, d)
+                if (!withTime) { due = date.toString(); showDue(); return@DatePickerDialog }
+                val hasT = due?.contains('T') == true
+                TimePickerDialog(ctx, { _, h, min ->
+                    due = date.atTime(h, min).atZone(ZoneId.systemDefault()).toOffsetDateTime()
+                        .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
+                    showDue()
+                }, if (hasT) z.hour else 9, if (hasT) z.minute else 0, android.text.format.DateFormat.is24HourFormat(ctx)).show()
+            }, z.year, z.monthValue - 1, z.dayOfMonth).show()
+        }
+        clear.setOnClickListener { due = null; showDue() }
+        if (withDate) {
+            dueRow.addView(dueText, LinearLayout.LayoutParams(0, WRAP, 1f)); dueRow.addView(clear, LinearLayout.LayoutParams(WRAP, ctx.dpi(48)))
+            box.addView(dueRow); showDue()
+        }
+
+        val b = AlertDialog.Builder(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(I18n.s(if (isNew) R.string.todo_add_item else R.string.todo_edit_item)).setView(box)
+            .setNegativeButton(I18n.s(R.string.cancel), null)
+        if (isNew || canUpdate) b.setPositiveButton(I18n.s(if (isNew) R.string.todo_add_item else R.string.todo_save_item), null)
+        if (!isNew && supports(p, id, F_DELETE)) b.setNeutralButton(I18n.s(R.string.todo_delete_item), null)
+        val dlg = b.create()
+        dlg.setOnShowListener {
+            dlg.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
+                val s = name.text.toString().trim()
+                if (s.isEmpty()) { Toast.makeText(ctx, I18n.s(R.string.todo_not_all_required), Toast.LENGTH_SHORT).show(); return@setOnClickListener }
+                val d = desc.text.toString()
+                if (isNew) {
+                    add(p, id, s, if (withDesc) d else null, if (withDate) due else null)
+                } else {
+                    val data = JSONObject().put("item", str(item, "uid")).put("rename", s).put("status", status)
+                    if (withDesc) data.put("description", d.ifEmpty { JSONObject.NULL })
+                    if (withDate) {
+                        if (due != null) putDue(data, due)
+                        else if (str(item, "due").isNotEmpty()) data.put(if (withTime) "due_datetime" else "due_date", JSONObject.NULL)
+                    }
+                    p.call("todo.update_item", target(id), data)
+                }
+                dlg.dismiss()
+            }
+            dlg.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener {
+                AlertDialog.Builder(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle(I18n.s(R.string.todo_delete_item)).setMessage(I18n.s(R.string.todo_confirm_delete))
+                    .setNegativeButton(I18n.s(R.string.cancel), null)
+                    .setPositiveButton(I18n.s(R.string.delete)) { _, _ -> remove(p, id, listOf(str(item, "uid"))); dlg.dismiss() }
+                    .show()
+            }
+        }
+        dlg.show()
+    }
+
+    // --- Relative Zeit wie ha-relative-time (selectUnit + Intl.RelativeTimeFormat numeric auto, capitalize) ---
+
+    fun relative(t: ZonedDateTime, now: ZonedDateTime = ZonedDateTime.now(t.zone)): String {
+        val secs = (t.toInstant().toEpochMilli() - now.toInstant().toEpochMilli()) / 1000.0
+        val (v, unit) = selectUnit(t, now, secs)
+        return fmtRelative(v, unit).replaceFirstChar { it.uppercase(I18n.locale) }
+    }
+
+    private fun selectUnit(t: ZonedDateTime, now: ZonedDateTime, u: Double): Pair<Long, ChronoUnit> {
+        if (Math.abs(u) < 59) return Math.round(u) to ChronoUnit.SECONDS
+        val m = u / 60
+        if (Math.abs(m) < 59) return Math.round(m) to ChronoUnit.MINUTES
+        val h = u / 3600
+        if (Math.abs(h) < 22) return Math.round(h) to ChronoUnit.HOURS
+        val d = ChronoUnit.DAYS.between(now.toLocalDate(), t.toLocalDate())
+        if (d == 0L) return Math.round(h) to ChronoUnit.HOURS
+        if (Math.abs(d) < 5) return d to ChronoUnit.DAYS
+        val first = WeekFields.of(I18n.locale).firstDayOfWeek
+        val wt = t.toLocalDate().with(TemporalAdjusters.previousOrSame(first))
+        val wn = now.toLocalDate().with(TemporalAdjusters.previousOrSame(first))
+        val w = ChronoUnit.WEEKS.between(wn, wt)
+        if (w == 0L) return d to ChronoUnit.DAYS
+        if (Math.abs(w) < 4) return w to ChronoUnit.WEEKS
+        val years = (t.year - now.year).toLong()
+        val months = 12 * years + t.monthValue - now.monthValue
+        if (months == 0L) return w to ChronoUnit.WEEKS
+        return if (Math.abs(months) < 11 || years == 0L) months to ChronoUnit.MONTHS else years to ChronoUnit.YEARS
+    }
+
+    private fun fmtRelative(v: Long, unit: ChronoUnit): String {
+        val f = RelativeDateTimeFormatter.getInstance(ULocale.forLocale(I18n.locale))
+        val abs = when (unit) {
+            ChronoUnit.DAYS -> AbsoluteUnit.DAY; ChronoUnit.WEEKS -> AbsoluteUnit.WEEK; ChronoUnit.MONTHS -> AbsoluteUnit.MONTH; ChronoUnit.YEARS -> AbsoluteUnit.YEAR
+            else -> null
+        }
+        // numeric: "auto" – gestern/morgen, vorgestern/übermorgen, letzte/nächste Woche …
+        val word: String? = when {
+            unit == ChronoUnit.SECONDS && v == 0L -> f.format(Direction.PLAIN, AbsoluteUnit.NOW)
+            abs != null && v == 0L -> f.format(Direction.THIS, abs)
+            abs != null && v == 1L -> f.format(Direction.NEXT, abs)
+            abs != null && v == -1L -> f.format(Direction.LAST, abs)
+            abs == AbsoluteUnit.DAY && v == 2L -> runCatching { f.format(Direction.NEXT_2, abs) }.getOrNull()
+            abs == AbsoluteUnit.DAY && v == -2L -> runCatching { f.format(Direction.LAST_2, abs) }.getOrNull()
+            else -> null
+        }
+        if (!word.isNullOrEmpty()) return word
+        val ru = when (unit) {
+            ChronoUnit.SECONDS -> RelativeUnit.SECONDS
+            ChronoUnit.MINUTES -> RelativeUnit.MINUTES
+            ChronoUnit.HOURS -> RelativeUnit.HOURS
+            ChronoUnit.DAYS -> RelativeUnit.DAYS
+            ChronoUnit.WEEKS -> RelativeUnit.WEEKS
+            ChronoUnit.MONTHS -> RelativeUnit.MONTHS
+            else -> RelativeUnit.YEARS
+        }
+        return f.format(Math.abs(v).toDouble(), if (v < 0) Direction.LAST else Direction.NEXT, ru)
+    }
+
+    // --- Anzeige ---
+
+    @SuppressLint("ViewConstructor")
+    class TodoListView(private val p: Panel, private val cfg: JSONObject, private val eid: String) : LinearLayout(p.act) {
+        private val ctx = p.act
+        private var items: JSONArray? = null
+        private val list = LinearLayout(ctx).apply { orientation = VERTICAL }
+        private val addRow = LinearLayout(ctx).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        private val input = EditText(ctx)
+        private val tick = Runnable { render(); schedule() }
+
+        init {
+            orientation = VERTICAL
+            background = cardBg(ctx)
+            val title = cfg.optString("title").trim()
+            if (title.isNotEmpty()) addView(TextView(ctx).apply {
+                text = title; setTextSize(TypedValue.COMPLEX_UNIT_DIP, 24f); setTextColor(C.TEXT)
+                maxLines = 1; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER_VERTICAL
+                setPadding(ctx.dpi(16), ctx.dpi(12), ctx.dpi(16), 0)
+            }, LayoutParams(MATCH, ctx.dpi(12 + 48)))
+            buildAddRow()
+            addView(addRow, LayoutParams(MATCH, WRAP))
+            addView(list, LayoutParams(MATCH, WRAP))
+            p.bind(eid) { render() }
+            p.subscription { c ->
+                c.subscribe(JSONObject().put("type", "todo/item/subscribe").put("entity_id", eid)) { ev ->
+                    items = ev.optJSONArray("items") ?: JSONArray()
+                    render()
+                }
+            }
+        }
+
+        override fun onAttachedToWindow() { super.onAttachedToWindow(); schedule() }
+        override fun onDetachedFromWindow() { super.onDetachedFromWindow(); removeCallbacks(tick) }
+
+        /** Neu zeichnen jede Minute (relative Fälligkeit, Tageswechsel). */
+        private fun schedule() { removeCallbacks(tick); postDelayed(tick, 60_000L - System.currentTimeMillis() % 60_000L + 500) }
+
+        private fun has(f: Int) = supports(p, eid, f)
+
+        private fun unavailable(): Boolean = p.state(eid)?.state.let { it == null || it == "unavailable" || it == "unknown" }
+
+        private fun buildAddRow() {
+            addRow.setPadding(ctx.dpi(16), ctx.dpi(16), ctx.dpi(16), 0)
+            val field = LinearLayout(ctx).apply {
+                orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = ctx.dpf(8f); setColor(HaUi.alpha(C.TEXT, 0.04f)); setStroke(ctx.dpi(1), HaUi.alpha(C.DIM, 0.6f))
+                }
+                setPadding(ctx.dpi(12), 0, ctx.dpi(4), 0)
+            }
+            input.apply {
+                hint = I18n.s(R.string.todo_add_item); setHintTextColor(C.DIM); setTextColor(C.TEXT)
+                setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f); background = null; isSingleLine = true
+                imeOptions = EditorInfo.IME_ACTION_DONE; setPadding(0, 0, 0, 0)
+                // Fertig-Taste der Bildschirmtastatur oder Enter (wie HA: keydown Enter)
+                setOnEditorActionListener { _, a, e ->
+                    val enter = e?.keyCode == android.view.KeyEvent.KEYCODE_ENTER
+                    if (a == EditorInfo.IME_ACTION_DONE || (enter && e?.action == android.view.KeyEvent.ACTION_DOWN)) { addItem(); true }
+                    else enter  // Enter-Loslassen verbrauchen
+                }
+            }
+            field.addView(input, LayoutParams(0, ctx.dpi(48), 1f))
+            val plus = IconView(ctx, 24, false).apply {
+                set("mdi:plus", C.TEXT, false); isClickable = true
+                background = pressBg(ctx, Color.TRANSPARENT, HaUi.alpha(C.TEXT, 0.12f), 16f)
+                setOnClickListener { addItem() }
+            }
+            field.addView(plus, LayoutParams(ctx.dpi(32), ctx.dpi(32)))
+            addRow.addView(field, LayoutParams(0, WRAP, 1f))
+        }
+
+        private fun addItem() {
+            val s = input.text.toString()
+            if (s.isEmpty() || unavailable()) return
+            if (cfg.has("due_date_period")) editDialog(p, eid, null, s) else add(p, eid, s)
+            input.setText("")
+        }
+
+        // Sortierung/Filter wie HA _sortItems/_filterItems
+        private fun period(): ZonedDateTime? {
+            val cal = cfg.optJSONObject("due_date_period")?.optJSONObject("calendar") ?: return null
+            val off = cal.optLong("offset", 0)
+            val now = ZonedDateTime.now()
+            val eod = now.toLocalDate().atTime(23, 59, 59, 999_000_000).atZone(now.zone)
+            return when (cal.optString("period")) {
+                "day" -> eod.plusDays(off)
+                "week" -> {
+                    val last = WeekFields.of(I18n.locale).firstDayOfWeek.minus(1)
+                    eod.with(TemporalAdjusters.nextOrSame(last)).plusWeeks(off)
+                }
+                "month" -> eod.with(TemporalAdjusters.lastDayOfMonth()).plusMonths(off)
+                "year" -> eod.with(TemporalAdjusters.lastDayOfYear()).plusYears(off)
+                else -> null
+            }
+        }
+
+        private fun pick(all: List<JSONObject>, statuses: Set<String?>, until: ZonedDateTime?): List<JSONObject> {
+            val f = all.filter { it ->
+                val st = str(it, "status").ifEmpty { null }
+                if (st !in statuses) return@filter false
+                if (until == null) return@filter true
+                val d = dueOf(it); d != null && !d.isAfter(until)
+            }
+            return when (val o = cfg.optString("display_order", "none")) {
+                "alpha_asc", "alpha_desc" -> {
+                    val col = Collator.getInstance(I18n.locale)
+                    val s = f.sortedWith { a, b -> col.compare(str(a, "summary"), str(b, "summary")) }
+                    if (o == "alpha_desc") s.reversed() else s
+                }
+                "duedate_asc", "duedate_desc" -> {
+                    val sign = if (o == "duedate_asc") 1 else -1
+                    f.sortedWith { a, b ->
+                        val x = dueOf(a)?.toInstant()?.toEpochMilli() ?: Long.MAX_VALUE
+                        val y = dueOf(b)?.toInstant()?.toEpochMilli() ?: Long.MAX_VALUE
+                        if (x == y) 0 else if (x < y) -sign else sign
+                    }
+                }
+                else -> f
+            }
+        }
+
+        fun render() {
+            val off = unavailable()
+            addRow.visibility = if (!cfg.optBoolean("hide_create") && has(F_CREATE)) VISIBLE else GONE
+            input.isEnabled = !off
+            list.removeAllViews()
+            val arr = items ?: return
+            val all = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+            val until = period()
+            val unchecked = pick(all, setOf("needs_action"), until)
+            val noStatus = pick(all, setOf(null), until)
+            val checked = pick(all, setOf("completed"), until)
+            val hideHeaders = cfg.optBoolean("hide_section_headers")
+            if (unchecked.isEmpty() && noStatus.isEmpty()) {
+                list.addView(TextView(ctx).apply {
+                    text = I18n.s(R.string.todo_no_unchecked); setTextColor(C.TEXT); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
+                    setPadding(ctx.dpi(32), ctx.dpi(16 + 14), ctx.dpi(32), ctx.dpi(16 + 14))
+                })
+            }
+            if (unchecked.isNotEmpty()) {
+                if (!hideHeaders) list.addView(header(I18n.s(R.string.todo_unchecked), null))
+                unchecked.forEach { list.addView(row(it, off)) }
+            }
+            if (noStatus.isNotEmpty()) {
+                if (unchecked.isNotEmpty()) list.addView(divider())
+                list.addView(header(I18n.s(R.string.todo_no_status), null))
+                noStatus.forEach { list.addView(row(it, off)) }
+            }
+            if (!cfg.optBoolean("hide_completed") && checked.isNotEmpty()) {
+                list.addView(divider())
+                if (!hideHeaders) list.addView(header(I18n.s(R.string.todo_checked), if (has(F_DELETE)) { anchor -> clearMenu(anchor, all) } else null))
+                checked.forEach { list.addView(row(it, off)) }
+            }
+            // Unterkante wie ha-list (8 dp)
+            list.addView(View(ctx), LayoutParams(MATCH, ctx.dpi(8)))
+        }
+
+        private fun divider() = View(ctx).apply {
+            setBackgroundColor(HaUi.alpha(C.DIM, 0.25f))
+            layoutParams = LayoutParams(MATCH, ctx.dpi(1)).apply { topMargin = ctx.dpi(10); bottomMargin = ctx.dpi(10) }
+        }
+
+        private fun header(text: String, menu: ((View) -> Unit)?): View {
+            val h = LinearLayout(ctx).apply {
+                orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(ctx.dpi(16), 0, ctx.dpi(if (menu != null) 4 else 16), 0); minimumHeight = ctx.dpi(40)
+            }
+            h.addView(TextView(ctx).apply {
+                this.text = text; setTextColor(C.TEXT); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            }, LayoutParams(0, WRAP, 1f))
+            if (menu != null) {
+                val btn = IconView(ctx, 24, false).apply {
+                    set("mdi:dots-vertical", C.DIM, false); isClickable = true
+                    background = pressBg(ctx, Color.TRANSPARENT, HaUi.alpha(C.TEXT, 0.12f), 24f)
+                }
+                btn.setOnClickListener { menu(btn) }
+                h.addView(btn, LayoutParams(ctx.dpi(48), ctx.dpi(48)))
+            }
+            return h.apply { layoutParams = LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(8) } }
+        }
+
+        private fun clearMenu(anchor: View, all: List<JSONObject>) {
+            val pm = PopupMenu(ContextThemeWrapper(ctx, android.R.style.Theme_DeviceDefault), anchor, Gravity.END)
+            pm.menu.add(I18n.s(R.string.todo_clear))
+            pm.setOnMenuItemClickListener {
+                val uids = all.filter { str(it, "status") == "completed" }.map { str(it, "uid") }
+                AlertDialog.Builder(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle(I18n.s(R.string.todo_delete_confirm_title))
+                    .setMessage(I18n.plural(R.plurals.todo_delete_confirm_text, uids.size))
+                    .setNegativeButton(I18n.s(R.string.cancel), null)
+                    .setPositiveButton(I18n.s(R.string.delete)) { _, _ -> remove(p, eid, uids) }
+                    .show()
+                true
+            }
+            pm.show()
+        }
+
+        private fun row(item: JSONObject, off: Boolean): View {
+            val canUpdate = has(F_UPDATE)
+            val showDelete = has(F_DELETE) && !canUpdate
+            val done = str(item, "status") == "completed"
+            val due = dueOf(item)
+            val desc = str(item, "description")
+            val multi = desc.isNotEmpty() || due != null
+            val r = LinearLayout(ctx).apply {
+                orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(40)
+                setPadding(ctx.dpi(20), 0, ctx.dpi(if (showDelete) 12 else 20), 0)
+                isEnabled = !off
+                if (canUpdate) {
+                    background = pressBg(ctx, Color.TRANSPARENT, HaUi.alpha(C.TEXT, 0.08f), 0f)
+                    isClickable = true
+                    setOnClickListener {
+                        if (cfg.optString("item_tap_action") == "toggle") setStatus(p, eid, item) else editDialog(p, eid, item)
+                    }
+                }
+            }
+            val check = TodoCheck(ctx).apply {
+                state = when (str(item, "status")) { "completed" -> TodoCheck.CHECKED; "" -> TodoCheck.INDETERMINATE; else -> TodoCheck.UNCHECKED }
+                isEnabled = canUpdate && !off
+                onTap = { setStatus(p, eid, item) }
+            }
+            // Kästchen 20 dp sichtbar, Trefferfläche 40 dp (wie ha-checkbox :before)
+            r.addView(check, LayoutParams(ctx.dpi(40), ctx.dpi(40)).apply { marginStart = -ctx.dpi(10); marginEnd = ctx.dpi(16 - 10) })
+            val col = LinearLayout(ctx).apply {
+                orientation = VERTICAL
+                if (multi) setPadding(0, ctx.dpi(8), 0, ctx.dpi(8))
+            }
+            col.addView(TextView(ctx).apply {
+                text = str(item, "summary"); setTextColor(C.TEXT); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f)
+                if (done) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+            })
+            if (desc.isNotEmpty()) col.addView(TextView(ctx).apply {
+                text = Templates.markdown(desc); setTextColor(C.DIM); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f)
+                maxLines = 3; ellipsize = TextUtils.TruncateAt.END
+            })
+            if (due != null) {
+                val now = ZonedDateTime.now()
+                val overdue = due.isBefore(now)
+                val color = if (overdue && !done) WARNING else C.DIM
+                val dueLine = LinearLayout(ctx).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                dueLine.addView(IconView(ctx, 14, false).apply { set("mdi:clock", color, false) },
+                    LayoutParams(WRAP, WRAP).apply { marginEnd = ctx.dpi(4) })
+                val today = !str(item, "due").contains('T') && due.toLocalDate() == now.toLocalDate()
+                dueLine.addView(TextView(ctx).apply {
+                    text = if (today) I18n.s(R.string.todo_today) else relative(due, now)
+                    setTextColor(color); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f)
+                })
+                col.addView(dueLine)
+            }
+            r.addView(col, LayoutParams(0, WRAP, 1f))
+            if (showDelete) {
+                val del = IconView(ctx, 24, false).apply {
+                    set("mdi:delete", C.DIM, false); isClickable = true
+                    background = pressBg(ctx, Color.TRANSPARENT, HaUi.alpha(C.TEXT, 0.12f), 24f)
+                    setOnClickListener { remove(p, eid, listOf(str(item, "uid"))) }
+                }
+                r.addView(del, LayoutParams(ctx.dpi(48), ctx.dpi(48)))
+            }
+            return r
+        }
+    }
+}
+
+/** Kästchen wie ha-checkbox (20 dp, Rand 2 dp, Radius 4 dp, Primärfüllung, Haken 0,9). */
+@SuppressLint("ViewConstructor")
+class TodoCheck(ctx: Context) : View(ctx) {
+    companion object { const val UNCHECKED = 0; const val CHECKED = 1; const val INDETERMINATE = 2 }
+    var state = UNCHECKED
+        set(v) { field = v; invalidate() }
+    var onTap: (() -> Unit)? = null
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val box = RectF()
+    private val tick = Path()
+
+    init { isClickable = true; setOnClickListener { if (isEnabled) onTap?.invoke() } }
+
+    override fun setEnabled(enabled: Boolean) { super.setEnabled(enabled); invalidate() }
+
+    override fun onDraw(c: Canvas) {
+        val s = context.dpf(20f); val bw = context.dpf(2f); val r = context.dpf(4f)
+        val x = (width - s) / 2f; val y = (height - s) / 2f
+        val a = if (isEnabled) 1f else 0.5f
+        if (state == UNCHECKED) {
+            box.set(x + bw / 2, y + bw / 2, x + s - bw / 2, y + s - bw / 2)
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = bw; paint.color = HaUi.alpha(C.DIM, a)
+            c.drawRoundRect(box, r, r, paint)
+            return
+        }
+        box.set(x, y, x + s, y + s)
+        paint.style = Paint.Style.FILL; paint.color = HaUi.alpha(TodoListCard.PRIMARY, a)
+        c.drawRoundRect(box, r, r, paint)
+        paint.style = Paint.Style.STROKE; paint.strokeWidth = context.dpf(2f); paint.strokeCap = Paint.Cap.ROUND
+        paint.strokeJoin = Paint.Join.ROUND; paint.color = HaUi.alpha(Color.WHITE, a)
+        val k = s * 0.9f; val ox = x + (s - k) / 2; val oy = y + (s - k) / 2
+        if (state == INDETERMINATE) {
+            c.drawLine(ox + k * 0.25f, oy + k / 2, ox + k * 0.75f, oy + k / 2, paint)
+        } else {
+            tick.reset(); tick.moveTo(ox + k * 0.22f, oy + k * 0.52f); tick.lineTo(ox + k * 0.42f, oy + k * 0.72f)
+            tick.lineTo(ox + k * 0.78f, oy + k * 0.32f)
+            c.drawPath(tick, paint)
+        }
+    }
+}

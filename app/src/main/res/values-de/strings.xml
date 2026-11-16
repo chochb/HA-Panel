@@ -59,4 +59,26 @@
         <item quantity="one">%d Karte noch nicht unterstützt</item>
         <item quantity="other">%d Karten noch nicht unterstützt</item>
     </plurals>
+    <!-- To-do-Liste (Texte wie HA-Frontend) -->
+    <string name="todo_unchecked">Aktiv</string>
+    <string name="todo_no_unchecked">Du hast keine Aufgaben!</string>
+    <string name="todo_checked">Erledigt</string>
+    <string name="todo_no_status">Kein Status</string>
+    <string name="todo_clear">Erledigte Einträge entfernen</string>
+    <string name="todo_add_item">Eintrag hinzufügen</string>
+    <string name="todo_today">Heute</string>
+    <string name="todo_delete_item">Eintrag löschen</string>
+    <string name="todo_delete_confirm_title">Erledigte Einträge entfernen?</string>
+    <plurals name="todo_delete_confirm_text">
+        <item quantity="one">%d Eintrag wird dauerhaft von der To-do-Liste entfernt.</item>
+        <item quantity="other">%d Einträge werden dauerhaft von der To-do-Liste entfernt.</item>
+    </plurals>
+    <string name="todo_summary">Name der Aufgabe</string>
+    <string name="todo_description">Beschreibung</string>
+    <string name="todo_due">Fälligkeitsdatum</string>
+    <string name="todo_edit_item">Eintrag bearbeiten</string>
+    <string name="todo_save_item">Eintrag speichern</string>
+    <string name="todo_confirm_delete">Möchtest du diesen Eintrag löschen?</string>
+    <string name="todo_not_all_required">Nicht alle Pflichtfelder sind ausgefüllt</string>
+    <string name="delete">Löschen</string>
 </resources>
