@@ -80,5 +80,7 @@
     <string name="todo_save_item">Eintrag speichern</string>
     <string name="todo_confirm_delete">Möchtest du diesen Eintrag löschen?</string>
     <string name="todo_not_all_required">Nicht alle Pflichtfelder sind ausgefüllt</string>
+    <string name="todo_reorder_items">Einträge neu anordnen</string>
+    <string name="todo_exit_reorder">Modus zum Neuanordnen beenden</string>
     <string name="delete">Löschen</string>
 </resources>

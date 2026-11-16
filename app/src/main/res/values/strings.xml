@@ -81,5 +81,7 @@
     <string name="todo_save_item">Save item</string>
     <string name="todo_confirm_delete">Do you want to delete this item?</string>
     <string name="todo_not_all_required">Not all required fields are filled in</string>
+    <string name="todo_reorder_items">Reorder items</string>
+    <string name="todo_exit_reorder">Exit reorder mode</string>
     <string name="delete">Delete</string>
 </resources>

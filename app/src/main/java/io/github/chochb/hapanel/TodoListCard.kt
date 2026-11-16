@@ -49,7 +49,8 @@ import java.time.temporal.WeekFields
  * Eingabezeile „Eintrag hinzufügen“, Menü „Erledigte Einträge entfernen“, Bearbeiten-Dialog wie dialog-todo-item-editor.
  * Maße: Kopf 24 sp, Eingabe 16 16 0, Abschnittskopf 14 sp medium (0 16, oben 8), Zeile min. 40 dp mit 20 dp Rand,
  * Kästchen 20 dp + 16 dp Abstand, Name 16 sp, Beschreibung/Fälligkeit 12 sp (Beschreibung max. 3 Zeilen), Trenner 1 dp (10 dp Abstand).
- * Nicht umgesetzt: Neu anordnen per Ziehen (MOVE_TODO_ITEM), `theme`.
+ * Neu anordnen (MOVE_TODO_ITEM) wie HA: Menü bei „Aktiv“, Ziehgriff, `todo/item/move` mit previous_uid.
+ * Nicht umgesetzt: `theme`.
  */
 object TodoListCard : CardType {
     override val types = setOf("todo-list")
@@ -81,6 +82,7 @@ object TodoListCard : CardType {
     private const val F_CREATE = 1
     private const val F_DELETE = 2
     private const val F_UPDATE = 4
+    private const val F_MOVE = 8
     private const val F_DUE_DATE = 16
     private const val F_DUE_DATETIME = 32
     private const val F_DESCRIPTION = 64
@@ -118,20 +120,43 @@ object TodoListCard : CardType {
 
     private fun target(id: String) = JSONObject().put("entity_id", id)
 
-    fun setStatus(p: Panel, id: String, item: JSONObject) {
-        val next = if (str(item, "status") == "needs_action") "completed" else "needs_action"
-        p.call("todo.update_item", target(id), JSONObject()
-            .put("item", str(item, "uid")).put("rename", str(item, "summary")).put("status", next))
+    /**
+     * Dienst todo.<service> aufrufen. Mit Ansicht v wird die Änderung sofort lokal angezeigt (optimistisch),
+     * die Liste aus todo/item/subscribe ersetzt sie danach; bei einem Fehler wird der alte Stand wiederhergestellt.
+     */
+    private fun send(p: Panel, id: String, service: String, data: JSONObject, v: TodoListView?, mutate: ((MutableList<JSONObject>) -> Unit)? = null) {
+        val before = if (v != null && mutate != null) v.applyLocal(mutate) else null
+        val req = JSONObject().put("type", "call_service").put("domain", "todo").put("service", service)
+            .put("service_data", data).put("target", target(id))
+        val sent = p.client?.request(req) { ok, msg ->
+            if (!ok) {
+                AppLog.add("todo.$service: " + (msg.optJSONObject("error")?.optString("message") ?: "?"))
+                before?.let { v?.restore(it) }
+            }
+        } ?: -1
+        if (sent < 0) before?.let { v?.restore(it) }
     }
 
-    fun remove(p: Panel, id: String, uids: List<String>) =
-        p.call("todo.remove_item", target(id), JSONObject().put("item", JSONArray(uids)))
+    fun setStatus(p: Panel, id: String, item: JSONObject, v: TodoListView? = null) {
+        val uid = str(item, "uid")
+        val next = if (str(item, "status") == "needs_action") "completed" else "needs_action"
+        send(p, id, "update_item", JSONObject().put("item", uid).put("rename", str(item, "summary")).put("status", next), v) { l ->
+            l.firstOrNull { str(it, "uid") == uid }?.put("status", next)
+        }
+    }
 
-    fun add(p: Panel, id: String, summary: String, description: String? = null, due: String? = null) {
+    fun remove(p: Panel, id: String, uids: List<String>, v: TodoListView? = null) =
+        send(p, id, "remove_item", JSONObject().put("item", JSONArray(uids)), v) { l -> l.removeAll { str(it, "uid") in uids } }
+
+    fun add(p: Panel, id: String, summary: String, description: String? = null, due: String? = null, v: TodoListView? = null) {
         val d = JSONObject().put("item", summary)
         if (!description.isNullOrEmpty()) d.put("description", description)
         putDue(d, due)
-        p.call("todo.add_item", target(id), d)
+        // vorläufiger Eintrag am Ende (shopping_list hängt an); die Liste aus HA ersetzt ihn
+        send(p, id, "add_item", d, v) { l ->
+            l.add(JSONObject().put("uid", "local-" + System.nanoTime()).put("summary", summary).put("status", "needs_action")
+                .put("description", description ?: "").apply { if (due != null) put("due", due) })
+        }
     }
 
     private fun putDue(d: JSONObject, due: String?) {
@@ -142,7 +167,7 @@ object TodoListCard : CardType {
     // --- Bearbeiten-Dialog (dialog-todo-item-editor) ---
 
     /** item = null: neuer Eintrag (nur bei due_date_period, wie HA), summary vorbelegt. */
-    fun editDialog(p: Panel, id: String, item: JSONObject?, summary: String = "") {
+    fun editDialog(p: Panel, id: String, item: JSONObject?, summary: String = "", v: TodoListView? = null) {
         val ctx = p.act
         val isNew = item == null
         val canUpdate = supports(p, id, F_UPDATE)
@@ -222,7 +247,7 @@ object TodoListCard : CardType {
                 if (s.isEmpty()) { Toast.makeText(ctx, I18n.s(R.string.todo_not_all_required), Toast.LENGTH_SHORT).show(); return@setOnClickListener }
                 val d = desc.text.toString()
                 if (isNew) {
-                    add(p, id, s, if (withDesc) d else null, if (withDate) due else null)
+                    add(p, id, s, if (withDesc) d else null, if (withDate) due else null, v)
                 } else {
                     val data = JSONObject().put("item", str(item, "uid")).put("rename", s).put("status", status)
                     if (withDesc) data.put("description", d.ifEmpty { JSONObject.NULL })
@@ -230,7 +255,14 @@ object TodoListCard : CardType {
                         if (due != null) putDue(data, due)
                         else if (str(item, "due").isNotEmpty()) data.put(if (withTime) "due_datetime" else "due_date", JSONObject.NULL)
                     }
-                    p.call("todo.update_item", target(id), data)
+                    val uid = str(item, "uid")
+                    send(p, id, "update_item", data, v) { l ->
+                        l.firstOrNull { str(it, "uid") == uid }?.let { o ->
+                            o.put("summary", s).put("status", status)
+                            if (withDesc) o.put("description", d)
+                            if (withDate) { if (due != null) o.put("due", due) else o.remove("due") }
+                        }
+                    }
                 }
                 dlg.dismiss()
             }
@@ -238,7 +270,7 @@ object TodoListCard : CardType {
                 AlertDialog.Builder(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                     .setTitle(I18n.s(R.string.todo_delete_item)).setMessage(I18n.s(R.string.todo_confirm_delete))
                     .setNegativeButton(I18n.s(R.string.cancel), null)
-                    .setPositiveButton(I18n.s(R.string.delete)) { _, _ -> remove(p, id, listOf(str(item, "uid"))); dlg.dismiss() }
+                    .setPositiveButton(I18n.s(R.string.delete)) { _, _ -> remove(p, id, listOf(str(item, "uid")), v); dlg.dismiss() }
                     .show()
             }
         }
@@ -309,6 +341,11 @@ object TodoListCard : CardType {
     class TodoListView(private val p: Panel, private val cfg: JSONObject, private val eid: String) : LinearLayout(p.act) {
         private val ctx = p.act
         private var items: JSONArray? = null
+        /** Neu-anordnen-Modus (HA _reordering). */
+        private var reordering = false
+        /** Während des Ziehens kein Neuaufbau; danach nachholen. */
+        private var dragging = false
+        private var renderPending = false
         private val list = LinearLayout(ctx).apply { orientation = VERTICAL }
         private val addRow = LinearLayout(ctx).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         private val input = EditText(ctx)
@@ -378,7 +415,7 @@ object TodoListCard : CardType {
         private fun addItem() {
             val s = input.text.toString()
             if (s.isEmpty() || unavailable()) return
-            if (cfg.has("due_date_period")) editDialog(p, eid, null, s) else add(p, eid, s)
+            if (cfg.has("due_date_period")) editDialog(p, eid, null, s, v = this@TodoListView) else add(p, eid, s, v = this@TodoListView)
             input.setText("")
         }
 
@@ -426,6 +463,7 @@ object TodoListCard : CardType {
         }
 
         fun render() {
+            if (dragging) { renderPending = true; return }
             val off = unavailable()
             addRow.visibility = if (!cfg.optBoolean("hide_create") && has(F_CREATE)) VISIBLE else GONE
             input.isEnabled = !off
@@ -437,19 +475,29 @@ object TodoListCard : CardType {
             val noStatus = pick(all, setOf(null), until)
             val checked = pick(all, setOf("completed"), until)
             val hideHeaders = cfg.optBoolean("hide_section_headers")
+            // Menü „neu anordnen“ nur ohne feste Sortierung und mit MOVE (HA _renderMenu)
+            val canReorder = cfg.optString("display_order", "none").ifEmpty { "none" } == "none" && has(F_MOVE)
+            if (!canReorder) reordering = false
+            val menu: ((View) -> Unit)? = if (canReorder) { anchor -> reorderMenu(anchor) } else null
             if (unchecked.isEmpty() && noStatus.isEmpty()) {
                 list.addView(TextView(ctx).apply {
                     text = I18n.s(R.string.todo_no_unchecked); setTextColor(C.TEXT); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
                     setPadding(ctx.dpi(32), ctx.dpi(16 + 14), ctx.dpi(32), ctx.dpi(16 + 14))
                 })
+            } else if (reordering) {
+                // Aktiv und ohne Status gemeinsam, in Listenreihenfolge, mit Ziehgriff
+                list.addView(header(I18n.s(R.string.todo_reorder_items), menu))
+                val box = LinearLayout(ctx).apply { orientation = VERTICAL }
+                pick(all, setOf(null, "needs_action"), until).forEach { box.addView(row(it, off, box)) }
+                list.addView(box, LayoutParams(MATCH, WRAP))
             }
-            if (unchecked.isNotEmpty()) {
-                if (!hideHeaders) list.addView(header(I18n.s(R.string.todo_unchecked), null))
+            if (!reordering && unchecked.isNotEmpty()) {
+                if (!hideHeaders) list.addView(header(I18n.s(R.string.todo_unchecked), menu))
                 unchecked.forEach { list.addView(row(it, off)) }
             }
-            if (noStatus.isNotEmpty()) {
+            if (!reordering && noStatus.isNotEmpty()) {
                 if (unchecked.isNotEmpty()) list.addView(divider())
-                list.addView(header(I18n.s(R.string.todo_no_status), null))
+                list.addView(header(I18n.s(R.string.todo_no_status), if (unchecked.isEmpty()) menu else null))
                 noStatus.forEach { list.addView(row(it, off)) }
             }
             if (!cfg.optBoolean("hide_completed") && checked.isNotEmpty()) {
@@ -459,6 +507,85 @@ object TodoListCard : CardType {
             }
             // Unterkante wie ha-list (8 dp)
             list.addView(View(ctx), LayoutParams(MATCH, ctx.dpi(8)))
+        }
+
+        /** Änderung sofort anzeigen (auf Kopien); Rückgabe: alter Stand für restore. */
+        fun applyLocal(mutate: (MutableList<JSONObject>) -> Unit): JSONArray? {
+            val arr = items ?: return null
+            val list = (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.let { o -> JSONObject(o.toString()) } }.toMutableList()
+            mutate(list)
+            items = JSONArray(list); render()
+            return arr
+        }
+
+        fun restore(arr: JSONArray) { items = arr; render() }
+
+        private fun reorderMenu(anchor: View) {
+            val pm = PopupMenu(ContextThemeWrapper(ctx, android.R.style.Theme_DeviceDefault), anchor, Gravity.END)
+            pm.menu.add(I18n.s(if (reordering) R.string.todo_exit_reorder else R.string.todo_reorder_items))
+            pm.setOnMenuItemClickListener { reordering = !reordering; render(); true }
+            pm.show()
+        }
+
+        /**
+         * Ziehen am Griff (wie ha-sortable): Zeile folgt dem Finger, Nachbarn tauschen ab halber Höhe.
+         * Verschoben wird immer der Nachbar, nie die gezogene Zeile – sonst bricht Android die Berührung ab.
+         * Beim Loslassen: Reihenfolge lokal übernehmen, dann todo/item/move mit previous_uid (wie HA _moveItem).
+         */
+        @SuppressLint("ClickableViewAccessibility")
+        private fun dragHandle(handle: View, r: View, box: LinearLayout) {
+            var lastY = 0f; var startIdx = 0
+            handle.setOnTouchListener { _, e ->
+                when (e.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        handle.parent.requestDisallowInterceptTouchEvent(true)
+                        dragging = true; lastY = e.rawY; startIdx = box.indexOfChild(r)
+                        r.translationZ = ctx.dpf(8f); r.setBackgroundColor(0xFF2C3037.toInt())
+                    }
+                    android.view.MotionEvent.ACTION_MOVE -> {
+                        r.translationY += e.rawY - lastY; lastY = e.rawY
+                        val i = box.indexOfChild(r)
+                        if (r.translationY > 0 && i < box.childCount - 1) {
+                            val next = box.getChildAt(i + 1)
+                            if (r.translationY > next.height / 2f) {
+                                box.removeView(next); box.addView(next, i); r.translationY -= next.height
+                            }
+                        } else if (r.translationY < 0 && i > 0) {
+                            val prev = box.getChildAt(i - 1)
+                            if (-r.translationY > prev.height / 2f) {
+                                box.removeView(prev); box.addView(prev, i); r.translationY += prev.height
+                            }
+                        }
+                    }
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                        r.translationY = 0f; r.translationZ = 0f; r.background = null
+                        dragging = false
+                        val i = box.indexOfChild(r)
+                        if (i != startIdx) moveItem(r.tag as String, if (i > 0) box.getChildAt(i - 1).tag as String else null)
+                        else if (renderPending) { renderPending = false; render() }
+                    }
+                }
+                true
+            }
+        }
+
+        private fun moveItem(uid: String, previous: String?) {
+            val arr = items ?: return
+            val before = arr
+            val list = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.toMutableList()
+            val moved = list.firstOrNull { str(it, "uid") == uid } ?: return
+            list.remove(moved)
+            val at = if (previous == null) 0 else list.indexOfFirst { str(it, "uid") == previous } + 1
+            list.add(at.coerceIn(0, list.size), moved)
+            items = JSONArray(list); renderPending = false; render()
+            val req = JSONObject().put("type", "todo/item/move").put("entity_id", eid).put("uid", uid)
+            if (previous != null) req.put("previous_uid", previous)
+            p.client?.request(req) { ok, msg ->
+                if (!ok) {
+                    AppLog.add("todo/item/move: " + (msg.optJSONObject("error")?.optString("message") ?: "?"))
+                    items = before; render()
+                }
+            }
         }
 
         private fun divider() = View(ctx).apply {
@@ -495,36 +622,38 @@ object TodoListCard : CardType {
                     .setTitle(I18n.s(R.string.todo_delete_confirm_title))
                     .setMessage(I18n.plural(R.plurals.todo_delete_confirm_text, uids.size))
                     .setNegativeButton(I18n.s(R.string.cancel), null)
-                    .setPositiveButton(I18n.s(R.string.delete)) { _, _ -> remove(p, eid, uids) }
+                    .setPositiveButton(I18n.s(R.string.delete)) { _, _ -> remove(p, eid, uids, this@TodoListView) }
                     .show()
                 true
             }
             pm.show()
         }
 
-        private fun row(item: JSONObject, off: Boolean): View {
+        private fun row(item: JSONObject, off: Boolean, dragBox: LinearLayout? = null): View {
             val canUpdate = has(F_UPDATE)
-            val showDelete = has(F_DELETE) && !canUpdate
+            val showHandle = dragBox != null && str(item, "status") != "completed"
+            val showDelete = !showHandle && has(F_DELETE) && !canUpdate
             val done = str(item, "status") == "completed"
             val due = dueOf(item)
             val desc = str(item, "description")
             val multi = desc.isNotEmpty() || due != null
             val r = LinearLayout(ctx).apply {
                 orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(40)
-                setPadding(ctx.dpi(20), 0, ctx.dpi(if (showDelete) 12 else 20), 0)
+                setPadding(ctx.dpi(20), 0, ctx.dpi(if (showDelete || showHandle) 12 else 20), 0)
+                tag = str(item, "uid")
                 isEnabled = !off
                 if (canUpdate) {
                     background = pressBg(ctx, Color.TRANSPARENT, HaUi.alpha(C.TEXT, 0.08f), 0f)
                     isClickable = true
                     setOnClickListener {
-                        if (cfg.optString("item_tap_action") == "toggle") setStatus(p, eid, item) else editDialog(p, eid, item)
+                        if (cfg.optString("item_tap_action") == "toggle") setStatus(p, eid, item, this@TodoListView) else editDialog(p, eid, item, v = this@TodoListView)
                     }
                 }
             }
             val check = TodoCheck(ctx).apply {
                 state = when (str(item, "status")) { "completed" -> TodoCheck.CHECKED; "" -> TodoCheck.INDETERMINATE; else -> TodoCheck.UNCHECKED }
                 isEnabled = canUpdate && !off
-                onTap = { setStatus(p, eid, item) }
+                onTap = { setStatus(p, eid, item, this@TodoListView) }
             }
             // Kästchen 20 dp sichtbar, Trefferfläche 40 dp (wie ha-checkbox :before)
             r.addView(check, LayoutParams(ctx.dpi(40), ctx.dpi(40)).apply { marginStart = -ctx.dpi(10); marginEnd = ctx.dpi(16 - 10) })
@@ -559,9 +688,15 @@ object TodoListCard : CardType {
                 val del = IconView(ctx, 24, false).apply {
                     set("mdi:delete", C.DIM, false); isClickable = true
                     background = pressBg(ctx, Color.TRANSPARENT, HaUi.alpha(C.TEXT, 0.12f), 24f)
-                    setOnClickListener { remove(p, eid, listOf(str(item, "uid"))) }
+                    setOnClickListener { remove(p, eid, listOf(str(item, "uid")), this@TodoListView) }
                 }
                 r.addView(del, LayoutParams(ctx.dpi(48), ctx.dpi(48)))
+            }
+            if (showHandle) {
+                // Griff wie HA .handle (Symbol 24 dp, Abstand 0 4); Trefferfläche 48 dp
+                val h = IconView(ctx, 24, false).apply { set("mdi:drag-horizontal-variant", C.DIM, false) }
+                r.addView(h, LayoutParams(ctx.dpi(48), ctx.dpi(40)))
+                dragHandle(h, r, dragBox!!)
             }
             return r
         }
