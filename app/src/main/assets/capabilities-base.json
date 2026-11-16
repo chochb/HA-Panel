@@ -152,6 +152,12 @@
     "not": [
       "condition",
       "conditions"
+    ],
+    "": [
+      "entity",
+      "entity_id",
+      "state",
+      "state_not"
     ]
   },
   "badges": {

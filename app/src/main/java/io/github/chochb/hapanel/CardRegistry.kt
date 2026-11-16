@@ -37,6 +37,7 @@ object CardRegistry {
     val ALL: List<CardType> = listOf(
         TileCard, HeadingCard, ClockCard, WeatherForecastCard, ButtonCard, ThermostatCardType,
         StackCard, GridCard, MarkdownCard, MushroomTemplateCard, BubbleCard, PictureCard,
+        EntitiesCard, ConditionalCard,
     )
 
     private val byType: Map<String, CardType> = buildMap {

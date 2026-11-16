@@ -13,10 +13,14 @@ object Registry {
     private val deviceName = HashMap<String, String>()
     private val deviceArea = HashMap<String, String>()
     private val areaName = HashMap<String, String>()
+    private val platform = HashMap<String, String>()      // entity_id -> Integration (pl)
+    private val transKey = HashMap<String, String>()      // entity_id -> translation_key (tk)
+    private val precision = HashMap<String, Int>()        // entity_id -> Anzeigegenauigkeit (dp)
+    private val tr = HashMap<String, String>()            // Übersetzungen (component.….state.…)
     @Volatile var loaded = false; private set
 
     fun load(c: HaClient, done: () -> Unit) {
-        var pending = 3
+        var pending = 4
         fun step() { if (--pending == 0) { loaded = true; done() } }
         c.request(JSONObject().put("type", "config/entity_registry/list_for_display")) { ok, msg ->
             if (ok) msg.optJSONObject("result")?.optJSONArray("entities")?.let { a ->
@@ -26,8 +30,20 @@ object Registry {
                     entityName[id] = if (e.has("en")) e.optString("en") else null
                     e.optString("di").takeIf { it.isNotEmpty() }?.let { entityDevice[id] = it }
                     e.optString("ai").takeIf { it.isNotEmpty() }?.let { entityArea[id] = it }
+                    e.optString("pl").takeIf { it.isNotEmpty() }?.let { platform[id] = it }
+                    e.optString("tk").takeIf { it.isNotEmpty() }?.let { transKey[id] = it }
+                    if (e.has("dp")) precision[id] = e.optInt("dp")
                 }
             }
+            // Zustandsübersetzungen der beteiligten Integrationen (wie HA formatEntityState)
+            val pls = org.json.JSONArray(platform.values.toSortedSet().toList())
+            pending++
+            c.request(JSONObject().put("type", "frontend/get_translations").put("language", LANGUAGE).put("category", "entity")
+                .put("integration", pls)) { ok2, m2 -> if (ok2) addTr(m2); step() }
+            step()
+        }
+        c.request(JSONObject().put("type", "frontend/get_translations").put("language", LANGUAGE).put("category", "entity_component")) { ok, msg ->
+            if (ok) addTr(msg)
             step()
         }
         c.request(JSONObject().put("type", "config/device_registry/list")) { ok, msg ->
@@ -52,6 +68,32 @@ object Registry {
             step()
         }
     }
+
+    /** Sprache der Übersetzungen (die App ist deutsch). */
+    private const val LANGUAGE = "de"
+
+    private fun addTr(msg: JSONObject) {
+        val r = msg.optJSONObject("result")?.optJSONObject("resources") ?: return
+        val it = r.keys()
+        var n = 0
+        while (it.hasNext()) { val k = it.next(); if (k.contains(".state.")) { tr[k] = r.optString(k); n++ } }
+        AppLog.add("Uebersetzungen: $n Zustaende (${transKey.size} Entitaeten mit Schluessel)")
+    }
+
+    /**
+     * Übersetzter Zustand wie HA: zuerst die Entität selbst (Integration + translation_key),
+     * dann die Domäne nach Geräteklasse bzw. allgemein. null = keine Übersetzung bekannt.
+     */
+    fun translateState(id: String, state: String, deviceClass: String): String? {
+        val d = Ha.domain(id)
+        val pl = platform[id]; val tk = transKey[id]
+        if (pl != null && tk != null) tr["component.$pl.entity.$d.$tk.state.$state"]?.let { return it }
+        if (deviceClass.isNotEmpty()) tr["component.$d.entity_component.$deviceClass.state.$state"]?.let { return it }
+        return tr["component.$d.entity_component._.state.$state"]
+    }
+
+    /** Anzeigegenauigkeit aus dem Entitätsregister (Nutzer- oder vorgeschlagene), sonst null. */
+    fun precision(id: String): Int? = precision[id]
 
     private fun device(id: String) = entityDevice[id]?.let { deviceName[it] }
     private fun area(id: String) = (entityArea[id] ?: entityDevice[id]?.let { deviceArea[it] })?.let { areaName[it] }

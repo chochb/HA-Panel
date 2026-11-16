@@ -112,11 +112,13 @@ object Ha {
         if (s == "unavailable") return "Nicht verfügbar"
         if (s == "unknown") return "Unbekannt"
         val dc = st.attrs.optString("device_class")
-        return when (domain(id)) {
+        val out = when (domain(id)) {
             "sensor", "number", "input_number" -> {
                 val unit = st.attrs.optString("unit_of_measurement")
                 val num = s.toDoubleOrNull()
-                val v = if (num != null) fmtNum(s) else s
+                val dp = Registry.precision(id)
+                val v = if (num != null && dp != null) String.format(Locale.GERMANY, "%.${dp}f", num)
+                    else if (num != null) fmtNum(s) else Registry.translateState(id, s, dc) ?: s
                 if (unit.isNotEmpty()) "$v $unit" else v
             }
             "binary_sensor" -> when (dc) {
@@ -142,6 +144,8 @@ object Ha {
             "person", "device_tracker" -> if (s == "home") "Zuhause" else if (s == "not_home") "Abwesend" else s
             else -> s
         }
+        // was die eigene Zuordnung nicht kennt: Übersetzung aus HA (Integration bzw. Domäne)
+        return if (out == s) Registry.translateState(id, s, dc) ?: s else out
     }
 
     /** state_content einer Tile-Karte (String oder Liste). */

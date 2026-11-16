@@ -1,0 +1,377 @@
+package io.github.chochb.hapanel
+
+import android.annotation.SuppressLint
+import android.app.AlertDialog
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.text.InputType
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.roundToInt
+
+/**
+ * Entitätenkarte nach HA (hui-entities-card, hui-generic-entity-row):
+ * Kopfzeile 24 sp (Zeilenhöhe 48, Abstand 12/16/16), Inhalt 0 16 16, Zeilen min. 40 dp mit 8 dp Abstand;
+ * Symbol 40 dp (Glyphe 24), Name 14 sp mit 16 dp Abstand, Wert/Steuerelement rechts.
+ * Zeilentypen: Text, Schalter, Taste (button/input_button/script/scene), Auswahl (select/input_select),
+ * Zahl (number/input_number, Regler oder Eingabe), Datum/Uhrzeit (input_datetime), Abschnitt, Trennlinie.
+ */
+object EntitiesCard : CardType {
+    override val types = setOf("entities")
+
+    /** Was die Prüfung der Integration zu diesem Typ wissen muss (Schlüssel, Werte, überflüssige Optionen). */
+    override val specs = mapOf(
+        "entities" to """
+            {
+              "keys": ["title", "entities", "state_color"],
+              "superfluous": ["theme", "show_header_toggle"]
+            }
+        """.trimIndent(),
+    )
+
+    /** HA-Primärfarbe (Standard-Theme), für Schalter, Regler und Textknöpfe. */
+    private const val PRIMARY = 0xFF03A9F4.toInt()
+
+    override fun create(card: JSONObject, p: Panel): View? {
+        val ctx = p.act
+        val rows = card.optJSONArray("entities") ?: return null
+        val stateColor = card.optBoolean("state_color", false)
+        val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; background = cardBg(ctx) }
+        val title = card.optString("title").trim()
+        if (title.isNotEmpty()) {
+            root.addView(TextView(ctx).apply {
+                text = title; setTextSize(TypedValue.COMPLEX_UNIT_DIP, 24f); setTextColor(C.TEXT)
+                maxLines = 1; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER_VERTICAL
+                setPadding(ctx.dpi(16), ctx.dpi(12), ctx.dpi(16), ctx.dpi(16))
+            }, LinearLayout.LayoutParams(MATCH, ctx.dpi(12 + 48 + 16)))
+        }
+        val box = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(ctx.dpi(16), if (title.isEmpty()) ctx.dpi(16) else 0, ctx.dpi(16), ctx.dpi(16))
+        }
+        root.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
+        for (i in 0 until rows.length()) {
+            val cfg = when (val r = rows.opt(i)) {
+                is String -> JSONObject().put("entity", r)
+                is JSONObject -> r
+                else -> continue
+            }
+            val v = row(cfg, p, stateColor) ?: continue
+            box.addView(v, LinearLayout.LayoutParams(MATCH, WRAP).apply { if (box.childCount > 0) topMargin = ctx.dpi(8) })
+            cfg.optJSONArray("visibility")?.let { p.visibility(v, it, cfg.optString("entity").ifEmpty { null }) }
+        }
+        return root
+    }
+
+    private fun row(cfg: JSONObject, p: Panel, stateColor: Boolean): View? {
+        val ctx = p.act
+        when (cfg.optString("type")) {
+            "section" -> return section(ctx, cfg.optString("label"))
+            "divider" -> return View(ctx).apply {
+                setBackgroundColor(HaUi.alpha(C.DIM, 0.25f)); minimumHeight = ctx.dpi(1)
+                layoutParams = LinearLayout.LayoutParams(MATCH, ctx.dpi(1))
+            }
+            "", "simple-entity" -> Unit
+            else -> return null  // weitere Sonderzeilen (attribute, buttons, weblink …) noch nicht
+        }
+        val id = cfg.optString("entity").ifEmpty { return null }
+        val d = Ha.domain(id)
+        val line = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(40)
+        }
+        val icon = IconView(ctx, 40, false).apply { setTextSize(TypedValue.COMPLEX_UNIT_DIP, 24f); gravity = Gravity.CENTER }
+        val name = TextView(ctx).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+        }
+        val info = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        info.addView(icon, LinearLayout.LayoutParams(ctx.dpi(40), ctx.dpi(40)))
+        val iconCfg = cfg.optString("icon").ifEmpty { null }
+
+        // Auswahl: HA zeigt hier den Namen als Feldbeschriftung statt als eigene Spalte
+        if (d == "select" || d == "input_select") {
+            val sel = RowSelect(ctx)
+            line.addView(info, LinearLayout.LayoutParams(WRAP, WRAP))
+            line.addView(sel, LinearLayout.LayoutParams(0, ctx.dpi(56), 1f).apply { marginStart = ctx.dpi(16) })
+            p.bind(id) {
+                val st = p.state(id)
+                icon.set(iconCfg ?: Icons.forEntity(id, st), iconColor(id, st, stateColor), false)
+                val opts = st?.attrs?.optJSONArray("options").toList()
+                sel.set(Ha.cardName(cfg, "name", st, id) ?: id, st?.state, opts, { o -> Registry.translateState(id, o, "") ?: o }) { o ->
+                    p.callEntity("$d.select_option", id, JSONObject().put("option", o))
+                }
+            }
+            attachActions(info, p, cfg, id, "more-info")
+            return line
+        }
+
+        info.addView(name, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(16) })
+        line.addView(info, LinearLayout.LayoutParams(0, WRAP, 1f))
+        val value: View? = when (d) {
+            "button", "input_button" -> textButton(ctx, cfg.optString("action_name").ifEmpty { "Drücken" }) {
+                p.callEntity("$d.press", id)
+            }
+            "script" -> textButton(ctx, cfg.optString("action_name").ifEmpty { "Ausführen" }) { p.callEntity("script.turn_on", id) }
+            "scene" -> textButton(ctx, cfg.optString("action_name").ifEmpty { "Aktivieren" }) { p.callEntity("scene.turn_on", id) }
+            "number", "input_number" -> numberControl(ctx, p, id, d)
+            "input_datetime" -> dateTimeControl(ctx, p, id)
+            else -> if (d in Ha.TOGGLEABLE) RowSwitch(ctx) { p.toggle(id) }.also { sw ->
+                p.bind(id) { sw.checked = p.state(id)?.state == "on"; sw.isEnabled = p.state(id)?.state != "unavailable" }
+            } else null
+        }
+        val text = TextView(ctx).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(C.TEXT); gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+        }
+        if (value != null) {
+            line.addView(value, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(8) })
+        } else {
+            line.addView(text, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(8) })
+        }
+        p.bind(id) {
+            val st = p.state(id)
+            name.text = Ha.cardName(cfg, "name", st, id) ?: id
+            icon.set(iconCfg ?: Icons.forEntity(id, st), iconColor(id, st, stateColor), false)
+            if (value == null) text.text = Ha.stateText(id, st)
+        }
+        attachActions(info, p, cfg, id, "more-info")
+        return line
+    }
+
+    private fun iconColor(id: String, st: EntityState?, stateColor: Boolean): Int =
+        if (stateColor && StateColor.isActive(id, st)) StateColor.stateColor(id, st) ?: StateColor.ICON else StateColor.ICON
+
+    /** Abschnittszeile: Trennlinie über die ganze Breite, darunter die Beschriftung (500, 16 dp Abstand). */
+    private fun section(ctx: Context, label: String): View = LinearLayout(ctx).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(View(ctx).apply { setBackgroundColor(HaUi.alpha(C.DIM, 0.25f)) },
+            LinearLayout.LayoutParams(MATCH, ctx.dpi(1)).apply { topMargin = ctx.dpi(8); marginStart = -ctx.dpi(16); marginEnd = -ctx.dpi(16) })
+        if (label.isNotEmpty()) addView(TextView(ctx).apply {
+            text = label; setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(C.TEXT)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(8); topMargin = ctx.dpi(16); bottomMargin = ctx.dpi(8) })
+    }
+
+    private fun textButton(ctx: Context, label: String, onClick: () -> Unit): TextView = TextView(ctx).apply {
+        text = label; setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(PRIMARY)
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); gravity = Gravity.CENTER
+        minHeight = ctx.dpi(36); minWidth = ctx.dpi(64); setPadding(ctx.dpi(8), 0, ctx.dpi(8), 0)
+        background = HaUi.pressable(ctx, PRIMARY, 0f); isClickable = true
+        setOnClickListener { onClick() }
+    }
+
+    /** Zahl: Regler (mode slider bzw. auto mit ≤ 256 Schritten) oder Eingabefeld, Wert rechts daneben. */
+    private fun numberControl(ctx: Context, p: Panel, id: String, d: String): View {
+        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val slider = RowSlider(ctx) { v -> p.callEntity("$d.set_value", id, JSONObject().put("value", v)) }
+        val value = TextView(ctx).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(C.TEXT); gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            maxLines = 1
+        }
+        row.addView(slider, LinearLayout.LayoutParams(ctx.dpi(140), ctx.dpi(40)))
+        row.addView(value, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(8) })
+        p.bind(id) {
+            val st = p.state(id)
+            val a = st?.attrs ?: JSONObject()
+            val min = a.optDouble("min", 0.0); val max = a.optDouble("max", 100.0); val step = a.optDouble("step", 1.0)
+            val mode = a.optString("mode", "auto")
+            val known = st != null && st.state != "unavailable" && st.state != "unknown"
+            val useSlider = known && (mode == "slider" || (mode == "auto" && step > 0 && (max - min) / step <= 256))
+            slider.visibility = if (useSlider) View.VISIBLE else View.GONE
+            slider.range(min, max, step)
+            st?.state?.toDoubleOrNull()?.let { slider.set(it) }
+            value.text = Ha.stateText(id, st)
+            value.background = if (useSlider || !known) null else underline(ctx)
+            value.isClickable = !useSlider && known
+            value.setOnClickListener(if (useSlider || !known) null else View.OnClickListener {
+                editNumber(ctx, Ha.cardName(JSONObject(), "name", st, id) ?: id, st?.state.orEmpty(), min, max) { v ->
+                    p.callEntity("$d.set_value", id, JSONObject().put("value", v))
+                }
+            })
+            if (!useSlider && known) value.setPadding(ctx.dpi(8), ctx.dpi(6), ctx.dpi(8), ctx.dpi(6)) else value.setPadding(0, 0, 0, 0)
+        }
+        return row
+    }
+
+    /** Datum/Uhrzeit: Anzeige wie HA, Antippen öffnet die Android-Auswahl; gesetzt über input_datetime.set_datetime. */
+    private fun dateTimeControl(ctx: Context, p: Panel, id: String): View {
+        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val date = field(ctx); val time = field(ctx)
+        row.addView(date, LinearLayout.LayoutParams(WRAP, WRAP))
+        row.addView(time, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(8) })
+        p.bind(id) {
+            val a = p.state(id)?.attrs ?: JSONObject()
+            val hasDate = a.optBoolean("has_date", false); val hasTime = a.optBoolean("has_time", false)
+            val y = a.optInt("year", 2000); val mo = a.optInt("month", 1); val dd = a.optInt("day", 1)
+            val h = a.optInt("hour", 0); val mi = a.optInt("minute", 0)
+            date.visibility = if (hasDate) View.VISIBLE else View.GONE
+            time.visibility = if (hasTime) View.VISIBLE else View.GONE
+            date.text = String.format(java.util.Locale.GERMANY, "%02d.%02d.%04d", dd, mo, y)
+            time.text = String.format(java.util.Locale.GERMANY, "%02d:%02d", h, mi)
+            date.setOnClickListener {
+                DatePickerDialog(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert, { _, ny, nm, nd ->
+                    p.callEntity("input_datetime.set_datetime", id,
+                        JSONObject().put("date", String.format(java.util.Locale.US, "%04d-%02d-%02d", ny, nm + 1, nd)))
+                }, y, mo - 1, dd).show()
+            }
+            time.setOnClickListener {
+                TimePickerDialog(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert, { _, nh, nmin ->
+                    p.callEntity("input_datetime.set_datetime", id,
+                        JSONObject().put("time", String.format(java.util.Locale.US, "%02d:%02d:00", nh, nmin)))
+                }, h, mi, true).show()
+            }
+        }
+        return row
+    }
+
+    private fun field(ctx: Context) = TextView(ctx).apply {
+        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(C.TEXT); gravity = Gravity.CENTER
+        background = underline(ctx); isClickable = true; setPadding(ctx.dpi(8), ctx.dpi(6), ctx.dpi(8), ctx.dpi(6))
+    }
+
+    private fun underline(ctx: Context) = android.graphics.drawable.LayerDrawable(arrayOf(
+        android.graphics.drawable.ColorDrawable(HaUi.alpha(C.TEXT, 0.06f)),
+        android.graphics.drawable.ColorDrawable(HaUi.alpha(C.DIM, 0.6f)),
+    )).apply { setLayerGravity(1, Gravity.BOTTOM or Gravity.FILL_HORIZONTAL); setLayerHeight(1, ctx.dpi(1)) }
+
+    private fun editNumber(ctx: Context, title: String, cur: String, min: Double, max: Double, onSet: (Double) -> Unit) {
+        val input = EditText(ctx).apply {
+            setText(cur); setSelectAllOnFocus(true); setTextColor(C.TEXT)
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+        }
+        AlertDialog.Builder(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(title).setView(input)
+            .setPositiveButton("OK") { _, _ ->
+                input.text.toString().replace(',', '.').toDoubleOrNull()?.coerceIn(min, max)?.let(onSet)
+            }
+            .setNegativeButton("Abbrechen", null).show()
+    }
+}
+
+/** Kleiner Schalter wie ha-entity-toggle (Spur 36 × 14, Knopf 20). */
+@SuppressLint("ViewConstructor")
+class RowSwitch(ctx: Context, private val onToggle: () -> Unit) : View(ctx) {
+    var checked = false
+        set(v) { field = v; invalidate() }
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val r = RectF()
+    init { isClickable = true; setOnClickListener { if (isEnabled) onToggle() } }
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(context.dpi(48), context.dpi(40))
+    override fun onDraw(c: Canvas) {
+        val cy = height / 2f; val tw = context.dpf(36f); val th = context.dpf(14f); val x0 = (width - tw) / 2f
+        val on = checked && isEnabled
+        paint.color = if (on) HaUi.alpha(0xFF03A9F4.toInt(), 0.5f) else HaUi.alpha(C.DIM, 0.5f)
+        r.set(x0, cy - th / 2, x0 + tw, cy + th / 2); c.drawRoundRect(r, th / 2, th / 2, paint)
+        paint.color = if (on) 0xFF03A9F4.toInt() else if (isEnabled) 0xFFBDBDBD.toInt() else 0xFF616161.toInt()
+        val rad = context.dpf(10f)
+        c.drawCircle(if (checked) x0 + tw - rad + context.dpf(2f) else x0 + rad - context.dpf(2f), cy, rad, paint)
+    }
+}
+
+/** Schmaler Regler wie ha-slider (Spur 4, Knopf 16), meldet den Wert beim Loslassen. */
+@SuppressLint("ViewConstructor", "ClickableViewAccessibility")
+class RowSlider(ctx: Context, private val onCommit: (Double) -> Unit) : View(ctx) {
+    private var min = 0.0; private var max = 100.0; private var step = 1.0; private var value = 0.0
+    private var dragging = false
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val r = RectF()
+
+    fun range(min: Double, max: Double, step: Double) { this.min = min; this.max = if (max > min) max else min + 1; this.step = step; invalidate() }
+    fun set(v: Double) { if (!dragging) { value = v; invalidate() } }
+
+    private fun pad() = context.dpf(10f)
+    private fun frac() = ((value - min) / (max - min)).coerceIn(0.0, 1.0).toFloat()
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        val w = width - 2 * pad()
+        val f = ((e.x - pad()) / w).coerceIn(0f, 1f)
+        var v = min + f * (max - min)
+        if (step > 0) v = min + ((v - min) / step).roundToInt() * step
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { dragging = true; parent?.requestDisallowInterceptTouchEvent(true); value = v; invalidate() }
+            MotionEvent.ACTION_MOVE -> { value = v; invalidate() }
+            MotionEvent.ACTION_UP -> { value = v; dragging = false; invalidate(); onCommit(v) }
+            MotionEvent.ACTION_CANCEL -> dragging = false
+        }
+        return true
+    }
+
+    override fun onDraw(c: Canvas) {
+        val cy = height / 2f; val x0 = pad(); val x1 = width - pad(); val th = context.dpf(4f)
+        val xv = x0 + frac() * (x1 - x0)
+        paint.color = HaUi.alpha(0xFF03A9F4.toInt(), 0.3f); r.set(x0, cy - th / 2, x1, cy + th / 2); c.drawRoundRect(r, th / 2, th / 2, paint)
+        paint.color = 0xFF03A9F4.toInt(); r.set(x0, cy - th / 2, xv, cy + th / 2); c.drawRoundRect(r, th / 2, th / 2, paint)
+        c.drawCircle(xv, cy, context.dpf(8f), paint)
+    }
+}
+
+/** Auswahlfeld wie ha-select (gefüllt): Beschriftung 12 sp oben, Wert 16 sp, Pfeil rechts; Auswahl als Dialog. */
+class RowSelect(ctx: Context) : LinearLayout(ctx) {
+    private val label = TextView(ctx).apply { setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f); setTextColor(C.DIM); maxLines = 1 }
+    private val value = TextView(ctx).apply {
+        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+    }
+    private var opts: List<String> = emptyList()
+    private var sel: String? = null
+    private var pick: (String) -> Unit = {}
+
+    init {
+        orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        setPadding(ctx.dpi(16), ctx.dpi(6), ctx.dpi(8), ctx.dpi(6))
+        background = HaUi.rounded(ctx, HaUi.alpha(C.TEXT, 0.06f), 4f)
+        val col = LinearLayout(ctx).apply { orientation = VERTICAL; addView(label); addView(value) }
+        addView(col, LayoutParams(0, WRAP, 1f))
+        addView(HaUi.iconText(ctx, "mdi:menu-down", 24f, C.DIM))
+        isClickable = true
+        setOnClickListener {
+            if (opts.isNotEmpty()) HaUi.choose(ctx, label.text.toString(), opts.map { labelOf(it) }, opts.map { null }, opts.indexOf(sel)) { i -> pick(opts[i]) }
+        }
+    }
+
+    private var labelOf: (String) -> String = { it }
+
+    fun set(name: String, selected: String?, options: List<String>, labelOf: (String) -> String, onPick: (String) -> Unit) {
+        label.text = name; sel = selected; opts = options; pick = onPick; this.labelOf = labelOf
+        value.text = when (selected) { null -> "–"; "unavailable" -> "Nicht verfügbar"; "unknown" -> "Unbekannt"; else -> labelOf(selected) }
+    }
+}
+
+/**
+ * Bedingte Karte (conditional): zeigt die innere Karte nur, wenn alle Bedingungen erfüllt sind.
+ * Bedingungen wie bei `visibility`; das alte Format ohne `condition` (entity + state/state_not) gilt als Zustandsbedingung.
+ */
+object ConditionalCard : CardType {
+    override val types = setOf("conditional")
+
+    /** Was die Prüfung der Integration zu diesem Typ wissen muss (Schlüssel, Werte, überflüssige Optionen). */
+    override val specs = mapOf(
+        "conditional" to """
+            {
+              "keys": ["conditions", "card"]
+            }
+        """.trimIndent(),
+    )
+
+    override fun defaultSize(card: JSONObject): SectionGrid.LP = card.optJSONObject("card")?.let { Cards.lp(it) } ?: SectionGrid.LP(12, 0)
+
+    override fun create(card: JSONObject, p: Panel): View? {
+        val inner = card.optJSONObject("card") ?: return null
+        val v = Cards.create(inner, p) ?: return null
+        val conds = card.optJSONArray("conditions") ?: JSONArray()
+        if (conds.length() > 0) p.visibility(v, conds, inner.optString("entity").ifEmpty { null })
+        return v
+    }
+}

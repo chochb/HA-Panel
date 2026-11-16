@@ -24,7 +24,9 @@ object Visibility {
         else -> spec.toString() == v
     }
 
-    private fun one(c: JSONObject, p: Panel, def: String?): Boolean = when (c.optString("condition")) {
+    private fun one(c: JSONObject, p: Panel, def: String?): Boolean = when (
+        c.optString("condition").ifEmpty { if (c.has("entity") || c.has("entity_id")) "state" else "" }
+    ) {
         "state" -> {
             val st = entityOf(c, def)?.let { p.state(it) }
             val v = st?.let { if (c.has("attribute")) it.attrs.optString(c.getString("attribute")) else it.state }

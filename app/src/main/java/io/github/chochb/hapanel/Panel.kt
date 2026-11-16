@@ -43,7 +43,8 @@ class Panel(val act: MainActivity) {
     }
 
     private fun apply(v: Vis) {
-        val vis = if (Visibility.eval(v.conds, this, v.entity)) View.VISIBLE else View.GONE
+        val ok = visibles.filter { it.view === v.view }.all { Visibility.eval(it.conds, this, it.entity) }
+        val vis = if (ok) View.VISIBLE else View.GONE
         if (v.view.visibility != vis) v.view.visibility = vis
     }
 
