@@ -1,0 +1,129 @@
+package io.github.chochb.hapanel
+
+import android.graphics.Typeface
+import android.text.TextUtils
+import android.util.Log
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextClock
+import android.widget.TextView
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Kachel (tile). */
+object TileCard : CardType {
+    override val types = setOf("tile")
+
+    override fun defaultSize(card: JSONObject) = SectionGrid.LP(6, if ((card.optJSONArray("features")?.length() ?: 0) == 0 || card.optString("features_position") == "inline") 1 else 0)
+
+    override fun create(card: JSONObject, p: Panel): View? = tile(card, p)
+
+    /**
+     * Kachel nach HA (hui-tile-card / ha-tile-container): Inhaltszeile min. 56 dp, Innenabstand 10 dp, Abstand 10 dp;
+     * Symbol 36 dp rund (Kachelfarbe 20 %), Symbol 24 dp in Kachelfarbe; Name 14 sp medium, Zustand 12 sp;
+     * Funktionen 42 dp hoch, 12 dp Abstand, Rand 0 12 12. Kachelfarbe nach HA-Zustandsfarben (StateColor).
+     */
+    private fun tile(card: JSONObject, p: Panel): View {
+        val ctx = p.act
+        val id = card.optString("entity")
+        val vertical = card.optBoolean("vertical", false)
+        val cfgColor = card.optString("color").ifEmpty { null }
+        val root = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = cardBg(ctx)
+        }
+        val content = LinearLayout(ctx).apply {
+            orientation = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            if (!vertical) gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = ctx.dpi(56)
+            if (vertical) setPadding(ctx.dpi(8), ctx.dpi(10), ctx.dpi(8), ctx.dpi(10)) else setPadding(ctx.dpi(10), 0, ctx.dpi(10), 0)
+        }
+        val iconBg = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL }
+        val icon = IconView(ctx, 36, false).apply { setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 24f); background = iconBg }
+        val name = TextView(ctx).apply {
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); letterSpacing = 0.1f / 14f
+            includeFontPadding = false; setLineSpacing(0f, 1f); minHeight = ctx.dpi(21)
+            gravity = if (vertical) Gravity.CENTER else Gravity.START or Gravity.CENTER_VERTICAL
+        }
+        val state = TextView(ctx).apply {
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 12f); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            letterSpacing = 0.4f / 12f; includeFontPadding = false
+            gravity = if (vertical) Gravity.CENTER else Gravity.START
+        }
+        val texts = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = if (vertical) Gravity.CENTER_HORIZONTAL else Gravity.CENTER_VERTICAL
+            addView(name, LinearLayout.LayoutParams(MATCH, WRAP)); addView(state, LinearLayout.LayoutParams(MATCH, WRAP))
+        }
+        val iconBox = android.widget.FrameLayout(ctx)
+        iconBox.addView(icon, android.widget.FrameLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)))
+        val pic = android.widget.ImageView(ctx).apply {
+            scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(C.BTN) }
+            clipToOutline = true; visibility = View.GONE
+        }
+        iconBox.addView(pic, android.widget.FrameLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)))
+        // Abzeichen (ha-tile-badge): 16 dp, oben rechts 3 dp ueber den Symbolkreis hinaus
+        val badgeBg = android.graphics.drawable.GradientDrawable().apply { cornerRadius = ctx.dpf(8f) }
+        val badge = HaUi.iconText(ctx, "mdi:circle", 12f, android.graphics.Color.WHITE).apply {
+            background = badgeBg; visibility = View.GONE; translationX = ctx.dpf(3f); translationY = -ctx.dpf(3f)
+        }
+        iconBox.addView(badge, android.widget.FrameLayout.LayoutParams(ctx.dpi(16), ctx.dpi(16), Gravity.TOP or Gravity.END))
+        iconBox.clipChildren = false; content.clipChildren = false; content.clipToPadding = false
+        content.addView(iconBox, LinearLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)))
+        if (vertical) content.addView(texts, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(10) })
+        else content.addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(10) })
+
+        val feats = card.optJSONArray("features")?.let { a ->
+            (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { f -> Features.create(f, id, p, null, cfgColor) } }
+        } ?: emptyList()
+        val inline = !vertical && card.optString("features_position") == "inline" && feats.isNotEmpty()
+        val below = if (inline) feats.drop(1) else feats
+        val fixedRows = (card.optJSONObject("grid_options")?.opt("rows") as? Number)?.toInt()
+        if (inline) {
+            val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            row.addView(content, LinearLayout.LayoutParams(0, MATCH, 1f))
+            val h = if (below.isEmpty() || fixedRows == null) 36 else HaUi.HEIGHT
+            row.addView(feats[0], LinearLayout.LayoutParams(0, ctx.dpi(h), 1f).apply { marginEnd = ctx.dpi(12) })
+            root.addView(row, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { height = 0 })
+            row.minimumHeight = ctx.dpi(56)
+        } else {
+            root.addView(content, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        }
+        if (below.isNotEmpty()) {
+            val box = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(ctx.dpi(12), 0, ctx.dpi(12), ctx.dpi(12))
+            }
+            below.forEachIndexed { i, v -> box.addView(v, LinearLayout.LayoutParams(MATCH, ctx.dpi(HaUi.HEIGHT)).apply { if (i > 0) topMargin = ctx.dpi(HaUi.GAP) }) }
+            root.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
+        }
+
+        val showPic = card.optBoolean("show_entity_picture", false)
+        val hideState = card.optBoolean("hide_state", false)
+        if (hideState) state.visibility = View.GONE
+        val iconCfg = card.optString("icon").ifEmpty { null }
+        p.bind(id) {
+            val st = p.state(id)
+            name.text = Ha.cardName(card, "name", st, id)
+            val col = StateColor.tileColor(id, st, cfgColor)
+            icon.set(iconCfg ?: Icons.forEntity(id, st), col, false)
+            iconBg.setColor(HaUi.alpha(col, 0.2f))
+            val b = TileBadge.of(id, st)
+            if (b == null) badge.visibility = View.GONE
+            else { badge.visibility = View.VISIBLE; badge.text = Mdi.glyph(b.first); badgeBg.setColor(b.second) }
+            if (!hideState) state.text = Ha.stateContent(id, st, card.opt("state_content"))
+            if (showPic) {
+                val u = st?.attrs?.optString("entity_picture")?.takeIf { it.isNotEmpty() }
+                if (u == null) { pic.visibility = View.GONE; pic.tag = null }
+                else Images.load(u, pic, ctx.dpi(72)) { ok -> pic.visibility = if (ok) View.VISIBLE else View.GONE }
+            }
+        }
+        attachActions(root, p, card, id, "more-info")
+        attachActions(iconBox, p, card, id, if (Ha.domain(id) in Ha.TOGGLEABLE) "toggle" else "more-info", "icon_")
+        return root
+    }
+}
