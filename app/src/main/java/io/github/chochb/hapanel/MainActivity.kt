@@ -48,6 +48,7 @@ class MainActivity : Activity(), HaClient.Listener {
         I18n.init(this)
         AppLog.init(this)
         AppLog.add("Start ${BuildConfigLite.VERSION}")
+        Theme.init(this, prefs.getString("theme_themes", null), prefs.getString("theme_selection", null))
         Icons.onLoaded = { handler.removeCallbacks(refreshIcons); handler.postDelayed(refreshIcons, 300) }
         panel = Panel(this)
         readConfig(intent)
@@ -597,6 +598,10 @@ class MainActivity : Activity(), HaClient.Listener {
             if (ok) { panel.userId = msg.optJSONObject("result")?.optString("id"); panel.tick() }
         }
         Icons.load(c)
+        Theme.load(c) {
+            prefs.edit().putString("theme_themes", Theme.themesJson()).putString("theme_selection", Theme.selectionJson()).apply()
+            runOnUiThread { render() }
+        }
         Registry.load(c) { runOnUiThread { if (config != null) render() } }
         subscribedIds = emptySet()
         if (config != null) subscribeEntities()

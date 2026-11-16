@@ -1,0 +1,272 @@
+package io.github.chochb.hapanel
+
+import android.content.Context
+import android.graphics.Color
+import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * HA-Themes wie im Browser.
+ *
+ * Ebenen (oberste zuerst), wie `applyThemesOnElement` + `themes-mixin` im HA-Frontend:
+ *  1. `modes.dark` bzw. `modes.light` des gewählten Themes
+ *  2. Variablen des Themes (ohne `modes`)
+ *  3. Primär-/Akzentfarbe aus dem Profil (nur beim Standard-Theme)
+ *  4. Dunkel-Variablen des HA-Standard-Themes (nur im Dunkelmodus)
+ *  5. Hell-Variablen des HA-Standard-Themes (immer)
+ * Für Ebenen 1–4 werden `rgb-<name>` aus Hex-Werten abgeleitet, wie HA es tut.
+ * Standardwerte: `assets/theme-default.json`, erzeugt mit `tools/extract_theme_defaults.py`.
+ */
+object Theme {
+    private class State(
+        val layers: List<Map<String, String>>,
+        val dark: Boolean,
+        val name: String
+    ) {
+        val colors = ConcurrentHashMap<String, Int>()
+        val missing: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    }
+
+    private var light: Map<String, String> = emptyMap()
+    private var darkBase: Map<String, String> = emptyMap()
+    @Volatile private var themes: JSONObject? = null
+    @Volatile private var selection: JSONObject? = null
+    @Volatile private var state = State(emptyList(), true, "default")
+
+    /** Ersatz, wenn das Profil keinen Modus festlegt (HA: Systemeinstellung des Browsers). */
+    @Volatile var systemDark = true
+
+    val dark get() = state.dark
+    val name get() = state.name
+
+    fun init(ctx: Context, cachedThemes: String?, cachedSelection: String?) {
+        try {
+            val j = JSONObject(ctx.assets.open("theme-default.json").bufferedReader().use { it.readText() })
+            light = toMap(j.optJSONObject("light"))
+            darkBase = toMap(j.optJSONObject("dark"))
+        } catch (e: Exception) {
+            AppLog.add("Theme-Standardwerte fehlen: ${e.message}")
+        }
+        themes = cachedThemes?.let { runCatching { JSONObject(it) }.getOrNull() }
+        selection = cachedSelection?.let { runCatching { JSONObject(it) }.getOrNull() }
+        rebuild()
+    }
+
+    /** Antwort von `frontend/get_themes`. true = Darstellung hat sich geändert. */
+    fun setThemes(j: JSONObject?): Boolean { themes = j; return rebuild() }
+
+    /** Wert von `frontend/get_user_data` Schlüssel `theme` (`{theme, dark, primaryColor, accentColor}`). */
+    fun setSelection(j: JSONObject?): Boolean { selection = j; return rebuild() }
+
+    fun themesJson(): String? = themes?.toString()
+    fun selectionJson(): String? = selection?.toString()
+
+    /** Auswahl wie HA `_applyTheme`. */
+    private fun rebuild(): Boolean {
+        val before = signature()
+        val sel = selection
+        var d = if (sel != null && sel.has("dark") && !sel.isNull("dark")) sel.optBoolean("dark") else systemDark
+        val all = themes?.optJSONObject("themes")
+        val defDark = themes?.optString("default_dark_theme").orEmpty().takeUnless { it == "null" }.orEmpty()
+        val defTheme = themes?.optString("default_theme").orEmpty().ifEmpty { "default" }
+        val tn = sel?.optString("theme").orEmpty().ifEmpty { if (d && defDark.isNotEmpty()) defDark else defTheme }
+        val t = if (tn != "default") all?.optJSONObject(tn) else null
+        if (t != null) {
+            val modes = t.optJSONObject("modes")
+            if (modes != null && modes.has("dark")) { if (!modes.has("light")) d = true } else d = false
+        }
+        val layers = ArrayList<Map<String, String>>()
+        if (t != null) {
+            t.optJSONObject("modes")?.optJSONObject(if (d) "dark" else "light")?.let { layers += withRgb(toMap(it)) }
+            layers += withRgb(toMap(t))
+        }
+        if (tn == "default" && sel != null) {
+            val m = HashMap<String, String>()
+            sel.optString("primaryColor").takeIf { it.isNotEmpty() && it != "null" }?.let { m["primary-color"] = it }
+            sel.optString("accentColor").takeIf { it.isNotEmpty() && it != "null" }?.let { m["accent-color"] = it }
+            if (m.isNotEmpty()) layers += withRgb(m)
+        }
+        if (d) {
+            layers += withRgb(LEGACY_DARK)
+            layers += withRgb(darkBase)
+        }
+        layers += light
+        state = State(layers, d, if (t != null) tn else "default")
+        val changed = signature() != before
+        if (changed) AppLog.add("Theme: ${state.name}, ${if (d) "dunkel" else "hell"}")
+        return changed
+    }
+
+    /**
+     * Übergang (App 0.25): bisherige feste Farben der App über dem dunklen Standard-Theme,
+     * damit die Umstellung pixelgleich bleibt. Wird im nächsten Schritt entfernt.
+     */
+    private val LEGACY_DARK = mapOf(
+        "primary-background-color" to "#111316",
+        "card-background-color" to "#22252b",
+        "primary-text-color" to "#eceff4",
+        "secondary-text-color" to "#9aa0a8"
+    )
+
+    private fun signature(): String {
+        val s = state
+        return s.name + "|" + s.dark + "|" + s.layers.dropLast(1).joinToString("|") { it.hashCode().toString() }
+    }
+
+    private fun toMap(o: JSONObject?): Map<String, String> {
+        if (o == null) return emptyMap()
+        val m = LinkedHashMap<String, String>()
+        for (k in o.keys()) {
+            val v = o.opt(k)
+            if (v == null || v == JSONObject.NULL || v is JSONObject || v is org.json.JSONArray) continue
+            m[k.removePrefix("--")] = v.toString()
+        }
+        return m
+    }
+
+    /** HA ergänzt zu jedem Hex-Wert `rgb-<name>` = "r,g,b", sofern nicht gesetzt. */
+    private fun withRgb(m: Map<String, String>): Map<String, String> {
+        val out = LinkedHashMap(m)
+        for ((k, v) in m) {
+            if (!v.trim().startsWith("#")) continue
+            val key = "rgb-$k"
+            if (out.containsKey(key)) continue
+            val c = parseHex(v.trim()) ?: continue
+            out[key] = "${Color.red(c)},${Color.green(c)},${Color.blue(c)}"
+        }
+        return out
+    }
+
+    // --- Abfrage ---
+
+    /** Rohwert einer Variablen (ohne "--"), oberste Ebene gewinnt. */
+    fun raw(name: String): String? {
+        for (l in state.layers) l[name]?.let { return it }
+        return null
+    }
+
+    /** Farbe einer Variablen oder null. */
+    fun colorOrNull(name: String): Int? {
+        val s = state
+        s.colors[name]?.let { return it }
+        if (name in s.missing) return null
+        val c = raw(name)?.let { parse(it) }
+        if (c != null) s.colors[name] = c else s.missing += name
+        return c
+    }
+
+    fun color(name: String, fallback: Int): Int = colorOrNull(name) ?: fallback
+
+    /** Erste gesetzte Variable der Kette, z. B. `ha-card-background` → `card-background-color`. */
+    fun color(names: Array<String>, fallback: Int): Int {
+        for (n in names) colorOrNull(n)?.let { return it }
+        return fallback
+    }
+
+    /** Länge in px (= dp in der App), z. B. `ha-card-border-radius`. */
+    fun px(name: String): Float? {
+        val v = expand(raw(name) ?: return null, 0).trim()
+        return Regex("^(-?[0-9.]+)(px)?$").find(v)?.groupValues?.get(1)?.toFloatOrNull()
+    }
+
+    /** Beliebigen CSS-Farbwert auswerten (auch `var(--x)` und `rgba(var(--rgb-x), .2)`). */
+    fun parse(value: String): Int? {
+        val v = expand(value, 0).trim().lowercase()
+        if (v.isEmpty()) return null
+        if (v.startsWith("#")) return parseHex(v)
+        if (v == "transparent") return Color.TRANSPARENT
+        Regex("^rgba?\\((.*)\\)$").find(v)?.let { m ->
+            val p = m.groupValues[1].split(Regex("[,/\\s]+")).filter { it.isNotEmpty() }
+            if (p.size < 3) return null
+            val ch = p.take(3).map { num(it, 255f) ?: return null }
+            val a = if (p.size >= 4) (num(p[3], 1f) ?: return null) else 1f
+            return Color.argb((a.coerceIn(0f, 1f) * 255 + 0.5f).toInt(), ch[0].toInt().coerceIn(0, 255), ch[1].toInt().coerceIn(0, 255), ch[2].toInt().coerceIn(0, 255))
+        }
+        Regex("^hsla?\\((.*)\\)$").find(v)?.let { m ->
+            val p = m.groupValues[1].split(Regex("[,/\\s]+")).filter { it.isNotEmpty() }
+            if (p.size < 3) return null
+            val h = p[0].removeSuffix("deg").toFloatOrNull() ?: return null
+            val s = num(p[1], 1f) ?: return null
+            val l = num(p[2], 1f) ?: return null
+            val a = if (p.size >= 4) (num(p[3], 1f) ?: return null) else 1f
+            val c = hsl(h, s, l)
+            return (c and 0x00FFFFFF) or ((a.coerceIn(0f, 1f) * 255 + 0.5f).toInt() shl 24)
+        }
+        return try { Color.parseColor(v) } catch (e: Exception) { null }
+    }
+
+    /** Zahl oder Prozent; `scale` = Wert bei 100 %. */
+    private fun num(s: String, scale: Float): Float? =
+        if (s.endsWith("%")) s.dropLast(1).toFloatOrNull()?.let { it / 100f * scale } else s.toFloatOrNull()
+
+    private fun hsl(h: Float, s: Float, l: Float): Int {
+        val c = (1 - Math.abs(2 * l - 1)) * s
+        val hh = ((h % 360) + 360) % 360 / 60f
+        val x = c * (1 - Math.abs(hh % 2 - 1))
+        val (r, g, b) = when (hh.toInt()) {
+            0 -> Triple(c, x, 0f); 1 -> Triple(x, c, 0f); 2 -> Triple(0f, c, x)
+            3 -> Triple(0f, x, c); 4 -> Triple(x, 0f, c); else -> Triple(c, 0f, x)
+        }
+        val m = l - c / 2
+        return Color.rgb(((r + m) * 255 + 0.5f).toInt(), ((g + m) * 255 + 0.5f).toInt(), ((b + m) * 255 + 0.5f).toInt())
+    }
+
+    /** #rgb, #rgba, #rrggbb, #rrggbbaa (CSS-Reihenfolge, Alpha zuletzt). */
+    fun parseHex(v: String): Int? {
+        val h = v.removePrefix("#")
+        val full = when (h.length) {
+            3, 4 -> h.map { "$it$it" }.joinToString("")
+            6, 8 -> h
+            else -> return null
+        }
+        val n = full.toLongOrNull(16) ?: return null
+        return if (full.length == 6) (0xFF000000 or n).toInt()
+        else (((n and 0xFF) shl 24) or (n shr 8)).toInt()
+    }
+
+    /** `var(--name, ersatz)` rekursiv einsetzen. */
+    fun expand(s: String, depth: Int): String {
+        if (depth > 12 || !s.contains("var(")) return s
+        val sb = StringBuilder()
+        var i = 0
+        while (i < s.length) {
+            val j = s.indexOf("var(", i)
+            if (j < 0) { sb.append(s, i, s.length); break }
+            sb.append(s, i, j)
+            var lvl = 0; var k = j + 3; var comma = -1
+            while (k < s.length) {
+                when (s[k]) {
+                    '(' -> lvl++
+                    ')' -> { lvl--; if (lvl == 0) break }
+                    ',' -> if (lvl == 1 && comma < 0) comma = k
+                }
+                k++
+            }
+            if (k >= s.length) { sb.append(s, j, s.length); break }
+            val name = s.substring(j + 4, if (comma >= 0) comma else k).trim().removePrefix("--")
+            val fb = if (comma >= 0) s.substring(comma + 1, k).trim() else null
+            val v = raw(name) ?: fb
+            if (v != null) sb.append(expand(v, depth + 1))
+            i = k + 1
+        }
+        return sb.toString()
+    }
+
+    // --- Anbindung an HA ---
+
+    /** Themes und Profilauswahl laden und abonnieren; onChange bei geänderter Darstellung. */
+    fun load(c: HaClient, onChange: () -> Unit) {
+        fun fetchThemes() = c.request(JSONObject().put("type", "frontend/get_themes")) { ok, msg ->
+            if (ok && setThemes(msg.optJSONObject("result"))) onChange()
+        }
+        fetchThemes()
+        c.subscribe(JSONObject().put("type", "subscribe_events").put("event_type", "themes_updated")) { fetchThemes() }
+        c.subscribe(JSONObject().put("type", "frontend/subscribe_user_data").put("key", "theme"), onResult = { ok, _ ->
+            if (!ok) c.request(JSONObject().put("type", "frontend/get_user_data").put("key", "theme")) { ok2, m2 ->
+                if (ok2 && setSelection(m2.optJSONObject("result")?.optJSONObject("value"))) onChange()
+            }
+        }) { ev ->
+            if (setSelection(ev.optJSONObject("value"))) onChange()
+        }
+    }
+}

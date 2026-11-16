@@ -12,10 +12,10 @@ object StateColor {
     val RED = 0xFFF44336.toInt(); val TEAL = 0xFF009688.toInt(); val YELLOW = 0xFFFFEB3B.toInt()
     val BROWN = 0xFF795548.toInt(); val LIGHT_GREY = 0xFFBDBDBD.toInt(); val DARK_GREY = 0xFF606060.toInt()
 
-    /** --state-icon-color, --state-inactive-color, --state-unavailable-color (dunkles Theme). */
-    val ICON = 0xFF44739E.toInt()
-    val INACTIVE = GREY
-    val UNAVAILABLE = 0xFF6F6F6F.toInt()
+    /** --state-icon-color, --state-inactive-color, --state-unavailable-color (aus dem Theme, Ersatz: dunkles Standard-Theme). */
+    val ICON: Int get() = Theme.color("state-icon-color", 0xFF44739E.toInt())
+    val INACTIVE: Int get() = Theme.color("state-inactive-color", GREY)
+    val UNAVAILABLE: Int get() = Theme.color("state-unavailable-color", 0xFF6F6F6F.toInt())
 
     /** Benannte Farben fuer die Kartenoption color (HA computeCssColor). */
     val NAMED = mapOf(
@@ -116,7 +116,7 @@ object StateColor {
         val d = Ha.domain(id)
         val dc = st.attrs.optString("device_class")
         if (d == "sensor" && dc == "battery") {
-            s.toDoubleOrNull()?.let { v -> return VARS[if (v >= 70) "--state-sensor-battery-high-color" else if (v >= 30) "--state-sensor-battery-medium-color" else "--state-sensor-battery-low-color"] }
+            s.toDoubleOrNull()?.let { v -> val k = if (v >= 70) "--state-sensor-battery-high-color" else if (v >= 30) "--state-sensor-battery-medium-color" else "--state-sensor-battery-low-color"; return Theme.colorOrNull(k.removePrefix("--")) ?: VARS[k] }
         }
         if (d !in COLORED) return null
         val key = s.replace(Regex("[^a-z0-9]+"), "_")
@@ -125,7 +125,7 @@ object StateColor {
             if (dc.isNotEmpty()) "--state-$d-$dc-$key-color" else null,
             "--state-$d-$key-color", "--state-$d-$act-color", "--state-$act-color"
         )
-        for (c in cands) VARS[c]?.let { return it }
+        for (c in cands) (Theme.colorOrNull(c.removePrefix("--")) ?: VARS[c])?.let { return it }
         return if (act == "active") null else INACTIVE
     }
 
