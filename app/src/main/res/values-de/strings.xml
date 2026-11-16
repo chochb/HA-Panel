@@ -55,4 +55,8 @@
         <item quantity="one">Vor %d Tag</item>
         <item quantity="other">Vor %d Tagen</item>
     </plurals>
+    <plurals name="unsupported_cards">
+        <item quantity="one">%d Karte noch nicht unterstützt</item>
+        <item quantity="other">%d Karten noch nicht unterstützt</item>
+    </plurals>
 </resources>

@@ -299,7 +299,7 @@ class MainActivity : Activity(), HaClient.Listener {
         val footer = view.optJSONObject("footer")?.optJSONObject("card")?.let { c -> Cards.create(c, p) }
         if (p.unsupported > 0) add(TextView(this).apply {
             setTextColor(C.DIM); textSize = 11f; gravity = Gravity.CENTER
-            text = "${p.unsupported} Karte(n) noch nicht unterstützt"
+            text = I18n.plural(R.plurals.unsupported_cards, p.unsupported)
         }, 16)
 
         scroll.addView(col)

@@ -13,6 +13,10 @@ import java.util.Locale
 object I18n {
     @Volatile var lang: String = "de"; private set
     @Volatile var locale: Locale = Locale.GERMANY; private set
+    /** Zeitformat und Zeitzone aus dem HA-Profil (für Uhren): language|system|12|24, local|server. */
+    @Volatile var timeFormat: String = "language"
+    @Volatile var timeZoneMode: String = "local"
+    @Volatile var serverTimeZone: String? = null
     private var app: Context? = null
     private var res: Resources? = null
 
@@ -49,6 +53,7 @@ object I18n {
     private fun apply(tag: String) {
         lang = tag
         locale = Locale.forLanguageTag(tag)
+        Locale.setDefault(locale)   // u. a. für TextClock (Monats-/Tagesnamen, AM/PM)
         val ctx = app ?: return
         val cfg = Configuration(ctx.resources.configuration)
         cfg.setLocale(locale)

@@ -22,10 +22,14 @@ object Registry {
     /** Sprache aus HA ermitteln (Profil des Display-Benutzers, sonst Systemsprache), dann Register und Übersetzungen laden. */
     fun load(c: HaClient, done: () -> Unit) {
         c.request(JSONObject().put("type", "frontend/get_user_data").put("key", "language")) { ok, msg ->
-            val l = if (ok) msg.optJSONObject("result")?.optJSONObject("value")?.optString("language").orEmpty() else ""
-            if (l.isNotEmpty()) { I18n.setLanguage(l); loadAll(c, done) }
-            else c.request(JSONObject().put("type", "get_config")) { ok2, m2 ->
-                I18n.setLanguage(if (ok2) m2.optJSONObject("result")?.optString("language").orEmpty() else "")
+            val v = if (ok) msg.optJSONObject("result")?.optJSONObject("value") else null
+            val l = v?.optString("language").orEmpty()
+            I18n.timeFormat = v?.optString("time_format").orEmpty().ifEmpty { "language" }
+            I18n.timeZoneMode = v?.optString("time_zone").orEmpty().ifEmpty { "local" }
+            c.request(JSONObject().put("type", "get_config")) { ok2, m2 ->
+                val cfg = if (ok2) m2.optJSONObject("result") else null
+                I18n.serverTimeZone = cfg?.optString("time_zone").orEmpty().ifEmpty { null }
+                I18n.setLanguage(l.ifEmpty { cfg?.optString("language").orEmpty() })
                 loadAll(c, done)
             }
         }
