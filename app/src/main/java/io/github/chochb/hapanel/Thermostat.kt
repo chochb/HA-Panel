@@ -37,7 +37,7 @@ object Thermostat {
     )
     val ACTION_TEXT = mapOf("cooling" to "Kühlbetrieb", "defrosting" to "Enteisung", "drying" to "Entfeuchtung",
         "fan" to "Lüftung", "heating" to "Heizbetrieb", "idle" to "Leerlauf", "off" to "Aus", "preheating" to "Vorheizen")
-    const val DISABLED = 0xFF464646.toInt()
+    val DISABLED: Int get() = C.DISABLED
 
     /** Standardhoehe wie HA: 5 Reihen + ceil(2n/3) fuer n Features. */
     fun defaultRows(card: JSONObject): Int {
@@ -379,7 +379,7 @@ class ThermostatGauge(ctx: Context, private val onSet: (Double) -> Unit) : View(
     }
 
     companion object {
-        const val DISABLED_COLOR = Thermostat.DISABLED
+        val DISABLED_COLOR: Int get() = Thermostat.DISABLED
         private val MODE_ARC = mapOf("auto" to "full", "cool" to "end", "dry" to "full", "fan_only" to "full",
             "heat" to "start", "heat_cool" to "full", "off" to "full")
     }

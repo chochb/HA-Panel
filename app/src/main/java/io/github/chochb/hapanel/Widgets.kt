@@ -1,5 +1,6 @@
 package io.github.chochb.hapanel
 
+import android.graphics.drawable.StateListDrawable
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
@@ -176,4 +177,17 @@ fun attachActions(v: View, p: Panel, card: JSONObject, entity: String?, defTap: 
     }
 }
 
-fun cardBg(ctx: Context) = pressBg(ctx, C.TILE, 0xFF2C3037.toInt(), 12f)
+/** Hintergrund wie ha-card: Farbe, Rahmen (ha-card-border-*), Radius (ha-card-border-radius); gedrueckt mit Ripple. */
+fun cardBg(ctx: Context, fill: Int = C.TILE, border: Boolean = true, radiusDp: Float? = null): StateListDrawable =
+    StateListDrawable().apply {
+        addState(intArrayOf(android.R.attr.state_pressed), cardShape(ctx, over(fill, C.TEXT, 0.12f), border, radiusDp))
+        addState(intArrayOf(), cardShape(ctx, fill, border, radiusDp))
+    }
+
+fun cardShape(ctx: Context, fill: Int = C.TILE, border: Boolean = true, radiusDp: Float? = null): GradientDrawable =
+    GradientDrawable().apply {
+        setColor(fill)
+        cornerRadius = ctx.dpf(radiusDp ?: Theme.cardRadius())
+        val w = if (border) Theme.cardBorderWidth() else 0f
+        if (w > 0f) setStroke(Math.max(1, (w * ctx.resources.displayMetrics.density + 0.5f).toInt()), Theme.cardBorderColor())
+    }

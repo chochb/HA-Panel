@@ -34,8 +34,8 @@ object HaUi {
     const val HEIGHT = 42
     const val RADIUS = 12f
     const val GAP = 12
-    /** --disabled-color (dunkel) */
-    const val DISABLED = 0xFF464646.toInt()
+    /** --disabled-color */
+    val DISABLED: Int get() = C.DISABLED
 
     fun alpha(c: Int, a: Float) = (c and 0x00FFFFFF) or ((a * 255).toInt() shl 24)
 
@@ -92,7 +92,7 @@ object HaUi {
             if (i == selected) row.addView(iconText(ctx, "mdi:check", 20f, C.TEXT))
             col.addView(row, LinearLayout.LayoutParams(MATCH, ctx.dpi(48)))
         }
-        val sv = ScrollView(ctx).apply { background = rounded(ctx, 0xFF1C1F24.toInt(), 16f); addView(col) }
+        val sv = ScrollView(ctx).apply { background = rounded(ctx, C.DIALOG, 16f); addView(col) }
         d.setContentView(sv)
         d.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         d.window?.setLayout((ctx.resources.displayMetrics.widthPixels * 0.8).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)

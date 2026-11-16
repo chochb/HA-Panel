@@ -87,7 +87,6 @@ object Theme {
             if (m.isNotEmpty()) layers += withRgb(m)
         }
         if (d) {
-            layers += withRgb(LEGACY_DARK)
             layers += withRgb(darkBase)
         }
         layers += light
@@ -97,16 +96,6 @@ object Theme {
         return changed
     }
 
-    /**
-     * Übergang (App 0.25): bisherige feste Farben der App über dem dunklen Standard-Theme,
-     * damit die Umstellung pixelgleich bleibt. Wird im nächsten Schritt entfernt.
-     */
-    private val LEGACY_DARK = mapOf(
-        "primary-background-color" to "#111316",
-        "card-background-color" to "#22252b",
-        "primary-text-color" to "#eceff4",
-        "secondary-text-color" to "#9aa0a8"
-    )
 
     private fun signature(): String {
         val s = state
@@ -251,6 +240,12 @@ object Theme {
         }
         return sb.toString()
     }
+
+    // --- ha-card ---
+
+    fun cardRadius(): Float = px("ha-card-border-radius") ?: px("ha-border-radius-lg") ?: 12f
+    fun cardBorderWidth(): Float = px("ha-card-border-width") ?: 1f
+    fun cardBorderColor(): Int = color(arrayOf("ha-card-border-color", "divider-color"), 0x1FE1E1E1)
 
     // --- Anbindung an HA ---
 

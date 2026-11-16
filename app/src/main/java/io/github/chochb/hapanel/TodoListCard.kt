@@ -88,8 +88,8 @@ object TodoListCard : CardType {
     private const val F_DESCRIPTION = 64
 
     /** --ha-color-fill-primary-loud-resting (Kästchen), --warning-color (überfällig). */
-    const val PRIMARY = 0xFF009AC7.toInt()
-    private const val WARNING = 0xFFFFA600.toInt()
+    val PRIMARY: Int get() = C.PRIMARY
+    private val WARNING: Int get() = C.WARNING
 
     override fun create(card: JSONObject, p: Panel): View? {
         val id = card.optString("entity").takeIf { Ha.domain(it) == "todo" } ?: return null
@@ -540,7 +540,7 @@ object TodoListCard : CardType {
                     android.view.MotionEvent.ACTION_DOWN -> {
                         handle.parent.requestDisallowInterceptTouchEvent(true)
                         dragging = true; lastY = e.rawY; startIdx = box.indexOfChild(r)
-                        r.translationZ = ctx.dpf(8f); r.setBackgroundColor(0xFF2C3037.toInt())
+                        r.translationZ = ctx.dpf(8f); r.setBackgroundColor(C.PRESSED)
                     }
                     android.view.MotionEvent.ACTION_MOVE -> {
                         r.translationY += e.rawY - lastY; lastY = e.rawY

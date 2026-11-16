@@ -1,23 +1,40 @@
 package io.github.chochb.hapanel
 
 import android.content.Context
+import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.view.Gravity
 import android.widget.TextView
 import java.util.Locale
 
-/** Grundfarben der App. Seit 0.25 aus dem HA-Theme (Theme.kt); die Zahlen sind nur Ersatz. */
+/** Grundfarben der App aus dem HA-Theme (Theme.kt); die Zahlen sind nur Ersatz (HA-Standard dunkel). */
 object C {
-    val BG: Int get() = Theme.color("primary-background-color", 0xFF111316.toInt())
-    val TILE: Int get() = Theme.color(arrayOf("ha-card-background", "card-background-color"), 0xFF22252B.toInt())
+    val BG: Int get() = Theme.color(arrayOf("lovelace-background", "primary-background-color"), 0xFF111111.toInt())
+    val TILE: Int get() = Theme.color(arrayOf("ha-card-background", "card-background-color"), 0xFF1C1C1C.toInt())
     const val TILE_ON = 0xFF3A3220.toInt()
+    /** Nur noch Vorgabe fuer Ha.activeColor und Slider (wird vom Aufrufer gesetzt). */
     const val ACCENT = 0xFFFFB300.toInt()
-    val TEXT: Int get() = Theme.color("primary-text-color", 0xFFECEFF4.toInt())
-    val DIM: Int get() = Theme.color("secondary-text-color", 0xFF9AA0A8.toInt())
+    val TEXT: Int get() = Theme.color("primary-text-color", 0xFFE1E1E1.toInt())
+    val DIM: Int get() = Theme.color("secondary-text-color", 0xFF9B9B9B.toInt())
+    val PRIMARY: Int get() = Theme.color("primary-color", 0xFF009AC7.toInt())
+    val DISABLED: Int get() = Theme.color("disabled-color", 0xFF464646.toInt())
+    val WARNING: Int get() = Theme.color("warning-color", 0xFFFFA600.toInt())
     const val HEAT = 0xFFFF7043.toInt()
-    const val BTN = 0xFF2E3238.toInt()
-    const val BTN_ACTIVE = 0xFF4A5A70.toInt()
+    /** Neutrale Bedienflaeche wie ha-control-button: disabled-color mit 20 % ueber der Karte. */
+    val BTN: Int get() = over(TILE, DISABLED, 0.2f)
+    /** Gedrueckt: Ripple wie HA (Textfarbe 12 %). */
+    val BTN_ACTIVE: Int get() = over(BTN, TEXT, 0.12f)
+    val PRESSED: Int get() = over(TILE, TEXT, 0.12f)
+    /** Dialoge und Pop-ups (mdc-theme-surface). */
+    val DIALOG: Int get() = Theme.color(arrayOf("ha-dialog-surface-background", "mdc-theme-surface", "card-background-color"), 0xFF1C1C1C.toInt())
+}
+
+/** Farbe top mit Deckkraft a (zusaetzlich zu ihrem eigenen Alpha) ueber base legen. */
+fun over(base: Int, top: Int, a: Float): Int {
+    val ta = Color.alpha(top) / 255f * a
+    fun ch(b: Int, t: Int) = (b + (t - b) * ta + 0.5f).toInt().coerceIn(0, 255)
+    return Color.argb(Color.alpha(base), ch(Color.red(base), Color.red(top)), ch(Color.green(base), Color.green(top)), ch(Color.blue(base), Color.blue(top)))
 }
 
 const val MATCH = -1

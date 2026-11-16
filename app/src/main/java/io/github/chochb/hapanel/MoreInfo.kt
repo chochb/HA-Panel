@@ -18,7 +18,7 @@ object MoreInfo {
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val col = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundBg(0xFF1C1F24.toInt(), ctx.dpf(16f))
+            background = roundBg(C.DIALOG, ctx.dpf(16f))
             setPadding(ctx.dpi(20), ctx.dpi(20), ctx.dpi(20), ctx.dpi(20))
         }
         val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }

@@ -71,6 +71,12 @@ object Templates {
         return parseColor(m.groupValues[1])
     }
 
+    /** card_mod: "border: none" (bzw. 0) am ha-card nimmt den Rahmen weg. */
+    fun cardModNoBorder(card: JSONObject): Boolean {
+        val style = card.optJSONObject("card_mod")?.opt("style")?.toString() ?: return false
+        return Regex("(^|[;{\\s])border\\s*:\\s*(none|0(px)?)\\s*[;}]").containsMatchIn(style)
+    }
+
     fun parseColor(s: String): Int? {
         val t = s.trim()
         return try {
@@ -97,7 +103,7 @@ object Templates {
         val tv = TextView(ctx).apply {
             textSize = 14f; setTextColor(C.TEXT); setLineSpacing(0f, 1.15f)
             setPadding(ctx.dpi(14), ctx.dpi(10), ctx.dpi(14), ctx.dpi(10))
-            if (!card.optBoolean("text_only")) background = roundBg(cardModBackground(card) ?: C.TILE, ctx.dpf(12f))
+            if (!card.optBoolean("text_only")) background = cardShape(ctx, cardModBackground(card) ?: C.TILE, !cardModNoBorder(card))
         }
         render(p, card.optString("content")) { r -> tv.text = markdown(r) }
         return tv
@@ -108,7 +114,7 @@ object Templates {
         val id = card.optString("entity").ifEmpty { null }
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = cardModBackground(card)?.let { pressBg(ctx, it, C.BTN_ACTIVE) } ?: cardBg(ctx)
+            background = cardBg(ctx, cardModBackground(card) ?: C.TILE, !cardModNoBorder(card))
             setPadding(ctx.dpi(10), ctx.dpi(8), ctx.dpi(10), ctx.dpi(8))
         }
         val icon = IconView(ctx, 36, true)

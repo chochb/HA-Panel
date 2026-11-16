@@ -44,7 +44,7 @@ object EntitiesCard : CardType {
     )
 
     /** HA-Primärfarbe (Standard-Theme), für Schalter, Regler und Textknöpfe. */
-    private const val PRIMARY = 0xFF03A9F4.toInt()
+    private val PRIMARY: Int get() = C.PRIMARY
 
     override fun create(card: JSONObject, p: Panel): View? {
         val ctx = p.act
@@ -273,9 +273,9 @@ class RowSwitch(ctx: Context, private val onToggle: () -> Unit) : View(ctx) {
     override fun onDraw(c: Canvas) {
         val cy = height / 2f; val tw = context.dpf(36f); val th = context.dpf(14f); val x0 = (width - tw) / 2f
         val on = checked && isEnabled
-        paint.color = if (on) HaUi.alpha(0xFF03A9F4.toInt(), 0.5f) else HaUi.alpha(C.DIM, 0.5f)
+        paint.color = if (on) HaUi.alpha(C.PRIMARY, 0.5f) else HaUi.alpha(C.DIM, 0.5f)
         r.set(x0, cy - th / 2, x0 + tw, cy + th / 2); c.drawRoundRect(r, th / 2, th / 2, paint)
-        paint.color = if (on) 0xFF03A9F4.toInt() else if (isEnabled) 0xFFBDBDBD.toInt() else 0xFF616161.toInt()
+        paint.color = if (on) C.PRIMARY else if (isEnabled) 0xFFBDBDBD.toInt() else 0xFF616161.toInt()
         val rad = context.dpf(10f)
         c.drawCircle(if (checked) x0 + tw - rad + context.dpf(2f) else x0 + rad - context.dpf(2f), cy, rad, paint)
     }
@@ -312,8 +312,8 @@ class RowSlider(ctx: Context, private val onCommit: (Double) -> Unit) : View(ctx
     override fun onDraw(c: Canvas) {
         val cy = height / 2f; val x0 = pad(); val x1 = width - pad(); val th = context.dpf(4f)
         val xv = x0 + frac() * (x1 - x0)
-        paint.color = HaUi.alpha(0xFF03A9F4.toInt(), 0.3f); r.set(x0, cy - th / 2, x1, cy + th / 2); c.drawRoundRect(r, th / 2, th / 2, paint)
-        paint.color = 0xFF03A9F4.toInt(); r.set(x0, cy - th / 2, xv, cy + th / 2); c.drawRoundRect(r, th / 2, th / 2, paint)
+        paint.color = HaUi.alpha(C.PRIMARY, 0.3f); r.set(x0, cy - th / 2, x1, cy + th / 2); c.drawRoundRect(r, th / 2, th / 2, paint)
+        paint.color = C.PRIMARY; r.set(x0, cy - th / 2, xv, cy + th / 2); c.drawRoundRect(r, th / 2, th / 2, paint)
         c.drawCircle(xv, cy, context.dpf(8f), paint)
     }
 }

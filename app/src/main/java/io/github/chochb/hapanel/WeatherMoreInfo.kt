@@ -20,7 +20,7 @@ import java.util.Locale
 
 /** Detailansicht Wetter nach HA-Vorlage (more-info-weather). */
 object WeatherMoreInfo {
-    private const val ICON_COLOR = 0xFF44739E.toInt()   // --state-icon-color
+    private val ICON_COLOR: Int get() = StateColor.ICON   // --state-icon-color
     private val TYPE_LABEL: Map<String, String> get() = mapOf("daily" to I18n.s(R.string.daily), "hourly" to I18n.s(R.string.hourly), "twice_daily" to I18n.s(R.string.twice_daily))
     private val DIRS = arrayOf("N", "NNO", "NO", "ONO", "O", "OSO", "SO", "SSO", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW")
 
@@ -182,7 +182,7 @@ object WeatherMoreInfo {
             tabs.visibility = if (supported.size > 1) View.VISIBLE else View.GONE
             for (t in supported) {
                 val active = t == fcType
-                val tab = text(ctx, 14f, if (active) C.ACCENT else C.DIM).apply {
+                val tab = text(ctx, 14f, if (active) C.PRIMARY else C.DIM).apply {
                     text = TYPE_LABEL[t] ?: t; gravity = Gravity.CENTER
                     typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                     background = if (active) underline(ctx) else null
@@ -210,7 +210,7 @@ object WeatherMoreInfo {
     }
 
     private fun underline(ctx: Context) = android.graphics.drawable.LayerDrawable(arrayOf(
-        GradientDrawable().apply { setColor(C.ACCENT) })).apply {
+        GradientDrawable().apply { setColor(C.PRIMARY) })).apply {
         setLayerInset(0, 0, 0, 0, 0)
         setLayerGravity(0, Gravity.BOTTOM)
         setLayerHeight(0, ctx.dpi(2))

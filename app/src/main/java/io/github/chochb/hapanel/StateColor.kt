@@ -141,7 +141,9 @@ object StateColor {
         return if (active) ICON else if (st?.state == "unavailable") UNAVAILABLE else INACTIVE
     }
 
-    fun named(c: String): Int? = NAMED[c] ?: try { Color.parseColor(c) } catch (e: Exception) { null }
+    /** HA computeCssColor: Theme-Farbnamen -> var(--<name>-color), sonst CSS-Farbe. */
+    fun named(c: String): Int? = NAMED[c]?.let { Theme.color(if (c == "state") "state-icon-color" else "$c-color", it) }
+        ?: Theme.parse(c)
 
     /** HA: blasse Lichtfarben anheben (Saettigung mind. 0,4; fast weiss -> Helligkeit 225). */
     private fun lightColor(r: Int, g: Int, b: Int): Int {

@@ -40,7 +40,7 @@ object Bubble {
         val type = card.optString("button_type", "switch")
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = pressBg(ctx, C.TILE, 0xFF2C3037.toInt(), 28f)
+            background = pressBg(ctx, C.TILE, C.PRESSED, 28f)
             setPadding(ctx.dpi(8), ctx.dpi(6), ctx.dpi(8), ctx.dpi(6))
             minimumHeight = ctx.dpi(56)
         }
@@ -109,7 +109,7 @@ object Bubble {
         val ctx = p.act
         val col = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundBg(0xFF1C1F24.toInt(), ctx.dpf(20f))
+            background = roundBg(C.DIALOG, ctx.dpf(20f))
             setPadding(ctx.dpi(14), ctx.dpi(14), ctx.dpi(14), ctx.dpi(18))
         }
         val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }

@@ -35,7 +35,7 @@ object Badges {
         val ctx = p.act
         val pill = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = pressBg(ctx, C.TILE, 0xFF2C3037.toInt(), 18f)
+            background = cardBg(ctx, radiusDp = 18f)
             setPadding(ctx.dpi(10), ctx.dpi(6), ctx.dpi(12), ctx.dpi(6))
             minimumHeight = ctx.dpi(36)
         }
