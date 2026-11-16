@@ -45,7 +45,7 @@ object Icons {
 
     fun forEntity(id: String, st: EntityState?): String {
         st?.attrs?.optString("icon")?.takeIf { it.isNotEmpty() }?.let {
-            if (Mdi.glyph(it) != null) return it
+            if (CustomIcons.has(it) || Mdi.glyph(it) != null) return it
             logMissing(it) // unbekanntes Custom-Icon: weiter mit Standard-Icon der Entitaet
         }
         val d = Ha.domain(id)

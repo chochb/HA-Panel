@@ -49,11 +49,9 @@ object HaUi {
         addState(intArrayOf(), rounded(ctx, alpha(base, a)))
     }
 
-    fun iconText(ctx: Context, icon: String, sizeDp: Float = 20f, col: Int = C.TEXT) = TextView(ctx).apply {
-        typeface = Mdi.typeface; text = Mdi.glyph(icon) ?: Mdi.glyph("mdi:circle-outline")
-        setTextSize(TypedValue.COMPLEX_UNIT_DIP, sizeDp); setTextColor(col)
-        gravity = Gravity.CENTER; includeFontPadding = false
-    }
+    /** Symbol als View (MDI-Zeichen oder Fremdsymbol), ohne Kreis. */
+    fun iconText(ctx: Context, icon: String, sizeDp: Float = 20f, col: Int = C.TEXT): IconView =
+        IconView(ctx, sizeDp.toInt(), false).apply { set(icon, col, false) }
 
     fun label(ctx: Context, s: String, sp: Float = 14f, col: Int = C.TEXT, medium: Boolean = true) = TextView(ctx).apply {
         text = s; setTextSize(TypedValue.COMPLEX_UNIT_DIP, sp); setTextColor(col); gravity = Gravity.CENTER
@@ -154,7 +152,7 @@ class HaSelectMenu(ctx: Context, private val title: String) : LinearLayout(ctx) 
     fun set(options: List<Triple<String, String?, String>>, selected: String?, fallbackIcon: String, onPick: (String) -> Unit) {
         opts = options; sel = selected; pick = onPick
         val cur = options.firstOrNull { it.first == selected }
-        icon.text = Mdi.glyph(cur?.second ?: fallbackIcon) ?: Mdi.glyph(fallbackIcon)
+        icon.set(cur?.second ?: fallbackIcon, C.TEXT, false)
         value.text = cur?.third ?: selected ?: "–"
     }
 }

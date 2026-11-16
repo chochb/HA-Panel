@@ -119,6 +119,7 @@ class MainActivity : Activity(), HaClient.Listener {
     }
 
     private fun loadCache() {
+        prefs.getString("custom_icons", null)?.let { s -> try { CustomIcons.set(org.json.JSONObject(s)) } catch (_: Exception) {} }
         configJson = prefs.getString("layout", "") ?: ""
         config = try {
             if (configJson.isEmpty()) null else JSONObject(configJson)
@@ -356,6 +357,7 @@ class MainActivity : Activity(), HaClient.Listener {
             .put("density", dm.density.toDouble()).put("app_version", BuildConfigLite.VERSION).put("dashboard", dashboard)
         c.subscribe(payload, onResult = { ok, msg ->
             AppLog.add(if (ok) "beim Panel-Builder angemeldet" else "Panel-Builder nicht verfuegbar: ${msg.optJSONObject("error")?.optString("message")}")
+            if (ok) loadCustomIcons(c)
             // HA laedt eigene Integrationen nach dem Start verzoegert: spaeter erneut versuchen
             if (!ok) handler.postDelayed({ if (client === c && connected) registerDevice(c) }, 30_000)
         }) { ev ->
@@ -363,7 +365,17 @@ class MainActivity : Activity(), HaClient.Listener {
                 "render" -> handlePreview(ev)
                 "set_dashboard" -> setDashboard(ev)
                 "navigate" -> navigateRemote(ev)
+                "icons_updated" -> loadCustomIcons(c)
             }
+        }
+    }
+
+    /** Fremdsymbole aus der Integration holen; bei Aenderung zwischenspeichern und neu aufbauen. */
+    private fun loadCustomIcons(c: HaClient) {
+        CustomIcons.load(c) { changed, json ->
+            if (!changed) return@load
+            prefs.edit().putString("custom_icons", json).apply()
+            runOnUiThread { render() }
         }
     }
 

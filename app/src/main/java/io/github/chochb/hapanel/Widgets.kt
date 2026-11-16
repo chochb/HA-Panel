@@ -30,13 +30,22 @@ class IconView(ctx: Context, val sizeDp: Int, circle: Boolean) : TextView(ctx) {
         if (bg != null) background = bg
     }
 
+    /** Fremdsymbol (ios:, phu: …) aus der Integration; wird in onDraw gezeichnet statt als Zeichen. */
+    private var shape: CustomIcons.Shape? = null
+
     fun set(icon: String?, color: Int, tint: Boolean = true) {
-        text = Mdi.glyph(icon) ?: run {
+        shape = CustomIcons.shape(icon)
+        text = if (shape != null) "" else Mdi.glyph(icon) ?: run {
             if (!icon.isNullOrEmpty()) Icons.logMissing(icon)
             Mdi.glyph("mdi:circle-outline")
         }
         setTextColor(color)
         bg?.setColor(if (tint) (color and 0x00FFFFFF) or 0x33000000 else C.BTN)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        shape?.draw(canvas, width / 2f, height / 2f, textSize, currentTextColor)
     }
 
     fun lp(): LinearLayout.LayoutParams = LinearLayout.LayoutParams(context.dpi(sizeDp), context.dpi(sizeDp))
