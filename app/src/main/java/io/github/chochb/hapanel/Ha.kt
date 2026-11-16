@@ -106,7 +106,26 @@ object Ha {
         }
     }
 
+    /** Zustandstext wie HA: Übersetzung aus HA, Zahlen in der Anzeigegenauigkeit; eingebaute Tabellen nur als Rückfall bei Deutsch. */
     fun stateText(id: String, st: EntityState?): String {
+        if (st == null) return "–"
+        val s = st.state
+        if (s == "unavailable") return I18n.s(R.string.unavailable)
+        if (s == "unknown") return I18n.s(R.string.unknown)
+        val d = domain(id)
+        if (d in NUMERIC && s.toDoubleOrNull() != null) return stateTextDe(id, st)
+        val dc = st.attrs.optString("device_class")
+        val label = Registry.translateState(id, s, dc) ?: return if (I18n.de) stateTextDe(id, st) else s
+        return when (d) {
+            "cover" -> if (st.attrs.has("current_position") && s != "closed") "$label · ${st.attrs.optInt("current_position")} %" else label
+            "climate" -> st.attrs.optDouble("current_temperature", Double.NaN).let { if (it.isNaN()) label else "$label · ${fmt1(it)} °C" }
+            else -> label
+        }
+    }
+
+    private val NUMERIC = setOf("sensor", "number", "input_number")
+
+    private fun stateTextDe(id: String, st: EntityState?): String {
         if (st == null) return "–"
         val s = st.state
         if (s == "unavailable") return "Nicht verfügbar"
@@ -117,7 +136,7 @@ object Ha {
                 val unit = st.attrs.optString("unit_of_measurement")
                 val num = s.toDoubleOrNull()
                 val dp = Registry.precision(id)
-                val v = if (num != null && dp != null) String.format(Locale.GERMANY, "%.${dp}f", num)
+                val v = if (num != null && dp != null) String.format(I18n.locale, "%.${dp}f", num)
                     else if (num != null) fmtNum(s) else Registry.translateState(id, s, dc) ?: s
                 if (unit.isNotEmpty()) "$v $unit" else v
             }
@@ -169,7 +188,7 @@ object Ha {
     fun fmtNum(s: String): String {
         val d = s.toDoubleOrNull() ?: return s
         val dec = s.substringAfter('.', "").length
-        return String.format(Locale.GERMANY, "%.${dec}f", d)
+        return String.format(I18n.locale, "%.${dec}f", d)
     }
 
     val HVAC = mapOf("off" to "Aus", "heat" to "Heizen", "cool" to "Kühlen", "auto" to "Auto",

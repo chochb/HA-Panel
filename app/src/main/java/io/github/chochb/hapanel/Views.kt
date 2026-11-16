@@ -51,4 +51,4 @@ fun makeButton(ctx: Context, label: String, onClick: () -> Unit): TextView = Tex
     setOnClickListener { onClick() }
 }
 
-fun fmt1(v: Double): String = String.format(Locale.GERMANY, "%.1f", v)
+fun fmt1(v: Double): String = String.format(I18n.locale, "%.1f", v)

@@ -121,11 +121,11 @@ object EntitiesCard : CardType {
         info.addView(name, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(16) })
         line.addView(info, LinearLayout.LayoutParams(0, WRAP, 1f))
         val value: View? = when (d) {
-            "button", "input_button" -> textButton(ctx, cfg.optString("action_name").ifEmpty { "Drücken" }) {
+            "button", "input_button" -> textButton(ctx, cfg.optString("action_name").ifEmpty { I18n.s(R.string.press) }) {
                 p.callEntity("$d.press", id)
             }
-            "script" -> textButton(ctx, cfg.optString("action_name").ifEmpty { "Ausführen" }) { p.callEntity("script.turn_on", id) }
-            "scene" -> textButton(ctx, cfg.optString("action_name").ifEmpty { "Aktivieren" }) { p.callEntity("scene.turn_on", id) }
+            "script" -> textButton(ctx, cfg.optString("action_name").ifEmpty { I18n.s(R.string.run) }) { p.callEntity("script.turn_on", id) }
+            "scene" -> textButton(ctx, cfg.optString("action_name").ifEmpty { I18n.s(R.string.activate) }) { p.callEntity("scene.turn_on", id) }
             "number", "input_number" -> numberControl(ctx, p, id, d)
             "input_datetime" -> dateTimeControl(ctx, p, id)
             else -> if (d in Ha.TOGGLEABLE) RowSwitch(ctx) { p.toggle(id) }.also { sw ->
@@ -219,8 +219,8 @@ object EntitiesCard : CardType {
             val h = a.optInt("hour", 0); val mi = a.optInt("minute", 0)
             date.visibility = if (hasDate) View.VISIBLE else View.GONE
             time.visibility = if (hasTime) View.VISIBLE else View.GONE
-            date.text = String.format(java.util.Locale.GERMANY, "%02d.%02d.%04d", dd, mo, y)
-            time.text = String.format(java.util.Locale.GERMANY, "%02d:%02d", h, mi)
+            date.text = String.format(I18n.locale, "%02d.%02d.%04d", dd, mo, y)
+            time.text = String.format(I18n.locale, "%02d:%02d", h, mi)
             date.setOnClickListener {
                 DatePickerDialog(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert, { _, ny, nm, nd ->
                     p.callEntity("input_datetime.set_datetime", id,
@@ -254,10 +254,10 @@ object EntitiesCard : CardType {
         }
         AlertDialog.Builder(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle(title).setView(input)
-            .setPositiveButton("OK") { _, _ ->
+            .setPositiveButton(I18n.s(R.string.ok)) { _, _ ->
                 input.text.toString().replace(',', '.').toDoubleOrNull()?.coerceIn(min, max)?.let(onSet)
             }
-            .setNegativeButton("Abbrechen", null).show()
+            .setNegativeButton(I18n.s(R.string.cancel), null).show()
     }
 }
 
@@ -345,7 +345,7 @@ class RowSelect(ctx: Context) : LinearLayout(ctx) {
 
     fun set(name: String, selected: String?, options: List<String>, labelOf: (String) -> String, onPick: (String) -> Unit) {
         label.text = name; sel = selected; opts = options; pick = onPick; this.labelOf = labelOf
-        value.text = when (selected) { null -> "–"; "unavailable" -> "Nicht verfügbar"; "unknown" -> "Unbekannt"; else -> labelOf(selected) }
+        value.text = when (selected) { null -> "–"; "unavailable" -> I18n.s(R.string.unavailable); "unknown" -> I18n.s(R.string.unknown); else -> labelOf(selected) }
     }
 }
 

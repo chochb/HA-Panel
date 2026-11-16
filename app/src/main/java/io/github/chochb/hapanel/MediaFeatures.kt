@@ -86,7 +86,7 @@ object MediaPlayerSourceFeature : FeatureType {
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
-            modes("Quelle", "source_list", { a().optString("source").ifEmpty { null } }, "sources", false,
+            modes(I18n.s(R.string.source), "source_list", { a().optString("source").ifEmpty { null } }, "sources", false,
             emptyMap(), emptyMap(), "mdi:import") { call("media_player.select_source", JSONObject().put("source", it)) }
     } }
 }
@@ -98,7 +98,7 @@ object MediaPlayerSoundModeFeature : FeatureType {
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
-            modes("Klangmodus", "sound_mode_list", { a().optString("sound_mode").ifEmpty { null } }, "sound_modes", false,
+            modes(I18n.s(R.string.sound_mode), "sound_mode_list", { a().optString("sound_mode").ifEmpty { null } }, "sound_modes", false,
             emptyMap(), emptyMap(), "mdi:music-note") { call("media_player.select_sound_mode", JSONObject().put("sound_mode", it)) }
     } }
 }

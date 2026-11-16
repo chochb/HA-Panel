@@ -21,7 +21,7 @@ import java.util.Locale
 /** Detailansicht Wetter nach HA-Vorlage (more-info-weather). */
 object WeatherMoreInfo {
     private const val ICON_COLOR = 0xFF44739E.toInt()   // --state-icon-color
-    private val TYPE_LABEL = mapOf("daily" to "Täglich", "hourly" to "Stündlich", "twice_daily" to "Zweimal täglich")
+    private val TYPE_LABEL: Map<String, String> get() = mapOf("daily" to I18n.s(R.string.daily), "hourly" to I18n.s(R.string.hourly), "twice_daily" to I18n.s(R.string.twice_daily))
     private val DIRS = arrayOf("N", "NNO", "NO", "ONO", "O", "OSO", "SO", "SSO", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW")
 
     fun build(p: Panel, id: String, own: MutableList<() -> Unit>): View {
@@ -106,13 +106,13 @@ object WeatherMoreInfo {
                 rows.addView(r, LinearLayout.LayoutParams(MATCH, ctx.dpi(32)))
             }
             fun withUnit(k: String, u: String?) = num(a.optDouble(k)) + (u?.takeIf { it.isNotEmpty() }?.let { " $it" } ?: "")
-            if (a.has("pressure") && !a.isNull("pressure")) row("mdi:gauge", "Luftdruck", withUnit("pressure", a.optString("pressure_unit")))
-            if (a.has("humidity") && !a.isNull("humidity")) row("mdi:water-percent", "Luftfeuchtigkeit", withUnit("humidity", "%"))
+            if (a.has("pressure") && !a.isNull("pressure")) row("mdi:gauge", I18n.s(R.string.pressure), withUnit("pressure", a.optString("pressure_unit")))
+            if (a.has("humidity") && !a.isNull("humidity")) row("mdi:water-percent", I18n.s(R.string.humidity), withUnit("humidity", "%"))
             if (a.has("wind_speed") && !a.isNull("wind_speed")) {
                 val dir = wind(a.opt("wind_bearing"))
-                row("mdi:weather-windy", "Windgeschwindigkeit", withUnit("wind_speed", a.optString("wind_speed_unit")) + (dir?.let { " ($it)" } ?: ""))
+                row("mdi:weather-windy", I18n.s(R.string.wind_speed), withUnit("wind_speed", a.optString("wind_speed_unit")) + (dir?.let { " ($it)" } ?: ""))
             }
-            if (a.has("visibility") && !a.isNull("visibility")) row("mdi:eye", "Sichtweite", withUnit("visibility", a.optString("visibility_unit")))
+            if (a.has("visibility") && !a.isNull("visibility")) row("mdi:eye", I18n.s(R.string.visibility), withUnit("visibility", a.optString("visibility_unit")))
             attribution.text = a.optString("attribution")
             attribution.visibility = if (attribution.text.isEmpty()) View.GONE else View.VISIBLE
         }
@@ -122,8 +122,8 @@ object WeatherMoreInfo {
             val f = forecast ?: return
             val hourly = fcType == "hourly"; val twice = fcType == "twice_daily"
             val withHeader = hourly || twice
-            val tf = SimpleDateFormat("HH:mm", Locale.GERMANY)
-            val wf = SimpleDateFormat("EEE", Locale.GERMANY)
+            val tf = SimpleDateFormat("HH:mm", I18n.locale)
+            val wf = SimpleDateFormat("EEE", I18n.locale)
             var lastDay: String? = null
             for (i in 0 until f.length()) {
                 val o = f.optJSONObject(i) ?: continue
@@ -144,7 +144,7 @@ object WeatherMoreInfo {
                 }
                 lastDay = day
                 val label = when {
-                    twice -> if (o.optBoolean("is_daytime", true)) "Tag" else "Nacht"
+                    twice -> if (o.optBoolean("is_daytime", true)) I18n.s(R.string.day) else I18n.s(R.string.night)
                     hourly -> d?.let { tf.format(it) } ?: ""
                     else -> d?.let { wf.format(it) } ?: ""
                 }
@@ -228,7 +228,7 @@ object WeatherMoreInfo {
         ellipsize = TextUtils.TruncateAt.END; includeFontPadding = false
     }
 
-    private fun num(v: Double): String = NumberFormat.getNumberInstance(Locale.GERMANY).apply { maximumFractionDigits = 2 }.format(v)
+    private fun num(v: Double): String = NumberFormat.getNumberInstance(I18n.locale).apply { maximumFractionDigits = 2 }.format(v)
 
     private fun wind(b: Any?): String? = when (b) {
         is Number -> DIRS[((b.toDouble() % 360 + 360) % 360 / 22.5 + 0.5).toInt() % 16]
@@ -263,13 +263,12 @@ object WeatherMoreInfo {
     fun relative(epochSec: Double): String {
         if (epochSec <= 0) return ""
         val s = (System.currentTimeMillis() / 1000.0 - epochSec).toLong().coerceAtLeast(0)
-        fun f(n: Long, one: String, many: String) = "Vor $n " + if (n == 1L) one else many
         return when {
-            s < 60 -> f(s, "Sekunde", "Sekunden")
-            s < 3600 -> f(s / 60, "Minute", "Minuten")
-            s < 86400 -> f(s / 3600, "Stunde", "Stunden")
-            s < 2 * 86400 -> "Gestern"
-            else -> f(s / 86400, "Tag", "Tagen")
+            s < 60 -> I18n.plural(R.plurals.ago_seconds, s.toInt())
+            s < 3600 -> I18n.plural(R.plurals.ago_minutes, (s / 60).toInt())
+            s < 86400 -> I18n.plural(R.plurals.ago_hours, (s / 3600).toInt())
+            s < 2 * 86400 -> I18n.s(R.string.yesterday)
+            else -> I18n.plural(R.plurals.ago_days, (s / 86400).toInt())
         }
     }
 }

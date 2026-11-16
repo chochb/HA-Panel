@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Eigene Texte der App (Englisch = Standard). Zustände und Modi kommen aus den HA-Übersetzungen. -->
+<resources>
+    <string name="unavailable">Unavailable</string>
+    <string name="unknown">Unknown</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+    <string name="press">Press</string>
+    <string name="run">Run</string>
+    <string name="activate">Activate</string>
+    <string name="install">Install</string>
+    <string name="open_door">Open door</string>
+    <string name="ok">OK</string>
+    <string name="yes">Yes</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="confirm_action">Are you sure?</string>
+    <string name="connecting">Connecting …</string>
+    <string name="log_title">HA Panel – Log</string>
+    <string name="mode">Mode</string>
+    <string name="operation_mode">Operation mode</string>
+    <string name="fan_mode">Fan mode</string>
+    <string name="preset">Preset</string>
+    <string name="swing_mode">Swing mode</string>
+    <string name="swing_horizontal_mode">Horizontal swing mode</string>
+    <string name="effect">Effect</string>
+    <string name="source">Source</string>
+    <string name="sound_mode">Sound mode</string>
+    <string name="fan_speed">Fan speed</string>
+    <string name="option">Option</string>
+    <string name="forward">Forward</string>
+    <string name="reverse">Reverse</string>
+    <string name="pressure">Air pressure</string>
+    <string name="humidity">Humidity</string>
+    <string name="wind_speed">Wind speed</string>
+    <string name="visibility">Visibility</string>
+    <string name="daily">Daily</string>
+    <string name="hourly">Hourly</string>
+    <string name="twice_daily">Twice daily</string>
+    <string name="day">Day</string>
+    <string name="night">Night</string>
+    <string name="yesterday">Yesterday</string>
+    <plurals name="ago_seconds">
+        <item quantity="one">%d second ago</item>
+        <item quantity="other">%d seconds ago</item>
+    </plurals>
+    <plurals name="ago_minutes">
+        <item quantity="one">%d minute ago</item>
+        <item quantity="other">%d minutes ago</item>
+    </plurals>
+    <plurals name="ago_hours">
+        <item quantity="one">%d hour ago</item>
+        <item quantity="other">%d hours ago</item>
+    </plurals>
+    <plurals name="ago_days">
+        <item quantity="one">%d day ago</item>
+        <item quantity="other">%d days ago</item>
+    </plurals>
+</resources>

@@ -200,7 +200,7 @@ class WeatherCard(private val p: Panel, private val card: JSONObject, private va
 
     private fun num(v: Double, maxDec: Int = 1): String {
         if (round) return Math.round(v).toString()
-        val s = String.format(Locale.GERMANY, "%.${maxDec}f", v)
+        val s = String.format(I18n.locale, "%.${maxDec}f", v)
         return if (s.contains(',')) s.trimEnd('0').trimEnd(',') else s
     }
 
@@ -282,8 +282,8 @@ class WeatherCard(private val p: Panel, private val card: JSONObject, private va
         val hourly = type == "hourly"; val twice = type == "twice_daily"
         val grouped = !short && (hourly || twice)
         val inline = short && (hourly || twice)
-        val tf = SimpleDateFormat("HH:mm", Locale.GERMANY)
-        val wf = SimpleDateFormat("EEE", Locale.GERMANY)
+        val tf = SimpleDateFormat("HH:mm", I18n.locale)
+        val wf = SimpleDateFormat("EEE", I18n.locale)
         val iconDp = if (short) 32 else 40
         val iconPad = if (short) 4 else 6
         val today = dayKey(java.util.Date())
@@ -311,7 +311,7 @@ class WeatherCard(private val p: Panel, private val card: JSONObject, private va
                 slot.addView(h, LayoutParams(WRAP, context.dpi(16)))
             }
             val label = when {
-                twice -> if (o.optBoolean("is_daytime", true)) "Tag" else "Nacht"
+                twice -> if (o.optBoolean("is_daytime", true)) I18n.s(R.string.day) else I18n.s(R.string.night)
                 hourly -> d?.let { tf.format(it) } ?: ""
                 else -> d?.let { wf.format(it) } ?: ""
             }

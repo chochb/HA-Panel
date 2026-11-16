@@ -18,7 +18,7 @@ object ClimateHvacModesFeature : FeatureType {
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
-            modes("Modus", "hvac_modes", { st()?.state }, "hvac_modes", true, Ha.HVAC_ICON,
+            modes(I18n.s(R.string.mode), "hvac_modes", { st()?.state }, "hvac_modes", true, Ha.HVAC_ICON,
             mapOf("off" to "Aus", "heat" to "Heizen", "cool" to "Kühlen", "heat_cool" to "Heizen/Kühlen", "auto" to "Auto", "dry" to "Entfeuchten", "fan_only" to "Nur Lüften"),
             "mdi:thermostat", { m -> StateColor.stateColor(id, EntityState(m, a())) ?: col() }) { call("climate.set_hvac_mode", JSONObject().put("hvac_mode", it)) }
     } }
@@ -31,7 +31,7 @@ object ClimateFanModesFeature : FeatureType {
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
-            modes("Lüftermodus", "fan_modes", { a().optString("fan_mode").ifEmpty { null } }, "fan_modes", false,
+            modes(I18n.s(R.string.fan_mode), "fan_modes", { a().optString("fan_mode").ifEmpty { null } }, "fan_modes", false,
             FAN_ICON, FAN_TEXT, "mdi:fan") { call("climate.set_fan_mode", JSONObject().put("fan_mode", it)) }
     } }
 }
@@ -43,7 +43,7 @@ object ClimatePresetModesFeature : FeatureType {
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
-            modes("Voreinstellung", "preset_modes", { a().optString("preset_mode").ifEmpty { null } }, "preset_modes", false,
+            modes(I18n.s(R.string.preset), "preset_modes", { a().optString("preset_mode").ifEmpty { null } }, "preset_modes", false,
             PRESET_ICON, PRESET_TEXT, "mdi:tune") { call("climate.set_preset_mode", JSONObject().put("preset_mode", it)) }
     } }
 }
@@ -55,7 +55,7 @@ object ClimateSwingModesFeature : FeatureType {
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
-            modes("Schwenkmodus", "swing_modes", { a().optString("swing_mode").ifEmpty { null } }, "swing_modes", false,
+            modes(I18n.s(R.string.swing_mode), "swing_modes", { a().optString("swing_mode").ifEmpty { null } }, "swing_modes", false,
             SWING_ICON, SWING_TEXT, "mdi:arrow-oscillating") { call("climate.set_swing_mode", JSONObject().put("swing_mode", it)) }
     } }
 }
@@ -67,7 +67,7 @@ object ClimateSwingHorizontalModesFeature : FeatureType {
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
-            modes("Horizontaler Schwenkmodus", "swing_horizontal_modes", { a().optString("swing_horizontal_mode").ifEmpty { null } },
+            modes(I18n.s(R.string.swing_horizontal_mode), "swing_horizontal_modes", { a().optString("swing_horizontal_mode").ifEmpty { null } },
             "swing_horizontal_modes", false, SWING_ICON, SWING_TEXT, "mdi:arrow-left-right") { call("climate.set_swing_horizontal_mode", JSONObject().put("swing_horizontal_mode", it)) }
     } }
 }
@@ -107,7 +107,7 @@ object HumidifierModesFeature : FeatureType {
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
-            modes("Modus", "available_modes", { a().optString("mode").ifEmpty { null } }, "modes", false,
+            modes(I18n.s(R.string.mode), "available_modes", { a().optString("mode").ifEmpty { null } }, "modes", false,
             emptyMap(), emptyMap(), "mdi:tune") { call("humidifier.set_mode", JSONObject().put("mode", it)) }
     } }
 }
@@ -132,7 +132,7 @@ object WaterHeaterOperationModesFeature : FeatureType {
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
-            modes("Betriebsart", "operation_list", { st()?.state }, "operation_modes", true,
+            modes(I18n.s(R.string.operation_mode), "operation_list", { st()?.state }, "operation_modes", true,
             WH_ICON, WH_TEXT, "mdi:water-boiler",
             { m -> StateColor.stateColor(id, EntityState(m, a())) ?: col() }) { call("water_heater.set_operation_mode", JSONObject().put("operation_mode", it)) }
     } }

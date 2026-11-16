@@ -67,7 +67,7 @@ object Features {
         lateinit var nb: HaNumberButtons
         fun render() {
             val s = step(); val dec = if (s >= 1.0) 0 else if (s >= 0.1) 1 else 2
-            nb.value.text = if (value.isNaN()) "–" else String.format(java.util.Locale.GERMANY, "%.${dec}f", value) + unit().let { if (it.isEmpty()) "" else " $it" }
+            nb.value.text = if (value.isNaN()) "–" else String.format(I18n.locale, "%.${dec}f", value) + unit().let { if (it.isEmpty()) "" else " $it" }
         }
         val sender = Runnable { local = false; if (!value.isNaN()) send(value) }
         nb = HaNumberButtons(ctx) { dir ->

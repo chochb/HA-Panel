@@ -17,6 +17,15 @@ class FeatureCtx(val f: JSONObject, val id: String, val p: Panel, val own: Mutab
     val ctx = p.act
     val d = Ha.domain(id)
 
+    /** Bezeichnung eines Listenwerts aus den HA-Übersetzungen (Zustand bzw. Attribut). */
+    fun labelFor(listAttr: String, v: String): String? = when (listAttr) {
+        "hvac_modes", "operation_list", "options" -> Registry.translateState(id, v, "")
+        else -> Registry.translateAttr(id, LIST_ATTR[listAttr] ?: listAttr.removeSuffix("s"), v)
+    }
+
+    private val LIST_ATTR = mapOf("available_modes" to "mode", "fan_speed_list" to "fan_speed", "effect_list" to "effect",
+        "source_list" to "source", "sound_mode_list" to "sound_mode")
+
     fun st() = p.state(id)
     fun a() = st()?.attrs ?: JSONObject()
     fun col() = StateColor.tileColor(id, st(), cfgColor)
@@ -33,7 +42,7 @@ class FeatureCtx(val f: JSONObject, val id: String, val p: Panel, val own: Mutab
         p.bind(id, own) {
             val avail = a().optJSONArray(listAttr).toList()
             val list = (cfgList(cfgKey) ?: avail).filter { avail.isEmpty() || it in avail }
-            val opts = list.map { Triple(it, icons[it] ?: fallbackIcon, texts[it] ?: Features.cap(it)) }
+            val opts = list.map { Triple(it, icons[it] ?: fallbackIcon, labelFor(listAttr, it) ?: (if (I18n.de) texts[it] else null) ?: Features.cap(it)) }
             if (iconsStyle) seg.set(opts, curOf(), colorOf, set) else menu.set(opts, curOf(), fallbackIcon, set)
         }
         return v

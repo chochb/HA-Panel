@@ -201,7 +201,8 @@ class ThermostatGauge(ctx: Context, private val onSet: (Double) -> Unit) : View(
         // Bestaetigter Wert vom Geraet ersetzt den lokalen Zwischenwert
         if (!dragging && pending != null && target != null && Math.abs(pending!! - target!!) < 1e-6) pending = null
         label = when {
-            action != null && action != "off" -> Thermostat.ACTION_TEXT[action!!] ?: action!!
+            action != null && action != "off" -> Registry.translateAttr("climate.x", "hvac_action", action!!)
+                ?: (if (I18n.de) Thermostat.ACTION_TEXT[action!!] else null) ?: action!!
             else -> Ha.stateText("climate.x", st)
         }
         invalidate()
@@ -301,7 +302,7 @@ class ThermostatGauge(ctx: Context, private val onSet: (Double) -> Unit) : View(
         y += labelH
         if (showBig) {
             val dec = decimals()
-            val str = String.format(Locale.GERMANY, "%.${dec}f", t)
+            val str = String.format(I18n.locale, "%.${dec}f", t)
             val intPart = str.substringBefore(',')
             val decPart = if (dec > 0) "," + str.substringAfter(',') else ""
             txt.typeface = regular; txt.color = C.TEXT
@@ -322,7 +323,7 @@ class ThermostatGauge(ctx: Context, private val onSet: (Double) -> Unit) : View(
             y += bigH
         }
         if (cur != null && cls != "xs") {
-            val curStr = String.format(Locale.GERMANY, "%.1f", cur) + " " + unit
+            val curStr = String.format(I18n.locale, "%.1f", cur) + " " + unit
             txt.typeface = Mdi.typeface; txt.textSize = small
             val icon = Mdi.glyph("mdi:thermometer") ?: ""
             val wi = txt.measureText(icon)

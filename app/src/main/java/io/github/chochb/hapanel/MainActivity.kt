@@ -45,6 +45,7 @@ class MainActivity : Activity(), HaClient.Listener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Mdi.init(this)
+        I18n.init(this)
         AppLog.init(this)
         AppLog.add("Start ${BuildConfigLite.VERSION}")
         Icons.onLoaded = { handler.removeCallbacks(refreshIcons); handler.postDelayed(refreshIcons, 300) }
@@ -58,6 +59,7 @@ class MainActivity : Activity(), HaClient.Listener {
         super.onNewIntent(intent)
         setIntent(intent)
         if (intent.getBooleanExtra("dump", false)) { window.decorView.post { dump(window.decorView, 0) }; return }
+        intent.getStringExtra("lang")?.let { I18n.force(it.trim()); client?.let { c -> Registry.load(c) { runOnUiThread { if (config != null) render() } } }; return }
         if (intent.getBooleanExtra("log", false)) { showLog(); return }
         intent.getStringExtra("nav")?.let { navigate(it); return }
         if (readConfig(intent)) {
@@ -196,7 +198,7 @@ class MainActivity : Activity(), HaClient.Listener {
         }
         val sv = ScrollView(this).apply { addView(tv); post { fullScroll(View.FOCUS_DOWN) } }
         android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("HA Panel – Log").setView(sv).setPositiveButton("Schließen", null).show()
+            .setTitle(I18n.s(R.string.log_title)).setView(sv).setPositiveButton(I18n.s(R.string.close), null).show()
     }
 
     // --- Rendern ---
@@ -560,7 +562,7 @@ class MainActivity : Activity(), HaClient.Listener {
             wasConnected = true
         } else if (connected) {
             notify("Verbindung zu HA getrennt")
-        } else if (text != "verbinde …") AppLog.add(text)
+        } else if (text != I18n.s(R.string.connecting)) AppLog.add(text)
         connected = ok
         dot?.visibility = if (ok) View.GONE else View.VISIBLE
     }

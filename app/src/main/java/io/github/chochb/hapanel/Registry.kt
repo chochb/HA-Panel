@@ -19,7 +19,20 @@ object Registry {
     private val tr = HashMap<String, String>()            // Übersetzungen (component.….state.…)
     @Volatile var loaded = false; private set
 
+    /** Sprache aus HA ermitteln (Profil des Display-Benutzers, sonst Systemsprache), dann Register und Übersetzungen laden. */
     fun load(c: HaClient, done: () -> Unit) {
+        c.request(JSONObject().put("type", "frontend/get_user_data").put("key", "language")) { ok, msg ->
+            val l = if (ok) msg.optJSONObject("result")?.optJSONObject("value")?.optString("language").orEmpty() else ""
+            if (l.isNotEmpty()) { I18n.setLanguage(l); loadAll(c, done) }
+            else c.request(JSONObject().put("type", "get_config")) { ok2, m2 ->
+                I18n.setLanguage(if (ok2) m2.optJSONObject("result")?.optString("language").orEmpty() else "")
+                loadAll(c, done)
+            }
+        }
+    }
+
+    private fun loadAll(c: HaClient, done: () -> Unit) {
+        tr.clear()
         var pending = 4
         fun step() { if (--pending == 0) { loaded = true; done() } }
         c.request(JSONObject().put("type", "config/entity_registry/list_for_display")) { ok, msg ->
@@ -38,11 +51,11 @@ object Registry {
             // Zustandsübersetzungen der beteiligten Integrationen (wie HA formatEntityState)
             val pls = org.json.JSONArray(platform.values.toSortedSet().toList())
             pending++
-            c.request(JSONObject().put("type", "frontend/get_translations").put("language", LANGUAGE).put("category", "entity")
+            c.request(JSONObject().put("type", "frontend/get_translations").put("language", I18n.lang).put("category", "entity")
                 .put("integration", pls)) { ok2, m2 -> if (ok2) addTr(m2); step() }
             step()
         }
-        c.request(JSONObject().put("type", "frontend/get_translations").put("language", LANGUAGE).put("category", "entity_component")) { ok, msg ->
+        c.request(JSONObject().put("type", "frontend/get_translations").put("language", I18n.lang).put("category", "entity_component")) { ok, msg ->
             if (ok) addTr(msg)
             step()
         }
@@ -69,9 +82,6 @@ object Registry {
         }
     }
 
-    /** Sprache der Übersetzungen (die App ist deutsch). */
-    private const val LANGUAGE = "de"
-
     private fun addTr(msg: JSONObject) {
         val r = msg.optJSONObject("result")?.optJSONObject("resources") ?: return
         val it = r.keys()
@@ -90,6 +100,14 @@ object Registry {
         if (pl != null && tk != null) tr["component.$pl.entity.$d.$tk.state.$state"]?.let { return it }
         if (deviceClass.isNotEmpty()) tr["component.$d.entity_component.$deviceClass.state.$state"]?.let { return it }
         return tr["component.$d.entity_component._.state.$state"]
+    }
+
+    /** Übersetzter Attributwert (z. B. preset_mode, hvac_action) wie HA; null = keine Übersetzung bekannt. */
+    fun translateAttr(id: String, attr: String, value: String): String? {
+        val d = Ha.domain(id)
+        val pl = platform[id]; val tk = transKey[id]
+        if (pl != null && tk != null) tr["component.$pl.entity.$d.$tk.state_attributes.$attr.state.$value"]?.let { return it }
+        return tr["component.$d.entity_component._.state_attributes.$attr.state.$value"]
     }
 
     /** Anzeigegenauigkeit aus dem Entitätsregister (Nutzer- oder vorgeschlagene), sonst null. */

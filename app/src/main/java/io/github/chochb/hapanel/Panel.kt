@@ -132,9 +132,9 @@ class Panel(val act: MainActivity) {
         val o = c as? JSONObject
         AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle(o?.optString("title")?.ifEmpty { null })
-            .setMessage(o?.optString("text")?.ifEmpty { null } ?: "Wirklich ausführen?")
-            .setPositiveButton("Ja") { _, _ -> f() }
-            .setNegativeButton("Abbrechen", null)
+            .setMessage(o?.optString("text")?.ifEmpty { null } ?: I18n.s(R.string.confirm_action))
+            .setPositiveButton(I18n.s(R.string.yes)) { _, _ -> f() }
+            .setNegativeButton(I18n.s(R.string.cancel), null)
             .show()
     }
 }

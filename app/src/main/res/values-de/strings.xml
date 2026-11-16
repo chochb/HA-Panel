@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="unavailable">Nicht verfügbar</string>
+    <string name="unknown">Unbekannt</string>
+    <string name="on">An</string>
+    <string name="off">Aus</string>
+    <string name="press">Drücken</string>
+    <string name="run">Ausführen</string>
+    <string name="activate">Aktivieren</string>
+    <string name="install">Installieren</string>
+    <string name="open_door">Tür öffnen</string>
+    <string name="ok">OK</string>
+    <string name="yes">Ja</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="close">Schließen</string>
+    <string name="confirm_action">Wirklich ausführen?</string>
+    <string name="connecting">verbinde …</string>
+    <string name="log_title">HA Panel – Log</string>
+    <string name="mode">Modus</string>
+    <string name="operation_mode">Betriebsart</string>
+    <string name="fan_mode">Lüftermodus</string>
+    <string name="preset">Voreinstellung</string>
+    <string name="swing_mode">Schwenkmodus</string>
+    <string name="swing_horizontal_mode">Horizontaler Schwenkmodus</string>
+    <string name="effect">Effekt</string>
+    <string name="source">Quelle</string>
+    <string name="sound_mode">Klangmodus</string>
+    <string name="fan_speed">Saugleistung</string>
+    <string name="option">Option</string>
+    <string name="forward">Vorwärts</string>
+    <string name="reverse">Rückwärts</string>
+    <string name="pressure">Luftdruck</string>
+    <string name="humidity">Luftfeuchtigkeit</string>
+    <string name="wind_speed">Windgeschwindigkeit</string>
+    <string name="visibility">Sichtweite</string>
+    <string name="daily">Täglich</string>
+    <string name="hourly">Stündlich</string>
+    <string name="twice_daily">Zweimal täglich</string>
+    <string name="day">Tag</string>
+    <string name="night">Nacht</string>
+    <string name="yesterday">Gestern</string>
+    <plurals name="ago_seconds">
+        <item quantity="one">Vor %d Sekunde</item>
+        <item quantity="other">Vor %d Sekunden</item>
+    </plurals>
+    <plurals name="ago_minutes">
+        <item quantity="one">Vor %d Minute</item>
+        <item quantity="other">Vor %d Minuten</item>
+    </plurals>
+    <plurals name="ago_hours">
+        <item quantity="one">Vor %d Stunde</item>
+        <item quantity="other">Vor %d Stunden</item>
+    </plurals>
+    <plurals name="ago_days">
+        <item quantity="one">Vor %d Tag</item>
+        <item quantity="other">Vor %d Tagen</item>
+    </plurals>
+</resources>

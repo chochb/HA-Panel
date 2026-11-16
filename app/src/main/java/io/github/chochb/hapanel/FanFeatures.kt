@@ -33,7 +33,7 @@ object FanPresetModesFeature : FeatureType {
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
-            modes("Voreinstellung", "preset_modes", { a().optString("preset_mode").ifEmpty { null } }, "preset_modes", false,
+            modes(I18n.s(R.string.preset), "preset_modes", { a().optString("preset_mode").ifEmpty { null } }, "preset_modes", false,
             PRESET_ICON, PRESET_TEXT, "mdi:tune") { call("fan.set_preset_mode", JSONObject().put("preset_mode", it)) }
     } }
 }
@@ -47,7 +47,7 @@ object FanDirectionFeature : FeatureType {
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
             HaSegmented(ctx).also { seg ->
             p.bind(id, own) {
-                seg.set(listOf(Triple("forward", "mdi:axis-z-rotate-counterclockwise", "Vorwärts"), Triple("reverse", "mdi:axis-z-rotate-clockwise", "Rückwärts")),
+                seg.set(listOf(Triple("forward", "mdi:axis-z-rotate-counterclockwise", I18n.s(R.string.forward)), Triple("reverse", "mdi:axis-z-rotate-clockwise", I18n.s(R.string.reverse))),
                     a().optString("direction"), { col() }) { call("fan.set_direction", JSONObject().put("direction", it)) }
             }
         }
@@ -63,7 +63,7 @@ object FanOscillateFeature : FeatureType {
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
             HaSegmented(ctx).also { seg ->
             p.bind(id, own) {
-                seg.set(listOf(Triple("false", "mdi:arrow-oscillating-off", "Aus"), Triple("true", "mdi:arrow-oscillating", "An")),
+                seg.set(listOf(Triple("false", "mdi:arrow-oscillating-off", I18n.s(R.string.off)), Triple("true", "mdi:arrow-oscillating", I18n.s(R.string.on))),
                     a().optBoolean("oscillating").toString(), { col() }) { call("fan.oscillate", JSONObject().put("oscillating", it == "true")) }
             }
         }

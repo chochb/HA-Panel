@@ -29,7 +29,7 @@ object LockOpenDoorFeature : FeatureType {
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
-            HaUi.group(ctx, listOf(HaUi.button(ctx, null, "Tür öffnen") { call("lock.open") }))
+            HaUi.group(ctx, listOf(HaUi.button(ctx, null, I18n.s(R.string.open_door)) { call("lock.open") }))
     } }
 }
 
@@ -64,7 +64,7 @@ object VacuumFanSpeedFeature : FeatureType {
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
-            modes("Saugleistung", "fan_speed_list", { a().optString("fan_speed").ifEmpty { null } }, "fan_speeds", false,
+            modes(I18n.s(R.string.fan_speed), "fan_speed_list", { a().optString("fan_speed").ifEmpty { null } }, "fan_speeds", false,
             emptyMap(), emptyMap(), "mdi:fan") { call("vacuum.set_fan_speed", JSONObject().put("fan_speed", it)) }
     } }
 }
@@ -99,7 +99,7 @@ object AlarmModesFeature : FeatureType {
             val modes = cfgList("modes") ?: listOf("armed_home", "armed_away", "disarmed")
             HaSegmented(ctx).also { seg ->
                 p.bind(id, own) {
-                    seg.set(modes.mapNotNull { m -> ALARM[m]?.let { Triple(m, it.first, it.second) } }, st()?.state,
+                    seg.set(modes.mapNotNull { m -> ALARM[m]?.let { Triple(m, it.first, Registry.translateState(id, m, "") ?: if (I18n.de) it.second else m) } }, st()?.state,
                         { m -> StateColor.stateColor(id, EntityState(m, a())) ?: col() }) { m -> ALARM[m]?.let { call("alarm_control_panel.${it.third}") } }
                 }
             }

@@ -66,7 +66,7 @@ class HaClient(
     private fun connect() {
         if (stopped) return
         authOk = false
-        listener.onConnection("verbinde …", false)
+        listener.onConnection(I18n.s(R.string.connecting), false)
         val url = baseUrl.trimEnd('/').replaceFirst("http", "ws") + "/api/websocket"
         val req = Request.Builder().url(url).build()
         ws = http.newWebSocket(req, object : WebSocketListener() {

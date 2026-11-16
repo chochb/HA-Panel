@@ -66,7 +66,7 @@ object UpdateActionsFeature : FeatureType {
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
-            HaUi.group(ctx, listOf(HaUi.button(ctx, null, "Installieren") { call("update.install") }.also { b ->
+            HaUi.group(ctx, listOf(HaUi.button(ctx, null, I18n.s(R.string.install)) { call("update.install") }.also { b ->
             p.bind(id, own) { val on = st()?.state == "on"; b.isEnabled = on; b.alpha = if (on) 1f else 0.5f }
         }))
     } }
@@ -80,7 +80,7 @@ object ButtonFeature : FeatureType {
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
             val svc = when (d) { "script" -> "script.turn_on"; "scene" -> "scene.turn_on"; "input_button" -> "input_button.press"; "button" -> "button.press"; else -> "homeassistant.toggle" }
-            HaUi.group(ctx, listOf(HaUi.button(ctx, null, f.optString("action_name").ifEmpty { if (d == "button" || d == "input_button") "Drücken" else "Ausführen" }) { call(svc) }))
+            HaUi.group(ctx, listOf(HaUi.button(ctx, null, f.optString("action_name").ifEmpty { if (d == "button" || d == "input_button") I18n.s(R.string.press) else I18n.s(R.string.run) }) { call(svc) }))
     } }
 }
 
@@ -91,7 +91,7 @@ object SelectOptionsFeature : FeatureType {
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
-            modes("Option", "options", { st()?.state }, "options", false, emptyMap(), emptyMap(), "mdi:format-list-bulleted") {
+            modes(I18n.s(R.string.option), "options", { st()?.state }, "options", false, emptyMap(), emptyMap(), "mdi:format-list-bulleted") {
             call("$d.select_option", JSONObject().put("option", it))
         }
     } }
