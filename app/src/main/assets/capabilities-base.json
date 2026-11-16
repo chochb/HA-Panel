@@ -40,7 +40,7 @@
           "panel",
           "sidebar"
         ],
-        "message": "Dieser Ansichtstyp wird nicht nachgebildet – die Karten stehen auf dem Display einspaltig untereinander"
+        "message": {"en": "This view type is not reproduced – the display stacks the cards in a single column", "de": "Dieser Ansichtstyp wird nicht nachgebildet – die Karten stehen auf dem Display einspaltig untereinander"}
       }
     }
   },

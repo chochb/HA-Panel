@@ -93,7 +93,7 @@ object MarkdownCard : CardType {
                 "text_only"
               ],
               "partial": {
-                "card_mod": "Eigenes Styling (card_mod) zeigt das Display nur als Hintergrundfarbe – Rahmen, Schrift und Abstände bleiben Standard"
+                "card_mod": {"en": "Custom styling (card_mod) shows on the display only as background colour – border, font and spacing stay default", "de": "Eigenes Styling (card_mod) zeigt das Display nur als Hintergrundfarbe – Rahmen, Schrift und Abstände bleiben Standard"}
               },
               "superfluous": [
                 "entity_id"
@@ -122,7 +122,7 @@ object MushroomTemplateCard : CardType {
                 "double_tap_action"
               ],
               "partial": {
-                "card_mod": "Eigenes Styling (card_mod) zeigt das Display nur als Hintergrundfarbe – Rahmen, Schrift und Abstände bleiben Standard"
+                "card_mod": {"en": "Custom styling (card_mod) shows on the display only as background colour – border, font and spacing stay default", "de": "Eigenes Styling (card_mod) zeigt das Display nur als Hintergrundfarbe – Rahmen, Schrift und Abstände bleiben Standard"}
               }
             }
         """.trimIndent(),

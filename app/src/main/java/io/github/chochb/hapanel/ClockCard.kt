@@ -93,7 +93,7 @@ object ClockCard : CardType {
                     "separator-comma",
                     "separator-new-line"
                   ],
-                  "message": "dieser Datumsteil fehlt auf dem Display"
+                  "message": {"en": "this date part is missing on the display", "de": "dieser Datumsteil fehlt auf dem Display"}
                 }
               }
             }
