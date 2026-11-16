@@ -10,7 +10,7 @@ import android.widget.TextView
 import org.json.JSONObject
 
 /**
- * Uhr (clock) wie hui-clock-card: Zeitformat (12/24/Sprache/System), Zeitzone, Titel,
+ * Uhr (clock) wie hui-clock-card, digital oder analog ([AnalogClock]): Zeitformat (12/24/Sprache/System), Zeitzone, Titel,
  * Datum als Vorlage (short … full, iso) oder aus Einzelteilen mit Trennern.
  * Formate kommen aus den Sprachdaten (ICU/CLDR) – dieselbe Quelle wie Intl im Browser.
  */
@@ -29,9 +29,7 @@ object ClockCard : CardType {
                 "no_background",
                 "date_format",
                 "time_format",
-                "time_zone"
-              ],
-              "superfluous": [
+                "time_zone",
                 "face_style",
                 "border",
                 "ticks",
@@ -40,12 +38,32 @@ object ClockCard : CardType {
               "values": {
                 "clock_style": {
                   "allowed": [
-                    "digital"
-                  ],
-                  "partial": [
+                    "digital",
                     "analog"
-                  ],
-                  "message": "Analoguhr erscheint auf dem Display digital"
+                  ]
+                },
+                "face_style": {
+                  "allowed": [
+                    "markers",
+                    "numbers",
+                    "numbers_upright",
+                    "roman",
+                    "roman_upright"
+                  ]
+                },
+                "ticks": {
+                  "allowed": [
+                    "none",
+                    "quarter",
+                    "hour",
+                    "minute"
+                  ]
+                },
+                "seconds_motion": {
+                  "allowed": [
+                    "continuous",
+                    "tick"
+                  ]
                 },
                 "time_format": {
                   "allowed": [
@@ -175,6 +193,10 @@ object ClockCard : CardType {
         }
         card.optString("title").ifEmpty { null }?.let { t ->
             col.addView(TextView(ctx).apply { text = t; textSize = 13f; setTextColor(C.DIM); gravity = Gravity.CENTER })
+        }
+        if (card.optString("clock_style") == "analog") {
+            col.addView(AnalogClock(ctx, card, tz, datePattern(card.opt("date_format"))))
+            return col
         }
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         val secs = card.optBoolean("show_seconds")
