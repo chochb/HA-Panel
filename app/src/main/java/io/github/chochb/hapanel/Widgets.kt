@@ -34,13 +34,24 @@ class IconView(ctx: Context, val sizeDp: Int, circle: Boolean) : TextView(ctx) {
     private var shape: CustomIcons.Shape? = null
 
     fun set(icon: String?, color: Int, tint: Boolean = true) {
+        val before = shape
         shape = CustomIcons.shape(icon)
+        if ((before == null) != (shape == null)) requestLayout()
         text = if (shape != null) "" else Mdi.glyph(icon) ?: run {
             if (!icon.isNullOrEmpty()) Icons.logMissing(icon)
             Mdi.glyph("mdi:circle-outline")
         }
         setTextColor(color)
         bg?.setColor(if (tint) (color and 0x00FFFFFF) or 0x33000000 else C.BTN)
+    }
+
+    /** Ohne Text wuerde WRAP_CONTENT 0 ergeben: Fremdsymbol so gross messen wie ein MDI-Zeichen. */
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        if (shape == null) return super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        val fm = paint.fontMetrics
+        val w = kotlin.math.ceil(textSize).toInt() + paddingLeft + paddingRight
+        val h = kotlin.math.ceil(fm.descent - fm.ascent).toInt() + paddingTop + paddingBottom
+        setMeasuredDimension(resolveSize(maxOf(w, suggestedMinimumWidth), widthMeasureSpec), resolveSize(maxOf(h, suggestedMinimumHeight), heightMeasureSpec))
     }
 
     override fun onDraw(canvas: Canvas) {
