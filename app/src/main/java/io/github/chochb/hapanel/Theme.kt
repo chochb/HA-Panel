@@ -249,19 +249,55 @@ object Theme {
 
     // --- Anbindung an HA ---
 
-    /** Themes und Profilauswahl laden und abonnieren; onChange bei geänderter Darstellung. */
-    fun load(c: HaClient, onChange: () -> Unit) {
+    /** Modus laut Profil: auto (kein Wert, HA: Systemeinstellung; hier Sonnenstand), dark, light. */
+    fun mode(): String {
+        val s = selection ?: return "auto"
+        return if (!s.has("dark") || s.isNull("dark")) "auto" else if (s.optBoolean("dark")) "dark" else "light"
+    }
+
+    fun selectedTheme(): String = selection?.optString("theme").orEmpty().takeUnless { it == "null" }.orEmpty()
+
+    /** Stand für die Integration: gewählt (Profil) und tatsächlich gezeigt. */
+    fun stateJson(): JSONObject = JSONObject().put("theme", selectedTheme()).put("mode", mode()).put("effective", name).put("dark", dark)
+
+    private var listener: ((Boolean) -> Unit)? = null
+
+    /** Auswahl ins Profil des Display-Benutzers schreiben (frontend/set_user_data); Primär-/Akzentfarbe bleiben. */
+    fun write(c: HaClient, theme: String, mode: String, done: (Boolean, String?) -> Unit) {
+        val v = JSONObject(selection?.toString() ?: "{}")
+        v.put("theme", theme)
+        when (mode) { "dark" -> v.put("dark", true); "light" -> v.put("dark", false); else -> v.remove("dark") }
+        c.request(JSONObject().put("type", "frontend/set_user_data").put("key", "theme").put("value", v)) { ok, msg ->
+            if (ok) listener?.invoke(setSelection(v))   // auch ohne Abo sofort übernehmen
+            done(ok, if (ok) null else msg.optJSONObject("error")?.optString("message"))
+        }
+    }
+
+    /**
+     * Themes und Profilauswahl laden und abonnieren, Sonnenstand für den Modus „automatisch“.
+     * onChange(visual): bei jeder Änderung der Auswahl; visual = Darstellung hat sich geändert.
+     */
+    fun load(c: HaClient, onChange: (Boolean) -> Unit) {
+        listener = onChange
         fun fetchThemes() = c.request(JSONObject().put("type", "frontend/get_themes")) { ok, msg ->
-            if (ok && setThemes(msg.optJSONObject("result"))) onChange()
+            if (ok) onChange(setThemes(msg.optJSONObject("result")))
         }
         fetchThemes()
         c.subscribe(JSONObject().put("type", "subscribe_events").put("event_type", "themes_updated")) { fetchThemes() }
         c.subscribe(JSONObject().put("type", "frontend/subscribe_user_data").put("key", "theme"), onResult = { ok, _ ->
             if (!ok) c.request(JSONObject().put("type", "frontend/get_user_data").put("key", "theme")) { ok2, m2 ->
-                if (ok2 && setSelection(m2.optJSONObject("result")?.optJSONObject("value"))) onChange()
+                if (ok2) onChange(setSelection(m2.optJSONObject("result")?.optJSONObject("value")))
             }
         }) { ev ->
-            if (setSelection(ev.optJSONObject("value"))) onChange()
+            onChange(setSelection(ev.optJSONObject("value")))
+        }
+        c.subscribe(JSONObject().put("type", "render_template").put("strict", false)
+            .put("template", "{{ is_state('sun.sun', 'below_horizon') }}")) { ev ->
+            val r = ev.opt("result")?.toString()?.trim()?.lowercase()
+            if (r == "true" || r == "false") {
+                val d = r == "true"
+                if (d != systemDark) { systemDark = d; if (rebuild()) onChange(true) }
+            }
         }
     }
 }

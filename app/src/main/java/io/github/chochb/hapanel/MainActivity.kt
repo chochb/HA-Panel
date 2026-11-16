@@ -24,6 +24,7 @@ class MainActivity : Activity(), HaClient.Listener {
     private var configJson = ""
     private var viewIndex = 0
     private var subscribedIds: Set<String> = emptySet()
+    private var deviceId = ""
     private var status: TextView? = null
     private var dot: View? = null
     private var connected = false
@@ -358,6 +359,8 @@ class MainActivity : Activity(), HaClient.Listener {
         val payload = JSONObject().put("type", "hapanel/device/subscribe").put("device_id", id).put("name", name)
             .put("model", android.os.Build.MODEL).put("width", dm.widthPixels).put("height", dm.heightPixels)
             .put("density", dm.density.toDouble()).put("app_version", BuildConfigLite.VERSION).put("dashboard", dashboard)
+        deviceId = id
+        if (withCaps) payload.put("theme", Theme.stateJson())   // ab Integration 0.7.0; aeltere lehnt ab -> ohne erneut
         if (withCaps) try { payload.put("capabilities", Capabilities.build(this)) } catch (e: Exception) { AppLog.add("Faehigkeiten nicht lesbar: ${e.message}") }
         c.subscribe(payload, onResult = { ok, msg ->
             // aeltere Integration kennt "capabilities" nicht: ohne erneut anmelden
@@ -375,8 +378,32 @@ class MainActivity : Activity(), HaClient.Listener {
                 "render" -> handlePreview(ev)
                 "set_dashboard" -> setDashboard(ev)
                 "navigate" -> navigateRemote(ev)
+                "set_theme" -> setTheme(ev)
                 "icons_updated" -> loadCustomIcons(c)
             }
+        }
+    }
+
+    /** Theme-Stand an die Integration melden (Seite „Wanddisplays“); aeltere Integration kennt den Befehl nicht. */
+    private var lastThemeState = ""
+    private fun reportTheme() {
+        val c = client ?: return
+        if (deviceId.isEmpty()) return
+        val st = Theme.stateJson()
+        if (st.toString() == lastThemeState) return
+        lastThemeState = st.toString()
+        c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("theme", st)) { _, _ -> }
+    }
+
+    /** Auftrag: Theme/Modus setzen. Die App schreibt ins Profil ihres Benutzers; das Abo uebernimmt den Rest. */
+    private fun setTheme(ev: JSONObject) {
+        val c = client ?: return
+        val res = JSONObject().put("type", "hapanel/device/render_result").put("request_id", ev.optString("request_id"))
+        val theme = ev.optString("theme"); val mode = ev.optString("mode", "auto")
+        Theme.write(c, theme, mode) { ok, err ->
+            AppLog.add(if (ok) "Theme vom Panel-Builder: ${theme.ifEmpty { "Standard" }}, $mode" else "Theme nicht gespeichert: $err")
+            if (ok) c.request(res.put("ok", true)) { _, _ -> }
+            else { val e = errorReply("theme_failed", "Could not save the theme", err); for (k in e.keys()) res.put(k, e.get(k)); sendResult(c, res) }
         }
     }
 
@@ -598,9 +625,10 @@ class MainActivity : Activity(), HaClient.Listener {
             if (ok) { panel.userId = msg.optJSONObject("result")?.optString("id"); panel.tick() }
         }
         Icons.load(c)
-        Theme.load(c) {
+        Theme.load(c) { visual ->
             prefs.edit().putString("theme_themes", Theme.themesJson()).putString("theme_selection", Theme.selectionJson()).apply()
-            runOnUiThread { render() }
+            reportTheme()
+            if (visual) runOnUiThread { render() }
         }
         Registry.load(c) { runOnUiThread { if (config != null) render() } }
         subscribedIds = emptySet()
