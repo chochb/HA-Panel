@@ -1,0 +1,139 @@
+package io.github.chochb.hapanel
+
+import android.graphics.Color
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.roundToInt
+
+// Kachelfunktionen: Klima, Luftbefeuchter, Warmwasser
+
+object ClimateHvacModesFeature : FeatureType {
+    override val types = setOf("climate-hvac-modes")
+    override val specs = mapOf(
+        "climate-hvac-modes" to """["hvac_modes", "style"]""",
+    )
+
+    override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
+            modes("Modus", "hvac_modes", { st()?.state }, "hvac_modes", true, Ha.HVAC_ICON,
+            mapOf("off" to "Aus", "heat" to "Heizen", "cool" to "Kühlen", "heat_cool" to "Heizen/Kühlen", "auto" to "Auto", "dry" to "Entfeuchten", "fan_only" to "Nur Lüften"),
+            "mdi:thermostat", { m -> StateColor.stateColor(id, EntityState(m, a())) ?: col() }) { call("climate.set_hvac_mode", JSONObject().put("hvac_mode", it)) }
+    } }
+}
+
+object ClimateFanModesFeature : FeatureType {
+    override val types = setOf("climate-fan-modes")
+    override val specs = mapOf(
+        "climate-fan-modes" to """["fan_modes", "style"]""",
+    )
+
+    override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
+            modes("Lüftermodus", "fan_modes", { a().optString("fan_mode").ifEmpty { null } }, "fan_modes", false,
+            FAN_ICON, FAN_TEXT, "mdi:fan") { call("climate.set_fan_mode", JSONObject().put("fan_mode", it)) }
+    } }
+}
+
+object ClimatePresetModesFeature : FeatureType {
+    override val types = setOf("climate-preset-modes")
+    override val specs = mapOf(
+        "climate-preset-modes" to """["preset_modes", "style"]""",
+    )
+
+    override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
+            modes("Voreinstellung", "preset_modes", { a().optString("preset_mode").ifEmpty { null } }, "preset_modes", false,
+            PRESET_ICON, PRESET_TEXT, "mdi:tune") { call("climate.set_preset_mode", JSONObject().put("preset_mode", it)) }
+    } }
+}
+
+object ClimateSwingModesFeature : FeatureType {
+    override val types = setOf("climate-swing-modes")
+    override val specs = mapOf(
+        "climate-swing-modes" to """["swing_modes", "style"]""",
+    )
+
+    override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
+            modes("Schwenkmodus", "swing_modes", { a().optString("swing_mode").ifEmpty { null } }, "swing_modes", false,
+            SWING_ICON, SWING_TEXT, "mdi:arrow-oscillating") { call("climate.set_swing_mode", JSONObject().put("swing_mode", it)) }
+    } }
+}
+
+object ClimateSwingHorizontalModesFeature : FeatureType {
+    override val types = setOf("climate-swing-horizontal-modes")
+    override val specs = mapOf(
+        "climate-swing-horizontal-modes" to """["swing_horizontal_modes", "style"]""",
+    )
+
+    override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
+            modes("Horizontaler Schwenkmodus", "swing_horizontal_modes", { a().optString("swing_horizontal_mode").ifEmpty { null } },
+            "swing_horizontal_modes", false, SWING_ICON, SWING_TEXT, "mdi:arrow-left-right") { call("climate.set_swing_horizontal_mode", JSONObject().put("swing_horizontal_mode", it)) }
+    } }
+}
+
+object TargetTemperatureFeature : FeatureType {
+    override val types = setOf("target-temperature")
+    override val specs = mapOf(
+        "target-temperature" to """[]""",
+    )
+
+    override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
+            numberButtons(id, p, own, "temperature", "min_temp", "max_temp", 7.0, 35.0,
+            { a().optDouble("target_temp_step", Double.NaN).takeIf { !it.isNaN() } ?: if (a().optString("temperature_unit") == "°F") 1.0 else 0.5 },
+            { a().optString("temperature_unit").ifEmpty { "°C" } }) { v ->
+            call(if (d == "water_heater") "water_heater.set_temperature" else "climate.set_temperature", JSONObject().put("temperature", v))
+        }
+    } }
+}
+
+object TargetHumidityFeature : FeatureType {
+    override val types = setOf("target-humidity")
+    override val specs = mapOf(
+        "target-humidity" to """[]""",
+    )
+
+    override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
+            numberButtons(id, p, own, "humidity", "min_humidity", "max_humidity", 0.0, 100.0, { 1.0 }, { "%" }) { v ->
+            call("humidifier.set_humidity", JSONObject().put("humidity", v.roundToInt()))
+        }
+    } }
+}
+
+object HumidifierModesFeature : FeatureType {
+    override val types = setOf("humidifier-modes")
+    override val specs = mapOf(
+        "humidifier-modes" to """["modes", "style"]""",
+    )
+
+    override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
+            modes("Modus", "available_modes", { a().optString("mode").ifEmpty { null } }, "modes", false,
+            emptyMap(), emptyMap(), "mdi:tune") { call("humidifier.set_mode", JSONObject().put("mode", it)) }
+    } }
+}
+
+object HumidifierToggleFeature : FeatureType {
+    override val types = setOf("humidifier-toggle")
+    override val specs = mapOf(
+        "humidifier-toggle" to """[]""",
+    )
+
+    override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
+            HaSwitch(ctx, "mdi:power", "mdi:power-off") { p.toggle(id) }.also { s ->
+            p.bind(id, own) { s.color = col(); s.checked = st()?.state == "on" }
+        }
+    } }
+}
+
+object WaterHeaterOperationModesFeature : FeatureType {
+    override val types = setOf("water-heater-operation-modes")
+    override val specs = mapOf(
+        "water-heater-operation-modes" to """["operation_modes", "style"]""",
+    )
+
+    override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
+            modes("Betriebsart", "operation_list", { st()?.state }, "operation_modes", true,
+            WH_ICON, WH_TEXT, "mdi:water-boiler",
+            { m -> StateColor.stateColor(id, EntityState(m, a())) ?: col() }) { call("water_heater.set_operation_mode", JSONObject().put("operation_mode", it)) }
+    } }
+}

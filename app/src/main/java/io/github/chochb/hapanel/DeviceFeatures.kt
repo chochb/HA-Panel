@@ -1,0 +1,107 @@
+package io.github.chochb.hapanel
+
+import android.graphics.Color
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.roundToInt
+
+// Kachelfunktionen: Schloss, Sauger, Mäher, Alarm
+
+object LockCommandsFeature : FeatureType {
+    override val types = setOf("lock-commands")
+    override val specs = mapOf(
+        "lock-commands" to """[]""",
+    )
+
+    override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
+            buttons(listOf("mdi:lock" to { call("lock.lock") }, "mdi:lock-open-variant" to { call("lock.unlock") }))
+    } }
+}
+
+object LockOpenDoorFeature : FeatureType {
+    override val types = setOf("lock-open-door")
+    override val specs = mapOf(
+        "lock-open-door" to """[]""",
+    )
+
+    override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
+            HaUi.group(ctx, listOf(HaUi.button(ctx, null, "Tür öffnen") { call("lock.open") }))
+    } }
+}
+
+object VacuumCommandsFeature : FeatureType {
+    override val types = setOf("vacuum-commands")
+    override val specs = mapOf(
+        "vacuum-commands" to """["commands"]""",
+    )
+
+    override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
+            val cmds = cfgList("commands") ?: listOf("start_pause", "stop", "return_home")
+            val views = cmds.mapNotNull { c ->
+                when (c) {
+                    "start_pause" -> HaUi.button(ctx, "mdi:play") { call(if (st()?.state == "cleaning") "vacuum.pause" else "vacuum.start") }.also { b ->
+                        p.bind(id, own) { b.text = Mdi.glyph(if (st()?.state == "cleaning") "mdi:pause" else "mdi:play") }
+                    }
+                    "stop" -> HaUi.button(ctx, "mdi:stop") { call("vacuum.stop") }
+                    "clean_spot" -> HaUi.button(ctx, "mdi:target-variant") { call("vacuum.clean_spot") }
+                    "locate" -> HaUi.button(ctx, "mdi:map-marker") { call("vacuum.locate") }
+                    "return_home" -> HaUi.button(ctx, "mdi:home-map-marker") { call("vacuum.return_to_base") }
+                    else -> null
+                }
+            }
+            HaUi.group(ctx, views)
+    } }
+}
+
+object VacuumFanSpeedFeature : FeatureType {
+    override val types = setOf("vacuum-fan-speed")
+    override val specs = mapOf(
+        "vacuum-fan-speed" to """["style"]""",
+    )
+
+    override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
+            modes("Saugleistung", "fan_speed_list", { a().optString("fan_speed").ifEmpty { null } }, "fan_speeds", false,
+            emptyMap(), emptyMap(), "mdi:fan") { call("vacuum.set_fan_speed", JSONObject().put("fan_speed", it)) }
+    } }
+}
+
+object LawnMowerCommandsFeature : FeatureType {
+    override val types = setOf("lawn-mower-commands")
+    override val specs = mapOf(
+        "lawn-mower-commands" to """["commands"]""",
+    )
+
+    override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
+            val cmds = cfgList("commands") ?: listOf("start_pause", "dock")
+            HaUi.group(ctx, cmds.mapNotNull { c ->
+                when (c) {
+                    "start_pause" -> HaUi.button(ctx, "mdi:play") { call(if (st()?.state == "mowing") "lawn_mower.pause" else "lawn_mower.start_mowing") }.also { b ->
+                        p.bind(id, own) { b.text = Mdi.glyph(if (st()?.state == "mowing") "mdi:pause" else "mdi:play") }
+                    }
+                    "dock" -> HaUi.button(ctx, "mdi:home-import-outline") { call("lawn_mower.dock") }
+                    else -> null
+                }
+            })
+    } }
+}
+
+object AlarmModesFeature : FeatureType {
+    override val types = setOf("alarm-modes")
+    override val specs = mapOf(
+        "alarm-modes" to """["modes"]""",
+    )
+
+    override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
+            val modes = cfgList("modes") ?: listOf("armed_home", "armed_away", "disarmed")
+            HaSegmented(ctx).also { seg ->
+                p.bind(id, own) {
+                    seg.set(modes.mapNotNull { m -> ALARM[m]?.let { Triple(m, it.first, it.second) } }, st()?.state,
+                        { m -> StateColor.stateColor(id, EntityState(m, a())) ?: col() }) { m -> ALARM[m]?.let { call("alarm_control_panel.${it.third}") } }
+                }
+            }
+    } }
+}
