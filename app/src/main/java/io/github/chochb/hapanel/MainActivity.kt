@@ -348,14 +348,21 @@ class MainActivity : Activity(), HaClient.Listener {
 
     private var previewBusy = false
 
-    private fun registerDevice(c: HaClient) {
+    private fun registerDevice(c: HaClient, withCaps: Boolean = true) {
         val dm = resources.displayMetrics
         val id = android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: "unbekannt"
         val name = prefs.getString("name", "")?.ifEmpty { null } ?: "${android.os.Build.MODEL} · $dashboard"
         val payload = JSONObject().put("type", "hapanel/device/subscribe").put("device_id", id).put("name", name)
             .put("model", android.os.Build.MODEL).put("width", dm.widthPixels).put("height", dm.heightPixels)
             .put("density", dm.density.toDouble()).put("app_version", BuildConfigLite.VERSION).put("dashboard", dashboard)
+        if (withCaps) try { payload.put("capabilities", Capabilities.build(this)) } catch (e: Exception) { AppLog.add("Faehigkeiten nicht lesbar: ${e.message}") }
         c.subscribe(payload, onResult = { ok, msg ->
+            // aeltere Integration kennt "capabilities" nicht: ohne erneut anmelden
+            if (!ok && withCaps && msg.optJSONObject("error")?.optString("code") == "invalid_format") {
+                AppLog.add("Integration kennt Faehigkeiten nicht - Anmeldung ohne")
+                handler.post { if (client === c && connected) registerDevice(c, false) }
+                return@subscribe
+            }
             AppLog.add(if (ok) "beim Panel-Builder angemeldet" else "Panel-Builder nicht verfuegbar: ${msg.optJSONObject("error")?.optString("message")}")
             if (ok) loadCustomIcons(c)
             // HA laedt eigene Integrationen nach dem Start verzoegert: spaeter erneut versuchen

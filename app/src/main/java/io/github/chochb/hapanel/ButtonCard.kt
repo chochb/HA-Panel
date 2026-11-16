@@ -15,6 +15,42 @@ import org.json.JSONObject
 object ButtonCard : CardType {
     override val types = setOf("button", "shortcut")
 
+    /** Was die Prüfung der Integration zu diesem Typ wissen muss (Schlüssel, Werte, überflüssige Optionen). */
+    override val specs = mapOf(
+        "button" to """
+            {
+              "keys": [
+                "entity",
+                "name",
+                "label",
+                "icon",
+                "show_icon",
+                "show_name",
+                "show_state",
+                "tap_action",
+                "hold_action",
+                "double_tap_action"
+              ]
+            }
+        """.trimIndent(),
+        "shortcut" to """
+            {
+              "keys": [
+                "entity",
+                "name",
+                "label",
+                "icon",
+                "show_icon",
+                "show_name",
+                "show_state",
+                "tap_action",
+                "hold_action",
+                "double_tap_action"
+              ]
+            }
+        """.trimIndent(),
+    )
+
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(3, 0)
 
     override fun create(card: JSONObject, p: Panel): View? = button(card, p)

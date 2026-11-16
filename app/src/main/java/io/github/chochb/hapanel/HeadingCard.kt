@@ -15,6 +15,22 @@ import org.json.JSONObject
 object HeadingCard : CardType {
     override val types = setOf("heading")
 
+    /** Was die Prüfung der Integration zu diesem Typ wissen muss (Schlüssel, Werte, überflüssige Optionen). */
+    override val specs = mapOf(
+        "heading" to """
+            {
+              "keys": [
+                "heading",
+                "heading_style",
+                "icon",
+                "tap_action",
+                "hold_action",
+                "double_tap_action"
+              ]
+            }
+        """.trimIndent(),
+    )
+
     override fun create(card: JSONObject, p: Panel): View? = heading(card, p)
 
     private fun heading(card: JSONObject, p: Panel): View {

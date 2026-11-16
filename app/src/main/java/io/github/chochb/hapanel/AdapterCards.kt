@@ -15,6 +15,36 @@ import org.json.JSONObject
 object WeatherForecastCard : CardType {
     override val types = setOf("weather-forecast")
 
+    /** Was die Prüfung der Integration zu diesem Typ wissen muss (Schlüssel, Werte, überflüssige Optionen). */
+    override val specs = mapOf(
+        "weather-forecast" to """
+            {
+              "keys": [
+                "entity",
+                "name",
+                "show_current",
+                "show_forecast",
+                "forecast_type",
+                "forecast_slots",
+                "tap_action",
+                "hold_action",
+                "double_tap_action",
+                "round_temperature",
+                "secondary_info_attribute"
+              ],
+              "values": {
+                "forecast_type": {
+                  "allowed": [
+                    "daily",
+                    "hourly",
+                    "twice_daily"
+                  ]
+                }
+              }
+            }
+        """.trimIndent(),
+    )
+
     override fun defaultSize(card: JSONObject): SectionGrid.LP {
         // HA getGridOptions der Wetterkarte
         var r = 1
@@ -31,17 +61,72 @@ object WeatherForecastCard : CardType {
 
 object ThermostatCardType : CardType {
     override val types = setOf("thermostat")
+
+    /** Was die Prüfung der Integration zu diesem Typ wissen muss (Schlüssel, Werte, überflüssige Optionen). */
+    override val specs = mapOf(
+        "thermostat" to """
+            {
+              "keys": [
+                "entity",
+                "name",
+                "features"
+              ],
+              "superfluous": [
+                "show_current_as_primary"
+              ]
+            }
+        """.trimIndent(),
+    )
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, Thermostat.defaultRows(card))
     override fun create(card: JSONObject, p: Panel): View? = Thermostat.card(card, p)
 }
 
 object MarkdownCard : CardType {
     override val types = setOf("markdown")
+
+    /** Was die Prüfung der Integration zu diesem Typ wissen muss (Schlüssel, Werte, überflüssige Optionen). */
+    override val specs = mapOf(
+        "markdown" to """
+            {
+              "keys": [
+                "content",
+                "text_only"
+              ],
+              "partial": {
+                "card_mod": "Eigenes Styling (card_mod) zeigt das Display nur als Hintergrundfarbe – Rahmen, Schrift und Abstände bleiben Standard"
+              },
+              "superfluous": [
+                "entity_id"
+              ]
+            }
+        """.trimIndent(),
+    )
     override fun create(card: JSONObject, p: Panel): View? = Templates.markdownCard(card, p)
 }
 
 object MushroomTemplateCard : CardType {
     override val types = setOf("custom:mushroom-template-card")
+
+    /** Was die Prüfung der Integration zu diesem Typ wissen muss (Schlüssel, Werte, überflüssige Optionen). */
+    override val specs = mapOf(
+        "custom:mushroom-template-card" to """
+            {
+              "keys": [
+                "entity",
+                "primary",
+                "secondary",
+                "icon",
+                "icon_color",
+                "tap_action",
+                "hold_action",
+                "double_tap_action"
+              ],
+              "partial": {
+                "card_mod": "Eigenes Styling (card_mod) zeigt das Display nur als Hintergrundfarbe – Rahmen, Schrift und Abstände bleiben Standard"
+              }
+            }
+        """.trimIndent(),
+    )
     override fun create(card: JSONObject, p: Panel): View? = Templates.mushroomTemplate(card, p)
 }
 
@@ -52,5 +137,21 @@ object BubbleCard : CardType {
 
 object PictureCard : CardType {
     override val types = setOf("picture")
+
+    /** Was die Prüfung der Integration zu diesem Typ wissen muss (Schlüssel, Werte, überflüssige Optionen). */
+    override val specs = mapOf(
+        "picture" to """
+            {
+              "keys": [
+                "image",
+                "image_entity",
+                "entity",
+                "tap_action",
+                "hold_action",
+                "double_tap_action"
+              ]
+            }
+        """.trimIndent(),
+    )
     override fun create(card: JSONObject, p: Panel): View? = Bubble.picture(card, p, Cards.lp(card).rows > 0)
 }

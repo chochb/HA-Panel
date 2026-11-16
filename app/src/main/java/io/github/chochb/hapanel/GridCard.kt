@@ -15,6 +15,18 @@ import org.json.JSONObject
 object GridCard : CardType {
     override val types = setOf("grid")
 
+    /** Was die Prüfung der Integration zu diesem Typ wissen muss (Schlüssel, Werte, überflüssige Optionen). */
+    override val specs = mapOf(
+        "grid" to """
+            {
+              "keys": [
+                "columns",
+                "cards"
+              ]
+            }
+        """.trimIndent(),
+    )
+
     override fun create(card: JSONObject, p: Panel): View? = gridCard(card, p)
 
     private fun gridCard(card: JSONObject, p: Panel): View? {

@@ -18,6 +18,13 @@ interface CardType {
     /** Lovelace-Typen, die dieser Eintrag baut (z. B. "button", "shortcut"). */
     val types: Set<String>
 
+    /**
+     * Spezifikation je Lovelace-Typ als JSON (Aufbau wie `cards.<typ>` in capabilities.json):
+     * `keys` (verstandene Optionen), optional `values` (erlaubte Werte), `superfluous` (ohne Wirkung).
+     * Die App meldet sie der Integration; die Prüfung richtet sich danach.
+     */
+    val specs: Map<String, String> get() = emptyMap()
+
     /** Größe ohne `grid_options` (Spalten 1–12, Zeilen 0 = nach Inhalt), wie HA getGridOptions. */
     fun defaultSize(card: JSONObject): SectionGrid.LP = SectionGrid.LP(12, 0)
 

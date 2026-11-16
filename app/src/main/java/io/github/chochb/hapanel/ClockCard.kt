@@ -15,6 +15,53 @@ import org.json.JSONObject
 object ClockCard : CardType {
     override val types = setOf("clock")
 
+    /** Was die Prüfung der Integration zu diesem Typ wissen muss (Schlüssel, Werte, überflüssige Optionen). */
+    override val specs = mapOf(
+        "clock" to """
+            {
+              "keys": [
+                "clock_size",
+                "clock_style",
+                "show_seconds",
+                "no_background",
+                "date_format"
+              ],
+              "superfluous": [
+                "face_style",
+                "border",
+                "ticks",
+                "seconds_motion"
+              ],
+              "values": {
+                "clock_style": {
+                  "allowed": [
+                    "digital"
+                  ],
+                  "partial": [
+                    "analog"
+                  ],
+                  "message": "Analoguhr erscheint auf dem Display digital"
+                },
+                "date_format": {
+                  "items": [
+                    "weekday-short",
+                    "weekday-long",
+                    "day-numeric",
+                    "day-2-digit",
+                    "month-short",
+                    "month-long",
+                    "month-numeric",
+                    "month-2-digit",
+                    "year-numeric",
+                    "year-2-digit"
+                  ],
+                  "message": "dieser Datumsteil fehlt auf dem Display"
+                }
+              }
+            }
+        """.trimIndent(),
+    )
+
     override fun create(card: JSONObject, p: Panel): View? = clock(card, p)
 
     private val DATE_PART = mapOf(

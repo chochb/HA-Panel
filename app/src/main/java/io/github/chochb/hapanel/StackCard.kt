@@ -15,6 +15,24 @@ import org.json.JSONObject
 object StackCard : CardType {
     override val types = setOf("vertical-stack", "horizontal-stack")
 
+    /** Was die Prüfung der Integration zu diesem Typ wissen muss (Schlüssel, Werte, überflüssige Optionen). */
+    override val specs = mapOf(
+        "vertical-stack" to """
+            {
+              "keys": [
+                "cards"
+              ]
+            }
+        """.trimIndent(),
+        "horizontal-stack" to """
+            {
+              "keys": [
+                "cards"
+              ]
+            }
+        """.trimIndent(),
+    )
+
     override fun create(card: JSONObject, p: Panel): View? = stack(card, p)
 
     private fun stack(card: JSONObject, p: Panel): View? {

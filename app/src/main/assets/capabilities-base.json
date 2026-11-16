@@ -1,0 +1,351 @@
+{
+  "dashboard": {
+    "keys": [
+      "views",
+      "title"
+    ],
+    "superfluous": [
+      "kiosk_mode"
+    ]
+  },
+  "view": {
+    "keys": [
+      "type",
+      "title",
+      "path",
+      "icon",
+      "subview",
+      "sections",
+      "cards",
+      "badges",
+      "header",
+      "footer",
+      "max_columns"
+    ],
+    "superfluous": [
+      "background",
+      "dense_section_placement",
+      "show_icon_and_title",
+      "theme",
+      "top_margin",
+      "back_path"
+    ],
+    "values": {
+      "type": {
+        "allowed": [
+          "sections"
+        ],
+        "partial": [
+          "masonry",
+          "panel",
+          "sidebar"
+        ],
+        "message": "Dieser Ansichtstyp wird nicht nachgebildet – die Karten stehen auf dem Display einspaltig untereinander"
+      }
+    }
+  },
+  "header": {
+    "keys": [
+      "card",
+      "badges_position"
+    ],
+    "superfluous": [
+      "layout",
+      "badges_wrap"
+    ]
+  },
+  "footer": {
+    "keys": [
+      "card"
+    ],
+    "superfluous": [
+      "max_width"
+    ]
+  },
+  "section": {
+    "keys": [
+      "type",
+      "cards",
+      "visibility"
+    ],
+    "superfluous": []
+  },
+  "card_common": {
+    "keys": [
+      "type",
+      "grid_options",
+      "visibility"
+    ],
+    "superfluous": [
+      "view_layout",
+      "layout_options"
+    ]
+  },
+  "grid_options": {
+    "keys": [
+      "columns",
+      "rows"
+    ],
+    "superfluous": [
+      "min_columns",
+      "max_columns",
+      "min_rows",
+      "max_rows"
+    ]
+  },
+  "actions": {
+    "keys": [
+      "action",
+      "perform_action",
+      "service",
+      "data",
+      "service_data",
+      "target",
+      "navigation_path",
+      "confirmation"
+    ],
+    "supported": [
+      "toggle",
+      "more-info",
+      "none",
+      "perform-action",
+      "call-service",
+      "navigate"
+    ]
+  },
+  "conditions": {
+    "state": [
+      "condition",
+      "entity",
+      "state",
+      "state_not"
+    ],
+    "numeric_state": [
+      "condition",
+      "entity",
+      "attribute",
+      "above",
+      "below"
+    ],
+    "time": [
+      "condition",
+      "after",
+      "before",
+      "weekdays"
+    ],
+    "screen": [
+      "condition",
+      "media_query"
+    ],
+    "user": [
+      "condition",
+      "users"
+    ],
+    "and": [
+      "condition",
+      "conditions"
+    ],
+    "or": [
+      "condition",
+      "conditions"
+    ],
+    "not": [
+      "condition",
+      "conditions"
+    ]
+  },
+  "features": {
+    "toggle": [],
+    "light-brightness": [],
+    "light-color-temp": [],
+    "light-effect": [
+      "style"
+    ],
+    "light-color-favorites": [],
+    "cover-open-close": [],
+    "cover-position": [],
+    "cover-tilt": [],
+    "cover-tilt-position": [],
+    "cover-position-favorite": [],
+    "cover-tilt-favorite": [],
+    "valve-open-close": [],
+    "valve-position": [],
+    "valve-position-favorite": [],
+    "fan-speed": [],
+    "fan-preset-modes": [
+      "preset_modes",
+      "style"
+    ],
+    "fan-direction": [],
+    "fan-oscillate": [],
+    "climate-hvac-modes": [
+      "hvac_modes",
+      "style"
+    ],
+    "climate-fan-modes": [
+      "fan_modes",
+      "style"
+    ],
+    "climate-preset-modes": [
+      "preset_modes",
+      "style"
+    ],
+    "climate-swing-modes": [
+      "swing_modes",
+      "style"
+    ],
+    "climate-swing-horizontal-modes": [
+      "swing_horizontal_modes",
+      "style"
+    ],
+    "target-temperature": [],
+    "target-humidity": [],
+    "humidifier-modes": [
+      "modes",
+      "style"
+    ],
+    "humidifier-toggle": [],
+    "water-heater-operation-modes": [
+      "operation_modes",
+      "style"
+    ],
+    "media-player-playback": [
+      "controls"
+    ],
+    "media-player-volume-buttons": [
+      "step"
+    ],
+    "media-player-volume-slider": [],
+    "media-player-source": [
+      "style"
+    ],
+    "media-player-sound-mode": [
+      "style"
+    ],
+    "lock-commands": [],
+    "lock-open-door": [],
+    "vacuum-commands": [
+      "commands"
+    ],
+    "vacuum-fan-speed": [
+      "style"
+    ],
+    "lawn-mower-commands": [
+      "commands"
+    ],
+    "counter-actions": [
+      "actions"
+    ],
+    "timer-actions": [],
+    "update-actions": [],
+    "button": [
+      "action_name"
+    ],
+    "select-options": [
+      "options",
+      "style"
+    ],
+    "numeric-input": [
+      "style"
+    ],
+    "alarm-modes": [
+      "modes"
+    ],
+    "trend-graph": [
+      "hours_to_show",
+      "detail"
+    ]
+  },
+  "badges": {
+    "entity": {
+      "keys": [
+        "entity",
+        "name",
+        "icon",
+        "show_icon",
+        "show_name",
+        "show_state",
+        "tap_action",
+        "hold_action",
+        "double_tap_action"
+      ]
+    },
+    "shortcut": {
+      "keys": [
+        "icon",
+        "text",
+        "tap_action",
+        "hold_action",
+        "double_tap_action"
+      ]
+    }
+  },
+  "bubble": {
+    "button": {
+      "keys": [
+        "card_type",
+        "button_type",
+        "entity",
+        "name",
+        "icon",
+        "show_state",
+        "sub_button",
+        "button_action",
+        "tap_action",
+        "hold_action",
+        "double_tap_action"
+      ],
+      "values": {
+        "button_type": {
+          "allowed": [
+            "switch",
+            "name",
+            "state",
+            "slider"
+          ]
+        }
+      }
+    },
+    "separator": {
+      "keys": [
+        "card_type",
+        "name",
+        "icon"
+      ]
+    },
+    "pop-up": {
+      "keys": [
+        "card_type",
+        "hash",
+        "cards",
+        "name",
+        "icon",
+        "close_on_click"
+      ],
+      "superfluous": [
+        "button_type",
+        "popup_mode",
+        "with_bottom_offset"
+      ]
+    },
+    "sub_button": {
+      "keys": [
+        "entity",
+        "icon",
+        "visibility",
+        "tap_action",
+        "hold_action",
+        "double_tap_action"
+      ]
+    }
+  },
+  "image": {
+    "keys": [
+      "media_content_id",
+      "media_content_type"
+    ],
+    "superfluous": [
+      "metadata"
+    ]
+  }
+}

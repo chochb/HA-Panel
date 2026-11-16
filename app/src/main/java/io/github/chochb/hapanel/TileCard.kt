@@ -15,6 +15,40 @@ import org.json.JSONObject
 object TileCard : CardType {
     override val types = setOf("tile")
 
+    /** Was die Prüfung der Integration zu diesem Typ wissen muss (Schlüssel, Werte, überflüssige Optionen). */
+    override val specs = mapOf(
+        "tile" to """
+            {
+              "keys": [
+                "entity",
+                "name",
+                "icon",
+                "color",
+                "vertical",
+                "features",
+                "features_position",
+                "show_entity_picture",
+                "hide_state",
+                "state_content",
+                "tap_action",
+                "hold_action",
+                "double_tap_action",
+                "icon_tap_action",
+                "icon_hold_action",
+                "icon_double_tap_action"
+              ],
+              "values": {
+                "features_position": {
+                  "allowed": [
+                    "inline",
+                    "bottom"
+                  ]
+                }
+              }
+            }
+        """.trimIndent(),
+    )
+
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(6, if ((card.optJSONArray("features")?.length() ?: 0) == 0 || card.optString("features_position") == "inline") 1 else 0)
 
     override fun create(card: JSONObject, p: Panel): View? = tile(card, p)
