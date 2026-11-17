@@ -50,7 +50,8 @@ class MainActivity : Activity(), HaClient.Listener {
         I18n.init(this)
         AppLog.init(this)
         AppLog.add("Start ${BuildConfigLite.VERSION}")
-        Theme.init(this, prefs.getString("theme_themes", null), prefs.getString("theme_selection", null))
+        Theme.init(this, prefs.getString("theme_themes", null), prefs.getString("theme_selection", null),
+            if (prefs.contains("night")) prefs.getBoolean("night", false) else null)
         Backdrop.install(window.decorView)
         Backdrop.onLoaded = { render() }
         Icons.onLoaded = { handler.removeCallbacks(refreshIcons); handler.postDelayed(refreshIcons, 300) }
@@ -386,6 +387,8 @@ class MainActivity : Activity(), HaClient.Listener {
             }
             AppLog.add(if (ok) "beim Panel-Builder angemeldet" else "Panel-Builder nicht verfuegbar: ${msg.optJSONObject("error")?.optString("message")}")
             if (ok) loadCustomIcons(c)
+            // Schalter „Dunkelmodus“ der Integration (ab 0.8.2) steht in der Anmeldeantwort
+            msg.optJSONObject("result")?.takeIf { it.has("night") }?.let { applyNight(c, it.optBoolean("night"), null) }
             // HA laedt eigene Integrationen nach dem Start verzoegert: spaeter erneut versuchen
             if (!ok) handler.postDelayed({ if (client === c && connected) registerDevice(c) }, 30_000)
         }) { ev ->
@@ -394,6 +397,7 @@ class MainActivity : Activity(), HaClient.Listener {
                 "set_dashboard" -> setDashboard(ev)
                 "navigate" -> navigateRemote(ev)
                 "set_theme" -> setTheme(ev)
+                "set_night" -> setNight(ev)
                 "icons_updated" -> loadCustomIcons(c)
             }
         }
@@ -422,6 +426,21 @@ class MainActivity : Activity(), HaClient.Listener {
             if (ok) c.request(res.put("ok", true)) { _, _ -> }
             else { val e = errorReply("theme_failed", "Could not save the theme", err); for (k in e.keys()) res.put(k, e.get(k)); sendResult(c, res) }
         }
+    }
+
+    /** Auftrag: Schalter „Dunkelmodus“ der Integration (gilt bei Theme-Modus Automatisch). */
+    private fun setNight(ev: JSONObject) {
+        val c = client ?: return
+        applyNight(c, ev.optBoolean("dark"), ev.optString("request_id"))
+    }
+
+    private fun applyNight(c: HaClient, dark: Boolean, requestId: String?) {
+        prefs.edit().putBoolean("night", dark).apply()
+        val visual = Theme.setNight(dark)
+        if (visual) AppLog.add("Dunkelmodus von der Integration: ${if (dark) "an" else "aus"}")
+        if (requestId != null) c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", requestId).put("ok", true)) { _, _ -> }
+        reportTheme()
+        if (visual) runOnUiThread { render() }
     }
 
     /** Fremdsymbole aus der Integration holen; bei Aenderung zwischenspeichern und neu aufbauen. */

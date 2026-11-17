@@ -44,13 +44,18 @@ object Theme {
     val dark get() = state.dark
     val name get() = state.name
 
-    /** Nachtmodus des Displays (Android), entspricht prefers-color-scheme: dark im Browser. */
-    @Volatile var systemDark = false
-        private set
+    /**
+     * Dunkelmodus "des Systems" für Profile auf Automatisch – im Browser prefers-color-scheme: dark.
+     * Quelle: Schalter „Dunkelmodus“ der Integration (night); solange keiner bekannt ist, der Android-Nachtmodus.
+     */
+    private var androidNight = false
+    @Volatile private var night: Boolean? = null
+    val systemDark: Boolean get() = night ?: androidNight
 
-    fun init(ctx: Context, cachedThemes: String?, cachedSelection: String?) {
-        systemDark = (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+    fun init(ctx: Context, cachedThemes: String?, cachedSelection: String?, cachedNight: Boolean? = null) {
+        androidNight = (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES
+        night = cachedNight
         try {
             val j = JSONObject(ctx.assets.open("theme-default.json").bufferedReader().use { it.readText() })
             light = toMap(j.optJSONObject("light"))
@@ -73,6 +78,9 @@ object Theme {
 
     /** Wert von `frontend/get_user_data` Schlüssel `theme` (`{theme, dark, primaryColor, accentColor}`). */
     fun setSelection(j: JSONObject?): Boolean { selection = j; return rebuild() }
+
+    /** Schalter „Dunkelmodus“ aus der Integration; true = Darstellung hat sich geändert. */
+    fun setNight(dark: Boolean): Boolean { night = dark; return rebuild() }
 
     fun themesJson(): String? = themes?.toString()
     fun selectionJson(): String? = selection?.toString()
