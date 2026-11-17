@@ -56,6 +56,13 @@ object Backdrop {
     /** Nach dem Laden eines Bildes (Hauptthread): Seite neu aufbauen. */
     var onLoaded: (() -> Unit)? = null
 
+    /**
+     * Glasflächen neu zeichnen. Nötig, wenn sich die Lage einer Seite ohne Scrollen ändert (Einblenden beim
+     * Wischen per translationX): Android zeichnet dabei nicht neu, das Glas zeigte sonst den Ausschnitt der
+     * Startlage (bis zu 25 % Bildschirmbreite versetzt).
+     */
+    fun invalidateGlass() { for (v in glassViews.keys.toList()) v.invalidate() }
+
     /** Einmal je Fenster: beim Scrollen die Glasflächen neu zeichnen (Ausschnitt wandert). */
     fun install(decor: View) {
         if (installed) return
