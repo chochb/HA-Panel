@@ -69,7 +69,10 @@ object Backdrop {
                     (viewBg.optDouble("opacity", 100.0) / 100.0).toFloat().coerceIn(0f, 1f))
             }
         }
-        return parse(Theme.raw("lovelace-background")?.let { Theme.expand(it, 0) } ?: "")
+        val raw = Theme.raw("lovelace-background") ?: return parse("")
+        val sp = parse(Theme.expand(raw, 0))
+        if (sp.color == null && sp.grad == null && sp.url == null && Theme.expand(raw, 0).isNotBlank()) Theme.noteUnparsed("lovelace-background", raw)
+        return sp
     }
 
     fun parse(v: String): Spec {

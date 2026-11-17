@@ -21,7 +21,9 @@ object Theme {
     private class State(
         val layers: List<Map<String, String>>,
         val dark: Boolean,
-        val name: String
+        val name: String,
+        /** Variablen, die das gewählte Theme selbst setzt (Theme + Modus), für die Prüfung. */
+        val themeKeys: Set<String> = emptySet()
     ) {
         val colors = ConcurrentHashMap<String, Int>()
         val missing: MutableSet<String> = ConcurrentHashMap.newKeySet()
@@ -32,6 +34,12 @@ object Theme {
     @Volatile private var themes: JSONObject? = null
     @Volatile private var selection: JSONObject? = null
     @Volatile private var state = State(emptyList(), true, "default")
+
+    /** Für die Prüfung: welche Variablen die App liest, welche Werte sie nicht lesen kann. */
+    private val used: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val unparsed = ConcurrentHashMap<String, String>()
+    /** Muster (Glob mit *) für Variablen, die nur die HA-Oberfläche betreffen (aus capabilities-base.json). */
+    private var ignored: List<Regex> = emptyList()
 
     val dark get() = state.dark
     val name get() = state.name
@@ -44,6 +52,11 @@ object Theme {
         } catch (e: Exception) {
             AppLog.add("Theme-Standardwerte fehlen: ${e.message}")
         }
+        try {
+            val caps = JSONObject(ctx.assets.open("capabilities-base.json").bufferedReader().use { it.readText() })
+            val arr = caps.optJSONObject("theme")?.optJSONArray("ignored")
+            ignored = (0 until (arr?.length() ?: 0)).map { glob(arr!!.optString(it)) }
+        } catch (_: Exception) {}
         themes = cachedThemes?.let { runCatching { JSONObject(it) }.getOrNull() }
         selection = cachedSelection?.let { runCatching { JSONObject(it) }.getOrNull() }
         rebuild()
@@ -89,7 +102,9 @@ object Theme {
             layers += withRgb(darkBase)
         }
         layers += light
-        state = State(layers, d, if (t != null) tn else "default")
+        val keys = if (t != null) (toMap(t).keys + (t.optJSONObject("modes")?.optJSONObject(if (d) "dark" else "light")?.let { toMap(it).keys } ?: emptySet())) else emptySet()
+        unparsed.clear()
+        state = State(layers, d, if (t != null) tn else "default", keys)
         val changed = signature() != before
         if (changed) AppLog.add("Theme: ${state.name}, ${if (d) "dunkel" else "hell"}")
         return changed
@@ -129,6 +144,7 @@ object Theme {
 
     /** Rohwert einer Variablen (ohne "--"), oberste Ebene gewinnt. */
     fun raw(name: String): String? {
+        used += name
         for (l in state.layers) l[name]?.let { return it }
         return null
     }
@@ -138,8 +154,10 @@ object Theme {
         val s = state
         s.colors[name]?.let { return it }
         if (name in s.missing) return null
-        val c = raw(name)?.let { parse(it) }
+        val r = raw(name)
+        val c = r?.let { parse(it) }
         if (c != null) s.colors[name] = c else s.missing += name
+        if (r != null && c == null && name in s.themeKeys) unparsed[name] = r.take(200)
         return c
     }
 
@@ -153,8 +171,16 @@ object Theme {
 
     /** Länge in px (= dp in der App), z. B. `ha-card-border-radius`. */
     fun px(name: String): Float? {
-        val v = expand(raw(name) ?: return null, 0).trim()
-        return Regex("^(-?[0-9.]+)(px)?$").find(v)?.groupValues?.get(1)?.toFloatOrNull()
+        val r = raw(name) ?: return null
+        val v = expand(r, 0).trim()
+        val n = Regex("^(-?[0-9.]+)(px)?$").find(v)?.groupValues?.get(1)?.toFloatOrNull()
+        if (n == null) noteUnparsed(name, r)
+        return n
+    }
+
+    /** Wert einer Theme-Variablen, den die App nicht auswerten kann (für die Prüfung). */
+    fun noteUnparsed(name: String, value: String) {
+        if (name in state.themeKeys) unparsed[name] = value.take(200)
     }
 
     /** Beliebigen CSS-Farbwert auswerten (auch `var(--x)` und `rgba(var(--rgb-x), .2)`). */
@@ -302,6 +328,21 @@ object Theme {
 
     /** Stand für die Integration: gewählt (Profil) und tatsächlich gezeigt. */
     fun stateJson(): JSONObject = JSONObject().put("theme", selectedTheme()).put("mode", mode()).put("effective", name).put("dark", dark)
+        .put("check", check())
+
+    private fun glob(p: String) = Regex("^" + p.split("*").joinToString(".*") { Regex.escape(it) } + "$")
+
+    /**
+     * Grundlage der Theme-Prüfung in der Integration: Variablen des Themes (ohne reine Oberflächen-Variablen),
+     * davon von der App gelesene, und Werte, die die App nicht lesen konnte.
+     */
+    fun check(): JSONObject {
+        val keys = state.themeKeys.filter { k -> ignored.none { it.matches(k) } }.sorted()
+        return JSONObject()
+            .put("keys", org.json.JSONArray(keys))
+            .put("used", org.json.JSONArray(keys.filter { it in used }))
+            .put("unparsed", JSONObject(unparsed.toMap()))
+    }
 
     private var listener: ((Boolean) -> Unit)? = null
 

@@ -269,5 +269,83 @@
     "superfluous": [
       "metadata"
     ]
+  },
+  "theme": {
+    "unsupported": {
+      "card-mod-*": {
+        "en": "card-mod styles (CSS) of the theme are not applied on the display",
+        "de": "card-mod-Stile (CSS) des Themes wirken auf dem Display nicht"
+      },
+      "uix-*": {
+        "en": "UIX styles (CSS) of the theme are not applied on the display",
+        "de": "UIX-Stile (CSS) des Themes wirken auf dem Display nicht"
+      }
+    },
+    "partial": {
+      "ha-card-backdrop-filter": {
+        "en": "Imitated: blur, saturate, contrast and brightness over the background image only – other cards behind are not blurred",
+        "de": "Nachgebildet: nur blur, saturate, contrast und brightness über dem Hintergrundbild – dahinterliegende Karten werden nicht weichgezeichnet"
+      },
+      "*box-shadow*": {
+        "en": "Shadows are not drawn on the display",
+        "de": "Schatten zeichnet das Display nicht"
+      },
+      "*backdrop-filter": {
+        "en": "Backdrop filters outside cards are not imitated",
+        "de": "Hintergrundfilter außerhalb von Karten werden nicht nachgebildet"
+      },
+      "ha-card-border-style": {
+        "en": "Only solid borders",
+        "de": "Nur durchgehende Rahmen"
+      },
+      "*font-family*": {
+        "en": "The display uses its system font",
+        "de": "Das Display nutzt seine Systemschrift"
+      },
+      "*font-size*": {
+        "en": "Font sizes from the theme are not applied",
+        "de": "Schriftgrößen aus dem Theme werden nicht übernommen"
+      },
+      "*font-weight*": {
+        "en": "Font weights from the theme are not applied",
+        "de": "Schriftstärken aus dem Theme werden nicht übernommen"
+      }
+    },
+    "ignored": [
+      "sidebar-*",
+      "app-header-*",
+      "codemirror-*",
+      "code-editor-*",
+      "input-*",
+      "mdc-*",
+      "paper-*",
+      "md-*",
+      "wa-*",
+      "navbar-*",
+      "simple-swipe-card-*",
+      "scrollbar-*",
+      "data-table-*",
+      "table-row-*",
+      "material-*",
+      "mcg-*",
+      "label-badge-*",
+      "energy-*",
+      "map-*",
+      "history-*",
+      "chip-*",
+      "ha-assist-*",
+      "markdown-code-*",
+      "app-theme-color",
+      "header-height",
+      "dark-*-opacity",
+      "light-*-opacity",
+      "outline-*",
+      "ha-button-*",
+      "dialog-box-shadow",
+      "mdc-dialog-*",
+      "clear-background-color",
+      "card-mod-theme",
+      "uix-theme"
+    ]
   }
 }

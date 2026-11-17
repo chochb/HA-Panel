@@ -239,6 +239,8 @@ class MainActivity : Activity(), HaClient.Listener {
         frame.addView(page)
         addStatus(frame)
         setContentView(frame)
+        // gelesene Theme-Variablen wachsen mit dem Aufbau: Stand verzögert melden
+        handler.removeCallbacks(reportLater); handler.postDelayed(reportLater, 3000)
         if (lastSwipeDir != 0) {
             page.translationX = lastSwipeDir * resources.displayMetrics.widthPixels * 0.25f
             page.alpha = 0.4f
@@ -390,6 +392,8 @@ class MainActivity : Activity(), HaClient.Listener {
             }
         }
     }
+
+    private val reportLater = Runnable { reportTheme() }
 
     /** Theme-Stand an die Integration melden (Seite „Wanddisplays“); aeltere Integration kennt den Befehl nicht. */
     private var lastThemeState = ""

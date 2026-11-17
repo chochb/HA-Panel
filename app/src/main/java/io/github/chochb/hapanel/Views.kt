@@ -10,7 +10,8 @@ import java.util.Locale
 
 /** Grundfarben der App aus dem HA-Theme (Theme.kt); die Zahlen sind nur Ersatz (HA-Standard dunkel). */
 object C {
-    val BG: Int get() = Theme.color(arrayOf("lovelace-background", "primary-background-color"), 0xFF111111.toInt())
+    /** Grundfarbe der Seite; Bild/Verlauf aus lovelace-background zeichnet Backdrop darüber. */
+    val BG: Int get() = Theme.color("primary-background-color", 0xFF111111.toInt())
     val TILE: Int get() = Theme.color(arrayOf("ha-card-background", "card-background-color"), 0xFF1C1C1C.toInt())
     const val TILE_ON = 0xFF3A3220.toInt()
     /** Nur noch Vorgabe fuer Ha.activeColor und Slider (wird vom Aufrufer gesetzt). */

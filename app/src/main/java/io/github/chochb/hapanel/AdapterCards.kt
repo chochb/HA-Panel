@@ -93,7 +93,7 @@ object MarkdownCard : CardType {
                 "text_only"
               ],
               "partial": {
-                "card_mod": {"en": "Custom styling (card_mod) shows on the display only as background colour and border: none – font, spacing and other CSS stay default", "de": "Eigenes Styling (card_mod) zeigt das Display nur als Hintergrundfarbe und „border: none“ – Schrift, Abstände und übriges CSS bleiben Standard"}
+                "card_mod": {"en": "Custom styling (card_mod): the display takes over background, border: none and text/icon colours set via variables (also with Jinja) – other CSS (fonts, spacing, layout) stays default", "de": "Eigenes Styling (card_mod): Das Display übernimmt Hintergrund, „border: none“ und Text-/Symbolfarben über Variablen (auch mit Jinja) – übriges CSS (Schrift, Abstände, Aufbau) bleibt Standard"}
               },
               "superfluous": [
                 "entity_id"
@@ -122,7 +122,7 @@ object MushroomTemplateCard : CardType {
                 "double_tap_action"
               ],
               "partial": {
-                "card_mod": {"en": "Custom styling (card_mod) shows on the display only as background colour and border: none – font, spacing and other CSS stay default", "de": "Eigenes Styling (card_mod) zeigt das Display nur als Hintergrundfarbe und „border: none“ – Schrift, Abstände und übriges CSS bleiben Standard"}
+                "card_mod": {"en": "Custom styling (card_mod): the display takes over background, border: none and text/icon colours set via variables (also with Jinja) – other CSS (fonts, spacing, layout) stays default", "de": "Eigenes Styling (card_mod): Das Display übernimmt Hintergrund, „border: none“ und Text-/Symbolfarben über Variablen (auch mit Jinja) – übriges CSS (Schrift, Abstände, Aufbau) bleibt Standard"}
               }
             }
         """.trimIndent(),
