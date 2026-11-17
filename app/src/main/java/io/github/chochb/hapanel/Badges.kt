@@ -7,7 +7,7 @@ import android.widget.TextView
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** View-Badges: entity und shortcut. */
+/** View-Badges: entity, shortcut und custom:mushroom-template-badge. */
 object Badges {
     fun row(badges: JSONArray, p: Panel): View {
         val flow = FlowRow(p.act)
@@ -29,6 +29,39 @@ object Badges {
         is Boolean -> o
         is String -> o.isNotEmpty() && o != "false"
         else -> def
+    }
+
+    /**
+     * Mushroom-Template-Badge (lovelace-mushroom, template-badge): icon, color, content, label als Jinja,
+     * Symbolfarbe nach Mushroom-Farbname; card_mod-Variablen (auch mit Jinja) für Hintergrund, Text, Symbol.
+     */
+    private fun mushroom(card: JSONObject, p: Panel, pill: LinearLayout, icon: IconView, text: TextView) {
+        val ctx = p.act
+        val label = TextView(ctx).apply { textSize = 10f; setTextColor(C.DIM); visibility = View.GONE }
+        pill.removeView(text)
+        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(label); addView(text) }
+        pill.addView(col, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(6) })
+        val id = card.optString("entity").ifEmpty { null }
+        var style: CardMod.Style? = CardMod.static(card)
+        var iconName = ""
+        var colorName = ""
+        fun apply() {
+            val s = style
+            pill.background = cardBg(ctx, s?.background ?: C.TILE, s?.noBorder != true, 18f)
+            text.setTextColor(s?.text ?: C.TEXT)
+            label.setTextColor(s?.secondary ?: C.DIM)
+            val c = s?.icon ?: colorName.ifEmpty { null }?.let { s?.mushColor(it) ?: Templates.parseColor(it) } ?: C.TEXT
+            val name = iconName.ifEmpty { null } ?: id?.let { Icons.forEntity(it, p.state(it)) }
+            if (name == null) icon.visibility = View.GONE else { icon.visibility = View.VISIBLE; icon.set(name, c, false) }
+        }
+        Templates.render(p, card.optString("icon")) { iconName = it.trim(); apply() }
+        Templates.render(p, card.optString("color")) { colorName = it.trim(); apply() }
+        Templates.render(p, card.optString("content")) { r -> text.text = r.trim(); text.visibility = if (r.isBlank()) View.GONE else View.VISIBLE }
+        Templates.render(p, card.optString("label")) { r -> label.text = r.trim(); label.visibility = if (r.isBlank()) View.GONE else View.VISIBLE }
+        CardMod.watch(card, p) { style = it; apply() }
+        if (id != null) p.bind(id) { apply() }
+        apply()
+        attachActions(pill, p, card, id, if (id != null) "more-info" else "none", defHold = if (id != null) "more-info" else "none")
     }
 
     private fun badge(card: JSONObject, p: Panel): View? {
@@ -70,6 +103,7 @@ object Badges {
                 }
                 attachActions(pill, p, card, id, "more-info")
             }
+            "custom:mushroom-template-badge" -> mushroom(card, p, pill, icon, text)
             else -> return null
         }
         return pill

@@ -121,7 +121,8 @@ class Panel(val act: MainActivity) {
                 confirm(a) { call(svc, target, data, entity) }
             }
             "navigate" -> action?.optString("navigation_path")?.let { path -> confirm(action) { act.navigate(path) } }
-            "more-info" -> entity?.let { MoreInfo.show(this, it) }
+            // HA: more-info darf eine eigene Entität nennen (action.entity)
+            "more-info" -> (action?.optString("entity")?.ifEmpty { null } ?: entity)?.let { MoreInfo.show(this, it) }
             else -> {}
         }
     }

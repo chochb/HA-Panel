@@ -65,17 +65,10 @@ object Templates {
     }
 
     /** card_mod: "background: rgba(...)" / "#rrggbb" aus dem Style lesen. */
-    fun cardModBackground(card: JSONObject): Int? {
-        val style = card.optJSONObject("card_mod")?.opt("style")?.toString() ?: return null
-        val m = Regex("background(?:-color)?\\s*:\\s*(rgba?\\([^)]*\\)|#[0-9a-fA-F]{3,8})").find(style) ?: return null
-        return parseColor(m.groupValues[1])
-    }
+    fun cardModBackground(card: JSONObject): Int? = CardMod.static(card)?.background
 
     /** card_mod: "border: none" (bzw. 0) am ha-card nimmt den Rahmen weg. */
-    fun cardModNoBorder(card: JSONObject): Boolean {
-        val style = card.optJSONObject("card_mod")?.opt("style")?.toString() ?: return false
-        return Regex("(^|[;{\\s])border\\s*:\\s*(none|0(px)?)\\s*[;}]").containsMatchIn(style)
-    }
+    fun cardModNoBorder(card: JSONObject): Boolean = CardMod.static(card)?.noBorder == true
 
     fun parseColor(s: String): Int? {
         val t = s.trim()
@@ -106,6 +99,10 @@ object Templates {
             if (!card.optBoolean("text_only")) background = cardShape(ctx, cardModBackground(card) ?: C.TILE, !cardModNoBorder(card))
         }
         render(p, card.optString("content")) { r -> tv.text = markdown(r) }
+        if (!card.optBoolean("text_only")) CardMod.watch(card, p) { s ->
+            tv.background = cardShape(ctx, s.background ?: C.TILE, !s.noBorder)
+            s.text?.let { tv.setTextColor(it) }
+        }
         return tv
     }
 
@@ -131,6 +128,11 @@ object Templates {
         card.optString("icon_color").takeIf { it.isNotEmpty() }?.let { render(p, it) { r -> color = parseColor(r) ?: C.DIM; paintIcon() } }
         render(p, card.optString("primary")) { r -> primary.text = r.trim(); primary.visibility = if (r.isBlank()) View.GONE else View.VISIBLE }
         render(p, card.optString("secondary")) { r -> secondary.text = r.trim(); secondary.visibility = if (r.isBlank()) View.GONE else View.VISIBLE }
+        CardMod.watch(card, p) { s ->
+            root.background = cardBg(ctx, s.background ?: C.TILE, !s.noBorder)
+            s.text?.let { primary.setTextColor(it) }
+            s.secondary?.let { secondary.setTextColor(it) }
+        }
         attachActions(root, p, card, id, if (id != null) "more-info" else "none", defHold = if (id != null) "more-info" else "none")
         return root
     }
