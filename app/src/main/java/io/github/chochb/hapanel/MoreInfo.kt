@@ -102,6 +102,9 @@ object MoreInfo {
         d.setOnDismissListener { own.forEach { it() }; own.clear(); if (current === d) current = null }
         current = d
         d.show()
+        // Glasfläche richtet sich nach der Bildschirmlage; während der Einblendung des Fensters ändert sie sich ohne Neuzeichnen
+        for (ms in longArrayOf(120, 350, 700)) sheet.postDelayed({ sheet.invalidate() }, ms)
+        sheet.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> v.invalidate() }
     }
 
     /** Kopf wie ha-dialog-header: Schließen (bzw. Zurück), Bereich ▸ Gerät (14), Name (20), Verlauf-Taste. */
@@ -237,17 +240,21 @@ object MoreInfo {
     private fun controls(p: Panel, id: String, content: LinearLayout) {
         val ctx = p.act
         val d = Ha.domain(id)
-        if (d in NEW && d != "weather") content.addView(stateHeader(p, id), LinearLayout.LayoutParams(MATCH, WRAP))
+        if (d in NEW && d != "weather" && d != "media_player") content.addView(stateHeader(p, id), LinearLayout.LayoutParams(MATCH, WRAP))
         if (d == "weather") {
             content.addView(WeatherMoreInfo.build(p, id, p.scope ?: ArrayList()), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(8) })
             return
         }
+        when (d) {
+            "light" -> { MoreInfoControls.light(p, id, content); attributes(p, id, content); return }
+            "switch", "input_boolean", "siren" -> { MoreInfoControls.toggle(p, id, content); attributes(p, id, content); return }
+            "media_player" -> { MoreInfoControls.media(p, id, content); attributes(p, id, content); return }
+        }
         val feats = when (d) {
-            "light" -> listOf("toggle", "light-brightness")
             "cover" -> listOf("cover-open-close", "cover-position")
             "climate" -> listOf("target-temperature", "climate-hvac-modes")
             "media_player" -> listOf("media-player-playback", "media-player-volume-slider")
-            "switch", "input_boolean", "fan", "siren", "humidifier", "valve", "lock" -> listOf("toggle")
+            "fan", "humidifier", "valve", "lock" -> listOf("toggle")
             "script" -> listOf("toggle")
             else -> emptyList()
         }

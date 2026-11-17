@@ -215,6 +215,10 @@ class HaSlider(ctx: Context, private val onCommit: (Float) -> Unit) : View(ctx) 
     var gradient: IntArray? = null
         set(v) { field = v; shader = null; invalidate() }
     var onDrag: ((Float) -> Unit)? = null
+    /** Senkrecht (Detail-Dialog): füllt von unten, Griff waagerecht. */
+    var vertical = false
+    /** Eckenradius in dp (Kacheln 12, großer Regler im Dialog 36). */
+    var radiusDp = HaUi.RADIUS
     private var frac = 0f
     private var dragging = false
     private var downX = 0f; private var downY = 0f
@@ -226,6 +230,7 @@ class HaSlider(ctx: Context, private val onCommit: (Float) -> Unit) : View(ctx) 
     fun set(f: Float) { if (dragging) return; frac = f.coerceIn(0f, 1f); invalidate() }
 
     override fun onDraw(c: Canvas) {
+        if (vertical) return drawVertical(c)
         val rad = context.dpf(HaUi.RADIUS)
         rect.set(0f, 0f, width.toFloat(), height.toFloat())
         clip.reset(); clip.addRoundRect(rect, rad, rad, Path.Direction.CW)
@@ -249,9 +254,37 @@ class HaSlider(ctx: Context, private val onCommit: (Float) -> Unit) : View(ctx) 
         }
     }
 
+    /** Wie oben, gedreht: Füllung von unten, Verlauf von unten (Anfang) nach oben, Griff als waagerechter Strich. */
+    private fun drawVertical(c: Canvas) {
+        val rad = context.dpf(radiusDp)
+        rect.set(0f, 0f, width.toFloat(), height.toFloat())
+        clip.reset(); clip.addRoundRect(rect, rad, rad, Path.Direction.CW)
+        c.save(); c.clipPath(clip)
+        val g = gradient
+        val top = height * (1 - frac)
+        if (g != null) {
+            if (shader == null) shader = LinearGradient(0f, height.toFloat(), 0f, 0f, g, null, Shader.TileMode.CLAMP)
+            p.shader = shader; c.drawRect(rect, p); p.shader = null
+        } else {
+            p.color = HaUi.alpha(color, 0.2f); c.drawRect(rect, p)
+            p.color = color; c.drawRect(0f, top, width.toFloat(), height.toFloat(), p)
+        }
+        c.restore()
+        val hw = context.dpf(4f); val m = width / 8f
+        val y = if (g != null) top.coerceIn(m + hw / 2, height - m - hw / 2) else (top + m + hw / 2).coerceAtMost(height - m - hw / 2)
+        if (g != null || frac > 0f) {
+            p.color = if (g != null) Color.WHITE else HaUi.alpha(Color.WHITE, 0.9f)
+            rect.set(width * 0.25f, y - hw / 2, width * 0.75f, y + hw / 2)
+            c.drawRoundRect(rect, hw, hw, p)
+        }
+    }
+
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { super.onSizeChanged(w, h, ow, oh); shader = null }
 
+    private fun touchFrac(e: MotionEvent) = if (vertical) (1 - e.y / height).coerceIn(0f, 1f) else (e.x / width).coerceIn(0f, 1f)
+
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (vertical) return verticalTouch(e)
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; dragging = false }
             MotionEvent.ACTION_MOVE -> {
@@ -263,6 +296,23 @@ class HaSlider(ctx: Context, private val onCommit: (Float) -> Unit) : View(ctx) 
                 if (dragging || (abs(e.x - downX) < slop && abs(e.y - downY) < slop)) {
                     frac = (e.x / width).coerceIn(0f, 1f); invalidate(); dragging = false; onCommit(frac)
                 }
+                dragging = false
+            }
+            MotionEvent.ACTION_CANCEL -> dragging = false
+        }
+        return true
+    }
+
+    private fun verticalTouch(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; dragging = false; parent.requestDisallowInterceptTouchEvent(true) }
+            MotionEvent.ACTION_MOVE -> {
+                val dy = abs(e.y - downY)
+                if (!dragging && dy > slop) dragging = true
+                if (dragging) { frac = touchFrac(e); onDrag?.invoke(frac); invalidate() }
+            }
+            MotionEvent.ACTION_UP -> {
+                if (dragging || (abs(e.x - downX) < slop && abs(e.y - downY) < slop)) { frac = touchFrac(e); invalidate(); onCommit(frac) }
                 dragging = false
             }
             MotionEvent.ACTION_CANCEL -> dragging = false

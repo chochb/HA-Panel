@@ -53,7 +53,7 @@ object LightEffectFeature : FeatureType {
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
-            modes(I18n.s(R.string.effect), "effect_list", { a().optString("effect").ifEmpty { null } }, "effects", false,
+            modes(I18n.s(R.string.effect), "effect_list", { a().takeUnless { it.isNull("effect") }?.optString("effect")?.ifEmpty { null } }, "effects", false,
             emptyMap(), emptyMap(), "mdi:creation") { call("light.turn_on", JSONObject().put("effect", it)) }
     } }
 }

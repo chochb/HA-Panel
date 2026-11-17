@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
@@ -252,6 +253,8 @@ object Backdrop {
                 val bw = bl.width * s; val bh = bl.height * s
                 c.save(); c.clipPath(path)
                 c.translate(bounds.left - loc[0].toFloat(), bounds.top - loc[1].toFloat())
+                // Paint trägt nach dem ersten Zeichnen die Füllfarbe (mit Alpha) – Bild immer deckend zeichnen
+                paint.color = Color.BLACK; paint.alpha = 255
                 c.drawBitmap(bl, null, RectF((w - bw) / 2, (h - bh) / 2, (w + bw) / 2, (h + bh) / 2), paint)
                 c.restore()
             }
@@ -380,7 +383,11 @@ object Backdrop {
         val w = o.first.width.toFloat(); val h = o.first.height.toFloat()
         val s = max(w / bl.width, h / bl.height)
         val bw = bl.width * s; val bh = bl.height * s
+        // paint kommt von der Karte und trägt evtl. noch Füll-/Randfarbe mit Alpha: Bild deckend zeichnen
+        val keep = paint.color
+        paint.color = Color.BLACK; paint.alpha = 255
         c.drawBitmap(bl, null, RectF((w - bw) / 2, (h - bh) / 2, (w + bw) / 2, (h + bh) / 2), paint)
+        paint.color = keep
         c.restore()
     }
 }

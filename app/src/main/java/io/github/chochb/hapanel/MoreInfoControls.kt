@@ -1,0 +1,362 @@
+package io.github.chochb.hapanel
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RadialGradient
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.SweepGradient
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/**
+ * Steuerung im Detail-Dialog je Domäne (HA 2026.11.1 more-info-light, ha-state-control-toggle).
+ * Großer Regler/Schalter: 130 breit, 45 % der Höhe (200…320), Radius 36 (ha-border-radius-6xl).
+ */
+object MoreInfoControls {
+    private fun bigHeight(ctx: Context) = (ctx.resources.displayMetrics.heightPixels / ctx.resources.displayMetrics.density * 0.45f).coerceIn(200f, 320f)
+
+    private fun centered(ctx: Context, v: View, wDp: Int, hDp: Float): FrameLayout = FrameLayout(ctx).apply {
+        addView(v, FrameLayout.LayoutParams(ctx.dpi(wDp), (hDp * ctx.resources.displayMetrics.density).roundToInt(), Gravity.CENTER_HORIZONTAL))
+    }
+
+    // ------------------------------------------------------------------ Schalter
+
+    /** ha-state-control-toggle: senkrechter Schalter (oben = an), bei assumed_state zwei Tasten. */
+    fun toggle(p: Panel, id: String, into: LinearLayout, iconOn: String = "mdi:flash", iconOff: String = "mdi:flash-off") {
+        val ctx = p.act
+        val sw = VSwitch(ctx, iconOn, iconOff) { on -> p.callEntity(if (on) "homeassistant.turn_on" else "homeassistant.turn_off", id) }
+        into.addView(centered(ctx, sw, 130, bigHeight(ctx)), LinearLayout.LayoutParams(MATCH, WRAP))
+        p.bind(id) {
+            val st = p.state(id)
+            sw.colorOn = StateColor.tileColor(id, st?.let { EntityState("on", it.attrs) }, null)
+            sw.colorOff = StateColor.INACTIVE
+            sw.checked = st?.state == "on"
+            sw.isEnabled = st?.state != "unavailable"
+            sw.invalidate()
+        }
+    }
+
+    /** ha-control-switch senkrecht, umgekehrt: an = obere Hälfte gefüllt. */
+    @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
+    class VSwitch(ctx: Context, private val iconOn: String, private val iconOff: String, private val onSet: (Boolean) -> Unit) : View(ctx) {
+        var checked = false
+        var colorOn = StateColor.ICON
+        var colorOff = StateColor.INACTIVE
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Mdi.typeface; textAlign = Paint.Align.CENTER; color = Color.WHITE }
+        private val r = RectF(); private val clip = Path()
+
+        override fun onDraw(c: Canvas) {
+            val rad = context.dpf(36f)
+            r.set(0f, 0f, width.toFloat(), height.toFloat())
+            clip.reset(); clip.addRoundRect(r, rad, rad, Path.Direction.CW)
+            c.save(); c.clipPath(clip)
+            val col = if (checked) colorOn else colorOff
+            p.color = HaUi.alpha(col, 0.2f); c.drawRect(r, p)
+            val half = height / 2f
+            if (checked) r.set(0f, 0f, width.toFloat(), half) else r.set(0f, half, width.toFloat(), height.toFloat())
+            p.color = col; c.drawRoundRect(r, rad, rad, p)
+            c.restore()
+            tp.textSize = context.dpf(24f)
+            val fm = tp.fontMetrics
+            c.drawText(Mdi.glyph(if (checked) iconOn else iconOff) ?: "", r.centerX(), r.centerY() - (fm.ascent + fm.descent) / 2f, tp)
+        }
+
+        override fun onTouchEvent(e: MotionEvent): Boolean {
+            if (!isEnabled) return false
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) parent.requestDisallowInterceptTouchEvent(true)
+            if (e.actionMasked == MotionEvent.ACTION_UP) {
+                val on = e.y < height / 2f
+                if (on != checked) { checked = on; invalidate(); onSet(on) }
+            }
+            return true
+        }
+    }
+
+    // ------------------------------------------------------------------ Licht
+
+    private enum class Main { BRIGHTNESS, COLOR_TEMP, COLOR }
+
+    /** more-info-light: Hauptregler (Helligkeit / Farbtemperatur / Farbe), Tastengruppe, Effekt-Auswahl. */
+    fun light(p: Panel, id: String, into: LinearLayout) {
+        val ctx = p.act
+        val modes = p.state(id)?.attrs?.optJSONArray("supported_color_modes")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
+        val hasBrightness = modes.any { it != "onoff" } && modes.isNotEmpty()
+        val hasTemp = "color_temp" in modes
+        val hasColor = modes.any { it in setOf("hs", "xy", "rgb", "rgbw", "rgbww") }
+        val hasWhite = "white" in modes
+        if (!hasBrightness) { toggle(p, id, into, "mdi:lightbulb", "mdi:lightbulb-off"); effect(p, id, into); return }
+
+        val h = bigHeight(ctx)
+        val box = FrameLayout(ctx)
+        into.addView(box, LinearLayout.LayoutParams(MATCH, (h * ctx.resources.displayMetrics.density).roundToInt()))
+        var main = Main.BRIGHTNESS
+
+        val bright = HaSlider(ctx) { fr -> p.callEntity("light.turn_on", id, JSONObject().put("brightness_pct", (fr * 100).roundToInt().coerceIn(1, 100))) }
+            .apply { vertical = true; radiusDp = 36f }
+        val temp = HaSlider(ctx) { fr ->
+            val a = p.state(id)?.attrs ?: JSONObject()
+            val lo = a.optInt("min_color_temp_kelvin", 2000); val hi = a.optInt("max_color_temp_kelvin", 6500)
+            p.callEntity("light.turn_on", id, JSONObject().put("color_temp_kelvin", (lo + fr * (hi - lo)).roundToInt()))
+        }.apply { vertical = true; radiusDp = 36f; gradient = intArrayOf(0xFFFFA757.toInt(), 0xFFFFE4CE.toInt(), 0xFFE6EBFF.toInt()) }
+        val wheel = HsWheel(ctx) { hue, sat -> p.callEntity("light.turn_on", id, JSONObject().put("hs_color", JSONArray().put(hue).put(sat))) }
+        val lp = { w: Int -> FrameLayout.LayoutParams(ctx.dpi(w), MATCH, Gravity.CENTER_HORIZONTAL) }
+        box.addView(bright, lp(130)); box.addView(temp, lp(130))
+        box.addView(wheel, FrameLayout.LayoutParams(MATCH, MATCH, Gravity.CENTER))
+        fun show() {
+            bright.visibility = if (main == Main.BRIGHTNESS) View.VISIBLE else View.GONE
+            temp.visibility = if (main == Main.COLOR_TEMP) View.VISIBLE else View.GONE
+            wheel.visibility = if (main == Main.COLOR) View.VISIBLE else View.GONE
+        }
+        show()
+
+        // ha-icon-button-group: Ein/Aus | Helligkeit, Farbe, Farbtemperatur | Weiß
+        val group = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            background = GradientDrawable().apply { setColor(HaUi.alpha(C.DISABLED, 0.2f)); cornerRadius = ctx.dpf(28f) }
+            setPadding(ctx.dpi(4), ctx.dpi(4), ctx.dpi(4), ctx.dpi(4))
+        }
+        val toggles = ArrayList<Pair<View, Main>>()
+        fun btn(icon: String?, swatch: IntArray?, onClick: () -> Unit): View {
+            val v: View = if (icon != null) IconView(ctx, 24, false).apply { set(icon, C.TEXT, false) }
+            else View(ctx).apply { background = GradientDrawable(GradientDrawable.Orientation.TL_BR, swatch).apply { shape = GradientDrawable.OVAL } }
+            val cell = FrameLayout(ctx).apply {
+                addView(v, FrameLayout.LayoutParams(if (icon != null) WRAP else ctx.dpi(24), if (icon != null) WRAP else ctx.dpi(24), Gravity.CENTER))
+                setOnClickListener { onClick() }
+            }
+            group.addView(cell, LinearLayout.LayoutParams(ctx.dpi(48), ctx.dpi(48)))
+            return cell
+        }
+        fun sep() = group.addView(View(ctx).apply { setBackgroundColor(Theme.color("divider-color", HaUi.alpha(C.DIM, 0.3f))) },
+            LinearLayout.LayoutParams(ctx.dpi(1), ctx.dpi(24)).apply { marginStart = ctx.dpi(4); marginEnd = ctx.dpi(4) })
+        fun mark() { for ((v, m) in toggles) v.background = if (m == main) GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(HaUi.alpha(C.TEXT, 0.15f)) } else null }
+        btn("mdi:power", null) { p.toggle(id) }
+        if (hasColor || hasTemp) {
+            sep()
+            toggles += btn("mdi:brightness-6", null) { main = Main.BRIGHTNESS; show(); mark() } to Main.BRIGHTNESS
+            if (hasColor) toggles += btn(null, intArrayOf(0xFFFF0000.toInt(), 0xFF00FF00.toInt(), 0xFF0000FF.toInt())) { main = Main.COLOR; show(); mark() } to Main.COLOR
+            if (hasTemp) toggles += btn(null, intArrayOf(0xFFFFA757.toInt(), 0xFFE6EBFF.toInt())) { main = Main.COLOR_TEMP; show(); mark() } to Main.COLOR_TEMP
+        }
+        if (hasWhite) { sep(); btn("mdi:file-word-box", null) { p.callEntity("light.turn_on", id, JSONObject().put("white", true)) } }
+        mark()
+        into.addView(FrameLayout(ctx).apply { addView(group, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER_HORIZONTAL)) },
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(24) })
+
+        p.bind(id) {
+            val st = p.state(id)
+            val a = st?.attrs ?: JSONObject()
+            bright.color = StateColor.tileColor(id, st, null)
+            bright.set(if (st?.state == "on") (a.optDouble("brightness", 0.0) / 255.0).toFloat() else 0f)
+            val lo = a.optDouble("min_color_temp_kelvin", 2000.0); val hi = a.optDouble("max_color_temp_kelvin", 6500.0)
+            val k = a.optDouble("color_temp_kelvin", Double.NaN)
+            temp.set(if (k.isNaN() || hi <= lo) 0f else ((k - lo) / (hi - lo)).toFloat())
+            a.optJSONArray("hs_color")?.let { wheel.set(it.optDouble(0).toFloat(), it.optDouble(1).toFloat()) }
+            val off = st?.state == "unavailable"
+            bright.isEnabled = !off; temp.isEnabled = !off; wheel.isEnabled = !off
+        }
+        effect(p, id, into)
+    }
+
+
+    // ------------------------------------------------------------------ Medien
+
+    private const val F_PAUSE = 1; private const val F_SEEK = 2; private const val F_VOLUME_SET = 4; private const val F_VOLUME_MUTE = 8
+    private const val F_PREV = 16; private const val F_NEXT = 32; private const val F_ON = 128; private const val F_OFF = 256
+    private const val F_VOLUME_STEP = 1024; private const val F_SOURCE = 2048; private const val F_STOP = 4096; private const val F_PLAY = 16384
+    private const val F_SHUFFLE = 32768; private const val F_SOUND_MODE = 65536; private const val F_REPEAT = 262144
+
+    /**
+     * more-info-media_player: Cover (240, spielt 320; Höhe 320), Titel 20 fett / Interpret 16, Fortschritt mit Zeiten,
+     * Steuerung (Wiederholen, Zurück, Wiedergabe 56 hoch, Weiter, Zufall), Lautstärke mit Stumm, runde Tasten
+     * (Quelle, Klangmodus, Ein/Aus). Abstand 24.
+     */
+    fun media(p: Panel, id: String, into: LinearLayout) {
+        val ctx = p.act
+        val gap = ctx.dpi(24)
+        val lp = { LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = gap } }
+        val cover = android.widget.ImageView(ctx).apply { scaleType = android.widget.ImageView.ScaleType.CENTER_CROP; clipToOutline = true
+            outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, ctx.dpf(4f)) } } }
+        val empty = IconView(ctx, 64, false)
+        val coverBox = FrameLayout(ctx).apply {
+            addView(cover, FrameLayout.LayoutParams(ctx.dpi(240), ctx.dpi(240), Gravity.CENTER))
+            addView(empty, FrameLayout.LayoutParams(ctx.dpi(240), ctx.dpi(240), Gravity.CENTER).apply { })
+        }
+        into.addView(coverBox, LinearLayout.LayoutParams(MATCH, ctx.dpi(320)))
+        val title = android.widget.TextView(ctx).apply { setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 20f); setTextColor(C.TEXT); maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END; typeface = android.graphics.Typeface.DEFAULT_BOLD }
+        val artist = android.widget.TextView(ctx).apply { setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 16f); setTextColor(C.DIM); maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END }
+        val info = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(ctx.dpi(8), ctx.dpi(8), 0, ctx.dpi(8)); addView(title); addView(artist) }
+        into.addView(info, LinearLayout.LayoutParams(MATCH, WRAP))
+        // Fortschritt
+        val pos = HaSlider(ctx) { fr -> val d = p.state(id)?.attrs?.optDouble("media_duration", 0.0) ?: 0.0
+            if (d > 0) p.callEntity("media_player.media_seek", id, JSONObject().put("seek_position", (fr * d).roundToInt())) }.apply { radiusDp = 4f }
+        val tStart = android.widget.TextView(ctx).apply { setTextColor(C.DIM); setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 12f) }
+        val tEnd = android.widget.TextView(ctx).apply { setTextColor(C.DIM); setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 12f) }
+        val posBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
+            addView(pos, LinearLayout.LayoutParams(MATCH, ctx.dpi(8)).apply { topMargin = ctx.dpi(8) })
+            addView(LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; addView(tStart, LinearLayout.LayoutParams(0, WRAP, 1f)); addView(tEnd) },
+                LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(8) }) }
+        into.addView(posBox, lp())
+        // Steuerung
+        val controls = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        fun iconBtn(sizeDp: Int, iconDp: Int, onClick: () -> Unit) = IconView(ctx, iconDp, false).apply {
+            gravity = Gravity.CENTER; setOnClickListener { onClick() }; layoutParams = LinearLayout.LayoutParams(ctx.dpi(sizeDp), ctx.dpi(sizeDp)) }
+        val repeat = iconBtn(48, 24) { val r = p.state(id)?.attrs?.optString("repeat") ?: "off"
+            p.callEntity("media_player.repeat_set", id, JSONObject().put("repeat", when (r) { "off" -> "all"; "all" -> "one"; else -> "off" })) }
+        val prev = iconBtn(48, 24) { p.callEntity("media_player.media_previous_track", id) }
+        val play = IconView(ctx, 24, false).apply { gravity = Gravity.CENTER
+            setOnClickListener { p.callEntity("media_player.media_play_pause", id) } }
+        val next = iconBtn(48, 24) { p.callEntity("media_player.media_next_track", id) }
+        val shuffle = iconBtn(48, 24) { p.callEntity("media_player.shuffle_set", id, JSONObject().put("shuffle", !(p.state(id)?.attrs?.optBoolean("shuffle") ?: false))) }
+        controls.addView(repeat); controls.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f)); controls.addView(prev)
+        controls.addView(play, LinearLayout.LayoutParams(ctx.dpi(96), ctx.dpi(56)).apply { marginStart = ctx.dpi(16); marginEnd = ctx.dpi(16) })
+        controls.addView(next); controls.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f)); controls.addView(shuffle)
+        into.addView(controls, lp())
+        // Lautstärke
+        val mute = iconBtn(32, 16) { p.callEntity("media_player.volume_mute", id, JSONObject().put("is_volume_muted", !(p.state(id)?.attrs?.optBoolean("is_volume_muted") ?: false))) }
+        val vol = HaSlider(ctx) { fr -> p.callEntity("media_player.volume_set", id, JSONObject().put("volume_level", (fr * 100).roundToInt() / 100.0)) }.apply { radiusDp = 4f }
+        val volRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(8), 0, ctx.dpi(8), 0)
+            addView(mute); addView(vol, LinearLayout.LayoutParams(0, ctx.dpi(8), 1f).apply { marginStart = ctx.dpi(12) }) }
+        into.addView(volRow, lp())
+        // runde Tasten
+        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        fun round(icon: String, onClick: () -> Unit) = IconView(ctx, 24, false).apply {
+            set(icon, Theme.color("ha-color-on-neutral-quiet", C.DIM), false); gravity = Gravity.CENTER
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Theme.color("ha-color-fill-neutral-quiet-resting", HaUi.alpha(C.DISABLED, 0.2f))) }
+            setOnClickListener { onClick() } }
+        fun pick(title: String, listAttr: String, curAttr: String, svc: String, key: String) {
+            val a = p.state(id)?.attrs ?: return
+            val list = a.optJSONArray(listAttr)?.let { j -> (0 until j.length()).map { j.optString(it) } } ?: return
+            val cur = list.indexOf(a.optString(curAttr))
+            android.app.AlertDialog.Builder(ctx).setTitle(title).setSingleChoiceItems(list.toTypedArray(), cur) { dlg, i ->
+                p.callEntity("media_player.$svc", id, JSONObject().put(key, list[i])); dlg.dismiss() }.show()
+        }
+        val sf0 = p.state(id)?.attrs?.optInt("supported_features", 0) ?: 0
+        val roundLp = { LinearLayout.LayoutParams(ctx.dpi(48), ctx.dpi(48)).apply { marginStart = ctx.dpi(12); marginEnd = ctx.dpi(12) } }
+        if (sf0 and F_SOURCE != 0) row.addView(round("mdi:login-variant") { pick(I18n.s(R.string.source), "source_list", "source", "select_source", "source") }, roundLp())
+        if (sf0 and F_SOUND_MODE != 0) row.addView(round("mdi:music-note") { pick(I18n.s(R.string.sound_mode), "sound_mode_list", "sound_mode", "select_sound_mode", "sound_mode") }, roundLp())
+        if (sf0 and F_ON != 0) row.addView(round("mdi:power-on") { p.callEntity("media_player.turn_on", id) }, roundLp())
+        if (sf0 and F_OFF != 0) row.addView(round("mdi:power-off") { p.callEntity("media_player.turn_off", id) }, roundLp())
+        if (row.childCount > 0) into.addView(row, lp())
+
+        val tick = object : Runnable { override fun run() { update(); if (posBox.isAttachedToWindow) posBox.postDelayed(this, 1000) } 
+            fun update() {
+                val st = p.state(id) ?: return
+                val a = st.attrs
+                val d = a.optDouble("media_duration", 0.0)
+                var at = a.optDouble("media_position", 0.0)
+                if (st.state == "playing") a.optString("media_position_updated_at").takeIf { it.isNotEmpty() }?.let { u ->
+                    try { at += (System.currentTimeMillis() - java.time.OffsetDateTime.parse(u).toInstant().toEpochMilli()) / 1000.0 } catch (e: Exception) {} }
+                at = at.coerceIn(0.0, if (d > 0) d else 0.0)
+                pos.set(if (d > 0) (at / d).toFloat() else 0f)
+                tStart.text = fmtTime(at); tEnd.text = fmtTime(d)
+            } }
+        posBox.post(tick)
+        p.bind(id) {
+            val st = p.state(id)
+            val a = st?.attrs ?: JSONObject()
+            val sf = a.optInt("supported_features", 0)
+            val playing = st?.state == "playing"
+            val pic = a.optString("entity_picture_local").ifEmpty { a.optString("entity_picture") }
+            val sz = ctx.dpi(if (playing) 320 else 240).coerceAtMost(ctx.resources.displayMetrics.widthPixels - ctx.dpi(48))
+            (cover.layoutParams as FrameLayout.LayoutParams).apply { width = sz; height = sz }; cover.requestLayout()
+            if (pic.isNotEmpty() && st?.state != "unavailable") { cover.visibility = View.VISIBLE; empty.visibility = View.GONE; Images.load(pic, cover, sz) }
+            else { cover.visibility = View.GONE; empty.visibility = View.VISIBLE; empty.set("mdi:music", C.DIM, false)
+                empty.background = GradientDrawable().apply { setColor(Theme.color("secondary-background-color", HaUi.alpha(C.DIM, 0.2f))); cornerRadius = ctx.dpf(4f) } }
+            val t = a.optString("media_title").takeUnless { a.isNull("media_title") }.orEmpty()
+            val ar = listOf("media_artist", "media_album_artist", "media_series_title").firstNotNullOfOrNull { k -> a.optString(k).takeIf { it.isNotEmpty() && !a.isNull(k) } }.orEmpty()
+            title.text = t; title.visibility = if (t.isEmpty()) View.GONE else View.VISIBLE
+            artist.text = ar; artist.visibility = if (ar.isEmpty()) View.GONE else View.VISIBLE
+            info.visibility = if (t.isEmpty() && ar.isEmpty()) View.GONE else View.VISIBLE
+            posBox.visibility = if (a.optDouble("media_duration", 0.0) > 0) View.VISIBLE else View.GONE
+            pos.isEnabled = sf and F_SEEK != 0
+            val c = C.TEXT
+            repeat.visibility = if (sf and F_REPEAT != 0) View.VISIBLE else View.INVISIBLE
+            repeat.set(when (a.optString("repeat")) { "one" -> "mdi:repeat-once"; "all" -> "mdi:repeat"; else -> "mdi:repeat-off" }, c, false)
+            prev.visibility = if (sf and F_PREV != 0) View.VISIBLE else View.INVISIBLE; prev.set("mdi:skip-previous", c, false)
+            next.visibility = if (sf and F_NEXT != 0) View.VISIBLE else View.INVISIBLE; next.set("mdi:skip-next", c, false)
+            shuffle.visibility = if (sf and F_SHUFFLE != 0) View.VISIBLE else View.INVISIBLE
+            shuffle.set(if (a.optBoolean("shuffle")) "mdi:shuffle" else "mdi:shuffle-disabled", c, false)
+            val canPlay = sf and (F_PLAY or F_PAUSE or F_STOP) != 0
+            play.visibility = if (canPlay) View.VISIBLE else View.GONE
+            play.set(if (playing) (if (sf and F_PAUSE != 0) "mdi:pause" else "mdi:stop") else "mdi:play", Theme.color("text-primary-color", Color.WHITE), false)
+            play.background = GradientDrawable().apply { cornerRadius = ctx.dpf(28f); setColor(C.PRIMARY) }
+            val volOk = (sf and (F_VOLUME_SET or F_VOLUME_STEP) != 0) && st?.state !in setOf("off", "unavailable", "standby")
+            volRow.visibility = if (volOk) View.VISIBLE else View.GONE
+            mute.visibility = if (sf and F_VOLUME_MUTE != 0) View.VISIBLE else View.GONE
+            mute.set(if (a.optBoolean("is_volume_muted")) "mdi:volume-off" else "mdi:volume-high", c, false)
+            vol.color = C.PRIMARY; vol.set(a.optDouble("volume_level", 0.0).toFloat())
+            tick.update()
+        }
+    }
+
+    private fun fmtTime(s: Double): String {
+        val t = s.toLong(); val h = t / 3600; val m = (t % 3600) / 60; val sec = t % 60
+        return if (h > 0) String.format("%d:%02d:%02d", h, m, sec) else String.format("%d:%02d", m, sec)
+    }
+
+    /** Effekt-Auswahl (ha-control-select-menu, 120…160 breit). */
+    private fun effect(p: Panel, id: String, into: LinearLayout) {
+        val ctx = p.act
+        if (p.state(id)?.attrs?.optJSONArray("effect_list") == null) return
+        val v = Features.create(JSONObject().put("type", "light-effect"), id, p, p.scope) ?: return
+        into.addView(FrameLayout(ctx).apply { addView(v, FrameLayout.LayoutParams(ctx.dpi(160), ctx.dpi(56), Gravity.CENTER_HORIZONTAL)) },
+            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(16) })
+    }
+
+    /** Farbkreis wie ha-hs-color-picker: Farbton im Kreis, Sättigung nach außen, Griff als Ring. */
+    @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
+    class HsWheel(ctx: Context, private val onPick: (Float, Float) -> Unit) : View(ctx) {
+        private var hue = 0f; private var sat = 0f
+        private var dragging = false
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        fun set(h: Float, s: Float) { if (!dragging) { hue = h; sat = s; invalidate() } }
+
+        private fun radius() = minOf(width, height) / 2f - context.dpf(8f)
+
+        override fun onDraw(c: Canvas) {
+            val cx = width / 2f; val cy = height / 2f; val r = radius()
+            val hues = IntArray(13) { Color.HSVToColor(floatArrayOf((it * 30f) % 360f, 1f, 1f)) }
+            p.shader = SweepGradient(cx, cy, hues, null); c.drawCircle(cx, cy, r, p)
+            p.shader = RadialGradient(cx, cy, r, Color.WHITE, 0x00FFFFFF, Shader.TileMode.CLAMP); c.drawCircle(cx, cy, r, p)
+            p.shader = null
+            val a = Math.toRadians(hue.toDouble()); val d = r * sat / 100f
+            val x = cx + (cos(a) * d).toFloat(); val y = cy + (sin(a) * d).toFloat()
+            p.style = Paint.Style.FILL; p.color = Color.HSVToColor(floatArrayOf(hue, sat / 100f, 1f)); c.drawCircle(x, y, context.dpf(14f), p)
+            p.style = Paint.Style.STROKE; p.strokeWidth = context.dpf(3f); p.color = Color.WHITE; c.drawCircle(x, y, context.dpf(14f), p)
+            p.style = Paint.Style.FILL
+        }
+
+        override fun onTouchEvent(e: MotionEvent): Boolean {
+            if (!isEnabled) return false
+            val dx = e.x - width / 2f; val dy = e.y - height / 2f
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { dragging = true; parent.requestDisallowInterceptTouchEvent(true) }
+                MotionEvent.ACTION_UP -> { dragging = false; onPick(hue, sat) ; return true }
+                MotionEvent.ACTION_CANCEL -> { dragging = false; return true }
+            }
+            hue = ((Math.toDegrees(atan2(dy, dx).toDouble()) + 360) % 360).toFloat()
+            sat = (hypot(dx, dy) / radius() * 100f).coerceIn(0f, 100f)
+            invalidate()
+            return true
+        }
+    }
+}
