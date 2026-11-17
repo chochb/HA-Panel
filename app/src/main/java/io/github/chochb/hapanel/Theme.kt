@@ -44,7 +44,13 @@ object Theme {
     val dark get() = state.dark
     val name get() = state.name
 
+    /** Nachtmodus des Displays (Android), entspricht prefers-color-scheme: dark im Browser. */
+    @Volatile var systemDark = false
+        private set
+
     fun init(ctx: Context, cachedThemes: String?, cachedSelection: String?) {
+        systemDark = (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
         try {
             val j = JSONObject(ctx.assets.open("theme-default.json").bufferedReader().use { it.readText() })
             light = toMap(j.optJSONObject("light"))
@@ -77,9 +83,10 @@ object Theme {
         val sel = selection
         val all = themes?.optJSONObject("themes")
         val defDark = themes?.optString("default_dark_theme").orEmpty().takeUnless { it == "null" }.orEmpty()
-        // Profil ohne Modus ("automatisch"): HA-Systemstandard. Im Browser entscheidet das Betriebssystem;
-        // das Display hat keins (Android 8.1) -> dunkel, wenn in HA ein Standard-Dunkel-Theme gesetzt ist.
-        var d = if (sel != null && sel.has("dark") && !sel.isNull("dark")) sel.optBoolean("dark") else defDark.isNotEmpty()
+        // Profil ohne Modus ("automatisch") wie HA (themes-mixin _applyTheme): Dunkelmodus des Systems,
+        // im Browser prefers-color-scheme, hier der Nachtmodus von Android. Bis 0.36 fälschlich:
+        // dunkel, sobald in HA ein Standard-Dunkel-Theme gesetzt war.
+        var d = if (sel != null && sel.has("dark") && !sel.isNull("dark")) sel.optBoolean("dark") else systemDark
         val defTheme = themes?.optString("default_theme").orEmpty().ifEmpty { "default" }
         val tn = sel?.optString("theme").orEmpty().ifEmpty { if (d && defDark.isNotEmpty()) defDark else defTheme }
         val t = if (tn != "default") all?.optJSONObject(tn) else null
@@ -328,6 +335,7 @@ object Theme {
 
     /** Stand für die Integration: gewählt (Profil) und tatsächlich gezeigt. */
     fun stateJson(): JSONObject = JSONObject().put("theme", selectedTheme()).put("mode", mode()).put("effective", name).put("dark", dark)
+        .put("system_dark", systemDark)
         .put("check", check())
 
     private fun glob(p: String) = Regex("^" + p.split("*").joinToString(".*") { Regex.escape(it) } + "$")

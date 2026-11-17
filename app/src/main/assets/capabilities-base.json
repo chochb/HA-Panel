@@ -283,16 +283,16 @@
     },
     "partial": {
       "ha-card-box-shadow": {
-        "en": "Approximated: soft edge without true Gaussian blur",
-        "de": "Angenähert: weicher Rand ohne echte Gauß-Unschärfe"
+        "en": "Drawn on view pages (Gaussian blur like CSS); missing in dialogs and pop-ups",
+        "de": "Auf Ansichtsseiten gezeichnet (Gauß-Unschärfe wie CSS); in Dialogen und Pop-ups fehlt er"
       },
       "ha-card-backdrop-filter": {
         "en": "Imitated: blur, saturate, contrast and brightness over the background image only – other cards behind are not blurred",
         "de": "Nachgebildet: nur blur, saturate, contrast und brightness über dem Hintergrundbild – dahinterliegende Karten werden nicht weichgezeichnet"
       },
       "*box-shadow*": {
-        "en": "Shadows are not drawn on the display",
-        "de": "Schatten zeichnet das Display nicht"
+        "en": "Only the card shadow (ha-card-box-shadow) is drawn – this shadow is not",
+        "de": "Nur der Kartenschatten (ha-card-box-shadow) wird gezeichnet – dieser Schatten nicht"
       },
       "*backdrop-filter": {
         "en": "Backdrop filters outside cards are not imitated",
