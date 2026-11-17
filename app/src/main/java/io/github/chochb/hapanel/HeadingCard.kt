@@ -1,17 +1,21 @@
 package io.github.chochb.hapanel
 
+import android.content.Context
 import android.graphics.Typeface
 import android.text.TextUtils
-import android.util.Log
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.LinearLayout
-import android.widget.TextClock
 import android.widget.TextView
-import org.json.JSONArray
 import org.json.JSONObject
 
-/** Überschrift (heading). */
+/**
+ * Überschrift (heading) wie `hui-heading-card` (HA 2026.11.1):
+ * Inhalt (Symbol 18, Abstand 8, Titel 16 px normal bzw. Untertitel 14 px medium, Pfeil bei tap_action) links,
+ * Badges rechts. Farben aus `ha-heading-card-title-color` bzw. `-subtitle-color`.
+ */
 object HeadingCard : CardType {
     override val types = setOf("heading")
 
@@ -23,7 +27,12 @@ object HeadingCard : CardType {
                 "heading",
                 "heading_style",
                 "icon",
-                "tap_action",
+                "tap_action"
+              ],
+              "values": {
+                "heading_style": {"allowed": ["title", "subtitle"]}
+              },
+              "superfluous": [
                 "hold_action",
                 "double_tap_action"
               ]
@@ -35,23 +44,88 @@ object HeadingCard : CardType {
 
     private fun heading(card: JSONObject, p: Panel): View {
         val ctx = p.act
-        val title = card.optString("heading_style", "title") == "title"
-        val row = LinearLayout(ctx).apply {
+        val title = card.optString("heading_style", "title") != "subtitle"
+        val color = if (title) Theme.color(arrayOf("ha-heading-card-title-color", "primary-text-color"), C.TEXT)
+        else Theme.color(arrayOf("ha-heading-card-subtitle-color", "secondary-text-color"), C.DIM)
+        val tap = card.optJSONObject("tap_action")
+        val hasTap = p.actionOf(tap, "none") != "none"
+
+        val content = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(ctx.dpi(4), ctx.dpi(8), ctx.dpi(4), ctx.dpi(2))
+            // line-height: Titel 1.6 × 16, Untertitel 1.2 × 14
+            minimumHeight = Math.round(ctx.dpf(if (title) 25.6f else 16.8f))
         }
         card.optString("icon").takeIf { it.isNotEmpty() }?.let {
-            val ic = IconView(ctx, if (title) 20 else 16, false)
-            ic.set(it, if (title) C.TEXT else C.DIM, false)
-            row.addView(ic, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginEnd = ctx.dpi(8) })
+            content.addView(IconView(ctx, 18, false).apply { set(it, color, false) },
+                LinearLayout.LayoutParams(WRAP, WRAP).apply { marginEnd = ctx.dpi(8) })
         }
-        row.addView(TextView(ctx).apply {
-            text = card.optString("heading")
-            textSize = if (title) 17f else 13f
-            setTextColor(if (title) C.TEXT else C.DIM)
-            if (title) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        })
-        if (card.has("tap_action")) attachActions(row, p, card, null, "none", defHold = "none")
-        return row
+        val text = card.optString("heading")
+        if (text.isNotEmpty()) content.addView(TextView(ctx).apply {
+            this.text = text
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, if (title) 16f else 14f)
+            setTextColor(color)
+            letterSpacing = 0.1f / (if (title) 16f else 14f)
+            includeFontPadding = false
+            typeface = Typeface.create(if (title) "sans-serif" else "sans-serif-medium", Typeface.NORMAL)
+            maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { width = WRAP })
+        if (hasTap) {
+            content.addView(IconView(ctx, 18, false).apply { set("mdi:chevron-right", color, false) },
+                LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(8) })
+            // HA: nur tap_action (actionHandler ohne hold/double_tap)
+            attachActions(content, p, JSONObject().put("tap_action", tap), null, "none", defHold = "none")
+        }
+        return HeadingRow(ctx, content, null)
+    }
+
+    /**
+     * `.container` der Überschrift: Inhalt links (flex 1 0 150px, höchstens so breit wie nötig),
+     * Badges rechts (flex 0 auto, schrumpfen), Abstand 8, Innenabstand 0 4, senkrecht mittig, mindestens 24 hoch.
+     */
+    class HeadingRow(ctx: Context, private val content: View, private val badges: View?) : ViewGroup(ctx) {
+        private val gap = ctx.dpi(8)
+        private val minContent = ctx.dpi(150)
+
+        init {
+            setPadding(ctx.dpi(4), 0, ctx.dpi(4), 0)
+            minimumHeight = ctx.dpi(24)
+            addView(content)
+            if (badges != null) addView(badges)
+        }
+
+        private fun badgesShown() = badges != null && badges.visibility != View.GONE
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val w = MeasureSpec.getSize(widthMeasureSpec) - paddingLeft - paddingRight
+            val unspec = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+            content.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.AT_MOST), unspec)
+            var cw = content.measuredWidth
+            if (badgesShown()) {
+                val b = badges!!
+                b.measure(unspec, unspec)
+                val bNat = b.measuredWidth
+                cw = minOf(cw, maxOf(minOf(minContent, w), w - gap - bNat))
+                content.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), unspec)
+                val bw = maxOf(0, minOf(bNat, w - gap - cw))
+                b.measure(MeasureSpec.makeMeasureSpec(bw, MeasureSpec.EXACTLY), unspec)
+            }
+            val h = maxOf(content.measuredHeight, if (badgesShown()) badges!!.measuredHeight else 0, suggestedMinimumHeight)
+            val hh = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.EXACTLY) MeasureSpec.getSize(heightMeasureSpec) else h
+            setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), hh)
+        }
+
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            // ha-card: justify-content flex-end → bei fester Höhe unten, Inhalt und Badges senkrecht mittig zueinander
+            val rowH = maxOf(content.measuredHeight, if (badgesShown()) badges!!.measuredHeight else 0, suggestedMinimumHeight)
+            val top = (b - t) - rowH
+            val ct = top + (rowH - content.measuredHeight) / 2
+            content.layout(paddingLeft, ct, paddingLeft + content.measuredWidth, ct + content.measuredHeight)
+            if (badgesShown()) {
+                val bv = badges!!
+                val bt = top + (rowH - bv.measuredHeight) / 2
+                val right = (r - l) - paddingRight
+                bv.layout(right - bv.measuredWidth, bt, right, bt + bv.measuredHeight)
+            }
+        }
     }
 }
