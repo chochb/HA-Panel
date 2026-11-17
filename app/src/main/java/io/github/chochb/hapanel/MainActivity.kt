@@ -265,16 +265,21 @@ class MainActivity : Activity(), HaClient.Listener {
         val side = if (secs == null) 12 else ((wDp - contentW) / 2).coerceAtLeast(colGap)
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dpi(side), dpi(8), dpi(side), dpi(20))
+            setPadding(dpi(side), 0, dpi(side), 0)
         }
         fun add(v: View, top: Int = 8) = col.addView(v, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dpi(top) })
+        // Abstände wie hui-sections-view: Kopf mit padding-top row-gap, Raster mit padding row-gap oben/unten
+        // und row-gap zwischen den Abschnitten (--ha-view-sections-row-gap, Standard 24px)
+        val rowGap = (Theme.px("ha-view-sections-row-gap") ?: 24f).toInt()
+        var headerFirst = true
+        fun addHead(v: View) { add(v, if (headerFirst) rowGap else 8); headerFirst = false }
 
         val header = view.optJSONObject("header")
         val badges = view.optJSONArray("badges")
         val badgesTop = header?.optString("badges_position") == "top"
-        fun addBadges() { if (badges != null && badges.length() > 0) add(Badges.row(badges, p)) }
+        fun addBadges() { if (badges != null && badges.length() > 0) addHead(Badges.row(badges, p)) }
         if (badgesTop) addBadges()
-        header?.optJSONObject("card")?.let { c -> Cards.create(c, p)?.let { add(it) } }
+        header?.optJSONObject("card")?.let { c -> Cards.create(c, p)?.let { addHead(it) } }
         if (!badgesTop) addBadges()
 
         secs?.let { a ->
@@ -289,12 +294,12 @@ class MainActivity : Activity(), HaClient.Listener {
                 val g = SectionGrid(this)
                 Cards.addAll(g, s.optJSONArray("cards"), p)
                 p.visibility(g, s.optJSONArray("visibility"), null)
-                if (colCount == 1) { add(g, 8); continue }
+                if (colCount == 1) { add(g, rowGap); continue }
                 val span = s.optInt("column_span", 1).coerceIn(1, colCount)
                 var r = row
                 if (r == null || used + span > colCount) {
                     r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
-                    add(r, 8); row = r; used = 0
+                    add(r, rowGap); row = r; used = 0
                 }
                 val wPx = (colPx * span + gapPx * (span - 1)).toInt()
                 r.addView(g, LinearLayout.LayoutParams(wPx, WRAP).apply { if (used > 0) marginStart = gapPx })
@@ -312,6 +317,7 @@ class MainActivity : Activity(), HaClient.Listener {
             text = I18n.plural(R.plurals.unsupported_cards, p.unsupported)
         }, 16)
 
+        col.setPadding(col.paddingLeft, 0, col.paddingRight, dpi(rowGap))
         scroll.addView(col)
         page.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
         footer?.let {

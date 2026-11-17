@@ -40,7 +40,7 @@ object Badges {
         val label = TextView(ctx).apply { textSize = 10f; setTextColor(C.DIM); visibility = View.GONE }
         pill.removeView(text)
         val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(label); addView(text) }
-        pill.addView(col, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(6) })
+        pill.addView(col, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(8) })
         val id = card.optString("entity").ifEmpty { null }
         var style: CardMod.Style? = CardMod.static(card)
         var iconName = ""
@@ -69,19 +69,23 @@ object Badges {
         val pill = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             background = cardBg(ctx, radiusDp = 18f)
-            setPadding(ctx.dpi(10), ctx.dpi(6), ctx.dpi(12), ctx.dpi(6))
+            // ha-badge: Höhe 36, padding 0 12px, Abstand Symbol–Text 8 (ha-space-2), Text 12px medium
+            setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0)
             minimumHeight = ctx.dpi(36)
         }
         val icon = IconView(ctx, 18, false)
-        val text = TextView(ctx).apply { textSize = 13f; setTextColor(C.TEXT) }
+        val text = TextView(ctx).apply {
+            textSize = 12f; setTextColor(C.TEXT); letterSpacing = 0.1f / 12f
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+        }
         pill.addView(icon, LinearLayout.LayoutParams(WRAP, WRAP))
-        pill.addView(text, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(6) })
+        pill.addView(text, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(8) })
         when (card.optString("type", "entity")) {
             "shortcut" -> {
                 icon.set(card.optString("icon").ifEmpty { "mdi:gesture-tap" }, C.TEXT, false)
                 val t = card.optString("text").trim()
                 text.text = t
-                if (t.isEmpty()) { text.visibility = View.GONE; pill.setPadding(ctx.dpi(10), ctx.dpi(6), ctx.dpi(10), ctx.dpi(6)) }
+                if (t.isEmpty()) { text.visibility = View.GONE; pill.setPadding(ctx.dpi(9), 0, ctx.dpi(9), 0) }
                 attachActions(pill, p, card, null, "none", defHold = "none")
             }
             "entity" -> {
