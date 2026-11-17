@@ -117,8 +117,8 @@ object Registry {
     /** Anzeigegenauigkeit aus dem Entitätsregister (Nutzer- oder vorgeschlagene), sonst null. */
     fun precision(id: String): Int? = precision[id]
 
-    private fun device(id: String) = entityDevice[id]?.let { deviceName[it] }
-    private fun area(id: String) = (entityArea[id] ?: entityDevice[id]?.let { deviceArea[it] })?.let { areaName[it] }
+    fun device(id: String) = entityDevice[id]?.let { deviceName[it] }
+    fun area(id: String) = (entityArea[id] ?: entityDevice[id]?.let { deviceArea[it] })?.let { areaName[it] }
 
     /** HA formatEntityName fuer einen Teil {type: ...}; null = nichts beitragen. */
     fun part(o: JSONObject, id: String, friendly: String): String? = when (o.optString("type")) {

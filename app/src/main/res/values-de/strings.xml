@@ -11,6 +11,7 @@
     <string name="open_door">Tür öffnen</string>
     <string name="ok">OK</string>
     <string name="yes">Ja</string>
+    <string name="no">Nein</string>
     <string name="cancel">Abbrechen</string>
     <string name="close">Schließen</string>
     <string name="confirm_action">Wirklich ausführen?</string>
@@ -83,4 +84,14 @@
     <string name="todo_reorder_items">Einträge neu anordnen</string>
     <string name="todo_exit_reorder">Modus zum Neuanordnen beenden</string>
     <string name="delete">Löschen</string>
+
+    <!-- Detail-Dialog (HA ui.dialogs.more_info_control / history_charts / logbook) -->
+    <string name="mi_history">Verlauf</string>
+    <string name="mi_logbook">Aktivität</string>
+    <string name="mi_attributes">Attribute</string>
+    <string name="history_loading">Zustandsverlauf wird geladen …</string>
+    <string name="history_error">Verlauf kann nicht geladen werden</string>
+    <string name="history_none">Kein Zustandsverlauf gefunden.</string>
+    <string name="logbook_none">Keine Aktivität gefunden.</string>
+    <string name="mi_back">Zurück zur Detailansicht</string>
 </resources>

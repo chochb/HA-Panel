@@ -1,63 +1,325 @@
 package io.github.chochb.hapanel
 
 import android.app.Dialog
+import android.content.Context
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.text.TextUtils
+import android.util.TypedValue
 import android.view.Gravity
+import android.view.View
 import android.view.Window
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
+import org.json.JSONArray
 import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.ZoneId
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
-/** Einfacher Detail-Dialog je Domain (Ersatz fuer HAs more-info). */
+/**
+ * Detail-Dialog wie HAs more-info (HA 2026.11.1, `ha-more-info-dialog` + `ha-more-info-info`).
+ * Bei Breiten bis 870 px zeigt HA ihn als Unterblatt (`ha-bottom-sheet`): volle Breite, oben 20 gerundet,
+ * Griff 40×4, höchstens 90 % hoch. Kopf: Schließen, Bereich ▸ Gerät, Name, Verlauf-Taste (Steuer-Domänen).
+ * Inhalt: Zustandszeile (Domänen ohne eigene Steuerung), Verlauf und Aktivität (24 h), Steuerung bzw. Attribute.
+ */
 object MoreInfo {
+    /** Offener Dialog (für das Echtbild). */
+    var current: Dialog? = null
+
+    /** HA `computeShowNewMoreInfo`: Domänen mit eigener Steuerung und Zustandskopf. */
+    private val NEW = setOf("alarm_control_panel", "cover", "climate", "conversation", "fan", "humidifier", "input_boolean",
+        "lawn_mower", "light", "lock", "siren", "script", "switch", "timer", "vacuum", "valve", "water_heater", "weather", "media_player")
+
+    /** HA DOMAINS_WITH_MORE_INFO: Verlauf/Aktivität nicht im Info-Teil, sondern über die Verlauf-Taste im Kopf. */
+    private val HISTORY_BUTTON = setOf("alarm_control_panel", "automation", "calendar", "camera", "climate", "configurator",
+        "conversation", "counter", "cover", "date", "datetime", "fan", "group", "humidifier", "image", "input_boolean",
+        "input_datetime", "lawn_mower", "light", "lock", "media_player", "person", "remote", "script", "scene", "siren", "sun",
+        "switch", "time", "timer", "update", "vacuum", "valve", "water_heater", "weather")
+
+    /** Attribute, die HA in der Attributliste nicht zeigt (STATE_ATTRIBUTES, Auszug). */
+    private val HIDDEN_ATTRS = setOf("friendly_name", "icon", "entity_picture", "unit_of_measurement", "device_class",
+        "state_class", "supported_features", "attribution", "assumed_state", "editable", "id", "restored", "hidden",
+        "emulated_hue", "emulated_hue_name", "haaska_hidden", "haaska_name", "homebridge_hidden", "homebridge_name",
+        "custom_ui_more_info", "custom_ui_state_card", "templates", "event_types", "options", "available_tones",
+        "supported_color_modes", "color_mode", "min_color_temp_kelvin", "max_color_temp_kelvin", "min_mireds", "max_mireds",
+        "effect_list", "hvac_modes", "preset_modes", "fan_modes", "swing_modes", "source_list", "sound_mode_list")
+
     fun show(p: Panel, id: String) {
         val ctx = p.act
+        current?.dismiss()
         val own = ArrayList<() -> Unit>()
         val d = Dialog(ctx)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        val col = LinearLayout(ctx).apply {
+        val bg = Theme.color(arrayOf("ha-bottom-sheet-surface-background", "ha-dialog-surface-background", "card-background-color", "ha-color-surface-default"), C.DIALOG)
+        val sheet = MaxHeight(ctx, (ctx.resources.displayMetrics.heightPixels * 0.9f).toInt()).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundBg(C.DIALOG, ctx.dpf(16f))
-            setPadding(ctx.dpi(20), ctx.dpi(20), ctx.dpi(20), ctx.dpi(20))
+            val r = ctx.dpf(Theme.px("ha-bottom-sheet-border-radius") ?: Theme.px("ha-dialog-border-radius") ?: 20f)
+            background = Backdrop.dialogSurface(bg, floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f))
         }
-        val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val icon = IconView(ctx, 44, true)
-        val name = TextView(ctx).apply { textSize = 18f; setTextColor(C.TEXT) }
-        head.addView(icon, icon.lp())
-        head.addView(name, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(12) })
-        val state = TextView(ctx).apply { textSize = 15f; setTextColor(C.DIM) }
-        col.addView(head)
-        col.addView(state, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = ctx.dpi(8) })
-        val feats = when (Ha.domain(id)) {
+        // Griff
+        sheet.addView(View(ctx).apply {
+            background = GradientDrawable().apply { setColor(Theme.color(arrayOf("ha-bottom-sheet-handle-color", "divider-color"), HaUi.alpha(C.DIM, 0.3f))); cornerRadius = ctx.dpf(8f) }
+        }, LinearLayout.LayoutParams(ctx.dpi(40), ctx.dpi(4)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = ctx.dpi(6) })
+
+        val body = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        val scroll = ScrollView(ctx).apply { addView(body); isVerticalScrollBarEnabled = false }
+        var historyView = false
+        lateinit var header: Header
+        fun fill() {
+            body.removeAllViews()
+            own.forEach { it() }; own.clear()
+            val prev = p.scope
+            p.scope = own
+            try {
+                if (historyView) history(p, id, body, true) else info(p, id, body)
+            } finally { p.scope = prev }
+            header.set(historyView)
+            scroll.scrollTo(0, 0)
+        }
+        header = Header(ctx, p, id, onClose = { if (historyView) { historyView = false; fill() } else d.dismiss() },
+            onHistory = if (Ha.domain(id) in HISTORY_BUTTON) ({ historyView = true; fill() }) else null)
+        sheet.addView(header, LinearLayout.LayoutParams(MATCH, WRAP))
+        sheet.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        fill()
+
+        d.setContentView(sheet)
+        d.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setLayout(ctx.resources.displayMetrics.widthPixels, WRAP)
+            setGravity(Gravity.BOTTOM)
+            // Abdunklung: ha-bottom-sheet-scrim-color → mdc-dialog-scrim-color (Deckkraft als dimAmount)
+            Theme.colorOrNull("ha-bottom-sheet-scrim-color")?.let { setDimAmount((it ushr 24) / 255f) }
+                ?: Theme.colorOrNull("mdc-dialog-scrim-color")?.let { setDimAmount((it ushr 24) / 255f) }
+        }
+        d.setCanceledOnTouchOutside(true)
+        d.setOnDismissListener { own.forEach { it() }; own.clear(); if (current === d) current = null }
+        current = d
+        d.show()
+    }
+
+    /** Kopf wie ha-dialog-header: Schließen (bzw. Zurück), Bereich ▸ Gerät (14), Name (20), Verlauf-Taste. */
+    private class Header(ctx: Context, p: Panel, id: String, onClose: () -> Unit, onHistory: (() -> Unit)?) : LinearLayout(ctx) {
+        private val nav = IconView(ctx, 24, false)
+        private val hist = onHistory?.let { IconView(ctx, 24, false) }
+        private val main = TextView(ctx)
+
+        init {
+            orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(ctx.dpi(4), ctx.dpi(6), ctx.dpi(4), ctx.dpi(6))
+            minimumHeight = ctx.dpi(64)
+            nav.setOnClickListener { onClose() }
+            addView(nav, LayoutParams(ctx.dpi(48), ctx.dpi(48)))
+            val col = LinearLayout(ctx).apply { orientation = VERTICAL; setPadding(ctx.dpi(4), 0, ctx.dpi(4), 0) }
+            val st = p.state(id)
+            val friendly = Ha.friendly(st, id)
+            // HA: Teile [Bereich, Gerät, Entität]; der letzte ist der Titel, die übrigen die Brotkrumen
+            val ent = Registry.part(JSONObject().put("type", "entity"), id, friendly)
+            val parts = listOfNotNull(Registry.area(id), Registry.device(id), ent?.takeIf { it != Registry.device(id) }).filter { it.isNotBlank() }
+            val title = parts.lastOrNull() ?: friendly
+            val crumbs = parts.dropLast(1)
+            if (crumbs.isNotEmpty()) col.addView(TextView(ctx).apply {
+                text = crumbs.joinToString(" ▸ "); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(C.DIM)
+                maxLines = 1; ellipsize = TextUtils.TruncateAt.END; includeFontPadding = false
+            })
+            main.apply {
+                text = title; setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20f); setTextColor(C.TEXT)
+                maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                setPadding(0, ctx.dpi(2), 0, 0)
+            }
+            col.addView(main)
+            addView(col, LayoutParams(0, WRAP, 1f))
+            if (hist != null) {
+                hist.set("mdi:chart-box-outline", C.TEXT, false)
+                hist.setOnClickListener { onHistory?.invoke() }
+                addView(hist, LayoutParams(ctx.dpi(48), ctx.dpi(48)))
+            }
+            set(false)
+        }
+
+        fun set(historyView: Boolean) {
+            nav.set(if (historyView) "mdi:arrow-left" else "mdi:close", C.TEXT, false)
+            hist?.visibility = if (historyView) View.GONE else View.VISIBLE
+        }
+    }
+
+    /** Wie ha-more-info-info. */
+    private fun info(p: Panel, id: String, body: LinearLayout) {
+        val ctx = p.act
+        val d = Ha.domain(id)
+        val content = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(ctx.dpi(24), ctx.dpi(8), ctx.dpi(24), ctx.dpi(24)) }
+        body.addView(content, LinearLayout.LayoutParams(MATCH, WRAP))
+        if (p.state(id) == null) content.addView(TextView(ctx).apply {
+            text = I18n.s(R.string.unavailable); setTextColor(Theme.color("warning-color", 0xFFFFA600.toInt())); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
+        })
+        if (d !in NEW && d != "camera") {
+            EntitiesCard.row(JSONObject().put("entity", id).put("tap_action", JSONObject().put("action", "none"))
+                .put("hold_action", JSONObject().put("action", "none")), p, true)?.let {
+                content.addView(it, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = ctx.dpi(16) })
+            }
+        }
+        if (d !in HISTORY_BUTTON) {
+            val sec = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+            history(p, id, sec, false)
+            content.addView(sec, LinearLayout.LayoutParams(MATCH, WRAP).apply { marginStart = -ctx.dpi(24); marginEnd = -ctx.dpi(24) })
+        }
+        controls(p, id, content)
+    }
+
+    /** Verlauf (24 h) und Aktivität; full = eigene Ansicht über die Verlauf-Taste. */
+    private fun history(p: Panel, id: String, into: LinearLayout, full: Boolean) {
+        val ctx = p.act
+        val chart = HistoryChart(p, id)
+        into.addView(sectionTitle(ctx, I18n.s(R.string.mi_history)), LinearLayout.LayoutParams(MATCH, WRAP).apply { if (full) topMargin = ctx.dpi(8) })
+        into.addView(chart, LinearLayout.LayoutParams(MATCH, WRAP).apply { marginStart = ctx.dpi(24); marginEnd = ctx.dpi(24); bottomMargin = ctx.dpi(16) })
+        p.bind(id) { chart.update() }
+        if (showLogbook(p, id)) {
+            into.addView(sectionTitle(ctx, I18n.s(R.string.mi_logbook)), LinearLayout.LayoutParams(MATCH, WRAP))
+            val list = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(ctx.dpi(24), 0, ctx.dpi(24), ctx.dpi(16)) }
+            into.addView(list, LinearLayout.LayoutParams(MATCH, WRAP))
+            logbook(p, id, list)
+        }
+    }
+
+    /** HA computeShowLogBookComponent: nicht für Zahlen-Sensoren. */
+    private fun showLogbook(p: Panel, id: String): Boolean {
+        val st = p.state(id) ?: return false
+        if (Ha.domain(id) == "sensor" && (st.attrs.optString("unit_of_measurement").isNotEmpty() || st.attrs.optString("state_class").isNotEmpty())) return false
+        return true
+    }
+
+    private fun sectionTitle(ctx: Context, s: String) = TextView(ctx).apply {
+        text = s; setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f); setTextColor(C.TEXT)
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        setPadding(ctx.dpi(24), 0, ctx.dpi(24), ctx.dpi(8))
+    }
+
+    /** Aktivität der letzten 24 h (logbook/get_events), neueste zuerst, höchstens 100. */
+    private fun logbook(p: Panel, id: String, list: LinearLayout) {
+        val ctx = p.act
+        val c = p.client ?: return
+        val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
+        val now = System.currentTimeMillis()
+        c.request(JSONObject().put("type", "logbook/get_events").put("start_time", iso.format(Date(now - 86_400_000L)))
+            .put("end_time", iso.format(Date(now))).put("entity_ids", JSONArray().put(id))) { ok, msg ->
+            val arr = msg.optJSONArray("result") ?: JSONArray()
+            p.act.runOnUiThread {
+                list.removeAllViews()
+                val items = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.reversed().take(100)
+                if (!ok || items.isEmpty()) {
+                    list.addView(TextView(ctx).apply { text = I18n.s(R.string.logbook_none); setTextColor(C.DIM); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f) })
+                    return@runOnUiThread
+                }
+                val attrs = p.state(id)?.attrs ?: JSONObject()
+                for (e in items) {
+                    val s = e.optString("state")
+                    val label = if (s.isNotEmpty()) Ha.stateText(id, EntityState(s, attrs)) else e.optString("message")
+                    val whenSec = e.optDouble("when", 0.0)
+                    val row = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(0, ctx.dpi(6), 0, ctx.dpi(6)) }
+                    row.addView(TextView(ctx).apply { text = label; setTextColor(C.TEXT); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f) })
+                    row.addView(TextView(ctx).apply {
+                        text = TodoListCard.relative(Instant.ofEpochMilli((whenSec * 1000).toLong()).atZone(ZoneId.systemDefault()))
+                        setTextColor(C.DIM); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f)
+                    })
+                    list.addView(row)
+                }
+            }
+        }
+    }
+
+    /** more-info-content: Steuerung je Domäne; ohne eigene Steuerung die Attribute (more-info-default). */
+    private fun controls(p: Panel, id: String, content: LinearLayout) {
+        val ctx = p.act
+        val d = Ha.domain(id)
+        if (d in NEW && d != "weather") content.addView(stateHeader(p, id), LinearLayout.LayoutParams(MATCH, WRAP))
+        if (d == "weather") {
+            content.addView(WeatherMoreInfo.build(p, id, p.scope ?: ArrayList()), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(8) })
+            return
+        }
+        val feats = when (d) {
             "light" -> listOf("toggle", "light-brightness")
             "cover" -> listOf("cover-open-close", "cover-position")
             "climate" -> listOf("target-temperature", "climate-hvac-modes")
             "media_player" -> listOf("media-player-playback", "media-player-volume-slider")
-            "switch", "input_boolean", "fan", "automation", "siren", "humidifier", "valve",
-            "script", "scene", "button", "input_button", "lock" -> listOf("toggle")
+            "switch", "input_boolean", "fan", "siren", "humidifier", "valve", "lock" -> listOf("toggle")
+            "script" -> listOf("toggle")
             else -> emptyList()
         }
-        if (Ha.domain(id) == "weather") {
-            state.visibility = android.view.View.GONE
-            col.addView(WeatherMoreInfo.build(p, id, own), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(16) })
-        }
         for (t in feats) {
-            Features.create(JSONObject().put("type", t), id, p, own)?.let {
-                col.addView(it, LinearLayout.LayoutParams(MATCH, ctx.dpi(52)).apply { topMargin = ctx.dpi(14) })
+            Features.create(JSONObject().put("type", t), id, p, p.scope)?.let {
+                content.addView(it, LinearLayout.LayoutParams(MATCH, ctx.dpi(52)).apply { topMargin = ctx.dpi(14) })
             }
         }
-        p.bind(id, own) {
-            val st = p.state(id)
-            name.text = Ha.friendly(st, id)
-            icon.set(Icons.forEntity(id, st), if (Ha.isActive(st)) Ha.activeColor(Ha.domain(id), st) else C.DIM)
-            state.text = Ha.stateText(id, st)
+        attributes(p, id, content)
+    }
+
+    /** ha-more-info-state-header: Zustand 36 px, darunter „vor x Minuten“ (16 medium). */
+    private fun stateHeader(p: Panel, id: String): View {
+        val ctx = p.act
+        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        val state = TextView(ctx).apply { setTextSize(TypedValue.COMPLEX_UNIT_DIP, 36f); setTextColor(C.TEXT); gravity = Gravity.CENTER }
+        val time = TextView(ctx).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f); setTextColor(C.TEXT); gravity = Gravity.CENTER
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); setPadding(0, ctx.dpi(4), 0, ctx.dpi(4))
         }
-        d.setContentView(col)
-        d.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        d.window?.setLayout((ctx.resources.displayMetrics.widthPixels * 0.9).toInt(), WRAP)
-        d.setCanceledOnTouchOutside(true)
-        d.setOnDismissListener { own.forEach { it() } }
-        d.show()
+        col.addView(state); col.addView(time, LinearLayout.LayoutParams(WRAP, WRAP).apply { bottomMargin = ctx.dpi(20) })
+        p.bind(id) {
+            val st = p.state(id)
+            state.text = Ha.stateText(id, st)
+            time.text = st?.lc?.takeIf { it > 0 }?.let { TodoListCard.relative(Instant.ofEpochMilli((it * 1000).toLong()).atZone(ZoneId.systemDefault())) } ?: ""
+        }
+        return col
+    }
+
+    /** ha-attributes als aufklappbarer Abschnitt „Attribute“ (zu Beginn zu). */
+    private fun attributes(p: Panel, id: String, content: LinearLayout) {
+        val ctx = p.act
+        val attrs = p.state(id)?.attrs ?: return
+        val keys = attrs.keys().asSequence().filter { it !in HIDDEN_ATTRS }.toList()
+        if (keys.isEmpty()) return
+        val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; setPadding(0, ctx.dpi(4), 0, 0) }
+        val arrow = IconView(ctx, 24, false).apply { set("mdi:chevron-down", C.TEXT, false) }
+        val head = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(48)
+            addView(TextView(ctx).apply { text = I18n.s(R.string.mi_attributes); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(C.TEXT)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) }, LinearLayout.LayoutParams(0, WRAP, 1f))
+            addView(arrow)
+            setOnClickListener {
+                val open = box.visibility != View.VISIBLE
+                box.visibility = if (open) View.VISIBLE else View.GONE
+                arrow.set(if (open) "mdi:chevron-up" else "mdi:chevron-down", C.TEXT, false)
+            }
+        }
+        content.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(16) })
+        content.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
+        for (k in keys.sorted()) {
+            val v = attrs.opt(k)
+            val text = when (v) {
+                is JSONArray -> (0 until v.length()).joinToString(", ") { v.opt(it).toString() }
+                is JSONObject -> v.toString()
+                null, JSONObject.NULL -> "—"
+                is Boolean -> I18n.s(if (v) R.string.yes else R.string.no)
+                else -> Registry.translateAttr(id, k, v.toString()) ?: v.toString()
+            }
+            val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, ctx.dpi(6), 0, ctx.dpi(6)) }
+            row.addView(TextView(ctx).apply { this.text = k.replace('_', ' ').replaceFirstChar { it.uppercase(I18n.locale) }; setTextColor(C.TEXT); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f) },
+                LinearLayout.LayoutParams(0, WRAP, 1f))
+            row.addView(TextView(ctx).apply { this.text = text; setTextColor(C.TEXT); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); gravity = Gravity.END },
+                LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(8) })
+            box.addView(row)
+        }
+    }
+
+    /** LinearLayout mit Höchsthöhe (Unterblatt: 90 % des Bildschirms). */
+    private class MaxHeight(ctx: Context, private val max: Int) : LinearLayout(ctx) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST))
+        }
     }
 }

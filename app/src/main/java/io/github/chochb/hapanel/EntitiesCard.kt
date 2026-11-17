@@ -77,7 +77,7 @@ object EntitiesCard : CardType {
         return root
     }
 
-    private fun row(cfg: JSONObject, p: Panel, stateColor: Boolean): View? {
+    fun row(cfg: JSONObject, p: Panel, stateColor: Boolean): View? {
         val ctx = p.act
         when (cfg.optString("type")) {
             "section" -> return section(ctx, cfg.optString("label"))

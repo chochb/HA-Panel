@@ -68,6 +68,8 @@ class MainActivity : Activity(), HaClient.Listener {
         intent.getStringExtra("lang")?.let { I18n.force(it.trim()); client?.let { c -> Registry.load(c) { runOnUiThread { if (config != null) render() } } }; return }
         if (intent.getBooleanExtra("log", false)) { showLog(); return }
         intent.getStringExtra("nav")?.let { navigate(it); return }
+        // Diagnose: Detail-Dialog einer Entität öffnen (adb … --es more_info light.x)
+        intent.getStringExtra("more_info")?.let { id -> MoreInfo.show(panel, id); return }
         if (readConfig(intent)) {
             stopClient()
             subscribedIds = emptySet()
@@ -614,9 +616,10 @@ class MainActivity : Activity(), HaClient.Listener {
         val cv = android.graphics.Canvas(bmp)
         cv.scale(scale, scale)
         root.draw(cv)
-        val dlg = Bubble.current
-        val dv = dlg?.window?.decorView
-        if (dlg?.isShowing == true && dv != null) {
+        // offene Fenster darüber: Bubble-Pop-up, dann Detail-Dialog (je eigenes Fenster, abgedunkelt)
+        for (dlg in listOfNotNull(Bubble.current, MoreInfo.current)) {
+            val dv = dlg.window?.decorView ?: continue
+            if (!dlg.isShowing) continue
             cv.drawColor(0x99000000.toInt())
             val a = IntArray(2); val b = IntArray(2)
             root.getLocationOnScreen(a); dv.getLocationOnScreen(b)

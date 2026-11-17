@@ -12,6 +12,7 @@
     <string name="open_door">Open door</string>
     <string name="ok">OK</string>
     <string name="yes">Yes</string>
+    <string name="no">No</string>
     <string name="cancel">Cancel</string>
     <string name="close">Close</string>
     <string name="confirm_action">Are you sure?</string>
@@ -84,4 +85,14 @@
     <string name="todo_reorder_items">Reorder items</string>
     <string name="todo_exit_reorder">Exit reorder mode</string>
     <string name="delete">Delete</string>
+
+    <!-- Detail-Dialog (HA ui.dialogs.more_info_control / history_charts / logbook) -->
+    <string name="mi_history">History</string>
+    <string name="mi_logbook">Activity</string>
+    <string name="mi_attributes">Attributes</string>
+    <string name="history_loading">Loading state history…</string>
+    <string name="history_error">Unable to load history</string>
+    <string name="history_none">No state history found.</string>
+    <string name="logbook_none">No activity found.</string>
+    <string name="mi_back">Back to info</string>
 </resources>

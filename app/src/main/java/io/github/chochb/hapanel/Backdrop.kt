@@ -129,8 +129,8 @@ object Backdrop {
         return Grad(angle, colors.toIntArray(), p)
     }
 
-    fun filter(): Filter? {
-        val v = Theme.raw("ha-card-backdrop-filter")?.let { Theme.expand(it, 0) } ?: return null
+    fun filter(name: String = "ha-card-backdrop-filter"): Filter? {
+        val v = Theme.raw(name)?.let { Theme.expand(it, 0) } ?: return null
         fun fn(name: String): String? = Regex("$name\\(([^)]*)\\)").find(v)?.groupValues?.get(1)?.trim()
         fun num(s: String?, def: Float): Float = s?.let { if (it.endsWith("%")) it.dropLast(1).toFloatOrNull()?.div(100f) else it.removeSuffix("px").toFloatOrNull() } ?: def
         val blur = num(fn("blur"), 0f)
@@ -203,6 +203,12 @@ object Backdrop {
         val src = bitmap
         val f = filter()
         if (src == null || f == null) { blurred = null; blurKey = f?.key; return }
+        blurred = blur(src, f, density)
+        blurKey = f.key
+    }
+
+    /** Hintergrundbild mit CSS-Filter (saturate/contrast/brightness, blur) in Viertelauflösung. */
+    private fun blur(src: Bitmap, f: Filter, density: Float): Bitmap {
         val k = 4
         val small = Bitmap.createScaledBitmap(src, max(1, src.width / k), max(1, src.height / k), true)
         // Farbe (saturate/contrast/brightness) wie CSS-Filter
@@ -211,8 +217,50 @@ object Backdrop {
         // Radius in Bildpunkten des verkleinerten Bildes (Ausgangsbild etwa in Bildschirmgröße)
         val scale = src.width.toFloat() / out.width.toFloat()
         boxBlur(out, (f.blur * density / scale).toInt().coerceIn(1, 40), 3)
-        blurred = out
-        blurKey = f.key
+        return out
+    }
+
+    // ---------------------------------------------------------------- Dialoge
+
+    private var dialogBlurred: Bitmap? = null
+    private var dialogKey: String? = null
+    private var dialogSrc: Bitmap? = null
+
+    /** Filter der Dialogfläche: ha-bottom-sheet-surface-backdrop-filter → ha-dialog-surface-backdrop-filter. */
+    private fun dialogFilter(): Filter? = filter("ha-bottom-sheet-surface-backdrop-filter") ?: filter("ha-dialog-surface-backdrop-filter")
+
+    /**
+     * Fläche eines Dialogs (eigenes Fenster) wie die Dialoge im Frosted-Glass-Theme: unter einer durchscheinenden
+     * Füllung das weichgezeichnete Hintergrundbild, ausgerichtet an der Bildschirmlage (der Seitenhintergrund ist „fixed“).
+     * radii wie GradientDrawable (8 Werte, px).
+     */
+    fun dialogSurface(fill: Int, radii: FloatArray): Drawable = object : Drawable() {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        private val path = Path()
+        override fun draw(c: Canvas) {
+            path.reset(); path.addRoundRect(RectF(bounds), radii, Path.Direction.CW)
+            val src = bitmap
+            val f = dialogFilter()
+            val v = viewOf(this)
+            if ((fill ushr 24) < 255 && src != null && f != null && v != null) {
+                if (dialogKey != f.key || dialogSrc !== src || dialogBlurred == null) { dialogBlurred = blur(src, f, v.resources.displayMetrics.density); dialogKey = f.key; dialogSrc = src }
+                val bl = dialogBlurred!!
+                val loc = IntArray(2); v.getLocationOnScreen(loc)
+                val dm = v.resources.displayMetrics
+                val w = dm.widthPixels.toFloat(); val h = dm.heightPixels.toFloat()
+                val s = max(w / bl.width, h / bl.height)
+                val bw = bl.width * s; val bh = bl.height * s
+                c.save(); c.clipPath(path)
+                c.translate(bounds.left - loc[0].toFloat(), bounds.top - loc[1].toFloat())
+                c.drawBitmap(bl, null, RectF((w - bw) / 2, (h - bh) / 2, (w + bw) / 2, (h + bh) / 2), paint)
+                c.restore()
+            }
+            paint.color = fill
+            c.drawPath(path, paint)
+        }
+        override fun setAlpha(alpha: Int) {}
+        override fun setColorFilter(cf: ColorFilter?) {}
+        @Suppress("OVERRIDE_DEPRECATION") override fun getOpacity() = PixelFormat.TRANSLUCENT
     }
 
     private fun colorFilter(f: Filter): ColorFilter {
