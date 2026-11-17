@@ -39,6 +39,13 @@ object HaUi {
 
     fun alpha(c: Int, a: Float) = (c and 0x00FFFFFF) or ((a * 255).toInt() shl 24)
 
+    /** ha-control-button: --control-button-background-color (Standard disabled-color) mit --control-button-background-opacity (0,2). */
+    val BUTTON: Int get() = Theme.color("control-button-background-color", DISABLED)
+    val BUTTON_A: Float get() = Theme.raw("control-button-background-opacity")?.let { Theme.expand(it, 0).trim().toFloatOrNull() } ?: 0.2f
+    /** ha-control-select: --control-select-background mit --control-select-background-opacity. */
+    val SELECT: Int get() = Theme.color("control-select-background", DISABLED)
+    val SELECT_A: Float get() = Theme.raw("control-select-background-opacity")?.let { Theme.expand(it, 0).trim().toFloatOrNull() } ?: 0.2f
+
     fun rounded(ctx: Context, color: Int, r: Float = RADIUS) = GradientDrawable().apply {
         setColor(color); cornerRadius = ctx.dpf(r)
     }
@@ -62,7 +69,7 @@ object HaUi {
     /** ha-control-button: Symbol oder Text auf grauer Flaeche (20 %). */
     fun button(ctx: Context, icon: String?, text: String? = null, onClick: () -> Unit): TextView =
         (if (icon != null) iconText(ctx, icon) else label(ctx, text ?: "")).apply {
-            background = pressable(ctx, DISABLED); isClickable = true
+            background = pressable(ctx, BUTTON, BUTTON_A); isClickable = true
             setOnClickListener { onClick() }
         }
 
@@ -105,7 +112,7 @@ object HaUi {
 class HaSegmented(ctx: Context) : LinearLayout(ctx) {
     init {
         orientation = HORIZONTAL
-        background = HaUi.rounded(ctx, HaUi.alpha(HaUi.DISABLED, 0.2f))
+        background = HaUi.rounded(ctx, HaUi.alpha(HaUi.SELECT, HaUi.SELECT_A))
     }
 
     /** options: (Wert, Symbol, Text) */
@@ -136,7 +143,7 @@ class HaSelectMenu(ctx: Context, private val title: String) : LinearLayout(ctx) 
 
     init {
         orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-        background = HaUi.pressable(ctx, HaUi.DISABLED)
+        background = HaUi.pressable(ctx, HaUi.BUTTON, HaUi.BUTTON_A)
         setPadding(ctx.dpi(10), ctx.dpi(6), ctx.dpi(10), ctx.dpi(6))
         addView(icon, LayoutParams(ctx.dpi(24), ctx.dpi(24)).apply { marginEnd = ctx.dpi(10) })
         val col = LinearLayout(ctx).apply { orientation = VERTICAL; gravity = Gravity.CENTER_VERTICAL; addView(name); addView(value) }
@@ -160,11 +167,11 @@ class HaSelectMenu(ctx: Context, private val title: String) : LinearLayout(ctx) 
 /** ha-control-number-buttons: Minus, Wert, Plus. */
 class HaNumberButtons(ctx: Context, onStep: (Int) -> Unit) : LinearLayout(ctx) {
     val value = HaUi.label(ctx, "–", 14f)
-    val minus = HaUi.iconText(ctx, "mdi:minus").apply { isClickable = true; background = HaUi.pressable(ctx, HaUi.DISABLED, 0f); setOnClickListener { onStep(-1) } }
-    val plus = HaUi.iconText(ctx, "mdi:plus").apply { isClickable = true; background = HaUi.pressable(ctx, HaUi.DISABLED, 0f); setOnClickListener { onStep(1) } }
+    val minus = HaUi.iconText(ctx, "mdi:minus").apply { isClickable = true; background = HaUi.pressable(ctx, HaUi.BUTTON, 0f); setOnClickListener { onStep(-1) } }
+    val plus = HaUi.iconText(ctx, "mdi:plus").apply { isClickable = true; background = HaUi.pressable(ctx, HaUi.BUTTON, 0f); setOnClickListener { onStep(1) } }
     init {
         orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-        background = HaUi.rounded(ctx, HaUi.alpha(HaUi.DISABLED, 0.2f))
+        background = HaUi.rounded(ctx, HaUi.alpha(HaUi.SELECT, HaUi.SELECT_A))
         addView(minus, LayoutParams(ctx.dpi(HaUi.HEIGHT), MATCH))
         addView(value, LayoutParams(0, WRAP, 1f))
         addView(plus, LayoutParams(ctx.dpi(HaUi.HEIGHT), MATCH))

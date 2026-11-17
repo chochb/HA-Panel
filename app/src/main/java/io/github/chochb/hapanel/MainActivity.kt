@@ -1,5 +1,6 @@
 package io.github.chochb.hapanel
 
+import android.graphics.Color
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
@@ -319,8 +320,8 @@ class MainActivity : Activity(), HaClient.Listener {
 
     private fun addStatus(root: FrameLayout) {
         val st = TextView(this).apply {
-            textSize = 13f; setTextColor(C.TEXT)
-            background = roundBg(0xE6303540.toInt(), dpf(10f))
+            textSize = 13f; setTextColor(Color.WHITE)
+            background = roundBg(0xE6303540.toInt(), dpf(10f))   // Toast wie HA: unabhängig vom Theme
             setPadding(dpi(14), dpi(8), dpi(14), dpi(8))
             visibility = View.GONE
         }
@@ -342,7 +343,7 @@ class MainActivity : Activity(), HaClient.Listener {
         AppLog.add(if (error) "Fehler: $text" else text)
         val s = status ?: return
         s.text = text
-        s.setTextColor(if (error) 0xFFFFCDD2.toInt() else C.TEXT)
+        s.setTextColor(if (error) 0xFFFFCDD2.toInt() else Color.WHITE)
         s.visibility = View.VISIBLE
         handler.removeCallbacks(hideStatus)
         handler.postDelayed(hideStatus, ms)

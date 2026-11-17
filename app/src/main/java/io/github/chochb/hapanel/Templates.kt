@@ -85,7 +85,7 @@ object Templates {
                 val n = t.substringAfter("(").substringBefore(")").split(",").map { it.trim() }
                 val a = if (n.size > 3) (n[3].toFloat() * 255).toInt() else 255
                 Color.argb(a, n[0].toInt(), n[1].toInt(), n[2].toInt())
-            } else NAMED[t]
+            } else NAMED[t]?.let { def -> Theme.parse("rgb(var(--mush-rgb-$t, var(--rgb-$t-color)))") ?: def }
         } catch (e: Exception) { null }
     }
 

@@ -46,14 +46,8 @@ object Ha {
         return s !in setOf("off", "closed", "unavailable", "unknown", "idle", "standby", "paused", "locked", "not_home", "0")
     }
 
-    fun activeColor(domain: String, st: EntityState?): Int = when (domain) {
-        "light" -> C.ACCENT
-        "climate" -> if (st?.attrs?.optString("hvac_action") == "heating") C.HEAT else 0xFF8BC34A.toInt()
-        "cover" -> 0xFF9C7CF4.toInt()
-        "media_player" -> 0xFF4FC3F7.toInt()
-        "binary_sensor" -> 0xFFFF9800.toInt()
-        else -> 0xFF64B5F6.toInt()
-    }
+    /** Symbolfarbe einer aktiven Entität wie HA (stateColorCss, Licht in RGB-Farbe; aus dem Theme). */
+    fun activeColor(domain: String, st: EntityState?): Int = StateColor.tileColor("$domain.x", st, null)
 
     fun toggleCall(id: String, st: EntityState?): Pair<String, String> = when (val d = domain(id)) {
         "script" -> "script" to "turn_on"

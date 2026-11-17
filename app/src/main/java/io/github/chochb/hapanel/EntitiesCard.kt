@@ -273,9 +273,11 @@ class RowSwitch(ctx: Context, private val onToggle: () -> Unit) : View(ctx) {
     override fun onDraw(c: Canvas) {
         val cy = height / 2f; val tw = context.dpf(36f); val th = context.dpf(14f); val x0 = (width - tw) / 2f
         val on = checked && isEnabled
-        paint.color = if (on) HaUi.alpha(C.PRIMARY, 0.5f) else HaUi.alpha(C.DIM, 0.5f)
+        paint.color = if (on) Theme.color("switch-checked-track-color", HaUi.alpha(C.PRIMARY, 0.5f))
+            else Theme.color("switch-unchecked-track-color", HaUi.alpha(C.DIM, 0.5f))
         r.set(x0, cy - th / 2, x0 + tw, cy + th / 2); c.drawRoundRect(r, th / 2, th / 2, paint)
-        paint.color = if (on) C.PRIMARY else if (isEnabled) 0xFFBDBDBD.toInt() else 0xFF616161.toInt()
+        paint.color = if (on) Theme.color("switch-checked-button-color", C.PRIMARY)
+            else if (isEnabled) Theme.color("switch-unchecked-button-color", 0xFFBDBDBD.toInt()) else HaUi.alpha(C.DIM, 0.6f)
         val rad = context.dpf(10f)
         c.drawCircle(if (checked) x0 + tw - rad + context.dpf(2f) else x0 + rad - context.dpf(2f), cy, rad, paint)
     }

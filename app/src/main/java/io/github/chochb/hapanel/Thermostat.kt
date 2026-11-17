@@ -31,10 +31,12 @@ import kotlin.math.roundToInt
 
 /** Thermostat-Karte nach HA-Vorlage (hui-thermostat-card + ha-state-control-climate-temperature). */
 object Thermostat {
-    val MODE_COLOR = mapOf(
+    private val MODE_DEFAULT = mapOf(
         "heat" to 0xFFFF6F22.toInt(), "cool" to 0xFF2196F3.toInt(), "auto" to 0xFF4CAF50.toInt(),
         "heat_cool" to 0xFFFFC107.toInt(), "dry" to 0xFFFF9800.toInt(), "fan_only" to 0xFF00BCD4.toInt()
     )
+    /** --state-climate-<modus>-color aus dem Theme. */
+    val MODE_COLOR: Map<String, Int> get() = MODE_DEFAULT.mapValues { (m, c) -> Theme.color("state-climate-$m-color", c) }
     val ACTION_TEXT = mapOf("cooling" to "Kühlbetrieb", "defrosting" to "Enteisung", "drying" to "Entfeuchtung",
         "fan" to "Lüftung", "heating" to "Heizbetrieb", "idle" to "Leerlauf", "off" to "Aus", "preheating" to "Vorheizen")
     val DISABLED: Int get() = C.DISABLED

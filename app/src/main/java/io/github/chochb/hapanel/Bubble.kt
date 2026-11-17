@@ -26,6 +26,12 @@ object Bubble {
         else -> null
     }
 
+    // Farben wie bubble-card (Variablenketten aus bubble-card.js)
+    private val BG_BUTTON get() = Theme.color(arrayOf("bubble-button-main-background-color", "bubble-main-background-color", "background-color-2", "secondary-background-color"), C.BTN)
+    private val BG_ICON get() = Theme.color(arrayOf("bubble-icon-background-color", "bubble-secondary-background-color", "card-background-color", "ha-card-background"), C.BTN)
+    private val BG_SUB get() = Theme.color(arrayOf("bubble-sub-button-background-color", "bubble-icon-background-color", "bubble-secondary-background-color", "card-background-color", "ha-card-background"), C.BTN)
+    private val BG_POPUP get() = Theme.color(arrayOf("bubble-pop-up-main-background-color", "bubble-pop-up-background-color", "bubble-secondary-background-color", "background-color", "secondary-background-color"), C.DIALOG)
+
     private fun separator(card: JSONObject, p: Panel): View {
         val ctx = p.act
         return TextView(ctx).apply {
@@ -40,11 +46,11 @@ object Bubble {
         val type = card.optString("button_type", "switch")
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = pressBg(ctx, C.TILE, C.PRESSED, 28f)
+            background = pressBg(ctx, BG_BUTTON, over(BG_BUTTON, C.TEXT, 0.12f), Theme.px("bubble-button-border-radius") ?: Theme.px("bubble-border-radius") ?: 28f)
             setPadding(ctx.dpi(8), ctx.dpi(6), ctx.dpi(8), ctx.dpi(6))
             minimumHeight = ctx.dpi(56)
         }
-        val icon = IconView(ctx, 40, true)
+        val icon = IconView(ctx, 40, true).apply { neutralBg = BG_ICON }
         val name = TextView(ctx).apply { textSize = 14f; setTextColor(C.TEXT); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); maxLines = 1 }
         val state = TextView(ctx).apply { textSize = 12f; setTextColor(C.DIM); maxLines = 1 }
         val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(name); addView(state) }
@@ -90,7 +96,7 @@ object Bubble {
         for (i in 0 until list.length()) {
             val b = list.optJSONObject(i) ?: continue
             val id = b.optString("entity").ifEmpty { null }
-            val ic = IconView(ctx, 36, true)
+            val ic = IconView(ctx, 36, true).apply { neutralBg = BG_SUB }
             row.addView(ic, LinearLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)).apply { marginStart = ctx.dpi(6) })
             val iconCfg = b.optString("icon").ifEmpty { null }
             p.bind(id) {
@@ -109,7 +115,7 @@ object Bubble {
         val ctx = p.act
         val col = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundBg(C.DIALOG, ctx.dpf(20f))
+            background = roundBg(BG_POPUP, ctx.dpf(20f))
             setPadding(ctx.dpi(14), ctx.dpi(14), ctx.dpi(14), ctx.dpi(18))
         }
         val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }

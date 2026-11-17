@@ -46,9 +46,10 @@ class WeatherIcon(ctx: Context) : View(ctx) {
             stroke.strokeWidth = k
             scaledFor = size
         }
+        stroke.color = Theme.color("weather-icon-snow-stroke-color", CLOUD_BACK)
         for ((col, p) in scaled) {
             if (col == SNOW) c.drawPath(p, stroke)   // paint-order: Kontur unter der Fuellung
-            fill.color = if (col == SNOW) CLOUD_FRONT else col
+            fill.color = themed(col)
             c.drawPath(p, fill)
         }
     }
@@ -62,6 +63,17 @@ class WeatherIcon(ctx: Context) : View(ctx) {
         const val CLOUD_FRONT = 0xFFF9F9F9.toInt()
         const val RAIN = 0xFF30B3FF.toInt()
         const val SNOW = 0x01000000   // Marker: Fuellung CLOUD_FRONT, Kontur CLOUD_BACK
+
+        /** Farben wie ha-weather-icon: var(--weather-icon-*-color, Standard). */
+        fun themed(col: Int): Int = when (col) {
+            SUN -> Theme.color("weather-icon-sun-color", SUN)
+            MOON -> Theme.color("weather-icon-moon-color", MOON)
+            CLOUD_BACK -> Theme.color("weather-icon-cloud-back-color", CLOUD_BACK)
+            CLOUD_FRONT -> Theme.color("weather-icon-cloud-front-color", CLOUD_FRONT)
+            RAIN -> Theme.color("weather-icon-rain-color", RAIN)
+            SNOW -> Theme.color("weather-icon-snow-color", CLOUD_FRONT)
+            else -> col
+        }
 
         private val CLOUDY = setOf("partlycloudy", "cloudy", "fog", "windy", "windy-variant", "hail", "rainy",
             "snowy", "snowy-rainy", "pouring", "lightning", "lightning-rainy")

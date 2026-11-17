@@ -100,7 +100,7 @@ class AnalogClock(ctx: Context, card: JSONObject, private val tz: String?, priva
     private fun drawDial(c: Canvas, s: Float) {
         val cx = s / 2; val cy = s / 2
         if (border) {
-            p.style = Paint.Style.STROKE; p.strokeWidth = 2 * dp; p.color = 0x33FFFFFF
+            p.style = Paint.Style.STROKE; p.strokeWidth = 2 * dp; p.color = Theme.color("divider-color", 0x33FFFFFF)
             c.drawCircle(cx, cy, cx - dp, p)
         }
         p.style = Paint.Style.FILL
@@ -157,6 +157,7 @@ class AnalogClock(ctx: Context, card: JSONObject, private val tz: String?, priva
 
     companion object {
         private val ROMAN = arrayOf("", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII")
-        private const val SECOND_COLOR = 0xCCDB4437.toInt()
+        /** .second: var(--ha-color-border-danger-normal), opacity .8 */
+        private val SECOND_COLOR: Int get() = HaUi.alpha(Theme.color("ha-color-border-danger-normal", 0xFFDB4437.toInt()), 0.8f)
     }
 }
