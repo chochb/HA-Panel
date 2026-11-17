@@ -97,8 +97,9 @@ object Shadows {
             val n = layers(b)
             paint.color = alphaOf(s.color, 1f / n)
             for (i in 0 until n) {
-                // Loch = Fläche verschoben und um spread verkleinert, Kante weich über ±b/2
-                val e = -s.spread * density - b / 2f + b * i / n
+                // Loch = Fläche verschoben und um spread verkleinert (negativ: vergrößert), Kante weich über ±b/2.
+                // Vorzeichen war bis 0.33 vertauscht: negative spread ergaben breite helle Ringe (doppelter Rahmen).
+                val e = s.spread * density - b / 2f + b * i / n
                 tmp.set(rect.left + s.x * density + e, rect.top + s.y * density + e, rect.right + s.x * density - e, rect.bottom + s.y * density - e)
                 ring.reset(); ring.addRoundRect(rect, r, r, Path.Direction.CW)
                 if (tmp.width() > 0 && tmp.height() > 0) {

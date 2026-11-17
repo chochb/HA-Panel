@@ -231,9 +231,12 @@ class ThermostatGauge(ctx: Context, private val onSet: (Double) -> Unit) : View(
 
     private fun frac(v: Double) = ((v - min) / (max - min)).coerceIn(0.0, 1.0).toFloat()
 
+    /** .arc-clear wie ha-control-circular-slider: var(--card-background-color) (nicht ha-card-background, die bei Glas-Themes durchsichtig ist). */
+    private val CLEAR: Int get() = Theme.color("card-background-color", C.TILE)
+
     private fun drawArc(c: Canvas, from: Float, to: Float, width: Float, color: Int, alpha: Float = 1f) {
         if (to - from < 0.0005f) { drawDot(c, from, width, color, alpha); return }
-        arc.strokeWidth = width; arc.color = color; arc.alpha = (alpha * 255).roundToInt()
+        arc.strokeWidth = width; arc.color = color; arc.alpha = (android.graphics.Color.alpha(color) * alpha).roundToInt()
         c.drawArc(oval, 135f + 270f * from, 270f * (to - from), false, arc)
     }
 
@@ -241,7 +244,7 @@ class ThermostatGauge(ctx: Context, private val onSet: (Double) -> Unit) : View(
     private fun drawDot(c: Canvas, f: Float, width: Float, color: Int, alpha: Float = 1f) {
         val a = Math.toRadians((135.0 + 270.0 * f))
         val r = oval.width() / 2f
-        dot.color = color; dot.alpha = (alpha * 255).roundToInt()
+        dot.color = color; dot.alpha = (android.graphics.Color.alpha(color) * alpha).roundToInt()
         c.drawCircle(oval.centerX() + r * Math.cos(a).toFloat(), oval.centerY() + r * Math.sin(a).toFloat(), width / 2f, dot)
     }
 
@@ -268,13 +271,13 @@ class ThermostatGauge(ctx: Context, private val onSet: (Double) -> Unit) : View(
             val ft = frac(t)
             // arc-clear + arc-colored (50 %)
             val (a0, a1) = when (am) { "full" -> 0f to 1f; "end" -> ft to 1f; else -> 0f to ft }
-            drawArc(c, a0, a1, sw, C.TILE); drawArc(c, a0, a1, sw, col, 0.5f)
+            drawArc(c, a0, a1, sw, CLEAR); drawArc(c, a0, a1, sw, col, 0.5f)
             // arc-active: zwischen Ist und Soll, sonst Punkt am Soll
             val reach = cur != null && ((am == "end" && t <= cur) || (am == "start" && cur <= t))
             if (reach && cur != null) {
                 val fc = frac(cur)
                 drawArc(c, min(fc, ft), max(fc, ft), sw, col)
-                drawDot(c, fc, 8f * k, C.TILE)   // arc-current (clear)
+                drawDot(c, fc, 8f * k, CLEAR)   // arc-current (clear)
             } else drawDot(c, ft, sw, col)
             if (cur != null) drawDot(c, frac(cur), 8f * k, C.TEXT, 0.5f)
             drawDot(c, ft, 24f * k, col)          // target-border
