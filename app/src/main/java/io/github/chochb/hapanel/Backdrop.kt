@@ -1,0 +1,315 @@
+package io.github.chochb.hapanel
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PixelFormat
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.drawable.Drawable
+import android.os.Handler
+import android.os.Looper
+import android.view.View
+import java.util.WeakHashMap
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.sin
+
+/**
+ * Seitenhintergrund und „Glas“ wie im HA-Frontend, allgemein aus Theme-Variablen:
+ *  - `lovelace-background` (bzw. Ansicht/Dashboard `background`): Farbe, `linear-gradient(...)`, `url(...)`
+ *    mit cover/contain; darunter `primary-background-color`. Bild „fixed“: bezogen auf die Wurzel der Seite.
+ *  - `ha-card-backdrop-filter`: blur(), saturate(), contrast(), brightness() – Android 8.1 kennt kein
+ *    backdrop-filter; nachgebildet, indem Karten mit durchscheinendem Hintergrund den passenden Ausschnitt
+ *    eines vorab weichgezeichneten Hintergrundbilds unter ihre Fläche zeichnen. Was hinter der Karte sonst
+ *    liegt (andere Karten), wird nicht weichgezeichnet.
+ */
+object Backdrop {
+    class Grad(val angle: Float, val colors: IntArray, val pos: FloatArray?)
+    class Spec(val color: Int?, val grad: Grad?, val url: String?, val contain: Boolean, val opacity: Float = 1f)
+    class Filter(val blur: Float, val saturate: Float, val contrast: Float, val brightness: Float) {
+        val key get() = "$blur|$saturate|$contrast|$brightness"
+    }
+
+    private val main = Handler(Looper.getMainLooper())
+    private val roots = WeakHashMap<View, Boolean>()
+    private val glassViews = WeakHashMap<View, Boolean>()
+    @Volatile private var loadedUrl: String? = null
+    @Volatile private var loading: String? = null
+    @Volatile private var bitmap: Bitmap? = null
+    @Volatile private var blurred: Bitmap? = null
+    @Volatile private var blurKey: String? = null
+    private var installed = false
+
+    /** Nach dem Laden eines Bildes (Hauptthread): Seite neu aufbauen. */
+    var onLoaded: (() -> Unit)? = null
+
+    /** Einmal je Fenster: beim Scrollen die Glasflächen neu zeichnen (Ausschnitt wandert). */
+    fun install(decor: View) {
+        if (installed) return
+        installed = true
+        decor.viewTreeObserver.addOnScrollChangedListener { for (v in glassViews.keys.toList()) v.invalidate() }
+    }
+
+    // ---------------------------------------------------------------- Auswertung
+
+    /** Hintergrund der Seite: Ansicht-/Dashboard-`background` vor `lovelace-background`. */
+    fun spec(viewBg: Any?): Spec {
+        when (viewBg) {
+            is String -> if (viewBg.isNotBlank()) return parse(Theme.expand(viewBg, 0))
+            is org.json.JSONObject -> viewBg.optString("image").ifEmpty { null }?.let { img ->
+                return Spec(null, null, Images.abs(img), viewBg.optString("size") == "contain",
+                    (viewBg.optDouble("opacity", 100.0) / 100.0).toFloat().coerceIn(0f, 1f))
+            }
+        }
+        return parse(Theme.raw("lovelace-background")?.let { Theme.expand(it, 0) } ?: "")
+    }
+
+    fun parse(v: String): Spec {
+        val s = v.trim()
+        if (s.isEmpty()) return Spec(null, null, null, false)
+        val url = Regex("url\\(\\s*['\"]?([^'\")]+)['\"]?\\s*\\)").find(s)?.groupValues?.get(1)?.let { Images.abs(it) }
+        val grad = Regex("linear-gradient\\((.*)\\)").find(s)?.groupValues?.get(1)?.let { gradient(it) }
+        val contain = Regex("\\bcontain\\b").containsMatchIn(s)
+        val color = if (url == null && grad == null) Theme.parse(s) else
+            Theme.splitTop(s, ' ').firstNotNullOfOrNull { t -> if (t.contains("(") && !t.startsWith("rgb") && !t.startsWith("hsl") && !t.startsWith("color-mix")) null else Theme.parse(t) }
+        return Spec(color, grad, url, contain)
+    }
+
+    private fun gradient(inner: String): Grad? {
+        val parts = Theme.splitTop(inner, ',').map { it.trim() }.filter { it.isNotEmpty() }
+        if (parts.isEmpty()) return null
+        var angle = 180f
+        var stops = parts
+        val first = parts[0]
+        when {
+            first.endsWith("deg") -> { angle = first.removeSuffix("deg").toFloatOrNull() ?: 180f; stops = parts.drop(1) }
+            first.endsWith("turn") -> { angle = (first.removeSuffix("turn").toFloatOrNull() ?: 0.5f) * 360f; stops = parts.drop(1) }
+            first.startsWith("to ") -> {
+                angle = when (first.removePrefix("to ").trim()) {
+                    "top" -> 0f; "right" -> 90f; "bottom" -> 180f; "left" -> 270f
+                    "top right", "right top" -> 45f; "bottom right", "right bottom" -> 135f
+                    "bottom left", "left bottom" -> 225f; "top left", "left top" -> 315f
+                    else -> 180f
+                }
+                stops = parts.drop(1)
+            }
+        }
+        val colors = ArrayList<Int>(); val pos = ArrayList<Float?>()
+        for (st in stops) {
+            val toks = Theme.splitTop(st, ' ').filter { it.isNotEmpty() }
+            val c = Theme.parse(toks.firstOrNull() ?: continue) ?: continue
+            colors += c
+            pos += toks.getOrNull(1)?.takeIf { it.endsWith("%") }?.removeSuffix("%")?.toFloatOrNull()?.div(100f)
+        }
+        if (colors.size < 2) return null
+        val p = if (pos.all { it != null }) pos.map { it!! }.toFloatArray() else null
+        return Grad(angle, colors.toIntArray(), p)
+    }
+
+    fun filter(): Filter? {
+        val v = Theme.raw("ha-card-backdrop-filter")?.let { Theme.expand(it, 0) } ?: return null
+        fun fn(name: String): String? = Regex("$name\\(([^)]*)\\)").find(v)?.groupValues?.get(1)?.trim()
+        fun num(s: String?, def: Float): Float = s?.let { if (it.endsWith("%")) it.dropLast(1).toFloatOrNull()?.div(100f) else it.removeSuffix("px").toFloatOrNull() } ?: def
+        val blur = num(fn("blur"), 0f)
+        if (blur <= 0f) return null
+        return Filter(blur, num(fn("saturate"), 1f), num(fn("contrast"), 1f), num(fn("brightness"), 1f))
+    }
+
+    // ---------------------------------------------------------------- Bild laden, weichzeichnen
+
+    /** Vor dem Aufbau aufrufen: lädt bei Bedarf das Bild bzw. rechnet die Unschärfe neu. */
+    fun prepare(ctx: Context, spec: Spec) {
+        val url = spec.url
+        if (url == null) { bitmap = null; blurred = null; loadedUrl = null; return }
+        if (url != loadedUrl) {
+            if (loading == url) return
+            loading = url
+            val dm = ctx.resources.displayMetrics
+            Images.fetch(url) { bytes ->
+                val bmp = bytes?.let { decodeCover(it, dm.widthPixels, dm.heightPixels) }
+                if (bmp == null) AppLog.add("Hintergrundbild nicht ladbar: $url")
+                bitmap = bmp; blurred = null; blurKey = null; loadedUrl = url; loading = null
+                makeBlur(dm.density)
+                main.post { onLoaded?.invoke() }
+            }
+            return
+        }
+        if (filter()?.key != blurKey) makeBlur(ctx.resources.displayMetrics.density)
+    }
+
+    private fun decodeCover(b: ByteArray, w: Int, h: Int): Bitmap? {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(b, 0, b.size, o)
+        if (o.outWidth <= 0) return null
+        var s = 1
+        while (o.outWidth / (s * 2) >= w && o.outHeight / (s * 2) >= h) s *= 2
+        return BitmapFactory.decodeByteArray(b, 0, b.size, BitmapFactory.Options().apply { inSampleSize = s })
+    }
+
+    private fun makeBlur(density: Float) {
+        val src = bitmap
+        val f = filter()
+        if (src == null || f == null) { blurred = null; blurKey = f?.key; return }
+        val k = 4
+        val small = Bitmap.createScaledBitmap(src, max(1, src.width / k), max(1, src.height / k), true)
+        // Farbe (saturate/contrast/brightness) wie CSS-Filter
+        val out = Bitmap.createBitmap(small.width, small.height, Bitmap.Config.ARGB_8888)
+        Canvas(out).drawBitmap(small, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = colorFilter(f) })
+        // Radius in Bildpunkten des verkleinerten Bildes (Ausgangsbild etwa in Bildschirmgröße)
+        val scale = src.width.toFloat() / out.width.toFloat()
+        boxBlur(out, (f.blur * density / scale).toInt().coerceIn(1, 40), 3)
+        blurred = out
+        blurKey = f.key
+    }
+
+    private fun colorFilter(f: Filter): ColorFilter {
+        val m = ColorMatrix().apply { setSaturation(f.saturate) }
+        val c = f.contrast; val b = f.brightness
+        val t = (1f - c) * 127.5f
+        m.postConcat(ColorMatrix(floatArrayOf(c * b, 0f, 0f, 0f, t, 0f, c * b, 0f, 0f, t, 0f, 0f, c * b, 0f, t, 0f, 0f, 0f, 1f, 0f)))
+        return ColorMatrixColorFilter(m)
+    }
+
+    /** Kastenunschärfe, mehrfach angewendet ≈ Gauß. */
+    private fun boxBlur(bmp: Bitmap, r: Int, passes: Int) {
+        val w = bmp.width; val h = bmp.height
+        val px = IntArray(w * h); bmp.getPixels(px, 0, w, 0, 0, w, h)
+        val tmp = IntArray(w * h)
+        repeat(passes) {
+            pass(px, tmp, w, h, r, true)
+            pass(tmp, px, w, h, r, false)
+        }
+        bmp.setPixels(px, 0, w, 0, 0, w, h)
+    }
+
+    private fun pass(src: IntArray, dst: IntArray, w: Int, h: Int, r: Int, horizontal: Boolean) {
+        val n = if (horizontal) w else h
+        val lines = if (horizontal) h else w
+        val div = 2 * r + 1
+        for (l in 0 until lines) {
+            var sa = 0; var sr = 0; var sg = 0; var sb = 0
+            fun at(i: Int): Int { val c = i.coerceIn(0, n - 1); return src[if (horizontal) l * w + c else c * w + l] }
+            for (i in -r..r) { val c = at(i); sa += c ushr 24; sr += (c shr 16) and 255; sg += (c shr 8) and 255; sb += c and 255 }
+            for (i in 0 until n) {
+                dst[if (horizontal) l * w + i else i * w + l] = ((sa / div) shl 24) or ((sr / div) shl 16) or ((sg / div) shl 8) or (sb / div)
+                val a = at(i + r + 1); val d = at(i - r)
+                sa += (a ushr 24) - (d ushr 24); sr += ((a shr 16) and 255) - ((d shr 16) and 255)
+                sg += ((a shr 8) and 255) - ((d shr 8) and 255); sb += (a and 255) - (d and 255)
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- Zeichnen
+
+    /** Lage einer View in ihrer Seitenwurzel (oder null ohne Wurzel, z. B. in Dialogen). */
+    private fun offset(v: View): Pair<View, FloatArray>? {
+        var x = 0f; var y = 0f
+        var cur: View = v
+        while (true) {
+            if (roots.containsKey(cur)) return cur to floatArrayOf(x, y)
+            x += cur.left + cur.translationX
+            y += cur.top + cur.translationY
+            val p = cur.parent as? View ?: return null
+            x -= p.scrollX; y -= p.scrollY
+            cur = p
+        }
+    }
+
+    private fun viewOf(d: Drawable): View? {
+        var cb: Any? = d.callback
+        while (cb is Drawable) cb = cb.callback
+        return cb as? View
+    }
+
+    /** Hintergrund (Farbe/Verlauf/Bild) in der Fläche w×h der Wurzel zeichnen. */
+    private fun drawSpec(c: Canvas, spec: Spec, w: Float, h: Float, bmp: Bitmap?, paint: Paint) {
+        c.drawColor(C.BG)
+        spec.color?.let { c.drawColor(it) }
+        spec.grad?.let { g ->
+            val a = Math.toRadians(g.angle.toDouble())
+            val dx = sin(a).toFloat(); val dy = -cos(a).toFloat()
+            val len = (Math.abs(w * dx) + Math.abs(h * dy)) / 2f
+            paint.shader = LinearGradient(w / 2 - dx * len, h / 2 - dy * len, w / 2 + dx * len, h / 2 + dy * len, g.colors, g.pos, Shader.TileMode.CLAMP)
+            c.drawRect(0f, 0f, w, h, paint)
+            paint.shader = null
+        }
+        if (bmp != null) {
+            val s = if (spec.contain) minOf(w / bmp.width, h / bmp.height) else max(w / bmp.width, h / bmp.height)
+            val bw = bmp.width * s; val bh = bmp.height * s
+            paint.alpha = (spec.opacity * 255).toInt()
+            c.drawBitmap(bmp, null, RectF((w - bw) / 2, (h - bh) / 2, (w + bw) / 2, (h + bh) / 2), paint)
+            paint.alpha = 255
+        }
+    }
+
+    /** Seitenhintergrund für die Wurzel (und für Flächen darin, z. B. Fußzeile): „fixed“ wie im Browser. */
+    fun page(root: View?, spec: Spec): Drawable {
+        if (root != null) roots[root] = true
+        return object : Drawable() {
+            private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            override fun draw(c: Canvas) {
+                val v = viewOf(this)
+                val o = v?.let { offset(it) }
+                val bmp = if (spec.url != null && spec.url == loadedUrl) bitmap else null
+                c.save()
+                c.clipRect(bounds)
+                if (o != null) {
+                    c.translate(-o.second[0], -o.second[1])
+                    drawSpec(c, spec, o.first.width.toFloat(), o.first.height.toFloat(), bmp, paint)
+                } else drawSpec(c, spec, bounds.width().toFloat(), bounds.height().toFloat(), bmp, paint)
+                c.restore()
+            }
+            override fun setAlpha(alpha: Int) {}
+            override fun setColorFilter(cf: ColorFilter?) {}
+            @Suppress("OVERRIDE_DEPRECATION") override fun getOpacity() = PixelFormat.OPAQUE
+        }
+    }
+
+    /** true, wenn eine Karte mit dieser Füllung Glas braucht (durchscheinend + backdrop-filter + Bild). */
+    fun glass(fill: Int): Boolean = (fill ushr 24) < 255 && blurred != null
+
+    /** Kartenfläche mit weichgezeichnetem Hintergrund darunter, Füllung und Rahmen darüber. */
+    fun glassShape(fill: Int, radius: Float, strokePx: Int, stroke: Int): Drawable = object : Drawable() {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        private val path = Path()
+        private val rect = RectF()
+        override fun draw(c: Canvas) {
+            val b = bounds
+            rect.set(b)
+            path.reset(); path.addRoundRect(rect, radius, radius, Path.Direction.CW)
+            val v = viewOf(this)
+            val o = v?.let { offset(it) }
+            val bl = blurred
+            c.save()
+            c.clipPath(path)
+            if (v != null && o != null && bl != null) {
+                glassViews[v] = true
+                c.translate(b.left - o.second[0], b.top - o.second[1])
+                val w = o.first.width.toFloat(); val h = o.first.height.toFloat()
+                val s = max(w / bl.width, h / bl.height)
+                val bw = bl.width * s; val bh = bl.height * s
+                c.drawBitmap(bl, null, RectF((w - bw) / 2, (h - bh) / 2, (w + bw) / 2, (h + bh) / 2), paint)
+            }
+            c.restore()
+            paint.style = Paint.Style.FILL; paint.color = fill
+            c.drawPath(path, paint)
+            if (strokePx > 0) {
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = strokePx.toFloat(); paint.color = stroke
+                rect.inset(strokePx / 2f, strokePx / 2f)
+                c.drawRoundRect(rect, radius, radius, paint)
+            }
+        }
+        override fun setAlpha(alpha: Int) {}
+        override fun setColorFilter(cf: ColorFilter?) {}
+        @Suppress("OVERRIDE_DEPRECATION") override fun getOpacity() = PixelFormat.TRANSLUCENT
+        override fun getOutline(outline: android.graphics.Outline) { outline.setRoundRect(bounds, radius) }
+    }
+}

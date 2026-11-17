@@ -163,6 +163,7 @@ object Theme {
         if (v.isEmpty()) return null
         if (v.startsWith("#")) return parseHex(v)
         if (v == "transparent") return Color.TRANSPARENT
+        if (v.startsWith("color-mix(") && v.endsWith(")")) return colorMix(v.substring(10, v.length - 1))
         Regex("^rgba?\\((.*)\\)$").find(v)?.let { m ->
             val p = m.groupValues[1].split(Regex("[,/\\s]+")).filter { it.isNotEmpty() }
             if (p.size < 3) return null
@@ -181,6 +182,49 @@ object Theme {
             return (c and 0x00FFFFFF) or ((a.coerceIn(0f, 1f) * 255 + 0.5f).toInt() shl 24)
         }
         return try { Color.parseColor(v) } catch (e: Exception) { null }
+    }
+
+    /** Auf oberster Ebene trennen (nicht in Klammern oder Anführungszeichen). */
+    fun splitTop(s: String, sep: Char): List<String> {
+        val out = ArrayList<String>()
+        var lvl = 0; var q: Char? = null; val cur = StringBuilder()
+        for (ch in s) {
+            when {
+                q != null -> { if (ch == q) q = null; cur.append(ch) }
+                ch == '\'' || ch == '"' -> { q = ch; cur.append(ch) }
+                ch == '(' -> { lvl++; cur.append(ch) }
+                ch == ')' -> { lvl--; cur.append(ch) }
+                ch == sep && lvl == 0 -> { if (cur.isNotBlank()) out += cur.toString().trim(); cur.clear() }
+                else -> cur.append(ch)
+            }
+        }
+        if (cur.isNotBlank()) out += cur.toString().trim()
+        return out
+    }
+
+    /** CSS color-mix(in srgb, A [p%], B [q%]) – gemischt mit vormultipliziertem Alpha wie CSS. */
+    private fun colorMix(inner: String): Int? {
+        val parts = splitTop(inner, ',')
+        if (parts.size != 3 || !parts[0].trim().startsWith("in ")) return null
+        fun side(s: String): Pair<Int, Float?>? {
+            val t = splitTop(s, ' ')
+            val pct = t.lastOrNull()?.takeIf { it.endsWith("%") }?.removeSuffix("%")?.toFloatOrNull()?.div(100f)
+            val col = parse((if (pct != null) t.dropLast(1) else t).joinToString(" ")) ?: return null
+            return col to pct
+        }
+        val (c1, p1o) = side(parts[1]) ?: return null
+        val (c2, p2o) = side(parts[2]) ?: return null
+        var p1 = p1o ?: (p2o?.let { 1f - it } ?: 0.5f)
+        var p2 = p2o ?: (1f - p1)
+        val sum = p1 + p2
+        if (sum <= 0f) return null
+        val mult = if (sum < 1f) sum else 1f
+        p1 /= sum; p2 /= sum
+        val a1 = Color.alpha(c1) / 255f; val a2 = Color.alpha(c2) / 255f
+        val a = a1 * p1 + a2 * p2
+        if (a <= 0f) return Color.TRANSPARENT
+        fun ch(x: Int, y: Int) = ((x * a1 * p1 + y * a2 * p2) / a + 0.5f).toInt().coerceIn(0, 255)
+        return Color.argb((a * mult * 255 + 0.5f).toInt().coerceIn(0, 255), ch(Color.red(c1), Color.red(c2)), ch(Color.green(c1), Color.green(c2)), ch(Color.blue(c1), Color.blue(c2)))
     }
 
     /** Zahl oder Prozent; `scale` = Wert bei 100 %. */

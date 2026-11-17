@@ -187,10 +187,16 @@ fun cardBg(ctx: Context, fill: Int = C.TILE, border: Boolean = true, radiusDp: F
         addState(intArrayOf(), cardShape(ctx, fill, border, radiusDp))
     }
 
-fun cardShape(ctx: Context, fill: Int = C.TILE, border: Boolean = true, radiusDp: Float? = null): GradientDrawable =
-    GradientDrawable().apply {
+fun cardShape(ctx: Context, fill: Int = C.TILE, border: Boolean = true, radiusDp: Float? = null): android.graphics.drawable.Drawable {
+    if (Backdrop.glass(fill)) {
+        val w = if (border) Theme.cardBorderWidth() else 0f
+        return Backdrop.glassShape(fill, ctx.dpf(radiusDp ?: Theme.cardRadius()),
+            if (w > 0f) Math.max(1, (w * ctx.resources.displayMetrics.density + 0.5f).toInt()) else 0, Theme.cardBorderColor())
+    }
+    return GradientDrawable().apply {
         setColor(fill)
         cornerRadius = ctx.dpf(radiusDp ?: Theme.cardRadius())
         val w = if (border) Theme.cardBorderWidth() else 0f
         if (w > 0f) setStroke(Math.max(1, (w * ctx.resources.displayMetrics.density + 0.5f).toInt()), Theme.cardBorderColor())
     }
+}

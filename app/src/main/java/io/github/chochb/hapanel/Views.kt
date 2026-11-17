@@ -30,11 +30,14 @@ object C {
     val DIALOG: Int get() = Theme.color(arrayOf("ha-dialog-surface-background", "mdc-theme-surface", "card-background-color"), 0xFF1C1C1C.toInt())
 }
 
-/** Farbe top mit Deckkraft a (zusaetzlich zu ihrem eigenen Alpha) ueber base legen. */
+/** Farbe top mit Deckkraft a (zusaetzlich zu ihrem eigenen Alpha) ueber base legen (source-over, auch bei durchscheinendem base). */
 fun over(base: Int, top: Int, a: Float): Int {
     val ta = Color.alpha(top) / 255f * a
-    fun ch(b: Int, t: Int) = (b + (t - b) * ta + 0.5f).toInt().coerceIn(0, 255)
-    return Color.argb(Color.alpha(base), ch(Color.red(base), Color.red(top)), ch(Color.green(base), Color.green(top)), ch(Color.blue(base), Color.blue(top)))
+    val ba = Color.alpha(base) / 255f
+    val oa = ta + ba * (1 - ta)
+    if (oa <= 0f) return Color.TRANSPARENT
+    fun ch(b: Int, t: Int) = ((t * ta + b * ba * (1 - ta)) / oa + 0.5f).toInt().coerceIn(0, 255)
+    return Color.argb((oa * 255 + 0.5f).toInt(), ch(Color.red(base), Color.red(top)), ch(Color.green(base), Color.green(top)), ch(Color.blue(base), Color.blue(top)))
 }
 
 const val MATCH = -1

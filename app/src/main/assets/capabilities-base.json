@@ -2,7 +2,8 @@
   "dashboard": {
     "keys": [
       "views",
-      "title"
+      "title",
+      "background"
     ],
     "superfluous": [
       "kiosk_mode"
@@ -20,10 +21,10 @@
       "badges",
       "header",
       "footer",
-      "max_columns"
+      "max_columns",
+      "background"
     ],
     "superfluous": [
-      "background",
       "dense_section_placement",
       "show_icon_and_title",
       "theme",

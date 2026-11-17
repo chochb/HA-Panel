@@ -52,6 +52,16 @@ object Images {
         })
     }
 
+    /** Rohdaten laden (Hintergrundthread, Rückruf ebenda); HA-Adressen mit Token. */
+    fun fetch(url: String, cb: (ByteArray?) -> Unit) {
+        val full = abs(url)
+        val req = Request.Builder().url(full).apply { if (full.startsWith(baseUrl) && baseUrl.isNotEmpty()) header("Authorization", "Bearer $token") }.build()
+        http.newCall(req).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) { cb(null) }
+            override fun onResponse(call: Call, response: Response) { cb(response.use { if (it.isSuccessful) it.body.bytes() else null }) }
+        })
+    }
+
     private fun decode(b: ByteArray, size: Int): Bitmap? {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(b, 0, b.size, o)
