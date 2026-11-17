@@ -70,7 +70,8 @@
     "keys": [
       "type",
       "cards",
-      "visibility"
+      "visibility",
+      "column_span"
     ],
     "superfluous": []
   },
@@ -106,7 +107,8 @@
       "service_data",
       "target",
       "navigation_path",
-      "confirmation"
+      "confirmation",
+      "entity"
     ],
     "supported": [
       "toggle",
@@ -122,14 +124,17 @@
       "condition",
       "entity",
       "state",
-      "state_not"
+      "state_not",
+      "entity_id",
+      "attribute"
     ],
     "numeric_state": [
       "condition",
       "entity",
       "attribute",
       "above",
-      "below"
+      "below",
+      "entity_id"
     ],
     "time": [
       "condition",
