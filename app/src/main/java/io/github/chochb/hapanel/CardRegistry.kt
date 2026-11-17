@@ -28,6 +28,12 @@ interface CardType {
     /** Größe ohne `grid_options` (Spalten 1–12, Zeilen 0 = nach Inhalt), wie HA getGridOptions. */
     fun defaultSize(card: JSONObject): SectionGrid.LP = SectionGrid.LP(12, 0)
 
+    /**
+     * Untergrenze aus getGridOptions (`min_columns`, `min_rows`; 0 = keine). HA begrenzt auch eine in
+     * `grid_options` gesetzte Größe darauf (computeCardGridSize).
+     */
+    fun minSize(card: JSONObject): SectionGrid.LP = SectionGrid.LP(0, 0)
+
     /** Native View der Karte; null = nicht darstellbar (wird gezählt). */
     fun create(card: JSONObject, p: Panel): View?
 }

@@ -49,7 +49,26 @@ object TileCard : CardType {
         """.trimIndent(),
     )
 
-    override fun defaultSize(card: JSONObject) = SectionGrid.LP(6, if ((card.optJSONArray("features")?.length() ?: 0) == 0 || card.optString("features_position") == "inline") 1 else 0)
+    /** Stellung der Funktionen wie HA `_featurePosition`: senkrecht immer unten. */
+    private fun inlinePos(card: JSONObject) = !card.optBoolean("vertical", false) && card.optString("features_position") == "inline"
+
+    /** HA `_featureRows`: inline = übrige Funktionen in bis zu 2 Spalten, sonst eine Zeile je Funktion. */
+    private fun featureRows(card: JSONObject): Int {
+        val n = card.optJSONArray("features")?.length() ?: 0
+        if (!inlinePos(card)) return n
+        val below = maxOf(0, n - 1)
+        return (below + maxOf(minOf(below, 2), 1) - 1) / maxOf(minOf(below, 2), 1)
+    }
+
+    override fun defaultSize(card: JSONObject) = SectionGrid.LP(6, if ((card.optJSONArray("features")?.length() ?: 0) == 0 || inlinePos(card)) 1 + featureRows(card) else 0)
+
+    /** HA getGridOptions: min_rows = 1 + Funktionszeilen (+1 senkrecht), min_columns 3 (senkrecht) / 12 (inline) / 6. */
+    override fun minSize(card: JSONObject): SectionGrid.LP {
+        val vertical = card.optBoolean("vertical", false)
+        val n = card.optJSONArray("features")?.length() ?: 0
+        val cols = if (vertical) 3 else if (n > 0 && inlinePos(card)) 12 else 6
+        return SectionGrid.LP(cols, 1 + featureRows(card) + (if (vertical) 1 else 0))
+    }
 
     override fun create(card: JSONObject, p: Panel): View? = tile(card, p)
 
@@ -132,7 +151,16 @@ object TileCard : CardType {
                 orientation = LinearLayout.VERTICAL
                 setPadding(ctx.dpi(12), 0, ctx.dpi(12), ctx.dpi(12))
             }
-            below.forEachIndexed { i, v -> box.addView(v, LinearLayout.LayoutParams(MATCH, ctx.dpi(HaUi.HEIGHT)).apply { if (i > 0) topMargin = ctx.dpi(HaUi.GAP) }) }
+            // inline: übrige Funktionen in bis zu 2 Spalten (hui-card-features columns), letzte ungerade über beide
+            val cols = if (inline) minOf(below.size, 2).coerceAtLeast(1) else 1
+            below.chunked(cols).forEachIndexed { r, chunk ->
+                val lp = LinearLayout.LayoutParams(MATCH, ctx.dpi(HaUi.HEIGHT)).apply { if (r > 0) topMargin = ctx.dpi(HaUi.GAP) }
+                if (chunk.size == 1) box.addView(chunk[0], lp)
+                else box.addView(LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    chunk.forEachIndexed { i, v -> addView(v, LinearLayout.LayoutParams(0, MATCH, 1f).apply { if (i > 0) marginStart = ctx.dpi(HaUi.GAP) }) }
+                }, lp)
+            }
             root.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
         }
 
