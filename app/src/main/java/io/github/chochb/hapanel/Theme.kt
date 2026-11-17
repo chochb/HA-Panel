@@ -33,9 +33,6 @@ object Theme {
     @Volatile private var selection: JSONObject? = null
     @Volatile private var state = State(emptyList(), true, "default")
 
-    /** Ersatz, wenn das Profil keinen Modus festlegt (HA: Systemeinstellung des Browsers). */
-    @Volatile var systemDark = true
-
     val dark get() = state.dark
     val name get() = state.name
 
@@ -65,9 +62,11 @@ object Theme {
     private fun rebuild(): Boolean {
         val before = signature()
         val sel = selection
-        var d = if (sel != null && sel.has("dark") && !sel.isNull("dark")) sel.optBoolean("dark") else systemDark
         val all = themes?.optJSONObject("themes")
         val defDark = themes?.optString("default_dark_theme").orEmpty().takeUnless { it == "null" }.orEmpty()
+        // Profil ohne Modus ("automatisch"): HA-Systemstandard. Im Browser entscheidet das Betriebssystem;
+        // das Display hat keins (Android 8.1) -> dunkel, wenn in HA ein Standard-Dunkel-Theme gesetzt ist.
+        var d = if (sel != null && sel.has("dark") && !sel.isNull("dark")) sel.optBoolean("dark") else defDark.isNotEmpty()
         val defTheme = themes?.optString("default_theme").orEmpty().ifEmpty { "default" }
         val tn = sel?.optString("theme").orEmpty().ifEmpty { if (d && defDark.isNotEmpty()) defDark else defTheme }
         val t = if (tn != "default") all?.optJSONObject(tn) else null
@@ -249,7 +248,7 @@ object Theme {
 
     // --- Anbindung an HA ---
 
-    /** Modus laut Profil: auto (kein Wert, HA: Systemeinstellung; hier Sonnenstand), dark, light. */
+    /** Modus laut Profil: auto (kein Wert = HA-Systemstandard, siehe rebuild), dark, light. */
     fun mode(): String {
         val s = selection ?: return "auto"
         return if (!s.has("dark") || s.isNull("dark")) "auto" else if (s.optBoolean("dark")) "dark" else "light"
@@ -274,7 +273,7 @@ object Theme {
     }
 
     /**
-     * Themes und Profilauswahl laden und abonnieren, Sonnenstand für den Modus „automatisch“.
+     * Themes (inkl. HA-Standard-Themes) und Profilauswahl laden und abonnieren.
      * onChange(visual): bei jeder Änderung der Auswahl; visual = Darstellung hat sich geändert.
      */
     fun load(c: HaClient, onChange: (Boolean) -> Unit) {
@@ -290,14 +289,6 @@ object Theme {
             }
         }) { ev ->
             onChange(setSelection(ev.optJSONObject("value")))
-        }
-        c.subscribe(JSONObject().put("type", "render_template").put("strict", false)
-            .put("template", "{{ is_state('sun.sun', 'below_horizon') }}")) { ev ->
-            val r = ev.opt("result")?.toString()?.trim()?.lowercase()
-            if (r == "true" || r == "false") {
-                val d = r == "true"
-                if (d != systemDark) { systemDark = d; if (rebuild()) onChange(true) }
-            }
         }
     }
 }
