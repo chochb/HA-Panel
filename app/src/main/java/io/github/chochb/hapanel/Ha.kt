@@ -173,6 +173,9 @@ object Ha {
             when (k) {
                 "state" -> stateText(id, st)
                 "current_position" -> if (st.attrs.has(k)) "${st.attrs.optInt(k)} %" else null
+                // HA formatEntityAttributeValue: Helligkeit in %, 0/fehlend = nichts (Licht aus)
+                "brightness" -> st.attrs.optInt(k, 0).takeIf { it > 0 }?.let { "${Math.round(it / 2.55)} %" }
+                "percentage" -> if (st.attrs.has(k) && !st.attrs.isNull(k)) "${st.attrs.optInt(k)} %" else null
                 "last_changed", "last_updated" -> null
                 else -> st.attrs.opt(k)?.takeIf { it != JSONObject.NULL }?.toString()?.takeIf { it.isNotEmpty() }
             }

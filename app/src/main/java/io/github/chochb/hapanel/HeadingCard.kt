@@ -27,7 +27,9 @@ object HeadingCard : CardType {
                 "heading",
                 "heading_style",
                 "icon",
-                "tap_action"
+                "tap_action",
+                "badges",
+                "entities"
               ],
               "values": {
                 "heading_style": {"allowed": ["title", "subtitle"]}
@@ -35,7 +37,8 @@ object HeadingCard : CardType {
               "superfluous": [
                 "hold_action",
                 "double_tap_action"
-              ]
+              ],
+              "badges": ${HeadingBadges.SPEC}
             }
         """.trimIndent(),
     )
@@ -75,7 +78,7 @@ object HeadingCard : CardType {
             // HA: nur tap_action (actionHandler ohne hold/double_tap)
             attachActions(content, p, JSONObject().put("tap_action", tap), null, "none", defHold = "none")
         }
-        return HeadingRow(ctx, content, null)
+        return HeadingRow(ctx, content, HeadingBadges.row(card, p))
     }
 
     /**
