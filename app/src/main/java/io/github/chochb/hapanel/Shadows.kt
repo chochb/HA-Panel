@@ -15,9 +15,8 @@ import android.widget.ScrollView
 
 /**
  * CSS box-shadow (außen und inset), allgemein aus Theme-Variablen wie `ha-card-box-shadow`.
- * Die Unschärfe wird ohne Bitmaps angenähert: N übereinanderliegende Flächen mit linear wachsendem
- * Abstand ergeben einen weichen Verlauf über ±blur/2 (CSS: Gauß mit sigma = blur/2).
- * Außenschatten wie CSS nur außerhalb der Fläche (unter durchscheinenden Karten unsichtbar).
+ * Außen: Gauß-Unschärfe (sigma = blur/2) als zwischengespeicherte Bitmap, nur außerhalb der Fläche.
+ * Innen: N übereinanderliegende Ringe mit linear wachsendem Abstand (weicher Verlauf über ±blur/2).
  */
 object Shadows {
     class Shadow(val x: Float, val y: Float, val blur: Float, val spread: Float, val color: Int, val inset: Boolean)
@@ -58,65 +57,56 @@ object Shadows {
 
     private fun alphaOf(c: Int, f: Float) = (c and 0x00FFFFFF) or (((Color.alpha(c) * f).toInt().coerceIn(0, 255)) shl 24)
 
-    // Verlauf ≈ Gauß-Kante (erfc): Deckkraft über die Breite blur (von innen nach außen)
-    private val STOPS = floatArrayOf(0f, 0.2f, 0.4f, 0.6f, 0.8f, 1f)
-    private val FALL = floatArrayOf(1f, 0.92f, 0.66f, 0.34f, 0.08f, 0f)
+    // Fertig weichgezeichnete Außenschatten je Kartengröße (halbe Auflösung, Gauß wie CSS)
+    private val bitmaps = object : LinkedHashMap<String, android.graphics.Bitmap>(16, 0.75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<String, android.graphics.Bitmap>?) = size > 24
+    }
+    private val bmpPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private const val SCALE = 0.5f
 
-    private fun ramp(c: Int): IntArray = IntArray(FALL.size) { alphaOf(c, FALL[it]) }
+    /** Rand, den die Außenschatten um die Fläche brauchen (px). */
+    private fun extent(list: List<Shadow>, density: Float): Float =
+        list.maxOf { (maxOf(Math.abs(it.x), Math.abs(it.y)) + it.blur * 1.5f + maxOf(it.spread, 0f)) * density } + 2f
 
     /**
-     * Außenschatten um rect (Radius r), außerhalb der Fläche. Ohne Bitmaps und ohne Stufen:
-     * Kanten als LinearGradient, Ecken als RadialGradient (wie CardView vor Android 5), Mitte voll.
-     * Bis 0.34 übereinanderliegende Flächen – deren Kanten waren als „zweite Karte“ zu sehen.
+     * Außenschatten um rect (Radius r), nur außerhalb der Fläche (wie CSS). Gauß-Unschärfe per
+     * BlurMaskFilter in eine kleine Bitmap (Software-Canvas), dann skaliert gezeichnet.
+     * Bis 0.35 Verläufe – zu schwach (Deckkraft doppelt) und bei Pillen (Badges) mit Kastenresten.
      */
     fun drawOuter(c: Canvas, rect: RectF, r: Float, list: List<Shadow>, density: Float, paint: Paint, shape: Path) {
         val outer = list.filter { !it.inset }
-        if (outer.isEmpty()) return
+        if (outer.isEmpty() || rect.width() <= 0f || rect.height() <= 0f) return
+        val ext = Math.ceil(extent(outer, density).toDouble()).toFloat()
+        val rr = minOf(r, rect.width() / 2f, rect.height() / 2f)
+        val key = "${rect.width().toInt()}x${rect.height().toInt()}r${rr.toInt()}|" + outer.joinToString(";") { "${it.x},${it.y},${it.blur},${it.spread},${it.color}" }
+        val bmp = synchronized(bitmaps) { bitmaps[key] } ?: render(rect.width(), rect.height(), rr, outer, density, ext).also {
+            synchronized(bitmaps) { bitmaps[key] = it }
+        }
         c.save()
         @Suppress("DEPRECATION") c.clipPath(shape, Region.Op.DIFFERENCE)
-        paint.style = Paint.Style.FILL
-        for (s in outer) {
-            val b = (s.blur * density).coerceAtLeast(0.5f)
-            val sp = s.spread * density
-            // Schattenfläche (verschoben, um spread vergrößert), weiche Kante von -b/2 bis +b/2
-            val l = rect.left + s.x * density - sp; val t = rect.top + s.y * density - sp
-            val rr = rect.right + s.x * density + sp; val bb = rect.bottom + s.y * density + sp
-            val rad = (r + sp).coerceAtLeast(0f)
-            val inR = (rad - b / 2f).coerceAtLeast(0f)      // Radius der vollen Fläche an den Ecken
-            val outR = rad + b / 2f
-            // Eckmittelpunkte der (um Radius) eingerückten Fläche
-            val cx0 = l + rad; val cx1 = rr - rad; val cy0 = t + rad; val cy1 = bb - rad
-            if (cx1 < cx0 || cy1 < cy0) continue
-            val colors = ramp(s.color)
-            // Mitte voll
-            paint.shader = null; paint.color = s.color
-            c.drawRect(cx0, cy0 - inR, cx1, cy1 + inR, paint)
-            c.drawRect(cx0 - inR, cy0, cx0, cy1, paint)
-            c.drawRect(cx1, cy0, cx1 + inR, cy1, paint)
-            // Kanten
-            val w = outR - inR
-            fun edge(x0: Float, y0: Float, x1: Float, y1: Float, gx0: Float, gy0: Float, gx1: Float, gy1: Float) {
-                paint.shader = android.graphics.LinearGradient(gx0, gy0, gx1, gy1, colors, STOPS, android.graphics.Shader.TileMode.CLAMP)
-                c.drawRect(x0, y0, x1, y1, paint)
-            }
-            edge(cx0, cy0 - outR, cx1, cy0 - inR, 0f, cy0 - inR, 0f, cy0 - outR)
-            edge(cx0, cy1 + inR, cx1, cy1 + outR, 0f, cy1 + inR, 0f, cy1 + outR)
-            edge(cx0 - outR, cy0, cx0 - inR, cy1, cx0 - inR, 0f, cx0 - outR, 0f)
-            edge(cx1 + inR, cy0, cx1 + outR, cy1, cx1 + inR, 0f, cx1 + outR, 0f)
-            // Ecken
-            if (w > 0f) {
-                val pos = FloatArray(STOPS.size + 1); val col = IntArray(STOPS.size + 1)
-                pos[0] = 0f; col[0] = s.color
-                for (k in STOPS.indices) { pos[k + 1] = (inR + STOPS[k] * w) / outR; col[k + 1] = colors[k] }
-                for ((cx, cy) in listOf(cx0 to cy0, cx1 to cy0, cx0 to cy1, cx1 to cy1)) {
-                    paint.shader = android.graphics.RadialGradient(cx, cy, outR, col, pos, android.graphics.Shader.TileMode.CLAMP)
-                    val qx0 = if (cx == cx0) cx - outR else cx; val qy0 = if (cy == cy0) cy - outR else cy
-                    c.drawRect(qx0, qy0, qx0 + outR, qy0 + outR, paint)
-                }
-            }
-            paint.shader = null
-        }
+        c.drawBitmap(bmp, null, RectF(rect.left - ext, rect.top - ext, rect.right + ext, rect.bottom + ext), bmpPaint)
         c.restore()
+    }
+
+    private fun render(w: Float, h: Float, r: Float, outer: List<Shadow>, density: Float, ext: Float): android.graphics.Bitmap {
+        val bw = Math.ceil(((w + 2 * ext) * SCALE).toDouble()).toInt().coerceAtLeast(1)
+        val bh = Math.ceil(((h + 2 * ext) * SCALE).toDouble()).toInt().coerceAtLeast(1)
+        val bmp = android.graphics.Bitmap.createBitmap(bw, bh, android.graphics.Bitmap.Config.ARGB_8888)
+        val sc = Canvas(bmp)
+        sc.scale(SCALE, SCALE)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val box = RectF()
+        for (s in outer) {
+            val sp = s.spread * density
+            box.set(ext + s.x * density - sp, ext + s.y * density - sp, ext + w + s.x * density + sp, ext + h + s.y * density + sp)
+            if (box.width() <= 0f || box.height() <= 0f) continue
+            val sigma = s.blur * density / 2f                       // CSS: sigma = blur / 2
+            p.maskFilter = if (sigma > 0.5f) android.graphics.BlurMaskFilter((sigma - 0.5f) / 0.57735f, android.graphics.BlurMaskFilter.Blur.NORMAL) else null
+            p.color = s.color
+            val rad = (r + sp).coerceAtLeast(0f)
+            sc.drawRoundRect(box, rad, rad, p)
+        }
+        return bmp
     }
 
     /** Innenschatten in rect (Radius r), innerhalb der Fläche. */
@@ -177,8 +167,16 @@ class CardSurface(
         rect.set(bounds)
         path.reset(); path.addRoundRect(rect, radius, radius, Path.Direction.CW)
         val v = Backdrop.viewOf(this)
-        if (!unclipped && v != null && shadows.any { !it.inset }) { Shadows.unclip(v); unclipped = true }
-        Shadows.drawOuter(c, rect, radius, shadows, density, paint, path)
+        if (shadows.any { !it.inset }) {
+            // Außenschatten zeichnet die ShadowHost-Spalte unter allen Karten: mit Hardware-Beschleunigung
+            // verwirft Android Zeichnungen außerhalb der eigenen View-Grenzen (bis 0.35 abgeschnitten).
+            val host = v?.let { ShadowHost.of(it) }
+            if (host != null) host.register(v, this)
+            else {
+                if (!unclipped && v != null) { Shadows.unclip(v); unclipped = true }
+                Shadows.drawOuter(c, rect, radius, shadows, density, paint, path)
+            }
+        }
         if (glass && v != null) Backdrop.drawGlass(c, v, path, bounds, paint)
         paint.style = Paint.Style.FILL; paint.color = fill
         if (Color.alpha(fill) > 0) c.drawPath(path, paint)
@@ -190,8 +188,61 @@ class CardSurface(
         }
     }
 
+    /** Nur Außenschatten, in Koordinaten der Karte (für ShadowHost). */
+    fun drawOuterOnly(c: Canvas, w: Int, h: Int) {
+        rect.set(0f, 0f, w.toFloat(), h.toFloat())
+        path.reset(); path.addRoundRect(rect, radius, radius, Path.Direction.CW)
+        Shadows.drawOuter(c, rect, radius, shadows, density, paint, path)
+    }
+
     override fun setAlpha(alpha: Int) {}
     override fun setColorFilter(cf: ColorFilter?) {}
     @Suppress("OVERRIDE_DEPRECATION") override fun getOpacity() = PixelFormat.TRANSLUCENT
     override fun getOutline(outline: android.graphics.Outline) { outline.setRoundRect(bounds, radius) }
+}
+
+/**
+ * Spalte einer Seite, die die Außenschatten aller Karten darin vor den Karten selbst zeichnet
+ * (wie CSS: Schatten liegen unter den Karten, auch unter Nachbarkarten).
+ */
+class ShadowHost(ctx: android.content.Context) : android.widget.LinearLayout(ctx) {
+    private val cards = java.util.WeakHashMap<View, CardSurface>()
+    private val relayout = android.view.ViewTreeObserver.OnGlobalLayoutListener { invalidate() }
+
+    init { setWillNotDraw(false) }
+
+    fun register(v: View, s: CardSurface) {
+        if (cards.put(v, s) !== s) postInvalidateOnAnimation()
+    }
+
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); viewTreeObserver.addOnGlobalLayoutListener(relayout) }
+    override fun onDetachedFromWindow() { viewTreeObserver.removeOnGlobalLayoutListener(relayout); super.onDetachedFromWindow() }
+
+    override fun dispatchDraw(c: Canvas) {
+        val it = cards.entries.iterator()
+        while (it.hasNext()) {
+            val (v, s) = it.next()
+            if (!v.isAttachedToWindow || Backdrop.viewOf(s) !== v) { it.remove(); continue }
+            if (!v.isShown || v.width == 0) continue
+            var x = 0f; var y = 0f; var cur: View = v; var ok = false
+            while (true) {
+                x += cur.left + cur.translationX; y += cur.top + cur.translationY
+                val p = cur.parent as? View ?: break
+                if (p === this) { ok = true; break }
+                x -= p.scrollX; y -= p.scrollY
+                cur = p
+            }
+            if (!ok) { it.remove(); continue }
+            c.save(); c.translate(x, y); s.drawOuterOnly(c, v.width, v.height); c.restore()
+        }
+        super.dispatchDraw(c)
+    }
+
+    companion object {
+        fun of(v: View): ShadowHost? {
+            var p = v.parent
+            while (p != null) { if (p is ShadowHost) return p; p = p.parent }
+            return null
+        }
+    }
 }

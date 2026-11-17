@@ -263,7 +263,7 @@ class MainActivity : Activity(), HaClient.Listener {
         val colCount = if (spanSum > 0) minOf(fit, spanSum) else 1
         val contentW = minOf(wDp - 2 * colGap, colCount * 500 + (colCount - 1) * colGap)
         val side = if (secs == null) 12 else ((wDp - contentW) / 2).coerceAtLeast(colGap)
-        val col = LinearLayout(this).apply {
+        val col = ShadowHost(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dpi(side), 0, dpi(side), 0)
         }
