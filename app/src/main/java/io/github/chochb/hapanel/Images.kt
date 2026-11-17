@@ -58,7 +58,10 @@ object Images {
         val req = Request.Builder().url(full).apply { if (full.startsWith(baseUrl) && baseUrl.isNotEmpty()) header("Authorization", "Bearer $token") }.build()
         http.newCall(req).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) { cb(null) }
-            override fun onResponse(call: Call, response: Response) { cb(response.use { if (it.isSuccessful) it.body.bytes() else null }) }
+            override fun onResponse(call: Call, response: Response) {
+                val bytes = try { response.use { if (it.isSuccessful) it.body.bytes() else null } } catch (e: Exception) { null }
+                cb(bytes)
+            }
         })
     }
 

@@ -282,6 +282,10 @@
       }
     },
     "partial": {
+      "ha-card-box-shadow": {
+        "en": "Approximated: soft edge without true Gaussian blur",
+        "de": "Angenähert: weicher Rand ohne echte Gauß-Unschärfe"
+      },
       "ha-card-backdrop-filter": {
         "en": "Imitated: blur, saturate, contrast and brightness over the background image only – other cards behind are not blurred",
         "de": "Nachgebildet: nur blur, saturate, contrast und brightness über dem Hintergrundbild – dahinterliegende Karten werden nicht weichgezeichnet"

@@ -47,6 +47,11 @@ object Backdrop {
     @Volatile private var blurred: Bitmap? = null
     @Volatile private var blurKey: String? = null
     private var installed = false
+    /** Geladene Bilder je Adresse (Theme-Wechsel ohne Neuladen), höchstens 2. */
+    private val images = object : LinkedHashMap<String, Bitmap>(4, 0.75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Bitmap>?) = size > 2
+    }
+    @Volatile private var failedAt = 0L
 
     /** Nach dem Laden eines Bildes (Hauptthread): Seite neu aufbauen. */
     var onLoaded: (() -> Unit)? = null
@@ -131,16 +136,28 @@ object Backdrop {
     /** Vor dem Aufbau aufrufen: lädt bei Bedarf das Bild bzw. rechnet die Unschärfe neu. */
     fun prepare(ctx: Context, spec: Spec) {
         val url = spec.url
-        if (url == null) { bitmap = null; blurred = null; loadedUrl = null; return }
+        if (url == null) { bitmap = null; blurred = null; loadedUrl = null; loading = null; return }
+        val dm = ctx.resources.displayMetrics
         if (url != loadedUrl) {
-            if (loading == url) return
-            loading = url
-            val dm = ctx.resources.displayMetrics
-            Images.fetch(url) { bytes ->
-                val bmp = bytes?.let { decodeCover(it, dm.widthPixels, dm.heightPixels) }
-                if (bmp == null) AppLog.add("Hintergrundbild nicht ladbar: $url")
-                bitmap = bmp; blurred = null; blurKey = null; loadedUrl = url; loading = null
+            synchronized(images) { images[url] }?.let { cached ->
+                bitmap = cached; loadedUrl = url; blurred = null; blurKey = null
                 makeBlur(dm.density)
+                return
+            }
+            if (loading == url) return
+            if (System.currentTimeMillis() - failedAt < 30_000 && loading == null && bitmap == null && loadedUrl == "!$url") return
+            loading = url
+            Images.fetch(url) { bytes ->
+                val bmp = try { bytes?.let { decodeCover(it, dm.widthPixels, dm.heightPixels) } } catch (e: Throwable) { null }
+                if (bmp == null) {
+                    AppLog.add("Hintergrundbild nicht ladbar: $url")
+                    failedAt = System.currentTimeMillis(); loadedUrl = "!$url"
+                } else {
+                    AppLog.add("Hintergrundbild geladen: ${bmp.width}×${bmp.height}")
+                    synchronized(images) { images[url] = bmp }
+                    if (loading == url) { bitmap = bmp; loadedUrl = url; blurred = null; blurKey = null; makeBlur(dm.density) }
+                }
+                loading = null
                 main.post { onLoaded?.invoke() }
             }
             return
@@ -148,13 +165,31 @@ object Backdrop {
         if (filter()?.key != blurKey) makeBlur(ctx.resources.displayMetrics.density)
     }
 
+    /**
+     * Bild für eine Fläche w×h „cover“ vorbereiten: mittigen Ausschnitt im Seitenverhältnis der Fläche
+     * dekodieren (BitmapRegionDecoder, verkleinert per inSampleSize) und auf w×h skalieren.
+     * Vorher wurde das ganze Bild geladen (3000×2000 = 24 MB) – das machte das Display träge.
+     */
     private fun decodeCover(b: ByteArray, w: Int, h: Int): Bitmap? {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(b, 0, b.size, o)
-        if (o.outWidth <= 0) return null
+        val bw = o.outWidth; val bh = o.outHeight
+        if (bw <= 0 || bh <= 0) return null
+        val target = w.toFloat() / h
+        val region = if (bw.toFloat() / bh > target) {
+            val cw = (bh * target).toInt(); android.graphics.Rect((bw - cw) / 2, 0, (bw + cw) / 2, bh)
+        } else {
+            val ch = (bw / target).toInt(); android.graphics.Rect(0, (bh - ch) / 2, bw, (bh + ch) / 2)
+        }
         var s = 1
-        while (o.outWidth / (s * 2) >= w && o.outHeight / (s * 2) >= h) s *= 2
-        return BitmapFactory.decodeByteArray(b, 0, b.size, BitmapFactory.Options().apply { inSampleSize = s })
+        while (region.width() / (s * 2) >= w && region.height() / (s * 2) >= h) s *= 2
+        @Suppress("DEPRECATION")
+        val part = android.graphics.BitmapRegionDecoder.newInstance(b, 0, b.size, false)
+            .decodeRegion(region, BitmapFactory.Options().apply { inSampleSize = s }) ?: return null
+        if (part.width == w && part.height == h) return part
+        val out = Bitmap.createScaledBitmap(part, w, h, true)
+        if (out !== part) part.recycle()
+        return out
     }
 
     private fun makeBlur(density: Float) {
@@ -226,7 +261,7 @@ object Backdrop {
         }
     }
 
-    private fun viewOf(d: Drawable): View? {
+    fun viewOf(d: Drawable): View? {
         var cb: Any? = d.callback
         while (cb is Drawable) cb = cb.callback
         return cb as? View
@@ -279,40 +314,18 @@ object Backdrop {
     /** true, wenn eine Karte mit dieser Füllung Glas braucht (durchscheinend + backdrop-filter + Bild). */
     fun glass(fill: Int): Boolean = (fill ushr 24) < 255 && blurred != null
 
-    /** Kartenfläche mit weichgezeichnetem Hintergrund darunter, Füllung und Rahmen darüber. */
-    fun glassShape(fill: Int, radius: Float, strokePx: Int, stroke: Int): Drawable = object : Drawable() {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        private val path = Path()
-        private val rect = RectF()
-        override fun draw(c: Canvas) {
-            val b = bounds
-            rect.set(b)
-            path.reset(); path.addRoundRect(rect, radius, radius, Path.Direction.CW)
-            val v = viewOf(this)
-            val o = v?.let { offset(it) }
-            val bl = blurred
-            c.save()
-            c.clipPath(path)
-            if (v != null && o != null && bl != null) {
-                glassViews[v] = true
-                c.translate(b.left - o.second[0], b.top - o.second[1])
-                val w = o.first.width.toFloat(); val h = o.first.height.toFloat()
-                val s = max(w / bl.width, h / bl.height)
-                val bw = bl.width * s; val bh = bl.height * s
-                c.drawBitmap(bl, null, RectF((w - bw) / 2, (h - bh) / 2, (w + bw) / 2, (h + bh) / 2), paint)
-            }
-            c.restore()
-            paint.style = Paint.Style.FILL; paint.color = fill
-            c.drawPath(path, paint)
-            if (strokePx > 0) {
-                paint.style = Paint.Style.STROKE; paint.strokeWidth = strokePx.toFloat(); paint.color = stroke
-                rect.inset(strokePx / 2f, strokePx / 2f)
-                c.drawRoundRect(rect, radius, radius, paint)
-            }
-        }
-        override fun setAlpha(alpha: Int) {}
-        override fun setColorFilter(cf: ColorFilter?) {}
-        @Suppress("OVERRIDE_DEPRECATION") override fun getOpacity() = PixelFormat.TRANSLUCENT
-        override fun getOutline(outline: android.graphics.Outline) { outline.setRoundRect(bounds, radius) }
+    /** Weichgezeichneten Hintergrund unter eine Fläche (shape) der View zeichnen. */
+    fun drawGlass(c: Canvas, v: View, shape: Path, b: android.graphics.Rect, paint: Paint) {
+        val bl = blurred ?: return
+        val o = offset(v) ?: return
+        glassViews[v] = true
+        c.save()
+        c.clipPath(shape)
+        c.translate(b.left - o.second[0], b.top - o.second[1])
+        val w = o.first.width.toFloat(); val h = o.first.height.toFloat()
+        val s = max(w / bl.width, h / bl.height)
+        val bw = bl.width * s; val bh = bl.height * s
+        c.drawBitmap(bl, null, RectF((w - bw) / 2, (h - bh) / 2, (w + bw) / 2, (h + bh) / 2), paint)
+        c.restore()
     }
 }
