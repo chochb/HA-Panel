@@ -31,6 +31,8 @@ class HaClient(
         fun onLatency(entityId: String, ms: Long)
         fun onLayout(config: JSONObject)
         fun onLayoutChanged(urlPath: String)
+        /** Ein Abo wurde von HA abgelehnt (z. B. Entität beim HA-Start noch nicht geladen); es ist bereits entfernt. */
+        fun onSubscriptionFailed(subId: Int, error: JSONObject) {}
     }
 
     val states = HashMap<String, EntityState>()
@@ -141,12 +143,17 @@ class HaClient(
             "result" -> {
                 val id = msg.optInt("id", -1)
                 val ok = msg.optBoolean("success", true)
+                // abgelehntes Abo: ohne Ereignis-Handler, damit es später nicht abgemeldet wird („Subscription not found“)
+                val failedSub = !ok && eventHandlers.remove(id) != null
                 val cb = callbacks.remove(id)
                 if (cb != null) {
                     cb(ok, msg)
+                    if (failedSub) listener.onSubscriptionFailed(id, msg.optJSONObject("error") ?: JSONObject())
                 } else if (layoutReqs.remove(id)) {
                     if (ok) msg.optJSONObject("result")?.let { listener.onLayout(it) }
                     else listener.onError("Dashboard: ${msg.optJSONObject("error")?.optString("message")}")
+                } else if (failedSub) {
+                    listener.onSubscriptionFailed(id, msg.optJSONObject("error") ?: JSONObject())
                 } else if (!ok) {
                     val err = msg.optJSONObject("error")?.optString("message") ?: "?"
                     Log.w(TAG, "Fehler: $err")

@@ -69,7 +69,7 @@ class MainActivity : Activity(), HaClient.Listener {
         if (intent.getBooleanExtra("log", false)) { showLog(); return }
         intent.getStringExtra("nav")?.let { navigate(it); return }
         if (readConfig(intent)) {
-            client?.stop(); client = null
+            stopClient()
             subscribedIds = emptySet()
             viewIndex = 0
             loadCache()
@@ -86,7 +86,7 @@ class MainActivity : Activity(), HaClient.Listener {
 
     override fun onStop() {
         handler.removeCallbacks(ticker)
-        client?.stop(); client = null
+        stopClient()
         subscribedIds = emptySet()
         super.onStop()
     }
@@ -245,7 +245,10 @@ class MainActivity : Activity(), HaClient.Listener {
         if (lastSwipeDir != 0) {
             page.translationX = lastSwipeDir * resources.displayMetrics.widthPixels * 0.25f
             page.alpha = 0.4f
-            page.animate().translationX(0f).alpha(1f).setDuration(180).start()
+            page.animate().translationX(0f).alpha(1f).setDuration(180)
+                .setUpdateListener { Backdrop.invalidateGlass() }
+                .withEndAction { Backdrop.invalidateGlass() }
+                .start()
             lastSwipeDir = 0
         }
     }
@@ -497,7 +500,7 @@ class MainActivity : Activity(), HaClient.Listener {
         AppLog.add("Dashboard vom Panel-Builder: $path")
         handler.postDelayed({
             prefs.edit().putString("dashboard", path).remove("layout").apply()
-            client?.stop(); client = null
+            stopClient()
             subscribedIds = emptySet()
             viewIndex = 0
             loadCache()
@@ -682,6 +685,17 @@ class MainActivity : Activity(), HaClient.Listener {
         this.config = config
         render()
         subscribeEntities()
+    }
+
+    override fun onSubscriptionFailed(subId: Int, error: JSONObject) = panel.subscriptionFailed(subId, error)
+
+    /** Verzögert auf dem Hauptthread ausführen. */
+    fun later(ms: Long, f: () -> Unit) { handler.postDelayed(f, ms) }
+
+    /** Client gewollt beenden (Dashboard-/Konfigurationswechsel): kein „Verbindung getrennt“ beim Neuaufbau. */
+    private fun stopClient() {
+        client?.stop(); client = null
+        connected = false; wasConnected = false
     }
 
     override fun onLayoutChanged(urlPath: String) {
