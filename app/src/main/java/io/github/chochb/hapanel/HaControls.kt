@@ -32,7 +32,8 @@ import kotlin.math.abs
  */
 object HaUi {
     const val HEIGHT = 42
-    const val RADIUS = 12f
+    /** --feature-border-radius: ha-card-features-border-radius bzw. ha-border-radius-lg (HA-Standard 12). */
+    val RADIUS: Float get() = Theme.px("ha-card-features-border-radius") ?: Theme.px("ha-border-radius-lg") ?: 12f
     const val GAP = 12
     /** --disabled-color */
     val DISABLED: Int get() = C.DISABLED

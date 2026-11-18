@@ -165,7 +165,8 @@ class WeatherCard(private val p: Panel, private val card: JSONObject, private va
     private val forecast = SpaceAroundRow(context)
     private val forecastScroll = android.widget.HorizontalScrollView(context).apply {
         isFillViewport = true
-        isHorizontalScrollBarEnabled = true
+        // HA 2026.11: scrollbar-width none, Ränder über mask-image (16 px) ausgeblendet
+        isHorizontalScrollBarEnabled = false
         isHorizontalFadingEdgeEnabled = true
         setFadingEdgeLength(context.dpi(16))
         overScrollMode = OVER_SCROLL_NEVER
@@ -174,6 +175,7 @@ class WeatherCard(private val p: Panel, private val card: JSONObject, private va
         addView(forecast, android.widget.FrameLayout.LayoutParams(WRAP, WRAP))
     }
     private var fc: JSONArray? = null
+    private var nameBlank = false
     private var widthCls = ""; private var short = false
 
     private fun text(sp: Float, col: Int) = TextView(context).apply {
@@ -227,8 +229,11 @@ class WeatherCard(private val p: Panel, private val card: JSONObject, private va
         mdiIcon.visibility = if (hasSvg) GONE else VISIBLE
         if (!hasSvg) mdiIcon.set(Icons.forEntity(id, st), C.TEXT, false)
         state.text = Ha.stateText(id, st)
-        name.text = (card.opt("name") as? String)?.takeIf { it.isNotBlank() }
-            ?: st?.attrs?.optString("friendly_name")?.ifEmpty { null } ?: id
+        // HA formatEntityName: ein gesetzter Name gilt auch leer (" " blendet die Zeile aus)
+        val nm = (card.opt("name") as? String) ?: st?.attrs?.optString("friendly_name")?.ifEmpty { null } ?: id
+        name.text = nm.trim()
+        nameBlank = nm.isBlank()
+        name.visibility = if (nameBlank || widthCls.startsWith("very")) GONE else VISIBLE
         val t = st?.attrs?.optDouble("temperature", Double.NaN) ?: Double.NaN
         temp.set(if (t.isNaN()) "" else num(t), if (t.isNaN()) "" else unit())
         attr.text = attribute(st)
@@ -246,7 +251,8 @@ class WeatherCard(private val p: Panel, private val card: JSONObject, private va
             }
             return if (v is Number) num(v.toDouble()) + (u?.let { " $it" } ?: "") else v.toString()
         }
-        val f = fc
+        // HA nO/H: Hoch/Tief und Niederschlag nur aus der angezeigten Vorhersage (show_forecast, forecast_slots)
+        val f = fc?.takeIf { showForecast }?.let { all -> org.json.JSONArray().apply { for (i in 0 until minOf(slotsCfg, all.length())) put(all.opt(i)) } }
         if (f != null && f.length() > 0) {
             val today = Calendar.getInstance().get(Calendar.DAY_OF_MONTH)
             var hi: Double? = null; var lo: Double? = null
@@ -295,7 +301,13 @@ class WeatherCard(private val p: Panel, private val card: JSONObject, private va
         val grouped = !short && (hourly || twice)
         val inline = short && (hourly || twice)
         val tf = SimpleDateFormat("HH:mm", I18n.locale)
-        val wf = SimpleDateFormat("EEE", I18n.locale)
+        // Wochentag kurz ohne Punkt („Do“ wie HA)
+        val wf = object : SimpleDateFormat("EEE", I18n.locale) {
+            override fun format(d: java.util.Date, sb: StringBuffer, fp: java.text.FieldPosition): StringBuffer {
+                val r = super.format(d, StringBuffer(), fp).toString().removeSuffix(".")
+                return sb.append(r)
+            }
+        }
         val iconDp = if (short) 32 else 40
         val iconPad = if (short) 4 else 6
         val today = dayKey(java.util.Date())
@@ -349,7 +361,8 @@ class WeatherCard(private val p: Panel, private val card: JSONObject, private va
     /** forecast-item: Spalte, min. 48 dp breit, 8 dp Innenabstand seitlich, 4 dp Abstand zwischen den Zeilen. */
     private fun item() = LinearLayout(context).apply {
         orientation = VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
-        minimumWidth = context.dpi(48)
+        // CSS: min-width 48 + padding 0 8 (content-box) = mindestens 64 breit
+        minimumWidth = context.dpi(64)
         setPadding(context.dpi(8), 0, context.dpi(8), 0)
         showDividers = SHOW_DIVIDER_MIDDLE
         dividerDrawable = android.graphics.drawable.GradientDrawable().apply { setSize(1, context.dpi(4)); setColor(0) }
@@ -377,7 +390,7 @@ class WeatherCard(private val p: Panel, private val card: JSONObject, private va
         val big = when { narrow -> 20f; short -> 24f; else -> 28f }
         state.setTextSize(TypedValue.COMPLEX_UNIT_DIP, big)
         temp.configure(big, if (narrow) 16f else 24f, if (narrow) 16 else 24)
-        name.visibility = if (vn) GONE else VISIBLE
+        name.visibility = if (vn || nameBlank) GONE else VISIBLE
         attr.visibility = if (vn) GONE else VISIBLE
         info.orientation = if (vn) VERTICAL else HORIZONTAL
         (nameState.layoutParams as LayoutParams).apply {

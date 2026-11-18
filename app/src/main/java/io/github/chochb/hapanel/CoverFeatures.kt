@@ -69,12 +69,17 @@ object CoverPositionFavoriteFeature : FeatureType {
         "valve-position-favorite" to """[]""",
     )
 
+    /** HA hui-…-favorite-card-feature: ha-control-select, Beschriftung „25%“, aktuelle Position ausgewählt, Farbe des Zustands. */
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
             val t = f.optString("type")
             val tilt = t == "cover-tilt-favorite"; val valve = t == "valve-position-favorite"
-            favorites(id, p, own, if (valve) "valve" else "cover", if (tilt) "favorite_tilt_positions" else "favorite_positions") { fav, _ ->
-                val pos = (fav as? Number)?.toInt() ?: return@favorites null
-                HaUi.button(ctx, null, "$pos %") {
+            val attr = if (tilt) "current_tilt_position" else "current_position"
+            val seg = HaSegmented(ctx)
+            var favs: List<Int> = emptyList()
+            fun render() {
+                val cur = a().takeIf { it.has(attr) }?.optInt(attr)?.toString()
+                seg.set(favs.map { Triple(it.toString(), null, "$it%") }, cur, { col() }) { v ->
+                    val pos = v.toInt()
                     when {
                         tilt -> call("cover.set_cover_tilt_position", JSONObject().put("tilt_position", pos))
                         valve -> call("valve.set_valve_position", JSONObject().put("position", pos))
@@ -82,6 +87,17 @@ object CoverPositionFavoriteFeature : FeatureType {
                     }
                 }
             }
+            val key = if (tilt) "favorite_tilt_positions" else "favorite_positions"
+            p.subscription { cl ->
+                cl.request(JSONObject().put("type", "config/entity_registry/get").put("entity_id", id)) { ok, msg ->
+                    if (!ok) return@request
+                    val arr = msg.optJSONObject("result")?.optJSONObject("options")?.optJSONObject(if (valve) "valve" else "cover")?.optJSONArray(key) ?: return@request
+                    favs = (0 until arr.length()).mapNotNull { (arr.opt(it) as? Number)?.toInt() }
+                    render()
+                }
+            }
+            p.bind(id, own) { render() }
+            seg
     } }
 }
 

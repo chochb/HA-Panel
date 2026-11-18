@@ -59,8 +59,15 @@ class AnalogClock(ctx: Context, card: JSONObject, private val tz: String?, priva
     override fun onDetachedFromWindow() { super.onDetachedFromWindow(); dial?.recycle(); dial = null }
 
     override fun onDraw(c: Canvas) {
-        val s = width.toFloat()
-        if (s <= 0f) return
+        // Zifferblatt immer in fester Größe (HA --clock-size), mittig; ist die Karte schmaler, wird es wie in HA beschnitten
+        val s = sizeDp * dp
+        if (width <= 0) return
+        c.save(); c.translate((width - s) / 2f, (height - s) / 2f)
+        drawFace(c, s)
+        c.restore()
+    }
+
+    private fun drawFace(c: Canvas, s: Float) {
         val cx = s / 2; val cy = s / 2
         val cal = Calendar.getInstance(zone)
         val ms = cal.get(Calendar.MILLISECOND)
@@ -72,7 +79,7 @@ class AnalogClock(ctx: Context, card: JSONObject, private val tz: String?, priva
         if (m != dateMinute) { dateMinute = m; dateText = dateFmt?.format(cal.time) }
         if (dial == null || dialDate != dateText) {
             dial?.recycle()
-            dial = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { drawDial(Canvas(it), s) }
+            dial = Bitmap.createBitmap(s.toInt().coerceAtLeast(1), s.toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888).also { drawDial(Canvas(it), s) }
             dialDate = dateText
         }
         dial?.let { c.drawBitmap(it, 0f, 0f, null) }

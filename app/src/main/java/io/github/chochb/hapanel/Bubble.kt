@@ -4,6 +4,7 @@ import android.app.Dialog
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.Window
@@ -34,6 +35,33 @@ object Bubble {
     private val BG_SUB get() = Theme.color(arrayOf("bubble-sub-button-background-color", "bubble-icon-background-color", "bubble-secondary-background-color", "card-background-color", "ha-card-background"), C.BTN)
     private val BG_POPUP get() = Theme.color(arrayOf("bubble-pop-up-main-background-color", "bubble-pop-up-background-color", "bubble-secondary-background-color", "background-color", "secondary-background-color"), C.DIALOG)
 
+    /**
+     * Fläche wie .bubble-container: Hintergrund, Rand --bubble-border, Schatten --bubble-box-shadow; bei durchscheinender
+     * Fläche das Glas nach ha-card-backdrop-filter (HA legt es auf die ha-card der Karte); gedrückt 12 % Textfarbe.
+     */
+    private fun surface(ctx: android.content.Context, fill: Int, radiusDp: Float): android.graphics.drawable.Drawable {
+        var bw = 0f; var bc = 0
+        Theme.raw("bubble-border")?.let { b ->
+            val v = Theme.expand(b, 0).trim()
+            if (v != "none") {
+                Regex("(-?[0-9.]+)px").find(v)?.groupValues?.get(1)?.toFloatOrNull()?.let { bw = it }
+                val col = v.replace(Regex("(-?[0-9.]+)px"), "").replace(Regex("\\b(solid|dashed|dotted)\\b"), "").trim()
+                bc = Theme.parse(col) ?: 0
+            }
+        }
+        val sh = Shadows.parse(Theme.raw("bubble-box-shadow"))
+        val dm = ctx.resources.displayMetrics
+        fun one(f: Int): android.graphics.drawable.Drawable {
+            val glass = Backdrop.glass(f)
+            if (!glass && sh.isEmpty() && bw <= 0f) return GradientDrawable().apply { setColor(f); cornerRadius = ctx.dpf(radiusDp) }
+            return CardSurface(f, ctx.dpf(radiusDp), if (bw > 0f) Math.max(1, (bw * dm.density + 0.5f).toInt()) else 0, bc, sh, dm.density, glass)
+        }
+        return android.graphics.drawable.StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), one(over(fill, C.TEXT, 0.12f)))
+            addState(intArrayOf(), one(fill))
+        }
+    }
+
     private fun separator(card: JSONObject, p: Panel): View {
         val ctx = p.act
         return TextView(ctx).apply {
@@ -48,7 +76,7 @@ object Bubble {
         val type = card.optString("button_type", "switch")
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = pressBg(ctx, BG_BUTTON, over(BG_BUTTON, C.TEXT, 0.12f), Theme.px("bubble-button-border-radius") ?: Theme.px("bubble-border-radius") ?: 28f)
+            background = surface(ctx, BG_BUTTON, Theme.px("bubble-button-border-radius") ?: Theme.px("bubble-border-radius") ?: 28f)
             setPadding(ctx.dpi(8), ctx.dpi(6), ctx.dpi(8), ctx.dpi(6))
             minimumHeight = ctx.dpi(56)
         }
@@ -103,7 +131,7 @@ object Bubble {
         val full = card.optBoolean("main_buttons_full_width")
         val radius = Theme.px("bubble-media-player-border-radius") ?: Theme.px("bubble-border-radius") ?: 32f
         val root = object : FrameLayout(ctx) {}.apply {
-            background = pressBg(ctx, BG_BUTTON, over(BG_BUTTON, C.TEXT, 0.12f), radius)
+            background = surface(ctx, BG_BUTTON, radius)
             clipToOutline = true
         }
         val coverBg = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; visibility = View.GONE }

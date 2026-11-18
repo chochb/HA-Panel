@@ -26,21 +26,30 @@ class SectionGrid(ctx: Context, private val columns: Int = 12) : ViewGroup(ctx) 
         var y = 0
         var rowMax = 0
         var any = false
+        // Karten mit Höhe „auto“ einer Zeile werden wie im CSS-Grid (align-items: stretch) auf die Zeilenhöhe gestreckt
+        val autoInRow = ArrayList<View>()
+        fun stretch() {
+            for (c in autoInRow) if (c.measuredHeight < rowMax)
+                c.measure(MeasureSpec.makeMeasureSpec(c.measuredWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(rowMax, MeasureSpec.EXACTLY))
+            autoInRow.clear()
+        }
         for (i in 0 until childCount) {
             val c = getChildAt(i)
             if (c.visibility == View.GONE) { xs += 0; ys += 0; continue }
             val lp = c.layoutParams as? LP ?: LP(columns, 0)
             val span = lp.cols.coerceIn(1, columns)
-            if (x + span > columns) { y += rowMax + gap; x = 0; rowMax = 0 }
+            if (x + span > columns) { stretch(); y += rowMax + gap; x = 0; rowMax = 0 }
             val cw = (colW * span + gap * (span - 1)).toInt()
             val hs = if (lp.rows > 0) MeasureSpec.makeMeasureSpec(rowH * lp.rows + gap * (lp.rows - 1), MeasureSpec.EXACTLY)
             else MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
             c.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), hs)
+            if (lp.rows <= 0) autoInRow += c
             xs += (x * (colW + gap)).toInt(); ys += y
             rowMax = max(rowMax, c.measuredHeight)
             x += span
             any = true
         }
+        stretch()
         setMeasuredDimension(w, if (any) y + rowMax else 0)
     }
 
