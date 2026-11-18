@@ -195,6 +195,8 @@ object ClockCard : CardType {
             col.addView(TextView(ctx).apply { text = t; textSize = 13f; setTextColor(C.DIM); gravity = Gravity.CENTER })
         }
         if (card.optString("clock_style") == "analog") {
+            // Zifferblatt (100) darf über den Innenabstand ragen; beschnitten wird wie in HA erst am Kartenrand
+            col.clipToPadding = false
             col.addView(AnalogClock(ctx, card, tz, datePattern(card.opt("date_format"))))
             return col
         }

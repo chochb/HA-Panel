@@ -39,7 +39,7 @@ class AnalogClock(ctx: Context, card: JSONObject, private val tz: String?, priva
     private val sp = ctx.resources.displayMetrics.scaledDensity
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = C.TEXT; textAlign = Paint.Align.CENTER; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        color = C.TEXT; textAlign = Paint.Align.CENTER; typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
 
     override fun onMeasure(w: Int, h: Int) {
@@ -122,13 +122,15 @@ class AnalogClock(ctx: Context, card: JSONObject, private val tz: String?, priva
             val w = if (isHour) 2 * dp else 1 * dp
             p.color = C.TEXT; p.alpha = if (isHour) 204 else 128
             c.save(); c.rotate(deg, cx, cy)
-            c.drawRoundRect(cx - w / 2, 0f, cx + w / 2, len, dp, dp, p)
+            // mit Rand (border 2px) beginnen die Striche wie in HA innerhalb des Rings (Bezug: Innenkante)
+            val y0 = if (border) 2 * dp else 0f
+            c.drawRoundRect(cx - w / 2, y0, cx + w / 2, y0 + len, dp, dp, p)
             if (isHour && showNumbers) {
                 val n = when (count) { 4 -> listOf(12, 3, 6, 9)[i]; 60 -> ((i / 5 + 11) % 12) + 1; else -> ((i + 11) % 12) + 1 }
                 val label = if (roman) ROMAN[n] else n.toString()
                 val fm = text.fontMetrics
                 val th = fm.descent - fm.ascent
-                val ny = th * 0.35f + th / 2           // translate(-50%, 35%): Mitte der Zahl
+                val ny = (if (border) 2 * dp else 0f) + th * 0.35f + th / 2           // translate(-50%, 35%): Mitte der Zahl
                 if (upright) { c.save(); c.rotate(-deg, cx, ny) }
                 c.drawText(label, cx, ny - (fm.ascent + fm.descent) / 2, text)
                 if (upright) c.restore()
