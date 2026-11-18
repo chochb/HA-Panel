@@ -247,7 +247,8 @@ class MainActivity : Activity(), HaClient.Listener {
         if (!viewExplicit && !viewVisible(views.optJSONObject(viewIndex))) (0 until views.length()).firstOrNull { viewVisible(views.optJSONObject(it)) }?.let { viewIndex = it }
         val view = views.optJSONObject(viewIndex) ?: JSONObject()
 
-        val bgSpec = Backdrop.spec(view.opt("background") ?: cfg.opt("background"))
+        // Hintergrund im Theme der Ansicht (Option `theme`): lovelace-background, primary-background-color
+        val bgSpec = Theme.withVars(Theme.themeVars(view.optString("theme"))) { Backdrop.spec(view.opt("background") ?: cfg.opt("background")) }
         Backdrop.prepare(this, bgSpec)
         val frame = SwipeFrame(this) { swipe(it) }
         frame.background = Backdrop.page(frame, bgSpec)
@@ -352,7 +353,7 @@ class MainActivity : Activity(), HaClient.Listener {
             val fW = minOf(view.optJSONObject("footer")?.optInt("max_width", 600) ?: 600, wDp - 2 * colGap)
             val fSide = ((wDp - fW) / 2).coerceAtLeast(colGap)
             val box = FrameLayout(this).apply { setPadding(dpi(fSide), dpi(6), dpi(fSide), dpi(10)) }
-            box.background = Backdrop.page(null, Backdrop.spec(view.opt("background") ?: config?.opt("background")))
+            box.background = Backdrop.page(null, Theme.withVars(Theme.themeVars(view.optString("theme"))) { Backdrop.spec(view.opt("background") ?: config?.opt("background")) })
             box.addView(it, FrameLayout.LayoutParams(MATCH, WRAP))
             page.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
         }

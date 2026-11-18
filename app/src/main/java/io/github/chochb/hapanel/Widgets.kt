@@ -235,3 +235,18 @@ fun cardShape(ctx: Context, fill0: Int = C.TILE, border0: Boolean = true, radius
         if (w > 0f) setStroke(Math.max(1, (w * ctx.resources.displayMetrics.density + 0.5f).toInt()), Theme.cardBorderColor())
     }
 }
+
+
+/**
+ * Kopfzeile wie ha-card `.card-header`: --ha-card-header-font-size (2xl), --ha-card-header-color, Stärke normal,
+ * letter-spacing −0.012em, line-height condensed, padding space-5 space-4 space-6.
+ */
+fun cardHeader(ctx: Context, title: String): TextView = TextView(ctx).apply {
+    text = title
+    haFont("var(--ha-card-header-font-size, var(--ha-font-size-2xl))", 24f, "var(--ha-font-weight-normal)")
+    setTextColor(Theme.parse("var(--ha-card-header-color, var(--primary-text-color))") ?: C.TEXT)
+    letterSpacing = -0.012f
+    maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+    setPadding(ctx.space(4), ctx.space(5), ctx.space(4), ctx.space(6))
+    haLine("var(--ha-line-height-condensed)")
+}

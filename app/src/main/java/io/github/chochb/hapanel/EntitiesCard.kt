@@ -53,17 +53,14 @@ object EntitiesCard : CardType {
         val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; background = cardBg(ctx) }
         val title = card.optString("title").trim()
         if (title.isNotEmpty()) {
-            root.addView(TextView(ctx).apply {
-                text = title; haFont("var(--ha-card-header-font-size, var(--ha-font-size-2xl))", 24f); setTextColor(C.TEXT)
-                maxLines = 1; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER_VERTICAL
-                setPadding(ctx.dpi(16), ctx.dpi(12), ctx.dpi(16), ctx.dpi(16))
-            }, LinearLayout.LayoutParams(MATCH, ctx.dpi(12 + 48 + 16)))
+            root.addView(cardHeader(ctx, title), LinearLayout.LayoutParams(MATCH, WRAP))
         }
+        // .card-content wie ha-card: padding space-4; direkt nach der Kopfzeile padding-top 0 und margin-top −space-2
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(ctx.space(4), if (title.isEmpty()) ctx.space(4) else 0, ctx.space(4), ctx.space(4))  // .card-content: var(--ha-space-4)
+            setPadding(ctx.space(4), if (title.isEmpty()) ctx.space(4) else 0, ctx.space(4), ctx.space(4))
         }
-        root.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
+        root.addView(box, LinearLayout.LayoutParams(MATCH, WRAP).apply { if (title.isNotEmpty()) topMargin = -ctx.space(2) })
         for (i in 0 until rows.length()) {
             val cfg = when (val r = rows.opt(i)) {
                 is String -> JSONObject().put("entity", r)

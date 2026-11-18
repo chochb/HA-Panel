@@ -34,7 +34,10 @@ import kotlin.math.sin
  */
 object Backdrop {
     class Grad(val angle: Float, val colors: IntArray, val pos: FloatArray?)
-    class Spec(val color: Int?, val grad: Grad?, val url: String?, val contain: Boolean, val opacity: Float = 1f)
+    class Spec(val color: Int?, val grad: Grad?, val url: String?, val contain: Boolean, val opacity: Float = 1f) {
+        /** Grundfarbe darunter (primary-background-color), beim Erzeugen gelesen – damit gilt auch das Theme einer Ansicht. */
+        val base: Int = C.BG
+    }
     class Filter(val blur: Float, val saturate: Float, val contrast: Float, val brightness: Float) {
         val key get() = "$blur|$saturate|$contrast|$brightness"
     }
@@ -395,7 +398,7 @@ object Backdrop {
 
     /** Hintergrund (Farbe/Verlauf/Bild) in der Fläche w×h der Wurzel zeichnen. */
     private fun drawSpec(c: Canvas, spec: Spec, w: Float, h: Float, bmp: Bitmap?, paint: Paint) {
-        c.drawColor(C.BG)
+        c.drawColor(spec.base)
         spec.color?.let { c.drawColor(it) }
         spec.grad?.let { g ->
             val a = Math.toRadians(g.angle.toDouble())
