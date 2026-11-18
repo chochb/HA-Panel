@@ -60,9 +60,9 @@ object MoreInfoDomains {
         val cur = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         fun block(label: String, value: () -> String?): View {
             val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-            col.addView(TextView(ctx).apply { text = label; setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(HaUi.alpha(C.TEXT, 0.8f)); gravity = Gravity.CENTER
+            col.addView(TextView(ctx).apply { text = label; haFont("m", 14f); setTextColor(HaUi.alpha(C.TEXT, 0.8f)); gravity = Gravity.CENTER
                 letterSpacing = 0.03f }, LinearLayout.LayoutParams(WRAP, WRAP).apply { bottomMargin = ctx.dpi(4) })
-            val v = TextView(ctx).apply { setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20f); setTextColor(C.TEXT); gravity = Gravity.CENTER
+            val v = TextView(ctx).apply { haFont("xl", 20f); setTextColor(C.TEXT); gravity = Gravity.CENTER
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) }
             col.addView(v)
             p.bind(id) { val s = value(); v.text = s ?: ""; col.visibility = if (s == null) View.GONE else View.VISIBLE }
@@ -228,7 +228,7 @@ object MoreInfoDomains {
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         val btns = listOf("increment" to R.string.mi_increment, "decrement" to R.string.mi_decrement, "reset" to R.string.mi_reset).map { (svc, res) ->
             TextView(ctx).apply {
-                text = I18n.s(res); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(C.PRIMARY); gravity = Gravity.CENTER
+                text = I18n.s(res); haFont("m", 14f); setTextColor(C.PRIMARY); gravity = Gravity.CENTER
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 setPadding(ctx.dpi(12), ctx.dpi(8), ctx.dpi(12), ctx.dpi(8))
                 background = HaUi.pressable(ctx, C.PRIMARY, 0f)

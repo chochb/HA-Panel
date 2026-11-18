@@ -54,7 +54,7 @@ object Thermostat {
 class ThermostatCard(private val p: Panel, card: JSONObject, private val bare: Boolean = false) : ViewGroup(p.act) {
     private val id = card.optString("entity")
     private val title = TextView(context).apply {
-        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f); setTextColor(C.TEXT); gravity = Gravity.CENTER
+        haFont("l", 16f); setTextColor(C.TEXT); gravity = Gravity.CENTER
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         maxLines = 1; ellipsize = TextUtils.TruncateAt.END
         setPadding(context.dpi(30), context.dpi(8), context.dpi(30), context.dpi(8))

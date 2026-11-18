@@ -76,26 +76,32 @@ object MushroomChipsCard : CardType {
         }
         val type = c.optString("type")
         val id = c.optString("entity").ifEmpty { null }
-        val h = ctx.dpi(36)
+        val hDp = chipHeight()
+        val h = ctx.dpf(hDp).roundToInt()
+        val padH = Theme.splitTop(Theme.expand("var(--mush-chip-padding, 0 0.25em)", 0).trim(), ' ').filter { it.isNotBlank() }
+            .let { it.getOrNull(1) ?: it.getOrNull(0) }?.let { Theme.len(it, 0f, hDp) } ?: (0.25f * hDp)
+        val iconDp = (Theme.len("var(--mush-chip-icon-size, 0.5em)", 0f, hDp) ?: (0.5f * hDp)).roundToInt()
+        val picDp = hDp - 2f * (Theme.len("var(--mush-chip-avatar-padding, 0.1em)", 0f, hDp) ?: (0.1f * hDp))
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
             minimumWidth = h
-            setPadding(ctx.dpi(9), 0, ctx.dpi(9), 0)
+            setPadding(ctx.dpf(padH).roundToInt(), 0, ctx.dpf(padH).roundToInt(), 0)
             val fill = GradientDrawable().apply {
-                cornerRadius = ctx.dpf(19f); setColor(Theme.color(arrayOf("ha-card-background", "card-background-color"), C.TILE))
+                cornerRadius = ctx.dpf(Theme.len("var(--mush-chip-border-radius, 19px)", hDp) ?: 19f); setColor(Theme.color(arrayOf("ha-card-background", "card-background-color"), C.TILE))
                 setStroke(ctx.dpi(1), Theme.color(arrayOf("ha-card-border-color", "divider-color"), HaUi.alpha(C.DIM, 0.3f)))
             }
             background = RippleDrawable(ColorStateList.valueOf(HaUi.alpha(C.TEXT, 0.12f)), fill, null)
         }
-        val icon = IconView(ctx, 18, false)
+        val icon = IconView(ctx, iconDp, false)
         val pic = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; visibility = View.GONE; clipToOutline = true
             outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: View, o: android.graphics.Outline) { o.setOval(0, 0, v.width, v.height) } } }
         val text = TextView(ctx).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 10.8f); setTextColor(C.TEXT); typeface = Typeface.create("sans-serif", Typeface.BOLD); maxLines = 1
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, Theme.fs("var(--mush-chip-font-size, 0.3em)", 0.3f * hDp, hDp)); setTextColor(C.TEXT)
+            typeface = Theme.typeface(Theme.fw("var(--mush-chip-font-weight, bold)", 700)); maxLines = 1
         }
-        box.addView(icon, LinearLayout.LayoutParams(ctx.dpi(18), ctx.dpi(18)))
-        box.addView(pic, LinearLayout.LayoutParams(ctx.dpi(29), ctx.dpi(29)))
-        box.addView(text, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = (5.4f * ctx.resources.displayMetrics.density).roundToInt() })
+        box.addView(icon, LinearLayout.LayoutParams(ctx.dpi(iconDp), ctx.dpi(iconDp)))
+        box.addView(pic, LinearLayout.LayoutParams(ctx.dpf(picDp).roundToInt(), ctx.dpf(picDp).roundToInt()))
+        box.addView(text, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = ctx.dpf(0.15f * hDp).roundToInt() })
         fun showText(s: String?) { text.text = s ?: ""; text.visibility = if (s.isNullOrEmpty()) View.GONE else View.VISIBLE }
         val named = { n: String? -> n?.ifEmpty { null }?.let { Templates.parseColor(it) } }
         when (type) {
@@ -158,10 +164,13 @@ object MushroomChipsCard : CardType {
 
     private const val SPACER = "spacer"
 
+    /** --chip-height (mushroom): Bezug für die em-Maße des Chips. */
+    private fun chipHeight(): Float = Theme.len("var(--mush-chip-height, 36px)") ?: 36f
+
     /** Umbrechende Reihe (Abstand 8): start/end/center, justify = Zwischenraum verteilt; Spacer-Chips nehmen den Rest. */
     private class ChipRow(ctx: Context, private val align: String) : ViewGroup(ctx) {
-        private val gap = ctx.dpi(8)
-        private val h = ctx.dpi(36)
+        private val gap = ctx.dpf(Theme.len("var(--mush-chip-spacing, 8px)") ?: 8f).roundToInt()
+        private val h = ctx.dpf(chipHeight()).roundToInt()
         private val lines = ArrayList<List<View>>()
 
         override fun onMeasure(wSpec: Int, hSpec: Int) {

@@ -54,7 +54,7 @@ object EntitiesCard : CardType {
         val title = card.optString("title").trim()
         if (title.isNotEmpty()) {
             root.addView(TextView(ctx).apply {
-                text = title; setTextSize(TypedValue.COMPLEX_UNIT_DIP, 24f); setTextColor(C.TEXT)
+                text = title; haFont("var(--ha-card-header-font-size, var(--ha-font-size-2xl))", 24f); setTextColor(C.TEXT)
                 maxLines = 1; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER_VERTICAL
                 setPadding(ctx.dpi(16), ctx.dpi(12), ctx.dpi(16), ctx.dpi(16))
             }, LinearLayout.LayoutParams(MATCH, ctx.dpi(12 + 48 + 16)))
@@ -95,7 +95,7 @@ object EntitiesCard : CardType {
         }
         val icon = IconView(ctx, 40, false).apply { setTextSize(TypedValue.COMPLEX_UNIT_DIP, 24f); gravity = Gravity.CENTER }
         val name = TextView(ctx).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            haFont("m", 14f); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
         }
         val info = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         info.addView(icon, LinearLayout.LayoutParams(ctx.dpi(40), ctx.dpi(40)))
@@ -133,7 +133,7 @@ object EntitiesCard : CardType {
             } else null
         }
         val text = TextView(ctx).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(C.TEXT); gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            haFont("m", 14f); setTextColor(C.TEXT); gravity = Gravity.END or Gravity.CENTER_VERTICAL
             maxLines = 1; ellipsize = TextUtils.TruncateAt.END
         }
         if (value != null) {
@@ -160,13 +160,13 @@ object EntitiesCard : CardType {
         addView(View(ctx).apply { setBackgroundColor(HaUi.alpha(C.DIM, 0.25f)) },
             LinearLayout.LayoutParams(MATCH, ctx.dpi(1)).apply { topMargin = ctx.dpi(8); marginStart = -ctx.dpi(16); marginEnd = -ctx.dpi(16) })
         if (label.isNotEmpty()) addView(TextView(ctx).apply {
-            text = label; setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(C.TEXT)
+            text = label; haFont("m", 14f); setTextColor(C.TEXT)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(8); topMargin = ctx.dpi(16); bottomMargin = ctx.dpi(8) })
     }
 
     private fun textButton(ctx: Context, label: String, onClick: () -> Unit): TextView = TextView(ctx).apply {
-        text = label; setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(PRIMARY)
+        text = label; haFont("m", 14f); setTextColor(PRIMARY)
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); gravity = Gravity.CENTER
         minHeight = ctx.dpi(36); minWidth = ctx.dpi(64); setPadding(ctx.dpi(8), 0, ctx.dpi(8), 0)
         background = HaUi.pressable(ctx, PRIMARY, 0f); isClickable = true
@@ -178,7 +178,7 @@ object EntitiesCard : CardType {
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val slider = RowSlider(ctx) { v -> p.callEntity("$d.set_value", id, JSONObject().put("value", v)) }
         val value = TextView(ctx).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(C.TEXT); gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            haFont("m", 14f); setTextColor(C.TEXT); gravity = Gravity.END or Gravity.CENTER_VERTICAL
             maxLines = 1
         }
         row.addView(slider, LinearLayout.LayoutParams(ctx.dpi(140), ctx.dpi(40)))
@@ -238,7 +238,7 @@ object EntitiesCard : CardType {
     }
 
     private fun field(ctx: Context) = TextView(ctx).apply {
-        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(C.TEXT); gravity = Gravity.CENTER
+        haFont("m", 14f); setTextColor(C.TEXT); gravity = Gravity.CENTER
         background = underline(ctx); isClickable = true; setPadding(ctx.dpi(8), ctx.dpi(6), ctx.dpi(8), ctx.dpi(6))
     }
 
@@ -340,9 +340,9 @@ class RowSlider(ctx: Context, private val onCommit: (Double) -> Unit) : View(ctx
 
 /** Auswahlfeld wie ha-select (gefüllt): Beschriftung 12 sp oben, Wert 16 sp, Pfeil rechts; Auswahl als Dialog. */
 class RowSelect(ctx: Context) : LinearLayout(ctx) {
-    private val label = TextView(ctx).apply { setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f); setTextColor(C.DIM); maxLines = 1 }
+    private val label = TextView(ctx).apply { haFont("s", 12f); setTextColor(C.DIM); maxLines = 1 }
     private val value = TextView(ctx).apply {
-        setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+        haFont("l", 16f); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
     }
     private var opts: List<String> = emptyList()
     private var sel: String? = null

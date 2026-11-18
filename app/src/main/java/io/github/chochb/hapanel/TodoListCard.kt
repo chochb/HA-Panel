@@ -203,7 +203,7 @@ object TodoListCard : CardType {
 
         val dueRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val dueText = TextView(ctx).apply {
-            setTextColor(C.TEXT); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f); minHeight = ctx.dpi(48); gravity = Gravity.CENTER_VERTICAL
+            setTextColor(C.TEXT); haFont("l", 16f); minHeight = ctx.dpi(48); gravity = Gravity.CENTER_VERTICAL
         }
         val clear = IconView(ctx, 20, false).apply { set("mdi:close", C.DIM, false); setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0) }
         fun showDue() {
@@ -356,7 +356,7 @@ object TodoListCard : CardType {
             background = cardBg(ctx)
             val title = cfg.optString("title").trim()
             if (title.isNotEmpty()) addView(TextView(ctx).apply {
-                text = title; setTextSize(TypedValue.COMPLEX_UNIT_DIP, 24f); setTextColor(C.TEXT)
+                text = title; haFont("var(--ha-card-header-font-size, var(--ha-font-size-2xl))", 24f); setTextColor(C.TEXT)
                 maxLines = 1; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER_VERTICAL
                 setPadding(ctx.dpi(16), ctx.dpi(12), ctx.dpi(16), 0)
             }, LayoutParams(MATCH, ctx.dpi(12 + 48)))
@@ -393,7 +393,7 @@ object TodoListCard : CardType {
             }
             input.apply {
                 hint = I18n.s(R.string.todo_add_item); setHintTextColor(C.DIM); setTextColor(C.TEXT)
-                setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f); background = null; isSingleLine = true
+                haFont("l", 16f); background = null; isSingleLine = true
                 imeOptions = EditorInfo.IME_ACTION_DONE; setPadding(0, 0, 0, 0)
                 // Fertig-Taste der Bildschirmtastatur oder Enter (wie HA: keydown Enter)
                 setOnEditorActionListener { _, a, e ->
@@ -481,7 +481,7 @@ object TodoListCard : CardType {
             val menu: ((View) -> Unit)? = if (canReorder) { anchor -> reorderMenu(anchor) } else null
             if (unchecked.isEmpty() && noStatus.isEmpty()) {
                 list.addView(TextView(ctx).apply {
-                    text = I18n.s(R.string.todo_no_unchecked); setTextColor(C.TEXT); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
+                    text = I18n.s(R.string.todo_no_unchecked); setTextColor(C.TEXT); haFont("m", 14f)
                     setPadding(ctx.dpi(32), ctx.dpi(16 + 14), ctx.dpi(32), ctx.dpi(16 + 14))
                 })
             } else if (reordering) {
@@ -599,7 +599,7 @@ object TodoListCard : CardType {
                 setPadding(ctx.dpi(16), 0, ctx.dpi(if (menu != null) 4 else 16), 0); minimumHeight = ctx.dpi(40)
             }
             h.addView(TextView(ctx).apply {
-                this.text = text; setTextColor(C.TEXT); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
+                this.text = text; setTextColor(C.TEXT); haFont("m", 14f)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             }, LayoutParams(0, WRAP, 1f))
             if (menu != null) {
@@ -662,11 +662,11 @@ object TodoListCard : CardType {
                 if (multi) setPadding(0, ctx.dpi(8), 0, ctx.dpi(8))
             }
             col.addView(TextView(ctx).apply {
-                text = str(item, "summary"); setTextColor(C.TEXT); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f)
+                text = str(item, "summary"); setTextColor(C.TEXT); haFont("l", 16f)
                 if (done) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
             })
             if (desc.isNotEmpty()) col.addView(TextView(ctx).apply {
-                text = Templates.markdown(desc); setTextColor(C.DIM); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f)
+                text = Templates.markdown(desc); setTextColor(C.DIM); haFont("s", 12f)
                 maxLines = 3; ellipsize = TextUtils.TruncateAt.END
             })
             if (due != null) {
@@ -679,7 +679,7 @@ object TodoListCard : CardType {
                 val today = !str(item, "due").contains('T') && due.toLocalDate() == now.toLocalDate()
                 dueLine.addView(TextView(ctx).apply {
                     text = if (today) I18n.s(R.string.todo_today) else relative(due, now)
-                    setTextColor(color); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f)
+                    setTextColor(color); haFont("s", 12f)
                 })
                 col.addView(dueLine)
             }

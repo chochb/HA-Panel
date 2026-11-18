@@ -257,7 +257,7 @@ object MoreInfoControls {
     class ControlButton(ctx: Context, icon: String?, text: String? = null, radiusDp: Float = Theme.px("ha-border-radius-6xl") ?: 36f, onClick: () -> Unit) : FrameLayout(ctx) {
         private val fill = GradientDrawable().apply { cornerRadius = ctx.dpf(radiusDp) }
         val label: android.widget.TextView? = text?.let { t -> android.widget.TextView(ctx).apply {
-            this.text = t; setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(Theme.color("control-button-icon-color", C.TEXT))
+            this.text = t; haFont("m", 14f); setTextColor(Theme.color("control-button-icon-color", C.TEXT))
             typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL); gravity = Gravity.CENTER } }
         init {
             setFill(null)
@@ -383,17 +383,17 @@ object MoreInfoControls {
             addView(empty, FrameLayout.LayoutParams(ctx.dpi(240), ctx.dpi(240), Gravity.CENTER).apply { })
         }
         into.addView(coverBox, LinearLayout.LayoutParams(MATCH, ctx.dpi(320)))
-        val title = android.widget.TextView(ctx).apply { setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 20f); setTextColor(C.TEXT); maxLines = 1
+        val title = android.widget.TextView(ctx).apply { haFont("xl", 20f); setTextColor(C.TEXT); maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END; typeface = android.graphics.Typeface.DEFAULT_BOLD }
-        val artist = android.widget.TextView(ctx).apply { setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 16f); setTextColor(C.DIM); maxLines = 1
+        val artist = android.widget.TextView(ctx).apply { haFont("l", 16f); setTextColor(C.DIM); maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END }
         val info = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(ctx.dpi(8), ctx.dpi(8), 0, ctx.dpi(8)); addView(title); addView(artist) }
         into.addView(info, LinearLayout.LayoutParams(MATCH, WRAP))
         // Fortschritt
         val pos = HaSlider(ctx) { fr -> val d = p.state(id)?.attrs?.optDouble("media_duration", 0.0) ?: 0.0
             if (d > 0) p.callEntity("media_player.media_seek", id, JSONObject().put("seek_position", (fr * d).roundToInt())) }.apply { radiusDp = 4f }
-        val tStart = android.widget.TextView(ctx).apply { setTextColor(C.DIM); setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 12f) }
-        val tEnd = android.widget.TextView(ctx).apply { setTextColor(C.DIM); setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 12f) }
+        val tStart = android.widget.TextView(ctx).apply { setTextColor(C.DIM); haFont("s", 12f) }
+        val tEnd = android.widget.TextView(ctx).apply { setTextColor(C.DIM); haFont("s", 12f) }
         val posBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
             addView(pos, LinearLayout.LayoutParams(MATCH, ctx.dpi(8)).apply { topMargin = ctx.dpi(8) })
             addView(LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; addView(tStart, LinearLayout.LayoutParams(0, WRAP, 1f)); addView(tEnd) },

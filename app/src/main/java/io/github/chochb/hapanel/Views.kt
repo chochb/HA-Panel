@@ -6,6 +6,7 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.view.Gravity
 import android.widget.TextView
+import android.util.TypedValue
 import java.util.Locale
 
 /** Grundfarben der App aus dem HA-Theme (Theme.kt); die Zahlen sind nur Ersatz (HA-Standard dunkel). */
@@ -74,3 +75,10 @@ fun makeButton(ctx: Context, label: String, onClick: () -> Unit): TextView = Tex
 }
 
 fun fmt1(v: Double): String = String.format(I18n.locale, "%.1f", v)
+
+
+/** Schrift wie im HA-Frontend: Größe (Token wie `m` oder CSS-Kette) und optional Stärke – jedes Theme kann andocken. */
+fun TextView.haFont(size: String, def: Float, weight: String? = null, defWeight: Int = 400) {
+    setTextSize(TypedValue.COMPLEX_UNIT_DIP, Theme.fs(size, def))
+    if (weight != null) typeface = Theme.typeface(Theme.fw(weight, defWeight))
+}

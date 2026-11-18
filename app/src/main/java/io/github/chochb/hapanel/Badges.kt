@@ -37,7 +37,7 @@ object Badges {
      */
     private fun mushroom(card: JSONObject, p: Panel, pill: LinearLayout, icon: IconView, text: TextView) {
         val ctx = p.act
-        val label = TextView(ctx).apply { textSize = 10f; setTextColor(C.DIM); visibility = View.GONE }
+        val label = TextView(ctx).apply { haFont("var(--ha-badge-font-size, var(--ha-font-size-s))", 10f); setTextColor(C.DIM); visibility = View.GONE }
         pill.removeView(text)
         val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(label); addView(text) }
         pill.addView(col, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(8) })
@@ -75,8 +75,7 @@ object Badges {
         }
         val icon = IconView(ctx, 18, false)
         val text = TextView(ctx).apply {
-            textSize = 12f; setTextColor(C.TEXT); letterSpacing = 0.1f / 12f
-            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            haFont("var(--ha-badge-font-size, var(--ha-font-size-s))", 12f, "medium"); setTextColor(C.TEXT); letterSpacing = 0.1f / 12f
         }
         pill.addView(icon, LinearLayout.LayoutParams(WRAP, WRAP))
         pill.addView(text, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(8) })

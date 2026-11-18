@@ -65,11 +65,11 @@ object HeadingCard : CardType {
         val text = card.optString("heading")
         if (text.isNotEmpty()) content.addView(TextView(ctx).apply {
             this.text = text
-            setTextSize(TypedValue.COMPLEX_UNIT_DIP, if (title) 16f else 14f)
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, if (title) Theme.fs("var(--ha-heading-card-title-font-size, var(--ha-font-size-l))", 16f) else Theme.fs("var(--ha-heading-card-subtitle-font-size, var(--ha-font-size-m))", 14f))
             setTextColor(color)
             letterSpacing = 0.1f / (if (title) 16f else 14f)
             includeFontPadding = false
-            typeface = Typeface.create(if (title) "sans-serif" else "sans-serif-medium", Typeface.NORMAL)
+            typeface = Theme.typeface(if (title) Theme.fw("var(--ha-heading-card-title-font-weight, var(--ha-font-weight-normal))", 400) else Theme.fw("var(--ha-heading-card-subtitle-font-weight, var(--ha-font-weight-medium))", 500))
             maxLines = 1; ellipsize = TextUtils.TruncateAt.END
         }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { width = WRAP })
         if (hasTap) {

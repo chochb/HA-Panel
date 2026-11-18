@@ -78,7 +78,7 @@ object MoreInfo {
             background = GradientDrawable().apply { setColor(Theme.color(arrayOf("ha-bottom-sheet-handle-color", "divider-color"), HaUi.alpha(C.DIM, 0.3f))); cornerRadius = ctx.dpf(Theme.len("var(--ha-border-radius-md)") ?: 8f) }
         }, LinearLayout.LayoutParams(ctx.dpi(40), ctx.dpi(4)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = ctx.dpi(6) })
 
-        val body = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        val body = ShadowHost(ctx).apply { orientation = LinearLayout.VERTICAL }  // Kartenschatten auch im Dialog
         val scroll = ScrollView(ctx).apply { addView(body); isVerticalScrollBarEnabled = false }
         var historyView = false
         lateinit var header: Header
@@ -143,11 +143,11 @@ object MoreInfo {
             val title = parts.lastOrNull() ?: friendly
             val crumbs = parts.dropLast(1)
             if (crumbs.isNotEmpty()) col.addView(TextView(ctx).apply {
-                text = crumbs.joinToString(" ▸ "); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(C.DIM)
+                text = crumbs.joinToString(" ▸ "); haFont("m", 14f); setTextColor(C.DIM)
                 maxLines = 1; ellipsize = TextUtils.TruncateAt.END; includeFontPadding = false
             })
             main.apply {
-                text = title; setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20f); setTextColor(C.TEXT)
+                text = title; haFont("xl", 20f); setTextColor(C.TEXT)
                 maxLines = 1; ellipsize = TextUtils.TruncateAt.END
                 setPadding(0, ctx.dpi(2), 0, 0)
             }
@@ -174,7 +174,7 @@ object MoreInfo {
         val content = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(ctx.dpi(24), ctx.dpi(8), ctx.dpi(24), ctx.dpi(24)) }
         body.addView(content, LinearLayout.LayoutParams(MATCH, WRAP))
         if (p.state(id) == null) content.addView(TextView(ctx).apply {
-            text = I18n.s(R.string.unavailable); setTextColor(Theme.color("warning-color", 0xFFFFA600.toInt())); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
+            text = I18n.s(R.string.unavailable); setTextColor(Theme.color("warning-color", 0xFFFFA600.toInt())); haFont("m", 14f)
         })
         if (d !in NEW && d != "camera") {
             EntitiesCard.row(JSONObject().put("entity", id).put("tap_action", JSONObject().put("action", "none"))
@@ -213,7 +213,7 @@ object MoreInfo {
     }
 
     private fun sectionTitle(ctx: Context, s: String) = TextView(ctx).apply {
-        text = s; setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f); setTextColor(C.TEXT)
+        text = s; haFont("l", 16f); setTextColor(C.TEXT)
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         setPadding(ctx.dpi(24), 0, ctx.dpi(24), ctx.dpi(8))
     }
@@ -231,7 +231,7 @@ object MoreInfo {
                 list.removeAllViews()
                 val items = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.reversed().take(100)
                 if (!ok || items.isEmpty()) {
-                    list.addView(TextView(ctx).apply { text = I18n.s(R.string.logbook_none); setTextColor(C.DIM); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f) })
+                    list.addView(TextView(ctx).apply { text = I18n.s(R.string.logbook_none); setTextColor(C.DIM); haFont("m", 14f) })
                     return@runOnUiThread
                 }
                 val attrs = p.state(id)?.attrs ?: JSONObject()
@@ -240,10 +240,10 @@ object MoreInfo {
                     val label = if (s.isNotEmpty()) Ha.stateText(id, EntityState(s, attrs)) else e.optString("message")
                     val whenSec = e.optDouble("when", 0.0)
                     val row = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(0, ctx.dpi(6), 0, ctx.dpi(6)) }
-                    row.addView(TextView(ctx).apply { text = label; setTextColor(C.TEXT); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f) })
+                    row.addView(TextView(ctx).apply { text = label; setTextColor(C.TEXT); haFont("m", 14f) })
                     row.addView(TextView(ctx).apply {
                         text = TodoListCard.relative(Instant.ofEpochMilli((whenSec * 1000).toLong()).atZone(ZoneId.systemDefault()))
-                        setTextColor(C.DIM); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f)
+                        setTextColor(C.DIM); haFont("s", 12f)
                     })
                     list.addView(row)
                 }
@@ -294,7 +294,7 @@ object MoreInfo {
         val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
         val state = TextView(ctx).apply { setTextSize(TypedValue.COMPLEX_UNIT_DIP, 36f); setTextColor(C.TEXT); gravity = Gravity.CENTER }
         val time = TextView(ctx).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f); setTextColor(C.TEXT); gravity = Gravity.CENTER
+            haFont("l", 16f); setTextColor(C.TEXT); gravity = Gravity.CENTER
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); setPadding(0, ctx.dpi(4), 0, ctx.dpi(4))
         }
         col.addView(state); col.addView(time, LinearLayout.LayoutParams(WRAP, WRAP).apply { bottomMargin = ctx.dpi(20) })
@@ -319,7 +319,7 @@ object MoreInfo {
         val arrow = IconView(ctx, 24, false).apply { set("mdi:chevron-down", C.TEXT, false) }
         val head = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(48)
-            addView(TextView(ctx).apply { text = I18n.s(R.string.mi_attributes); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(C.TEXT)
+            addView(TextView(ctx).apply { text = I18n.s(R.string.mi_attributes); haFont("m", 14f); setTextColor(C.TEXT)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) }, LinearLayout.LayoutParams(0, WRAP, 1f))
             addView(arrow)
             setOnClickListener {
@@ -340,9 +340,9 @@ object MoreInfo {
                 else -> Registry.translateAttr(id, k, v.toString()) ?: v.toString()
             }
             val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, ctx.dpi(6), 0, ctx.dpi(6)) }
-            row.addView(TextView(ctx).apply { this.text = k.replace('_', ' ').replaceFirstChar { it.uppercase(I18n.locale) }; setTextColor(C.TEXT); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f) },
+            row.addView(TextView(ctx).apply { this.text = k.replace('_', ' ').replaceFirstChar { it.uppercase(I18n.locale) }; setTextColor(C.TEXT); haFont("m", 14f) },
                 LinearLayout.LayoutParams(0, WRAP, 1f))
-            row.addView(TextView(ctx).apply { this.text = text; setTextColor(C.TEXT); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f); gravity = Gravity.END },
+            row.addView(TextView(ctx).apply { this.text = text; setTextColor(C.TEXT); haFont("m", 14f); gravity = Gravity.END },
                 LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(8) })
             box.addView(row)
         }

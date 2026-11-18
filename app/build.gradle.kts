@@ -10,8 +10,8 @@ android {
         applicationId = "io.github.chochb.hapanel"
         minSdk = 24
         targetSdk = 36
-        versionCode = 56
-        versionName = "0.55"
+        versionCode = 59
+        versionName = "0.58"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

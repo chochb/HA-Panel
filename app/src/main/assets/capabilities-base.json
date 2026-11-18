@@ -404,18 +404,12 @@
       }
     },
     "partial": {
-      "ha-card-box-shadow": {
-        "en": "Drawn on view pages (Gaussian blur like CSS); missing in dialogs and pop-ups",
-        "de": "Auf Ansichtsseiten gezeichnet (Gauß-Unschärfe wie CSS); in Dialogen und Pop-ups fehlt er"
-      },
+      "ha-card-box-shadow": null,
       "ha-card-backdrop-filter": {
         "en": "Imitated: blur, saturate, contrast and brightness over the background image only – other cards behind are not blurred",
         "de": "Nachgebildet: nur blur, saturate, contrast und brightness über dem Hintergrundbild – dahinterliegende Karten werden nicht weichgezeichnet"
       },
-      "bubble-box-shadow": {
-        "en": "Drawn like the card shadow on view pages (bubble-card); missing in dialogs and pop-ups",
-        "de": "Wie der Kartenschatten auf Ansichtsseiten gezeichnet (bubble-card); in Dialogen und Pop-ups fehlt er"
-      },
+      "bubble-box-shadow": null,
       "*box-shadow*": {
         "en": "Only the card shadow (ha-card-box-shadow) is drawn – this shadow is not",
         "de": "Nur der Kartenschatten (ha-card-box-shadow) wird gezeichnet – dieser Schatten nicht"
@@ -431,18 +425,6 @@
       "*backdrop-filter": {
         "en": "Backdrop filters outside cards are not imitated",
         "de": "Hintergrundfilter außerhalb von Karten werden nicht nachgebildet"
-      },
-      "*font-family*": {
-        "en": "The display uses its system font",
-        "de": "Das Display nutzt seine Systemschrift"
-      },
-      "*font-size*": {
-        "en": "Font sizes from the theme are not applied",
-        "de": "Schriftgrößen aus dem Theme werden nicht übernommen"
-      },
-      "*font-weight*": {
-        "en": "Font weights from the theme are not applied",
-        "de": "Schriftstärken aus dem Theme werden nicht übernommen"
       }
     },
     "ignored": [
@@ -498,7 +480,10 @@
       "ha-switch-thumb-size",
       "ha-switch-width",
       "*-hover",
-      "switch-*"
+      "switch-*",
+      "card-mod-sidebar",
+      "card-mod-drawer",
+      "card-mod-config"
     ]
   }
 }

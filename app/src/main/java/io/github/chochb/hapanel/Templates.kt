@@ -1,5 +1,6 @@
 package io.github.chochb.hapanel
 
+import kotlin.math.roundToInt
 import android.graphics.Color
 import android.graphics.Typeface
 import android.text.Html
@@ -96,7 +97,7 @@ object Templates {
     fun markdownCard(card: JSONObject, p: Panel): View {
         val ctx = p.act
         val tv = TextView(ctx).apply {
-            textSize = 14f; setTextColor(C.TEXT); setLineSpacing(0f, 1.15f); setLinkTextColor(C.PRIMARY)
+            haFont("m", 14f); setTextColor(C.TEXT); setLineSpacing(0f, 1.15f); setLinkTextColor(C.PRIMARY)
             setPadding(ctx.dpi(14), ctx.dpi(10), ctx.dpi(14), ctx.dpi(10))
             if (!card.optBoolean("text_only")) background = cardShape(ctx, cardModBackground(card) ?: C.TILE, !cardModNoBorder(card))
         }
@@ -119,10 +120,10 @@ object Templates {
             background = cardBg(ctx, cardModBackground(card) ?: C.TILE, !cardModNoBorder(card))
             setPadding(ctx.dpi(10), ctx.dpi(8), ctx.dpi(10), ctx.dpi(8))
         }
-        val icon = IconView(ctx, 36, true)
-        val primary = TextView(ctx).apply { textSize = 14f; setTextColor(C.TEXT); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        val icon = IconView(ctx, (Theme.len("var(--mush-icon-size, 36px)") ?: 36f).roundToInt(), true)
+        val primary = TextView(ctx).apply { haFont("var(--mush-card-primary-font-size, 14px)", 14f, "var(--mush-card-primary-font-weight, 500)"); setTextColor(C.TEXT)
             if (vertical) gravity = Gravity.CENTER_HORIZONTAL }
-        val secondary = TextView(ctx).apply { textSize = 12f; setTextColor(C.DIM); if (vertical) gravity = Gravity.CENTER_HORIZONTAL }
+        val secondary = TextView(ctx).apply { haFont("var(--mush-card-secondary-font-size, 12px)", 12f, "var(--mush-card-secondary-font-weight, 400)"); setTextColor(C.DIM); if (vertical) gravity = Gravity.CENTER_HORIZONTAL }
         val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(primary); addView(secondary)
             if (vertical) gravity = Gravity.CENTER_HORIZONTAL }
         root.addView(icon, icon.lp())

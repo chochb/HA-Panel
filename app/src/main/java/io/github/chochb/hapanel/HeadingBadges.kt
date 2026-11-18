@@ -101,7 +101,7 @@ object HeadingBadges {
         }
         if (text != null) pill.addView(TextView(ctx).apply {
             this.text = text
-            setTextSize(TypedValue.COMPLEX_UNIT_DIP, size("ha-heading-badge-font-size", 12f))
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, Theme.fs("var(--ha-heading-badge-font-size, var(--ha-font-size-s))", 12f))
             setTextColor(content); includeFontPadding = false; maxLines = 1
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             setPadding(ctx.dpi(4), 0, ctx.dpi(4), 0)
@@ -126,7 +126,7 @@ object HeadingBadges {
         }
         val icon = IconView(ctx, 16, false)
         val text = TextView(ctx).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_DIP, size("ha-heading-badge-font-size", 14f))
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, Theme.fs("var(--ha-heading-badge-font-size, var(--ha-font-size-m))", 14f))
             setTextColor(textColor); includeFontPadding = false; maxLines = 1
             letterSpacing = 0.1f / 14f
         }

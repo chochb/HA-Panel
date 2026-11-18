@@ -96,13 +96,13 @@ object TileCard : CardType {
         val iconBg = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL }
         val icon = IconView(ctx, 36, false).apply { setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 24f); background = iconBg }
         val name = TextView(ctx).apply {
-            setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); letterSpacing = 0.1f / 14f
+            haFont("var(--ha-tile-info-primary-font-size, var(--ha-font-size-m))", 14f); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            typeface = Theme.typeface(Theme.fw("var(--ha-tile-info-primary-font-weight, var(--ha-font-weight-medium))", 500)); letterSpacing = 0.1f / 14f
             includeFontPadding = false; setLineSpacing(0f, 1f); minHeight = ctx.dpi(21)
             gravity = if (vertical) Gravity.CENTER else Gravity.START or Gravity.CENTER_VERTICAL
         }
         val state = TextView(ctx).apply {
-            setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 12f); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            haFont("var(--ha-tile-info-secondary-font-size, var(--ha-font-size-s))", 12f, "var(--ha-tile-info-secondary-font-weight, var(--ha-font-weight-normal))"); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             letterSpacing = 0.4f / 12f; includeFontPadding = false
             gravity = if (vertical) Gravity.CENTER else Gravity.START
         }

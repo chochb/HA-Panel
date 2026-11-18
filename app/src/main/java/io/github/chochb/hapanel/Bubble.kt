@@ -392,7 +392,9 @@ object Bubble {
         } finally {
             p.scope = prev
         }
-        val scroll = ScrollView(ctx).apply { addView(grid) }
+        // Außenschatten der Karten zeichnet wie auf der Ansichtsseite eine ShadowHost-Spalte unter ihnen
+        val host = ShadowHost(ctx).apply { orientation = LinearLayout.VERTICAL; addView(grid, LinearLayout.LayoutParams(MATCH, WRAP)) }
+        val scroll = ScrollView(ctx).apply { addView(host) }
         col.addView(scroll, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(12) })
         return col
     }

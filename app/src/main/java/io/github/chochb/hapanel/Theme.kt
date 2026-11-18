@@ -337,17 +337,82 @@ object Theme {
      * CSS-Länge wie im HA-Frontend auswerten: var()-Ketten mit Ersatzwerten, min()/max(), px, % (bezogen auf [ref]).
      * Damit greifen dieselben Variablenketten wie in HA – jedes Theme kann an jeder Stelle der Kette andocken.
      */
-    fun len(expr: String, ref: Float = 0f): Float? = evalLen(expand(expr, 0).trim(), ref)
+    fun len(expr: String, ref: Float = 0f, em: Float = 16f): Float? = evalLen(expand(expr, 0).trim(), ref, em)
 
-    private fun evalLen(t: String, ref: Float): Float? {
+    private fun evalLen(t: String, ref: Float, em: Float = 16f): Float? {
         Regex("^(min|max)\\((.*)\\)$").find(t)?.let { m ->
-            val vals = splitTop(m.groupValues[2]).mapNotNull { evalLen(it.trim(), ref) }
+            val vals = splitTop(m.groupValues[2]).mapNotNull { evalLen(it.trim(), ref, em) }
             if (vals.isEmpty()) return null
             return if (m.groupValues[1] == "min") vals.min() else vals.max()
         }
+        Regex("^calc\\((.*)\\)$").find(t)?.let { return Calc(it.groupValues[1], ref, em).run() }
         Regex("^(-?[0-9]*\\.?[0-9]+)(px)?$").find(t)?.let { return it.groupValues[1].toFloatOrNull() }
         Regex("^(-?[0-9]*\\.?[0-9]+)%$").find(t)?.let { return it.groupValues[1].toFloat() / 100f * ref }
+        Regex("^(-?[0-9]*\\.?[0-9]+)(em|rem)$").find(t)?.let { return it.groupValues[1].toFloat() * (if (it.groupValues[2] == "rem") 16f else em) }
         return null
+    }
+
+    /** calc() wie CSS: + - * / und Klammern, Einheiten px, %, em, rem; min()/max() geschachtelt. */
+    private class Calc(val s: String, val ref: Float, val em: Float) {
+        var i = 0
+        fun run(): Float? = try { val v = sum(); ws(); if (i == s.length) v else null } catch (e: Exception) { null }
+        fun ws() { while (i < s.length && s[i].isWhitespace()) i++ }
+        fun sum(): Float { var v = prod(); while (true) { ws(); if (i >= s.length) return v
+            when (s[i]) { '+' -> { i++; v += prod() }; '-' -> { i++; v -= prod() }; else -> return v } } }
+        fun prod(): Float { var v = atom(); while (true) { ws(); if (i >= s.length) return v
+            when (s[i]) { '*' -> { i++; v *= atom() }; '/' -> { i++; v /= atom() }; else -> return v } } }
+        fun atom(): Float {
+            ws()
+            if (s[i] == '(') { i++; val v = sum(); ws(); i++; return v }
+            val fn = Regex("^(calc|min|max)\\(").find(s.substring(i))
+            if (fn != null) {
+                var lvl = 0; val st = i
+                while (i < s.length) { if (s[i] == '(') lvl++ else if (s[i] == ')') { lvl--; if (lvl == 0) { i++; break } }; i++ }
+                return Theme.evalLen(s.substring(st, i), ref, em) ?: throw IllegalArgumentException()
+            }
+            val m = Regex("^-?[0-9]*\\.?[0-9]+(px|%|em|rem)?").find(s.substring(i)) ?: throw IllegalArgumentException()
+            i += m.value.length
+            return Theme.evalLen(m.value, ref, em) ?: m.value.toFloat()
+        }
+    }
+
+    // --- Schrift wie HA (--ha-font-size-*, --ha-font-weight-*) ---
+
+    /** Schriftgröße in dp: Token (`m`, `xl` …) → `var(--ha-font-size-<t>)`, sonst beliebiger CSS-Ausdruck (Kette). */
+    fun fs(expr: String, def: Float, em: Float = 16f): Float =
+        len(if (expr.contains("(") || expr.endsWith("px")) expr else "var(--ha-font-size-$expr)", 0f, em) ?: def
+
+    /** Schriftstärke: Token (`medium`, `bold`, `body` …) → `var(--ha-font-weight-<t>)`, sonst CSS-Ausdruck. */
+    fun fw(expr: String, def: Int): Int {
+        val v = expand(if (expr.contains("(") || expr[0].isDigit()) expr else "var(--ha-font-weight-$expr)", 0).trim()
+        return when (v) { "normal" -> 400; "bold" -> 700; "lighter" -> 300; "bolder" -> 700; else -> v.toFloatOrNull()?.toInt() ?: def }
+    }
+
+    /** Schriftfamilien, die Android mitbringt (fonts.xml samt Aliasen), wie der Browser sie auflöst. */
+    private val FAMILIES = mapOf(
+        "roboto" to "sans-serif", "noto" to "sans-serif", "noto sans" to "sans-serif", "sans-serif" to "sans-serif",
+        "system-ui" to "sans-serif", "ui-sans-serif" to "sans-serif", "arial" to "sans-serif", "helvetica" to "sans-serif",
+        "tahoma" to "sans-serif", "verdana" to "sans-serif",
+        "serif" to "serif", "ui-serif" to "serif", "times" to "serif", "times new roman" to "serif", "georgia" to "serif",
+        "palatino" to "serif", "baskerville" to "serif", "goudy" to "serif", "noto serif" to "serif",
+        "monospace" to "monospace", "ui-monospace" to "monospace", "courier" to "monospace", "courier new" to "monospace",
+        "monaco" to "monospace", "droid sans mono" to "monospace", "cutive mono" to "monospace")
+
+    /** font-family-Liste wie der Browser auflösen: erste auf dem Gerät vorhandene Familie, sonst null. */
+    fun family(expr: String): String? = splitTop(expand(expr, 0), ',')
+        .map { it.trim().trim('"', '\'').lowercase() }.firstNotNullOfOrNull { FAMILIES[it] }
+
+    /** Typeface zur CSS-Stärke in der Familie des Themes (Roboto: light/regular/medium/bold; ab Android 9 jede Stärke). */
+    fun typeface(weight: Int, familyVar: String = "var(--ha-font-family-body)"): android.graphics.Typeface {
+        val fam = family(familyVar) ?: "sans-serif"
+        if (android.os.Build.VERSION.SDK_INT >= 28) return android.graphics.Typeface.create(android.graphics.Typeface.create(fam, android.graphics.Typeface.NORMAL), weight.coerceIn(1, 1000), false)
+        if (fam != "sans-serif") return android.graphics.Typeface.create(fam, if (weight >= 600) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+        return when {
+            weight < 350 -> android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
+            weight < 450 -> android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
+            weight < 600 -> android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+            else -> android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+        }
     }
 
     private fun splitTop(s: String): List<String> {
@@ -394,6 +459,11 @@ object Theme {
         fun refs(v: String?) = v?.let { Regex("var\\(\\s*--([A-Za-z0-9_-]+)").findAll(it).map { m -> m.groupValues[1] }.toList() } ?: emptyList()
         // Auswertbar: von der App gelesen (zur Laufzeit) oder lesbar (Quellen/Muster), dazu alles, worauf diese per var() verweisen
         val readable = all.filter { k -> k in used || k in readNames || readPatterns.any { it.matches(k) } }.toMutableSet()
+        // Schriftfamilien: wirksam, wenn die Liste (wie im Browser) auf eine Familie des Geräts führt
+        for (k in all) if (k.contains("font-family")) {
+            val v = value(k) ?: continue
+            if (family(v) != null) readable += k else unparsed[k] = v.take(200)
+        }
         // auch über Standardwerte: liest die App z. B. ha-color-fill-primary-normal-resting, wirkt das Theme über ha-color-primary-*
         val queue = ArrayDeque(readable + (readNames + used).filter { it !in all })
         while (queue.isNotEmpty()) for (r in refs(value(queue.removeFirst()))) if (r in all && readable.add(r)) queue.add(r)
