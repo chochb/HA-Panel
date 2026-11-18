@@ -60,7 +60,7 @@ object HeadingCard : CardType {
         }
         card.optString("icon").takeIf { it.isNotEmpty() }?.let {
             content.addView(IconView(ctx, 18, false).apply { set(it, color, false) },
-                LinearLayout.LayoutParams(WRAP, WRAP).apply { marginEnd = ctx.dpi(8) })
+                LinearLayout.LayoutParams(WRAP, WRAP).apply { marginEnd = ctx.space(2) })
         }
         val text = card.optString("heading")
         if (text.isNotEmpty()) content.addView(TextView(ctx).apply {
@@ -74,7 +74,7 @@ object HeadingCard : CardType {
         }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { width = WRAP })
         if (hasTap) {
             content.addView(IconView(ctx, 18, false).apply { set("mdi:chevron-right", color, false) },
-                LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(8) })
+                LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.space(2) })
             // HA: nur tap_action (actionHandler ohne hold/double_tap)
             attachActions(content, p, JSONObject().put("tap_action", tap), null, "none", defHold = "none")
         }
@@ -86,11 +86,11 @@ object HeadingCard : CardType {
      * Badges rechts (flex 0 auto, schrumpfen), Abstand 8, Innenabstand 0 4, senkrecht mittig, mindestens 24 hoch.
      */
     class HeadingRow(ctx: Context, private val content: View, private val badges: View?) : ViewGroup(ctx) {
-        private val gap = ctx.dpi(8)
+        private val gap = ctx.space(2)
         private val minContent = ctx.dpi(150)
 
         init {
-            setPadding(ctx.dpi(4), 0, ctx.dpi(4), 0)
+            setPadding(ctx.space(1), 0, ctx.space(1), 0)
             minimumHeight = ctx.dpi(24)
             addView(content)
             if (badges != null) addView(badges)

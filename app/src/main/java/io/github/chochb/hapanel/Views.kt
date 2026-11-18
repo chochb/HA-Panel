@@ -49,6 +49,8 @@ typealias ClientRef = () -> HaClient?
 
 fun Context.dpf(v: Float): Float = v * resources.displayMetrics.density
 fun Context.dpi(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+/** HA-Abstand `--ha-space-<n>` in Pixeln (Theme kann ihn ändern). */
+fun Context.space(n: Int): Int = (Theme.space(n) * resources.displayMetrics.density).toInt()
 
 fun roundBg(color: Int, radius: Float): GradientDrawable =
     GradientDrawable().apply { setColor(color); cornerRadius = radius }

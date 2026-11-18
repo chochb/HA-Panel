@@ -385,6 +385,9 @@ object Theme {
         }
     }
 
+    /** Abstand wie HA `--ha-space-<n>` (Standard n × 4 px), in dp. */
+    fun space(n: Int): Float = len("var(--ha-space-$n)") ?: (n * 4f)
+
     // --- Schrift wie HA (--ha-font-size-*, --ha-font-weight-*) ---
 
     /** Schriftgröße in dp: Token (`m`, `xl` …) → `var(--ha-font-size-<t>)`, sonst beliebiger CSS-Ausdruck (Kette). */

@@ -5,10 +5,14 @@ import android.view.View
 import android.view.ViewGroup
 import kotlin.math.max
 
-/** 12-Spalten-Raster wie in HA-Sections (Zeile 56 dp, Abstand 8 dp). Ausgeblendete Karten ruecken nach. */
+/**
+ * 12-Spalten-Raster wie hui-section: Zeile --ha-section-grid-row-height (56), Abstände --ha-section-grid-column-gap
+ * und --ha-section-grid-row-gap (je 8). Ausgeblendete Karten ruecken nach.
+ */
 class SectionGrid(ctx: Context, private val columns: Int = 12) : ViewGroup(ctx) {
-    private val gap = ctx.dpi(8)
-    private val rowH = ctx.dpi(56)
+    private val gap = ctx.dpf(Theme.len("var(--ha-section-grid-column-gap, 8px)") ?: 8f).toInt()
+    private val rgap = ctx.dpf(Theme.len("var(--ha-section-grid-row-gap, 8px)") ?: 8f).toInt()
+    private val rowH = ctx.dpf(Theme.len("var(--ha-section-grid-row-height, 56px)") ?: 56f).toInt()
     private val xs = ArrayList<Int>()
     private val ys = ArrayList<Int>()
 
@@ -38,9 +42,9 @@ class SectionGrid(ctx: Context, private val columns: Int = 12) : ViewGroup(ctx) 
             if (c.visibility == View.GONE) { xs += 0; ys += 0; continue }
             val lp = c.layoutParams as? LP ?: LP(columns, 0)
             val span = lp.cols.coerceIn(1, columns)
-            if (x + span > columns) { stretch(); y += rowMax + gap; x = 0; rowMax = 0 }
+            if (x + span > columns) { stretch(); y += rowMax + rgap; x = 0; rowMax = 0 }
             val cw = (colW * span + gap * (span - 1)).toInt()
-            val hs = if (lp.rows > 0) MeasureSpec.makeMeasureSpec(rowH * lp.rows + gap * (lp.rows - 1), MeasureSpec.EXACTLY)
+            val hs = if (lp.rows > 0) MeasureSpec.makeMeasureSpec(rowH * lp.rows + rgap * (lp.rows - 1), MeasureSpec.EXACTLY)
             else MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
             c.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), hs)
             if (lp.rows <= 0) autoInRow += c

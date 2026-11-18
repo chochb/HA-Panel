@@ -159,6 +159,10 @@
   "ha-heading-card-title-color",
   "ha-heading-card-title-font-size",
   "ha-heading-card-title-font-weight",
+  "ha-section-grid-column-gap",
+  "ha-section-grid-row-gap",
+  "ha-section-grid-row-height",
+  "ha-space",
   "ha-switch-background-color",
   "ha-switch-border-color",
   "ha-switch-checked-background-color",
@@ -414,6 +418,7 @@
   "mush-rgb-*",
   "weather-icon-*",
   "ha-font-size-*",
-  "ha-font-weight-*"
+  "ha-font-weight-*",
+  "ha-space-*"
  ]
 }

@@ -41,7 +41,7 @@ object Badges {
         val label = TextView(ctx).apply { haFont("var(--ha-badge-font-size, var(--ha-font-size-s))", 10f); setTextColor(C.DIM); visibility = View.GONE }
         pill.removeView(text)
         val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(label); addView(text) }
-        pill.addView(col, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(8) })
+        pill.addView(col, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.space(2) })
         val id = card.optString("entity").ifEmpty { null }
         var style: CardMod.Style? = CardMod.static(card)
         var iconName = ""
@@ -79,7 +79,7 @@ object Badges {
             haFont("var(--ha-badge-font-size, var(--ha-font-size-s))", 12f, "medium"); setTextColor(C.TEXT); letterSpacing = 0.1f / 12f
         }
         pill.addView(icon, LinearLayout.LayoutParams(WRAP, WRAP))
-        pill.addView(text, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(8) })
+        pill.addView(text, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.space(2) })
         when (card.optString("type", "entity")) {
             "shortcut" -> {
                 // color: benannte Farbe für das Symbol

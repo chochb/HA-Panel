@@ -91,7 +91,7 @@ object TileCard : CardType {
             gravity = Gravity.CENTER
             if (!vertical) gravity = Gravity.CENTER_VERTICAL
             minimumHeight = ctx.dpi(56)
-            if (vertical) setPadding(ctx.dpi(8), ctx.dpi(10), ctx.dpi(8), ctx.dpi(10)) else setPadding(ctx.dpi(10), 0, ctx.dpi(10), 0)
+            if (vertical) setPadding(ctx.space(2), ctx.dpi(10), ctx.space(2), ctx.dpi(10)) else setPadding(ctx.dpi(10), 0, ctx.dpi(10), 0)
         }
         val iconBg = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL }
         val icon = IconView(ctx, 36, false).apply { setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 24f); background = iconBg }
@@ -147,7 +147,7 @@ object TileCard : CardType {
             val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             row.addView(content, LinearLayout.LayoutParams(0, MATCH, 1f))
             val h = if (below.isEmpty() || fixedRows == null) 36 else HaUi.HEIGHT
-            row.addView(feats[0], LinearLayout.LayoutParams(0, ctx.dpi(h), 1f).apply { marginEnd = ctx.dpi(12) })
+            row.addView(feats[0], LinearLayout.LayoutParams(0, ctx.dpi(h), 1f).apply { marginEnd = ctx.space(3) })
             root.addView(row, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { height = 0 })
             row.minimumHeight = ctx.dpi(56)
         } else {
@@ -156,7 +156,7 @@ object TileCard : CardType {
         if (below.isNotEmpty()) {
             val box = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(ctx.dpi(12), 0, ctx.dpi(12), ctx.dpi(12))
+                setPadding(ctx.space(3), 0, ctx.space(3), ctx.space(3))
             }
             // inline: übrige Funktionen in bis zu 2 Spalten (hui-card-features columns), letzte ungerade über beide
             val cols = if (inline) minOf(below.size, 2).coerceAtLeast(1) else 1
