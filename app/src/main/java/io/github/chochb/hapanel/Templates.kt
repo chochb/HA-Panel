@@ -58,7 +58,9 @@ object Templates {
             val h = Regex("^(#{1,6})\\s+(.*)").find(l)
             if (h != null) l = "<b>${h.groupValues[2]}</b>"
             if (l.trimStart().startsWith("- ") || l.trimStart().startsWith("* ")) l = "• " + l.trimStart().substring(2)
-            l.replace(Regex("\\*\\*(.+?)\\*\\*"), "<b>$1</b>").replace(Regex("(?<![*\\w])\\*(?!\\s)(.+?)\\*"), "<i>$1</i>")
+            // Links [Text](Adresse) wie HA als Link (Primärfarbe); auf dem Display nicht antippbar
+            l.replace(Regex("\\[([^\\]]+)\\]\\(([^)\\s]+)\\)"), "<a href=\"$2\">$1</a>")
+                .replace(Regex("\\*\\*(.+?)\\*\\*"), "<b>$1</b>").replace(Regex("(?<![*\\w])\\*(?!\\s)(.+?)\\*"), "<i>$1</i>")
         }
         val sp = Html.fromHtml(html)
         return if (s.endsWith(" ") && !sp.endsWith(" ")) SpannableStringBuilder(sp).append(" ") else sp
@@ -94,7 +96,7 @@ object Templates {
     fun markdownCard(card: JSONObject, p: Panel): View {
         val ctx = p.act
         val tv = TextView(ctx).apply {
-            textSize = 14f; setTextColor(C.TEXT); setLineSpacing(0f, 1.15f)
+            textSize = 14f; setTextColor(C.TEXT); setLineSpacing(0f, 1.15f); setLinkTextColor(C.PRIMARY)
             setPadding(ctx.dpi(14), ctx.dpi(10), ctx.dpi(14), ctx.dpi(10))
             if (!card.optBoolean("text_only")) background = cardShape(ctx, cardModBackground(card) ?: C.TILE, !cardModNoBorder(card))
         }
