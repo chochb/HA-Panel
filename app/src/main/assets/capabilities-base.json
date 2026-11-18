@@ -407,20 +407,24 @@
     "partial": {
       "card-mod-card": {
         "en": "Partly applied: CSS variables plus background, box-shadow, border and backdrop-filter per card type (also ::before); other properties and selectors with :has, attributes or deeper descendants are not",
-        "de": "Teilweise: CSS-Variablen sowie background, box-shadow, border und backdrop-filter je Kartentyp (auch ::before); andere Eigenschaften und Selektoren mit :has, Attributen oder tieferen Nachfahren nicht"
+        "de": "Teilweise: CSS-Variablen sowie background, box-shadow, border und backdrop-filter je Kartentyp (auch ::before); andere Eigenschaften und Selektoren mit :has, Attributen oder tieferen Nachfahren nicht",
+        "level": "hint"
       },
       "card-mod-badge": {
         "en": "Partly applied: CSS variables plus background, box-shadow, border and backdrop-filter per card type (also ::before); other properties and selectors with :has, attributes or deeper descendants are not",
-        "de": "Teilweise: CSS-Variablen sowie background, box-shadow, border und backdrop-filter je Kartentyp (auch ::before); andere Eigenschaften und Selektoren mit :has, Attributen oder tieferen Nachfahren nicht"
+        "de": "Teilweise: CSS-Variablen sowie background, box-shadow, border und backdrop-filter je Kartentyp (auch ::before); andere Eigenschaften und Selektoren mit :has, Attributen oder tieferen Nachfahren nicht",
+        "level": "hint"
       },
       "card-mod-root": {
         "en": "Only the CSS variables of :host are applied (like theme variables for the whole dashboard)",
-        "de": "Nur die CSS-Variablen von :host werden übernommen (wie Theme-Variablen für das ganze Dashboard)"
+        "de": "Nur die CSS-Variablen von :host werden übernommen (wie Theme-Variablen für das ganze Dashboard)",
+        "level": "hint"
       },
       "ha-card-box-shadow": null,
       "ha-card-backdrop-filter": {
         "en": "Imitated: blur, saturate, contrast and brightness over the background image only – other cards behind are not blurred",
-        "de": "Nachgebildet: nur blur, saturate, contrast und brightness über dem Hintergrundbild – dahinterliegende Karten werden nicht weichgezeichnet"
+        "de": "Nachgebildet: nur blur, saturate, contrast und brightness über dem Hintergrundbild – dahinterliegende Karten werden nicht weichgezeichnet",
+        "level": "hint"
       },
       "bubble-box-shadow": null,
       "*box-shadow*": {
@@ -493,7 +497,9 @@
       "switch-*",
       "card-mod-sidebar",
       "card-mod-drawer",
-      "card-mod-config"
+      "card-mod-config",
+      "ha-font-smoothing",
+      "ha-moz-osx-font-smoothing"
     ]
   }
 }
