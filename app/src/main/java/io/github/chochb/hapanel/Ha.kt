@@ -111,7 +111,7 @@ object Ha {
         val dc = st.attrs.optString("device_class")
         val label = Registry.translateState(id, s, dc) ?: return if (I18n.de) stateTextDe(id, st) else s
         return when (d) {
-            "cover" -> if (st.attrs.has("current_position") && s != "closed") "$label · ${st.attrs.optInt("current_position")} %" else label
+            "cover", "valve" -> MoreInfoControls.stateSuffix(id, st)?.let { "$label · $it" } ?: label
             "climate" -> st.attrs.optDouble("current_temperature", Double.NaN).let { if (it.isNaN()) label else "$label · ${fmt1(it)} °C" }
             else -> label
         }
@@ -141,7 +141,7 @@ object Ha {
             }
             "cover" -> {
                 val t = mapOf("open" to "Offen", "closed" to "Geschlossen", "opening" to "Öffnet", "closing" to "Schließt")[s] ?: s
-                if (st.attrs.has("current_position") && s != "closed") "$t · ${st.attrs.optInt("current_position")} %" else t
+                MoreInfoControls.stateSuffix(id, st)?.let { "$t · $it" } ?: t
             }
             "climate" -> {
                 val cur = st.attrs.optDouble("current_temperature", Double.NaN)

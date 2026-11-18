@@ -51,9 +51,18 @@ object MoreInfo {
         "supported_color_modes", "color_mode", "min_color_temp_kelvin", "max_color_temp_kelvin", "min_mireds", "max_mireds",
         "effect_list", "hvac_modes", "preset_modes", "fan_modes", "swing_modes", "source_list", "sound_mode_list")
 
+    /** Zusatz-Abos für Entitäten, die nicht im Dashboard-Abo stehen (id → Abo-ID). */
+    private val watching = HashMap<String, Int>()
+    private var currentId: String? = null
+
     fun show(p: Panel, id: String) {
         val ctx = p.act
         current?.dismiss()
+        currentId = id
+        if (p.state(id) == null && !watching.containsKey(id)) {
+            // Entität nicht im Abo: einzeln abonnieren und den Dialog mit Zustand neu aufbauen
+            p.client?.watch(id) { if (currentId == id && current != null) show(p, id) }?.takeIf { it >= 0 }?.let { watching[id] = it }
+        }
         val own = ArrayList<() -> Unit>()
         val d = Dialog(ctx)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -99,7 +108,12 @@ object MoreInfo {
                 ?: Theme.colorOrNull("mdc-dialog-scrim-color")?.let { setDimAmount((it ushr 24) / 255f) }
         }
         d.setCanceledOnTouchOutside(true)
-        d.setOnDismissListener { own.forEach { it() }; own.clear(); if (current === d) current = null }
+        d.setOnDismissListener {
+            own.forEach { it() }; own.clear()
+            if (current === d) { current = null; currentId = null }
+            // Zusatz-Abo beenden, wenn kein Dialog mehr diese Entität zeigt
+            p.act.later(500) { watching[id]?.let { sid -> if (currentId != id) { p.client?.unsubscribe(sid); watching.remove(id) } } }
+        }
         current = d
         d.show()
         // Glasfläche richtet sich nach der Bildschirmlage; während der Einblendung des Fensters ändert sie sich ohne Neuzeichnen
@@ -240,7 +254,7 @@ object MoreInfo {
     private fun controls(p: Panel, id: String, content: LinearLayout) {
         val ctx = p.act
         val d = Ha.domain(id)
-        if (d in NEW && d != "weather" && d != "media_player") content.addView(stateHeader(p, id), LinearLayout.LayoutParams(MATCH, WRAP))
+        if ((d in NEW || d in setOf("vacuum", "script")) && d !in setOf("weather", "media_player", "climate")) content.addView(stateHeader(p, id), LinearLayout.LayoutParams(MATCH, WRAP))
         if (d == "weather") {
             content.addView(WeatherMoreInfo.build(p, id, p.scope ?: ArrayList()), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(8) })
             return
@@ -249,6 +263,13 @@ object MoreInfo {
             "light" -> { MoreInfoControls.light(p, id, content); attributes(p, id, content); return }
             "switch", "input_boolean", "siren" -> { MoreInfoControls.toggle(p, id, content); attributes(p, id, content); return }
             "media_player" -> { MoreInfoControls.media(p, id, content); attributes(p, id, content); return }
+            "cover" -> { MoreInfoControls.cover(p, id, content); attributes(p, id, content); return }
+            "climate" -> { MoreInfoDomains.climate(p, id, content); attributes(p, id, content); return }
+            "fan" -> { MoreInfoDomains.fan(p, id, content); attributes(p, id, content); return }
+            "lock" -> { MoreInfoDomains.lock(p, id, content); attributes(p, id, content); return }
+            "vacuum" -> { MoreInfoDomains.vacuum(p, id, content); attributes(p, id, content); return }
+            "counter" -> { MoreInfoDomains.counter(p, id, content); attributes(p, id, content); return }
+            "script" -> { MoreInfoDomains.script(p, id, content); attributes(p, id, content); return }
         }
         val feats = when (d) {
             "cover" -> listOf("cover-open-close", "cover-position")
@@ -278,8 +299,11 @@ object MoreInfo {
         col.addView(state); col.addView(time, LinearLayout.LayoutParams(WRAP, WRAP).apply { bottomMargin = ctx.dpi(20) })
         p.bind(id) {
             val st = p.state(id)
-            state.text = Ha.stateText(id, st)
-            time.text = st?.lc?.takeIf { it > 0 }?.let { TodoListCard.relative(Instant.ofEpochMilli((it * 1000).toLong()).atZone(ZoneId.systemDefault())) } ?: ""
+            state.text = MoreInfoDomains.headerText(id, st) ?: Ha.stateText(id, st)
+            // Skript: HA changedOverride = last_triggered
+            val lt = if (Ha.domain(id) == "script") st?.attrs?.optString("last_triggered")?.takeIf { it.isNotEmpty() && it != "null" }
+                ?.let { runCatching { java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli() / 1000.0 }.getOrNull() } else null
+            time.text = (lt ?: st?.lc)?.takeIf { it > 0 }?.let { TodoListCard.relative(Instant.ofEpochMilli((it * 1000).toLong()).atZone(ZoneId.systemDefault())) } ?: ""
         }
         return col
     }

@@ -261,6 +261,15 @@ class HaClient(
             .put("entity_ids", JSONArray(ids)).toString())
     }
 
+    /** Zusätzliches Abo für eine Entität außerhalb des Dashboards (z. B. Detail-Dialog); onFirst nach der ersten Meldung. */
+    fun watch(id: String, onFirst: () -> Unit): Int {
+        var first = true
+        return subscribe(JSONObject().put("type", "subscribe_entities").put("entity_ids", JSONArray().put(id))) { ev ->
+            applyEvent(ev)
+            if (first) { first = false; onFirst() }
+        }
+    }
+
     /** Einzelne Anfrage, cb(ok, ganze Antwort). */
     fun request(payload: JSONObject, cb: (Boolean, JSONObject) -> Unit): Int {
         val s = ws ?: return -1

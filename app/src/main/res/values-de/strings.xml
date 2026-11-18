@@ -94,4 +94,25 @@
     <string name="history_none">Kein Zustandsverlauf gefunden.</string>
     <string name="logbook_none">Keine Aktivität gefunden.</string>
     <string name="mi_back">Zurück zur Detailansicht</string>
+    <string name="mi_increment">Erhöhen</string>
+    <string name="mi_decrement">Verringern</string>
+    <string name="mi_reset">Zurücksetzen</string>
+    <string name="mi_run">Ausführen</string>
+    <string name="mi_cancel_all">Alle abbrechen</string>
+    <string name="mi_running">Wird ausgeführt …</string>
+    <string name="mi_running_n">%1$d werden ausgeführt …</string>
+    <string name="mi_idle">Untätig</string>
+    <string name="mi_open_door">Tür öffnen</string>
+    <string name="mi_open_door_confirm">Wirklich öffnen?</string>
+    <string name="mi_open_door_done">Fertig</string>
+    <string name="mi_lock">Verriegeln</string>
+    <string name="mi_unlock">Entriegeln</string>
+    <string name="mi_current_temperature">Aktuelle Temperatur</string>
+    <string name="mi_current_humidity">Aktuelle Luftfeuchtigkeit</string>
+    <string name="mi_vac_start">Start</string>
+    <string name="mi_vac_pause">Pause</string>
+    <string name="mi_vac_stop">Stoppen</string>
+    <string name="mi_vac_home">Zur Basis zurückkehren</string>
+    <string name="mi_vac_locate">Lokalisieren</string>
+    <string name="mi_vac_spot">Fleck reinigen</string>
 </resources>

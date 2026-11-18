@@ -95,4 +95,25 @@
     <string name="history_none">No state history found.</string>
     <string name="logbook_none">No activity found.</string>
     <string name="mi_back">Back to info</string>
+    <string name="mi_increment">Increment</string>
+    <string name="mi_decrement">Decrement</string>
+    <string name="mi_reset">Reset</string>
+    <string name="mi_run">Run</string>
+    <string name="mi_cancel_all">Cancel all</string>
+    <string name="mi_running">Running…</string>
+    <string name="mi_running_n">%1$d running…</string>
+    <string name="mi_idle">Idle</string>
+    <string name="mi_open_door">Open door</string>
+    <string name="mi_open_door_confirm">Really open?</string>
+    <string name="mi_open_door_done">Done</string>
+    <string name="mi_lock">Lock</string>
+    <string name="mi_unlock">Unlock</string>
+    <string name="mi_current_temperature">Current temperature</string>
+    <string name="mi_current_humidity">Current humidity</string>
+    <string name="mi_vac_start">Start</string>
+    <string name="mi_vac_pause">Pause</string>
+    <string name="mi_vac_stop">Stop</string>
+    <string name="mi_vac_home">Return home</string>
+    <string name="mi_vac_locate">Locate</string>
+    <string name="mi_vac_spot">Clean spot</string>
 </resources>

@@ -51,7 +51,7 @@ object Thermostat {
 }
 
 @SuppressLint("ViewConstructor")
-class ThermostatCard(private val p: Panel, card: JSONObject) : ViewGroup(p.act) {
+class ThermostatCard(private val p: Panel, card: JSONObject, private val bare: Boolean = false) : ViewGroup(p.act) {
     private val id = card.optString("entity")
     private val title = TextView(context).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f); setTextColor(C.TEXT); gravity = Gravity.CENTER
@@ -74,7 +74,8 @@ class ThermostatCard(private val p: Panel, card: JSONObject) : ViewGroup(p.act) 
     private val showButtons get() = gauge.measuredWidth >= context.dpi(250)
 
     init {
-        background = cardBg(context)
+        if (!bare) background = cardBg(context)
+        if (bare) { title.visibility = GONE; more.visibility = GONE }
         addView(title); addView(gauge); addView(minus); addView(plus); addView(more); addView(feats)
         card.optJSONArray("features")?.let { a ->
             for (i in 0 until a.length()) {
@@ -118,16 +119,17 @@ class ThermostatCard(private val p: Panel, card: JSONObject) : ViewGroup(p.act) 
         val w = MeasureSpec.getSize(widthMeasureSpec)
         val pad = context.dpi(8)
         title.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+        val th = if (bare) 0 else title.measuredHeight
         feats.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
         val fh = if (feats.visibility == GONE) 0 else feats.measuredHeight
         val h: Int
         val avail: Int
         if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.EXACTLY) {
             h = MeasureSpec.getSize(heightMeasureSpec)
-            avail = h - title.measuredHeight - fh
+            avail = h - th - fh
         } else {
             avail = w
-            h = title.measuredHeight + avail + fh
+            h = th + avail + fh
         }
         val s = max(0, min(w, avail) - 2 * pad)
         gauge.measure(MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY))
@@ -138,11 +140,11 @@ class ThermostatCard(private val p: Panel, card: JSONObject) : ViewGroup(p.act) 
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         val w = r - l; val h = b - t
-        title.layout(0, 0, w, title.measuredHeight)
-        more.layout(w - more.measuredWidth, 0, w, more.measuredHeight)
+        val th = if (bare) 0 else title.measuredHeight
+        if (!bare) { title.layout(0, 0, w, th); more.layout(w - more.measuredWidth, 0, w, more.measuredHeight) }
         val fh = if (feats.visibility == GONE) 0 else feats.measuredHeight
         if (fh > 0) feats.layout(0, h - fh, w, h)
-        val top = title.measuredHeight
+        val top = th
         val s = gauge.measuredWidth
         val gx = (w - s) / 2
         val gy = top + (h - fh - top - s) / 2

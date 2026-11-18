@@ -29,9 +29,9 @@ import kotlin.math.sin
  * Großer Regler/Schalter: 130 breit, 45 % der Höhe (200…320), Radius 36 (ha-border-radius-6xl).
  */
 object MoreInfoControls {
-    private fun bigHeight(ctx: Context) = (ctx.resources.displayMetrics.heightPixels / ctx.resources.displayMetrics.density * 0.45f).coerceIn(200f, 320f)
+    fun bigHeight(ctx: Context) = (ctx.resources.displayMetrics.heightPixels / ctx.resources.displayMetrics.density * 0.45f).coerceIn(200f, 320f)
 
-    private fun centered(ctx: Context, v: View, wDp: Int, hDp: Float): FrameLayout = FrameLayout(ctx).apply {
+    fun centered(ctx: Context, v: View, wDp: Int, hDp: Float): FrameLayout = FrameLayout(ctx).apply {
         addView(v, FrameLayout.LayoutParams(ctx.dpi(wDp), (hDp * ctx.resources.displayMetrics.density).roundToInt(), Gravity.CENTER_HORIZONTAL))
     }
 
@@ -86,6 +86,191 @@ object MoreInfoControls {
                 if (on != checked) { checked = on; invalidate(); onSet(on) }
             }
             return true
+        }
+    }
+
+    // ------------------------------------------------------------------ Zusatz im Zustandskopf
+
+    /** Zusatz hinter dem Zustand (HA stateOverride), z. B. Position der Abdeckung „37 %“. */
+    fun stateSuffix(id: String, st: EntityState?): String? {
+        st ?: return null
+        return when (Ha.domain(id)) {
+            "cover", "valve" -> {
+                // computeCoverPositionStateDisplay: nur wenn aktiv (nicht geschlossen) und Position nicht 0/100
+                if (st.state == "closed" || st.state == "unavailable") return null
+                val a = st.attrs
+                val pos = when { a.has("current_position") -> a.optDouble("current_position"); a.has("current_tilt_position") -> a.optDouble("current_tilt_position"); else -> return null }
+                val r = Math.round(pos).toInt()
+                if (r == 0 || r == 100) null else "$r %"
+            }
+            else -> null
+        }
+    }
+
+    // ------------------------------------------------------------------ Abdeckung
+
+    private const val C_OPEN = 1; private const val C_CLOSE = 2; private const val C_SET_POS = 4; private const val C_STOP = 8
+    private const val C_OPEN_TILT = 16; private const val C_CLOSE_TILT = 32; private const val C_STOP_TILT = 64; private const val C_SET_TILT = 128
+
+    /**
+     * more-info-cover: Modus Position (senkrechter Regler, ggf. Lamellen) oder Tasten (Auf/Stopp/Ab bzw. Kreuz mit Lamellen,
+     * nur Auf+Zu ohne Stopp: Schalter). Umschalter darunter, wenn beides geht.
+     */
+    fun cover(p: Panel, id: String, into: LinearLayout) {
+        val ctx = p.act
+        val sf = p.state(id)?.attrs?.optInt("supported_features", 0) ?: 0
+        fun has(f: Int) = sf and f != 0
+        val pos = has(C_SET_POS); val tiltPos = has(C_SET_TILT)
+        val btns = has(C_OPEN) || has(C_CLOSE) || has(C_STOP)
+        val tiltBtns = has(C_OPEN_TILT) || has(C_CLOSE_TILT) || has(C_STOP_TILT)
+        val onlyToggle = has(C_OPEN) && has(C_CLOSE) && !has(C_STOP) && !tiltBtns && !pos && !tiltPos
+        val h = bigHeight(ctx)
+        val hPx = (h * ctx.resources.displayMetrics.density).roundToInt()
+
+        // Positionsmodus
+        val posRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        var posSlider: HaSlider? = null; var tiltSlider: HaSlider? = null
+        if (pos) posSlider = HaSlider(ctx) { fr -> p.callEntity("cover.set_cover_position", id, JSONObject().put("position", (fr * 100).roundToInt())) }
+            .apply { vertical = true; radiusDp = 36f }.also { posRow.addView(it, LinearLayout.LayoutParams(ctx.dpi(130), MATCH).apply { marginStart = ctx.dpi(8); marginEnd = ctx.dpi(8) }) }
+        if (tiltPos) tiltSlider = HaSlider(ctx) { fr -> p.callEntity("cover.set_cover_tilt_position", id, JSONObject().put("tilt_position", (fr * 100).roundToInt())) }
+            .apply { vertical = true; radiusDp = 36f }.also { posRow.addView(it, LinearLayout.LayoutParams(ctx.dpi(130), MATCH).apply { marginStart = ctx.dpi(8); marginEnd = ctx.dpi(8) }) }
+
+        // Tastenmodus
+        val btnBox = FrameLayout(ctx)
+        val buttons = ArrayList<Pair<String, ControlButton>>()
+        fun mk(kind: String): ControlButton {
+            val icon = when (kind) {
+                "open" -> coverIcon(p, id, true); "close" -> coverIcon(p, id, false); "stop" -> "mdi:stop"
+                "open-tilt" -> "mdi:arrow-top-right"; else -> "mdi:arrow-bottom-left"
+            }
+            val b = ControlButton(ctx, icon) {
+                when (kind) {
+                    "open" -> p.callEntity("cover.open_cover", id)
+                    "close" -> p.callEntity("cover.close_cover", id)
+                    "open-tilt" -> p.callEntity("cover.open_cover_tilt", id)
+                    "close-tilt" -> p.callEntity("cover.close_cover_tilt", id)
+                    "stop" -> { if (has(C_STOP)) p.callEntity("cover.stop_cover", id); if (has(C_STOP_TILT)) p.callEntity("cover.stop_cover_tilt", id) }
+                }
+            }
+            buttons += kind to b
+            return b
+        }
+        var toggleSw: VSwitch? = null
+        if (onlyToggle) {
+            toggleSw = VSwitch(ctx, coverIcon(p, id, true), coverIcon(p, id, false)) { on -> p.callEntity(if (on) "cover.open_cover" else "cover.close_cover", id) }
+            btnBox.addView(toggleSw, FrameLayout.LayoutParams(ctx.dpi(130), MATCH, Gravity.CENTER_HORIZONTAL))
+        } else if ((btns) && (tiltBtns)) {
+            // Kreuz: 3×3, Zelle min(100, 25 % Breite, 15 % Höhe), Abstand 10
+            val dm = ctx.resources.displayMetrics
+            val cell = minOf(100f, dm.widthPixels / dm.density * 0.25f, dm.heightPixels / dm.density * 0.15f)
+            val grid = android.widget.GridLayout(ctx).apply { rowCount = 3; columnCount = 3 }
+            val layout = listOf(null, if (has(C_OPEN)) "open" else null, null,
+                if (has(C_CLOSE_TILT)) "close-tilt" else null, if (has(C_STOP) || has(C_STOP_TILT)) "stop" else null, if (has(C_OPEN_TILT)) "open-tilt" else null,
+                null, if (has(C_CLOSE)) "close" else null, null)
+            val c = (cell * dm.density).roundToInt(); val g = ctx.dpi(5)
+            for (k in layout) {
+                val v: View = k?.let { mk(it) } ?: View(ctx)
+                grid.addView(v, android.widget.GridLayout.LayoutParams().apply { width = c; height = c; setMargins(g, g, g, g) })
+            }
+            btnBox.addView(grid, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
+        } else if (btns || tiltBtns) {
+            // Senkrechte Gruppe 100 breit, Abstand 10
+            val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+            val kinds = if (btns) listOfNotNull("open".takeIf { has(C_OPEN) }, "stop".takeIf { has(C_STOP) }, "close".takeIf { has(C_CLOSE) })
+            else listOfNotNull("open-tilt".takeIf { has(C_OPEN_TILT) }, "stop".takeIf { has(C_STOP_TILT) }, "close-tilt".takeIf { has(C_CLOSE_TILT) })
+            kinds.forEachIndexed { i, k -> col.addView(mk(k), LinearLayout.LayoutParams(MATCH, 0, 1f).apply { if (i > 0) topMargin = ctx.dpi(10) }) }
+            btnBox.addView(col, FrameLayout.LayoutParams(ctx.dpi(100), MATCH, Gravity.CENTER_HORIZONTAL))
+        }
+
+        val stack = FrameLayout(ctx)
+        stack.addView(posRow, FrameLayout.LayoutParams(MATCH, MATCH))
+        stack.addView(btnBox, FrameLayout.LayoutParams(MATCH, MATCH))
+        into.addView(stack, LinearLayout.LayoutParams(MATCH, hPx))
+        var mode = if (pos) "position" else "button"
+        fun show() {
+            posRow.visibility = if (mode == "position") View.VISIBLE else View.GONE
+            btnBox.visibility = if (mode == "button") View.VISIBLE else View.GONE
+        }
+        show()
+
+        // Umschalter Position/Tasten (ha-icon-button-group mit ha-icon-button-toggle)
+        if ((pos || tiltPos) && (btns || tiltBtns)) {
+            val group = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                background = GradientDrawable().apply { setColor(HaUi.alpha(C.DISABLED, 0.2f)); cornerRadius = ctx.dpf(28f) }
+                setPadding(ctx.dpi(4), ctx.dpi(4), ctx.dpi(4), ctx.dpi(4))
+            }
+            val cells = ArrayList<Pair<View, String>>()
+            fun mark() { for ((v, m) in cells) v.background = if (m == mode) GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(HaUi.alpha(C.TEXT, 0.15f)) } else null }
+            for ((icon, m) in listOf("mdi:menu" to "position", "mdi:swap-vertical" to "button")) {
+                val cell = FrameLayout(ctx).apply {
+                    addView(IconView(ctx, 24, false).apply { set(icon, C.TEXT, false) }, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
+                    setOnClickListener { mode = m; show(); mark() }
+                }
+                group.addView(cell, LinearLayout.LayoutParams(ctx.dpi(48), ctx.dpi(48)))
+                cells += cell to m
+            }
+            mark()
+            into.addView(FrameLayout(ctx).apply { addView(group, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER_HORIZONTAL)) },
+                LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(24) })
+        }
+
+        p.bind(id) {
+            val st = p.state(id)
+            val a = st?.attrs ?: JSONObject()
+            val s = st?.state ?: "unavailable"
+            val off = s == "unavailable"
+            val col = StateColor.tileColor(id, st, null)
+            posSlider?.apply { color = col; set((a.optDouble("current_position", 0.0) / 100.0).toFloat()); isEnabled = !off }
+            tiltSlider?.apply { color = col; set((a.optDouble("current_tilt_position", 0.0) / 100.0).toFloat()); isEnabled = !off }
+            val posV = if (a.has("current_position")) a.optInt("current_position") else null
+            val tiltV = if (a.has("current_tilt_position")) a.optInt("current_tilt_position") else null
+            for ((k, b) in buttons) {
+                // HA canOpen/canClose/canStop: nicht bei Endlage bzw. gleicher Fahrtrichtung, Stopp nur während Fahrt (bzw. immer bei assumed_state)
+                val assumed = a.optBoolean("assumed_state")
+                b.isEnabled = !off && when (k) {
+                    "open" -> assumed || (s != "opening" && (posV?.let { it < 100 } ?: (s != "open")))
+                    "close" -> assumed || (s != "closing" && (posV?.let { it > 0 } ?: (s != "closed")))
+                    "open-tilt" -> assumed || (tiltV?.let { it < 100 } ?: true)
+                    "close-tilt" -> assumed || (tiltV?.let { it > 0 } ?: true)
+                    else -> true
+                }
+                b.alpha = if (b.isEnabled) 1f else 0.5f
+            }
+            toggleSw?.apply {
+                colorOn = col; colorOff = StateColor.INACTIVE
+                checked = s in setOf("open", "opening", "closing"); isEnabled = !off; invalidate()
+            }
+        }
+    }
+
+    /** Symbol für Auf/Zu je Geräteklasse (HA computeOpenIcon/computeCloseIcon, vereinfacht). */
+    private fun coverIcon(p: Panel, id: String, open: Boolean): String {
+        return when (p.state(id)?.attrs?.optString("device_class")) {
+            "awning", "door", "gate", "curtain" -> if (open) "mdi:arrow-expand-horizontal" else "mdi:arrow-collapse-horizontal"
+            else -> if (open) "mdi:arrow-up" else "mdi:arrow-down"
+        }
+    }
+
+    /** ha-control-button: Fläche disabled-color 20 %, Radius 36, Symbol 24 in Textfarbe, gedrückt heller. */
+    @SuppressLint("ViewConstructor")
+    class ControlButton(ctx: Context, icon: String?, text: String? = null, radiusDp: Float = 36f, onClick: () -> Unit) : FrameLayout(ctx) {
+        private val fill = GradientDrawable().apply { cornerRadius = ctx.dpf(radiusDp) }
+        val label: android.widget.TextView? = text?.let { t -> android.widget.TextView(ctx).apply {
+            this.text = t; setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(Theme.color("control-button-icon-color", C.TEXT))
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL); gravity = Gravity.CENTER } }
+        init {
+            setFill(null)
+            background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(HaUi.alpha(C.TEXT, 0.12f)), fill, null)
+            val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+            if (icon != null) row.addView(IconView(ctx, 24, false).apply { set(icon, Theme.color("control-button-icon-color", C.TEXT), false) })
+            label?.let { row.addView(it, LinearLayout.LayoutParams(WRAP, WRAP).apply { if (icon != null) marginStart = ctx.dpi(8) }) }
+            addView(row, LayoutParams(WRAP, WRAP, Gravity.CENTER))
+            setOnClickListener { onClick() }
+        }
+        /** Hintergrund: null = control-button-background-color (disabled-color 20 %), sonst deckende Farbe. */
+        fun setFill(color: Int?) {
+            fill.setColor(color ?: Theme.color("control-button-background-color", HaUi.alpha(C.DISABLED, 0.2f)).let { c -> if (Color.alpha(c) == 255) HaUi.alpha(c, 0.2f) else c })
         }
     }
 
