@@ -152,9 +152,11 @@ class HaClient(
                 } else if (layoutReqs.remove(id)) {
                     if (ok) msg.optJSONObject("result")?.let { listener.onLayout(it) }
                     else listener.onError("Dashboard: ${msg.optJSONObject("error")?.optString("message")}")
+                } else if (ok && predCalls.remove(id) != null) {
                 } else if (failedSub) {
                     listener.onSubscriptionFailed(id, msg.optJSONObject("error") ?: JSONObject())
                 } else if (!ok) {
+                    predCalls.remove(id)?.let { revert(it) }
                     val err = msg.optJSONObject("error")?.optString("message") ?: "?"
                     Log.w(TAG, "Fehler: $err")
                     listener.onError(err)
@@ -163,20 +165,65 @@ class HaClient(
         }
     }
 
+    // --- Vorwegnahme (Predict): für vorweggenommene Entitäten liegt der echte Zustand in real, states zeigt die Überlagerung
+
+    private val real = HashMap<String, EntityState>()
+    private val preds = HashMap<String, Predict.Pred>()
+    /** Aufruf-ID → vorweggenommene Entitäten (bei Fehler zurücksetzen). */
+    private val predCalls = HashMap<Int, Map<String, Predict.Pred>>()
+
+    private fun revert(m: Map<String, Predict.Pred>) {
+        val ids = m.filter { (id, p) -> preds[id] === p }.keys
+        for (id in ids) { preds.remove(id); real.remove(id)?.let { states[id] = it } }
+        if (ids.isNotEmpty()) listener.onChanged(ids)
+    }
+
+    private fun copy(s: EntityState) = EntityState(s.state, JSONObject(s.attrs.toString()), s.lc)
+
+    private fun overlay(r: EntityState, p: Predict.Pred): EntityState {
+        val o = copy(r)
+        p.state?.let { o.state = it }
+        for (k in p.attrs.keys()) { val v = p.attrs.get(k); if (v == JSONObject.NULL) o.attrs.remove(k) else o.attrs.put(k, v) }
+        return o
+    }
+
+    private fun predict(callId: Int, domain: String, service: String, target: JSONObject?, data: JSONObject) {
+        val map = try { Predict.of(domain, service, target, data) { real[it] ?: states[it] } } catch (e: Exception) { emptyMap() }
+        if (map.isEmpty()) return
+        predCalls[callId] = map
+        for ((id, p) in map) {
+            val r = real[id] ?: states[id]?.let { copy(it) } ?: continue
+            real[id] = r; preds[id] = p
+            states[id] = overlay(r, p)
+            main.postDelayed({
+                if (preds[id] === p) { preds.remove(id); real.remove(id)?.let { states[id] = it }; listener.onChanged(setOf(id)) }
+            }, Predict.TIMEOUT_MS)
+        }
+        listener.onChanged(map.keys)
+    }
+
+    /** Nach einer echten Änderung: Vorwegnahme beenden, wenn erfüllt, sonst weiter überlagern. */
+    private fun settle(id: String) {
+        val p = preds[id] ?: return
+        val r = real[id] ?: return
+        if (r.state == "unavailable" || r.state == "unknown" || p.done(r)) { preds.remove(id); real.remove(id); states[id] = r } else states[id] = overlay(r, p)
+    }
+
     /** Komprimiertes subscribe_entities-Format: a = add, c = change (+/-), r = remove. */
     private fun applyEvent(ev: JSONObject) {
         val changed = HashSet<String>()
         ev.optJSONObject("a")?.let { a ->
             for (id in a.keys()) {
                 val o = a.getJSONObject(id)
-                states[id] = EntityState(o.optString("s"), o.optJSONObject("a") ?: JSONObject(), o.optDouble("lc", 0.0))
+                val ns = EntityState(o.optString("s"), o.optJSONObject("a") ?: JSONObject(), o.optDouble("lc", 0.0))
+                if (preds.containsKey(id)) { real[id] = ns; settle(id) } else states[id] = ns
                 changed += id
             }
         }
         ev.optJSONObject("c")?.let { c ->
             for (id in c.keys()) {
                 val diff = c.getJSONObject(id)
-                val st = states[id] ?: continue
+                val st = real[id] ?: states[id] ?: continue
                 diff.optJSONObject("+")?.let { plus ->
                     if (plus.has("s")) st.state = plus.getString("s")
                     if (plus.has("lc")) st.lc = plus.optDouble("lc", st.lc)
@@ -185,12 +232,13 @@ class HaClient(
                 diff.optJSONObject("-")?.optJSONArray("a")?.let { ra ->
                     for (i in 0 until ra.length()) st.attrs.remove(ra.getString(i))
                 }
+                settle(id)
                 changed += id
             }
         }
         ev.optJSONArray("r")?.let { r ->
             for (i in 0 until r.length()) {
-                states.remove(r.getString(i)); changed += r.getString(i)
+                states.remove(r.getString(i)); real.remove(r.getString(i)); preds.remove(r.getString(i)); changed += r.getString(i)
             }
         }
         if (changed.isEmpty()) return
@@ -207,7 +255,7 @@ class HaClient(
             s.send(JSONObject().put("id", nextId++).put("type", "unsubscribe_events")
                 .put("subscription", entitySubId).toString())
         }
-        states.clear()
+        states.clear(); real.clear(); preds.clear(); predCalls.clear()
         entitySubId = nextId++
         s.send(JSONObject().put("id", entitySubId).put("type", "subscribe_entities")
             .put("entity_ids", JSONArray(ids)).toString())
@@ -251,15 +299,18 @@ class HaClient(
     fun callObj(domain: String, service: String, target: JSONObject?, data: JSONObject, track: String?): Boolean {
         val s = ws ?: return false
         if (!authOk) return false
+        val callId = nextId++
         val msg = JSONObject()
-            .put("id", nextId++)
+            .put("id", callId)
             .put("type", "call_service")
             .put("domain", domain)
             .put("service", service)
             .put("service_data", data)
         if (target != null && target.length() > 0) msg.put("target", target)
         if (track != null) pending[track] = SystemClock.uptimeMillis()
-        return s.send(msg.toString())
+        val sent = s.send(msg.toString())
+        if (sent) predict(callId, domain, service, target, data)
+        return sent
     }
 
     fun call(
@@ -271,15 +322,19 @@ class HaClient(
     ): Boolean {
         val s = ws ?: return false
         if (!authOk) return false
+        val callId = nextId++
+        val tgt = target?.let { JSONObject().put("entity_id", it) }
         val msg = JSONObject()
-            .put("id", nextId++)
+            .put("id", callId)
             .put("type", "call_service")
             .put("domain", domain)
             .put("service", service)
             .put("service_data", data)
-        if (target != null) msg.put("target", JSONObject().put("entity_id", target))
+        if (tgt != null) msg.put("target", tgt)
         if (track != null) pending[track] = SystemClock.uptimeMillis()
-        return s.send(msg.toString())
+        val sent = s.send(msg.toString())
+        if (sent) predict(callId, domain, service, tgt, data)
+        return sent
     }
 
     companion object {
