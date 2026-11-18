@@ -719,7 +719,8 @@ class TodoCheck(ctx: Context) : View(ctx) {
     override fun setEnabled(enabled: Boolean) { super.setEnabled(enabled); invalidate() }
 
     override fun onDraw(c: Canvas) {
-        val s = context.dpf(20f); val bw = context.dpf(2f); val r = context.dpf(4f)
+        val s = context.dpf(20f); val bw = context.dpf(2f)
+        val r = context.dpf(Theme.len("var(--ha-checkbox-border-radius,var(--ha-border-radius-sm))") ?: 4f)
         val x = (width - s) / 2f; val y = (height - s) / 2f
         val a = if (isEnabled) 1f else 0.5f
         if (state == UNCHECKED) {

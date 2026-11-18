@@ -333,6 +333,33 @@ object Theme {
         return sb.toString()
     }
 
+    /**
+     * CSS-Länge wie im HA-Frontend auswerten: var()-Ketten mit Ersatzwerten, min()/max(), px, % (bezogen auf [ref]).
+     * Damit greifen dieselben Variablenketten wie in HA – jedes Theme kann an jeder Stelle der Kette andocken.
+     */
+    fun len(expr: String, ref: Float = 0f): Float? = evalLen(expand(expr, 0).trim(), ref)
+
+    private fun evalLen(t: String, ref: Float): Float? {
+        Regex("^(min|max)\\((.*)\\)$").find(t)?.let { m ->
+            val vals = splitTop(m.groupValues[2]).mapNotNull { evalLen(it.trim(), ref) }
+            if (vals.isEmpty()) return null
+            return if (m.groupValues[1] == "min") vals.min() else vals.max()
+        }
+        Regex("^(-?[0-9]*\\.?[0-9]+)(px)?$").find(t)?.let { return it.groupValues[1].toFloatOrNull() }
+        Regex("^(-?[0-9]*\\.?[0-9]+)%$").find(t)?.let { return it.groupValues[1].toFloat() / 100f * ref }
+        return null
+    }
+
+    private fun splitTop(s: String): List<String> {
+        val out = ArrayList<String>(); var lvl = 0; var start = 0
+        for (i in s.indices) when (s[i]) {
+            '(' -> lvl++
+            ')' -> lvl--
+            ',' -> if (lvl == 0) { out += s.substring(start, i); start = i + 1 }
+        }
+        out += s.substring(start); return out
+    }
+
     // --- ha-card ---
 
     fun cardRadius(): Float = px("ha-card-border-radius") ?: px("ha-border-radius-lg") ?: 12f

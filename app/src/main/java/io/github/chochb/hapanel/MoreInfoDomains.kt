@@ -135,6 +135,11 @@ object MoreInfoDomains {
         val sw = MoreInfoControls.VSwitch(ctx, "mdi:lock", "mdi:lock-open-variant") { on -> p.callEntity(if (on) "lock.lock" else "lock.unlock", id) }
         val sBox = MoreInfoControls.centered(ctx, sw, 130, h)
         into.addView(sBox, LinearLayout.LayoutParams(MATCH, WRAP))
+        // blockiert: Statussymbol 144 (Kreis --ha-border-radius-circle, Zustandsfarbe 20 %), Symbol 80
+        val status = IconView(ctx, 144, true).apply { bgRadius(Theme.len("var(--ha-border-radius-circle)", 144f)) }
+        val statusBox = MoreInfoControls.centered(ctx, status, 144, 144f).apply { visibility = View.GONE }
+        into.addView(statusBox, LinearLayout.LayoutParams(MATCH, ctx.dpi(h.roundToInt())).apply { })
+        (statusBox.getChildAt(0).layoutParams as FrameLayout.LayoutParams).gravity = Gravity.CENTER
         val jammed = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; visibility = View.GONE }
         jammed.addView(MoreInfoControls.ControlButton(ctx, null, I18n.s(R.string.mi_unlock), Theme.px("ha-border-radius-3xl") ?: 24f) { p.callEntity("lock.unlock", id) }, LinearLayout.LayoutParams(0, ctx.dpi(60), 1f))
         jammed.addView(MoreInfoControls.ControlButton(ctx, null, I18n.s(R.string.mi_lock), Theme.px("ha-border-radius-3xl") ?: 24f) { p.callEntity("lock.lock", id) }, LinearLayout.LayoutParams(0, ctx.dpi(60), 1f).apply { marginStart = ctx.dpi(12) })
@@ -169,6 +174,8 @@ object MoreInfoDomains {
             sw.checked = s in setOf("locked", "locking")
             sw.isEnabled = s != "unavailable"; sw.invalidate()
             sBox.visibility = if (isJammed) View.GONE else View.VISIBLE
+            statusBox.visibility = if (isJammed) View.VISIBLE else View.GONE
+            if (isJammed) status.set(Icons.forEntity(id, st), StateColor.tileColor(id, st, null), true)
             jammed.visibility = if (isJammed) View.VISIBLE else View.GONE
             openBtn?.let { it.setFill(StateColor.tileColor(id, st, null)); it.isEnabled = s != "unavailable" && s != "open" && s != "opening" }
         }

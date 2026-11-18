@@ -26,6 +26,7 @@ object Bubble {
         "button", "" -> button(card, p)
         "separator" -> separator(card, p)
         "media-player" -> media(card, p)
+        "horizontal-buttons-stack" -> buttonsStack(card, p)
         else -> null
     }
 
@@ -34,6 +35,53 @@ object Bubble {
     private val BG_ICON get() = Theme.color(arrayOf("bubble-icon-background-color", "bubble-secondary-background-color", "card-background-color", "ha-card-background"), C.BTN)
     private val BG_SUB get() = Theme.color(arrayOf("bubble-sub-button-background-color", "bubble-icon-background-color", "bubble-secondary-background-color", "card-background-color", "ha-card-background"), C.BTN)
     private val BG_POPUP get() = Theme.color(arrayOf("bubble-pop-up-main-background-color", "bubble-pop-up-background-color", "bubble-secondary-background-color", "background-color", "secondary-background-color"), C.DIALOG)
+
+    /**
+     * bubble-card horizontal-buttons-stack: Reihe von Tasten (n_link, n_name, n_icon, n_entity), Höhe 51, Abstand 8,
+     * Radius/Fläche über --bubble-horizontal-buttons-stack-border-radius/-background-color (Ketten wie bubble-card.js).
+     * Abweichung: steht im Abschnitt statt fest am unteren Rand.
+     */
+    private fun buttonsStack(card: JSONObject, p: Panel): View {
+        val ctx = p.act
+        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val radius = Theme.len("var(--bubble-horizontal-buttons-stack-border-radius, var(--bubble-border-radius, 32px))") ?: 32f
+        val bg = Theme.parse("var(--bubble-horizontal-buttons-stack-background-color, var(--bubble-secondary-background-color, var(--background-color, var(--secondary-background-color))))") ?: C.BTN
+        var n = 1
+        while (card.has("${n}_link") || card.has("${n}_name")) {
+            val link = card.optString("${n}_link")
+            val id = card.optString("${n}_entity").ifEmpty { null }
+            val iconCfg = card.optString("${n}_icon").ifEmpty { null }
+            val btn = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                background = pressBg(ctx, HaUi.alpha(bg, Color.alpha(bg) / 255f * 0.8f), over(bg, C.TEXT, 0.12f), radius)
+                setPadding(ctx.dpi(16), 0, ctx.dpi(16), 0)
+                isClickable = true
+                setOnClickListener { if (link.isNotEmpty()) p.act.navigate(link) }
+            }
+            val ic = IconView(ctx, 24, false)
+            val tv = TextView(ctx).apply { textSize = 14f; setTextColor(C.TEXT); maxLines = 1 }
+            btn.addView(ic, LinearLayout.LayoutParams(ctx.dpi(24), ctx.dpi(24)))
+            btn.addView(tv, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(8) })
+            val nameCfg = card.optString("${n}_name").ifEmpty { null }
+            p.bind(id) {
+                val st = id?.let { p.state(it) }
+                ic.set(iconCfg ?: id?.let { Icons.forEntity(it, st) } ?: "mdi:checkbox-blank-circle-outline", C.TEXT, false)
+                tv.text = nameCfg ?: id?.let { Ha.friendly(st, it) } ?: ""
+            }
+            row.addView(btn, LinearLayout.LayoutParams(WRAP, ctx.dpi(51)).apply { if (row.childCount > 0) marginStart = ctx.dpi(8) })
+            n++
+        }
+        return android.widget.HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; addView(row) }
+    }
+
+    /** Auswahlliste wie bubble-card (ha-dropdown): Variablenketten aus bubble-card.js, damit jedes Theme andocken kann. */
+    private fun selectListStyle(): HaUi.ListStyle = HaUi.ListStyle(
+        background = Theme.parse("var(--bubble-select-list-background-color, var(--bubble-select-main-background-color, var(--bubble-main-background-color, var(--card-background-color, var(--secondary-background-color)))))")
+            ?.takeIf { Color.alpha(it) > 0 } ?: C.DIALOG,
+        radiusDp = Theme.len("var(--bubble-select-list-border-radius, var(--bubble-border-radius, 32px))") ?: 32f,
+        itemRadiusDp = Theme.len("var(--bubble-select-list-border-radius, var(--bubble-border-radius, 24px))") ?: 24f,
+        selected = Theme.parse("var(--bubble-select-list-item-accent-color, var(--bubble-list-item-accent-color, var(--bubble-accent-color, var(--accent-color))))"),
+    )
 
     /**
      * Fläche wie .bubble-container: Hintergrund, Rand --bubble-border, Schatten --bubble-box-shadow; bei durchscheinender
@@ -260,7 +308,7 @@ object Bubble {
                 pill.setOnClickListener {
                     val st = p.state(id) ?: return@setOnClickListener
                     val opts = st.attrs.optJSONArray("options")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: return@setOnClickListener
-                    HaUi.choose(ctx, b.optString("name").ifEmpty { Ha.friendly(st, id) }, opts.map { Registry.translateState(id, it, "") ?: it }, opts.map { null }, opts.indexOf(st.state)) { i ->
+                    HaUi.choose(ctx, b.optString("name").ifEmpty { Ha.friendly(st, id) }, opts.map { Registry.translateState(id, it, "") ?: it }, opts.map { null }, opts.indexOf(st.state), selectListStyle()) { i ->
                         p.callEntity("${Ha.domain(id)}.select_option", id, JSONObject().put("option", opts[i]))
                     }
                 }

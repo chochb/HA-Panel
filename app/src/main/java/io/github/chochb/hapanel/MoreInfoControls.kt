@@ -197,11 +197,11 @@ object MoreInfoControls {
         if ((pos || tiltPos) && (btns || tiltBtns)) {
             val group = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                background = GradientDrawable().apply { setColor(HaUi.alpha(C.DISABLED, 0.2f)); cornerRadius = ctx.dpf(28f) }
+                background = GradientDrawable().apply { setColor(HaUi.alpha(C.DISABLED, 0.2f)); cornerRadius = ctx.dpf(Theme.len("var(--ha-border-radius-4xl)") ?: 28f) }
                 setPadding(ctx.dpi(4), ctx.dpi(4), ctx.dpi(4), ctx.dpi(4))
             }
             val cells = ArrayList<Pair<View, String>>()
-            fun mark() { for ((v, m) in cells) v.background = if (m == mode) GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(HaUi.alpha(C.TEXT, 0.15f)) } else null }
+            fun mark() { for ((v, m) in cells) v.background = if (m == mode) GradientDrawable().apply { cornerRadius = ctx.dpf(Theme.len("var(--ha-border-radius-2xl)") ?: 20f); setColor(HaUi.alpha(C.TEXT, 0.15f)) } else null }
             for ((icon, m) in listOf("mdi:menu" to "position", "mdi:swap-vertical" to "button")) {
                 val cell = FrameLayout(ctx).apply {
                     addView(IconView(ctx, 24, false).apply { set(icon, C.TEXT, false) }, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
@@ -314,7 +314,7 @@ object MoreInfoControls {
         // ha-icon-button-group: Ein/Aus | Helligkeit, Farbe, Farbtemperatur | Weiß
         val group = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = GradientDrawable().apply { setColor(HaUi.alpha(C.DISABLED, 0.2f)); cornerRadius = ctx.dpf(28f) }
+            background = GradientDrawable().apply { setColor(HaUi.alpha(C.DISABLED, 0.2f)); cornerRadius = ctx.dpf(Theme.len("var(--ha-border-radius-4xl)") ?: 28f) }
             setPadding(ctx.dpi(4), ctx.dpi(4), ctx.dpi(4), ctx.dpi(4))
         }
         val toggles = ArrayList<Pair<View, Main>>()
@@ -330,7 +330,7 @@ object MoreInfoControls {
         }
         fun sep() = group.addView(View(ctx).apply { setBackgroundColor(Theme.color("divider-color", HaUi.alpha(C.DIM, 0.3f))) },
             LinearLayout.LayoutParams(ctx.dpi(1), ctx.dpi(24)).apply { marginStart = ctx.dpi(4); marginEnd = ctx.dpi(4) })
-        fun mark() { for ((v, m) in toggles) v.background = if (m == main) GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(HaUi.alpha(C.TEXT, 0.15f)) } else null }
+        fun mark() { for ((v, m) in toggles) v.background = if (m == main) GradientDrawable().apply { cornerRadius = ctx.dpf(Theme.len("var(--ha-border-radius-2xl)") ?: 20f); setColor(HaUi.alpha(C.TEXT, 0.15f)) } else null }
         btn("mdi:power", null) { p.toggle(id) }
         if (hasColor || hasTemp) {
             sep()
@@ -376,7 +376,7 @@ object MoreInfoControls {
         val gap = ctx.dpi(24)
         val lp = { LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = gap } }
         val cover = android.widget.ImageView(ctx).apply { scaleType = android.widget.ImageView.ScaleType.CENTER_CROP; clipToOutline = true
-            outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, ctx.dpf(4f)) } } }
+            outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, ctx.dpf(Theme.len("var(--ha-border-radius-sm)") ?: 4f)) } } }
         val empty = IconView(ctx, 64, false)
         val coverBox = FrameLayout(ctx).apply {
             addView(cover, FrameLayout.LayoutParams(ctx.dpi(240), ctx.dpi(240), Gravity.CENTER))

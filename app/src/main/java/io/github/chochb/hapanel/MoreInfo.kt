@@ -69,12 +69,13 @@ object MoreInfo {
         val bg = Theme.color(arrayOf("ha-bottom-sheet-surface-background", "ha-dialog-surface-background", "card-background-color", "ha-color-surface-default"), C.DIALOG)
         val sheet = MaxHeight(ctx, (ctx.resources.displayMetrics.heightPixels * 0.9f).toInt()).apply {
             orientation = LinearLayout.VERTICAL
-            val r = ctx.dpf(Theme.px("ha-bottom-sheet-border-radius") ?: Theme.px("ha-dialog-border-radius") ?: 20f)
+            // ha-adaptive-dialog setzt --ha-bottom-sheet-border-radius: var(--ha-border-radius-2xl) am Element
+            val r = ctx.dpf(Theme.len("var(--ha-border-radius-2xl)") ?: 20f)
             background = Backdrop.dialogSurface(bg, floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f))
         }
         // Griff
         sheet.addView(View(ctx).apply {
-            background = GradientDrawable().apply { setColor(Theme.color(arrayOf("ha-bottom-sheet-handle-color", "divider-color"), HaUi.alpha(C.DIM, 0.3f))); cornerRadius = ctx.dpf(8f) }
+            background = GradientDrawable().apply { setColor(Theme.color(arrayOf("ha-bottom-sheet-handle-color", "divider-color"), HaUi.alpha(C.DIM, 0.3f))); cornerRadius = ctx.dpf(Theme.len("var(--ha-border-radius-md)") ?: 8f) }
         }, LinearLayout.LayoutParams(ctx.dpi(40), ctx.dpi(4)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = ctx.dpi(6) })
 
         val body = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }

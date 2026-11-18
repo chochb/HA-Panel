@@ -115,7 +115,14 @@ object TileCard : CardType {
         iconBox.addView(icon, android.widget.FrameLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)))
         val pic = android.widget.ImageView(ctx).apply {
             scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
-            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(C.BTN) }
+            // hui-tile-card: ha-tile-icon.image – media_player min(--ha-tile-icon-border-radius, sm), update square, sonst Pille
+            val picR = when (Ha.domain(id)) {
+                "media_player" -> Theme.len("min(var(--ha-tile-icon-border-radius,var(--ha-border-radius-sm)), var(--ha-border-radius-sm))")
+                "update" -> Theme.len("var(--ha-border-radius-square)")
+                else -> Theme.len("var(--ha-tile-icon-border-radius,var(--ha-border-radius-pill))")
+            }?.let { ctx.dpf(it).coerceAtMost(ctx.dpf(18f)) } ?: ctx.dpf(18f)
+            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = picR; setColor(C.BTN) }
+            outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, picR) } }
             clipToOutline = true; visibility = View.GONE
         }
         iconBox.addView(pic, android.widget.FrameLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)))
@@ -162,6 +169,20 @@ object TileCard : CardType {
                 }, lp)
             }
             root.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
+        }
+
+        // hui-tile-card: Timer abgelaufen → Symbol pulsiert zweimal 0,5 s nach --error-color (timer-finished-pulse)
+        if (Ha.domain(id) == "timer") p.subscription { c ->
+            c.subscribe(org.json.JSONObject().put("type", "subscribe_events").put("event_type", "timer.finished")) { ev ->
+                if (ev.optJSONObject("data")?.optString("entity_id") != id) return@subscribe
+                val base = icon.currentTextColor
+                val err = Theme.color("error-color", 0xFFDB4437.toInt())
+                android.animation.ValueAnimator.ofArgb(base, err, base).apply {
+                    duration = 500; repeatCount = 1; interpolator = android.view.animation.AccelerateDecelerateInterpolator()
+                    addUpdateListener { a -> val c2 = a.animatedValue as Int; icon.setTextColor(c2); iconBg.setColor(HaUi.alpha(c2, 0.2f)); icon.invalidate() }
+                    start()
+                }
+            }
         }
 
         val showPic = card.optBoolean("show_entity_picture", false)

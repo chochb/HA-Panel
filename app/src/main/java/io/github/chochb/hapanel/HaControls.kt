@@ -81,7 +81,10 @@ object HaUi {
     }
 
     /** Auswahlliste als Dialog (ersetzt das HA-Dropdown-Menue). */
-    fun choose(ctx: Context, title: String, labels: List<String>, icons: List<String?>, selected: Int, onPick: (Int) -> Unit) {
+    /** Aussehen einer Auswahlliste: Fläche, Radius der Liste und der Einträge, Farbe des gewählten Eintrags (null = Standard). */
+    class ListStyle(val background: Int, val radiusDp: Float, val itemRadiusDp: Float, val selected: Int?)
+
+    fun choose(ctx: Context, title: String, labels: List<String>, icons: List<String?>, selected: Int, style: ListStyle? = null, onPick: (Int) -> Unit) {
         val d = Dialog(ctx)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(0, ctx.dpi(8), 0, ctx.dpi(8)) }
@@ -91,16 +94,18 @@ object HaUi {
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 setPadding(ctx.dpi(20), 0, ctx.dpi(20), 0)
-                background = if (i == selected) ColorDrawable(alpha(C.TEXT, 0.08f)) else null
+                background = if (i != selected) null
+                    else if (style?.selected != null) rounded(ctx, style.selected, style.itemRadiusDp)
+                    else ColorDrawable(alpha(C.TEXT, 0.08f))
                 isClickable = true
                 setOnClickListener { d.dismiss(); onPick(i) }
             }
             icons.getOrNull(i)?.let { row.addView(iconText(ctx, it, 20f, C.DIM), LinearLayout.LayoutParams(ctx.dpi(24), ctx.dpi(24)).apply { marginEnd = ctx.dpi(16) }) }
             row.addView(label(ctx, l, 14f, C.TEXT, false).apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }, LinearLayout.LayoutParams(0, WRAP, 1f))
             if (i == selected) row.addView(iconText(ctx, "mdi:check", 20f, C.TEXT))
-            col.addView(row, LinearLayout.LayoutParams(MATCH, ctx.dpi(48)))
+            col.addView(row, LinearLayout.LayoutParams(MATCH, ctx.dpi(48)).apply { if (style != null) { marginStart = ctx.dpi(8); marginEnd = ctx.dpi(8) } })
         }
-        val sv = ScrollView(ctx).apply { background = rounded(ctx, C.DIALOG, 16f); addView(col) }
+        val sv = ScrollView(ctx).apply { background = rounded(ctx, style?.background ?: C.DIALOG, style?.radiusDp ?: 16f); addView(col) }
         d.setContentView(sv)
         d.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         d.window?.setLayout((ctx.resources.displayMetrics.widthPixels * 0.8).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)
@@ -242,7 +247,9 @@ class HaSlider(ctx: Context, private val onCommit: (Float) -> Unit) : View(ctx) 
             p.shader = shader; c.drawRect(rect, p); p.shader = null
         } else {
             p.color = HaUi.alpha(color, 0.2f); c.drawRect(rect, p)
-            p.color = color; c.drawRect(0f, 0f, width * frac, height.toFloat(), p)
+            // ha-control-slider .slider-track-bar: Ende gerundet mit min(--control-slider-border-radius, --ha-border-radius-md)
+            val br = minOf(rad, context.dpf(Theme.len("var(--ha-border-radius-md)") ?: 8f))
+            p.color = color; c.drawRoundRect(-br, 0f, width * frac, height.toFloat(), br, br, p)
         }
         c.restore()
         // Griff: 4 dp breiter Strich, Abstand = Hoehe/8 zum Ende der Fuellung
@@ -268,7 +275,8 @@ class HaSlider(ctx: Context, private val onCommit: (Float) -> Unit) : View(ctx) 
             p.shader = shader; c.drawRect(rect, p); p.shader = null
         } else {
             p.color = HaUi.alpha(color, 0.2f); c.drawRect(rect, p)
-            p.color = color; c.drawRect(0f, top, width.toFloat(), height.toFloat(), p)
+            val br = minOf(rad, context.dpf(Theme.len("var(--ha-border-radius-md)") ?: 8f))
+            p.color = color; c.drawRoundRect(0f, top, width.toFloat(), height.toFloat() + br, br, br, p)
         }
         c.restore()
         val hw = context.dpf(4f); val m = width / 8f
