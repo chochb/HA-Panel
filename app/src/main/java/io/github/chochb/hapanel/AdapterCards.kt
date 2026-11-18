@@ -117,9 +117,19 @@ object MushroomTemplateCard : CardType {
                 "secondary",
                 "icon",
                 "icon_color",
+                "color",
+                "layout",
+                "vertical",
+                "fill_container",
                 "tap_action",
                 "hold_action",
                 "double_tap_action"
+              ],
+              "values": {
+                "layout": {"allowed": ["default", "horizontal", "vertical"]}
+              },
+              "superfluous": [
+                "features_position"
               ],
               "partial": {
                 "card_mod": {"en": "Custom styling (card_mod): the display takes over background, border: none and text/icon colours set via variables (also with Jinja) – other CSS (fonts, spacing, layout) stays default", "de": "Eigenes Styling (card_mod): Das Display übernimmt Hintergrund, „border: none“ und Text-/Symbolfarben über Variablen (auch mit Jinja) – übriges CSS (Schrift, Abstände, Aufbau) bleibt Standard"}

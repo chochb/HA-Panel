@@ -180,17 +180,26 @@ class MainActivity : Activity(), HaClient.Listener {
         val views = config?.optJSONArray("views") ?: return
         val key = parts.getOrNull(1)
         val idx = when {
-            key == null -> 0
+            key == null -> (0 until views.length()).firstOrNull { viewVisible(views.optJSONObject(it)) } ?: 0
             key.toIntOrNull() != null -> key.toInt()
             else -> (0 until views.length()).firstOrNull { views.optJSONObject(it)?.optString("path") == key } ?: return
         }
         if (idx in 0 until views.length()) { lastSwipeDir = 0; viewIndex = idx; render() }
     }
 
+    /** HA view.visible: false blendet aus, Liste von {user} zeigt die Ansicht nur diesen Benutzern. */
+    private fun viewVisible(v: JSONObject?): Boolean {
+        val vis = v?.opt("visible") ?: return true
+        if (vis == false) return false
+        val list = vis as? JSONArray ?: return true
+        val uid = panel.userId ?: return true
+        return (0 until list.length()).any { list.optJSONObject(it)?.optString("user") == uid }
+    }
+
     /** Wischen: nur zwischen Ansichten, die keine Unteransicht sind. */
     private fun swipe(dir: Int) {
         val views = config?.optJSONArray("views") ?: return
-        val main = (0 until views.length()).filter { views.optJSONObject(it)?.optBoolean("subview") != true }
+        val main = (0 until views.length()).filter { views.optJSONObject(it)?.optBoolean("subview") != true && viewVisible(views.optJSONObject(it)) }
         val pos = main.indexOf(viewIndex)
         if (pos < 0) return
         val next = main.getOrNull(pos + dir) ?: return
@@ -231,6 +240,8 @@ class MainActivity : Activity(), HaClient.Listener {
         }
         val views = cfg.optJSONArray("views") ?: JSONArray()
         if (viewIndex >= views.length()) viewIndex = 0
+        // Startansicht: erste für diesen Benutzer sichtbare (HA view.visible)
+        if (!viewVisible(views.optJSONObject(viewIndex))) (0 until views.length()).firstOrNull { viewVisible(views.optJSONObject(it)) }?.let { viewIndex = it }
         val view = views.optJSONObject(viewIndex) ?: JSONObject()
 
         val bgSpec = Backdrop.spec(view.opt("background") ?: cfg.opt("background"))

@@ -82,7 +82,8 @@ object Badges {
         pill.addView(text, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(8) })
         when (card.optString("type", "entity")) {
             "shortcut" -> {
-                icon.set(card.optString("icon").ifEmpty { "mdi:gesture-tap" }, C.TEXT, false)
+                // color: benannte Farbe für das Symbol
+                icon.set(card.optString("icon").ifEmpty { "mdi:gesture-tap" }, card.optString("color").ifEmpty { null }?.let { StateColor.named(it) } ?: C.TEXT, false)
                 val t = card.optString("text").trim()
                 text.text = t
                 if (t.isEmpty()) { text.visibility = View.GONE; pill.setPadding(ctx.dpi(9), 0, ctx.dpi(9), 0) }
@@ -97,7 +98,14 @@ object Badges {
                 val iconCfg = card.optString("icon").ifEmpty { null }
                 p.bind(id) {
                     val st = p.state(id)
-                    icon.set(iconCfg ?: Icons.forEntity(id, st), if (Ha.isActive(st)) Ha.activeColor(Ha.domain(id), st) else C.DIM, false)
+                    // color: none = ohne Farbe, Farbname = diese Farbe bei aktivem Zustand, sonst Zustandsfarbe
+                    val cfgCol = card.optString("color").ifEmpty { null }
+                    val col = when {
+                        !Ha.isActive(st) || cfgCol == "none" -> C.DIM
+                        cfgCol != null && cfgCol != "state" -> StateColor.named(cfgCol) ?: Ha.activeColor(Ha.domain(id), st)
+                        else -> Ha.activeColor(Ha.domain(id), st)
+                    }
+                    icon.set(iconCfg ?: Icons.forEntity(id, st), col, false)
                     val parts = listOfNotNull(
                         if (showName) Ha.cardName(card, "name", st, id) else null,
                         if (showState) Ha.stateText(id, st) else null,

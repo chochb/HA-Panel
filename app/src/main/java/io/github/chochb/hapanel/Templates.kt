@@ -109,25 +109,34 @@ object Templates {
     fun mushroomTemplate(card: JSONObject, p: Panel): View {
         val ctx = p.act
         val id = card.optString("entity").ifEmpty { null }
+        // layout: vertical (alte Form) bzw. vertical: true (Mushroom 5) = Symbol oben, Text darunter zentriert
+        val vertical = card.optBoolean("vertical") || card.optString("layout") == "vertical"
         val root = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            orientation = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+            gravity = if (vertical) Gravity.CENTER else Gravity.CENTER_VERTICAL
             background = cardBg(ctx, cardModBackground(card) ?: C.TILE, !cardModNoBorder(card))
             setPadding(ctx.dpi(10), ctx.dpi(8), ctx.dpi(10), ctx.dpi(8))
         }
         val icon = IconView(ctx, 36, true)
-        val primary = TextView(ctx).apply { textSize = 14f; setTextColor(C.TEXT); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL) }
-        val secondary = TextView(ctx).apply { textSize = 12f; setTextColor(C.DIM) }
-        val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(primary); addView(secondary) }
+        val primary = TextView(ctx).apply { textSize = 14f; setTextColor(C.TEXT); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            if (vertical) gravity = Gravity.CENTER_HORIZONTAL }
+        val secondary = TextView(ctx).apply { textSize = 12f; setTextColor(C.DIM); if (vertical) gravity = Gravity.CENTER_HORIZONTAL }
+        val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(primary); addView(secondary)
+            if (vertical) gravity = Gravity.CENTER_HORIZONTAL }
         root.addView(icon, icon.lp())
-        root.addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(10) })
+        if (vertical) root.addView(texts, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(8) })
+        else root.addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(10) })
         var iconName = "mdi:information-outline"
         var color = C.DIM
         fun paintIcon() = icon.set(iconName, color)
         paintIcon()
         card.optString("icon").takeIf { it.isNotEmpty() }?.let { render(p, it) { r -> iconName = r.trim(); paintIcon() } }
-        card.optString("icon_color").takeIf { it.isNotEmpty() }?.let { render(p, it) { r -> color = parseColor(r) ?: C.DIM; paintIcon() } }
-        render(p, card.optString("primary")) { r -> primary.text = r.trim(); primary.visibility = if (r.isBlank()) View.GONE else View.VISIBLE }
-        render(p, card.optString("secondary")) { r -> secondary.text = r.trim(); secondary.visibility = if (r.isBlank()) View.GONE else View.VISIBLE }
+        // icon_color (alte Form) bzw. color (Mushroom 5), beide als Vorlage
+        (card.optString("icon_color").ifEmpty { card.optString("color") }).takeIf { it.isNotEmpty() }?.let { render(p, it) { r -> color = parseColor(r) ?: C.DIM; paintIcon() } }
+        fun textsVis() { texts.visibility = if (primary.visibility == View.GONE && secondary.visibility == View.GONE) View.GONE else View.VISIBLE }
+        primary.visibility = View.GONE; secondary.visibility = View.GONE; textsVis()
+        render(p, card.optString("primary")) { r -> primary.text = r.trim(); primary.visibility = if (r.isBlank()) View.GONE else View.VISIBLE; textsVis() }
+        render(p, card.optString("secondary")) { r -> secondary.text = r.trim(); secondary.visibility = if (r.isBlank()) View.GONE else View.VISIBLE; textsVis() }
         CardMod.watch(card, p) { s ->
             root.background = cardBg(ctx, s.background ?: C.TILE, !s.noBorder)
             s.text?.let { primary.setTextColor(it) }

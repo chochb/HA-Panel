@@ -21,7 +21,8 @@ object GridCard : CardType {
             {
               "keys": [
                 "columns",
-                "cards"
+                "cards",
+                "square"
               ]
             }
         """.trimIndent(),
@@ -33,10 +34,23 @@ object GridCard : CardType {
         val n = card.optInt("columns", 3).coerceIn(1, 12)
         val g = SectionGrid(p.act, n)
         val cards = card.optJSONArray("cards") ?: return null
+        // HA hui-grid-card: square (Standard true) = jede Zelle so hoch wie breit
+        val square = card.optBoolean("square", true)
         for (i in 0 until cards.length()) {
             val c = cards.optJSONObject(i) ?: continue
-            Cards.create(c, p)?.let { g.addView(it, SectionGrid.LP(1, 0)) }
+            Cards.create(c, p)?.let { v ->
+                g.addView(if (square) SquareFrame(p.act).apply { addView(v, android.widget.FrameLayout.LayoutParams(MATCH, MATCH)) } else v, SectionGrid.LP(1, 0))
+            }
         }
         return if (g.childCount == 0) null else g
+    }
+}
+
+/** Zelle mit Höhe = Breite (grid square). */
+class SquareFrame(ctx: android.content.Context) : android.widget.FrameLayout(ctx) {
+    override fun onMeasure(w: Int, h: Int) {
+        val size = MeasureSpec.getSize(w)
+        val spec = MeasureSpec.makeMeasureSpec(size, MeasureSpec.EXACTLY)
+        super.onMeasure(spec, spec)
     }
 }

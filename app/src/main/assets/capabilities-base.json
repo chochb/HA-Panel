@@ -22,7 +22,8 @@
       "header",
       "footer",
       "max_columns",
-      "background"
+      "background",
+      "visible"
     ],
     "superfluous": [
       "dense_section_placement",
@@ -178,6 +179,7 @@
         "show_icon",
         "show_name",
         "show_state",
+        "color",
         "tap_action",
         "hold_action",
         "double_tap_action"
@@ -187,6 +189,7 @@
       "keys": [
         "icon",
         "text",
+        "color",
         "tap_action",
         "hold_action",
         "double_tap_action"
