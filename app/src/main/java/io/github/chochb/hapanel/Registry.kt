@@ -116,6 +116,7 @@ object Registry {
 
     /** Anzeigegenauigkeit aus dem Entitätsregister (Nutzer- oder vorgeschlagene), sonst null. */
     fun precision(id: String): Int? = precision[id]
+    fun platformOf(id: String): String? = platform[id]
 
     fun device(id: String) = entityDevice[id]?.let { deviceName[it] }
     fun area(id: String) = (entityArea[id] ?: entityDevice[id]?.let { deviceArea[it] })?.let { areaName[it] }

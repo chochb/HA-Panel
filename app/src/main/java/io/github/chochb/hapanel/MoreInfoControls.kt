@@ -434,7 +434,10 @@ object MoreInfoControls {
                 p.callEntity("media_player.$svc", id, JSONObject().put(key, list[i])); dlg.dismiss() }.show()
         }
         val sf0 = p.state(id)?.attrs?.optInt("supported_features", 0) ?: 0
-        val roundLp = { LinearLayout.LayoutParams(ctx.dpi(48), ctx.dpi(48)).apply { marginStart = ctx.dpi(12); marginEnd = ctx.dpi(12) } }
+        val roundLp = { LinearLayout.LayoutParams(ctx.dpi(48), ctx.dpi(48)).apply { marginStart = ctx.dpi(8); marginEnd = ctx.dpi(8) } }
+        // wie more-info-media_player: Medien durchsuchen, Lautsprecher (Gruppieren), Quelle, Klangmodus, Ein, Aus
+        if (sf0 and MediaExtras.F_BROWSE_MEDIA != 0) row.addView(round("mdi:play-box-multiple") { MediaExtras.browse(p, id) }, roundLp())
+        if (sf0 and MediaExtras.F_GROUPING != 0 && p.state(id)?.state != "unavailable") row.addView(round("mdi:speaker-multiple") { MediaExtras.group(p, id) }, roundLp())
         if (sf0 and F_SOURCE != 0) row.addView(round("mdi:login-variant") { pick(I18n.s(R.string.source), "source_list", "source", "select_source", "source") }, roundLp())
         if (sf0 and F_SOUND_MODE != 0) row.addView(round("mdi:music-note") { pick(I18n.s(R.string.sound_mode), "sound_mode_list", "sound_mode", "select_sound_mode", "sound_mode") }, roundLp())
         if (sf0 and F_ON != 0) row.addView(round("mdi:power-on") { p.callEntity("media_player.turn_on", id) }, roundLp())

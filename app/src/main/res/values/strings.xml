@@ -116,4 +116,9 @@
     <string name="mi_vac_home">Return home</string>
     <string name="mi_vac_locate">Locate</string>
     <string name="mi_vac_spot">Clean spot</string>
+    <string name="browse_media">Browse media</string>
+    <string name="join_media">Speakers</string>
+    <string name="join_title">Group speakers</string>
+    <string name="browse_empty">No items</string>
+    <string name="apply">Apply</string>
 </resources>

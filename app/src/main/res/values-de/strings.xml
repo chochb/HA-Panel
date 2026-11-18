@@ -115,4 +115,9 @@
     <string name="mi_vac_home">Zur Basis zurückkehren</string>
     <string name="mi_vac_locate">Lokalisieren</string>
     <string name="mi_vac_spot">Fleck reinigen</string>
+    <string name="browse_media">Medien durchsuchen</string>
+    <string name="join_media">Lautsprecher</string>
+    <string name="join_title">Lautsprecher gruppieren</string>
+    <string name="browse_empty">Keine Einträge</string>
+    <string name="apply">Übernehmen</string>
 </resources>
