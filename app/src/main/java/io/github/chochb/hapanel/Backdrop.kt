@@ -132,11 +132,18 @@ object Backdrop {
 
     fun filter(name: String = "ha-card-backdrop-filter"): Filter? {
         val v = Theme.raw(name)?.let { Theme.expand(it, 0) } ?: return null
+        return filterOf(v)?.takeIf { it.blur > 0f }
+    }
+
+    /** CSS-Filterliste (blur, saturate, contrast, brightness) auswerten; null bei none/leer/ohne Wirkung. */
+    fun filterOf(expr: String): Filter? {
+        val v = Theme.expand(expr, 0).trim()
+        if (v.isEmpty() || v == "none" || v == "unset" || v == "initial") return null
         fun fn(name: String): String? = Regex("$name\\(([^)]*)\\)").find(v)?.groupValues?.get(1)?.trim()
         fun num(s: String?, def: Float): Float = s?.let { if (it.endsWith("%")) it.dropLast(1).toFloatOrNull()?.div(100f) else it.removeSuffix("px").toFloatOrNull() } ?: def
-        val blur = num(fn("blur"), 0f)
-        if (blur <= 0f) return null
-        return Filter(blur, num(fn("saturate"), 1f), num(fn("contrast"), 1f), num(fn("brightness"), 1f))
+        val blur = Theme.len(fn("blur") ?: "0") ?: 0f
+        val f = Filter(blur, num(fn("saturate"), 1f), num(fn("contrast"), 1f), num(fn("brightness"), 1f))
+        return if (f.blur <= 0f && f.saturate == 1f && f.contrast == 1f && f.brightness == 1f) null else f
     }
 
     // ---------------------------------------------------------------- Bild laden, weichzeichnen
@@ -209,15 +216,14 @@ object Backdrop {
     }
 
     /** Hintergrundbild mit CSS-Filter (saturate/contrast/brightness, blur) in Viertelauflösung. */
-    private fun blur(src: Bitmap, f: Filter, density: Float): Bitmap {
-        val k = 4
-        val small = Bitmap.createScaledBitmap(src, max(1, src.width / k), max(1, src.height / k), true)
+    private fun blur(src: Bitmap, f: Filter, density: Float, k: Int = 4, screenW: Int = src.width): Bitmap {
+        val small = if (k == 1) src else Bitmap.createScaledBitmap(src, max(1, src.width / k), max(1, src.height / k), true)
         // Farbe (saturate/contrast/brightness) wie CSS-Filter
         val out = Bitmap.createBitmap(small.width, small.height, Bitmap.Config.ARGB_8888)
         Canvas(out).drawBitmap(small, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = colorFilter(f) })
         // Radius in Bildpunkten des verkleinerten Bildes (Ausgangsbild etwa in Bildschirmgröße)
-        val scale = src.width.toFloat() / out.width.toFloat()
-        boxBlur(out, (f.blur * density / scale).toInt().coerceIn(1, 40), 3)
+        val scale = screenW.toFloat() / out.width.toFloat()
+        if (f.blur > 0f) boxBlur(out, (f.blur * density / scale).toInt().coerceIn(1, 40), 3)
         return out
     }
 
@@ -243,7 +249,16 @@ object Backdrop {
             val src = bitmap
             val f = dialogFilter()
             val v = viewOf(this)
-            if ((fill ushr 24) < 255 && src != null && f != null && v != null) {
+            val sb = if ((fill ushr 24) < 255 && f != null && v != null) snapBlurred(f, v.resources.displayMetrics.density) else null
+            if (sb != null && v != null) {
+                // Momentaufnahme des Fensters dahinter: auch Karten werden weichgezeichnet (wie backdrop-filter)
+                val loc = IntArray(2); v.getLocationOnScreen(loc)
+                c.save(); c.clipPath(path)
+                c.translate(bounds.left - loc[0].toFloat(), bounds.top - loc[1].toFloat())
+                paint.color = Color.BLACK; paint.alpha = 255
+                c.drawBitmap(sb, null, RectF(0f, 0f, snapW.toFloat(), snapH.toFloat()), paint)
+                c.restore()
+            } else if ((fill ushr 24) < 255 && src != null && f != null && v != null) {
                 if (dialogKey != f.key || dialogSrc !== src || dialogBlurred == null) { dialogBlurred = blur(src, f, v.resources.displayMetrics.density); dialogKey = f.key; dialogSrc = src }
                 val bl = dialogBlurred!!
                 val loc = IntArray(2); v.getLocationOnScreen(loc)
@@ -264,6 +279,59 @@ object Backdrop {
         override fun setAlpha(alpha: Int) {}
         override fun setColorFilter(cf: ColorFilter?) {}
         @Suppress("OVERRIDE_DEPRECATION") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    }
+
+    // ---------------------------------------------------------------- Hinter Dialogen: Momentaufnahme
+
+    @Volatile private var snap: Bitmap? = null
+    private var snapW = 0
+    private var snapH = 0
+    private var snapUsers = 0
+    private val snapBlur = HashMap<String, Bitmap>()
+
+    /** Fenster der Activity in Viertelauflösung (Software-Zeichnung) – das, was hinter einem Dialog liegt. */
+    private fun takeSnap(root: View): Bitmap? = try {
+        if (root.width <= 0 || root.height <= 0) null else {
+            val b = Bitmap.createBitmap(max(1, root.width / 4), max(1, root.height / 4), Bitmap.Config.ARGB_8888)
+            val c = Canvas(b); c.scale(b.width.toFloat() / root.width, b.height.toFloat() / root.height); root.draw(c); b
+        }
+    } catch (e: Throwable) { AppLog.add("Momentaufnahme fehlgeschlagen: ${e.message}"); null }
+
+    private fun snapBlurred(f: Filter, density: Float): Bitmap? {
+        val s = snap ?: return null
+        return synchronized(snapBlur) { snapBlur.getOrPut(f.key) { blur(s, f, density, 1, snapW) } }
+    }
+
+    /**
+     * Abdunklung hinter einem Dialog wie CSS: backdrop-filter über dem, was dahinter liegt (Momentaufnahme beim
+     * Öffnen), darüber die Farbe. Liegt als Overlay auf dem Fenster der Activity. Rückgabe: Aufräumen beim Schließen.
+     * Ohne Farbe und Filter bleibt die Seite unverändert (wie HA: scrim transparent / none).
+     */
+    fun scrim(act: android.app.Activity, color: Int?, filterExpr: String?): () -> Unit {
+        val root = act.window.decorView
+        if (snapUsers++ == 0) { snap = takeSnap(root); snapW = root.width; snapH = root.height; synchronized(snapBlur) { snapBlur.clear() } }
+        val f = filterExpr?.let { filterOf(it) }
+        val density = act.resources.displayMetrics.density
+        val d = object : Drawable() {
+            private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+            override fun draw(c: Canvas) {
+                if (f != null) snapBlurred(f, density)?.let { c.drawBitmap(it, null, RectF(bounds), paint) }
+                if (color != null && Color.alpha(color) > 0) c.drawColor(color)
+            }
+            override fun setAlpha(alpha: Int) {}
+            override fun setColorFilter(cf: ColorFilter?) {}
+            @Suppress("OVERRIDE_DEPRECATION") override fun getOpacity() = PixelFormat.TRANSLUCENT
+        }
+        d.setBounds(0, 0, root.width, root.height)
+        root.overlay.add(d)
+        var done = false
+        return {
+            if (!done) {
+                done = true
+                root.overlay.remove(d)
+                if (--snapUsers == 0) { snap = null; synchronized(snapBlur) { snapBlur.clear() } }
+            }
+        }
     }
 
     private fun colorFilter(f: Filter): ColorFilter {

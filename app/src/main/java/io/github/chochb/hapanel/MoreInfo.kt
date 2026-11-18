@@ -104,9 +104,8 @@ object MoreInfo {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setLayout(ctx.resources.displayMetrics.widthPixels, WRAP)
             setGravity(Gravity.BOTTOM)
-            // Abdunklung: ha-bottom-sheet-scrim-color → mdc-dialog-scrim-color (Deckkraft als dimAmount)
-            Theme.colorOrNull("ha-bottom-sheet-scrim-color")?.let { setDimAmount((it ushr 24) / 255f) }
-                ?: Theme.colorOrNull("mdc-dialog-scrim-color")?.let { setDimAmount((it ushr 24) / 255f) }
+            // Abdunklung zeichnet Backdrop.scrim (Farbe + backdrop-filter wie ha-bottom-sheet), nicht Android
+            clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         }
         d.setCanceledOnTouchOutside(true)
         d.setOnDismissListener {
@@ -116,6 +115,10 @@ object MoreInfo {
             p.act.later(500) { watching[id]?.let { sid -> if (currentId != id) { p.client?.unsubscribe(sid); watching.remove(id) } } }
         }
         current = d
+        // wie ha-bottom-sheet: scrim-color und scrim-backdrop-filter (HA-Standard: transparent, brightness(68%))
+        own += Backdrop.scrim(p.act,
+            Theme.parse("var(--ha-bottom-sheet-scrim-color, var(--mdc-dialog-scrim-color, transparent))"),
+            "var(--ha-bottom-sheet-scrim-backdrop-filter, var(--ha-dialog-scrim-backdrop-filter, var(--dialog-backdrop-filter, none)))")
         d.show()
         // Glasfläche richtet sich nach der Bildschirmlage; während der Einblendung des Fensters ändert sie sich ohne Neuzeichnen
         for (ms in longArrayOf(120, 350, 700)) sheet.postDelayed({ sheet.invalidate() }, ms)

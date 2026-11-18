@@ -418,11 +418,12 @@ object Bubble {
         d.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         d.window?.setLayout((ctx.resources.displayMetrics.widthPixels * 0.94).toInt(), WRAP)
         d.window?.setGravity(Gravity.BOTTOM)
-        // Abdunklung hinter dem Pop-up: --bubble-backdrop-background-color (Deckkraft als Abdunklung)
-        Theme.colorOrNull("bubble-backdrop-background-color")?.let { c ->
-            d.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            d.window?.setDimAmount(Color.alpha(c) / 255f)
-        }
+        // Abdunklung wie .bubble-backdrop: Farbe --bubble-backdrop-background-color, Filter --bubble-backdrop-filter
+        // bzw. blur(backdrop_blur) aus der Karte; gezeichnet über der Momentaufnahme der Seite (Backdrop.scrim)
+        d.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        val bb = card.optDouble("backdrop_blur", 0.0)
+        own += Backdrop.scrim(ctx, Theme.colorOrNull("bubble-backdrop-background-color"),
+            "var(--bubble-backdrop-filter, ${if (bb > 0) "blur(${bb}px)" else "none"})")
         d.setCanceledOnTouchOutside(true)
         d.setOnShowListener { if (closeOnClick) p.afterAction = { d.dismiss() } }
         d.setOnDismissListener {

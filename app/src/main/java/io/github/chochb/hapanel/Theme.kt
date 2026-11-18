@@ -464,6 +464,13 @@ object Theme {
             val v = value(k) ?: continue
             if (family(v) != null) readable += k else unparsed[k] = v.take(200)
         }
+        // Hintergrundfilter: nachgebildet werden blur, saturate, contrast, brightness – andere Funktionen melden
+        for (k in all) if (k.endsWith("backdrop-filter")) {
+            val v = value(k) ?: continue
+            val fns = Regex("([a-z-]+)\\(").findAll(expand(v, 0)).map { it.groupValues[1] }.toSet() -
+                setOf("blur", "saturate", "contrast", "brightness", "calc", "min", "max", "var")
+            if (fns.isNotEmpty()) unparsed[k] = v.take(200)
+        }
         // auch über Standardwerte: liest die App z. B. ha-color-fill-primary-normal-resting, wirkt das Theme über ha-color-primary-*
         val queue = ArrayDeque(readable + (readNames + used).filter { it !in all })
         while (queue.isNotEmpty()) for (r in refs(value(queue.removeFirst()))) if (r in all && readable.add(r)) queue.add(r)

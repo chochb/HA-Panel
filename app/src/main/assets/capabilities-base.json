@@ -250,7 +250,8 @@
         "cards",
         "name",
         "icon",
-        "close_on_click"
+        "close_on_click",
+        "backdrop_blur"
       ],
       "superfluous": [
         "button_type",
@@ -414,14 +415,11 @@
         "en": "Only the card shadow (ha-card-box-shadow) is drawn – this shadow is not",
         "de": "Nur der Kartenschatten (ha-card-box-shadow) wird gezeichnet – dieser Schatten nicht"
       },
-      "ha-bottom-sheet-surface-backdrop-filter": {
-        "en": "Imitated for the detail dialog: blur, saturate, contrast and brightness over the background image only",
-        "de": "Für den Detail-Dialog nachgebildet: nur blur, saturate, contrast und brightness über dem Hintergrundbild"
-      },
-      "ha-dialog-surface-backdrop-filter": {
-        "en": "Imitated for the detail dialog: blur, saturate, contrast and brightness over the background image only",
-        "de": "Für den Detail-Dialog nachgebildet: nur blur, saturate, contrast und brightness über dem Hintergrundbild"
-      },
+      "ha-bottom-sheet-surface-backdrop-filter": null,
+      "ha-dialog-surface-backdrop-filter": null,
+      "ha-bottom-sheet-scrim-backdrop-filter": null,
+      "ha-dialog-scrim-backdrop-filter": null,
+      "bubble-backdrop-filter": null,
       "*backdrop-filter": {
         "en": "Backdrop filters outside cards are not imitated",
         "de": "Hintergrundfilter außerhalb von Karten werden nicht nachgebildet"
