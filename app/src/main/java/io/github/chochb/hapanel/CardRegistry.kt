@@ -42,7 +42,7 @@ interface CardType {
 object CardRegistry {
     val ALL: List<CardType> = listOf(
         TileCard, HeadingCard, ClockCard, WeatherForecastCard, ButtonCard, ThermostatCardType,
-        StackCard, GridCard, MarkdownCard, MushroomTemplateCard, BubbleCard, PictureCard,
+        StackCard, GridCard, MarkdownCard, MushroomTemplateCard, MushroomEmptyCard, MushroomChipsCard, BubbleCard, PictureCard,
         EntitiesCard, ConditionalCard, TodoListCard, BerlinTransportCard,
     )
 

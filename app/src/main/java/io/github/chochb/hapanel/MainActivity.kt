@@ -73,7 +73,7 @@ class MainActivity : Activity(), HaClient.Listener {
         if (readConfig(intent)) {
             stopClient()
             subscribedIds = emptySet()
-            viewIndex = 0
+            viewIndex = 0; viewExplicit = false
             loadCache()
             render()
             startClient()
@@ -95,7 +95,7 @@ class MainActivity : Activity(), HaClient.Listener {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (viewIndex != 0) { viewIndex = 0; render() } else @Suppress("DEPRECATION") super.onBackPressed()
+        if (viewIndex != 0) { viewIndex = 0; viewExplicit = false; render() } else @Suppress("DEPRECATION") super.onBackPressed()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -184,8 +184,11 @@ class MainActivity : Activity(), HaClient.Listener {
             key.toIntOrNull() != null -> key.toInt()
             else -> (0 until views.length()).firstOrNull { views.optJSONObject(it)?.optString("path") == key } ?: return
         }
-        if (idx in 0 until views.length()) { lastSwipeDir = 0; viewIndex = idx; render() }
+        if (idx in 0 until views.length()) { lastSwipeDir = 0; viewIndex = idx; viewExplicit = key != null; render() }
     }
+
+    /** Ansicht wurde gezielt (Pfad/Index) aufgerufen – dann auch zeigen, wenn sie für diesen Benutzer ausgeblendet ist (wie HA). */
+    private var viewExplicit = false
 
     /** HA view.visible: false blendet aus, Liste von {user} zeigt die Ansicht nur diesen Benutzern. */
     private fun viewVisible(v: JSONObject?): Boolean {
@@ -240,8 +243,8 @@ class MainActivity : Activity(), HaClient.Listener {
         }
         val views = cfg.optJSONArray("views") ?: JSONArray()
         if (viewIndex >= views.length()) viewIndex = 0
-        // Startansicht: erste für diesen Benutzer sichtbare (HA view.visible)
-        if (!viewVisible(views.optJSONObject(viewIndex))) (0 until views.length()).firstOrNull { viewVisible(views.optJSONObject(it)) }?.let { viewIndex = it }
+        // Startansicht: erste für diesen Benutzer sichtbare (HA view.visible); gezielt aufgerufene Ansichten zeigt HA trotzdem
+        if (!viewExplicit && !viewVisible(views.optJSONObject(viewIndex))) (0 until views.length()).firstOrNull { viewVisible(views.optJSONObject(it)) }?.let { viewIndex = it }
         val view = views.optJSONObject(viewIndex) ?: JSONObject()
 
         val bgSpec = Backdrop.spec(view.opt("background") ?: cfg.opt("background"))
@@ -515,7 +518,7 @@ class MainActivity : Activity(), HaClient.Listener {
             prefs.edit().putString("dashboard", path).remove("layout").apply()
             stopClient()
             subscribedIds = emptySet()
-            viewIndex = 0
+            viewIndex = 0; viewExplicit = false
             loadCache()
             render()
             startClient()
