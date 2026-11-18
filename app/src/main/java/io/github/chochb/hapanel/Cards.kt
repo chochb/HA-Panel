@@ -32,7 +32,9 @@ object Cards {
             Log.i(HaClient.TAG, "Karte nicht unterstuetzt: $type")
             return null
         }
-        val v = t.create(card, p) ?: return null
+        // card-mod-Stile des Themes (card-mod-card) für diese Karte: Variablen und Fläche
+        val v = ThemeCss.build("card-mod-card", ThemeCss.cardHost(card),
+            listOf("ha-card", "ha-card::before", "bubble-container", "bubble-container::before")) { t.create(card, p) } ?: return null
         p.visibility(v, card.optJSONArray("visibility"), card.optString("entity").ifEmpty { null })
         return v
     }

@@ -97,10 +97,13 @@ object Bubble {
                 bc = Theme.parse(col) ?: 0
             }
         }
-        val sh = Shadows.parse(Theme.raw("bubble-box-shadow"))
+        val sh0 = Shadows.parse(Theme.raw("bubble-box-shadow"))
         val dm = ctx.resources.displayMetrics
-        fun one(f: Int): android.graphics.drawable.Drawable {
-            val glass = Backdrop.glass(f)
+        fun one(f0: Int): android.graphics.drawable.Drawable {
+            // card-mod des Themes an .bubble-container (Fläche, Schatten, ::before mit Glas/Innenschatten)
+            val cm = cardMod("bubble-container", f0, true, sh0)
+            val f = cm.fill; val sh = cm.shadows
+            val glass = cm.glass
             if (!glass && sh.isEmpty() && bw <= 0f) return GradientDrawable().apply { setColor(f); cornerRadius = ctx.dpf(radiusDp) }
             return CardSurface(f, ctx.dpf(radiusDp), if (bw > 0f) Math.max(1, (bw * dm.density + 0.5f).toInt()) else 0, bc, sh, dm.density, glass)
         }

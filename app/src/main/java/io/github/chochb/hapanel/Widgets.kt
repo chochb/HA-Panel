@@ -4,6 +4,7 @@ import android.graphics.drawable.StateListDrawable
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -193,9 +194,34 @@ fun cardBg(ctx: Context, fill: Int = C.TILE, border: Boolean = true, radiusDp: F
         addState(intArrayOf(), cardShape(ctx, fill, border, radiusDp))
     }
 
-fun cardShape(ctx: Context, fill: Int = C.TILE, border: Boolean = true, radiusDp: Float? = null): android.graphics.drawable.Drawable {
-    val glass = Backdrop.glass(fill)
-    val shadows = Shadows.card()
+/** Fläche nach den card-mod-Stilen des Themes (Ziel und dessen ::before), siehe [ThemeCss]. */
+class CmSurface(val fill: Int, val border: Boolean, val shadows: List<Shadows.Shadow>, val glass: Boolean)
+
+/**
+ * card-mod des Themes auf eine Fläche anwenden: `background` (Farbe, none/transparent), `border: none`, `box-shadow`,
+ * `backdrop-filter: none`; eine ::before-Ebene (nur mit `content` ≠ none) legt Tönung, Innenschatten und Glas darüber.
+ */
+fun cardMod(target: String, fill: Int, border: Boolean, shadows: List<Shadows.Shadow>): CmSurface {
+    fun bg(v: String): Int? = when (v) { "none", "transparent" -> Color.TRANSPARENT; else -> Theme.parse(v) }
+    var f = fill; var b = border; var sh = shadows; var glass: Boolean? = null
+    ThemeCss.prop(target, "background")?.let { v -> bg(v)?.let { f = it } }
+    ThemeCss.prop(target, "border")?.let { if (it == "none" || it.startsWith("0")) b = false }
+    ThemeCss.prop(target, "box-shadow")?.let { sh = Shadows.parse(it) }
+    ThemeCss.prop(target, "backdrop-filter")?.let { glass = it != "none" }
+    val content = ThemeCss.prop("$target::before", "content")
+    if (content != null && content != "none") {
+        ThemeCss.prop("$target::before", "background")?.let { v -> bg(v)?.let { t -> f = over(f, t, 1f) } }
+        ThemeCss.prop("$target::before", "box-shadow")?.let { sh = sh + Shadows.parse(it) }
+        ThemeCss.prop("$target::before", "backdrop-filter")?.let { if (it != "none") glass = true }
+    }
+    return CmSurface(f, b, sh, (glass ?: true) && Backdrop.glass(f))
+}
+
+fun cardShape(ctx: Context, fill0: Int = C.TILE, border0: Boolean = true, radiusDp: Float? = null): android.graphics.drawable.Drawable {
+    val cm = cardMod("ha-card", fill0, border0, Shadows.card())
+    val fill = cm.fill; val border = cm.border
+    val glass = cm.glass
+    val shadows = cm.shadows
     if (glass || shadows.isNotEmpty()) {
         val w = if (border) Theme.cardBorderWidth() else 0f
         val dm = ctx.resources.displayMetrics

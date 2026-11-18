@@ -17,7 +17,8 @@ object Badges {
                 is JSONObject -> b
                 else -> null
             } ?: continue
-            val v = badge(card, p) ?: continue
+            val v = ThemeCss.build("card-mod-badge", ThemeCss.Host("hui-" + card.optString("type").ifEmpty { "entity" } + "-badge"),
+                listOf("badge")) { badge(card, p) } ?: continue
             flow.addView(v)
             p.visibility(v, card.optJSONArray("visibility"), card.optString("entity").ifEmpty { null })
         }

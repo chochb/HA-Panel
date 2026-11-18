@@ -125,6 +125,8 @@ object Theme {
             layers += withRgb(darkBase)
         }
         layers += light
+        // card-mod-root (`:host { --x: … }` an hui-root) gilt im ganzen Dashboard vor dem Theme
+        ThemeCss.rootVars(layers.firstNotNullOfOrNull { it["card-mod-root"] }).takeIf { it.isNotEmpty() }?.let { layers.add(0, it) }
         val keys = if (t != null) (toMap(t).keys + (t.optJSONObject("modes")?.optJSONObject(if (d) "dark" else "light")?.let { toMap(it).keys } ?: emptySet())) else emptySet()
         unparsed.clear()
         state = State(layers, d, if (t != null) tn else "default", keys)
@@ -168,13 +170,20 @@ object Theme {
     /** Rohwert einer Variablen (ohne "--"), oberste Ebene gewinnt. */
     fun raw(name: String): String? {
         used += name
+        if (scopes.isNotEmpty()) for (i in scopes.indices.reversed()) scopes[i][name]?.let { return it }
         for (l in state.layers) l[name]?.let { return it }
         return null
     }
 
+    /** Variablen einer Karte (card-mod des Themes) während ihres Aufbaus – wie CSS-Variablen am Element, vererbt. */
+    private val scopes = ArrayList<Map<String, String>>()
+    fun pushScope(vars: Map<String, String>) { scopes += vars }
+    fun popScope() { if (scopes.isNotEmpty()) scopes.removeAt(scopes.size - 1) }
+
     /** Farbe einer Variablen oder null. */
     fun colorOrNull(name: String): Int? {
         val s = state
+        if (scopes.any { it.isNotEmpty() }) return raw(name)?.let { parse(it) }  // Kartenvariablen: ohne Zwischenspeicher
         s.colors[name]?.let { return it }
         if (name in s.missing) return null
         val r = raw(name)
