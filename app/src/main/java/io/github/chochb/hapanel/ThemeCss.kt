@@ -197,8 +197,13 @@ object ThemeCss {
 
     // ------------------------------------------------------------ Anwendung beim Aufbau
 
-    /** Eigenschaften der gerade gebauten Karte (nicht vererbt): Ziel → Eigenschaften. */
-    private val current = ArrayDeque<Map<String, Map<String, String>>>()
+    /** Eigenschaften der gerade gebauten Karte (nicht vererbt): Ziel → Eigenschaften. Je Thread. */
+    private val currentTl = ThreadLocal.withInitial { ArrayDeque<Map<String, Map<String, String>>>() }
+    private val current: ArrayDeque<Map<String, Map<String, String>>> get() = currentTl.get()!!
+
+    fun propsSnapshot(): List<Map<String, Map<String, String>>> = current.lastOrNull()?.let { listOf(it) } ?: emptyList()
+    fun pushProps(p: List<Map<String, Map<String, String>>>) { for (m in p) current.addLast(m) }
+    fun popProps(n: Int) { repeat(n) { if (current.isNotEmpty()) current.removeLast() } }
 
     /** Karte (oder Badge) mit den card-mod-Stilen des Themes bauen: Variablen als Theme-Ebene, Eigenschaften für die Fläche. */
     fun <T> build(key: String, host: Host, targets: List<String>, block: () -> T): T {

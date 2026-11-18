@@ -71,6 +71,7 @@ object HeadingCard : CardType {
             includeFontPadding = false
             typeface = Theme.typeface(if (title) Theme.fw("var(--ha-heading-card-title-font-weight, var(--ha-font-weight-normal))", 400) else Theme.fw("var(--ha-heading-card-subtitle-font-weight, var(--ha-font-weight-medium))", 500))
             maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            haLine(if (title) "var(--ha-heading-card-title-line-height, var(--ha-line-height-normal))" else "var(--ha-heading-card-subtitle-line-height, var(--ha-line-height-condensed))")
         }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { width = WRAP })
         if (hasTap) {
             content.addView(IconView(ctx, 18, false).apply { set("mdi:chevron-right", color, false) },

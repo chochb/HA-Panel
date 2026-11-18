@@ -174,7 +174,7 @@ object MoreInfo {
     private fun info(p: Panel, id: String, body: LinearLayout) {
         val ctx = p.act
         val d = Ha.domain(id)
-        val content = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(ctx.dpi(24), ctx.dpi(8), ctx.dpi(24), ctx.dpi(24)) }
+        val content = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(ctx.space(6), ctx.space(2), ctx.space(6), ctx.space(6)) }
         body.addView(content, LinearLayout.LayoutParams(MATCH, WRAP))
         if (p.state(id) == null) content.addView(TextView(ctx).apply {
             text = I18n.s(R.string.unavailable); setTextColor(Theme.color("warning-color", 0xFFFFA600.toInt())); haFont("m", 14f)
@@ -182,13 +182,13 @@ object MoreInfo {
         if (d !in NEW && d != "camera") {
             EntitiesCard.row(JSONObject().put("entity", id).put("tap_action", JSONObject().put("action", "none"))
                 .put("hold_action", JSONObject().put("action", "none")), p, true)?.let {
-                content.addView(it, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = ctx.dpi(16) })
+                content.addView(it, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = ctx.space(4) })
             }
         }
         if (d !in HISTORY_BUTTON) {
             val sec = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
             history(p, id, sec, false)
-            content.addView(sec, LinearLayout.LayoutParams(MATCH, WRAP).apply { marginStart = -ctx.dpi(24); marginEnd = -ctx.dpi(24) })
+            content.addView(sec, LinearLayout.LayoutParams(MATCH, WRAP).apply { marginStart = -ctx.space(6); marginEnd = -ctx.space(6) })
         }
         controls(p, id, content)
     }
@@ -197,12 +197,12 @@ object MoreInfo {
     private fun history(p: Panel, id: String, into: LinearLayout, full: Boolean) {
         val ctx = p.act
         val chart = HistoryChart(p, id)
-        into.addView(sectionTitle(ctx, I18n.s(R.string.mi_history)), LinearLayout.LayoutParams(MATCH, WRAP).apply { if (full) topMargin = ctx.dpi(8) })
-        into.addView(chart, LinearLayout.LayoutParams(MATCH, WRAP).apply { marginStart = ctx.dpi(24); marginEnd = ctx.dpi(24); bottomMargin = ctx.dpi(16) })
+        into.addView(sectionTitle(ctx, I18n.s(R.string.mi_history)), LinearLayout.LayoutParams(MATCH, WRAP).apply { if (full) topMargin = ctx.space(2) })
+        into.addView(chart, LinearLayout.LayoutParams(MATCH, WRAP).apply { marginStart = ctx.space(6); marginEnd = ctx.space(6); bottomMargin = ctx.space(4) })
         p.bind(id) { chart.update() }
         if (showLogbook(p, id)) {
             into.addView(sectionTitle(ctx, I18n.s(R.string.mi_logbook)), LinearLayout.LayoutParams(MATCH, WRAP))
-            val list = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(ctx.dpi(24), 0, ctx.dpi(24), ctx.dpi(16)) }
+            val list = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(ctx.space(6), 0, ctx.space(6), ctx.space(4)) }
             into.addView(list, LinearLayout.LayoutParams(MATCH, WRAP))
             logbook(p, id, list)
         }
@@ -218,7 +218,7 @@ object MoreInfo {
     private fun sectionTitle(ctx: Context, s: String) = TextView(ctx).apply {
         text = s; haFont("l", 16f); setTextColor(C.TEXT)
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        setPadding(ctx.dpi(24), 0, ctx.dpi(24), ctx.dpi(8))
+        setPadding(ctx.space(6), 0, ctx.space(6), ctx.space(2))
     }
 
     /** Aktivität der letzten 24 h (logbook/get_events), neueste zuerst, höchstens 100. */
@@ -260,7 +260,7 @@ object MoreInfo {
         val d = Ha.domain(id)
         if ((d in NEW || d in setOf("vacuum", "script")) && d !in setOf("weather", "media_player", "climate")) content.addView(stateHeader(p, id), LinearLayout.LayoutParams(MATCH, WRAP))
         if (d == "weather") {
-            content.addView(WeatherMoreInfo.build(p, id, p.scope ?: ArrayList()), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(8) })
+            content.addView(WeatherMoreInfo.build(p, id, p.scope ?: ArrayList()), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.space(2) })
             return
         }
         when (d) {
@@ -331,7 +331,7 @@ object MoreInfo {
                 arrow.set(if (open) "mdi:chevron-up" else "mdi:chevron-down", C.TEXT, false)
             }
         }
-        content.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(16) })
+        content.addView(head, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.space(4) })
         content.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
         for (k in keys.sorted()) {
             val v = attrs.opt(k)

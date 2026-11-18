@@ -84,3 +84,22 @@ fun TextView.haFont(size: String, def: Float, weight: String? = null, defWeight:
     setTextSize(TypedValue.COMPLEX_UNIT_DIP, Theme.fs(size, def))
     if (weight != null) typeface = Theme.typeface(Theme.fw(weight, defWeight))
 }
+
+
+/**
+ * Zeilenhöhe wie CSS line-height (z. B. `var(--ha-line-height-condensed)`), nach haFont aufrufen.
+ * Einzeilig: der Zuschlag (Zeilenhöhe − Schrifthöhe) kommt je zur Hälfte oben und unten dazu (wie CSS);
+ * mehrzeilig: als Zeilenabstand. Kleinere Zeilenhöhen als die Schrift werden nicht gestaucht.
+ */
+fun TextView.haLine(expr: String) {
+    val dm = resources.displayMetrics
+    val lh = Theme.lineHeight(expr, textSize / dm.density) ?: return
+    includeFontPadding = false
+    val fm = paint.fontMetrics
+    val extra = lh * dm.density - (fm.descent - fm.ascent)
+    if (extra <= 0f) return
+    if (maxLines == 1) {
+        val half = (extra / 2f).toInt()
+        setPadding(paddingLeft, paddingTop + half, paddingRight, paddingBottom + (extra - half).toInt())
+    } else setLineSpacing(extra, 1f)
+}

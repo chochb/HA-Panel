@@ -98,12 +98,14 @@ object TileCard : CardType {
         val name = TextView(ctx).apply {
             haFont("var(--ha-tile-info-primary-font-size, var(--ha-font-size-m))", 14f); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             typeface = Theme.typeface(Theme.fw("var(--ha-tile-info-primary-font-weight, var(--ha-font-weight-medium))", 500)); letterSpacing = 0.1f / 14f
-            includeFontPadding = false; setLineSpacing(0f, 1f); minHeight = ctx.dpi(21)
+            includeFontPadding = false; setLineSpacing(0f, 1f)
+            haLine("var(--ha-tile-info-primary-line-height, var(--ha-line-height-normal))")
             gravity = if (vertical) Gravity.CENTER else Gravity.START or Gravity.CENTER_VERTICAL
         }
         val state = TextView(ctx).apply {
             haFont("var(--ha-tile-info-secondary-font-size, var(--ha-font-size-s))", 12f, "var(--ha-tile-info-secondary-font-weight, var(--ha-font-weight-normal))"); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             letterSpacing = 0.4f / 12f; includeFontPadding = false
+            haLine("var(--ha-tile-info-secondary-line-height, var(--ha-line-height-condensed))")
             gravity = if (vertical) Gravity.CENTER else Gravity.START
         }
         val texts = LinearLayout(ctx).apply {

@@ -37,8 +37,8 @@ object EntitiesCard : CardType {
     override val specs = mapOf(
         "entities" to """
             {
-              "keys": ["title", "entities", "state_color"],
-              "superfluous": ["theme", "show_header_toggle"]
+              "keys": ["title", "entities", "state_color", "theme"],
+              "superfluous": ["show_header_toggle"]
             }
         """.trimIndent(),
     )
@@ -61,7 +61,7 @@ object EntitiesCard : CardType {
         }
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(ctx.dpi(16), if (title.isEmpty()) ctx.dpi(16) else 0, ctx.dpi(16), ctx.dpi(16))
+            setPadding(ctx.space(4), if (title.isEmpty()) ctx.space(4) else 0, ctx.space(4), ctx.space(4))  // .card-content: var(--ha-space-4)
         }
         root.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
         for (i in 0 until rows.length()) {

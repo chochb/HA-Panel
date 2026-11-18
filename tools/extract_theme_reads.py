@@ -10,7 +10,7 @@ import glob, json, re, os
 SRC = "app/src/main/java/io/github/chochb/hapanel"
 OUT = "app/src/main/assets/theme-reads.json"
 # dynamisch gebildete Namen (StateColor, Mushroom, Klima, Wettersymbole, Farbnamen der Option color)
-PATTERNS = ["state-*-color", "rgb-*", "mush-rgb-*", "weather-icon-*", "ha-font-size-*", "ha-font-weight-*", "ha-space-*"]
+PATTERNS = ["state-*-color", "rgb-*", "mush-rgb-*", "weather-icon-*", "ha-font-size-*", "ha-font-weight-*", "ha-space-*", "ha-line-height-*"]
 # Farbnamen der Option color (StateColor.NAMED): --<name>-color
 NAMED = ["primary", "accent", "disabled", "red", "pink", "purple", "deep-purple", "indigo", "blue", "light-blue", "cyan",
          "teal", "green", "light-green", "lime", "yellow", "amber", "orange", "deep-orange", "brown", "light-grey", "grey",

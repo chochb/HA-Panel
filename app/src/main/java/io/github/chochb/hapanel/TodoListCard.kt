@@ -61,6 +61,7 @@ object TodoListCard : CardType {
             {
               "keys": [
                 "entity",
+                "theme",
                 "title",
                 "hide_completed",
                 "hide_create",
@@ -73,7 +74,7 @@ object TodoListCard : CardType {
                 "display_order": {"allowed": ["none", "alpha_asc", "alpha_desc", "duedate_asc", "duedate_desc"]},
                 "item_tap_action": {"allowed": ["edit", "toggle"]}
               },
-              "superfluous": ["theme"]
+              "superfluous": []
             }
         """.trimIndent(),
     )
@@ -482,7 +483,7 @@ object TodoListCard : CardType {
             if (unchecked.isEmpty() && noStatus.isEmpty()) {
                 list.addView(TextView(ctx).apply {
                     text = I18n.s(R.string.todo_no_unchecked); setTextColor(C.TEXT); haFont("m", 14f)
-                    setPadding(ctx.dpi(32), ctx.dpi(16 + 14), ctx.dpi(32), ctx.dpi(16 + 14))
+                    setPadding(ctx.space(8), ctx.space(4) + ctx.dpi(14), ctx.space(8), ctx.space(4) + ctx.dpi(14))
                 })
             } else if (reordering) {
                 // Aktiv und ohne Status gemeinsam, in Listenreihenfolge, mit Ziehgriff
@@ -596,7 +597,7 @@ object TodoListCard : CardType {
         private fun header(text: String, menu: ((View) -> Unit)?): View {
             val h = LinearLayout(ctx).apply {
                 orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                setPadding(ctx.dpi(16), 0, ctx.dpi(if (menu != null) 4 else 16), 0); minimumHeight = ctx.dpi(40)
+                setPadding(ctx.space(4), 0, if (menu != null) ctx.dpi(4) else ctx.space(4), 0); minimumHeight = ctx.dpi(40)
             }
             h.addView(TextView(ctx).apply {
                 this.text = text; setTextColor(C.TEXT); haFont("m", 14f)
@@ -610,7 +611,7 @@ object TodoListCard : CardType {
                 btn.setOnClickListener { menu(btn) }
                 h.addView(btn, LayoutParams(ctx.dpi(48), ctx.dpi(48)))
             }
-            return h.apply { layoutParams = LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(8) } }
+            return h.apply { layoutParams = LayoutParams(MATCH, WRAP).apply { topMargin = ctx.space(2) } }
         }
 
         private fun clearMenu(anchor: View, all: List<JSONObject>) {
@@ -639,7 +640,7 @@ object TodoListCard : CardType {
             val multi = desc.isNotEmpty() || due != null
             val r = LinearLayout(ctx).apply {
                 orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(40)
-                setPadding(ctx.dpi(20), 0, ctx.dpi(if (showDelete || showHandle) 12 else 20), 0)
+                setPadding(ctx.space(5), 0, if (showDelete || showHandle) ctx.dpi(12) else ctx.space(5), 0)
                 tag = str(item, "uid")
                 isEnabled = !off
                 if (canUpdate) {
@@ -659,7 +660,7 @@ object TodoListCard : CardType {
             r.addView(check, LayoutParams(ctx.dpi(40), ctx.dpi(40)).apply { marginStart = -ctx.dpi(10); marginEnd = ctx.dpi(16 - 10) })
             val col = LinearLayout(ctx).apply {
                 orientation = VERTICAL
-                if (multi) setPadding(0, ctx.dpi(8), 0, ctx.dpi(8))
+                if (multi) setPadding(0, ctx.space(2), 0, ctx.space(2))
             }
             col.addView(TextView(ctx).apply {
                 text = str(item, "summary"); setTextColor(C.TEXT); haFont("l", 16f)

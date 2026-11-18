@@ -270,7 +270,11 @@ class MainActivity : Activity(), HaClient.Listener {
     }
 
     /** Seite einer Ansicht aufbauen (sichtbare Ansicht und Vorschau nutzen denselben Code). */
-    private fun buildPage(view: JSONObject, p: Panel): LinearLayout {
+    private fun buildPage(view: JSONObject, p: Panel): LinearLayout =
+        // Option `theme` an der Ansicht (hui-view): Variablen für alles darin
+        Theme.withVars(Theme.themeVars(view.optString("theme"))) { buildPageInner(view, p) }
+
+    private fun buildPageInner(view: JSONObject, p: Panel): LinearLayout {
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(this).apply { isFillViewport = true; isVerticalScrollBarEnabled = false }
         // Breite wie hui-sections-view: Rand 32 (8 bis 600 dp), Abschnitte 320..500 dp, Abstand 32,
@@ -314,8 +318,8 @@ class MainActivity : Activity(), HaClient.Listener {
             var used = 0
             for (i in 0 until a.length()) {
                 val s = a.optJSONObject(i) ?: continue
-                val g = SectionGrid(this)
-                Cards.addAll(g, s.optJSONArray("cards"), p)
+                // Option `theme` am Abschnitt (hui-section wendet sie wie an Karten an)
+                val g = Theme.withVars(Theme.themeVars(s.optString("theme"))) { SectionGrid(this).also { Cards.addAll(it, s.optJSONArray("cards"), p) } }
                 p.visibility(g, s.optJSONArray("visibility"), null)
                 if (colCount == 1) { add(g, rowGap); continue }
                 val span = s.optInt("column_span", 1).coerceIn(1, colCount)

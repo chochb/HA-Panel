@@ -19,7 +19,7 @@ object WeatherForecastCard : CardType {
     override val specs = mapOf(
         "weather-forecast" to """
             {
-              "keys": [
+              "keys": ["theme", 
                 "entity",
                 "name",
                 "show_current",
@@ -66,7 +66,7 @@ object ThermostatCardType : CardType {
     override val specs = mapOf(
         "thermostat" to """
             {
-              "keys": [
+              "keys": ["theme", 
                 "entity",
                 "name",
                 "features"
@@ -88,7 +88,7 @@ object MarkdownCard : CardType {
     override val specs = mapOf(
         "markdown" to """
             {
-              "keys": [
+              "keys": ["theme", 
                 "content",
                 "text_only"
               ],
@@ -152,7 +152,7 @@ object PictureCard : CardType {
     override val specs = mapOf(
         "picture" to """
             {
-              "keys": [
+              "keys": ["theme", 
                 "image",
                 "image_entity",
                 "entity",

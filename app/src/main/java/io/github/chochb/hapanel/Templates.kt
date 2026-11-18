@@ -19,9 +19,10 @@ object Templates {
     /** Liefert das Ergebnis sofort (ohne {{ }}/{% %}) oder per render_template-Abo bei jeder Aenderung. */
     fun render(p: Panel, tpl: String, onResult: (String) -> Unit) {
         if (!tpl.contains("{{") && !tpl.contains("{%")) { onResult(tpl); return }
+        val sn = Theme.snapshot()
         p.subscription { c ->
             c.subscribe(JSONObject().put("type", "render_template").put("template", tpl).put("strict", false)) { ev ->
-                if (ev.has("result")) onResult(ev.opt("result")?.let { if (it == JSONObject.NULL) "" else it.toString() } ?: "")
+                if (ev.has("result")) Theme.withScopes(sn) { onResult(ev.opt("result")?.let { if (it == JSONObject.NULL) "" else it.toString() } ?: "") }
             }
         }
     }

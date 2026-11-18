@@ -23,12 +23,12 @@
       "footer",
       "max_columns",
       "background",
-      "visible"
+      "visible",
+      "theme"
     ],
     "superfluous": [
       "dense_section_placement",
       "show_icon_and_title",
-      "theme",
       "top_margin",
       "back_path"
     ],
@@ -72,7 +72,8 @@
       "type",
       "cards",
       "visibility",
-      "column_span"
+      "column_span",
+      "theme"
     ],
     "superfluous": []
   },

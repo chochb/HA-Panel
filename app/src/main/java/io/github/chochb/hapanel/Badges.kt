@@ -77,6 +77,7 @@ object Badges {
         val icon = IconView(ctx, 18, false)
         val text = TextView(ctx).apply {
             haFont("var(--ha-badge-font-size, var(--ha-font-size-s))", 12f, "medium"); setTextColor(C.TEXT); letterSpacing = 0.1f / 12f
+            maxLines = 1; haLine("var(--ha-line-height-condensed)")
         }
         pill.addView(icon, LinearLayout.LayoutParams(WRAP, WRAP))
         pill.addView(text, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.space(2) })

@@ -19,7 +19,7 @@ object ButtonCard : CardType {
     override val specs = mapOf(
         "button" to """
             {
-              "keys": [
+              "keys": ["theme", 
                 "entity",
                 "name",
                 "label",

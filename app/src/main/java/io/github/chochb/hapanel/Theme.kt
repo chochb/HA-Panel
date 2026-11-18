@@ -175,10 +175,47 @@ object Theme {
         return null
     }
 
-    /** Variablen einer Karte (card-mod des Themes) während ihres Aufbaus – wie CSS-Variablen am Element, vererbt. */
-    private val scopes = ArrayList<Map<String, String>>()
+    /**
+     * Variablen an einem Element (card-mod des Themes, `theme` an Ansicht/Abschnitt/Karte) während des Aufbaus –
+     * wie CSS-Variablen am Element, vererbt. Je Thread; Rückrufe (Zustandswechsel, Vorlagen) stellen den beim
+     * Aufbau gültigen Stand mit [snapshot]/[withScopes] wieder her.
+     */
+    private val scopesTl = ThreadLocal.withInitial { ArrayList<Map<String, String>>() }
+    private val scopes: ArrayList<Map<String, String>> get() = scopesTl.get()!!
     fun pushScope(vars: Map<String, String>) { scopes += vars }
-    fun popScope() { if (scopes.isNotEmpty()) scopes.removeAt(scopes.size - 1) }
+    fun popScope() { val s = scopes; if (s.isNotEmpty()) s.removeAt(s.size - 1) }
+
+    /** Block mit zusätzlichen Element-Variablen (leer: unverändert). */
+    fun <T> withVars(vars: Map<String, String>, f: () -> T): T {
+        if (vars.isEmpty()) return f()
+        pushScope(vars)
+        try { return f() } finally { popScope() }
+    }
+
+    /** Stand der Element-Variablen und card-mod-Eigenschaften zum Wiederherstellen in Rückrufen. */
+    class Snapshot(val scopes: List<Map<String, String>>, val props: List<Map<String, Map<String, String>>>) {
+        val empty get() = scopes.isEmpty() && props.isEmpty()
+    }
+    fun snapshot(): Snapshot = Snapshot(ArrayList(scopes), ThemeCss.propsSnapshot())
+    fun <T> withScopes(sn: Snapshot, f: () -> T): T {
+        if (sn.empty) return f()
+        val s = scopes; val n = s.size
+        s.addAll(sn.scopes)
+        ThemeCss.pushProps(sn.props)
+        try { return f() } finally { while (s.size > n) s.removeAt(s.size - 1); ThemeCss.popProps(sn.props.size) }
+    }
+
+    /** Variablen eines installierten Themes (Modus wie das Display, wie HA applyThemesOnElement); leer, wenn unbekannt. */
+    fun themeVars(name: String): Map<String, String> {
+        if (name.isEmpty()) return emptyMap()
+        val t = themes?.optJSONObject("themes")?.optJSONObject(name) ?: return emptyMap()
+        val modes = t.optJSONObject("modes")
+        val d = if (modes != null && modes.has("dark")) (if (!modes.has("light")) true else state.dark) else false
+        val out = LinkedHashMap<String, String>()
+        out.putAll(withRgb(toMap(t)))
+        modes?.optJSONObject(if (d) "dark" else "light")?.let { out.putAll(withRgb(toMap(it))) }
+        return out
+    }
 
     /** Farbe einer Variablen oder null. */
     fun colorOrNull(name: String): Int? {
@@ -383,6 +420,17 @@ object Theme {
             i += m.value.length
             return Theme.evalLen(m.value, ref, em) ?: m.value.toFloat()
         }
+    }
+
+    /**
+     * CSS line-height in dp: Zahl = Vielfaches der Schriftgröße [fontDp] (HA: --ha-line-height-normal 1.6,
+     * -condensed 1.2, -expanded 2), px/em wie Längen; `normal` → null (Schriftmetrik).
+     */
+    fun lineHeight(expr: String, fontDp: Float): Float? {
+        val v = expand(expr, 0).trim()
+        if (v.isEmpty() || v == "normal" || v == "initial" || v == "inherit") return null
+        v.toFloatOrNull()?.let { return it * fontDp }
+        return len(v, fontDp, fontDp)
     }
 
     /** Abstand wie HA `--ha-space-<n>` (Standard n × 4 px), in dp. */

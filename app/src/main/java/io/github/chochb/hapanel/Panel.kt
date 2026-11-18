@@ -32,8 +32,11 @@ class Panel(val act: MainActivity) {
         f()
         if (id.isNullOrEmpty()) return
         val list = binders.getOrPut(id) { mutableListOf() }
-        list += f
-        (own ?: scope)?.add { list.remove(f) }
+        // Variablen des Elements (Karten-Theme, card-mod) gelten auch bei späteren Zustandswechseln
+        val sn = Theme.snapshot()
+        val g: () -> Unit = if (sn.empty) f else ({ Theme.withScopes(sn, f) })
+        list += g
+        (own ?: scope)?.add { list.remove(g) }
     }
 
     fun visibility(view: View, conds: JSONArray?, entity: String?) {

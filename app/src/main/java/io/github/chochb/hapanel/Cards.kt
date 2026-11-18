@@ -24,6 +24,11 @@ object Cards {
         return SectionGrid.LP(if (min != null) maxOf(cols, min.cols).coerceAtMost(12) else cols, rows)
     }
 
+    /** Kartentypen, deren HA-Element die Option `theme` anwendet (applyThemesOnElement, HA-Frontend 2026.11). */
+    val THEMED = setOf("alarm-panel", "button", "calendar", "entities", "entity", "gauge", "glance", "humidifier", "light",
+        "logbook", "markdown", "media-control", "picture", "picture-elements", "picture-entity", "picture-glance",
+        "plant-status", "statistic", "thermostat", "todo-list", "weather-forecast")
+
     fun create(card: JSONObject, p: Panel): View? {
         val type = card.optString("type")
         val t = CardRegistry.of(type)
@@ -32,9 +37,11 @@ object Cards {
             Log.i(HaClient.TAG, "Karte nicht unterstuetzt: $type")
             return null
         }
-        // card-mod-Stile des Themes (card-mod-card) für diese Karte: Variablen und Fläche
-        val v = ThemeCss.build("card-mod-card", ThemeCss.cardHost(card),
-            listOf("ha-card", "ha-card::before", "bubble-container", "bubble-container::before")) { t.create(card, p) } ?: return null
+        // Option `theme` (wie HA applyThemesOnElement am Kartenelement), darin card-mod-Stile des Themes: Variablen und Fläche
+        val v = Theme.withVars(if (type in THEMED) Theme.themeVars(card.optString("theme")) else emptyMap()) {
+            ThemeCss.build("card-mod-card", ThemeCss.cardHost(card),
+                listOf("ha-card", "ha-card::before", "bubble-container", "bubble-container::before")) { t.create(card, p) }
+        } ?: return null
         p.visibility(v, card.optJSONArray("visibility"), card.optString("entity").ifEmpty { null })
         return v
     }
