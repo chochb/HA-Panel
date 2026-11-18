@@ -383,6 +383,23 @@
         "de": "Steht im Abschnitt statt fest am unteren Bildschirmrand"
       },
       "card_level": "partial"
+    },
+    "calendar": {
+      "keys": [
+        "card_type",
+        "entities",
+        "days",
+        "limit",
+        "rows",
+        "show_end",
+        "show_progress",
+        "show_place",
+        "show_started_events",
+        "event_action"
+      ],
+      "superfluous": [
+        "text_scrolling"
+      ]
     }
   },
   "image": {

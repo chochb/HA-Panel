@@ -59,7 +59,7 @@ class ThermostatCard(private val p: Panel, card: JSONObject, private val bare: B
         maxLines = 1; ellipsize = TextUtils.TruncateAt.END
         setPadding(context.dpi(30), context.dpi(8), context.dpi(30), context.dpi(8))
     }
-    private val gauge = ThermostatGauge(context) { v -> send(v) }
+    private val gauge = ThermostatGauge(context) { v -> send(v) }.apply { currentPrimary = card.optBoolean("show_current_as_primary") }
     private val minus = roundButton("mdi:minus") { step(-1) }
     private val plus = roundButton("mdi:plus") { step(1) }
     private val more = iconButton(context, "mdi:dots-vertical") { MoreInfo.show(p, id) }.apply {
@@ -172,6 +172,8 @@ class ThermostatGauge(ctx: Context, private val onSet: (Double) -> Unit) : View(
     var enabled = false; private set
     var compact = false
         set(v) { if (field != v) { field = v; invalidate() } }
+    /** show_current_as_primary: Ist-Temperatur groß, Soll klein mit Ziel-Symbol (ha-state-control-climate-temperature). */
+    var currentPrimary = false
     private var mode = "off"; private var action: String? = null; private var modes = listOf<String>()
     private var unit = "°C"; private var label = ""
     private var dragging = false
@@ -295,21 +297,25 @@ class ThermostatGauge(ctx: Context, private val onSet: (Double) -> Unit) : View(
         val cls = when { wDp < 130 -> "xs"; wDp < 190 -> "sm"; wDp < 250 -> "md"; else -> "lg" }
         val bigSize = sp(when (cls) { "lg" -> 57f; "md" -> 44f; else -> 32f })
         val small = sp(when (cls) { "lg", "md" -> 16f; "sm" -> 14f; else -> 12f })
-        val showBig = enabled && t != null
+        val cur = current
+        // wie HA _renderPrimary/_renderSecondary: groß Ist (show_current_as_primary) bzw. Soll, klein jeweils das andere
+        val hasTarget = enabled && t != null
+        val bigVal: Double? = if (currentPrimary && cur != null) cur else if (!currentPrimary && hasTarget) t else null
+        val secondary = cls != "xs" && (if (currentPrimary) hasTarget else cur != null)
+        val showBig = bigVal != null
         val labelH = small * 1.5f
         val bigH = bigSize * 1.15f
         var total = labelH
         if (showBig) total += bigH
-        val cur = current
-        if (cur != null && cls != "xs") total += labelH
+        if (secondary) total += labelH
         var y = cy - total / 2f
         // Label (Aktion bzw. Zustand)
         txt.typeface = medium; txt.textSize = small; txt.color = act ?: C.TEXT
         drawCentered(c, label, cx, y + labelH / 2f)
         y += labelH
         if (showBig) {
-            val dec = decimals()
-            val str = String.format(I18n.locale, "%.${dec}f", t)
+            val dec = if (currentPrimary) 1 else decimals()
+            val str = String.format(I18n.locale, "%.${dec}f", bigVal)
             val intPart = str.substringBefore(',')
             val decPart = if (dec > 0) "," + str.substringAfter(',') else ""
             txt.typeface = regular; txt.color = C.TEXT
@@ -329,10 +335,12 @@ class ThermostatGauge(ctx: Context, private val onSet: (Double) -> Unit) : View(
             if (decPart.isNotEmpty()) { txt.textSize = bigSize * 0.42f; c.drawText(decPart, x, base, txt) }
             y += bigH
         }
-        if (cur != null && cls != "xs") {
-            val curStr = String.format(I18n.locale, "%.1f", cur) + " " + unit
+        if (secondary) {
+            // Ist mit Thermometer bzw. (show_current_as_primary) Soll mit Thermostat-Symbol wie HA
+            val v = if (currentPrimary) t!! else cur!!
+            val curStr = String.format(I18n.locale, "%.${if (currentPrimary) decimals() else 1}f", v) + " " + unit
             txt.typeface = Mdi.typeface; txt.textSize = small
-            val icon = Mdi.glyph("mdi:thermometer") ?: ""
+            val icon = Mdi.glyph(if (currentPrimary) "mdi:thermostat" else "mdi:thermometer") ?: ""
             val wi = txt.measureText(icon)
             txt.typeface = medium
             val wt = txt.measureText(curStr)

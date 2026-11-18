@@ -69,11 +69,10 @@ object ThermostatCardType : CardType {
               "keys": ["theme", 
                 "entity",
                 "name",
-                "features"
-              ],
-              "superfluous": [
+                "features",
                 "show_current_as_primary"
-              ]
+              ],
+              "superfluous": []
             }
         """.trimIndent(),
     )

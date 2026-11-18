@@ -638,13 +638,26 @@ class MainActivity : Activity(), HaClient.Listener {
         val cv = android.graphics.Canvas(bmp)
         cv.scale(scale, scale)
         root.draw(cv)
-        // offene Fenster darüber: Bubble-Pop-up, dann Detail-Dialog (je eigenes Fenster, abgedunkelt)
-        for (dlg in listOfNotNull(Bubble.current, MoreInfo.current)) {
-            val dv = dlg.window?.decorView ?: continue
-            if (!dlg.isShowing) continue
-            cv.drawColor(0x99000000.toInt())
-            val a = IntArray(2); val b = IntArray(2)
-            root.getLocationOnScreen(a); dv.getLocationOnScreen(b)
+        // Alle weiteren Fenster der App darüber in ihrer Reihenfolge: Pop-ups, Detail-Dialog, Auswahllisten, Eingabe-
+        // und Bestätigungsdialoge, Datums-/Zeitauswahl. Dialoge sind eigene Fenster; root.draw erfasst sie nicht.
+        // Abdunklung je Fenster nach FLAG_DIM_BEHIND/dimAmount (Pop-up und Detail-Dialog zeichnen sie selbst als Overlay
+        // im Hauptfenster). Liste aus WindowManagerGlobal (Android 8.1 ohne Sperre für versteckte Schnittstellen);
+        // ohne sie nur die bekannten Dialoge.
+        val a = IntArray(2); root.getLocationOnScreen(a)
+        val wins: List<Pair<View, android.view.WindowManager.LayoutParams?>> = try {
+            val g = Class.forName("android.view.WindowManagerGlobal")
+            val inst = g.getMethod("getInstance").invoke(null)
+            @Suppress("UNCHECKED_CAST") val views = ArrayList(g.getDeclaredField("mViews").apply { isAccessible = true }.get(inst) as List<View>)
+            @Suppress("UNCHECKED_CAST") val params = ArrayList(g.getDeclaredField("mParams").apply { isAccessible = true }.get(inst) as List<android.view.WindowManager.LayoutParams>)
+            views.mapIndexed { i, v -> v to params.getOrNull(i) }
+        } catch (e: Throwable) {
+            listOfNotNull(Bubble.current, MoreInfo.current).filter { it.isShowing }.mapNotNull { d -> d.window?.let { it.decorView to it.attributes } }
+        }
+        for ((dv, lp) in wins) {
+            if (dv === root || !dv.isAttachedToWindow || dv.visibility != View.VISIBLE || dv.width == 0) continue
+            if (lp != null && lp.flags and android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND != 0 && lp.dimAmount > 0f)
+                cv.drawColor(((lp.dimAmount * 255).toInt().coerceIn(0, 255)) shl 24)
+            val b = IntArray(2); dv.getLocationOnScreen(b)
             cv.save(); cv.translate((b[0] - a[0]).toFloat(), (b[1] - a[1]).toFloat()); dv.draw(cv); cv.restore()
         }
         val out = java.io.ByteArrayOutputStream()

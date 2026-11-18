@@ -27,6 +27,7 @@ object Bubble {
         "separator" -> separator(card, p)
         "media-player" -> media(card, p)
         "horizontal-buttons-stack" -> buttonsStack(card, p)
+        "calendar" -> BubbleCalendar.create(card, p)
         else -> null
     }
 
@@ -87,7 +88,7 @@ object Bubble {
      * Fläche wie .bubble-container: Hintergrund, Rand --bubble-border, Schatten --bubble-box-shadow; bei durchscheinender
      * Fläche das Glas nach ha-card-backdrop-filter (HA legt es auf die ha-card der Karte); gedrückt 12 % Textfarbe.
      */
-    private fun surface(ctx: android.content.Context, fill: Int, radiusDp: Float): android.graphics.drawable.Drawable {
+    internal fun surface(ctx: android.content.Context, fill: Int, radiusDp: Float): android.graphics.drawable.Drawable {
         var bw = 0f; var bc = 0
         Theme.raw("bubble-border")?.let { b ->
             val v = Theme.expand(b, 0).trim()
