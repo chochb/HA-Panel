@@ -262,8 +262,53 @@
         "visibility",
         "tap_action",
         "hold_action",
-        "double_tap_action"
+        "double_tap_action",
+        "name",
+        "sub_button_type",
+        "show_background",
+        "state_background",
+        "fill_width",
+        "show_name"
+      ],
+      "areas": [
+        "main",
+        "bottom"
+      ],
+      "group_keys": [
+        "group",
+        "name",
+        "justify_content"
       ]
+    },
+    "media-player": {
+      "keys": [
+        "card_type",
+        "entity",
+        "name",
+        "icon",
+        "show_state",
+        "state_content",
+        "sub_button",
+        "button_action",
+        "tap_action",
+        "hold_action",
+        "double_tap_action",
+        "hide",
+        "main_buttons_position",
+        "main_buttons_full_width",
+        "cover_background"
+      ],
+      "superfluous": [
+        "rows"
+      ],
+      "values": {
+        "main_buttons_position": {
+          "allowed": [
+            "default",
+            "bottom"
+          ]
+        }
+      }
     }
   },
   "image": {
