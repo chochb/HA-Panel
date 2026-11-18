@@ -175,15 +175,21 @@ object ClockCard : CardType {
     private fun clock(card: JSONObject, p: Panel): View {
         val ctx = p.act
         val sz = card.optString("clock_size")
-        val big = sz == "medium" || sz == "large"
-        val timeSize = when (sz) { "medium" -> 36f; "large" -> 52f; else -> 26f }
-        val subSize = when (sz) { "medium" -> 18f; "large" -> 26f; else -> timeSize }
-        val dateSize = when (sz) { "medium" -> 18f; "large" -> 24f; else -> 12f }
+        // Größen wie hui-clock-card-digital (HA 2026.11): Zeit klein 2xl / mittel 48 / groß 64 (× Schriftskala),
+        // Sekunden und AM/PM xs / l / 2xl, Datum s / l / 2xl
+        val timeSize = when (sz) {
+            "medium" -> Theme.fs("var(--ha-clock-card-digital-font-size-medium, calc(48px * var(--ha-font-size-scale)))", 48f)
+            "large" -> Theme.fs("var(--ha-clock-card-digital-font-size-large, calc(64px * var(--ha-font-size-scale)))", 64f)
+            else -> Theme.fs("var(--ha-clock-card-digital-font-size-small, var(--ha-font-size-2xl))", 24f)
+        }
+        val subSize = when (sz) { "medium" -> Theme.fs("l", 16f); "large" -> Theme.fs("2xl", 24f); else -> Theme.fs("xs", 10f) }
+        val subGap = when (sz) { "medium" -> 6; "large" -> 8; else -> 4 }
+        val dateSize = when (sz) { "medium" -> Theme.fs("l", 16f); "large" -> Theme.fs("2xl", 24f); else -> Theme.fs("s", 12f) }
         val h12 = use12h(card, p)
         val tz = zone(card)
         // Monats-/Tagesnamen nimmt TextClock aus Locale.getDefault() – die setzt I18n auf die App-Sprache.
         fun tc(fmt: String, size: Float, color: Int) = TextClock(ctx).apply {
-            format24Hour = fmt; format12Hour = fmt; textSize = size; setTextColor(color); includeFontPadding = false
+            format24Hour = fmt; format12Hour = fmt; setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, size); setTextColor(color); includeFontPadding = false
             if (tz != null) timeZone = tz
         }
         val col = LinearLayout(ctx).apply {
@@ -200,19 +206,22 @@ object ClockCard : CardType {
             col.addView(AnalogClock(ctx, card, tz, datePattern(card.opt("date_format"))))
             return col
         }
+        // Raster wie HA: Stunde:Minute groß (medium), rechts daneben oben die Sekunden (40 %), unten AM/PM (60 %)
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         val secs = card.optBoolean("show_seconds")
-        // Kleine Uhr: alles in einer Größe; mittel/groß: Sekunden und AM/PM kleiner (wie HA).
-        if (!big) {
-            row.addView(tc((if (h12) "h:mm" else "HH:mm") + (if (secs) ":ss" else "") + (if (h12) " a" else ""), timeSize, C.TEXT))
-        } else {
-            row.addView(tc(if (h12) "h:mm" else "HH:mm", timeSize, C.TEXT))
-            if (secs) row.addView(tc(":ss", subSize, C.TEXT))
-            if (h12) row.addView(tc("a", subSize, C.TEXT).apply { setPadding(ctx.dpi(4), 0, 0, 0) })
+        val weight = Theme.typeface(Theme.fw("medium", 500))
+        row.addView(tc(if (h12) "h:mm" else "HH:mm", timeSize, C.TEXT).apply { typeface = weight })
+        if (secs || h12) {
+            val side = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+            side.addView(tc("ss", subSize, HaUi.alpha(C.TEXT, 0.4f)).apply { typeface = weight; visibility = if (secs) View.VISIBLE else View.INVISIBLE }, LinearLayout.LayoutParams(WRAP, WRAP))
+            side.addView(View(ctx), LinearLayout.LayoutParams(0, 0, 1f))
+            if (h12) side.addView(tc("a", subSize, HaUi.alpha(C.TEXT, 0.6f)).apply { typeface = weight }, LinearLayout.LayoutParams(WRAP, WRAP))
+            row.addView(side, LinearLayout.LayoutParams(WRAP, MATCH).apply { marginStart = ctx.dpi(subGap) })
         }
         col.addView(row)
         datePattern(card.opt("date_format"))?.let { df ->
-            col.addView(tc(df, dateSize, C.DIM).apply { gravity = Gravity.CENTER })
+            col.addView(tc(df, dateSize, HaUi.alpha(C.TEXT, 0.8f)).apply { gravity = Gravity.CENTER },
+                LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = ctx.space(1) })
         }
         return col
     }
