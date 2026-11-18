@@ -82,7 +82,7 @@ object HeadingBadges {
         val bgBase = cfgColor ?: Theme.color("control-button-background-color", C.DISABLED)
         val ripple = cfgColor ?: C.DIM
         val h = ctx.dpf(size("ha-heading-badge-size", 26f))
-        val radius = Theme.px("ha-heading-badge-border-radius")?.let { ctx.dpf(it) } ?: h / 2f
+        val radius = (Theme.px("ha-heading-badge-border-radius") ?: Theme.px("ha-border-radius-pill"))?.let { ctx.dpf(it).coerceAtMost(h / 2f) } ?: h / 2f
         fun shape(c: Int) = GradientDrawable().apply { setColor(c); cornerRadius = radius }
         val normal = shape(alpha(bgBase, 0.2f))
         val pill = LinearLayout(ctx).apply {

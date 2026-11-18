@@ -270,16 +270,34 @@ class RowSwitch(ctx: Context, private val onToggle: () -> Unit) : View(ctx) {
     private val r = RectF()
     init { isClickable = true; setOnClickListener { if (isEnabled) onToggle() } }
     override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(context.dpi(48), context.dpi(40))
+
+    /**
+     * ha-entity-toggle → ha-switch (HA 2026.11, Web Awesome): Spur 38 × 20 (--ha-entity-toggle-switch-width/-size),
+     * Knopf 14 (--ha-entity-toggle-switch-thumb-size), Rand 1; Farben --ha-switch-* mit HA-Rückfällen; gesperrt 30 %.
+     */
     override fun onDraw(c: Canvas) {
-        val cy = height / 2f; val tw = context.dpf(36f); val th = context.dpf(14f); val x0 = (width - tw) / 2f
-        val on = checked && isEnabled
-        paint.color = if (on) Theme.color("switch-checked-track-color", HaUi.alpha(C.PRIMARY, 0.5f))
-            else Theme.color("switch-unchecked-track-color", HaUi.alpha(C.DIM, 0.5f))
-        r.set(x0, cy - th / 2, x0 + tw, cy + th / 2); c.drawRoundRect(r, th / 2, th / 2, paint)
-        paint.color = if (on) Theme.color("switch-checked-button-color", C.PRIMARY)
-            else if (isEnabled) Theme.color("switch-unchecked-button-color", 0xFFBDBDBD.toInt()) else HaUi.alpha(C.DIM, 0.6f)
-        val rad = context.dpf(10f)
-        c.drawCircle(if (checked) x0 + tw - rad + context.dpf(2f) else x0 + rad - context.dpf(2f), cy, rad, paint)
+        val tw = context.dpf(Theme.px("ha-entity-toggle-switch-width") ?: 38f)
+        val th = context.dpf(Theme.px("ha-entity-toggle-switch-size") ?: 20f)
+        val ts = context.dpf(Theme.px("ha-entity-toggle-switch-thumb-size") ?: 14f)
+        val cy = height / 2f; val x0 = (width - tw) / 2f
+        val on = checked
+        val a = if (isEnabled) 1f else 0.3f
+        fun col(names: Array<String>, fb: Int) = Theme.color(names, fb).let { HaUi.alpha(it, Color.alpha(it) / 255f * a) }
+        r.set(x0, cy - th / 2, x0 + tw, cy + th / 2)
+        paint.style = Paint.Style.FILL
+        paint.color = if (on) col(arrayOf("ha-switch-checked-background-color", "ha-color-fill-primary-normal-resting"), HaUi.alpha(C.PRIMARY, 0.3f))
+            else col(arrayOf("ha-switch-background-color", "ha-color-fill-disabled-quiet-resting"), HaUi.alpha(C.DIM, 0.2f))
+        c.drawRoundRect(r, th / 2, th / 2, paint)
+        paint.style = Paint.Style.STROKE; paint.strokeWidth = context.dpf(1f)
+        paint.color = if (on) col(arrayOf("ha-switch-checked-border-color", "ha-color-border-primary-loud", "primary-color"), C.PRIMARY)
+            else col(arrayOf("ha-switch-border-color", "ha-color-border-neutral-normal"), HaUi.alpha(C.DIM, 0.6f))
+        r.inset(paint.strokeWidth / 2, paint.strokeWidth / 2); c.drawRoundRect(r, th / 2, th / 2, paint)
+        paint.style = Paint.Style.FILL
+        paint.color = if (on) col(arrayOf("ha-switch-checked-thumb-background-color", "ha-color-on-primary-normal", "primary-color"), C.PRIMARY)
+            else col(arrayOf("ha-switch-thumb-background-color", "ha-color-on-neutral-normal"), C.DIM)
+        val pad = (th - ts) / 2
+        val cx = if (on) x0 + tw - pad - ts / 2 else x0 + pad + ts / 2
+        c.drawCircle(cx, cy, ts / 2, paint)
     }
 }
 

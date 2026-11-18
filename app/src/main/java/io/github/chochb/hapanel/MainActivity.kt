@@ -276,12 +276,15 @@ class MainActivity : Activity(), HaClient.Listener {
         // Breite wie hui-sections-view: Rand 32 (8 bis 600 dp), Abschnitte 320..500 dp, Abstand 32,
         // Anzahl begrenzt durch max_columns (Standard 4) und die Summe der column_span
         val wDp = resources.configuration.screenWidthDp
-        val colGap = if (wDp <= 600) 8 else 32
+        // Theme: --ha-view-sections-column-gap (32), -narrow-column-gap (8, bis 600 dp), -column-min-width (320), -column-max-width (500)
+        val colGap = (if (wDp <= 600) Theme.px("ha-view-sections-narrow-column-gap") ?: 8f else Theme.px("ha-view-sections-column-gap") ?: 32f).toInt()
+        val colMin = (Theme.px("ha-view-sections-column-min-width") ?: 320f).toInt().coerceAtLeast(1)
+        val colMax = (Theme.px("ha-view-sections-column-max-width") ?: 500f).toInt().coerceAtLeast(colMin)
         val secs = view.optJSONArray("sections")
         val spanSum = secs?.let { a -> (0 until a.length()).sumOf { i -> a.optJSONObject(i)?.optInt("column_span", 1)?.coerceAtLeast(1) ?: 0 } } ?: 0
-        val fit = ((wDp + colGap) / (320 + colGap)).coerceIn(1, view.optInt("max_columns", 4).coerceAtLeast(1))
+        val fit = ((wDp + colGap) / (colMin + colGap)).coerceIn(1, view.optInt("max_columns", 4).coerceAtLeast(1))
         val colCount = if (spanSum > 0) minOf(fit, spanSum) else 1
-        val contentW = minOf(wDp - 2 * colGap, colCount * 500 + (colCount - 1) * colGap)
+        val contentW = minOf(wDp - 2 * colGap, colCount * colMax + (colCount - 1) * colGap)
         val side = if (secs == null) 12 else ((wDp - contentW) / 2).coerceAtLeast(colGap)
         val col = ShadowHost(this).apply {
             orientation = LinearLayout.VERTICAL

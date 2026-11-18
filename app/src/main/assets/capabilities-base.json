@@ -343,17 +343,25 @@
         "en": "Imitated: blur, saturate, contrast and brightness over the background image only – other cards behind are not blurred",
         "de": "Nachgebildet: nur blur, saturate, contrast und brightness über dem Hintergrundbild – dahinterliegende Karten werden nicht weichgezeichnet"
       },
+      "bubble-box-shadow": {
+        "en": "Drawn like the card shadow on view pages (bubble-card); missing in dialogs and pop-ups",
+        "de": "Wie der Kartenschatten auf Ansichtsseiten gezeichnet (bubble-card); in Dialogen und Pop-ups fehlt er"
+      },
       "*box-shadow*": {
         "en": "Only the card shadow (ha-card-box-shadow) is drawn – this shadow is not",
         "de": "Nur der Kartenschatten (ha-card-box-shadow) wird gezeichnet – dieser Schatten nicht"
       },
+      "ha-bottom-sheet-surface-backdrop-filter": {
+        "en": "Imitated for the detail dialog: blur, saturate, contrast and brightness over the background image only",
+        "de": "Für den Detail-Dialog nachgebildet: nur blur, saturate, contrast und brightness über dem Hintergrundbild"
+      },
+      "ha-dialog-surface-backdrop-filter": {
+        "en": "Imitated for the detail dialog: blur, saturate, contrast and brightness over the background image only",
+        "de": "Für den Detail-Dialog nachgebildet: nur blur, saturate, contrast und brightness über dem Hintergrundbild"
+      },
       "*backdrop-filter": {
         "en": "Backdrop filters outside cards are not imitated",
         "de": "Hintergrundfilter außerhalb von Karten werden nicht nachgebildet"
-      },
-      "ha-card-border-style": {
-        "en": "Only solid borders",
-        "de": "Nur durchgehende Rahmen"
       },
       "*font-family*": {
         "en": "The display uses its system font",
@@ -402,7 +410,26 @@
       "mdc-dialog-*",
       "clear-background-color",
       "card-mod-theme",
-      "uix-theme"
+      "uix-theme",
+      "ha-color-form-*",
+      "ha-chip-*",
+      "btn-bg-*",
+      "slider-track-color",
+      "title-font-*",
+      "mush-title-*",
+      "ha-card-border",
+      "ha-card-border-style",
+      "dark-primary-color",
+      "light-primary-color",
+      "text-light-primary-color",
+      "color-primary-*",
+      "ha-color-primary-*",
+      "control-switch-border-radius",
+      "ha-switch-size",
+      "ha-switch-thumb-size",
+      "ha-switch-width",
+      "*-hover",
+      "switch-*"
     ]
   }
 }

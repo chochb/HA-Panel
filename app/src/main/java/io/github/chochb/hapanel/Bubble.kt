@@ -80,7 +80,7 @@ object Bubble {
             setPadding(ctx.dpi(8), ctx.dpi(6), ctx.dpi(8), ctx.dpi(6))
             minimumHeight = ctx.dpi(56)
         }
-        val icon = IconView(ctx, 40, true).apply { neutralBg = BG_ICON }
+        val icon = IconView(ctx, 40, true).apply { neutralBg = BG_ICON; bgRadius(Theme.px("bubble-icon-border-radius")) }
         val name = TextView(ctx).apply { textSize = 14f; setTextColor(C.TEXT); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); maxLines = 1 }
         val state = TextView(ctx).apply { textSize = 12f; setTextColor(C.DIM); maxLines = 1 }
         val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(name); addView(state) }
@@ -141,7 +141,7 @@ object Bubble {
         root.addView(col, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER_VERTICAL))
 
         val top = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(40) }
-        val icon = IconView(ctx, 40, true).apply { neutralBg = BG_ICON }
+        val icon = IconView(ctx, 40, true).apply { neutralBg = BG_ICON; bgRadius(Theme.px("bubble-icon-border-radius")) }
         val art = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; visibility = View.GONE; clipToOutline = true
             outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: View, o: android.graphics.Outline) { o.setOval(0, 0, v.width, v.height) } } }
         val iconBox = FrameLayout(ctx).apply { addView(icon, FrameLayout.LayoutParams(ctx.dpi(40), ctx.dpi(40))); addView(art, FrameLayout.LayoutParams(ctx.dpi(40), ctx.dpi(40))) }
@@ -158,7 +158,7 @@ object Bubble {
         val volRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE }
         val btns = ArrayList<Pair<String, IconView>>()
         fun mb(kind: String, ic: String, fn: () -> Unit) {
-            val v = IconView(ctx, 36, true).apply { neutralBg = BG_SUB; set(ic, C.TEXT, true); setOnClickListener { fn() } }
+            val v = IconView(ctx, 36, true).apply { neutralBg = BG_SUB; bgRadius(Theme.px("bubble-sub-button-border-radius")); set(ic, C.TEXT, true); setOnClickListener { fn() } }
             btns += kind to v
             val lp = if (bottom && full) LinearLayout.LayoutParams(0, ctx.dpi(36), 1f) else LinearLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36))
             if (btnRow.childCount > 0) lp.marginStart = ctx.dpi(6)
@@ -269,7 +269,8 @@ object Bubble {
                 p.visibility(pill, b.optJSONArray("visibility"), id)
                 return
             }
-            val ic = IconView(ctx, 36, true).apply { neutralBg = if (b.optBoolean("show_background", true)) BG_SUB else Color.TRANSPARENT }
+            val ic = IconView(ctx, 36, true).apply { neutralBg = if (b.optBoolean("show_background", true)) BG_SUB else Color.TRANSPARENT
+                bgRadius(Theme.px("bubble-sub-button-border-radius")) }
             into.addView(ic, LinearLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)).apply { if (into.childCount > 0) marginStart = ctx.dpi(6) })
             p.bind(id) {
                 val st = id?.let { p.state(it) }
@@ -306,7 +307,7 @@ object Bubble {
         for (i in 0 until list.length()) {
             val b = list.optJSONObject(i) ?: continue
             val id = b.optString("entity").ifEmpty { null }
-            val ic = IconView(ctx, 36, true).apply { neutralBg = BG_SUB }
+            val ic = IconView(ctx, 36, true).apply { neutralBg = BG_SUB; bgRadius(Theme.px("bubble-sub-button-border-radius")) }
             row.addView(ic, LinearLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)).apply { marginStart = ctx.dpi(6) })
             val iconCfg = b.optString("icon").ifEmpty { null }
             p.bind(id) {
@@ -325,7 +326,7 @@ object Bubble {
         val ctx = p.act
         val col = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundBg(BG_POPUP, ctx.dpf(20f))
+            background = roundBg(BG_POPUP, ctx.dpf(Theme.px("bubble-pop-up-border-radius") ?: 20f))
             setPadding(ctx.dpi(14), ctx.dpi(14), ctx.dpi(14), ctx.dpi(18))
         }
         val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -367,6 +368,11 @@ object Bubble {
         d.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         d.window?.setLayout((ctx.resources.displayMetrics.widthPixels * 0.94).toInt(), WRAP)
         d.window?.setGravity(Gravity.BOTTOM)
+        // Abdunklung hinter dem Pop-up: --bubble-backdrop-background-color (Deckkraft als Abdunklung)
+        Theme.colorOrNull("bubble-backdrop-background-color")?.let { c ->
+            d.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            d.window?.setDimAmount(Color.alpha(c) / 255f)
+        }
         d.setCanceledOnTouchOutside(true)
         d.setOnShowListener { if (closeOnClick) p.afterAction = { d.dismiss() } }
         d.setOnDismissListener {

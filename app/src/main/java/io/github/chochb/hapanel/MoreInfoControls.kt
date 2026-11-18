@@ -63,7 +63,7 @@ object MoreInfoControls {
         private val r = RectF(); private val clip = Path()
 
         override fun onDraw(c: Canvas) {
-            val rad = context.dpf(36f)
+            val rad = context.dpf(Theme.px("ha-border-radius-6xl") ?: 36f)
             r.set(0f, 0f, width.toFloat(), height.toFloat())
             clip.reset(); clip.addRoundRect(r, rad, rad, Path.Direction.CW)
             c.save(); c.clipPath(clip)
@@ -131,9 +131,9 @@ object MoreInfoControls {
         val posRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         var posSlider: HaSlider? = null; var tiltSlider: HaSlider? = null
         if (pos) posSlider = HaSlider(ctx) { fr -> p.callEntity("cover.set_cover_position", id, JSONObject().put("position", (fr * 100).roundToInt())) }
-            .apply { vertical = true; radiusDp = 36f }.also { posRow.addView(it, LinearLayout.LayoutParams(ctx.dpi(130), MATCH).apply { marginStart = ctx.dpi(8); marginEnd = ctx.dpi(8) }) }
+            .apply { vertical = true; radiusDp = Theme.px("ha-border-radius-6xl") ?: 36f }.also { posRow.addView(it, LinearLayout.LayoutParams(ctx.dpi(130), MATCH).apply { marginStart = ctx.dpi(8); marginEnd = ctx.dpi(8) }) }
         if (tiltPos) tiltSlider = HaSlider(ctx) { fr -> p.callEntity("cover.set_cover_tilt_position", id, JSONObject().put("tilt_position", (fr * 100).roundToInt())) }
-            .apply { vertical = true; radiusDp = 36f }.also { posRow.addView(it, LinearLayout.LayoutParams(ctx.dpi(130), MATCH).apply { marginStart = ctx.dpi(8); marginEnd = ctx.dpi(8) }) }
+            .apply { vertical = true; radiusDp = Theme.px("ha-border-radius-6xl") ?: 36f }.also { posRow.addView(it, LinearLayout.LayoutParams(ctx.dpi(130), MATCH).apply { marginStart = ctx.dpi(8); marginEnd = ctx.dpi(8) }) }
 
         // Tastenmodus
         val btnBox = FrameLayout(ctx)
@@ -254,7 +254,7 @@ object MoreInfoControls {
 
     /** ha-control-button: Fläche disabled-color 20 %, Radius 36, Symbol 24 in Textfarbe, gedrückt heller. */
     @SuppressLint("ViewConstructor")
-    class ControlButton(ctx: Context, icon: String?, text: String? = null, radiusDp: Float = 36f, onClick: () -> Unit) : FrameLayout(ctx) {
+    class ControlButton(ctx: Context, icon: String?, text: String? = null, radiusDp: Float = Theme.px("ha-border-radius-6xl") ?: 36f, onClick: () -> Unit) : FrameLayout(ctx) {
         private val fill = GradientDrawable().apply { cornerRadius = ctx.dpf(radiusDp) }
         val label: android.widget.TextView? = text?.let { t -> android.widget.TextView(ctx).apply {
             this.text = t; setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 14f); setTextColor(Theme.color("control-button-icon-color", C.TEXT))
@@ -294,12 +294,12 @@ object MoreInfoControls {
         var main = Main.BRIGHTNESS
 
         val bright = HaSlider(ctx) { fr -> p.callEntity("light.turn_on", id, JSONObject().put("brightness_pct", (fr * 100).roundToInt().coerceIn(1, 100))) }
-            .apply { vertical = true; radiusDp = 36f }
+            .apply { vertical = true; radiusDp = Theme.px("ha-border-radius-6xl") ?: 36f }
         val temp = HaSlider(ctx) { fr ->
             val a = p.state(id)?.attrs ?: JSONObject()
             val lo = a.optInt("min_color_temp_kelvin", 2000); val hi = a.optInt("max_color_temp_kelvin", 6500)
             p.callEntity("light.turn_on", id, JSONObject().put("color_temp_kelvin", (lo + fr * (hi - lo)).roundToInt()))
-        }.apply { vertical = true; radiusDp = 36f; gradient = intArrayOf(0xFFFFA757.toInt(), 0xFFFFE4CE.toInt(), 0xFFE6EBFF.toInt()) }
+        }.apply { vertical = true; radiusDp = Theme.px("ha-border-radius-6xl") ?: 36f; gradient = intArrayOf(0xFFFFA757.toInt(), 0xFFFFE4CE.toInt(), 0xFFE6EBFF.toInt()) }
         val wheel = HsWheel(ctx) { hue, sat -> p.callEntity("light.turn_on", id, JSONObject().put("hs_color", JSONArray().put(hue).put(sat))) }
         val lp = { w: Int -> FrameLayout.LayoutParams(ctx.dpi(w), MATCH, Gravity.CENTER_HORIZONTAL) }
         box.addView(bright, lp(130)); box.addView(temp, lp(130))

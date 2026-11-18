@@ -40,6 +40,9 @@ object Theme {
     private val unparsed = ConcurrentHashMap<String, String>()
     /** Muster (Glob mit *) für Variablen, die nur die HA-Oberfläche betreffen (aus capabilities-base.json). */
     private var ignored: List<Regex> = emptyList()
+    /** Variablen, die die App auswerten kann (assets/theme-reads.json, erzeugt mit tools/extract_theme_reads.py). */
+    private var readNames: Set<String> = emptySet()
+    private var readPatterns: List<Regex> = emptyList()
 
     val dark get() = state.dark
     val name get() = state.name
@@ -68,6 +71,11 @@ object Theme {
             val arr = caps.optJSONObject("theme")?.optJSONArray("ignored")
             ignored = (0 until (arr?.length() ?: 0)).map { glob(arr!!.optString(it)) }
         } catch (_: Exception) {}
+        try {
+            val r = JSONObject(ctx.assets.open("theme-reads.json").bufferedReader().use { it.readText() })
+            readNames = r.optJSONArray("names").toList().toSet()
+            readPatterns = r.optJSONArray("patterns").toList().map { glob(it) }
+        } catch (e: Exception) { AppLog.add("theme-reads.json fehlt: ${e.message}") }
         themes = cachedThemes?.let { runCatching { JSONObject(it) }.getOrNull() }
         selection = cachedSelection?.let { runCatching { JSONObject(it) }.getOrNull() }
         rebuild()
@@ -353,10 +361,23 @@ object Theme {
      * davon von der App gelesene, und Werte, die die App nicht lesen konnte.
      */
     fun check(): JSONObject {
-        val keys = state.themeKeys.filter { k -> ignored.none { it.matches(k) } }.sorted()
+        val all = state.themeKeys
+        // Wert einer Theme-Variablen (oberste Ebene), ohne used zu verändern
+        fun value(k: String): String? { for (l in state.layers) l[k]?.let { return it }; return null }
+        fun refs(v: String?) = v?.let { Regex("var\\(\\s*--([A-Za-z0-9_-]+)").findAll(it).map { m -> m.groupValues[1] }.toList() } ?: emptyList()
+        // Auswertbar: von der App gelesen (zur Laufzeit) oder lesbar (Quellen/Muster), dazu alles, worauf diese per var() verweisen
+        val readable = all.filter { k -> k in used || k in readNames || readPatterns.any { it.matches(k) } }.toMutableSet()
+        // auch über Standardwerte: liest die App z. B. ha-color-fill-primary-normal-resting, wirkt das Theme über ha-color-primary-*
+        val queue = ArrayDeque(readable + (readNames + used).filter { it !in all })
+        while (queue.isNotEmpty()) for (r in refs(value(queue.removeFirst()))) if (r in all && readable.add(r)) queue.add(r)
+        // Nur aus card-mod-Stilen verwendete Variablen: wirken über card-mod (eigener Hinweis), nicht einzeln melden
+        val fromCardMod = all.filter { it.startsWith("card-mod-") || it.startsWith("uix-") }.flatMap { refs(value(it)) }.toMutableSet()
+        val q2 = ArrayDeque(fromCardMod)
+        while (q2.isNotEmpty()) for (r in refs(value(q2.removeFirst()))) if (fromCardMod.add(r)) q2.add(r)
+        val keys = all.filter { k -> ignored.none { it.matches(k) } && !(k in fromCardMod && k !in readable) }.sorted()
         return JSONObject()
             .put("keys", org.json.JSONArray(keys))
-            .put("used", org.json.JSONArray(keys.filter { it in used }))
+            .put("used", org.json.JSONArray(keys.filter { it in readable }))
             .put("unparsed", JSONObject(unparsed.toMap()))
     }
 

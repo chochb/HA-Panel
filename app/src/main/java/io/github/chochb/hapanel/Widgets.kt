@@ -37,6 +37,12 @@ class IconView(ctx: Context, val sizeDp: Int, circle: Boolean) : TextView(ctx) {
     /** Hintergrund ohne Tönung (z. B. bubble-icon-background-color); null = C.BTN. */
     var neutralBg: Int? = null
 
+    /** Hintergrund als abgerundetes Rechteck mit diesem Radius (dp) statt Kreis, z. B. bubble-icon-border-radius. */
+    fun bgRadius(dp: Float?) {
+        val b = bg ?: return
+        if (dp == null || dp >= sizeDp / 2f) { b.shape = GradientDrawable.OVAL } else { b.shape = GradientDrawable.RECTANGLE; b.cornerRadius = context.dpf(dp) }
+    }
+
     fun set(icon: String?, color: Int, tint: Boolean = true) {
         val before = shape
         shape = CustomIcons.shape(icon)

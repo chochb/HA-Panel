@@ -101,7 +101,7 @@ object MoreInfoDomains {
         if (has(p, id, 1)) {
             val h = MoreInfoControls.bigHeight(ctx)
             val sl = HaSlider(ctx) { fr -> p.callEntity("fan.set_percentage", id, JSONObject().put("percentage", (fr * 100).roundToInt())) }
-                .apply { vertical = true; radiusDp = 36f }
+                .apply { vertical = true; radiusDp = Theme.px("ha-border-radius-6xl") ?: 36f }
             into.addView(MoreInfoControls.centered(ctx, sl, 130, h), LinearLayout.LayoutParams(MATCH, WRAP))
             p.bind(id) {
                 val st = p.state(id)
@@ -110,7 +110,7 @@ object MoreInfoDomains {
                 sl.isEnabled = st?.state != "unavailable"
             }
             if (has(p, id, 16) || has(p, id, 32)) {
-                val pw = MoreInfoControls.ControlButton(ctx, "mdi:power", radiusDp = 24f) { p.toggle(id) }
+                val pw = MoreInfoControls.ControlButton(ctx, "mdi:power", radiusDp = Theme.px("ha-border-radius-3xl") ?: 24f) { p.toggle(id) }
                 into.addView(FrameLayout(ctx).apply { addView(pw, FrameLayout.LayoutParams(ctx.dpi(48), ctx.dpi(48), Gravity.CENTER_HORIZONTAL)) },
                     LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(24) })
             }
@@ -136,20 +136,23 @@ object MoreInfoDomains {
         val sBox = MoreInfoControls.centered(ctx, sw, 130, h)
         into.addView(sBox, LinearLayout.LayoutParams(MATCH, WRAP))
         val jammed = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; visibility = View.GONE }
-        jammed.addView(MoreInfoControls.ControlButton(ctx, null, I18n.s(R.string.mi_unlock), 24f) { p.callEntity("lock.unlock", id) }, LinearLayout.LayoutParams(0, ctx.dpi(60), 1f))
-        jammed.addView(MoreInfoControls.ControlButton(ctx, null, I18n.s(R.string.mi_lock), 24f) { p.callEntity("lock.lock", id) }, LinearLayout.LayoutParams(0, ctx.dpi(60), 1f).apply { marginStart = ctx.dpi(12) })
+        jammed.addView(MoreInfoControls.ControlButton(ctx, null, I18n.s(R.string.mi_unlock), Theme.px("ha-border-radius-3xl") ?: 24f) { p.callEntity("lock.unlock", id) }, LinearLayout.LayoutParams(0, ctx.dpi(60), 1f))
+        jammed.addView(MoreInfoControls.ControlButton(ctx, null, I18n.s(R.string.mi_lock), Theme.px("ha-border-radius-3xl") ?: 24f) { p.callEntity("lock.lock", id) }, LinearLayout.LayoutParams(0, ctx.dpi(60), 1f).apply { marginStart = ctx.dpi(12) })
         into.addView(jammed, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(24) })
         var openBtn: MoreInfoControls.ControlButton? = null
         if (has(p, id, 1)) {
             var confirm = false
-            val b = MoreInfoControls.ControlButton(ctx, null, I18n.s(R.string.mi_open_door), 24f) {}
+            val b = MoreInfoControls.ControlButton(ctx, null, I18n.s(R.string.mi_open_door), Theme.px("ha-border-radius-3xl") ?: 24f) {}
             b.setOnClickListener {
                 if (!confirm) { confirm = true; b.label?.text = I18n.s(R.string.mi_open_door_confirm); b.setFill(C.WARNING)
                     b.postDelayed({ if (confirm) { confirm = false; b.label?.text = I18n.s(R.string.mi_open_door); b.setFill(StateColor.tileColor(id, p.state(id), null)) } }, 5000)
                 } else {
                     confirm = false; p.callEntity("lock.open", id)
-                    b.label?.text = I18n.s(R.string.mi_open_door_done); b.setFill(StateColor.tileColor(id, p.state(id), null))
-                    b.postDelayed({ b.label?.text = I18n.s(R.string.mi_open_door) }, 3000)
+                    // HA .open-done: Text „Fertig“ in --success-color ohne Fläche
+                    b.label?.text = I18n.s(R.string.mi_open_door_done); b.setFill(android.graphics.Color.TRANSPARENT)
+                    b.label?.setTextColor(Theme.color("success-color", 0xFF43A047.toInt()))
+                    b.postDelayed({ b.label?.text = I18n.s(R.string.mi_open_door); b.label?.setTextColor(android.graphics.Color.WHITE)
+                        b.setFill(StateColor.tileColor(id, p.state(id), null)) }, 3000)
                 }
             }
             b.label?.setTextColor(android.graphics.Color.WHITE)
@@ -180,7 +183,7 @@ object MoreInfoDomains {
         val startPause = has(p, id, 8192) || has(p, id, 4)
         var sp: MoreInfoControls.ControlButton? = null
         fun add(icon: String, fn: () -> Unit): MoreInfoControls.ControlButton {
-            val b = MoreInfoControls.ControlButton(ctx, icon, radiusDp = 24f) { fn() }
+            val b = MoreInfoControls.ControlButton(ctx, icon, radiusDp = Theme.px("ha-border-radius-3xl") ?: 24f) { fn() }
             row.addView(b, LinearLayout.LayoutParams(0, ctx.dpi(56), 1f).apply { if (row.childCount > 0) marginStart = ctx.dpi(12) })
             return b
         }
@@ -245,8 +248,8 @@ object MoreInfoDomains {
     fun script(p: Panel, id: String, into: LinearLayout) {
         val ctx = p.act
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-        val cancel = MoreInfoControls.ControlButton(ctx, "mdi:stop", I18n.s(R.string.cancel), 24f) { p.callEntity("script.turn_off", id) }
-        val run = MoreInfoControls.ControlButton(ctx, "mdi:play", I18n.s(R.string.mi_run), 24f) { p.call("script.${id.substringAfter('.')}", null, JSONObject(), id) }
+        val cancel = MoreInfoControls.ControlButton(ctx, "mdi:stop", I18n.s(R.string.cancel), Theme.px("ha-border-radius-3xl") ?: 24f) { p.callEntity("script.turn_off", id) }
+        val run = MoreInfoControls.ControlButton(ctx, "mdi:play", I18n.s(R.string.mi_run), Theme.px("ha-border-radius-3xl") ?: 24f) { p.call("script.${id.substringAfter('.')}", null, JSONObject(), id) }
         row.addView(cancel, LinearLayout.LayoutParams(0, ctx.dpi(56), 1f))
         row.addView(run, LinearLayout.LayoutParams(0, ctx.dpi(56), 1f).apply { marginStart = ctx.dpi(12) })
         into.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(8) })
