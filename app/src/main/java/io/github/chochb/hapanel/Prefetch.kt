@@ -19,6 +19,9 @@ object Prefetch {
         override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Entry>?) = size > 300
     }
     private val inflight = HashMap<String, MutableList<(Boolean, JSONObject) -> Unit>>()
+    /** Start laufender Anfragen: Antworten, die nach einem Verbindungsabbruch nie kommen, blockieren sonst den Schlüssel. */
+    private val inflightAt = HashMap<String, Long>()
+    private const val INFLIGHT_MAX = 30_000L
     private val queue = ArrayDeque<() -> Unit>()
     private var draining = false
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
@@ -50,6 +53,9 @@ object Prefetch {
 
     fun clear() = synchronized(cache) { cache.clear() }
 
+    /** Neue Verbindung: Antworten der alten kommen nicht mehr – laufende Anfragen vergessen. */
+    fun reset() = synchronized(inflight) { inflight.clear(); inflightAt.clear() }
+
     /** Alter eines gültigen Eintrags in ms, sonst null (für die Debug-Prüfung). */
     fun age(key: String, ttl: Long = TTL): Long? {
         val e = synchronized(cache) { cache[key] } ?: return null
@@ -67,16 +73,19 @@ object Prefetch {
     }
 
     private fun send(c: HaClient, key: String, payload: () -> JSONObject, cb: (Boolean, JSONObject) -> Unit) {
+        val now = System.currentTimeMillis()
         synchronized(inflight) {
-            inflight[key]?.let { it += cb; return }
-            inflight[key] = mutableListOf(cb)
+            val pending = inflight[key]
+            // laufende Anfrage mitnutzen – außer sie hängt (keine Antwort nach 30 s, z. B. Verbindung getrennt)
+            if (pending != null && now - (inflightAt[key] ?: 0L) < INFLIGHT_MAX) { pending += cb; return }
+            inflight[key] = mutableListOf(cb); inflightAt[key] = now
         }
         val id = c.request(payload()) { ok, msg ->
             if (ok) synchronized(cache) { cache[key] = Entry(System.currentTimeMillis(), true, msg) }
-            val cbs = synchronized(inflight) { inflight.remove(key) } ?: emptyList()
+            val cbs = synchronized(inflight) { if (inflightAt[key] == now) { inflightAt.remove(key); inflight.remove(key) } else null } ?: listOf(cb)
             cbs.forEach { it(ok, msg) }
         }
-        if (id < 0) synchronized(inflight) { inflight.remove(key) }
+        if (id < 0) synchronized(inflight) { inflight.remove(key); inflightAt.remove(key) }
     }
 
     /** f ausführen, sobald Warteschlange und laufende Anfragen abgearbeitet sind (höchstens nach 60 s). */
@@ -84,7 +93,8 @@ object Prefetch {
         val start = System.currentTimeMillis()
         val r = object : Runnable {
             override fun run() {
-                val busy = queue.isNotEmpty() || synchronized(inflight) { inflight.isNotEmpty() }
+                val now = System.currentTimeMillis()
+                val busy = queue.isNotEmpty() || synchronized(inflight) { inflightAt.values.any { now - it < INFLIGHT_MAX } }
                 if (busy && System.currentTimeMillis() - start < 60_000) main.postDelayed(this, 500) else f()
             }
         }

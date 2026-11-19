@@ -305,11 +305,18 @@ class MainActivity : Activity(), HaClient.Listener {
         } finally { Bubble.popups.clear(); Bubble.popups.putAll(saved) }
     }
 
-    /** Nachbarn der aktuellen Ansicht (wie beim Wischen). */
-    private fun neighbours(): List<Int> {
+    /** Letzte Hauptansicht (keine Unteransicht): Ziel von „Zurück“, bleibt samt Nachbarn vorgebaut. */
+    private var lastMain = 0
+
+    /** Nachbarn der aktuellen Ansicht (wie beim Wischen); in einer Unteransicht die zuletzt besuchte Hauptansicht und ihre Nachbarn. */
+    private fun neighbours(): List<Int> = neighboursOf(viewIndex)
+
+    private fun neighboursOf(index: Int): List<Int> {
         val views = config?.optJSONArray("views") ?: return emptyList()
+        if (views.optJSONObject(index)?.optBoolean("subview") == true)
+            return if (lastMain != index) listOf(lastMain) + neighboursOf(lastMain).filter { it != index } else emptyList()
         val main = (0 until views.length()).filter { views.optJSONObject(it)?.optBoolean("subview") != true && viewVisible(views.optJSONObject(it)) }
-        val pos = main.indexOf(viewIndex)
+        val pos = main.indexOf(index)
         if (pos < 0) return emptyList()
         return listOfNotNull(main.getOrNull(pos - 1), main.getOrNull(pos + 1))
     }
@@ -366,6 +373,7 @@ class MainActivity : Activity(), HaClient.Listener {
         frame.swipeEnabled = view.optBoolean("subview") != true
         // vorgebaute Seite nehmen, sonst jetzt bauen; Seiten außerhalb von aktuell ± 1 freigeben
         if (navPending) { navPending = false; Debug.page(view.optString("path").ifEmpty { viewIndex.toString() }, pages[viewIndex] != null) }
+        if (!view.optBoolean("subview")) lastMain = viewIndex
         val built = pages[viewIndex] ?: buildFor(viewIndex, view).also { pages[viewIndex] = it }
         panel = built.panel
         Bubble.popups.putAll(built.popups)
@@ -841,6 +849,7 @@ class MainActivity : Activity(), HaClient.Listener {
         if (config != null) subscribeEntities()
         c.fetchLayout(dashboard)
         panels().forEach { it.resubscribe() }
+        Prefetch.reset()
         warmedAfterConnect = false
         registerDevice(c)
     }
