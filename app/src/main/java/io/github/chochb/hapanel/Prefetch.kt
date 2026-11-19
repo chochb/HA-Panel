@@ -69,8 +69,12 @@ object Prefetch {
         val out = ArrayList<String>()
         out += HistoryChart.key(p, id)
         if (MoreInfo.showsLogbook(p, id)) out += "logbook|$id"
+        if (Ha.domain(id) == "script") out += ScriptFields.KEY
         return out
     }
+
+    /** Je Schlüssel: Antwort vor dem Zwischenspeichern kürzen (z. B. nur die Domäne script aus get_services). */
+    val shrink = HashMap<String, (JSONObject) -> JSONObject>()
 
     private fun send(c: HaClient, key: String, payload: () -> JSONObject, cb: (Boolean, JSONObject) -> Unit) {
         val now = System.currentTimeMillis()
@@ -80,7 +84,9 @@ object Prefetch {
             if (pending != null && now - (inflightAt[key] ?: 0L) < INFLIGHT_MAX) { pending += cb; return }
             inflight[key] = mutableListOf(cb); inflightAt[key] = now
         }
-        val id = c.request(payload()) { ok, msg ->
+        val id = c.request(payload()) { ok, msg0 ->
+            // große Antworten (get_services) auf das Nötige kürzen, bevor sie im Speicher landen
+            val msg = if (ok) shrink[key]?.invoke(msg0) ?: msg0 else msg0
             if (ok) synchronized(cache) { cache[key] = Entry(System.currentTimeMillis(), true, msg) }
             val cbs = synchronized(inflight) { if (inflightAt[key] == now) { inflightAt.remove(key); inflight.remove(key) } else null } ?: listOf(cb)
             cbs.forEach { it(ok, msg) }
@@ -124,6 +130,7 @@ object Prefetch {
         HistoryChart.warm(p, id)
         if (MoreInfo.showsLogbook(p, id)) warm(c, "logbook|$id") { logbookPayload(id) }
         if (Ha.domain(id) == "media_player") enqueue { MediaExtras.prefetch(p, id) }
+        if (Ha.domain(id) == "script") warm(c, ScriptFields.KEY, payload = ScriptFields.payload)
         if (st.state == "unavailable") return
     }
 

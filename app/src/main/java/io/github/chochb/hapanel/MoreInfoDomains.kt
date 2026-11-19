@@ -259,7 +259,7 @@ object MoreInfoDomains {
         // Felder (more-info-script: Kasten „Skript ausführen“ mit ha-service-control) – aus get_services, sonst ohne
         var form: ScriptFields.Form? = null
         val formBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        lateinit var update: () -> Unit
+        var update: () -> Unit = {}
         val run = MoreInfoControls.ControlButton(ctx, "mdi:play", I18n.s(R.string.mi_run), Theme.px("ha-border-radius-3xl") ?: 24f) {
             p.call("script.${id.substringAfter('.')}", null, form?.values?.invoke() ?: JSONObject(), id)
         }
@@ -267,6 +267,18 @@ object MoreInfoDomains {
         row.addView(run, LinearLayout.LayoutParams(0, ctx.dpi(56), 1f).apply { marginStart = ctx.dpi(12) })
         into.addView(formBox, LinearLayout.LayoutParams(MATCH, WRAP))
         into.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(8) })
+        update = {
+            val st = p.state(id)
+            val cur = st?.attrs?.optInt("current", 0) ?: 0
+            val mode = st?.attrs?.optString("mode") ?: "single"
+            val canRun = st != null && st.state != "unavailable" && (form?.complete?.invoke() ?: true) && when (mode) {
+                "single" -> cur == 0
+                "restart" -> true
+                else -> cur < st.attrs.optInt("max", 10)
+            }
+            run.isEnabled = canRun; run.alpha = if (canRun) 1f else 0.5f
+        }
+        // erst nach update: aus dem Zwischenspeicher kommt die Antwort sofort (synchron)
         ScriptFields.loadFor(p, id.substringAfter('.')) { svc ->
             val desc = svc?.optJSONObject(id.substringAfter('.'))
             desc?.optString("description")?.takeIf { it.isNotEmpty() }?.let { d ->
@@ -279,17 +291,6 @@ object MoreInfoDomains {
                 formBox.addView(form!!.view, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = ctx.space(4) })
             }
             update()
-        }
-        update = {
-            val st = p.state(id)
-            val cur = st?.attrs?.optInt("current", 0) ?: 0
-            val mode = st?.attrs?.optString("mode") ?: "single"
-            val canRun = st != null && st.state != "unavailable" && (form?.complete?.invoke() ?: true) && when (mode) {
-                "single" -> cur == 0
-                "restart" -> true
-                else -> cur < st.attrs.optInt("max", 10)
-            }
-            run.isEnabled = canRun; run.alpha = if (canRun) 1f else 0.5f
         }
         p.bind(id) {
             val st = p.state(id)

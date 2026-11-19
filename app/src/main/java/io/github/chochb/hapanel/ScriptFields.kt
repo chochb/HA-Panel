@@ -17,26 +17,27 @@ import org.json.JSONObject
  * time, date; übrige als Text (JSON).
  */
 object ScriptFields {
-    @Volatile private var services: JSONObject? = null
+    /** Schlüssel im Vorlade-Speicher (Prefetch) für die Dienstbeschreibungen (get_services). */
+    const val KEY = "services"
+    val payload = { JSONObject().put("type", "get_services") }
 
-    /** Dienstbeschreibungen der Domäne script (einmal je App-Lauf, danach bei Bedarf neu). */
+    init {
+        // nur die Skript-Beschreibungen behalten – get_services enthält alle Domänen (mehrere MB als JSONObject)
+        Prefetch.shrink[KEY] = { m -> JSONObject().put("result", JSONObject().put("script", m.optJSONObject("result")?.optJSONObject("script") ?: JSONObject())) }
+    }
+
+    /** Dienstbeschreibungen der Domäne script – über Prefetch (vorgeladen beim Anzeigen, vom Debug geprüft). */
     fun load(p: Panel, refresh: Boolean = false, done: (JSONObject?) -> Unit) {
-        services?.takeIf { !refresh }?.let { done(it); return }
-        fetch(p, done)
-    }
-
-    /** Wie load, lädt aber neu, wenn das Skript im Zwischenspeicher fehlt (neu angelegt oder geändert). */
-    fun loadFor(p: Panel, script: String, done: (JSONObject?) -> Unit) {
-        load(p) { s -> if (s != null && !s.has(script)) fetch(p, done) else done(s) }
-    }
-
-    private fun fetch(p: Panel, done: (JSONObject?) -> Unit) {
         val c = p.client ?: return done(null)
-        c.request(JSONObject().put("type", "get_services")) { ok, msg ->
-            val r = msg.optJSONObject("result")?.optJSONObject("script")
-            if (ok && r != null) services = r
+        Prefetch.request(c, KEY, if (refresh) 0L else Prefetch.TTL, payload) { ok, msg ->
+            val r = if (ok) msg.optJSONObject("result")?.optJSONObject("script") else null
             p.act.runOnUiThread { done(r) }
         }
+    }
+
+    /** Wie load, lädt aber neu, wenn das Skript fehlt (neu angelegt oder geändert). */
+    fun loadFor(p: Panel, script: String, done: (JSONObject?) -> Unit) {
+        load(p) { s -> if (s != null && !s.has(script)) load(p, true, done) else done(s) }
     }
 
     class Form(val view: View, val values: () -> JSONObject, val complete: () -> Boolean)
