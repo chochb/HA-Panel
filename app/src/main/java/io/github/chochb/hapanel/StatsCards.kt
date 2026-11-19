@@ -220,9 +220,16 @@ object StatsUtil {
 
     /** Wiederholt laden, solange die View angehängt ist. */
     fun every(v: View, ms: Long, f: () -> Unit) {
-        val r = object : Runnable { override fun run() { f(); v.postDelayed(this, ms) } }
+        var last = 0L
+        val r = object : Runnable { override fun run() { last = System.currentTimeMillis(); f(); v.postDelayed(this, ms) } }
+        // sofort laden – auch auf vorgebauten Seiten, die noch nicht angezeigt werden
+        android.os.Handler(android.os.Looper.getMainLooper()).post { last = System.currentTimeMillis(); f() }
         v.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(x: View) { v.removeCallbacks(r); v.post(r) }
+            override fun onViewAttachedToWindow(x: View) {
+                v.removeCallbacks(r)
+                val wait = (ms - (System.currentTimeMillis() - last)).coerceAtLeast(0)
+                v.postDelayed(r, wait)
+            }
             override fun onViewDetachedFromWindow(x: View) { v.removeCallbacks(r) }
         })
     }

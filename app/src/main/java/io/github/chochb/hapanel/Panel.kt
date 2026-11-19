@@ -81,18 +81,21 @@ class Panel(val act: MainActivity) {
      * HA hat ein Abo abgelehnt. Typisch direkt nach einem HA-Neustart, wenn die Integration der Entität
      * (z. B. Wetter) noch lädt: still bis zu 6-mal alle 10 s wiederholen, erst dann als Fehler melden.
      */
-    fun subscriptionFailed(id: Int, error: JSONObject) {
+    /** Abgelehntes Abo dieses Panels (true) wiederholen; fremde Abo-IDs → false. */
+    fun subscriptionFailed(id: Int, error: JSONObject): Boolean {
         val text = error.optString("message").ifEmpty { error.optString("code", "?") }
+        if (id !in subIds && id !in subOrigin) return false
         val origin = subOrigin.remove(id)
         subIds.remove(id)
-        if (origin == null) { AppLog.add("Abo abgelehnt: $text"); return }
+        if (origin == null) { AppLog.add("Abo abgelehnt: $text"); return true }
         val (make, attempt) = origin
-        if (attempt >= 6) { act.notify(text); return }
+        if (attempt >= 6) { act.notify(text); return true }
         AppLog.add("Abo abgelehnt, neuer Versuch in 10 s: $text")
         val c = client
         act.later(10_000) {
             if (client === c && c != null && subMakers.any { it === make }) start(c, make, attempt + 1)
         }
+        return true
     }
 
     fun clear() {

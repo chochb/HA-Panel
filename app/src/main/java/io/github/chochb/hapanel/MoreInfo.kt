@@ -208,6 +208,8 @@ object MoreInfo {
         }
     }
 
+    fun showsLogbook(p: Panel, id: String) = showLogbook(p, id)
+
     /** HA computeShowLogBookComponent: nicht für Zahlen-Sensoren. */
     private fun showLogbook(p: Panel, id: String): Boolean {
         val st = p.state(id) ?: return false
@@ -225,10 +227,7 @@ object MoreInfo {
     private fun logbook(p: Panel, id: String, list: LinearLayout) {
         val ctx = p.act
         val c = p.client ?: return
-        val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
-        val now = System.currentTimeMillis()
-        c.request(JSONObject().put("type", "logbook/get_events").put("start_time", iso.format(Date(now - 86_400_000L)))
-            .put("end_time", iso.format(Date(now))).put("entity_ids", JSONArray().put(id))) { ok, msg ->
+        Prefetch.request(c, "logbook|$id", payload = { Prefetch.logbookPayload(id) }) { ok, msg ->
             val arr = msg.optJSONArray("result") ?: JSONArray()
             p.act.runOnUiThread {
                 list.removeAllViews()

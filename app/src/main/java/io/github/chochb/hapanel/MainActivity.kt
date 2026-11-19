@@ -32,10 +32,10 @@ class MainActivity : Activity(), HaClient.Listener {
     private var wasConnected = false
     private var lastSwipeDir = 0
     private val hideStatus = Runnable { status?.visibility = View.GONE }
-    private val refreshIcons = Runnable { panel.refreshAll() }
+    private val refreshIcons = Runnable { panels().forEach { it.refreshAll() } }
     private val handler = Handler(Looper.getMainLooper())
     private val ticker = object : Runnable {
-        override fun run() { panel.tick(); handler.postDelayed(this, 30_000) }
+        override fun run() { panels().forEach { it.tick() }; handler.postDelayed(this, 30_000) }
     }
 
     private val prefs by lazy { getSharedPreferences("cfg", MODE_PRIVATE) }
@@ -53,9 +53,11 @@ class MainActivity : Activity(), HaClient.Listener {
         Theme.init(this, prefs.getString("theme_themes", null), prefs.getString("theme_selection", null),
             if (prefs.contains("night")) prefs.getBoolean("night", false) else null)
         Backdrop.install(window.decorView)
-        Backdrop.onLoaded = { render() }
+        Backdrop.onLoaded = { render(true) }
         Icons.onLoaded = { handler.removeCallbacks(refreshIcons); handler.postDelayed(refreshIcons, 300) }
         panel = Panel(this)
+        // Display an: aktuelle und benachbarte Seiten samt Detail-Daten auffrischen
+        registerReceiver(screenOn, android.content.IntentFilter(Intent.ACTION_SCREEN_ON))
         readConfig(intent)
         loadCache()
         render()
@@ -65,7 +67,7 @@ class MainActivity : Activity(), HaClient.Listener {
         super.onNewIntent(intent)
         setIntent(intent)
         if (intent.getBooleanExtra("dump", false)) { window.decorView.post { dump(window.decorView, 0) }; return }
-        intent.getStringExtra("lang")?.let { I18n.force(it.trim()); client?.let { c -> Registry.load(c) { runOnUiThread { if (config != null) render() } } }; return }
+        intent.getStringExtra("lang")?.let { I18n.force(it.trim()); client?.let { c -> Registry.load(c) { runOnUiThread { if (config != null) render(true) } } }; return }
         if (intent.getBooleanExtra("log", false)) { showLog(); return }
         intent.getStringExtra("nav")?.let { navigate(it); return }
         // Diagnose: Detail-Dialog einer Entität öffnen (adb … --es more_info light.x)
@@ -78,9 +80,18 @@ class MainActivity : Activity(), HaClient.Listener {
             subscribedIds = emptySet()
             viewIndex = 0; viewExplicit = false
             loadCache()
-            render()
+            render(true)
             startClient()
         }
+    }
+
+    private val screenOn = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context?, i: Intent?) { handler.postDelayed({ warmUp() }, 800) }
+    }
+
+    override fun onDestroy() {
+        try { unregisterReceiver(screenOn) } catch (e: Exception) {}
+        super.onDestroy()
     }
 
     override fun onStart() {
@@ -226,8 +237,64 @@ class MainActivity : Activity(), HaClient.Listener {
 
     // --- Rendern ---
 
-    private fun render() {
-        panel.clear()
+    /**
+     * Vorgebaute Seiten: aktuelle Ansicht und ihre Nachbarn (Wischen) mit eigenem Panel – Zustände, Bilder,
+     * Diagramme und Abos laufen schon, bevor man hinwischt. rebuild = Inhalt hat sich geändert (Layout, Theme …).
+     */
+    private class Built(val panel: Panel, val page: LinearLayout, val popups: Map<String, JSONObject>)
+    private val pages = HashMap<Int, Built>()
+
+    /** Alle lebenden Panels (aktuelle und vorgebaute Seiten). */
+    private fun panels(): List<Panel> = (pages.values.map { it.panel } + panel).distinct()
+
+    private fun invalidatePages() {
+        for (b in pages.values) b.panel.clear()
+        pages.clear()
+        handler.removeCallbacks(prebuild)
+    }
+
+    /** Seite einer Ansicht bauen (eigenes Panel, Pop-ups der Seite getrennt merken). */
+    private fun buildFor(index: Int, view: JSONObject): Built {
+        val saved = HashMap(Bubble.popups)
+        Bubble.popups.clear()
+        val p = Panel(this).apply { userId = panel.userId }
+        try {
+            val page = buildPage(view, p)
+            return Built(p, page, HashMap(Bubble.popups))
+        } finally { Bubble.popups.clear(); Bubble.popups.putAll(saved) }
+    }
+
+    /** Nachbarn der aktuellen Ansicht (wie beim Wischen). */
+    private fun neighbours(): List<Int> {
+        val views = config?.optJSONArray("views") ?: return emptyList()
+        val main = (0 until views.length()).filter { views.optJSONObject(it)?.optBoolean("subview") != true && viewVisible(views.optJSONObject(it)) }
+        val pos = main.indexOf(viewIndex)
+        if (pos < 0) return emptyList()
+        return listOfNotNull(main.getOrNull(pos - 1), main.getOrNull(pos + 1))
+    }
+
+    /** Nachbarseiten nacheinander vorbauen (je eine pro Durchlauf, damit die Anzeige flüssig bleibt) und Daten vorladen. */
+    private val prebuild: Runnable = object : Runnable {
+        override fun run() {
+            val views = config?.optJSONArray("views") ?: return
+            val todo = neighbours().firstOrNull { it !in pages } ?: return
+            val v = views.optJSONObject(todo) ?: return
+            pages[todo] = buildFor(todo, v)
+            Prefetch.view(pages[todo]!!.panel, v)
+            handler.postDelayed(this, 250)
+        }
+    }
+
+    /** Display an (oder zurück im Vordergrund): Seiten und Detail-Daten auffrischen. */
+    private fun warmUp() {
+        val views = config?.optJSONArray("views") ?: return
+        Prefetch.view(panel, views.optJSONObject(viewIndex))
+        for (i in neighbours()) pages[i]?.let { Prefetch.view(it.panel, views.optJSONObject(i)) }
+        handler.removeCallbacks(prebuild); handler.postDelayed(prebuild, 400)
+    }
+
+    private fun render(rebuild: Boolean = false) {
+        if (rebuild) invalidatePages()
         Bubble.popups.clear()
         status = null
         val root = FrameLayout(this).apply { setBackgroundColor(C.BG) }
@@ -256,12 +323,22 @@ class MainActivity : Activity(), HaClient.Listener {
         val frame = SwipeFrame(this) { swipe(it) }
         frame.background = Backdrop.page(frame, bgSpec)
         frame.swipeEnabled = view.optBoolean("subview") != true
-        val page = buildPage(view, panel)
+        // vorgebaute Seite nehmen, sonst jetzt bauen; Seiten außerhalb von aktuell ± 1 freigeben
+        val built = pages[viewIndex] ?: buildFor(viewIndex, view).also { pages[viewIndex] = it }
+        panel = built.panel
+        Bubble.popups.putAll(built.popups)
+        val keep = neighbours().toSet() + viewIndex
+        for (k in pages.keys.toList()) if (k !in keep) pages.remove(k)?.panel?.clear()
+        val page = built.page
+        (page.parent as? android.view.ViewGroup)?.removeView(page)
+        page.translationX = 0f; page.alpha = 1f
         frame.addView(page)
         addStatus(frame)
         setContentView(frame)
         // gelesene Theme-Variablen wachsen mit dem Aufbau: Stand verzögert melden
         handler.removeCallbacks(reportLater); handler.postDelayed(reportLater, 3000)
+        Prefetch.view(panel, view)
+        handler.removeCallbacks(prebuild); handler.postDelayed(prebuild, 400)
         if (lastSwipeDir != 0) {
             page.translationX = lastSwipeDir * resources.displayMetrics.widthPixels * 0.25f
             page.alpha = 0.4f
@@ -470,7 +547,7 @@ class MainActivity : Activity(), HaClient.Listener {
         if (visual) AppLog.add("Dunkelmodus von der Integration: ${if (dark) "an" else "aus"}")
         if (requestId != null) c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", requestId).put("ok", true)) { _, _ -> }
         reportTheme()
-        if (visual) runOnUiThread { render() }
+        if (visual) runOnUiThread { render(true) }
     }
 
     /** Fremdsymbole aus der Integration holen; bei Aenderung zwischenspeichern und neu aufbauen. */
@@ -478,7 +555,7 @@ class MainActivity : Activity(), HaClient.Listener {
         CustomIcons.load(c) { changed, json ->
             if (!changed) return@load
             prefs.edit().putString("custom_icons", json).apply()
-            runOnUiThread { render() }
+            runOnUiThread { render(true) }
         }
     }
 
@@ -531,7 +608,7 @@ class MainActivity : Activity(), HaClient.Listener {
             subscribedIds = emptySet()
             viewIndex = 0; viewExplicit = false
             loadCache()
-            render()
+            render(true)
             startClient()
         }, 300)
     }
@@ -702,19 +779,20 @@ class MainActivity : Activity(), HaClient.Listener {
     override fun onReady() {
         val c = client ?: return
         c.request(JSONObject().put("type", "auth/current_user")) { ok, msg ->
-            if (ok) { panel.userId = msg.optJSONObject("result")?.optString("id"); panel.tick() }
+            if (ok) { val uid = msg.optJSONObject("result")?.optString("id"); panels().forEach { it.userId = uid; it.tick() } }
         }
         Icons.load(c)
         Theme.load(c) { visual ->
             prefs.edit().putString("theme_themes", Theme.themesJson()).putString("theme_selection", Theme.selectionJson()).apply()
             reportTheme()
-            if (visual) runOnUiThread { render() }
+            if (visual) runOnUiThread { render(true) }
         }
-        Registry.load(c) { runOnUiThread { if (config != null) render() } }
+        Registry.load(c) { runOnUiThread { if (config != null) render(true) } }
         subscribedIds = emptySet()
         if (config != null) subscribeEntities()
         c.fetchLayout(dashboard)
-        panel.resubscribe()
+        panels().forEach { it.resubscribe() }
+        handler.postDelayed({ warmUp() }, 1500)
         registerDevice(c)
     }
 
@@ -724,11 +802,13 @@ class MainActivity : Activity(), HaClient.Listener {
         configJson = json
         prefs.edit().putString("layout", json).apply()
         this.config = config
-        render()
+        render(true)
         subscribeEntities()
     }
 
-    override fun onSubscriptionFailed(subId: Int, error: JSONObject) = panel.subscriptionFailed(subId, error)
+    override fun onSubscriptionFailed(subId: Int, error: JSONObject) {
+        if (panels().none { it.subscriptionFailed(subId, error) }) AppLog.add("Abo abgelehnt: " + error.optString("message").ifEmpty { error.optString("code", "?") })
+    }
 
     /** Verzögert auf dem Hauptthread ausführen. */
     fun later(ms: Long, f: () -> Unit) { handler.postDelayed(f, ms) }
@@ -743,7 +823,7 @@ class MainActivity : Activity(), HaClient.Listener {
         if (urlPath == dashboard) client?.fetchLayout(dashboard)
     }
 
-    override fun onChanged(ids: Set<String>) = panel.changed(ids)
+    override fun onChanged(ids: Set<String>) = panels().forEach { it.changed(ids) }
 
     override fun onLatency(entityId: String, ms: Long) {
         Log.d(HaClient.TAG, "Latenz $entityId: $ms ms")

@@ -47,15 +47,36 @@ class HistoryChart(private val p: Panel, private val id: String) : View(p.act) {
     private val hhmm = SimpleDateFormat("HH:mm", I18n.locale)
 
     init {
-        val st = p.state(id)
-        unit = st?.attrs?.optString("unit_of_measurement").orEmpty()
-        val numeric = st?.state?.toDoubleOrNull() != null || (unit.isNotEmpty() && Ha.domain(id) in setOf("sensor", "number", "input_number"))
-        mode = when {
-            Ha.domain(id) == "sensor" && st?.attrs?.optString("state_class").orEmpty().isNotEmpty() -> Mode.STATS
-            numeric && unit.isNotEmpty() -> Mode.LINE
-            else -> Mode.TIMELINE
-        }
+        unit = p.state(id)?.attrs?.optString("unit_of_measurement").orEmpty()
+        mode = modeOf(p, id)
         load()
+    }
+
+    companion object {
+        private fun modeOf(p: Panel, id: String): Mode {
+            val st = p.state(id)
+            val unit = st?.attrs?.optString("unit_of_measurement").orEmpty()
+            val numeric = st?.state?.toDoubleOrNull() != null || (unit.isNotEmpty() && Ha.domain(id) in setOf("sensor", "number", "input_number"))
+            return when {
+                Ha.domain(id) == "sensor" && st?.attrs?.optString("state_class").orEmpty().isNotEmpty() -> Mode.STATS
+                numeric && unit.isNotEmpty() -> Mode.LINE
+                else -> Mode.TIMELINE
+            }
+        }
+        private fun statsPayload(id: String) = JSONObject().put("type", "recorder/statistics_during_period")
+            .put("start_time", Prefetch.iso(System.currentTimeMillis() - 24 * 3600_000L))
+            .put("statistic_ids", JSONArray().put(id)).put("period", "5minute").put("types", JSONArray().put("mean").put("min").put("max"))
+        private fun historyPayload(id: String) = JSONObject().put("type", "history/history_during_period")
+            .put("start_time", Prefetch.iso(System.currentTimeMillis() - 24 * 3600_000L))
+            .put("entity_ids", JSONArray().put(id)).put("minimal_response", true)
+            .put("no_attributes", true).put("significant_changes_only", false)
+
+        /** Daten des Verlaufs vorladen (wie beim Öffnen). */
+        fun warm(p: Panel, id: String) {
+            val c = p.client ?: return
+            if (modeOf(p, id) == Mode.STATS) Prefetch.warm(c, "stats|$id") { statsPayload(id) }
+            else Prefetch.warm(c, "hist|$id") { historyPayload(id) }
+        }
     }
 
     private fun iso(ms: Long) = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(ms))
@@ -65,9 +86,7 @@ class HistoryChart(private val p: Panel, private val id: String) : View(p.act) {
     private fun load() {
         val c = p.client ?: return
         if (mode == Mode.STATS) {
-            c.request(JSONObject().put("type", "recorder/statistics_during_period").put("start_time", iso(start()))
-                .put("statistic_ids", JSONArray().put(id)).put("period", "5minute")
-                .put("types", JSONArray().put("mean").put("min").put("max"))) { ok, msg ->
+            Prefetch.request(c, "stats|$id", payload = { statsPayload(id) }) { ok, msg ->
                 val arr = msg.optJSONObject("result")?.optJSONArray(id)
                 if (!ok || arr == null || arr.length() == 0) { mode = if (unit.isNotEmpty()) Mode.LINE else Mode.TIMELINE; post { load() }; return@request }
                 val list = ArrayList<DoubleArray>()
@@ -80,9 +99,7 @@ class HistoryChart(private val p: Panel, private val id: String) : View(p.act) {
             }
             return
         }
-        c.request(JSONObject().put("type", "history/history_during_period").put("start_time", iso(start()))
-            .put("entity_ids", JSONArray().put(id)).put("minimal_response", true)
-            .put("no_attributes", true).put("significant_changes_only", false)) { ok, msg ->
+        Prefetch.request(c, "hist|$id", payload = { historyPayload(id) }) { ok, msg ->
             val arr = msg.optJSONObject("result")?.optJSONArray(id)
             if (!ok) { post { failed = true; loaded = true; invalidate() }; return@request }
             val line = ArrayList<DoubleArray>()
