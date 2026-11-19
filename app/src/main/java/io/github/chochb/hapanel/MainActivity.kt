@@ -546,7 +546,8 @@ class MainActivity : Activity(), HaClient.Listener {
 
     private var previewBusy = false
 
-    private fun registerDevice(c: HaClient, withCaps: Boolean = true) {
+    /** Stufen bei Ablehnung (invalid_format) durch ältere Integration: 2 = alles, 1 = ohne Netz/Übernahmen, 0 = ohne Fähigkeiten. */
+    private fun registerDevice(c: HaClient, withCaps: Boolean = true, level: Int = if (withCaps) 2 else 0) {
         val dm = resources.displayMetrics
         val id = android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: "unbekannt"
         val name = prefs.getString("name", "")?.ifEmpty { null } ?: "${android.os.Build.MODEL} · $dashboard"
@@ -555,12 +556,13 @@ class MainActivity : Activity(), HaClient.Listener {
             .put("density", dm.density.toDouble()).put("app_version", BuildConfigLite.VERSION).put("dashboard", dashboard)
         deviceId = id
         if (withCaps) payload.put("theme", Theme.stateJson())   // ab Integration 0.7.0; aeltere lehnt ab -> ohne erneut
+        if (level >= 2) payload.put("network", Stats.network()).put("takes_over", org.json.JSONArray(Stats.TAKES_OVER))   // ab Integration 0.9.0
         if (withCaps) try { payload.put("capabilities", Capabilities.build(this)) } catch (e: Exception) { AppLog.add("Faehigkeiten nicht lesbar: ${e.message}") }
         c.subscribe(payload, onResult = { ok, msg ->
             // aeltere Integration kennt "capabilities" nicht: ohne erneut anmelden
             if (!ok && withCaps && msg.optJSONObject("error")?.optString("code") == "invalid_format") {
-                AppLog.add("Integration kennt Faehigkeiten nicht - Anmeldung ohne")
-                handler.post { if (client === c && connected) registerDevice(c, false) }
+                AppLog.add(if (level >= 2) "Integration kennt Netz/Uebernahmen nicht - Anmeldung ohne" else "Integration kennt Faehigkeiten nicht - Anmeldung ohne")
+                handler.post { if (client === c && connected) { if (level >= 2) registerDevice(c, true, 1) else registerDevice(c, false) } }
                 return@subscribe
             }
             AppLog.add(if (ok) "beim Panel-Builder angemeldet" else "Panel-Builder nicht verfuegbar: ${msg.optJSONObject("error")?.optString("message")}")

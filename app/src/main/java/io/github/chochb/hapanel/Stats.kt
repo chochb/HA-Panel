@@ -51,4 +51,20 @@ object Stats {
         }
         return o
     }
+
+    /** IP und MAC der aktiven Schnittstelle (für die Zuordnung zum ShellyElevate-Gerät in der Integration). */
+    fun network(): JSONObject {
+        val o = JSONObject()
+        runCatching {
+            val ifs = java.net.NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback && !it.isVirtual }
+            val nif = ifs.firstOrNull { it.name == "wlan0" } ?: ifs.firstOrNull { it.name.startsWith("eth") } ?: ifs.firstOrNull()
+            nif?.inetAddresses?.toList()?.firstOrNull { it is java.net.Inet4Address }?.let { o.put("ip", it.hostAddress) }
+            nif?.hardwareAddress?.takeIf { it.size == 6 }?.joinToString(":") { "%02x".format(it) }
+                ?.takeIf { it != "02:00:00:00:00:00" }?.let { o.put("mac", it) }
+        }
+        return o
+    }
+
+    /** Funktionen, die HA Panel selbst übernimmt (die Integration prüft danach ShellyElevate) – noch keine. */
+    val TAKES_OVER: List<String> = emptyList()
 }
