@@ -71,6 +71,8 @@ class HistoryChart(private val p: Panel, private val id: String) : View(p.act) {
             .put("entity_ids", JSONArray().put(id)).put("minimal_response", true)
             .put("no_attributes", true).put("significant_changes_only", false)
 
+        fun key(p: Panel, id: String) = if (modeOf(p, id) == Mode.STATS) "stats|$id" else "hist|$id"
+
         /** Daten des Verlaufs vorladen (wie beim Öffnen). */
         fun warm(p: Panel, id: String) {
             val c = p.client ?: return

@@ -32,11 +32,13 @@ object Prefetch {
         val now = System.currentTimeMillis()
         val e = synchronized(cache) { cache[key] }
         if (e != null && now - e.at < ttl) {
+            Debug.detail(key, true, now - e.at)
             cb(e.ok, e.msg)
             if (now - e.at > ttl / 2) send(c, key, payload) { _, _ -> }
             return
         }
-        send(c, key, payload, cb)
+        if (Debug.enabled) send(c, key, payload) { ok, msg -> Debug.detail(key, false, System.currentTimeMillis() - now); cb(ok, msg) }
+        else send(c, key, payload, cb)
     }
 
     /** Nur in den Speicher laden (Warteschlange), ohne Rückruf. */
@@ -47,6 +49,22 @@ object Prefetch {
     }
 
     fun clear() = synchronized(cache) { cache.clear() }
+
+    /** Alter eines gültigen Eintrags in ms, sonst null (für die Debug-Prüfung). */
+    fun age(key: String, ttl: Long = TTL): Long? {
+        val e = synchronized(cache) { cache[key] } ?: return null
+        val a = System.currentTimeMillis() - e.at
+        return if (a < ttl) a else null
+    }
+
+    /** Schlüssel der Detail-Daten einer Entität (wie [entity] sie vorlädt). */
+    fun keys(p: Panel, id: String): List<String> {
+        p.state(id) ?: return emptyList()
+        val out = ArrayList<String>()
+        out += HistoryChart.key(p, id)
+        if (MoreInfo.showsLogbook(p, id)) out += "logbook|$id"
+        return out
+    }
 
     private fun send(c: HaClient, key: String, payload: () -> JSONObject, cb: (Boolean, JSONObject) -> Unit) {
         synchronized(inflight) {
@@ -59,6 +77,18 @@ object Prefetch {
             cbs.forEach { it(ok, msg) }
         }
         if (id < 0) synchronized(inflight) { inflight.remove(key) }
+    }
+
+    /** f ausführen, sobald Warteschlange und laufende Anfragen abgearbeitet sind (höchstens nach 60 s). */
+    fun whenIdle(f: () -> Unit) {
+        val start = System.currentTimeMillis()
+        val r = object : Runnable {
+            override fun run() {
+                val busy = queue.isNotEmpty() || synchronized(inflight) { inflight.isNotEmpty() }
+                if (busy && System.currentTimeMillis() - start < 60_000) main.postDelayed(this, 500) else f()
+            }
+        }
+        main.postDelayed(r, 500)
     }
 
     private fun enqueue(f: () -> Unit) {

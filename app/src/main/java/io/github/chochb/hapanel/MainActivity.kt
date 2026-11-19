@@ -56,6 +56,8 @@ class MainActivity : Activity(), HaClient.Listener {
         Backdrop.onLoaded = { render(true) }
         Icons.onLoaded = { handler.removeCallbacks(refreshIcons); handler.postDelayed(refreshIcons, 300) }
         panel = Panel(this)
+        Debug.enabled = prefs.getBoolean("debug", false)
+        Debug.onResult = { r -> reportDebug(r) }
         // Display an: aktuelle und benachbarte Seiten samt Detail-Daten auffrischen
         registerReceiver(screenOn, android.content.IntentFilter(Intent.ACTION_SCREEN_ON))
         readConfig(intent)
@@ -69,6 +71,8 @@ class MainActivity : Activity(), HaClient.Listener {
         if (intent.getBooleanExtra("dump", false)) { window.decorView.post { dump(window.decorView, 0) }; return }
         intent.getStringExtra("lang")?.let { I18n.force(it.trim()); client?.let { c -> Registry.load(c) { runOnUiThread { if (config != null) render(true) } } }; return }
         if (intent.getBooleanExtra("log", false)) { showLog(); return }
+        // Debug „Vorladen“ schalten (adb … --ez debug true|false)
+        if (intent.hasExtra("debug")) { setDebug(intent.getBooleanExtra("debug", false)); return }
         intent.getStringExtra("nav")?.let { navigate(it); return }
         // Diagnose: Detail-Dialog einer Entität öffnen (adb … --es more_info light.x)
         intent.getStringExtra("more_info")?.let { id -> MoreInfo.show(panel, id); return }
@@ -198,7 +202,7 @@ class MainActivity : Activity(), HaClient.Listener {
             key.toIntOrNull() != null -> key.toInt()
             else -> (0 until views.length()).firstOrNull { views.optJSONObject(it)?.optString("path") == key } ?: return
         }
-        if (idx in 0 until views.length()) { lastSwipeDir = 0; viewIndex = idx; viewExplicit = key != null; render() }
+        if (idx in 0 until views.length()) { lastSwipeDir = 0; viewIndex = idx; viewExplicit = key != null; navPending = true; render() }
     }
 
     /** Ansicht wurde gezielt (Pfad/Index) aufgerufen – dann auch zeigen, wenn sie für diesen Benutzer ausgeblendet ist (wie HA). */
@@ -214,6 +218,42 @@ class MainActivity : Activity(), HaClient.Listener {
     }
 
     /** Wischen: nur zwischen Ansichten, die keine Unteransicht sind. */
+    /** Nächstes render() ist ein Seitenwechsel (für die Debug-Zählung). */
+    private var navPending = false
+
+    private fun setDebug(on: Boolean) {
+        prefs.edit().putBoolean("debug", on).apply()
+        Debug.set(on)
+        if (on) handler.postDelayed({ runDebugCheck() }, 500)
+    }
+
+    /** Debug-Prüfung, sobald das Vorladen fertig ist: Nachbarn vorgebaut, Detail-Daten im Speicher. */
+    private var debugCheckPending = false
+
+    private fun runDebugCheck() {
+        if (!Debug.enabled || debugCheckPending) return
+        debugCheckPending = true
+        Prefetch.whenIdle {
+            debugCheckPending = false
+            val views = config?.optJSONArray("views") ?: return@whenIdle
+            fun name(i: Int) = views.optJSONObject(i)?.optString("path")?.ifEmpty { null } ?: i.toString()
+            val nb = neighbours()
+            val keys = ArrayList<String>()
+            for (i in listOf(viewIndex) + nb) {
+                val p = pages[i]?.panel ?: (if (i == viewIndex) panel else null) ?: continue
+                val ids = LinkedHashSet<String>(); Visibility.collectEntities(views.optJSONObject(i), ids)
+                for (id in ids) keys += Prefetch.keys(p, id)
+            }
+            Debug.check(nb.map { name(it) }, pages.keys.map { name(it) }.toSet(), keys.distinct())
+        }
+    }
+
+    private fun reportDebug(r: JSONObject) {
+        val c = client ?: return
+        if (deviceId.isEmpty()) return
+        c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("debug_result", r)) { _, _ -> }
+    }
+
     private fun swipe(dir: Int) {
         val views = config?.optJSONArray("views") ?: return
         val main = (0 until views.length()).filter { views.optJSONObject(it)?.optBoolean("subview") != true && viewVisible(views.optJSONObject(it)) }
@@ -222,6 +262,7 @@ class MainActivity : Activity(), HaClient.Listener {
         val next = main.getOrNull(pos + dir) ?: return
         lastSwipeDir = dir
         viewIndex = next
+        navPending = true
         render()
     }
 
@@ -277,7 +318,7 @@ class MainActivity : Activity(), HaClient.Listener {
     private val prebuild: Runnable = object : Runnable {
         override fun run() {
             val views = config?.optJSONArray("views") ?: return
-            val todo = neighbours().firstOrNull { it !in pages } ?: return
+            val todo = neighbours().firstOrNull { it !in pages } ?: run { runDebugCheck(); return }
             val v = views.optJSONObject(todo) ?: return
             pages[todo] = buildFor(todo, v)
             Prefetch.view(pages[todo]!!.panel, v)
@@ -324,6 +365,7 @@ class MainActivity : Activity(), HaClient.Listener {
         frame.background = Backdrop.page(frame, bgSpec)
         frame.swipeEnabled = view.optBoolean("subview") != true
         // vorgebaute Seite nehmen, sonst jetzt bauen; Seiten außerhalb von aktuell ± 1 freigeben
+        if (navPending) { navPending = false; Debug.page(view.optString("path").ifEmpty { viewIndex.toString() }, pages[viewIndex] != null) }
         val built = pages[viewIndex] ?: buildFor(viewIndex, view).also { pages[viewIndex] = it }
         panel = built.panel
         Bubble.popups.putAll(built.popups)
@@ -334,6 +376,7 @@ class MainActivity : Activity(), HaClient.Listener {
         page.translationX = 0f; page.alpha = 1f
         frame.addView(page)
         addStatus(frame)
+        Debug.attach(frame)
         setContentView(frame)
         // gelesene Theme-Variablen wachsen mit dem Aufbau: Stand verzögert melden
         handler.removeCallbacks(reportLater); handler.postDelayed(reportLater, 3000)
@@ -496,6 +539,8 @@ class MainActivity : Activity(), HaClient.Listener {
             if (ok) loadCustomIcons(c)
             // Schalter „Dunkelmodus“ der Integration (ab 0.8.2) steht in der Anmeldeantwort
             msg.optJSONObject("result")?.takeIf { it.has("night") }?.let { applyNight(c, it.optBoolean("night"), null) }
+            // Schalter „Debug Vorladen“ der Integration (ab 0.8.13)
+            msg.optJSONObject("result")?.takeIf { it.has("debug") }?.let { r -> runOnUiThread { setDebug(r.optBoolean("debug")) } }
             // HA laedt eigene Integrationen nach dem Start verzoegert: spaeter erneut versuchen
             if (!ok) handler.postDelayed({ if (client === c && connected) registerDevice(c) }, 30_000)
         }) { ev ->
@@ -505,6 +550,10 @@ class MainActivity : Activity(), HaClient.Listener {
                 "navigate" -> navigateRemote(ev)
                 "set_theme" -> setTheme(ev)
                 "set_night" -> setNight(ev)
+                "set_debug" -> {
+                    runOnUiThread { setDebug(ev.optBoolean("on")) }
+                    ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", true)) { _, _ -> } }
+                }
                 "icons_updated" -> loadCustomIcons(c)
             }
         }
@@ -792,7 +841,7 @@ class MainActivity : Activity(), HaClient.Listener {
         if (config != null) subscribeEntities()
         c.fetchLayout(dashboard)
         panels().forEach { it.resubscribe() }
-        handler.postDelayed({ warmUp() }, 1500)
+        warmedAfterConnect = false
         registerDevice(c)
     }
 
@@ -823,7 +872,13 @@ class MainActivity : Activity(), HaClient.Listener {
         if (urlPath == dashboard) client?.fetchLayout(dashboard)
     }
 
-    override fun onChanged(ids: Set<String>) = panels().forEach { it.changed(ids) }
+    /** Erste Zustände nach dem Verbinden: dann erst lohnt Vorladen (vorher sind keine Entitäten bekannt). */
+    private var warmedAfterConnect = false
+
+    override fun onChanged(ids: Set<String>) {
+        panels().forEach { it.changed(ids) }
+        if (!warmedAfterConnect && ids.isNotEmpty()) { warmedAfterConnect = true; handler.postDelayed({ warmUp() }, 1000) }
+    }
 
     override fun onLatency(entityId: String, ms: Long) {
         Log.d(HaClient.TAG, "Latenz $entityId: $ms ms")
