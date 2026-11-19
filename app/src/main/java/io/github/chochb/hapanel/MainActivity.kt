@@ -46,6 +46,7 @@ class MainActivity : Activity(), HaClient.Listener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handler.postDelayed(statsTick, 15_000)
         Mdi.init(this)
         I18n.init(this)
         AppLog.init(this)
@@ -110,6 +111,7 @@ class MainActivity : Activity(), HaClient.Listener {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(statsTick)
         try { unregisterReceiver(screenOn) } catch (e: Exception) {}
         super.onDestroy()
     }
@@ -586,6 +588,17 @@ class MainActivity : Activity(), HaClient.Listener {
     }
 
     private val reportLater = Runnable { reportTheme() }
+
+    /** Messwerte alle 60 s an die Integration (ältere Integration lehnt „stats“ ab – Antwort wird ignoriert). */
+    private val statsTick = object : Runnable {
+        override fun run() {
+            if (client != null && deviceId.isNotEmpty()) Thread {
+                val s = Stats.collect(applicationContext)
+                handler.post { if (deviceId.isNotEmpty()) client?.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("stats", s)) { _, _ -> } }
+            }.start()
+            handler.postDelayed(this, 60_000)
+        }
+    }
 
     /** Theme-Stand an die Integration melden (Seite „Wanddisplays“); aeltere Integration kennt den Befehl nicht. */
     private var lastThemeState = ""
