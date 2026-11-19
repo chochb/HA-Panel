@@ -267,7 +267,7 @@ object MoreInfoDomains {
         row.addView(run, LinearLayout.LayoutParams(0, ctx.dpi(56), 1f).apply { marginStart = ctx.dpi(12) })
         into.addView(formBox, LinearLayout.LayoutParams(MATCH, WRAP))
         into.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(8) })
-        ScriptFields.load(p) { svc ->
+        ScriptFields.loadFor(p, id.substringAfter('.')) { svc ->
             val desc = svc?.optJSONObject(id.substringAfter('.'))
             desc?.optString("description")?.takeIf { it.isNotEmpty() }?.let { d ->
                 formBox.addView(TextView(ctx).apply { text = d; haFont("m", 14f); setTextColor(C.TEXT); gravity = android.view.Gravity.CENTER

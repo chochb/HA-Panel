@@ -22,6 +22,15 @@ object ScriptFields {
     /** Dienstbeschreibungen der Domäne script (einmal je App-Lauf, danach bei Bedarf neu). */
     fun load(p: Panel, refresh: Boolean = false, done: (JSONObject?) -> Unit) {
         services?.takeIf { !refresh }?.let { done(it); return }
+        fetch(p, done)
+    }
+
+    /** Wie load, lädt aber neu, wenn das Skript im Zwischenspeicher fehlt (neu angelegt oder geändert). */
+    fun loadFor(p: Panel, script: String, done: (JSONObject?) -> Unit) {
+        load(p) { s -> if (s != null && !s.has(script)) fetch(p, done) else done(s) }
+    }
+
+    private fun fetch(p: Panel, done: (JSONObject?) -> Unit) {
         val c = p.client ?: return done(null)
         c.request(JSONObject().put("type", "get_services")) { ok, msg ->
             val r = msg.optJSONObject("result")?.optJSONObject("script")

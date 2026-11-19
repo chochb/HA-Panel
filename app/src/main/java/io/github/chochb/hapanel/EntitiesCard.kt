@@ -122,6 +122,7 @@ object EntitiesCard : CardType {
             "scene" -> textButton(ctx, cfg.optString("action_name").ifEmpty { I18n.s(R.string.activate) }) { p.callEntity("scene.turn_on", id) }
             "number", "input_number" -> numberControl(ctx, p, id, d)
             "input_datetime" -> dateTimeControl(ctx, p, id)
+            "input_text", "text" -> textControl(ctx, p, id, d)
             else -> if (d in Ha.TOGGLEABLE) RowSwitch(ctx) { p.toggle(id) }.also { sw ->
                 p.bind(id) { sw.checked = p.state(id)?.state == "on"; sw.isEnabled = p.state(id)?.state != "unavailable" }
             } else null
@@ -198,6 +199,34 @@ object EntitiesCard : CardType {
             if (!useSlider && known) value.setPadding(ctx.dpi(8), ctx.dpi(6), ctx.dpi(8), ctx.dpi(6)) else value.setPadding(0, 0, 0, 0)
         }
         return row
+    }
+
+    /**
+     * hui-input-text-entity-row / hui-text-entity-row: Eingabefeld wie ha-textfield (min/max Länge, Passwort-Modus),
+     * Übernehmen bei Fertig-Taste bzw. beim Verlassen über input_text.set_value / text.set_value.
+     */
+    private fun textControl(ctx: Context, p: Panel, id: String, d: String): View {
+        val e = HaDialog.fieldOf(ctx).apply { isSingleLine = true; haFont("m", 14f); imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE }
+        var last = ""
+        fun commit() {
+            val v = e.text.toString()
+            if (v == last) return
+            last = v
+            p.callEntity("$d.set_value", id, JSONObject().put("value", v))
+        }
+        e.setOnEditorActionListener { _, _, _ -> commit(); e.clearFocus(); false }
+        val prev = e.onFocusChangeListener
+        e.setOnFocusChangeListener { v, f -> prev?.onFocusChange(v, f); if (!f) commit() }
+        p.bind(id) {
+            val st = p.state(id) ?: return@bind
+            val a = st.attrs
+            if (a.optString("mode") == "password") e.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            e.filters = arrayOf(android.text.InputFilter.LengthFilter(a.optInt("max", 255).coerceAtLeast(1)))
+            if (!e.hasFocus()) { last = if (st.state == "unknown" || st.state == "unavailable") "" else st.state; e.setText(last) }
+            e.isEnabled = st.state != "unavailable"
+        }
+        e.width = ctx.dpi(180)
+        return e
     }
 
     /** Datum/Uhrzeit: Anzeige wie HA, Antippen öffnet die Auswahl im HA-Stil (HaPickers); gesetzt über input_datetime.set_datetime. */
