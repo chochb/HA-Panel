@@ -48,6 +48,7 @@ class MainActivity : Activity(), HaClient.Listener {
         super.onCreate(savedInstanceState)
         handler.postDelayed(statsTick, 15_000)
         Screen.attach(this)
+        Screen.onChange = { handler.removeCallbacks(reportScreen); handler.postDelayed(reportScreen, 300) }
         Mdi.init(this)
         I18n.init(this)
         AppLog.init(this)
@@ -568,7 +569,7 @@ class MainActivity : Activity(), HaClient.Listener {
             .put("density", dm.density.toDouble()).put("app_version", BuildConfigLite.VERSION).put("dashboard", dashboard)
         deviceId = id
         if (withCaps) payload.put("theme", Theme.stateJson())   // ab Integration 0.7.0; aeltere lehnt ab -> ohne erneut
-        if (level >= 2) payload.put("network", Stats.network()).put("takes_over", org.json.JSONArray(Stats.TAKES_OVER))   // ab Integration 0.9.0
+        if (level >= 2) payload.put("network", Stats.network()).put("takes_over", org.json.JSONArray(Stats.takesOver()))   // ab Integration 0.9.0
         if (withCaps) try { payload.put("capabilities", Capabilities.build(this)) } catch (e: Exception) { AppLog.add("Faehigkeiten nicht lesbar: ${e.message}") }
         c.subscribe(payload, onResult = { ok, msg ->
             // aeltere Integration kennt "capabilities" nicht: ohne erneut anmelden
@@ -583,6 +584,8 @@ class MainActivity : Activity(), HaClient.Listener {
             msg.optJSONObject("result")?.takeIf { it.has("night") }?.let { applyNight(c, it.optBoolean("night"), null) }
             // Schalter „Debug Vorladen“ der Integration (ab 0.8.13)
             msg.optJSONObject("result")?.takeIf { it.has("debug") }?.let { r -> runOnUiThread { setDebug(r.optBoolean("debug")) } }
+            // Bildschirm: gespeicherte Einstellungen der Integration übernehmen, dann Zustand melden (ab Integration 0.10)
+            msg.optJSONObject("result")?.takeIf { it.has("screen") }?.let { r -> runOnUiThread { Screen.configure(r.optJSONObject("screen") ?: JSONObject()) } }
             // HA laedt eigene Integrationen nach dem Start verzoegert: spaeter erneut versuchen
             if (!ok) handler.postDelayed({ if (client === c && connected) registerDevice(c) }, 30_000)
         }) { ev ->
@@ -597,11 +600,23 @@ class MainActivity : Activity(), HaClient.Listener {
                     ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", true)) { _, _ -> } }
                 }
                 "icons_updated" -> loadCustomIcons(c)
+                "set_screen" -> runOnUiThread {
+                    Screen.configure(ev)
+                    ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", true)) { _, _ -> } }
+                }
             }
         }
     }
 
     private val reportLater = Runnable { reportTheme() }
+
+    /** Bildschirm-Zustand und Übernahmen an die Integration (Entitäten „Bildschirm“ …, ShellyElevate-Prüfung). */
+    private val reportScreen = Runnable {
+        val c = client ?: return@Runnable
+        if (deviceId.isEmpty()) return@Runnable
+        c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("screen", Screen.state())
+            .put("takes_over", org.json.JSONArray(Stats.takesOver()))) { _, _ -> }
+    }
 
     /** Messwerte alle 60 s an die Integration (ältere Integration lehnt „stats“ ab – Antwort wird ignoriert). */
     private val statsTick = object : Runnable {

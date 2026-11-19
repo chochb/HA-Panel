@@ -65,6 +65,6 @@ object Stats {
         return o
     }
 
-    /** Funktionen, die HA Panel selbst übernimmt (die Integration prüft danach ShellyElevate) – noch keine. */
-    val TAKES_OVER: List<String> = emptyList()
+    /** Funktionen, die HA Panel selbst übernimmt (die Integration prüft danach ShellyElevate). */
+    fun takesOver(): List<String> = listOfNotNull(if (Screen.enabled) "screen" else null)
 }
