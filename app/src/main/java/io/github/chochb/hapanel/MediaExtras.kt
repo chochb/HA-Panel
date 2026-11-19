@@ -162,22 +162,44 @@ object MediaExtras {
         if (cached != null) showGroup(p, id, cached) else candidates(p, id) { showGroup(p, id, it) }
     }
 
+    /** Wie dialog-join-media-players: eigenes Gerät (fest), übrige als ha-media-player-toggle; Alle auswählen, Abbrechen, Übernehmen. */
     private fun showGroup(p: Panel, id: String, cands: List<Pair<String, String>>) {
-        val ctx = p.act
-        run {
+        p.act.runOnUiThread {
+            val ctx = p.act
             val members = p.state(id)?.attrs?.optJSONArray("group_members")?.let { j -> (0 until j.length()).map { j.optString(it) } } ?: emptyList()
-            val checked = BooleanArray(cands.size) { cands[it].first in members }
-            p.act.runOnUiThread {
-                AlertDialog.Builder(ctx).setTitle(I18n.s(R.string.join_title))
-                    .setMultiChoiceItems(cands.map { it.second }.toTypedArray(), checked) { _, i, v -> checked[i] = v }
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .setPositiveButton(I18n.s(R.string.apply)) { _, _ ->
-                        val add = cands.filterIndexed { i, x -> checked[i] && x.first !in members }.map { it.first }
-                        val remove = cands.filterIndexed { i, x -> !checked[i] && x.first in members }.map { it.first }
-                        if (add.isNotEmpty()) p.callEntity("media_player.join", id, JSONObject().put("group_members", JSONArray(add)))
-                        for (r in remove) p.callEntity("media_player.unjoin", r)
-                    }.show()
+            val selected = LinkedHashSet(cands.map { it.first }.filter { it in members })
+            val dlg = HaDialog(p, I18n.s(R.string.media_players))
+            dlg.content.setPadding(ctx.space(6), ctx.space(6), ctx.space(6), 0)
+            val switches = ArrayList<RowSwitch>()
+            fun row(eid: String, name: String, checked: Boolean, disabled: Boolean) {
+                val st = p.state(eid)
+                val r = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                r.addView(IconView(ctx, 24, false).apply {
+                    set(when (st?.state) { "playing" -> "mdi:speaker-play"; "paused" -> "mdi:speaker-pause"; else -> "mdi:speaker" }, Theme.color("state-icon-color", C.DIM), false)
+                    gravity = Gravity.CENTER }, LinearLayout.LayoutParams(ctx.dpi(24), ctx.dpi(24)))
+                val info = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+                info.addView(TextView(ctx).apply { text = name; haFont("m", 14f); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+                (Registry.area(eid) ?: Registry.device(eid))?.let { sec -> info.addView(TextView(ctx).apply { text = sec; haFont("s", 12f); setTextColor(C.DIM); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }) }
+                r.addView(info, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = ctx.space(4); marginEnd = ctx.space(4) })
+                lateinit var sw: RowSwitch
+                sw = RowSwitch(ctx) { if (selected.contains(eid)) selected.remove(eid) else selected.add(eid); sw.checked = eid in selected }
+                sw.checked = checked; sw.isEnabled = !disabled; sw.alpha = if (disabled) 0.5f else 1f
+                if (!disabled) switches += sw.also { it.tag = eid }
+                r.addView(sw)
+                dlg.content.addView(r, LinearLayout.LayoutParams(MATCH, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = ctx.space(4) })
             }
+            row(id, p.state(id)?.let { Ha.friendly(it, id) } ?: id, true, true)
+            for ((e, n) in cands) row(e, n, e in selected, false)
+            dlg.headerAction(I18n.s(R.string.select_all)) { selected.addAll(cands.map { it.first }); switches.forEach { it.checked = true } }
+            dlg.footerAction(I18n.s(R.string.cancel), false) { dlg.dismiss() }
+            dlg.footerAction(I18n.s(R.string.apply), true) {
+                val add = selected.filter { it !in members }
+                val remove = members.filter { it != id && it !in selected && cands.any { c -> c.first == it } }
+                if (selected.isNotEmpty() && (add.isNotEmpty() || remove.isNotEmpty())) p.callEntity("media_player.join", id, JSONObject().put("group_members", JSONArray(selected.toList())))
+                for (r in remove) p.callEntity("media_player.unjoin", r)
+                dlg.dismiss()
+            }
+            dlg.show()
         }
     }
 }

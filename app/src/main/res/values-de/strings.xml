@@ -120,4 +120,6 @@
     <string name="join_title">Lautsprecher gruppieren</string>
     <string name="browse_empty">Keine Einträge</string>
     <string name="apply">Übernehmen</string>
+    <string name="select_all">Alle auswählen</string>
+    <string name="media_players">Mediaplayer</string>
 </resources>

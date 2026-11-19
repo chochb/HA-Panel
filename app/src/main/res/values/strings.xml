@@ -121,4 +121,6 @@
     <string name="join_title">Group speakers</string>
     <string name="browse_empty">No items</string>
     <string name="apply">Apply</string>
+    <string name="select_all">Select all</string>
+    <string name="media_players">Media players</string>
 </resources>
