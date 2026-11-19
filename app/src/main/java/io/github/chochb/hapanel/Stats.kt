@@ -66,5 +66,6 @@ object Stats {
     }
 
     /** Funktionen, die HA Panel selbst übernimmt (die Integration prüft danach ShellyElevate). */
-    fun takesOver(): List<String> = listOfNotNull(if (Screen.enabled) "screen" else null, if (Screen.enabled && Screen.autoBrightness) "brightness" else null)
+    fun takesOver(): List<String> = listOfNotNull(if (Screen.enabled) "screen" else null, if (Screen.enabled && Screen.autoBrightness) "brightness" else null,
+        if (Gestures.publishSwipes || Gestures.publishGestures) "gestures" else null)
 }
