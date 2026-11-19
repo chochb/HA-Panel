@@ -53,7 +53,10 @@ object Screen : SensorEventListener {
         enabled = p.getBoolean("enabled", false); delay = p.getInt("delay", 15)
         wakeProximity = p.getBoolean("wake_proximity", true); wakeTouch = p.getBoolean("wake_touch", true)
         keepAwake = p.getInt("keep_awake", 10)
-        brightness = p.getInt("brightness", read()?.takeIf { it > 0 } ?: 200)
+        val now = read()
+        brightness = p.getInt("brightness", now?.takeIf { it > 0 } ?: 200)
+        // tatsächlicher Stand (ShellyElevate kann den Bildschirm bereits abgeschaltet haben)
+        if (now != null) on = now > 0
         apply()
     }
 
@@ -130,6 +133,12 @@ object Screen : SensorEventListener {
 
     override fun onAccuracyChanged(s: Sensor?, a: Int) {}
 
-    fun state(): JSONObject = JSONObject().put("available", available).put("enabled", enabled).put("on", on).put("brightness", brightness)
+    fun state(): JSONObject {
+        // ohne eigenen Bildschirmschoner steuert ShellyElevate: Stand aus der Datei lesen
+        if (!enabled) read()?.let { on = it > 0 }
+        return stateJson()
+    }
+
+    private fun stateJson(): JSONObject = JSONObject().put("available", available).put("enabled", enabled).put("on", on).put("brightness", brightness)
         .put("delay", delay).put("wake_proximity", wakeProximity).put("wake_touch", wakeTouch).put("keep_awake", keepAwake)
 }
