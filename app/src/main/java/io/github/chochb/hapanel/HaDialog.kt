@@ -121,18 +121,9 @@ class HaDialog(private val ctx: android.app.Activity, title: String, subtitle: S
     fun text(t: String): TextView = TextView(ctx).apply { text = t; haFont("m", 14f); setTextColor(C.TEXT); haLine("var(--ha-line-height-normal)") }
 
     /** Eingabefeld wie ha-textfield (gefüllt, Unterstrich in Primärfarbe beim Fokus). */
-    fun field(hint: String? = null): android.widget.EditText = android.widget.EditText(ctx).apply {
-        this.hint = hint; setTextColor(C.TEXT); setHintTextColor(C.DIM); haFont("l", 16f)
-        setPadding(ctx.space(4), ctx.space(3), ctx.space(4), ctx.space(3))
-        val r = ctx.dpf(Theme.len("var(--ha-border-radius-sm)") ?: 4f)
-        fun bg(line: Int, w: Int) = android.graphics.drawable.LayerDrawable(arrayOf(
-            GradientDrawable().apply { setColor(Theme.parse("var(--input-fill-color, var(--mdc-text-field-fill-color))") ?: HaUi.alpha(C.TEXT, 0.06f)); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f) },
-            android.graphics.drawable.ColorDrawable(line))).apply { setLayerGravity(1, Gravity.BOTTOM or Gravity.FILL_HORIZONTAL); setLayerHeight(1, ctx.dpi(w)) }
-        val idle = bg(Theme.parse("var(--input-idle-line-color, var(--secondary-text-color))") ?: C.DIM, 1)
-        val focus = bg(C.PRIMARY, 2)
-        background = idle
-        setOnFocusChangeListener { _, f -> background = if (f) focus else idle }
-    }
+    fun field(hint: String? = null): android.widget.EditText = fieldOf(ctx, hint)
+
+
 
     fun show() {
         val unscrim = Backdrop.scrim(ctx, Theme.parse("var(--mdc-dialog-scrim-color, rgba(0, 0, 0, 0.32))"),
@@ -144,6 +135,20 @@ class HaDialog(private val ctx: android.app.Activity, title: String, subtitle: S
     fun dismiss() = dialog.dismiss()
 
     companion object {
+        /** Eingabefeld wie ha-textfield (gefüllt, Unterstrich in Primärfarbe beim Fokus) – auch außerhalb von Dialogen. */
+        fun fieldOf(ctx: android.content.Context, hint: String? = null): android.widget.EditText = android.widget.EditText(ctx).apply {
+            this.hint = hint; setTextColor(C.TEXT); setHintTextColor(C.DIM); haFont("l", 16f)
+            setPadding(ctx.space(4), ctx.space(3), ctx.space(4), ctx.space(3))
+            val r = ctx.dpf(Theme.len("var(--ha-border-radius-sm)") ?: 4f)
+            fun bg(line: Int, w: Int) = android.graphics.drawable.LayerDrawable(arrayOf(
+                GradientDrawable().apply { setColor(Theme.parse("var(--input-fill-color, var(--mdc-text-field-fill-color))") ?: HaUi.alpha(C.TEXT, 0.06f)); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f) },
+                android.graphics.drawable.ColorDrawable(line))).apply { setLayerGravity(1, Gravity.BOTTOM or Gravity.FILL_HORIZONTAL); setLayerHeight(1, ctx.dpi(w)) }
+            val idle = bg(Theme.parse("var(--input-idle-line-color, var(--secondary-text-color))") ?: C.DIM, 1)
+            val focus = bg(C.PRIMARY, 2)
+            background = idle
+            setOnFocusChangeListener { _, f -> background = if (f) focus else idle }
+        }
+
         /** dialog-box (Bestätigung): Titel, Text, Abbrechen + Bestätigen (danger = Warnfarbe). */
         fun confirm(act: android.app.Activity, title: String?, text: String, confirmText: String, danger: Boolean = false, onConfirm: () -> Unit) {
             val d = HaDialog(act, title ?: "")

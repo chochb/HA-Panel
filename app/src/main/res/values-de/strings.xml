@@ -124,4 +124,5 @@
     <string name="media_players">Mediaplayer</string>
     <string name="date_picker_title">Datum auswählen</string>
     <string name="time_picker_title">Uhrzeit auswählen</string>
+    <string name="script_run_title">Skript ausführen</string>
 </resources>

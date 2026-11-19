@@ -118,6 +118,9 @@ object MoreInfoControls {
      */
     fun cover(p: Panel, id: String, into: LinearLayout) {
         val ctx = p.act
+        // more-info-valve: gleiche Merkmal-Bits wie cover (ohne Lamellen), Dienste valve.*_valve
+        val valve = Ha.domain(id) == "valve"
+        fun svc(k: String) = if (valve) "valve.${k}_valve" else "cover.${k}_cover"
         val sf = p.state(id)?.attrs?.optInt("supported_features", 0) ?: 0
         fun has(f: Int) = sf and f != 0
         val pos = has(C_SET_POS); val tiltPos = has(C_SET_TILT)
@@ -130,7 +133,7 @@ object MoreInfoControls {
         // Positionsmodus
         val posRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         var posSlider: HaSlider? = null; var tiltSlider: HaSlider? = null
-        if (pos) posSlider = HaSlider(ctx) { fr -> p.callEntity("cover.set_cover_position", id, JSONObject().put("position", (fr * 100).roundToInt())) }
+        if (pos) posSlider = HaSlider(ctx) { fr -> p.callEntity(if (valve) "valve.set_valve_position" else "cover.set_cover_position", id, JSONObject().put("position", (fr * 100).roundToInt())) }
             .apply { vertical = true; radiusDp = Theme.px("ha-border-radius-6xl") ?: 36f }.also { posRow.addView(it, LinearLayout.LayoutParams(ctx.dpi(130), MATCH).apply { marginStart = ctx.dpi(8); marginEnd = ctx.dpi(8) }) }
         if (tiltPos) tiltSlider = HaSlider(ctx) { fr -> p.callEntity("cover.set_cover_tilt_position", id, JSONObject().put("tilt_position", (fr * 100).roundToInt())) }
             .apply { vertical = true; radiusDp = Theme.px("ha-border-radius-6xl") ?: 36f }.also { posRow.addView(it, LinearLayout.LayoutParams(ctx.dpi(130), MATCH).apply { marginStart = ctx.dpi(8); marginEnd = ctx.dpi(8) }) }
@@ -145,11 +148,11 @@ object MoreInfoControls {
             }
             val b = ControlButton(ctx, icon) {
                 when (kind) {
-                    "open" -> p.callEntity("cover.open_cover", id)
-                    "close" -> p.callEntity("cover.close_cover", id)
+                    "open" -> p.callEntity(svc("open"), id)
+                    "close" -> p.callEntity(svc("close"), id)
                     "open-tilt" -> p.callEntity("cover.open_cover_tilt", id)
                     "close-tilt" -> p.callEntity("cover.close_cover_tilt", id)
-                    "stop" -> { if (has(C_STOP)) p.callEntity("cover.stop_cover", id); if (has(C_STOP_TILT)) p.callEntity("cover.stop_cover_tilt", id) }
+                    "stop" -> { if (has(C_STOP)) p.callEntity(svc("stop"), id); if (has(C_STOP_TILT)) p.callEntity("cover.stop_cover_tilt", id) }
                 }
             }
             buttons += kind to b
@@ -157,7 +160,7 @@ object MoreInfoControls {
         }
         var toggleSw: VSwitch? = null
         if (onlyToggle) {
-            toggleSw = VSwitch(ctx, coverIcon(p, id, true), coverIcon(p, id, false)) { on -> p.callEntity(if (on) "cover.open_cover" else "cover.close_cover", id) }
+            toggleSw = VSwitch(ctx, coverIcon(p, id, true), coverIcon(p, id, false)) { on -> p.callEntity(svc(if (on) "open" else "close"), id) }
             btnBox.addView(toggleSw, FrameLayout.LayoutParams(ctx.dpi(130), MATCH, Gravity.CENTER_HORIZONTAL))
         } else if ((btns) && (tiltBtns)) {
             // Kreuz: 3×3, Zelle min(100, 25 % Breite, 15 % Höhe), Abstand 10
@@ -246,6 +249,7 @@ object MoreInfoControls {
 
     /** Symbol für Auf/Zu je Geräteklasse (HA computeOpenIcon/computeCloseIcon, vereinfacht). */
     private fun coverIcon(p: Panel, id: String, open: Boolean): String {
+        if (Ha.domain(id) == "valve") return if (open) "mdi:valve-open" else "mdi:valve-closed"
         return when (p.state(id)?.attrs?.optString("device_class")) {
             "awning", "door", "gate", "curtain" -> if (open) "mdi:arrow-expand-horizontal" else "mdi:arrow-collapse-horizontal"
             else -> if (open) "mdi:arrow-up" else "mdi:arrow-down"

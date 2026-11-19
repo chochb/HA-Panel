@@ -266,7 +266,7 @@ object MoreInfo {
             "light" -> { MoreInfoControls.light(p, id, content); attributes(p, id, content); return }
             "switch", "input_boolean", "siren" -> { MoreInfoControls.toggle(p, id, content); attributes(p, id, content); return }
             "media_player" -> { MoreInfoControls.media(p, id, content); attributes(p, id, content); return }
-            "cover" -> { MoreInfoControls.cover(p, id, content); attributes(p, id, content); return }
+            "cover", "valve" -> { MoreInfoControls.cover(p, id, content); attributes(p, id, content); return }
             "climate" -> { MoreInfoDomains.climate(p, id, content); attributes(p, id, content); return }
             "fan" -> { MoreInfoDomains.fan(p, id, content); attributes(p, id, content); return }
             "lock" -> { MoreInfoDomains.lock(p, id, content); attributes(p, id, content); return }

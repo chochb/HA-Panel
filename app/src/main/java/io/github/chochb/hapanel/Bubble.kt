@@ -346,7 +346,7 @@ object Bubble {
         return row
     }
 
-    private fun subButtons(card: JSONObject, p: Panel): View? {
+    internal fun subButtons(card: JSONObject, p: Panel): View? {
         val sb = card.opt("sub_button")
         val list: JSONArray = when (sb) {
             is JSONArray -> sb

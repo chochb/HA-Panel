@@ -256,23 +256,49 @@ object MoreInfoDomains {
         val ctx = p.act
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         val cancel = MoreInfoControls.ControlButton(ctx, "mdi:stop", I18n.s(R.string.cancel), Theme.px("ha-border-radius-3xl") ?: 24f) { p.callEntity("script.turn_off", id) }
-        val run = MoreInfoControls.ControlButton(ctx, "mdi:play", I18n.s(R.string.mi_run), Theme.px("ha-border-radius-3xl") ?: 24f) { p.call("script.${id.substringAfter('.')}", null, JSONObject(), id) }
+        // Felder (more-info-script: Kasten „Skript ausführen“ mit ha-service-control) – aus get_services, sonst ohne
+        var form: ScriptFields.Form? = null
+        val formBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        lateinit var update: () -> Unit
+        val run = MoreInfoControls.ControlButton(ctx, "mdi:play", I18n.s(R.string.mi_run), Theme.px("ha-border-radius-3xl") ?: 24f) {
+            p.call("script.${id.substringAfter('.')}", null, form?.values?.invoke() ?: JSONObject(), id)
+        }
         row.addView(cancel, LinearLayout.LayoutParams(0, ctx.dpi(56), 1f))
         row.addView(run, LinearLayout.LayoutParams(0, ctx.dpi(56), 1f).apply { marginStart = ctx.dpi(12) })
+        into.addView(formBox, LinearLayout.LayoutParams(MATCH, WRAP))
         into.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(8) })
+        ScriptFields.load(p) { svc ->
+            val desc = svc?.optJSONObject(id.substringAfter('.'))
+            desc?.optString("description")?.takeIf { it.isNotEmpty() }?.let { d ->
+                formBox.addView(TextView(ctx).apply { text = d; haFont("m", 14f); setTextColor(C.TEXT); gravity = android.view.Gravity.CENTER
+                    setPadding(ctx.space(4), 0, ctx.space(4), ctx.space(4)) })
+            }
+            val fields = desc?.optJSONObject("fields")
+            if (fields != null && fields.length() > 0) {
+                form = ScriptFields.form(p, fields) { update() }
+                formBox.addView(form!!.view, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = ctx.space(4) })
+            }
+            update()
+        }
+        update = {
+            val st = p.state(id)
+            val cur = st?.attrs?.optInt("current", 0) ?: 0
+            val mode = st?.attrs?.optString("mode") ?: "single"
+            val canRun = st != null && st.state != "unavailable" && (form?.complete?.invoke() ?: true) && when (mode) {
+                "single" -> cur == 0
+                "restart" -> true
+                else -> cur < st.attrs.optInt("max", 10)
+            }
+            run.isEnabled = canRun; run.alpha = if (canRun) 1f else 0.5f
+        }
         p.bind(id) {
             val st = p.state(id)
             val cur = st?.attrs?.optInt("current", 0) ?: 0
             val mode = st?.attrs?.optString("mode") ?: "single"
             cancel.label?.text = I18n.s(if (cur > 1 && mode in setOf("queued", "parallel")) R.string.mi_cancel_all else R.string.cancel)
             cancel.isEnabled = cur > 0; cancel.alpha = if (cancel.isEnabled) 1f else 0.5f
-            // HA canRun: single nur ohne laufende Ausführung, sonst bis max
-            val canRun = st != null && st.state != "unavailable" && when (mode) {
-                "single" -> cur == 0
-                "restart" -> true
-                else -> cur < st.attrs.optInt("max", 10)
-            }
-            run.isEnabled = canRun; run.alpha = if (canRun) 1f else 0.5f
+            // HA canRun: Pflichtfelder gefüllt; single nur ohne laufende Ausführung, sonst bis max
+            update()
         }
     }
 }

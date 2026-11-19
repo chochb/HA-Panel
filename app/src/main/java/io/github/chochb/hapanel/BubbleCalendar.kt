@@ -74,7 +74,15 @@ object BubbleCalendar {
         val root = android.widget.FrameLayout(ctx).apply {
             background = Bubble.surface(ctx, bg, radius)
             minimumHeight = ctx.dpi(56 * card.optInt("rows", 1).coerceAtLeast(1))
-            addView(scroll, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
+            // bubble-card calendar: .bubble-container flex (gap 8) – Inhalt wächst, Unterknöpfe rechts oben (sticky, margin-top 10)
+            val sub = Bubble.subButtons(card, p)
+            if (sub == null) addView(scroll, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
+            else addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                addView(scroll, LinearLayout.LayoutParams(0, MATCH, 1f))
+                addView(sub, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    topMargin = ctx.dpi(10); marginStart = ctx.dpi(8); marginEnd = ctx.dpi(10) })
+            }, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
         }
         val byEntity = HashMap<String, List<JSONObject>>()
 

@@ -125,4 +125,5 @@
     <string name="media_players">Media players</string>
     <string name="date_picker_title">Select date</string>
     <string name="time_picker_title">Select time</string>
+    <string name="script_run_title">Run script</string>
 </resources>

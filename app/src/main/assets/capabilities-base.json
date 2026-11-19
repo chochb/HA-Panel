@@ -395,7 +395,8 @@
         "show_progress",
         "show_place",
         "show_started_events",
-        "event_action"
+        "event_action",
+        "sub_button"
       ],
       "superfluous": [
         "text_scrolling"
