@@ -162,11 +162,7 @@ class Panel(val act: MainActivity) {
         val c = action?.opt("confirmation")
         if (c == null || c == false || c == JSONObject.NULL) { f(); return }
         val o = c as? JSONObject
-        AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(o?.optString("title")?.ifEmpty { null })
-            .setMessage(o?.optString("text")?.ifEmpty { null } ?: I18n.s(R.string.confirm_action))
-            .setPositiveButton(I18n.s(R.string.yes)) { _, _ -> f() }
-            .setNegativeButton(I18n.s(R.string.cancel), null)
-            .show()
+        HaDialog.confirm(act, o?.optString("title")?.ifEmpty { null },
+            o?.optString("text")?.ifEmpty { null } ?: I18n.s(R.string.confirm_action), I18n.s(R.string.yes)) { f() }
     }
 }

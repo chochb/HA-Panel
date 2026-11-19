@@ -79,6 +79,20 @@ class MainActivity : Activity(), HaClient.Listener {
         // Diagnose: Medienbrowser bzw. Lautsprecher-Auswahl ohne Antippen öffnen
         intent.getStringExtra("browse_media")?.let { id -> MediaExtras.browse(panel, id); return }
         intent.getStringExtra("join_media")?.let { id -> MediaExtras.group(panel, id); return }
+        // Diagnose: eigene Dialoge ansehen, ohne etwas auszuloesen (Rueckrufe leer)
+        intent.getStringExtra("dialog_test")?.let { k ->
+            when (k) {
+                "choose" -> HaUi.choose(this, "Auswahl", listOf("Eins", "Zwei", "Drei"), listOf("mdi:numeric-1", null, null), 1) { }
+                "confirm" -> HaDialog.confirm(this, null, I18n.s(R.string.confirm_action), I18n.s(R.string.yes)) { }
+                "danger" -> HaDialog.confirm(this, I18n.s(R.string.todo_delete_item), I18n.s(R.string.todo_confirm_delete), I18n.s(R.string.delete), danger = true) { }
+                "number" -> HaDialog(this, "Zahl").apply {
+                    content.setPadding(space(6), space(6), space(6), 0)
+                    content.addView(field().apply { setText("21.5") })
+                    footerAction(I18n.s(R.string.cancel), false) { dismiss() }; footerAction(I18n.s(R.string.ok), true) { dismiss() }
+                }.show()
+            }
+            return
+        }
         if (readConfig(intent)) {
             stopClient()
             subscribedIds = emptySet()
@@ -271,9 +285,11 @@ class MainActivity : Activity(), HaClient.Listener {
             text = AppLog.tail(200).ifEmpty { "(leer)" }; textSize = 11f; setTextColor(C.TEXT)
             typeface = android.graphics.Typeface.MONOSPACE; setPadding(dpi(12), dpi(12), dpi(12), dpi(12))
         }
-        val sv = ScrollView(this).apply { addView(tv); post { fullScroll(View.FOCUS_DOWN) } }
-        android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(I18n.s(R.string.log_title)).setView(sv).setPositiveButton(I18n.s(R.string.close), null).show()
+        val d = HaDialog(this, I18n.s(R.string.log_title), heightFraction = 0.85f)
+        d.content.addView(tv)
+        d.footerAction(I18n.s(R.string.close), true) { d.dismiss() }
+        d.show()
+        (d.content.parent as? ScrollView)?.post { (d.content.parent as ScrollView).fullScroll(View.FOCUS_DOWN) }
     }
 
     // --- Rendern ---

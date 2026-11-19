@@ -85,6 +85,8 @@ object HaUi {
     class ListStyle(val background: Int, val radiusDp: Float, val itemRadiusDp: Float, val selected: Int?)
 
     fun choose(ctx: Context, title: String, labels: List<String>, icons: List<String?>, selected: Int, style: ListStyle? = null, onPick: (Int) -> Unit) {
+        val act = ctx as? android.app.Activity
+        if (style == null && act != null) { chooseHa(act, title, labels, icons, selected, onPick); return }
         val d = Dialog(ctx)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(0, ctx.dpi(8), 0, ctx.dpi(8)) }
@@ -110,6 +112,28 @@ object HaUi {
         d.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         d.window?.setLayout((ctx.resources.displayMetrics.widthPixels * 0.8).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT)
         d.setCanceledOnTouchOutside(true)
+        d.show()
+    }
+
+    /** Auswahl im HA-Dialog: Einträge wie ha-list-item (48 hoch, Symbol 24, Text m), gewählter mit Haken und Fläche. */
+    private fun chooseHa(act: android.app.Activity, title: String, labels: List<String>, icons: List<String?>, selected: Int, onPick: (Int) -> Unit) {
+        val d = HaDialog(act, title)
+        d.content.setPadding(0, act.space(2), 0, act.space(2))
+        labels.forEachIndexed { i, l ->
+            val row = LinearLayout(act).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(act.space(6), 0, act.space(6), 0)
+                background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(alpha(C.TEXT, 0.12f)),
+                    if (i == selected) ColorDrawable(alpha(C.PRIMARY, 0.12f)) else null, ColorDrawable(Color.WHITE))
+                isClickable = true
+                setOnClickListener { d.dismiss(); onPick(i) }
+            }
+            icons.getOrNull(i)?.let { row.addView(iconText(act, it, 20f, C.DIM), LinearLayout.LayoutParams(act.dpi(24), act.dpi(24)).apply { marginEnd = act.space(4) }) }
+            row.addView(TextView(act).apply { text = l; haFont("m", 14f); setTextColor(if (i == selected) C.PRIMARY else C.TEXT); maxLines = 2 }, LinearLayout.LayoutParams(0, WRAP, 1f))
+            if (i == selected) row.addView(iconText(act, "mdi:check", 20f, C.PRIMARY))
+            d.content.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply { }.also { row.minimumHeight = act.dpi(48) })
+        }
+        d.dialog.setCanceledOnTouchOutside(true)
         d.show()
     }
 }

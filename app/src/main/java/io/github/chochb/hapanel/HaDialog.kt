@@ -19,13 +19,14 @@ import android.widget.TextView
  * (--mdc-dialog-scroll-divider-color); Inhalt scrollbar; Fuß mit ha-button (plain / gefüllt, Höhe
  * --ha-button-height, Radius --ha-button-border-radius). Vorlage für alle eigenen Dialoge der App.
  */
-class HaDialog(private val p: Panel, title: String, subtitle: String? = null, heightFraction: Float = 0f) {
-    private val ctx = p.act
+class HaDialog(private val ctx: android.app.Activity, title: String, subtitle: String? = null, heightFraction: Float = 0f) {
     val dialog = Dialog(ctx)
     /** Inhalt (senkrecht); Abstände wie .content der HA-Dialoge selbst setzen. */
     val content = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
     private val actions = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-    private val footer = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END or Gravity.CENTER_VERTICAL }
+    private val footer = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    private val footerStart = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.START or Gravity.CENTER_VERTICAL }
+    private val footerEnd = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END or Gravity.CENTER_VERTICAL }
     val titleView: TextView
     var onDismiss: (() -> Unit)? = null
 
@@ -53,6 +54,8 @@ class HaDialog(private val p: Panel, title: String, subtitle: String? = null, he
         val scroll = ScrollView(ctx).apply { addView(content); isVerticalScrollBarEnabled = false }
         root.addView(scroll, if (heightFraction > 0f) LinearLayout.LayoutParams(MATCH, 0, 1f) else LinearLayout.LayoutParams(MATCH, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         footer.setPadding(ctx.space(6), ctx.space(4), ctx.space(6), ctx.space(6))
+        footer.addView(footerStart, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        footer.addView(footerEnd)
         root.addView(footer)
         footer.visibility = View.GONE
         dialog.setContentView(root)
@@ -64,26 +67,47 @@ class HaDialog(private val p: Panel, title: String, subtitle: String? = null, he
     }
 
     /** Taste in der Kopfzeile (ha-button appearance=plain). */
-    fun headerAction(text: String, onClick: () -> Unit) { actions.addView(button(text, false, onClick), LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(ctx.dpi(6), ctx.dpi(6), ctx.dpi(6), ctx.dpi(6)) }) }
+    fun headerAction(text: String, onClick: () -> Unit) { actions.addView(button(text, false, false, onClick), LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(ctx.dpi(6), ctx.dpi(6), ctx.dpi(6), ctx.dpi(6)) }) }
 
-    /** Taste im Fuß: primary = gefüllt (Primärfarbe), sonst plain. */
-    fun footerAction(text: String, primary: Boolean, onClick: () -> Unit) {
+    /** Taste im Fuß (ha-dialog-footer): primary = gefüllt, sonst plain; danger = Warnfarbe; start = links (slot secondaryAction). */
+    fun footerAction(text: String, primary: Boolean, danger: Boolean = false, start: Boolean = false, onClick: () -> Unit): TextView {
         footer.visibility = View.VISIBLE
-        footer.addView(button(text, primary, onClick), LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = ctx.space(3) })
+        val b = button(text, primary, danger, onClick)
+        if (start) footerStart.addView(b) else footerEnd.addView(b, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginStart = ctx.space(3) })
+        return b
     }
 
     /** ha-button: Höhe --ha-button-height (40), Radius --ha-button-border-radius (Pille), Innenabstand space-4, Schrift m medium. */
-    fun button(text: String, filled: Boolean, onClick: () -> Unit): TextView = TextView(ctx).apply {
+    fun button(text: String, filled: Boolean, danger: Boolean = false, onClick: () -> Unit): TextView = TextView(ctx).apply {
         this.text = text; haFont("m", 14f, "var(--ha-font-weight-action, var(--ha-font-weight-medium))"); gravity = Gravity.CENTER
         val h = ctx.dpf(Theme.len("var(--ha-button-height, 40px)") ?: 40f)
         minHeight = h.toInt(); setPadding(ctx.space(4), 0, ctx.space(4), 0)
         val rad = ctx.dpf(Theme.len("var(--ha-button-border-radius, var(--ha-border-radius-pill))", h / ctx.resources.displayMetrics.density) ?: 20f).coerceAtMost(h / 2)
-        val fill = if (filled) Theme.parse("var(--ha-color-fill-primary-loud-resting, var(--primary-color))") ?: C.PRIMARY else Color.TRANSPARENT
-        setTextColor(if (filled) Theme.parse("var(--ha-color-on-primary-loud, #ffffff)") ?: Color.WHITE
-            else Theme.parse("var(--ha-color-on-primary-normal, var(--primary-color))") ?: C.PRIMARY)
+        val v = if (danger) "danger" else "primary"
+        val base = if (danger) Theme.parse("var(--error-color)") ?: 0xFFDB4437.toInt() else C.PRIMARY
+        val fill = if (filled) Theme.parse("var(--ha-color-fill-$v-loud-resting)") ?: base else Color.TRANSPARENT
+        setTextColor(if (filled) Theme.parse("var(--ha-color-on-$v-loud, #ffffff)") ?: Color.WHITE
+            else Theme.parse("var(--ha-color-on-$v-normal)") ?: base)
         background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(HaUi.alpha(C.TEXT, 0.12f)),
             GradientDrawable().apply { setColor(fill); cornerRadius = rad }, GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = rad })
         setOnClickListener { onClick() }
+    }
+
+    /** Fließtext im Inhalt (dialog-box: m, Sekundär-/Primärtext). */
+    fun text(t: String): TextView = TextView(ctx).apply { text = t; haFont("m", 14f); setTextColor(C.TEXT); haLine("var(--ha-line-height-normal)") }
+
+    /** Eingabefeld wie ha-textfield (gefüllt, Unterstrich in Primärfarbe beim Fokus). */
+    fun field(hint: String? = null): android.widget.EditText = android.widget.EditText(ctx).apply {
+        this.hint = hint; setTextColor(C.TEXT); setHintTextColor(C.DIM); haFont("l", 16f)
+        setPadding(ctx.space(4), ctx.space(3), ctx.space(4), ctx.space(3))
+        val r = ctx.dpf(Theme.len("var(--ha-border-radius-sm)") ?: 4f)
+        fun bg(line: Int, w: Int) = android.graphics.drawable.LayerDrawable(arrayOf(
+            GradientDrawable().apply { setColor(Theme.parse("var(--input-fill-color, var(--mdc-text-field-fill-color))") ?: HaUi.alpha(C.TEXT, 0.06f)); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f) },
+            android.graphics.drawable.ColorDrawable(line))).apply { setLayerGravity(1, Gravity.BOTTOM or Gravity.FILL_HORIZONTAL); setLayerHeight(1, ctx.dpi(w)) }
+        val idle = bg(Theme.parse("var(--input-idle-line-color, var(--secondary-text-color))") ?: C.DIM, 1)
+        val focus = bg(C.PRIMARY, 2)
+        background = idle
+        setOnFocusChangeListener { _, f -> background = if (f) focus else idle }
     }
 
     fun show() {
@@ -94,4 +118,16 @@ class HaDialog(private val p: Panel, title: String, subtitle: String? = null, he
     }
 
     fun dismiss() = dialog.dismiss()
+
+    companion object {
+        /** dialog-box (Bestätigung): Titel, Text, Abbrechen + Bestätigen (danger = Warnfarbe). */
+        fun confirm(act: android.app.Activity, title: String?, text: String, confirmText: String, danger: Boolean = false, onConfirm: () -> Unit) {
+            val d = HaDialog(act, title ?: "")
+            d.content.setPadding(act.space(6), act.space(4), act.space(6), 0)
+            d.content.addView(d.text(text))
+            d.footerAction(I18n.s(R.string.cancel), false) { d.dismiss() }
+            d.footerAction(confirmText, true, danger) { d.dismiss(); onConfirm() }
+            d.show()
+        }
+    }
 }

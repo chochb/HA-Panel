@@ -431,8 +431,8 @@ object MoreInfoControls {
             val a = p.state(id)?.attrs ?: return
             val list = a.optJSONArray(listAttr)?.let { j -> (0 until j.length()).map { j.optString(it) } } ?: return
             val cur = list.indexOf(a.optString(curAttr))
-            android.app.AlertDialog.Builder(ctx).setTitle(title).setSingleChoiceItems(list.toTypedArray(), cur) { dlg, i ->
-                p.callEntity("media_player.$svc", id, JSONObject().put(key, list[i])); dlg.dismiss() }.show()
+            HaUi.choose(ctx, title, list.map { Registry.translateAttr(id, curAttr, it) ?: it }, list.map { null }, cur) { i ->
+                p.callEntity("media_player.$svc", id, JSONObject().put(key, list[i])) }
         }
         val sf0 = p.state(id)?.attrs?.optInt("supported_features", 0) ?: 0
         val roundLp = { LinearLayout.LayoutParams(ctx.dpi(48), ctx.dpi(48)).apply { marginStart = ctx.dpi(8); marginEnd = ctx.dpi(8) } }

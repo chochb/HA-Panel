@@ -245,17 +245,22 @@ object EntitiesCard : CardType {
     )).apply { setLayerGravity(1, Gravity.BOTTOM or Gravity.FILL_HORIZONTAL); setLayerHeight(1, ctx.dpi(1)) }
 
     private fun editNumber(ctx: Context, title: String, cur: String, min: Double, max: Double, onSet: (Double) -> Unit) {
-        val input = EditText(ctx).apply {
-            setText(cur); setSelectAllOnFocus(true); setTextColor(C.TEXT)
+        val act = ctx as android.app.Activity
+        val d = HaDialog(act, title)
+        d.content.setPadding(act.space(6), act.space(6), act.space(6), 0)
+        val input = d.field().apply {
+            setText(cur); setSelectAllOnFocus(true)
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
         }
-        AlertDialog.Builder(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(title).setView(input)
-            .setPositiveButton(I18n.s(R.string.ok)) { _, _ ->
-                input.text.toString().replace(',', '.').toDoubleOrNull()?.coerceIn(min, max)?.let(onSet)
-            }
-            .setNegativeButton(I18n.s(R.string.cancel), null).show()
+        d.content.addView(input, LinearLayout.LayoutParams(MATCH, WRAP))
+        d.footerAction(I18n.s(R.string.cancel), false) { d.dismiss() }
+        d.footerAction(I18n.s(R.string.ok), true) {
+            input.text.toString().replace(',', '.').toDoubleOrNull()?.coerceIn(min, max)?.let(onSet); d.dismiss()
+        }
+        d.show()
+        input.requestFocus()
     }
+
 }
 
 /** Kleiner Schalter wie ha-entity-toggle (Spur 36 × 14, Knopf 20). */

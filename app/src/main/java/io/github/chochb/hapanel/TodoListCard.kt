@@ -178,7 +178,8 @@ object TodoListCard : CardType {
         var status = str(item, "status").ifEmpty { null } ?: "needs_action"
         var due: String? = str(item, "due").ifEmpty { null }
 
-        val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(ctx.dpi(24), ctx.dpi(8), ctx.dpi(24), 0) }
+        val dlg = HaDialog(ctx, I18n.s(if (isNew) R.string.todo_add_item else R.string.todo_edit_item))
+        val box = dlg.content.apply { setPadding(ctx.space(6), ctx.space(6), ctx.space(6), 0) }
         val top = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val check = TodoCheck(ctx).apply {
             state = if (status == "completed") TodoCheck.CHECKED else TodoCheck.UNCHECKED
@@ -189,18 +190,16 @@ object TodoListCard : CardType {
             }
         }
         if (!isNew) top.addView(check, LinearLayout.LayoutParams(ctx.dpi(40), ctx.dpi(40)).apply { marginEnd = ctx.dpi(8) })
-        val name = EditText(ctx).apply {
-            setText(if (item == null) summary else str(item, "summary")); hint = I18n.s(R.string.todo_summary); setTextColor(C.TEXT)
-            setHintTextColor(C.DIM); isSingleLine = true; isEnabled = isNew || canUpdate
+        val name = dlg.field(I18n.s(R.string.todo_summary)).apply {
+            setText(if (item == null) summary else str(item, "summary")); isSingleLine = true; isEnabled = isNew || canUpdate
         }
         top.addView(name, LinearLayout.LayoutParams(0, WRAP, 1f))
         box.addView(top)
-        val desc = EditText(ctx).apply {
-            setText(str(item, "description")); hint = I18n.s(R.string.todo_description); setTextColor(C.TEXT)
-            setHintTextColor(C.DIM); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        val desc = dlg.field(I18n.s(R.string.todo_description)).apply {
+            setText(str(item, "description")); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             minLines = 2; maxLines = 6; isEnabled = isNew || canUpdate
         }
-        if (withDesc) box.addView(desc, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(8) })
+        if (withDesc) box.addView(desc, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.space(4) })
 
         val dueRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val dueText = TextView(ctx).apply {
@@ -236,44 +235,35 @@ object TodoListCard : CardType {
             box.addView(dueRow); showDue()
         }
 
-        val b = AlertDialog.Builder(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(I18n.s(if (isNew) R.string.todo_add_item else R.string.todo_edit_item)).setView(box)
-            .setNegativeButton(I18n.s(R.string.cancel), null)
-        if (isNew || canUpdate) b.setPositiveButton(I18n.s(if (isNew) R.string.todo_add_item else R.string.todo_save_item), null)
-        if (!isNew && supports(p, id, F_DELETE)) b.setNeutralButton(I18n.s(R.string.todo_delete_item), null)
-        val dlg = b.create()
-        dlg.setOnShowListener {
-            dlg.getButton(AlertDialog.BUTTON_POSITIVE)?.setOnClickListener {
-                val s = name.text.toString().trim()
-                if (s.isEmpty()) { Toast.makeText(ctx, I18n.s(R.string.todo_not_all_required), Toast.LENGTH_SHORT).show(); return@setOnClickListener }
-                val d = desc.text.toString()
-                if (isNew) {
-                    add(p, id, s, if (withDesc) d else null, if (withDate) due else null, v)
-                } else {
-                    val data = JSONObject().put("item", str(item, "uid")).put("rename", s).put("status", status)
-                    if (withDesc) data.put("description", d.ifEmpty { JSONObject.NULL })
-                    if (withDate) {
-                        if (due != null) putDue(data, due)
-                        else if (str(item, "due").isNotEmpty()) data.put(if (withTime) "due_datetime" else "due_date", JSONObject.NULL)
-                    }
-                    val uid = str(item, "uid")
-                    send(p, id, "update_item", data, v) { l ->
-                        l.firstOrNull { str(it, "uid") == uid }?.let { o ->
-                            o.put("summary", s).put("status", status)
-                            if (withDesc) o.put("description", d)
-                            if (withDate) { if (due != null) o.put("due", due) else o.remove("due") }
-                        }
+        if (!isNew && supports(p, id, F_DELETE)) dlg.footerAction(I18n.s(R.string.todo_delete_item), false, danger = true, start = true) {
+            HaDialog.confirm(ctx, I18n.s(R.string.todo_delete_item), I18n.s(R.string.todo_confirm_delete), I18n.s(R.string.delete), danger = true) {
+                remove(p, id, listOf(str(item, "uid")), v); dlg.dismiss()
+            }
+        }
+        dlg.footerAction(I18n.s(R.string.cancel), false) { dlg.dismiss() }
+        if (isNew || canUpdate) dlg.footerAction(I18n.s(if (isNew) R.string.todo_add_item else R.string.todo_save_item), true) {
+            val s = name.text.toString().trim()
+            if (s.isEmpty()) { Toast.makeText(ctx, I18n.s(R.string.todo_not_all_required), Toast.LENGTH_SHORT).show(); return@footerAction }
+            val d = desc.text.toString()
+            if (isNew) {
+                add(p, id, s, if (withDesc) d else null, if (withDate) due else null, v)
+            } else {
+                val data = JSONObject().put("item", str(item, "uid")).put("rename", s).put("status", status)
+                if (withDesc) data.put("description", d.ifEmpty { JSONObject.NULL })
+                if (withDate) {
+                    if (due != null) putDue(data, due)
+                    else if (str(item, "due").isNotEmpty()) data.put(if (withTime) "due_datetime" else "due_date", JSONObject.NULL)
+                }
+                val uid = str(item, "uid")
+                send(p, id, "update_item", data, v) { l ->
+                    l.firstOrNull { str(it, "uid") == uid }?.let { o ->
+                        o.put("summary", s).put("status", status)
+                        if (withDesc) o.put("description", d)
+                        if (withDate) { if (due != null) o.put("due", due) else o.remove("due") }
                     }
                 }
-                dlg.dismiss()
             }
-            dlg.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener {
-                AlertDialog.Builder(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                    .setTitle(I18n.s(R.string.todo_delete_item)).setMessage(I18n.s(R.string.todo_confirm_delete))
-                    .setNegativeButton(I18n.s(R.string.cancel), null)
-                    .setPositiveButton(I18n.s(R.string.delete)) { _, _ -> remove(p, id, listOf(str(item, "uid")), v); dlg.dismiss() }
-                    .show()
-            }
+            dlg.dismiss()
         }
         dlg.show()
     }
@@ -619,12 +609,8 @@ object TodoListCard : CardType {
             pm.menu.add(I18n.s(R.string.todo_clear))
             pm.setOnMenuItemClickListener {
                 val uids = all.filter { str(it, "status") == "completed" }.map { str(it, "uid") }
-                AlertDialog.Builder(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                    .setTitle(I18n.s(R.string.todo_delete_confirm_title))
-                    .setMessage(I18n.plural(R.plurals.todo_delete_confirm_text, uids.size))
-                    .setNegativeButton(I18n.s(R.string.cancel), null)
-                    .setPositiveButton(I18n.s(R.string.delete)) { _, _ -> remove(p, eid, uids, this@TodoListView) }
-                    .show()
+                HaDialog.confirm(p.act, I18n.s(R.string.todo_delete_confirm_title), I18n.plural(R.plurals.todo_delete_confirm_text, uids.size),
+                    I18n.s(R.string.delete), danger = true) { remove(p, eid, uids, this@TodoListView) }
                 true
             }
             pm.show()

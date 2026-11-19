@@ -168,7 +168,7 @@ object MediaExtras {
             val ctx = p.act
             val members = p.state(id)?.attrs?.optJSONArray("group_members")?.let { j -> (0 until j.length()).map { j.optString(it) } } ?: emptyList()
             val selected = LinkedHashSet(cands.map { it.first }.filter { it in members })
-            val dlg = HaDialog(p, I18n.s(R.string.media_players))
+            val dlg = HaDialog(p.act, I18n.s(R.string.media_players))
             dlg.content.setPadding(ctx.space(6), ctx.space(6), ctx.space(6), 0)
             val switches = ArrayList<RowSwitch>()
             fun row(eid: String, name: String, checked: Boolean, disabled: Boolean) {
