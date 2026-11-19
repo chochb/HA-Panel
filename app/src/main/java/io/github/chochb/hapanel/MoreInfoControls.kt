@@ -373,6 +373,7 @@ object MoreInfoControls {
      */
     fun media(p: Panel, id: String, into: LinearLayout) {
         val ctx = p.act
+        MediaExtras.prefetch(p, id)   // Medienbrowser und Lautsprecher-Liste vorladen
         val gap = ctx.dpi(24)
         val lp = { LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = gap } }
         val cover = android.widget.ImageView(ctx).apply { scaleType = android.widget.ImageView.ScaleType.CENTER_CROP; clipToOutline = true

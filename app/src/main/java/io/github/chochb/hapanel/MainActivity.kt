@@ -70,6 +70,9 @@ class MainActivity : Activity(), HaClient.Listener {
         intent.getStringExtra("nav")?.let { navigate(it); return }
         // Diagnose: Detail-Dialog einer Entität öffnen (adb … --es more_info light.x)
         intent.getStringExtra("more_info")?.let { id -> MoreInfo.show(panel, id); return }
+        // Diagnose: Medienbrowser bzw. Lautsprecher-Auswahl ohne Antippen öffnen
+        intent.getStringExtra("browse_media")?.let { id -> MediaExtras.browse(panel, id); return }
+        intent.getStringExtra("join_media")?.let { id -> MediaExtras.group(panel, id); return }
         if (readConfig(intent)) {
             stopClient()
             subscribedIds = emptySet()

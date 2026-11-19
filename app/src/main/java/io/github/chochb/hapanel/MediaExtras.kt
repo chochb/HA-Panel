@@ -24,6 +24,39 @@ object MediaExtras {
     const val F_BROWSE_MEDIA = 131072
     const val F_GROUPING = 524288
 
+    /** Vorgeladene Ebenen des Medienbrowsers (entity|content_id → Antwort) und Gruppier-Kandidaten je Entität. */
+    private val browseCache = HashMap<String, JSONObject>()
+    private val candCache = HashMap<String, List<Pair<String, String>>>()
+
+    /** Beim Öffnen des Detail-Dialogs: oberste Medienebene und Lautsprecher-Liste schon laden. */
+    fun prefetch(p: Panel, id: String) {
+        val sf = p.state(id)?.attrs?.optInt("supported_features", 0) ?: 0
+        if (sf and F_BROWSE_MEDIA != 0) p.client?.request(JSONObject().put("type", "media_player/browse_media").put("entity_id", id)) { ok, msg ->
+            msg.optJSONObject("result")?.takeIf { ok }?.let { synchronized(browseCache) { browseCache["$id|"] = it } }
+        }
+        if (sf and F_GROUPING != 0) candidates(p, id) {}
+    }
+
+    private fun candidates(p: Panel, id: String, done: (List<Pair<String, String>>) -> Unit) {
+        val c = p.client ?: return
+        c.request(JSONObject().put("type", "get_states")) { _, msg ->
+            val arr = msg.optJSONArray("result") ?: return@request
+            val pl = Registry.platformOf(id)
+            val cands = ArrayList<Pair<String, String>>()
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val e = o.optString("entity_id")
+                if (!e.startsWith("media_player.") || e == id) continue
+                val a = o.optJSONObject("attributes") ?: continue
+                if (a.optInt("supported_features", 0) and F_GROUPING == 0) continue
+                if (pl != null && Registry.platformOf(e) != null && Registry.platformOf(e) != pl) continue
+                cands += e to a.optString("friendly_name").ifEmpty { e }
+            }
+            synchronized(candCache) { candCache[id] = cands }
+            done(cands)
+        }
+    }
+
     private val CLASS_ICON = mapOf(
         "album" to "mdi:album", "app" to "mdi:application", "artist" to "mdi:account-music", "channel" to "mdi:television-classic",
         "composer" to "mdi:account-music-outline", "contributing_artist" to "mdi:account-music", "directory" to "mdi:folder",
@@ -38,9 +71,12 @@ object MediaExtras {
         val d = Dialog(ctx)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val stack = ArrayList<Pair<String?, String?>>()     // (media_content_id, media_content_type)
+        // Fläche wie ha-dialog: --ha-dialog-surface-background mit Glas (backdrop-filter) über der Seite
+        val r = ctx.dpf(Theme.len("var(--ha-dialog-border-radius, var(--ha-border-radius-3xl))") ?: 24f)
+        val bg = Theme.color(arrayOf("ha-dialog-surface-background", "mdc-theme-surface", "card-background-color", "ha-color-surface-default"), C.DIALOG)
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply { setColor(C.DIALOG); cornerRadius = ctx.dpf(Theme.len("var(--ha-border-radius-2xl)") ?: 20f) }
+            background = Backdrop.dialogSurface(bg, FloatArray(8) { r })
         }
         val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(8), ctx.dpi(8), ctx.dpi(16), ctx.dpi(8)) }
         val back = iconButton(ctx, "mdi:arrow-left") {}
@@ -59,8 +95,10 @@ object MediaExtras {
             list.addView(TextView(ctx).apply { text = I18n.s(R.string.history_loading); setTextColor(C.DIM); setPadding(ctx.dpi(24), ctx.dpi(16), 0, ctx.dpi(16)) })
             val req = JSONObject().put("type", "media_player/browse_media").put("entity_id", id)
             if (cid != null) req.put("media_content_id", cid).put("media_content_type", ctype ?: "")
-            p.client?.request(req) { ok, msg ->
+            val key = "$id|${cid.orEmpty()}"
+            fun show(ok: Boolean, msg: JSONObject) {
                 val r = msg.optJSONObject("result")
+                if (ok && r != null) synchronized(browseCache) { browseCache[key] = r }
                 list.post {
                     list.removeAllViews()
                     title.text = r?.optString("title").orEmpty().ifEmpty { I18n.s(R.string.browse_media) }
@@ -99,12 +137,19 @@ object MediaExtras {
                     }
                 }
             }
+            // vorgeladen: sofort zeigen; sonst laden
+            val cached = synchronized(browseCache) { browseCache[key] }
+            if (cached != null) show(true, JSONObject().put("result", cached)) else p.client?.request(req) { ok, msg -> show(ok, msg) }
         }
         back.setOnClickListener { if (stack.size > 1) { stack.removeAt(stack.size - 1); load() } }
         stack += null to null
         load()
         d.setContentView(root)
         d.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        d.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        val unscrim = Backdrop.scrim(ctx, Theme.parse("var(--mdc-dialog-scrim-color, rgba(0, 0, 0, 0.32))"),
+            "var(--ha-dialog-scrim-backdrop-filter, var(--dialog-backdrop-filter, none))")
+        d.setOnDismissListener { unscrim() }
         val dm = ctx.resources.displayMetrics
         d.window?.setLayout((dm.widthPixels * 0.94).toInt(), (dm.heightPixels * 0.8).toInt())
         d.show()
@@ -113,20 +158,13 @@ object MediaExtras {
     /** Lautsprecher gruppieren wie dialog-join-media-players: Geräte derselben Integration mit GROUPING. */
     fun group(p: Panel, id: String) {
         val ctx = p.act
-        val c = p.client ?: return
-        c.request(JSONObject().put("type", "get_states")) { ok, msg ->
-            val arr = msg.optJSONArray("result") ?: return@request
-            val pl = Registry.platformOf(id)
-            val cands = ArrayList<Pair<String, String>>()
-            for (i in 0 until arr.length()) {
-                val o = arr.optJSONObject(i) ?: continue
-                val e = o.optString("entity_id")
-                if (!e.startsWith("media_player.") || e == id) continue
-                val a = o.optJSONObject("attributes") ?: continue
-                if (a.optInt("supported_features", 0) and F_GROUPING == 0) continue
-                if (pl != null && Registry.platformOf(e) != null && Registry.platformOf(e) != pl) continue
-                cands += e to a.optString("friendly_name").ifEmpty { e }
-            }
+        val cached = synchronized(candCache) { candCache[id] }
+        if (cached != null) showGroup(p, id, cached) else candidates(p, id) { showGroup(p, id, it) }
+    }
+
+    private fun showGroup(p: Panel, id: String, cands: List<Pair<String, String>>) {
+        val ctx = p.act
+        run {
             val members = p.state(id)?.attrs?.optJSONArray("group_members")?.let { j -> (0 until j.length()).map { j.optString(it) } } ?: emptyList()
             val checked = BooleanArray(cands.size) { cands[it].first in members }
             p.act.runOnUiThread {
