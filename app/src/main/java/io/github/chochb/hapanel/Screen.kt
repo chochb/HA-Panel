@@ -20,6 +20,11 @@ import java.io.File
  * - nach [delay] s ohne Berührung aus; Aufwecken durch Berührung (erste Geste wird verschluckt) und bei Annäherung
  *   (Android-Näherungssensor), danach [keepAwake] s wach.
  * Aus, bis die Integration es einschaltet (Einstellung gemerkt). X2i/XL (sysfs gesperrt) später über Settings.System.
+ *
+ * Automatische Helligkeit (Übernahme „brightness“, nur zusammen mit „screen“): Android-Lichtsensor, linear von
+ * [minBrightness] bei ≤ [luxDark] bis 255 bei ≥ [luxBright]; wie ShellyElevate 3 s Wartezeit gegen Flackern,
+ * Änderung erst ab 3 Stufen, 1 s Übergang. Eckwerte einstellbar, weil der X2-Sensor hinter dem Glas nur wenig misst.
+ * Eine Helligkeit von Hand (Licht „Bildschirm“) schaltet die Automatik aus.
  */
 object Screen : SensorEventListener {
     private val FILES = arrayOf(
@@ -39,6 +44,16 @@ object Screen : SensorEventListener {
     /** Helligkeit für „an“ (0–255), beim ersten Start aus der Datei übernommen. */
     var brightness = 200; private set
     var on = true; private set
+    var autoBrightness = false; private set
+    var minBrightness = 48; private set
+    var luxDark = 1f; private set
+    var luxBright = 15f; private set
+    var lux = -1f; private set
+    /** zuletzt geschriebener Wert (0 = aus) */
+    private var current = -1
+    private var pending = -1
+    private var anim: android.animation.ValueAnimator? = null
+    private val applyAuto = Runnable { val t = pending; pending = -1; fadeTo(t) }
     /** Rückmeldung an die Integration (Zustand geändert). */
     var onChange: (() -> Unit)? = null
 
@@ -53,22 +68,27 @@ object Screen : SensorEventListener {
         enabled = p.getBoolean("enabled", false); delay = p.getInt("delay", 15)
         wakeProximity = p.getBoolean("wake_proximity", true); wakeTouch = p.getBoolean("wake_touch", true)
         keepAwake = p.getInt("keep_awake", 10)
+        autoBrightness = p.getBoolean("auto_brightness", false); minBrightness = p.getInt("min_brightness", 48)
+        luxDark = p.getFloat("lux_dark", 1f); luxBright = p.getFloat("lux_bright", 15f)
         val now = read()
+        current = now ?: -1
         brightness = p.getInt("brightness", now?.takeIf { it > 0 } ?: 200)
         // tatsächlicher Stand (ShellyElevate kann den Bildschirm bereits abgeschaltet haben)
         if (now != null) on = now > 0
         apply()
     }
 
-    fun detach() { handler.removeCallbacks(sleepLater); sensors(false); act = null }
+    fun detach() { handler.removeCallbacks(sleepLater); handler.removeCallbacks(applyAuto); anim?.cancel(); sensors(false); act = null }
 
     private fun read(): Int? = runCatching { file?.readText()?.trim()?.toInt() }.getOrNull()
-    private fun write(v: Int) { runCatching { file?.writeText(v.coerceIn(0, 255).toString()) }.onFailure { AppLog.add("Helligkeit nicht schreibbar: ${it.message}") } }
+    private fun write(v: Int) { current = v.coerceIn(0, 255); runCatching { file?.writeText(v.coerceIn(0, 255).toString()) }.onFailure { AppLog.add("Helligkeit nicht schreibbar: ${it.message}") } }
 
     private fun save() {
         act?.getSharedPreferences("screen", Context.MODE_PRIVATE)?.edit()
             ?.putBoolean("enabled", enabled)?.putInt("delay", delay)?.putBoolean("wake_proximity", wakeProximity)
-            ?.putBoolean("wake_touch", wakeTouch)?.putInt("keep_awake", keepAwake)?.putInt("brightness", brightness)?.apply()
+            ?.putBoolean("wake_touch", wakeTouch)?.putInt("keep_awake", keepAwake)?.putInt("brightness", brightness)
+            ?.putBoolean("auto_brightness", autoBrightness)?.putInt("min_brightness", minBrightness)
+            ?.putFloat("lux_dark", luxDark)?.putFloat("lux_bright", luxBright)?.apply()
     }
 
     /** Einstellungen aus der Integration (Teilmenge genügt). */
@@ -79,15 +99,20 @@ object Screen : SensorEventListener {
         if (c.has("wake_touch")) wakeTouch = c.optBoolean("wake_touch")
         if (c.has("keep_awake")) keepAwake = c.optInt("keep_awake").coerceIn(0, 600)
         if (c.has("brightness")) brightness = c.optInt("brightness").coerceIn(1, 255)
+        if (c.has("auto_brightness")) autoBrightness = c.optBoolean("auto_brightness")
+        if (c.has("min_brightness")) minBrightness = c.optInt("min_brightness").coerceIn(1, 255)
+        if (c.has("lux_dark")) luxDark = c.optDouble("lux_dark").toFloat().coerceAtLeast(0f)
+        if (c.has("lux_bright")) luxBright = c.optDouble("lux_bright").toFloat().coerceAtLeast(luxDark + 1f)
         save(); apply()
-        if (c.has("on")) setOn(c.optBoolean("on")) else if (on && c.has("brightness")) write(brightness)
+        if (c.has("on")) setOn(c.optBoolean("on"))
+        else if (on && (c.has("brightness") || c.has("auto_brightness") || c.has("min_brightness") || c.has("lux_dark") || c.has("lux_bright"))) fadeTo(level())
         onChange?.invoke()
     }
 
     private fun apply() {
         val a = act ?: return
         if (enabled) a.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else a.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        sensors(enabled && wakeProximity)
+        sensors(enabled && wakeProximity, enabled && autoBrightness)
         if (!enabled && !on) setOn(true)
         rearm()
     }
@@ -101,7 +126,8 @@ object Screen : SensorEventListener {
         if (file == null) return
         if (v == on) { if (v) rearm(); return }
         on = v
-        write(if (v) brightness else 0)
+        anim?.cancel(); handler.removeCallbacks(applyAuto)
+        write(if (v) level() else 0)
         AppLog.add(if (v) "Bildschirm an" else "Bildschirm aus")
         if (v) rearm() else handler.removeCallbacks(sleepLater)
         onChange?.invoke()
@@ -119,16 +145,59 @@ object Screen : SensorEventListener {
         return false
     }
 
-    private var registered = false
-    private fun sensors(want: Boolean) {
+    /** Helligkeit für „an“: Automatik (Lichtsensor) oder fester Wert. */
+    private fun level(): Int {
+        if (!(enabled && autoBrightness) || lux < 0) return brightness
+        if (lux <= luxDark) return minBrightness
+        if (lux >= luxBright) return 255
+        return (minBrightness + (255 - minBrightness) * (lux - luxDark) / (luxBright - luxDark)).toInt().coerceIn(minBrightness, 255)
+    }
+
+    /** Über 1 s zum Zielwert überblenden (wie ShellyElevate); danach Zustand melden. */
+    private fun fadeTo(target: Int) {
+        if (!on || target < 0 || file == null) return
+        anim?.cancel()
+        val from = if (current >= 0) current else target
+        if (from == target) return
+        anim = android.animation.ValueAnimator.ofInt(from, target).apply {
+            duration = 1000
+            addUpdateListener { v -> val x = v.animatedValue as Int; if (x != current) write(x) }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(a: android.animation.Animator) { onChange?.invoke() }
+            })
+            start()
+        }
+    }
+
+    private var proxRegistered = false
+    private var lightRegistered = false
+    private fun sensors(proximity: Boolean, light: Boolean = false) {
         val sm = act?.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
-        if (want && !registered) sm.getDefaultSensor(Sensor.TYPE_PROXIMITY)?.let { registered = sm.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
-        else if (!want && registered) { sm.unregisterListener(this); registered = false }
+        if (proximity && !proxRegistered) sm.getDefaultSensor(Sensor.TYPE_PROXIMITY)?.let { proxRegistered = sm.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
+        else if (!proximity && proxRegistered) { sm.getDefaultSensor(Sensor.TYPE_PROXIMITY)?.let { sm.unregisterListener(this, it) }; proxRegistered = false }
+        if (light && !lightRegistered) sm.getDefaultSensor(Sensor.TYPE_LIGHT)?.let { lightRegistered = sm.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
+        else if (!light && lightRegistered) { sm.getDefaultSensor(Sensor.TYPE_LIGHT)?.let { sm.unregisterListener(this, it) }; lightRegistered = false; lux = -1f }
     }
 
     override fun onSensorChanged(e: SensorEvent) {
-        val near = e.values[0] < e.sensor.maximumRange
-        if (near && enabled && wakeProximity) { if (!on) setOn(true); rearm(keepAwake) }
+        when (e.sensor.type) {
+            Sensor.TYPE_PROXIMITY -> {
+                val near = e.values[0] < e.sensor.maximumRange
+                if (near && enabled && wakeProximity) { if (!on) setOn(true); rearm(keepAwake) }
+            }
+            Sensor.TYPE_LIGHT -> {
+                val first = lux < 0
+                lux = e.values[0].coerceAtLeast(0f)
+                if (!(enabled && autoBrightness && on)) return
+                val want = level()
+                if (first) { fadeTo(want); return }
+                // Wartezeit 3 s gegen Flackern, erst ab 3 Stufen Abweichung
+                if (pending >= 0 && Math.abs(want - pending) < 3) return
+                if (pending < 0 && Math.abs(want - current) < 3) return
+                pending = want
+                handler.removeCallbacks(applyAuto); handler.postDelayed(applyAuto, 3000)
+            }
+        }
     }
 
     override fun onAccuracyChanged(s: Sensor?, a: Int) {}
@@ -139,6 +208,9 @@ object Screen : SensorEventListener {
         return stateJson()
     }
 
-    private fun stateJson(): JSONObject = JSONObject().put("available", available).put("enabled", enabled).put("on", on).put("brightness", brightness)
+    private fun stateJson(): JSONObject = JSONObject().put("available", available).put("enabled", enabled).put("on", on)
+        .put("brightness", if (on && current > 0) current else level())
+        .put("auto_brightness", autoBrightness).put("min_brightness", minBrightness).put("lux_dark", luxDark.toDouble()).put("lux_bright", luxBright.toDouble())
+        .put("lux", if (lux >= 0) Math.round(lux * 10) / 10.0 else JSONObject.NULL)
         .put("delay", delay).put("wake_proximity", wakeProximity).put("wake_touch", wakeTouch).put("keep_awake", keepAwake)
 }
