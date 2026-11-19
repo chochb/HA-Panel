@@ -480,8 +480,22 @@
         "icon_down",
         "open_service",
         "close_service",
-        "stop_service"
-      ]
+        "stop_service",
+        "tilt_buttons",
+        "open_tilt_service",
+        "close_tilt_service"
+      ],
+      "values": {
+        "tilt_buttons": {
+          "allowed": [
+            "top",
+            "bottom",
+            "left",
+            "right",
+            "hidden"
+          ]
+        }
+      }
     },
     "climate": {
       "keys": [

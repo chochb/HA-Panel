@@ -118,6 +118,8 @@ object FeatureRegistry {
         DateSetFeature,
         LightColorFeature,
         ForecastFeature,
+        TimerPresetsFeature,
+        AreaControlsFeature,
     )
 
     private val byType: Map<String, FeatureType> = buildMap {

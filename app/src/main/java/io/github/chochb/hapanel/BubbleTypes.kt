@@ -15,6 +15,7 @@ import org.json.JSONObject
  */
 object BubbleTypes {
     private const val C_OPEN = 1; private const val C_CLOSE = 2; private const val C_STOP = 8
+    private const val C_OPEN_TILT = 16; private const val C_CLOSE_TILT = 32
 
     /** Runde Hauptknöpfe (36, Symbol 20) wie .bubble-cover-button / .bubble-button. */
     private fun mainButton(p: Panel, kind: String, icon: String, onClick: () -> Unit): IconView {
@@ -37,6 +38,7 @@ object BubbleTypes {
         val id = card.optString("entity").ifEmpty { null }
         val ctx = p.act
         lateinit var open: IconView; lateinit var stop: IconView; lateinit var close: IconView
+        lateinit var tiltOpen: IconView; lateinit var tiltClose: IconView; lateinit var tiltRow: LinearLayout
         fun call(key: String, def: String) {
             val svc = card.optString(key).ifEmpty { def }
             if (id != null) p.call(svc, JSONObject().put("entity_id", id))
@@ -46,7 +48,25 @@ object BubbleTypes {
             open = mainButton(p, "cover", "mdi:arrow-up") { call("open_service", "cover.open_cover") }
             stop = mainButton(p, "cover", "mdi:stop") { call("stop_service", "cover.stop_cover") }
             close = mainButton(p, "cover", "mdi:arrow-down") { call("close_service", "cover.close_cover") }
-            for (b in listOf(open, stop, close)) box.addView(b, LinearLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)).apply { if (box.childCount > 0) marginStart = ctx.dpi(8) })
+            val mainRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            for (b in listOf(open, stop, close)) mainRow.addView(b, LinearLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)).apply { if (mainRow.childCount > 0) marginStart = ctx.dpi(8) })
+            // Lamellen (.bubble-tilt-buttons-container, Abstand 4): tilt_buttons top (Standard) / bottom / left / right / hidden
+            tiltOpen = mainButton(p, "cover", "mdi:arrow-top-right") { call("open_tilt_service", "cover.open_cover_tilt") }
+            tiltClose = mainButton(p, "cover", "mdi:arrow-bottom-left") { call("close_tilt_service", "cover.close_cover_tilt") }
+            tiltRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+            tiltRow.addView(tiltOpen, LinearLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)))
+            tiltRow.addView(tiltClose, LinearLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)).apply { marginStart = ctx.dpi(4) })
+            when (card.optString("tilt_buttons", "top")) {
+                "hidden" -> box.addView(mainRow)
+                "left" -> { box.addView(tiltRow); box.addView(mainRow, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(8) }) }
+                "right" -> { box.addView(mainRow); box.addView(tiltRow, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(8) }) }
+                else -> box.addView(LinearLayout(ctx).apply {
+                    orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+                    val bottom = card.optString("tilt_buttons") == "bottom"
+                    addView(if (bottom) mainRow else tiltRow)
+                    addView(if (bottom) tiltRow else mainRow, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = ctx.dpi(if (bottom) 8 else 4) })
+                })
+            }
         }, iconFor = { st ->
             val isOpen = st != null && st.state !in setOf("closed", "unavailable", "unknown")
             (if (isOpen) card.optString("icon_open") else card.optString("icon_close")).ifEmpty { null }
@@ -65,6 +85,17 @@ object BubbleTypes {
             open.isEnabled = canOpen; open.alpha = if (canOpen) 1f else 0.3f
             close.isEnabled = canClose; close.alpha = if (canClose) 1f else 0.3f
             stop.visibility = if (sf and C_STOP != 0 || card.has("stop_service")) View.VISIBLE else View.GONE
+            // Lamellen nur, wenn das Gerät sie kann oder eigene Dienste gesetzt sind (bubble-card getTiltSupport)
+            val tOpen = sf and C_OPEN_TILT != 0 || card.optString("open_tilt_service").let { it.isNotEmpty() && it != "cover.open_cover_tilt" }
+            val tClose = sf and C_CLOSE_TILT != 0 || card.optString("close_tilt_service").let { it.isNotEmpty() && it != "cover.close_cover_tilt" }
+            tiltOpen.visibility = if (tOpen) View.VISIBLE else View.GONE
+            tiltClose.visibility = if (tClose) View.VISIBLE else View.GONE
+            tiltRow.visibility = if ((tOpen || tClose) && card.optString("tilt_buttons") != "hidden") View.VISIBLE else View.GONE
+            val tilt = st?.attrs?.optDouble("current_tilt_position", Double.NaN) ?: Double.NaN
+            val canTO = st != null && st.state != "unavailable" && (assumed || tilt.isNaN() || tilt < 100)
+            val canTC = st != null && st.state != "unavailable" && (assumed || tilt.isNaN() || tilt > 0)
+            tiltOpen.isEnabled = canTO; tiltOpen.alpha = if (canTO) 1f else 0.3f
+            tiltClose.isEnabled = canTC; tiltClose.alpha = if (canTC) 1f else 0.3f
             if (sf != 0 && sf and C_OPEN == 0 && !card.has("open_service")) open.visibility = View.GONE
             if (sf != 0 && sf and C_CLOSE == 0 && !card.has("close_service")) close.visibility = View.GONE
         }

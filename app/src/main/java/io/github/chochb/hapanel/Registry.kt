@@ -13,6 +13,9 @@ object Registry {
     private val deviceName = HashMap<String, String>()
     private val deviceArea = HashMap<String, String>()
     private val areaName = HashMap<String, String>()
+    private val areaInfo = HashMap<String, JSONObject>()   // area_id -> Eintrag der Bereichsregistry (icon, picture, temperature_entity_id …)
+    private val hidden = HashSet<String>()                  // entity_id ausgeblendet (hb)
+    private val category = HashMap<String, Int>()           // entity_id -> entity_category (ec: 0 config, 1 diagnostic)
     private val platform = HashMap<String, String>()      // entity_id -> Integration (pl)
     private val transKey = HashMap<String, String>()      // entity_id -> translation_key (tk)
     private val precision = HashMap<String, Int>()        // entity_id -> Anzeigegenauigkeit (dp)
@@ -50,6 +53,8 @@ object Registry {
                     e.optString("pl").takeIf { it.isNotEmpty() }?.let { platform[id] = it }
                     e.optString("tk").takeIf { it.isNotEmpty() }?.let { transKey[id] = it }
                     if (e.has("dp")) precision[id] = e.optInt("dp")
+                    if (e.optBoolean("hb")) hidden += id
+                    if (e.has("ec")) category[id] = e.optInt("ec")
                 }
             }
             // Zustandsübersetzungen der beteiligten Integrationen (wie HA formatEntityState)
@@ -80,6 +85,7 @@ object Registry {
                 for (i in 0 until a.length()) {
                     val ar = a.optJSONObject(i) ?: continue
                     areaName[ar.optString("area_id")] = ar.optString("name")
+                    areaInfo[ar.optString("area_id")] = ar
                 }
             }
             step()
@@ -119,7 +125,15 @@ object Registry {
     fun platformOf(id: String): String? = platform[id]
 
     fun device(id: String) = entityDevice[id]?.let { deviceName[it] }
-    fun area(id: String) = (entityArea[id] ?: entityDevice[id]?.let { deviceArea[it] })?.let { areaName[it] }
+    fun area(id: String) = areaIdOf(id)?.let { areaName[it] }
+
+    /** Bereich einer Entität: eigener, sonst der ihres Geräts (HA). */
+    fun areaIdOf(id: String): String? = entityArea[id] ?: entityDevice[id]?.let { deviceArea[it] }
+    fun areaName(areaId: String): String? = areaName[areaId]
+    fun areaEntry(areaId: String): JSONObject? = areaInfo[areaId]
+    fun isHidden(id: String) = id in hidden
+    /** entity_category: null = keine (Steuer-/Messentität), sonst config/diagnostic. */
+    fun categoryOf(id: String): Int? = category[id]
 
     /** HA formatEntityName fuer einen Teil {type: ...}; null = nichts beitragen. */
     fun part(o: JSONObject, id: String, friendly: String): String? = when (o.optString("type")) {

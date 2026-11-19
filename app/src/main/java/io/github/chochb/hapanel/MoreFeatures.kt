@@ -212,3 +212,46 @@ class ForecastChart(ctx: Context, private val temp: Boolean, private val ft: Str
         }
     }
 }
+
+/**
+ * hui-timer-presets-card-feature: Voreinstellungen des Timers (Entitätsoptionen timer.presets, Sekunden) als Tasten
+ * bzw. style dropdown als Menü; Tippen startet timer.start mit dieser Dauer. Die Optionen liefert die Integration
+ * (hapanel/timer_presets, ab 0.8.14), weil der Display-Benutzer die Entitätsregistry nicht lesen darf.
+ */
+object TimerPresetsFeature : FeatureType {
+    override val types = setOf("timer-presets")
+    override val specs = mapOf("timer-presets" to """["style"]""")
+    const val KEY = "timer_presets"
+
+    /** Dauer wie HA formatDuration (Intl.DurationFormat, kurz): „5 Min.“, „1 Std., 30 Min.“. */
+    fun fmt(sec: Int): String {
+        val h = sec / 3600; val m = sec % 3600 / 60; val s = sec % 60
+        val parts = ArrayList<android.icu.util.Measure>()
+        if (h > 0) parts += android.icu.util.Measure(h, android.icu.util.MeasureUnit.HOUR)
+        if (m > 0) parts += android.icu.util.Measure(m, android.icu.util.MeasureUnit.MINUTE)
+        if (s > 0 || parts.isEmpty()) parts += android.icu.util.Measure(s, android.icu.util.MeasureUnit.SECOND)
+        return android.icu.text.MeasureFormat.getInstance(I18n.locale, android.icu.text.MeasureFormat.FormatWidth.SHORT).formatMeasures(*parts.toTypedArray())
+    }
+
+    override fun create(c: FeatureCtx): View? = with(c) {
+        if (d != "timer") return null
+        val cl = p.client ?: return null
+        val box = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; visibility = View.GONE }
+        Prefetch.request(cl, KEY, Prefetch.TTL, { JSONObject().put("type", "hapanel/timer_presets") }) { ok, msg ->
+            val arr = if (ok) msg.optJSONObject("result")?.optJSONObject("presets")?.optJSONArray(id) else null
+            val presets = (0 until (arr?.length() ?: 0)).map { arr!!.optInt(it) }.filter { it > 0 }
+            p.act.runOnUiThread {
+                if (presets.isEmpty()) return@runOnUiThread
+                box.removeAllViews()
+                val start = { sec: Int -> call("timer.start", JSONObject().put("duration", sec)) }
+                val v: View = if (f.optString("style") == "dropdown") HaSelectMenu(ctx, I18n.s(R.string.timer_presets)).also { m ->
+                    m.set(presets.map { Triple(it.toString(), "mdi:timer-outline", fmt(it)) }, null, "mdi:timer-outline") { start(it.toInt()) }
+                } else HaUi.group(ctx, presets.map { sec -> HaUi.button(ctx, null, fmt(sec)) { start(sec) } })
+                box.addView(v, LinearLayout.LayoutParams(0, MATCH, 1f))
+                box.visibility = View.VISIBLE
+                p.bind(id, own) { val un = st()?.state == "unavailable"; v.isEnabled = !un; v.alpha = if (un) 0.5f else 1f }
+            }
+        }
+        box
+    }
+}
