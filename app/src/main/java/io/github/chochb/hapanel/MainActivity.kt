@@ -47,6 +47,7 @@ class MainActivity : Activity(), HaClient.Listener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         handler.postDelayed(statsTick, 15_000)
+        Screen.attach(this)
         Mdi.init(this)
         I18n.init(this)
         AppLog.init(this)
@@ -66,6 +67,11 @@ class MainActivity : Activity(), HaClient.Listener {
         render()
     }
 
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (Screen.onTouch(ev)) return true
+        return super.dispatchTouchEvent(ev)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -75,6 +81,11 @@ class MainActivity : Activity(), HaClient.Listener {
         // Debug „Vorladen“ schalten (adb … --ez debug true|false)
         if (intent.hasExtra("debug")) { setDebug(intent.getBooleanExtra("debug", false)); return }
         intent.getStringExtra("nav")?.let { navigate(it); return }
+        // Diagnose Bildschirmschoner: --es screen on|off|state oder JSON wie von der Integration
+        intent.getStringExtra("screen")?.let { v ->
+            when (v) { "on" -> Screen.setOn(true); "off" -> Screen.setOn(false); "state" -> {}; else -> runCatching { Screen.configure(JSONObject(v)) } }
+            AppLog.add("Bildschirm: ${Screen.state()}"); return
+        }
         // Diagnose: Detail-Dialog einer Entität öffnen (adb … --es more_info light.x)
         intent.getStringExtra("more_info")?.let { id -> MoreInfo.show(panel, id); return }
         // Diagnose: Medienbrowser bzw. Lautsprecher-Auswahl ohne Antippen öffnen
@@ -112,6 +123,7 @@ class MainActivity : Activity(), HaClient.Listener {
 
     override fun onDestroy() {
         handler.removeCallbacks(statsTick)
+        Screen.detach()
         try { unregisterReceiver(screenOn) } catch (e: Exception) {}
         super.onDestroy()
     }

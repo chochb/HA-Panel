@@ -1,0 +1,135 @@
+package io.github.chochb.hapanel
+
+import android.app.Activity
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.os.Handler
+import android.os.Looper
+import android.view.MotionEvent
+import android.view.WindowManager
+import org.json.JSONObject
+import java.io.File
+
+/**
+ * Bildschirmschoner nach dem Muster von ShellyElevate (Übernahme „screen“), solange beide Apps auf dem Display laufen:
+ * - aus = Hintergrundbeleuchtung 0 über die sysfs-Datei (X2: für Apps beschreibbar); Android bleibt wach (KEEP_SCREEN_ON)
+ * - an = gemerkte Helligkeit zurückschreiben
+ * - nach [delay] s ohne Berührung aus; Aufwecken durch Berührung (erste Geste wird verschluckt) und bei Annäherung
+ *   (Android-Näherungssensor), danach [keepAwake] s wach.
+ * Aus, bis die Integration es einschaltet (Einstellung gemerkt). X2i/XL (sysfs gesperrt) später über Settings.System.
+ */
+object Screen : SensorEventListener {
+    private val FILES = arrayOf(
+        "/sys/devices/platform/leds-mt65xx/leds/lcd-backlight/brightness",
+        "/sys/devices/platform/sprd_backlight/backlight/sprd_backlight/brightness",
+        "/sys/devices/platform/backlight/backlight/backlight/brightness",
+    )
+    private val handler = Handler(Looper.getMainLooper())
+    private var act: Activity? = null
+    private val file: File? by lazy { FILES.map { File(it) }.firstOrNull { it.exists() && it.canWrite() } }
+
+    var enabled = false; private set
+    var delay = 15; private set
+    var wakeProximity = true; private set
+    var wakeTouch = true; private set
+    var keepAwake = 10; private set
+    /** Helligkeit für „an“ (0–255), beim ersten Start aus der Datei übernommen. */
+    var brightness = 200; private set
+    var on = true; private set
+    /** Rückmeldung an die Integration (Zustand geändert). */
+    var onChange: (() -> Unit)? = null
+
+    private var swallow = false
+    private val sleepLater = Runnable { if (enabled) setOn(false) }
+
+    val available get() = file != null
+
+    fun attach(a: Activity) {
+        act = a
+        val p = a.getSharedPreferences("screen", Context.MODE_PRIVATE)
+        enabled = p.getBoolean("enabled", false); delay = p.getInt("delay", 15)
+        wakeProximity = p.getBoolean("wake_proximity", true); wakeTouch = p.getBoolean("wake_touch", true)
+        keepAwake = p.getInt("keep_awake", 10)
+        brightness = p.getInt("brightness", read()?.takeIf { it > 0 } ?: 200)
+        apply()
+    }
+
+    fun detach() { handler.removeCallbacks(sleepLater); sensors(false); act = null }
+
+    private fun read(): Int? = runCatching { file?.readText()?.trim()?.toInt() }.getOrNull()
+    private fun write(v: Int) { runCatching { file?.writeText(v.coerceIn(0, 255).toString()) }.onFailure { AppLog.add("Helligkeit nicht schreibbar: ${it.message}") } }
+
+    private fun save() {
+        act?.getSharedPreferences("screen", Context.MODE_PRIVATE)?.edit()
+            ?.putBoolean("enabled", enabled)?.putInt("delay", delay)?.putBoolean("wake_proximity", wakeProximity)
+            ?.putBoolean("wake_touch", wakeTouch)?.putInt("keep_awake", keepAwake)?.putInt("brightness", brightness)?.apply()
+    }
+
+    /** Einstellungen aus der Integration (Teilmenge genügt). */
+    fun configure(c: JSONObject) {
+        if (c.has("enabled")) enabled = c.optBoolean("enabled")
+        if (c.has("delay")) delay = c.optInt("delay").coerceIn(5, 3600)
+        if (c.has("wake_proximity")) wakeProximity = c.optBoolean("wake_proximity")
+        if (c.has("wake_touch")) wakeTouch = c.optBoolean("wake_touch")
+        if (c.has("keep_awake")) keepAwake = c.optInt("keep_awake").coerceIn(0, 600)
+        if (c.has("brightness")) brightness = c.optInt("brightness").coerceIn(1, 255)
+        save(); apply()
+        if (c.has("on")) setOn(c.optBoolean("on")) else if (on && c.has("brightness")) write(brightness)
+        onChange?.invoke()
+    }
+
+    private fun apply() {
+        val a = act ?: return
+        if (enabled) a.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else a.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        sensors(enabled && wakeProximity)
+        if (!enabled && !on) setOn(true)
+        rearm()
+    }
+
+    private fun rearm(extra: Int = 0) {
+        handler.removeCallbacks(sleepLater)
+        if (enabled && on) handler.postDelayed(sleepLater, (maxOf(delay, extra)) * 1000L)
+    }
+
+    fun setOn(v: Boolean) {
+        if (file == null) return
+        if (v == on) { if (v) rearm(); return }
+        on = v
+        write(if (v) brightness else 0)
+        AppLog.add(if (v) "Bildschirm an" else "Bildschirm aus")
+        if (v) rearm() else handler.removeCallbacks(sleepLater)
+        onChange?.invoke()
+    }
+
+    /** Aus MainActivity.dispatchTouchEvent: true = Geste verschlucken (Aufwecken). */
+    fun onTouch(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+            swallow = !on
+            if (swallow) { if (wakeTouch) setOn(true) else return true }
+        }
+        if (swallow) { if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) { swallow = false; rearm() }; return true }
+        if (e.actionMasked == MotionEvent.ACTION_UP) rearm()
+        else handler.removeCallbacks(sleepLater)
+        return false
+    }
+
+    private var registered = false
+    private fun sensors(want: Boolean) {
+        val sm = act?.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
+        if (want && !registered) sm.getDefaultSensor(Sensor.TYPE_PROXIMITY)?.let { registered = sm.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
+        else if (!want && registered) { sm.unregisterListener(this); registered = false }
+    }
+
+    override fun onSensorChanged(e: SensorEvent) {
+        val near = e.values[0] < e.sensor.maximumRange
+        if (near && enabled && wakeProximity) { if (!on) setOn(true); rearm(keepAwake) }
+    }
+
+    override fun onAccuracyChanged(s: Sensor?, a: Int) {}
+
+    fun state(): JSONObject = JSONObject().put("available", available).put("enabled", enabled).put("on", on).put("brightness", brightness)
+        .put("delay", delay).put("wake_proximity", wakeProximity).put("wake_touch", wakeTouch).put("keep_awake", keepAwake)
+}
