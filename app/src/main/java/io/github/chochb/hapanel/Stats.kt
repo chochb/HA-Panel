@@ -11,7 +11,9 @@ import java.io.File
 
 /**
  * Messwerte für die Integration (Sensoren Systemlast, Arbeitsspeicher, App-CPU, App-Speicher), alle 60 s per
- * hapanel/device/state „stats“. Android 8 sperrt /proc/stat für Apps – Systemlast daher aus /proc/loadavg je Kern.
+ * hapanel/device/state „stats“. Systemweite CPU-Auslastung ist für Apps nicht messbar: /proc/stat ist gesperrt, und
+ * die Leerlaufzeit aus /proc/uptime ist auf dem X2 (Kerne gehen per sprdhotplug offline) unbrauchbar. Gemeldet wird
+ * daher die Linux-Systemlast (loadavg, 1 min) – auf Android zählen wartende Kernel-Threads mit, im Leerlauf ~6.
  * App-CPU aus /proc/self/stat (utime+stime) als Anteil der gesamten CPU seit der letzten Messung.
  */
 object Stats {
@@ -24,8 +26,8 @@ object Stats {
         val o = JSONObject()
         val cores = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
         runCatching {
-            val l1 = File("/proc/loadavg").readText().trim().split(" ")[0].toDouble()
-            o.put("load", r1((l1 / cores * 100).coerceAtMost(100.0))).put("load_1m", l1).put("cores", cores)
+            val l = File("/proc/loadavg").readText().trim().split(" ")
+            o.put("loadavg", l[0].toDouble()).put("load_5m", l[1].toDouble()).put("load_15m", l[2].toDouble()).put("cores", cores)
         }
         runCatching {
             val mi = ActivityManager.MemoryInfo().also { (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it) }
