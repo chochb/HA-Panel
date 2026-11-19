@@ -19,7 +19,7 @@ import android.widget.TextView
  * (--mdc-dialog-scroll-divider-color); Inhalt scrollbar; Fuß mit ha-button (plain / gefüllt, Höhe
  * --ha-button-height, Radius --ha-button-border-radius). Vorlage für alle eigenen Dialoge der App.
  */
-class HaDialog(private val ctx: android.app.Activity, title: String, subtitle: String? = null, heightFraction: Float = 0f) {
+class HaDialog(private val ctx: android.app.Activity, title: String, subtitle: String? = null, heightFraction: Float = 0f, subtitleAbove: Boolean = false) {
     val dialog = Dialog(ctx)
     /** Inhalt (senkrecht); Abstände wie .content der HA-Dialoge selbst setzen. */
     val content = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
@@ -28,6 +28,9 @@ class HaDialog(private val ctx: android.app.Activity, title: String, subtitle: S
     private val footerStart = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.START or Gravity.CENTER_VERTICAL }
     private val footerEnd = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END or Gravity.CENTER_VERTICAL }
     val titleView: TextView
+    var subtitleView: TextView? = null
+    private lateinit var navView: TextView
+    private var navAction: () -> Unit = { dialog.dismiss() }
     var onDismiss: (() -> Unit)? = null
 
     init {
@@ -37,15 +40,18 @@ class HaDialog(private val ctx: android.app.Activity, title: String, subtitle: S
         val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; background = Backdrop.dialogSurface(bg, FloatArray(8) { r }) }
         // Kopf
         val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.space(2), 0, ctx.space(2), 0) }
-        head.addView(iconButton(ctx, "mdi:close") { dialog.dismiss() }, LinearLayout.LayoutParams(ctx.dpi(48), ctx.dpi(48)))
+        navView = plainIcon("mdi:close") { navAction() } as TextView
+        head.addView(navView, LinearLayout.LayoutParams(ctx.dpi(48), ctx.dpi(48)))
         val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(ctx.space(1), ctx.dpi(10), ctx.space(1), ctx.dpi(10)); minimumHeight = ctx.space(12); gravity = Gravity.CENTER_VERTICAL }
         titleView = TextView(ctx).apply {
             text = title; haFont("xl", 20f, "medium"); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             setTextColor(Theme.parse("var(--ha-dialog-header-title-color, var(--primary-text-color))") ?: C.TEXT)
             haLine("var(--ha-line-height-condensed)")
         }
+        if (subtitle != null) subtitleView = TextView(ctx).apply { text = subtitle; haFont("m", 14f); setTextColor(Theme.parse("var(--ha-dialog-header-subtitle-color, var(--secondary-text-color))") ?: C.DIM) }
+        if (subtitleAbove) subtitleView?.let { texts.addView(it) }
         texts.addView(titleView)
-        if (subtitle != null) texts.addView(TextView(ctx).apply { text = subtitle; haFont("m", 14f); setTextColor(Theme.parse("var(--ha-dialog-header-subtitle-color, var(--secondary-text-color))") ?: C.DIM) })
+        if (!subtitleAbove) subtitleView?.let { texts.addView(it) }
         head.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         head.addView(actions)
         root.addView(head)
@@ -65,6 +71,24 @@ class HaDialog(private val ctx: android.app.Activity, title: String, subtitle: S
         val w = (dm.widthPixels * 0.94).toInt().coerceAtMost(ctx.dpi(560))
         dialog.window?.setLayout(w, if (heightFraction > 0f) (dm.heightPixels * heightFraction).toInt() else LinearLayout.LayoutParams.WRAP_CONTENT)
     }
+
+    /** ha-icon-button: 48 × 48, Symbol 24, durchsichtig mit runder Welle. */
+    fun plainIcon(icon: String, color: Int = C.TEXT, onClick: () -> Unit): View = TextView(ctx).apply {
+        typeface = Mdi.typeface; text = Mdi.glyph(icon); setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 24f); setTextColor(color)
+        gravity = Gravity.CENTER; includeFontPadding = false; isClickable = true
+        background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(HaUi.alpha(C.TEXT, 0.12f)), null,
+            GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE) })
+        setOnClickListener { onClick() }
+    }
+
+    /** slot navigationIcon: back = Zurück-Pfeil mit eigener Aktion, sonst Schließen. */
+    fun navigation(back: Boolean, onBack: () -> Unit = {}) {
+        navView.text = Mdi.glyph(if (back) "mdi:arrow-left" else "mdi:close")
+        navAction = if (back) onBack else ({ dialog.dismiss() })
+    }
+
+    /** Symboltaste in der Kopfzeile (slot headerActionItems). */
+    fun headerIcon(icon: String, onClick: () -> Unit) { actions.addView(plainIcon(icon) { onClick() }, LinearLayout.LayoutParams(ctx.dpi(48), ctx.dpi(48))) }
 
     /** Taste in der Kopfzeile (ha-button appearance=plain). */
     fun headerAction(text: String, onClick: () -> Unit) { actions.addView(button(text, false, false, onClick), LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { setMargins(ctx.dpi(6), ctx.dpi(6), ctx.dpi(6), ctx.dpi(6)) }) }

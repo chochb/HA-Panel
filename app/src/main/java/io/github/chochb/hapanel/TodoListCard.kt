@@ -2,8 +2,6 @@ package io.github.chochb.hapanel
 
 import android.annotation.SuppressLint
 import android.app.AlertDialog
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -218,16 +216,16 @@ object TodoListCard : CardType {
         }
         dueText.setOnClickListener {
             val z = due?.let { dueOf(JSONObject().put("due", it)) } ?: ZonedDateTime.now()
-            DatePickerDialog(ctx, { _, y, m, d ->
-                val date = LocalDate.of(y, m + 1, d)
-                if (!withTime) { due = date.toString(); showDue(); return@DatePickerDialog }
+            HaPickers.date(ctx, due?.let { z.toLocalDate() }, true) { date ->
+                if (date == null) { due = null; showDue(); return@date }
+                if (!withTime) { due = date.toString(); showDue(); return@date }
                 val hasT = due?.contains('T') == true
-                TimePickerDialog(ctx, { _, h, min ->
+                HaPickers.time(ctx, if (hasT) z.hour else 9, if (hasT) z.minute else 0, android.text.format.DateFormat.is24HourFormat(ctx)) { h, min ->
                     due = date.atTime(h, min).atZone(ZoneId.systemDefault()).toOffsetDateTime()
                         .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
                     showDue()
-                }, if (hasT) z.hour else 9, if (hasT) z.minute else 0, android.text.format.DateFormat.is24HourFormat(ctx)).show()
-            }, z.year, z.monthValue - 1, z.dayOfMonth).show()
+                }
+            }
         }
         clear.setOnClickListener { due = null; showDue() }
         if (withDate) {

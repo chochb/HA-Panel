@@ -68,29 +68,15 @@ object MediaExtras {
     /** Medienbrowser als Dialog: Ebenen mit Zurück, Einträge mit Bild bzw. Symbol; Ordner öffnen, Abspielbares abspielen. */
     fun browse(p: Panel, id: String) {
         val ctx = p.act
-        val d = Dialog(ctx)
-        d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val stack = ArrayList<Pair<String?, String?>>()     // (media_content_id, media_content_type)
-        // Fläche wie ha-dialog: --ha-dialog-surface-background mit Glas (backdrop-filter) über der Seite
-        val r = ctx.dpf(Theme.len("var(--ha-dialog-border-radius, var(--ha-border-radius-3xl))") ?: 24f)
-        val bg = Theme.color(arrayOf("ha-dialog-surface-background", "mdc-theme-surface", "card-background-color", "ha-color-surface-default"), C.DIALOG)
-        val root = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            background = Backdrop.dialogSurface(bg, FloatArray(8) { r })
-        }
-        val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(8), ctx.dpi(8), ctx.dpi(16), ctx.dpi(8)) }
-        val back = iconButton(ctx, "mdi:arrow-left") {}
-        val title = TextView(ctx).apply { haFont("xl", 20f); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-        head.addView(back, LinearLayout.LayoutParams(ctx.dpi(44), ctx.dpi(44)))
-        head.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = ctx.dpi(8) })
-        head.addView(iconButton(ctx, "mdi:close") { d.dismiss() }, LinearLayout.LayoutParams(ctx.dpi(44), ctx.dpi(44)))
-        val list = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, ctx.dpi(12)) }
-        root.addView(head)
-        root.addView(ScrollView(ctx).apply { addView(list) }, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        // wie dialog-media-player-browse: ha-dialog, Titel = aktuelle Ebene, Zurück-Pfeil statt Schließen in Unterebenen
+        val d = HaDialog(ctx, I18n.s(R.string.browse_media), heightFraction = 0.8f)
+        val title = d.titleView
+        val list = d.content.apply { setPadding(0, ctx.space(2), 0, ctx.space(3)) }
 
         fun load() {
             val (cid, ctype) = stack.lastOrNull() ?: (null to null)
-            back.visibility = if (stack.size > 1) View.VISIBLE else View.INVISIBLE
+            d.navigation(stack.size > 1) { if (stack.size > 1) { stack.removeAt(stack.size - 1); load() } }
             list.removeAllViews()
             list.addView(TextView(ctx).apply { text = I18n.s(R.string.history_loading); setTextColor(C.DIM); setPadding(ctx.dpi(24), ctx.dpi(16), 0, ctx.dpi(16)) })
             val req = JSONObject().put("type", "media_player/browse_media").put("entity_id", id)
@@ -113,7 +99,7 @@ object MediaExtras {
                         val canPlay = item.optBoolean("can_play"); val canExpand = item.optBoolean("can_expand")
                         val row = LinearLayout(ctx).apply {
                             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                            setPadding(ctx.dpi(16), ctx.dpi(6), ctx.dpi(8), ctx.dpi(6)); minimumHeight = ctx.dpi(56)
+                            setPadding(ctx.space(6), ctx.dpi(6), ctx.space(4), ctx.dpi(6)); minimumHeight = ctx.dpi(56)
                             background = pressBg(ctx, Color.TRANSPARENT, HaUi.alpha(C.TEXT, 0.12f))
                         }
                         val thumbUrl = item.optString("thumbnail").takeIf { u -> u.isNotEmpty() && u != "null" }
@@ -128,7 +114,7 @@ object MediaExtras {
                         row.addView(TextView(ctx).apply { text = item.optString("title"); haFont("m", 14f); setTextColor(C.TEXT); maxLines = 2; ellipsize = TextUtils.TruncateAt.END },
                             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = ctx.dpi(16) })
                         fun play() { p.callEntity("media_player.play_media", id, JSONObject().put("media_content_id", item.optString("media_content_id")).put("media_content_type", item.optString("media_content_type"))); d.dismiss() }
-                        if (canPlay && canExpand) row.addView(iconButton(ctx, "mdi:play") { play() }, LinearLayout.LayoutParams(ctx.dpi(44), ctx.dpi(44)))
+                        if (canPlay && canExpand) row.addView(d.plainIcon("mdi:play") { play() }, LinearLayout.LayoutParams(ctx.dpi(48), ctx.dpi(48)))
                         row.setOnClickListener {
                             if (canExpand) { stack += item.optString("media_content_id") to item.optString("media_content_type"); load() }
                             else if (canPlay) play()
@@ -141,17 +127,8 @@ object MediaExtras {
             val cached = synchronized(browseCache) { browseCache[key] }
             if (cached != null) show(true, JSONObject().put("result", cached)) else p.client?.request(req) { ok, msg -> show(ok, msg) }
         }
-        back.setOnClickListener { if (stack.size > 1) { stack.removeAt(stack.size - 1); load() } }
         stack += null to null
         load()
-        d.setContentView(root)
-        d.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        d.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-        val unscrim = Backdrop.scrim(ctx, Theme.parse("var(--mdc-dialog-scrim-color, rgba(0, 0, 0, 0.32))"),
-            "var(--ha-dialog-scrim-backdrop-filter, var(--dialog-backdrop-filter, none))")
-        d.setOnDismissListener { unscrim() }
-        val dm = ctx.resources.displayMetrics
-        d.window?.setLayout((dm.widthPixels * 0.94).toInt(), (dm.heightPixels * 0.8).toInt())
         d.show()
     }
 

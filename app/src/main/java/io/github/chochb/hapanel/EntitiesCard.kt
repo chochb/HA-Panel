@@ -1,9 +1,6 @@
 package io.github.chochb.hapanel
 
 import android.annotation.SuppressLint
-import android.app.AlertDialog
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -203,7 +200,7 @@ object EntitiesCard : CardType {
         return row
     }
 
-    /** Datum/Uhrzeit: Anzeige wie HA, Antippen öffnet die Android-Auswahl; gesetzt über input_datetime.set_datetime. */
+    /** Datum/Uhrzeit: Anzeige wie HA, Antippen öffnet die Auswahl im HA-Stil (HaPickers); gesetzt über input_datetime.set_datetime. */
     private fun dateTimeControl(ctx: Context, p: Panel, id: String): View {
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val date = field(ctx); val time = field(ctx)
@@ -219,16 +216,15 @@ object EntitiesCard : CardType {
             date.text = String.format(I18n.locale, "%02d.%02d.%04d", dd, mo, y)
             time.text = String.format(I18n.locale, "%02d:%02d", h, mi)
             date.setOnClickListener {
-                DatePickerDialog(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert, { _, ny, nm, nd ->
-                    p.callEntity("input_datetime.set_datetime", id,
-                        JSONObject().put("date", String.format(java.util.Locale.US, "%04d-%02d-%02d", ny, nm + 1, nd)))
-                }, y, mo - 1, dd).show()
+                HaPickers.date(ctx as android.app.Activity, java.time.LocalDate.of(y, mo, dd), false) { nd ->
+                    if (nd != null) p.callEntity("input_datetime.set_datetime", id, JSONObject().put("date", nd.toString()))
+                }
             }
             time.setOnClickListener {
-                TimePickerDialog(ctx, android.R.style.Theme_DeviceDefault_Dialog_Alert, { _, nh, nmin ->
+                HaPickers.time(ctx as android.app.Activity, h, mi, android.text.format.DateFormat.is24HourFormat(ctx)) { nh, nmin ->
                     p.callEntity("input_datetime.set_datetime", id,
                         JSONObject().put("time", String.format(java.util.Locale.US, "%02d:%02d:00", nh, nmin)))
-                }, h, mi, true).show()
+                }
             }
         }
         return row

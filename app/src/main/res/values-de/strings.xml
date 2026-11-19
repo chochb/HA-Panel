@@ -122,4 +122,6 @@
     <string name="apply">Übernehmen</string>
     <string name="select_all">Alle auswählen</string>
     <string name="media_players">Mediaplayer</string>
+    <string name="date_picker_title">Datum auswählen</string>
+    <string name="time_picker_title">Uhrzeit auswählen</string>
 </resources>
