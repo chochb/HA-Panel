@@ -108,6 +108,7 @@ object Ha {
         if (s == "unknown") return I18n.s(R.string.unknown)
         val d = domain(id)
         if (d in NUMERIC && s.toDoubleOrNull() != null) return stateTextDe(id, st)
+        if (d == "input_datetime") datetimeText(st)?.let { return it }
         val dc = st.attrs.optString("device_class")
         val label = Registry.translateState(id, s, dc) ?: return if (I18n.de) stateTextDe(id, st) else s
         return when (d) {
@@ -118,6 +119,19 @@ object Ha {
     }
 
     private val NUMERIC = setOf("sensor", "number", "input_number")
+
+    /** input_datetime wie HA computeStateDisplay: Datum lang, Uhrzeit kurz, je nach has_date/has_time. */
+    private fun datetimeText(st: EntityState): String? = try {
+        val a = st.attrs; val hd = a.optBoolean("has_date"); val ht = a.optBoolean("has_time")
+        val loc = I18n.locale
+        when {
+            hd && ht -> java.time.LocalDateTime.parse(st.state.replace(' ', 'T'))
+                .format(java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.LONG, java.time.format.FormatStyle.SHORT).withLocale(loc))
+            hd -> java.time.LocalDate.parse(st.state).format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.LONG).withLocale(loc))
+            ht -> java.time.LocalTime.parse(st.state).format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT).withLocale(loc))
+            else -> null
+        }
+    } catch (e: Exception) { null }
 
     private fun stateTextDe(id: String, st: EntityState?): String {
         if (st == null) return "–"
@@ -161,8 +175,8 @@ object Ha {
         return if (out == s) Registry.translateState(id, s, dc) ?: s else out
     }
 
-    /** state_content einer Tile-Karte (String oder Liste). */
-    fun stateContent(id: String, st: EntityState?, content: Any?): String {
+    /** state_content einer Tile-Karte (String oder Liste); sep wie die Karte (Tile „ · “, bubble-card „ • “). */
+    fun stateContent(id: String, st: EntityState?, content: Any?, sep: String = " · "): String {
         val keys: List<String> = when (content) {
             is String -> listOf(content)
             is JSONArray -> (0 until content.length()).map { content.optString(it) }
@@ -176,10 +190,13 @@ object Ha {
                 // HA formatEntityAttributeValue: Helligkeit in %, 0/fehlend = nichts (Licht aus)
                 "brightness" -> st.attrs.optInt(k, 0).takeIf { it > 0 }?.let { "${Math.round(it / 2.55)} %" }
                 "percentage" -> if (st.attrs.has(k) && !st.attrs.isNull(k)) "${st.attrs.optInt(k)} %" else null
-                "last_changed", "last_updated" -> null
+                // relative Zeit wie ha-relative-time (bubble-card: capitalizeTimes)
+                "last_changed", "last_updated" -> if (st.lc > 0) WeatherMoreInfo.relative(st.lc) else null
+                "last_triggered" -> st.attrs.optString(k).takeIf { it.isNotEmpty() && it != "null" }
+                    ?.let { WeatherMoreInfo.parseIso(it)?.time?.let { t -> WeatherMoreInfo.relative(t / 1000.0) } }
                 else -> st.attrs.opt(k)?.takeIf { it != JSONObject.NULL }?.toString()?.takeIf { it.isNotEmpty() }
             }
-        }.joinToString(" · ")
+        }.joinToString(sep)
     }
 
     fun fmtNum(s: String): String {

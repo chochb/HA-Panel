@@ -224,7 +224,38 @@
         "button_action",
         "tap_action",
         "hold_action",
-        "double_tap_action"
+        "double_tap_action",
+        "show_name",
+        "show_icon",
+        "state_content",
+        "show_attribute",
+        "attribute",
+        "show_last_changed",
+        "show_last_updated",
+        "card_layout",
+        "scrolling_effect",
+        "force_icon",
+        "use_accent_color",
+        "min_value",
+        "max_value",
+        "step",
+        "tap_to_slide",
+        "relative_slide",
+        "read_only_slider",
+        "slider_live_update",
+        "light_slider_type",
+        "hue_force_saturation",
+        "hue_force_saturation_value",
+        "allow_light_slider_to_0",
+        "invert_slider_value",
+        "slider_fill_orientation",
+        "slider_value_position",
+        "light_transition",
+        "light_transition_time",
+        "cover_slider_type",
+        "min_volume",
+        "max_volume",
+        "rows"
       ],
       "values": {
         "button_type": {
@@ -233,6 +264,14 @@
             "name",
             "state",
             "slider"
+          ]
+        },
+        "card_layout": {
+          "allowed": [
+            "normal",
+            "large",
+            "large-2-rows",
+            "large-sub-buttons-grid"
           ]
         }
       }
@@ -252,7 +291,8 @@
         "name",
         "icon",
         "close_on_click",
-        "backdrop_blur"
+        "backdrop_blur",
+        "show_header"
       ],
       "superfluous": [
         "button_type",
@@ -273,7 +313,16 @@
         "show_background",
         "state_background",
         "fill_width",
-        "show_name"
+        "show_name",
+        "show_icon",
+        "show_state",
+        "state_content",
+        "light_background",
+        "custom_height",
+        "show_attribute",
+        "attribute",
+        "show_last_changed",
+        "show_last_updated"
       ],
       "areas": [
         "main",
@@ -400,6 +449,104 @@
       ],
       "superfluous": [
         "text_scrolling"
+      ]
+    },
+    "cover": {
+      "keys": [
+        "card_type",
+        "entity",
+        "name",
+        "icon",
+        "show_icon",
+        "show_name",
+        "show_state",
+        "state_content",
+        "show_attribute",
+        "attribute",
+        "show_last_changed",
+        "show_last_updated",
+        "sub_button",
+        "button_action",
+        "tap_action",
+        "hold_action",
+        "double_tap_action",
+        "card_layout",
+        "scrolling_effect",
+        "force_icon",
+        "rows",
+        "icon_open",
+        "icon_close",
+        "icon_up",
+        "icon_down",
+        "open_service",
+        "close_service",
+        "stop_service"
+      ]
+    },
+    "climate": {
+      "keys": [
+        "card_type",
+        "entity",
+        "name",
+        "icon",
+        "show_icon",
+        "show_name",
+        "show_state",
+        "state_content",
+        "show_attribute",
+        "attribute",
+        "show_last_changed",
+        "show_last_updated",
+        "sub_button",
+        "button_action",
+        "tap_action",
+        "hold_action",
+        "double_tap_action",
+        "card_layout",
+        "scrolling_effect",
+        "force_icon",
+        "rows",
+        "step",
+        "hide_temperature",
+        "hide_target_temp_low",
+        "hide_target_temp_high"
+      ]
+    },
+    "select": {
+      "keys": [
+        "card_type",
+        "entity",
+        "name",
+        "icon",
+        "show_icon",
+        "show_name",
+        "show_state",
+        "state_content",
+        "show_attribute",
+        "attribute",
+        "show_last_changed",
+        "show_last_updated",
+        "sub_button",
+        "button_action",
+        "tap_action",
+        "hold_action",
+        "double_tap_action",
+        "card_layout",
+        "scrolling_effect",
+        "force_icon",
+        "rows"
+      ]
+    },
+    "sub-buttons": {
+      "keys": [
+        "card_type",
+        "sub_button",
+        "rows"
+      ]
+    },
+    "empty-column": {
+      "keys": [
+        "card_type"
       ]
     }
   },

@@ -114,6 +114,10 @@ object FeatureRegistry {
         NumericInputFeature,
         AlarmModesFeature,
         TrendGraphFeature,
+        BarGaugeFeature,
+        DateSetFeature,
+        LightColorFeature,
+        ForecastFeature,
     )
 
     private val byType: Map<String, FeatureType> = buildMap {

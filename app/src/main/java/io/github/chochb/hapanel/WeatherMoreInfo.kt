@@ -254,6 +254,8 @@ object WeatherMoreInfo {
         return listOfNotNull(hi?.let { num(it) + " " + unit }, lo?.let { num(it) + " " + unit }).joinToString(" / ")
     }
 
+    fun parseIso(s: String): Date? = parse(s)
+
     private fun parse(s: String): Date? = try {
         if (s.length > 19) SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).parse(s.replace(Regex("\\.\\d+"), ""))
         else SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).parse(s)

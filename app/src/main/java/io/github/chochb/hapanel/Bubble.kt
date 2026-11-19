@@ -23,11 +23,16 @@ object Bubble {
 
     fun card(card: JSONObject, p: Panel): View? = when (card.optString("card_type")) {
         "pop-up" -> { popups[card.optString("hash")] = card; null }
-        "button", "" -> button(card, p)
+        "button", "" -> BubbleButton.create(card, p)
         "separator" -> separator(card, p)
         "media-player" -> media(card, p)
         "horizontal-buttons-stack" -> buttonsStack(card, p)
         "calendar" -> BubbleCalendar.create(card, p)
+        "cover" -> BubbleTypes.cover(card, p)
+        "climate" -> BubbleTypes.climate(card, p)
+        "select" -> BubbleTypes.select(card, p) { selectListStyle() }
+        "sub-buttons" -> BubbleTypes.subButtonsCard(card, p) { c, pp -> bottomSubButtons(c, pp) }
+        "empty-column" -> BubbleTypes.emptyColumn(p)
         else -> null
     }
 
@@ -114,55 +119,51 @@ object Bubble {
         }
     }
 
+
+    /** Domänen-Standard für button_type state (bubble-card: DEFAULT_STATE_CONTENT). */
+    private val DEFAULT_CONTENT = mapOf("climate" to listOf("state", "current_temperature"), "cover" to listOf("state", "current_position"),
+        "fan" to listOf("percentage"), "humidifier" to listOf("state", "current_humidity"), "light" to listOf("brightness"),
+        "timer" to listOf("remaining_time"), "update" to listOf("install_status"), "valve" to listOf("state", "current_position"))
+    private val TIME_ALIAS = mapOf("last-changed" to "last_changed", "last-updated" to "last_updated", "last-triggered" to "last_triggered")
+
+    /**
+     * Inhalt der Zustandszeile wie bubble-card (resolveStateContent): state_content (String/Liste, Bindestrich-Aliase),
+     * sonst aus show_state/show_attribute+attribute/show_last_changed/show_last_updated (bei button_type state:
+     * Zustand und Attribut standardmäßig an), sonst bei button_type state der Domänen-Standard. null = keine Zeile.
+     */
+    internal fun content(c: JSONObject, kind: String, id: String?): List<String>? {
+        c.opt("state_content")?.takeIf { it != JSONObject.NULL }?.let { sc ->
+            val l = if (sc is JSONArray) (0 until sc.length()).map { sc.optString(it) } else listOf(sc.toString())
+            return l.map { it.trim() }.filter { it.isNotEmpty() }.map { TIME_ALIAS[it] ?: it }
+        }
+        val flags = listOf("show_state", "show_attribute", "attribute", "show_last_changed", "show_last_updated")
+        val isState = kind == "card" && c.optString("button_type") == "state"
+        if (flags.any { c.has(it) }) {
+            val showState = if (c.has("show_state")) c.optBoolean("show_state") else isState
+            val showAttr = if (c.has("show_attribute")) c.optBoolean("show_attribute") else isState
+            val lc = c.optBoolean("show_last_changed"); val lu = c.optBoolean("show_last_updated")
+            if (!(showState || showAttr || lc || lu)) return null
+            val attr = c.optString("attribute").trim()
+            val out = ArrayList<String>()
+            if (showState) out += "state"
+            if (kind == "card") { if (showAttr && attr.isNotEmpty()) out += attr; if (lc) out += "last_changed"; if (lu) out += "last_updated" }
+            else { if (lc) out += "last_changed"; if (lu) out += "last_updated"; if (showAttr && attr.isNotEmpty()) out += attr }
+            return out
+        }
+        if (!isState) return null
+        return DEFAULT_CONTENT[id?.let { Ha.domain(it) } ?: ""] ?: listOf("state")
+    }
+
+    /** Text der Zustandszeile: Teile mit „ • “, erster Buchstabe groß (bubble-card). */
+    internal fun contentText(id: String, st: EntityState?, content: List<String>): String =
+        Ha.stateContent(id, st, JSONArray(content), " • ").replaceFirstChar { it.uppercase(I18n.locale) }
+
     private fun separator(card: JSONObject, p: Panel): View {
         val ctx = p.act
         return TextView(ctx).apply {
             text = card.optString("name"); textSize = 15f; setTextColor(C.TEXT)
             setPadding(ctx.dpi(4), ctx.dpi(8), ctx.dpi(4), ctx.dpi(2))
         }
-    }
-
-    private fun button(card: JSONObject, p: Panel): View {
-        val ctx = p.act
-        val id = card.optString("entity").ifEmpty { null }
-        val type = card.optString("button_type", "switch")
-        val root = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = surface(ctx, BG_BUTTON, Theme.px("bubble-button-border-radius") ?: Theme.px("bubble-border-radius") ?: 28f)
-            setPadding(ctx.dpi(8), ctx.dpi(6), ctx.dpi(8), ctx.dpi(6))
-            minimumHeight = ctx.dpi(56)
-        }
-        val icon = IconView(ctx, 40, true).apply { neutralBg = BG_ICON; bgRadius(Theme.px("bubble-icon-border-radius")) }
-        val name = TextView(ctx).apply { textSize = 14f; setTextColor(C.TEXT); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); maxLines = 1 }
-        val state = TextView(ctx).apply { textSize = 12f; setTextColor(C.DIM); maxLines = 1 }
-        val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(name); addView(state) }
-        root.addView(icon, icon.lp())
-        root.addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(10) })
-        if (type == "slider" && id != null) {
-            Features.create(JSONObject().put("type", if (Ha.domain(id) == "cover") "cover-position" else "light-brightness"), id, p)?.let {
-                root.addView(it, LinearLayout.LayoutParams(0, ctx.dpi(40), 1.2f).apply { marginStart = ctx.dpi(8) })
-            }
-        }
-        subButtons(card, p)?.let { root.addView(it) }
-        val showState = card.optBoolean("show_state", false) || type == "state"
-        if (!showState) state.visibility = View.GONE
-        val iconCfg = card.optString("icon").ifEmpty { null }
-        p.bind(id) {
-            val st = id?.let { p.state(it) }
-            name.text = card.optString("name").ifEmpty { null } ?: id?.let { Ha.friendly(st, it) } ?: ""
-            val active = id != null && (type == "switch" || type == "slider") && Ha.isActive(st)
-            icon.set(iconCfg ?: id?.let { Icons.forEntity(it, st) } ?: "mdi:gesture-tap",
-                if (active) Ha.activeColor(Ha.domain(id!!), st) else C.TEXT, active)
-            if (showState && id != null) state.text = Ha.stateText(id, st)
-        }
-        // bubble-card: tap_action fuer die Karte, button_action fuer den Hintergrund; hier zusammengefasst
-        val actions = card.optJSONObject("button_action")?.let { ba ->
-            JSONObject(card.toString()).also { c -> for (k in ba.keys()) if (!card.has(k)) c.put(k, ba.get(k)) }
-        } ?: card
-        val defTap = if (id != null && type == "switch") "toggle" else if (id != null) "more-info" else "none"
-        attachActions(root, p, actions, id, defTap, defHold = if (id != null) "more-info" else "none")
-        attachActions(icon, p, actions, id, if (id != null) "more-info" else defTap, defHold = "none")
-        return root
     }
 
     // ------------------------------------------------------------------ media-player
@@ -245,7 +246,8 @@ object Bubble {
 
         val iconCfg = card.optString("icon").ifEmpty { null }
         val coverOn = card.optBoolean("cover_background")
-        val showState = card.optString("state_content").isNotEmpty() || card.optBoolean("show_state", true)
+        val showState = card.has("state_content") || card.optBoolean("show_state", true)
+        val mediaContent = if (card.has("state_content")) content(card, "card", id) else null
         p.bind(id) {
             val st = id?.let { p.state(it) }
             val a = st?.attrs ?: JSONObject()
@@ -254,7 +256,7 @@ object Bubble {
             val artist = a.optString("media_artist").ifEmpty { null }
             val playing = s in setOf("playing", "paused") && title != null
             name.text = if (playing) title else card.optString("name").ifEmpty { null } ?: id?.let { Ha.friendly(st, it) } ?: ""
-            sub.text = if (playing) (artist ?: Ha.stateText(id!!, st)) else if (showState && id != null) Ha.stateText(id, st) else ""
+            sub.text = if (playing) (artist ?: Ha.stateText(id!!, st)) else if (mediaContent != null && id != null) contentText(id, st, mediaContent) else if (showState && id != null) Ha.stateText(id, st) else ""
             sub.visibility = if (sub.text.isNullOrEmpty()) View.GONE else View.VISIBLE
             val active = id != null && Ha.isActive(st)
             icon.set(iconCfg ?: id?.let { Icons.forEntity(it, st) } ?: "mdi:speaker", if (active) Ha.activeColor("media_player", st) else C.TEXT, active)
@@ -321,17 +323,8 @@ object Bubble {
                 p.visibility(pill, b.optJSONArray("visibility"), id)
                 return
             }
-            val ic = IconView(ctx, 36, true).apply { neutralBg = if (b.optBoolean("show_background", true)) BG_SUB else Color.TRANSPARENT
-                bgRadius(Theme.px("bubble-sub-button-border-radius")) }
-            into.addView(ic, LinearLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)).apply { if (into.childCount > 0) marginStart = ctx.dpi(6) })
-            p.bind(id) {
-                val st = id?.let { p.state(it) }
-                val active = id != null && Ha.isActive(st) && Ha.domain(id) != "button"
-                ic.set(iconCfg ?: id?.let { Icons.forEntity(it, st) } ?: "mdi:circle", if (active) Ha.activeColor(Ha.domain(id!!), st) else C.TEXT, active && b.optBoolean("state_background", true))
-            }
-            val defTap = if (id != null && Ha.domain(id) in Ha.TOGGLEABLE) "toggle" else if (id != null) "more-info" else "none"
-            attachActions(ic, p, b, id, defTap, defHold = if (id != null) "more-info" else "none")
-            p.visibility(ic, b.optJSONArray("visibility"), id)
+            val sv = subButtonView(b, p, card.optString("entity").ifEmpty { null })
+            into.addView(sv, (sv.layoutParams as LinearLayout.LayoutParams).apply { if (into.childCount > 0) marginStart = ctx.dpi(8) })
         }
         for (i in 0 until list.length()) {
             val e = list.optJSONObject(i) ?: continue
@@ -346,6 +339,62 @@ object Bubble {
         return row
     }
 
+
+    /**
+     * Ein Unterknopf wie .bubble-sub-button (bubble-card 3.2.0): Höhe --bubble-sub-button-height (36), mind. 36 breit,
+     * Innenabstand 0 8, Schrift 12, Radius --bubble-sub-button-border-radius …; Fläche show_background (Standard an):
+     * an + state_background → Lichtfarbe (light_background) bzw. --bubble-sub-button-light-background-color/Akzent,
+     * sonst --bubble-sub-button-background-color …; Inhalt Symbol (show_icon) und Text: Name (show_name, Standard aus)
+     * · Zustandsteile (Bubble.content, kind sub_button), erster Buchstabe groß; fill_width.
+     */
+    internal fun subButtonView(b: JSONObject, p: Panel, parentId: String? = null): View {
+        val ctx = p.act
+        val id = b.optString("entity").ifEmpty { null } ?: parentId
+        val iconCfg = b.optString("icon").ifEmpty { null }
+        val h = b.optDouble("custom_height", Double.NaN).takeIf { !it.isNaN() }?.toFloat() ?: (Theme.len("var(--bubble-sub-button-height, 36px)") ?: 36f)
+        val radius = (Theme.len("var(--bubble-sub-button-border-radius, var(--bubble-border-radius, 18px))", h) ?: 18f).coerceAtMost(h / 2)
+        val v = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            minimumWidth = ctx.dpi(36); setPadding(ctx.dpi(8), 0, ctx.dpi(8), 0)
+        }
+        val ic = IconView(ctx, 20, false)
+        val tv = TextView(ctx).apply { textSize = 12f; setTextColor(C.TEXT); maxLines = 1 }
+        val showIcon = b.optBoolean("show_icon", true)
+        if (showIcon) v.addView(ic)
+        v.addView(tv, LinearLayout.LayoutParams(WRAP, WRAP).apply { if (showIcon) marginStart = ctx.dpi(4) })
+        val showName = b.optBoolean("show_name", false)
+        val content = content(b, "sub_button", id)
+        val showBg = b.optBoolean("show_background", true)
+        val stateBg = b.optBoolean("state_background", true)
+        val lightBg = b.optBoolean("light_background", true)
+        p.bind(id) {
+            val st = id?.let { p.state(it) }
+            val on = id != null && Ha.isActive(st) && Ha.domain(id) != "button"
+            val light = on && Ha.domain(id!!) == "light" && st?.attrs?.optJSONArray("rgb_color") != null
+            val bg = when {
+                !showBg -> Color.TRANSPARENT
+                on && stateBg && light && lightBg -> Ha.activeColor("light", st)
+                on && stateBg -> Theme.parse("var(--bubble-sub-button-light-background-color, var(--bubble-accent-color, var(--bubble-default-color, var(--accent-color))))") ?: C.PRIMARY
+                else -> BG_SUB
+            }
+            v.background = pressBg(ctx, bg, over(if (bg == Color.TRANSPARENT) C.BTN else bg, C.TEXT, 0.12f), radius)
+            val fg = if (showBg && on && stateBg) (Theme.parse("var(--bubble-sub-button-light-text-color)") ?: C.TEXT) else C.TEXT
+            ic.set(iconCfg ?: id?.let { Icons.forEntity(it, st) } ?: "mdi:circle", if (on && !(showBg && stateBg)) Ha.activeColor(Ha.domain(id!!), st) else fg, false)
+            val parts = ArrayList<String>()
+            if (showName) (b.optString("name").ifEmpty { null } ?: id?.let { Ha.friendly(st, it) })?.let { parts += it }
+            if (content != null && id != null && content.isNotEmpty()) Ha.stateContent(id, st, JSONArray(content), " · ").takeIf { it.isNotEmpty() }?.let { parts += it }
+            tv.text = parts.joinToString(" · ").replaceFirstChar { it.uppercase(I18n.locale) }
+            tv.setTextColor(fg)
+            tv.visibility = if (parts.isEmpty()) View.GONE else View.VISIBLE
+        }
+        val defTap = if (id != null && Ha.domain(id) in Ha.TOGGLEABLE) "toggle" else if (id != null) "more-info" else "none"
+        attachActions(v, p, b, id, defTap, defHold = if (id != null) "more-info" else "none")
+        p.visibility(v, b.optJSONArray("visibility"), id)
+        v.tag = if (b.optBoolean("fill_width")) "fill" else null
+        v.layoutParams = LinearLayout.LayoutParams(if (b.optBoolean("fill_width")) 0 else WRAP, ctx.dpf(h).toInt(), if (b.optBoolean("fill_width")) 1f else 0f)
+        return v
+    }
+
     internal fun subButtons(card: JSONObject, p: Panel): View? {
         val sb = card.opt("sub_button")
         val list: JSONArray = when (sb) {
@@ -358,17 +407,12 @@ object Bubble {
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         for (i in 0 until list.length()) {
             val b = list.optJSONObject(i) ?: continue
-            val id = b.optString("entity").ifEmpty { null }
-            val ic = IconView(ctx, 36, true).apply { neutralBg = BG_SUB; bgRadius(Theme.px("bubble-sub-button-border-radius")) }
-            row.addView(ic, LinearLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)).apply { marginStart = ctx.dpi(6) })
-            val iconCfg = b.optString("icon").ifEmpty { null }
-            p.bind(id) {
-                val st = id?.let { p.state(it) }
-                ic.set(iconCfg ?: id?.let { Icons.forEntity(it, st) } ?: "mdi:circle", if (id != null && Ha.isActive(st) && Ha.domain(id) != "button") Ha.activeColor(Ha.domain(id), st) else C.TEXT, true)
+            val grp = b.optJSONArray("group")
+            val items = if (grp != null) (0 until grp.length()).mapNotNull { grp.optJSONObject(it) } else listOf(b)
+            for (it in items) {
+                val sv = subButtonView(it, p, card.optString("entity").ifEmpty { null })
+                row.addView(sv, (sv.layoutParams as LinearLayout.LayoutParams).apply { if (row.childCount > 0) marginStart = ctx.dpi(8) })
             }
-            val defTap = if (id != null && Ha.domain(id) in Ha.TOGGLEABLE) "toggle" else if (id != null) "more-info" else "none"
-            attachActions(ic, p, b, id, defTap, defHold = if (id != null) "more-info" else "none")
-            p.visibility(ic, b.optJSONArray("visibility"), id)
         }
         return row
     }
@@ -387,7 +431,8 @@ object Bubble {
         head.addView(TextView(ctx).apply { text = card.optString("name"); textSize = 17f; setTextColor(C.TEXT) },
             LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(10) })
         head.addView(iconButton(ctx, "mdi:close") { onClose() }, LinearLayout.LayoutParams(ctx.dpi(44), ctx.dpi(44)))
-        col.addView(head)
+        // show_header: false blendet die Kopfzeile samt Schließen aus (Schließen per Zurück bzw. außerhalb tippen)
+        if (card.optBoolean("show_header", true)) col.addView(head)
         val grid = SectionGrid(ctx)
         val prev = p.scope
         p.scope = own
