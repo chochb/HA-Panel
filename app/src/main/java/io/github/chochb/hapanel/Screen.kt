@@ -27,6 +27,13 @@ import java.io.File
  * Eine Helligkeit von Hand (Licht „Bildschirm“) schaltet die Automatik aus.
  */
 object Screen : SensorEventListener {
+    /** App-eigene Dichte vor dem Aufbau der Activity anwenden (aus attachBaseContext). */
+    fun overrideDensity(base: Context): android.content.res.Configuration? {
+        val d = base.getSharedPreferences("screen", Context.MODE_PRIVATE).getInt("density", 0)
+        if (d !in 80..640) return null
+        return android.content.res.Configuration().apply { densityDpi = d }
+    }
+
     private val FILES = arrayOf(
         "/sys/devices/platform/leds-mt65xx/leds/lcd-backlight/brightness",
         "/sys/devices/platform/sprd_backlight/backlight/sprd_backlight/brightness",
@@ -54,6 +61,9 @@ object Screen : SensorEventListener {
     private var pending = -1
     private var anim: android.animation.ValueAnimator? = null
     private val applyAuto = Runnable { val t = pending; pending = -1; fadeTo(t) }
+    /** Anzeigedichte nur für HA Panel (dpi, 0 = Systemwert); Änderung → Activity neu aufbauen. */
+    var density = 0; private set
+    var onDensity: (() -> Unit)? = null
     /** Rückmeldung an die Integration (Zustand geändert). */
     var onChange: (() -> Unit)? = null
 
@@ -70,6 +80,7 @@ object Screen : SensorEventListener {
         keepAwake = p.getInt("keep_awake", 10)
         autoBrightness = p.getBoolean("auto_brightness", false); minBrightness = p.getInt("min_brightness", 48)
         luxDark = p.getFloat("lux_dark", 1f); luxBright = p.getFloat("lux_bright", 15f)
+        density = p.getInt("density", 0)
         val now = read()
         current = now ?: -1
         brightness = p.getInt("brightness", now?.takeIf { it > 0 } ?: 200)
@@ -88,7 +99,7 @@ object Screen : SensorEventListener {
             ?.putBoolean("enabled", enabled)?.putInt("delay", delay)?.putBoolean("wake_proximity", wakeProximity)
             ?.putBoolean("wake_touch", wakeTouch)?.putInt("keep_awake", keepAwake)?.putInt("brightness", brightness)
             ?.putBoolean("auto_brightness", autoBrightness)?.putInt("min_brightness", minBrightness)
-            ?.putFloat("lux_dark", luxDark)?.putFloat("lux_bright", luxBright)?.apply()
+            ?.putFloat("lux_dark", luxDark)?.putFloat("lux_bright", luxBright)?.putInt("density", density)?.apply()
     }
 
     /** Einstellungen aus der Integration (Teilmenge genügt). */
@@ -103,7 +114,13 @@ object Screen : SensorEventListener {
         if (c.has("min_brightness")) minBrightness = c.optInt("min_brightness").coerceIn(1, 255)
         if (c.has("lux_dark")) luxDark = c.optDouble("lux_dark").toFloat().coerceAtLeast(0f)
         if (c.has("lux_bright")) luxBright = c.optDouble("lux_bright").toFloat().coerceAtLeast(luxDark + 1f)
+        var densityChanged = false
+        if (c.has("density")) {
+            val d = c.optInt("density").let { if (it in 80..640) it else 0 }
+            if (d != density) { density = d; densityChanged = true }
+        }
         save(); apply()
+        if (densityChanged) { AppLog.add("Anzeigedichte: ${if (density > 0) "$density dpi" else "System"}"); onDensity?.invoke() }
         if (c.has("on")) setOn(c.optBoolean("on"))
         else if (on && (c.has("brightness") || c.has("auto_brightness") || c.has("min_brightness") || c.has("lux_dark") || c.has("lux_bright"))) fadeTo(level())
         onChange?.invoke()
@@ -211,6 +228,7 @@ object Screen : SensorEventListener {
     private fun stateJson(): JSONObject = JSONObject().put("available", available).put("enabled", enabled).put("on", on)
         .put("brightness", if (on && current > 0) current else level())
         .put("auto_brightness", autoBrightness).put("min_brightness", minBrightness).put("lux_dark", luxDark.toDouble()).put("lux_bright", luxBright.toDouble())
+        .put("density", density).put("system_density", android.content.res.Resources.getSystem().displayMetrics.densityDpi)
         .put("lux", if (lux >= 0) Math.round(lux * 10) / 10.0 else JSONObject.NULL)
         .put("delay", delay).put("wake_proximity", wakeProximity).put("wake_touch", wakeTouch).put("keep_awake", keepAwake)
 }

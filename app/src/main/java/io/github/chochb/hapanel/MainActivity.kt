@@ -49,6 +49,7 @@ class MainActivity : Activity(), HaClient.Listener {
         handler.postDelayed(statsTick, 15_000)
         Screen.attach(this)
         Gestures.attach(this)
+        Screen.onDensity = { handler.post { recreate() } }
         Gestures.onEvent = { kind, type ->
             val c = client
             if (c != null && deviceId.isNotEmpty()) c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId)
@@ -73,6 +74,12 @@ class MainActivity : Activity(), HaClient.Listener {
         readConfig(intent)
         loadCache()
         render()
+    }
+
+    /** Anzeigedichte nur für HA Panel (Integration: Zahl „Anzeigedichte“); Systemdichte bleibt unberührt. */
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(base)
+        Screen.overrideDensity(base)?.let { applyOverrideConfiguration(it) }
     }
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
