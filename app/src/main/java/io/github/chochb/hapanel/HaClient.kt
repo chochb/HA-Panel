@@ -18,9 +18,15 @@ class EntityState(var state: String, var attrs: JSONObject, var lc: Double = 0.0
 /** Minimaler HA-WebSocket-Client: auth, subscribe_entities (nur gewaehlte IDs), call_service. */
 class HaClient(
     private val baseUrl: String,
-    private val token: String,
+    /** liefert das Zugangstoken (blockierend, im Hintergrund aufgerufen) – Refresh-Token oder Langzeit-Token, siehe Auth */
+    private val tokenSource: () -> String?,
     private val listener: Listener,
 ) {
+    /** zuletzt verwendetes Zugangstoken (auch für Bilder) */
+    @Volatile var token: String = ""
+        private set
+    /** wird nach jedem neuen Token im Hauptthread aufgerufen */
+    var onToken: ((String) -> Unit)? = null
     interface Listener {
         fun onConnection(text: String, ok: Boolean)
         /** Fehler einer Anfrage/Aktion (kurz anzeigen, protokollieren). */
@@ -69,6 +75,20 @@ class HaClient(
         if (stopped) return
         authOk = false
         listener.onConnection(I18n.s(R.string.connecting), false)
+        // Token zuerst holen (Refresh-Token: Netzzugriff), dann verbinden
+        Thread {
+            val t = try { tokenSource() } catch (e: Exception) { null }
+            main.post {
+                if (stopped) return@post
+                if (t.isNullOrEmpty()) { dropped("kein gültiger Zugang"); return@post }
+                token = t
+                onToken?.invoke(t)
+                open()
+            }
+        }.start()
+    }
+
+    private fun open() {
         val url = baseUrl.trimEnd('/').replaceFirst("http", "ws") + "/api/websocket"
         val req = Request.Builder().url(url).build()
         ws = http.newWebSocket(req, object : WebSocketListener() {

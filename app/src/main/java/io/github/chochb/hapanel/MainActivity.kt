@@ -42,9 +42,9 @@ class MainActivity : Activity(), HaClient.Listener {
     /** Schlüssel dieses Displays bei der Integration (Freigabe, ab Integration 0.15.0) – nie ins Log. */
     private val PANEL_KEY = "panel_key"
     private val url: String get() = prefs.getString("url", "") ?: ""
-    private val token: String get() = prefs.getString("token", "") ?: ""
     private val dashboard: String get() = prefs.getString("dashboard", "") ?: ""
-    private val configured: Boolean get() = url.isNotBlank() && token.isNotBlank() && dashboard.isNotBlank()
+    private val auth by lazy { Auth(prefs) }
+    private val configured: Boolean get() = url.isNotBlank() && auth.hasAccess && dashboard.isNotBlank()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -176,13 +176,15 @@ class MainActivity : Activity(), HaClient.Listener {
         if (i == null) return false
         var changed = false
         val e = prefs.edit()
-        for (key in listOf("url", "token", "dashboard")) {
+        // ab Integration 0.18 (hapanel.install): refresh_token + client_id statt token, dazu der Schlüssel der Freigabe
+        for (key in listOf("url", "token", "dashboard", Auth.REFRESH, Auth.CLIENT)) {
             val v = i.getStringExtra(key)?.trim()
             if (!v.isNullOrEmpty()) { e.putString(key, v); changed = true }
         }
+        i.getStringExtra("key")?.trim()?.takeIf { it.isNotEmpty() }?.let { e.putString(PANEL_KEY, it); changed = true }
         if (i.getStringExtra("dashboard") != null) e.remove("layout")
-        e.apply()
-        i.removeExtra("token")
+        e.commit()
+        for (k in listOf("token", Auth.REFRESH, "key")) i.removeExtra(k)
         return changed
     }
 
@@ -198,8 +200,11 @@ class MainActivity : Activity(), HaClient.Listener {
 
     private fun startClient() {
         if (client != null || !configured) return
-        Images.baseUrl = url; Images.token = token
-        client = HaClient(url, token, this).also { it.start() }
+        Images.baseUrl = url
+        client = HaClient(url, { auth.accessToken() }, this).also { c ->
+            c.onToken = { t -> Images.token = t }
+            c.start()
+        }
     }
 
     private fun entityIds(): Set<String> {
@@ -568,8 +573,8 @@ class MainActivity : Activity(), HaClient.Listener {
 
     private var previewBusy = false
 
-    /** Stufen bei Ablehnung (invalid_format) durch ältere Integration: 3 = alles, 2 = ohne Schlüssel, 1 = ohne Netz/Übernahmen, 0 = ohne Fähigkeiten. */
-    private fun registerDevice(c: HaClient, withCaps: Boolean = true, level: Int = if (withCaps) 3 else 0) {
+    /** Stufen bei Ablehnung (invalid_format) durch ältere Integration: 4 = alles, 3 = ohne Zugangsart, 2 = ohne Schlüssel, 1 = ohne Netz/Übernahmen, 0 = ohne Fähigkeiten. */
+    private fun registerDevice(c: HaClient, withCaps: Boolean = true, level: Int = if (withCaps) 4 else 0) {
         val dm = resources.displayMetrics
         val id = android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: "unbekannt"
         val name = prefs.getString("name", "")?.ifEmpty { null } ?: "${android.os.Build.MODEL} · $dashboard"
@@ -581,11 +586,13 @@ class MainActivity : Activity(), HaClient.Listener {
         if (level >= 2) payload.put("network", Stats.network()).put("takes_over", org.json.JSONArray(Stats.takesOver()))   // ab Integration 0.9.0
         // ab Integration 0.15.0: Schlüssel des Displays ("" = noch keiner; die Integration gibt ihn bei Freigabe aus)
         if (level >= 3) payload.put("key", prefs.getString(PANEL_KEY, "") ?: "")
+        // ab Integration 0.18: Zugangsart, damit die Integration einen Refresh-Token ausstellt bzw. prüft
+        if (level >= 4) payload.put("login", JSONObject().put("type", if (auth.usesRefresh) "refresh" else "token").put("client_id", auth.clientId))
         if (withCaps) try { payload.put("capabilities", Capabilities.build(this)) } catch (e: Exception) { AppLog.add("Faehigkeiten nicht lesbar: ${e.message}") }
         c.subscribe(payload, onResult = { ok, msg ->
             // aeltere Integration kennt "capabilities" nicht: ohne erneut anmelden
             if (!ok && withCaps && msg.optJSONObject("error")?.optString("code") == "invalid_format") {
-                AppLog.add(when { level >= 3 -> "Integration kennt Schluessel nicht - Anmeldung ohne"; level >= 2 -> "Integration kennt Netz/Uebernahmen nicht - Anmeldung ohne"; else -> "Integration kennt Faehigkeiten nicht - Anmeldung ohne" })
+                AppLog.add(when { level >= 4 -> "Integration kennt Zugangsart nicht - Anmeldung ohne"; level >= 3 -> "Integration kennt Schluessel nicht - Anmeldung ohne"; level >= 2 -> "Integration kennt Netz/Uebernahmen nicht - Anmeldung ohne"; else -> "Integration kennt Faehigkeiten nicht - Anmeldung ohne" })
                 handler.post { if (client === c && connected) { if (level >= 2) registerDevice(c, true, level - 1) else registerDevice(c, false) } }
                 return@subscribe
             }
@@ -618,6 +625,13 @@ class MainActivity : Activity(), HaClient.Listener {
                     handler.post { if (client === c && connected) { runOnUiThread { notify("In Home Assistant freigegeben", 4000, error = false) }; registerDevice(c) } }
                 }
                 "rejected" -> runOnUiThread { notify("In Home Assistant abgelehnt") }
+                // neuer Zugang (Refresh-Token) von der Integration; die laufende Verbindung bleibt, die nächste nutzt ihn
+                "set_login" -> {
+                    val rt = ev.optString("refresh_token"); val cid = ev.optString("client_id")
+                    val ok = rt.isNotEmpty() && cid.isNotEmpty()
+                    if (ok) { auth.setLogin(rt, cid); AppLog.add("Neuer Zugang von der Integration") }
+                    ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", ok)) { _, _ -> } }
+                }
                 "render" -> handlePreview(ev)
                 "set_dashboard" -> setDashboard(ev)
                 "navigate" -> navigateRemote(ev)
@@ -649,6 +663,7 @@ class MainActivity : Activity(), HaClient.Listener {
     /** Messwerte alle 60 s an die Integration (ältere Integration lehnt „stats“ ab – Antwort wird ignoriert). */
     private val statsTick = object : Runnable {
         override fun run() {
+            Thread { try { auth.keepAlive() } catch (_: Exception) {} }.start()
             if (client != null && deviceId.isNotEmpty()) Thread {
                 val s = Stats.collect(applicationContext)
                 handler.post { if (deviceId.isNotEmpty()) client?.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("stats", s)) { _, _ -> } }
