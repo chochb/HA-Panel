@@ -39,6 +39,8 @@ class MainActivity : Activity(), HaClient.Listener {
     }
 
     private val prefs by lazy { getSharedPreferences("cfg", MODE_PRIVATE) }
+    /** Schlüssel dieses Displays bei der Integration (Freigabe, ab Integration 0.15.0) – nie ins Log. */
+    private val PANEL_KEY = "panel_key"
     private val url: String get() = prefs.getString("url", "") ?: ""
     private val token: String get() = prefs.getString("token", "") ?: ""
     private val dashboard: String get() = prefs.getString("dashboard", "") ?: ""
@@ -566,8 +568,8 @@ class MainActivity : Activity(), HaClient.Listener {
 
     private var previewBusy = false
 
-    /** Stufen bei Ablehnung (invalid_format) durch ältere Integration: 2 = alles, 1 = ohne Netz/Übernahmen, 0 = ohne Fähigkeiten. */
-    private fun registerDevice(c: HaClient, withCaps: Boolean = true, level: Int = if (withCaps) 2 else 0) {
+    /** Stufen bei Ablehnung (invalid_format) durch ältere Integration: 3 = alles, 2 = ohne Schlüssel, 1 = ohne Netz/Übernahmen, 0 = ohne Fähigkeiten. */
+    private fun registerDevice(c: HaClient, withCaps: Boolean = true, level: Int = if (withCaps) 3 else 0) {
         val dm = resources.displayMetrics
         val id = android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: "unbekannt"
         val name = prefs.getString("name", "")?.ifEmpty { null } ?: "${android.os.Build.MODEL} · $dashboard"
@@ -577,12 +579,24 @@ class MainActivity : Activity(), HaClient.Listener {
         deviceId = id
         if (withCaps) payload.put("theme", Theme.stateJson())   // ab Integration 0.7.0; aeltere lehnt ab -> ohne erneut
         if (level >= 2) payload.put("network", Stats.network()).put("takes_over", org.json.JSONArray(Stats.takesOver()))   // ab Integration 0.9.0
+        // ab Integration 0.15.0: Schlüssel des Displays ("" = noch keiner; die Integration gibt ihn bei Freigabe aus)
+        if (level >= 3) payload.put("key", prefs.getString(PANEL_KEY, "") ?: "")
         if (withCaps) try { payload.put("capabilities", Capabilities.build(this)) } catch (e: Exception) { AppLog.add("Faehigkeiten nicht lesbar: ${e.message}") }
         c.subscribe(payload, onResult = { ok, msg ->
             // aeltere Integration kennt "capabilities" nicht: ohne erneut anmelden
             if (!ok && withCaps && msg.optJSONObject("error")?.optString("code") == "invalid_format") {
-                AppLog.add(if (level >= 2) "Integration kennt Netz/Uebernahmen nicht - Anmeldung ohne" else "Integration kennt Faehigkeiten nicht - Anmeldung ohne")
-                handler.post { if (client === c && connected) { if (level >= 2) registerDevice(c, true, 1) else registerDevice(c, false) } }
+                AppLog.add(when { level >= 3 -> "Integration kennt Schluessel nicht - Anmeldung ohne"; level >= 2 -> "Integration kennt Netz/Uebernahmen nicht - Anmeldung ohne"; else -> "Integration kennt Faehigkeiten nicht - Anmeldung ohne" })
+                handler.post { if (client === c && connected) { if (level >= 2) registerDevice(c, true, level - 1) else registerDevice(c, false) } }
+                return@subscribe
+            }
+            val result = msg.optJSONObject("result")
+            // Schlüssel beim Übergang eines bekannten Displays (Integration 0.15.0)
+            result?.optString("key")?.ifEmpty { null }?.let { k -> prefs.edit().putString(PANEL_KEY, k).commit(); AppLog.add("Schluessel von der Integration erhalten") }
+            // noch nicht freigegeben: kein Gerät, keine Aufträge – auf das Ereignis „approved“ warten
+            if (ok && result?.optBoolean("pending") == true) {
+                val text = if (result.optString("reason") == "key") "Anmeldung ohne gültigen Schlüssel – in Home Assistant unter Einstellungen → Reparaturen freigeben"
+                    else "Wartet auf Freigabe in Home Assistant (Einstellungen → Reparaturen)"
+                runOnUiThread { notify(text, 120_000, error = false) }
                 return@subscribe
             }
             AppLog.add(if (ok) "beim Panel-Builder angemeldet" else "Panel-Builder nicht verfuegbar: ${msg.optJSONObject("error")?.optString("message")}")
@@ -597,6 +611,13 @@ class MainActivity : Activity(), HaClient.Listener {
             if (!ok) handler.postDelayed({ if (client === c && connected) registerDevice(c) }, 30_000)
         }) { ev ->
             when (ev.optString("type")) {
+                // Freigabe in HA: Schlüssel speichern und damit neu anmelden
+                "approved" -> {
+                    prefs.edit().putString(PANEL_KEY, ev.optString("key")).commit()
+                    AppLog.add("In Home Assistant freigegeben")
+                    handler.post { if (client === c && connected) { runOnUiThread { notify("In Home Assistant freigegeben", 4000, error = false) }; registerDevice(c) } }
+                }
+                "rejected" -> runOnUiThread { notify("In Home Assistant abgelehnt") }
                 "render" -> handlePreview(ev)
                 "set_dashboard" -> setDashboard(ev)
                 "navigate" -> navigateRemote(ev)
