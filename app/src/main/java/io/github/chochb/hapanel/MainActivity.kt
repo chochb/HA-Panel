@@ -389,6 +389,11 @@ class MainActivity : Activity(), HaClient.Listener {
     }
 
     private fun render(rebuild: Boolean = false) {
+        // Theme des Dashboards (erste Ansicht mit `theme`) – ab Integration 0.18 statt Profil
+        config?.optJSONArray("views")?.let { vs ->
+            val t = (0 until vs.length()).asSequence().mapNotNull { vs.optJSONObject(it)?.optString("theme")?.takeIf { x -> x.isNotEmpty() } }.firstOrNull().orEmpty()
+            if (Theme.setDashboardTheme(t)) { invalidatePages(); reportTheme() }
+        }
         if (rebuild) invalidatePages()
         Bubble.popups.clear()
         status = null
@@ -608,6 +613,8 @@ class MainActivity : Activity(), HaClient.Listener {
             }
             AppLog.add(if (ok) "beim Panel-Builder angemeldet" else "Panel-Builder nicht verfuegbar: ${msg.optJSONObject("error")?.optString("message")}")
             if (ok) loadCustomIcons(c)
+            // Hell/Dunkel je Display (ab Integration 0.18)
+            result?.optString("mode")?.ifEmpty { null }?.let { m -> applyMode(m) }
             // Schalter „Dunkelmodus“ der Integration (ab 0.8.2) steht in der Anmeldeantwort
             msg.optJSONObject("result")?.takeIf { it.has("night") }?.let { applyNight(c, it.optBoolean("night"), null) }
             // Schalter „Debug Vorladen“ der Integration (ab 0.8.13)
@@ -625,6 +632,7 @@ class MainActivity : Activity(), HaClient.Listener {
                     handler.post { if (client === c && connected) { runOnUiThread { notify("In Home Assistant freigegeben", 4000, error = false) }; registerDevice(c) } }
                 }
                 "rejected" -> runOnUiThread { notify("In Home Assistant abgelehnt") }
+                "set_mode" -> applyMode(ev.optString("mode"))
                 // neuer Zugang (Refresh-Token) von der Integration; die laufende Verbindung bleibt, die nächste nutzt ihn
                 "set_login" -> {
                     val rt = ev.optString("refresh_token"); val cid = ev.optString("client_id")
@@ -692,6 +700,13 @@ class MainActivity : Activity(), HaClient.Listener {
             AppLog.add(if (ok) "Theme vom Panel-Builder: ${theme.ifEmpty { "Standard" }}, $mode" else "Theme nicht gespeichert: $err")
             if (ok) c.request(res.put("ok", true)) { _, _ -> }
             else { val e = errorReply("theme_failed", "Could not save the theme", err); for (k in e.keys()) res.put(k, e.get(k)); sendResult(c, res) }
+        }
+    }
+
+    /** Hell/Dunkel/Automatisch je Display aus der Integration (ab 0.18). */
+    private fun applyMode(mode: String) {
+        runOnUiThread {
+            if (Theme.setMode(mode)) { AppLog.add("Modus von der Integration: $mode"); reportTheme(); render(true) }
         }
     }
 

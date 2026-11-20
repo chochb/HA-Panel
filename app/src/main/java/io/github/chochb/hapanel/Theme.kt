@@ -90,6 +90,15 @@ object Theme {
     /** Schalter „Dunkelmodus“ aus der Integration; true = Darstellung hat sich geändert. */
     fun setNight(dark: Boolean): Boolean { night = dark; return rebuild() }
 
+    /**
+     * Ab Integration 0.18 (gemeinsamer Benutzer aller Displays): Theme kommt aus dem Dashboard (`theme` der Ansichten,
+     * erstes gesetztes), Hell/Dunkel je Display aus der Integration (auto/light/dark). Beides geht vor dem Profil.
+     */
+    @Volatile private var dashTheme = ""
+    @Volatile private var modeOverride: String? = null
+    fun setDashboardTheme(name: String): Boolean { if (name == dashTheme) return false; dashTheme = name; return rebuild() }
+    fun setMode(mode: String?): Boolean { val m = mode?.takeIf { it in setOf("auto", "light", "dark") }; if (m == modeOverride) return false; modeOverride = m; return rebuild() }
+
     fun themesJson(): String? = themes?.toString()
     fun selectionJson(): String? = selection?.toString()
 
@@ -102,9 +111,15 @@ object Theme {
         // Profil ohne Modus ("automatisch") wie HA (themes-mixin _applyTheme): Dunkelmodus des Systems,
         // im Browser prefers-color-scheme, hier der Nachtmodus von Android. Bis 0.36 fälschlich:
         // dunkel, sobald in HA ein Standard-Dunkel-Theme gesetzt war.
-        var d = if (sel != null && sel.has("dark") && !sel.isNull("dark")) sel.optBoolean("dark") else systemDark
+        var d = when (modeOverride) {
+            "dark" -> true
+            "light" -> false
+            "auto" -> systemDark
+            else -> if (sel != null && sel.has("dark") && !sel.isNull("dark")) sel.optBoolean("dark") else systemDark
+        }
         val defTheme = themes?.optString("default_theme").orEmpty().ifEmpty { "default" }
-        val tn = sel?.optString("theme").orEmpty().ifEmpty { if (d && defDark.isNotEmpty()) defDark else defTheme }
+        val tn = dashTheme.ifEmpty { sel?.optString("theme").orEmpty().takeUnless { it == "null" }.orEmpty() }
+            .ifEmpty { if (d && defDark.isNotEmpty()) defDark else defTheme }
         val t = if (tn != "default") all?.optJSONObject(tn) else null
         if (t != null) {
             val modes = t.optJSONObject("modes")
@@ -495,11 +510,12 @@ object Theme {
 
     /** Modus laut Profil: auto (kein Wert = HA-Systemstandard, siehe rebuild), dark, light. */
     fun mode(): String {
+        modeOverride?.let { return it }
         val s = selection ?: return "auto"
         return if (!s.has("dark") || s.isNull("dark")) "auto" else if (s.optBoolean("dark")) "dark" else "light"
     }
 
-    fun selectedTheme(): String = selection?.optString("theme").orEmpty().takeUnless { it == "null" }.orEmpty()
+    fun selectedTheme(): String = dashTheme.ifEmpty { selection?.optString("theme").orEmpty().takeUnless { it == "null" }.orEmpty() }
 
     /** Stand für die Integration: gewählt (Profil) und tatsächlich gezeigt. */
     fun stateJson(): JSONObject = JSONObject().put("theme", selectedTheme()).put("mode", mode()).put("effective", name).put("dark", dark)
