@@ -48,14 +48,7 @@ class MainActivity : Activity(), HaClient.Listener {
         super.onCreate(savedInstanceState)
         handler.postDelayed(statsTick, 15_000)
         Screen.attach(this)
-        Gestures.attach(this)
         Screen.onDensity = { handler.post { recreate() } }
-        Gestures.onEvent = { kind, type ->
-            val c = client
-            if (c != null && deviceId.isNotEmpty()) c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId)
-                .put("gesture", JSONObject().put("kind", kind).put("type", type))) { _, _ -> }
-            AppLog.add("Geste: $kind $type")
-        }
         Screen.onChange = { handler.removeCallbacks(reportScreen); handler.postDelayed(reportScreen, 300) }
         Mdi.init(this)
         I18n.init(this)
@@ -83,9 +76,7 @@ class MainActivity : Activity(), HaClient.Listener {
     }
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
-        val swallowed = Screen.onTouch(ev)
-        Gestures.onTouch(ev, window.decorView.width, window.decorView.height, swallowed)
-        if (swallowed) return true
+        if (Screen.onTouch(ev)) return true
         return super.dispatchTouchEvent(ev)
     }
 
@@ -100,7 +91,7 @@ class MainActivity : Activity(), HaClient.Listener {
         intent.getStringExtra("nav")?.let { navigate(it); return }
         // Diagnose Bildschirmschoner: --es screen on|off|state oder JSON wie von der Integration
         intent.getStringExtra("screen")?.let { v ->
-            when (v) { "on" -> Screen.setOn(true); "off" -> Screen.setOn(false); "state" -> {}; else -> runCatching { JSONObject(v).let { j -> Gestures.configure(this, j); Screen.configure(j) } } }
+            when (v) { "on" -> Screen.setOn(true); "off" -> Screen.setOn(false); "state" -> {}; else -> runCatching { Screen.configure(JSONObject(v)) } }
             AppLog.add("Bildschirm: ${Screen.state()}"); return
         }
         // Diagnose: Detail-Dialog einer Entität öffnen (adb … --es more_info light.x)
@@ -601,7 +592,7 @@ class MainActivity : Activity(), HaClient.Listener {
             // Schalter „Debug Vorladen“ der Integration (ab 0.8.13)
             msg.optJSONObject("result")?.takeIf { it.has("debug") }?.let { r -> runOnUiThread { setDebug(r.optBoolean("debug")) } }
             // Bildschirm: gespeicherte Einstellungen der Integration übernehmen, dann Zustand melden (ab Integration 0.10)
-            msg.optJSONObject("result")?.takeIf { it.has("screen") }?.let { r -> runOnUiThread { val cfg = r.optJSONObject("screen") ?: JSONObject(); Gestures.configure(this, cfg); Screen.configure(cfg) } }
+            msg.optJSONObject("result")?.takeIf { it.has("screen") }?.let { r -> runOnUiThread { Screen.configure(r.optJSONObject("screen") ?: JSONObject()) } }
             // HA laedt eigene Integrationen nach dem Start verzoegert: spaeter erneut versuchen
             if (!ok) handler.postDelayed({ if (client === c && connected) registerDevice(c) }, 30_000)
         }) { ev ->
@@ -617,7 +608,6 @@ class MainActivity : Activity(), HaClient.Listener {
                 }
                 "icons_updated" -> loadCustomIcons(c)
                 "set_screen" -> runOnUiThread {
-                    Gestures.configure(this, ev)
                     Screen.configure(ev)
                     ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", true)) { _, _ -> } }
                 }
@@ -631,7 +621,7 @@ class MainActivity : Activity(), HaClient.Listener {
     private val reportScreen = Runnable {
         val c = client ?: return@Runnable
         if (deviceId.isEmpty()) return@Runnable
-        c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("screen", Gestures.state(Screen.state()))
+        c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("screen", Screen.state())
             .put("takes_over", org.json.JSONArray(Stats.takesOver()))) { _, _ -> }
     }
 
