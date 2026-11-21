@@ -194,7 +194,9 @@ object Ha {
                 "last_changed", "last_updated" -> if (st.lc > 0) WeatherMoreInfo.relative(st.lc) else null
                 "last_triggered" -> st.attrs.optString(k).takeIf { it.isNotEmpty() && it != "null" }
                     ?.let { WeatherMoreInfo.parseIso(it)?.time?.let { t -> WeatherMoreInfo.relative(t / 1000.0) } }
+                // formatEntityAttributeValue: Werte mit Übersetzung (state_attributes, z. B. media_content_type „music“ → „Musik“)
                 else -> st.attrs.opt(k)?.takeIf { it != JSONObject.NULL }?.toString()?.takeIf { it.isNotEmpty() }
+                    ?.let { v -> Registry.translateAttr(id, k, v) ?: v }
             }
         }.joinToString(sep)
     }
