@@ -183,8 +183,20 @@
         "color",
         "tap_action",
         "hold_action",
-        "double_tap_action"
-      ]
+        "double_tap_action",
+        "show_entity_picture",
+        "display_type",
+        "state_content"
+      ],
+      "values": {
+        "display_type": {
+          "allowed": [
+            "minimal",
+            "standard",
+            "complete"
+          ]
+        }
+      }
     },
     "shortcut": {
       "keys": [

@@ -86,7 +86,8 @@ class HistoryChart(private val p: Panel, private val id: String) : View(p.act) {
     private fun start() = System.currentTimeMillis() - (hours * 3600_000).toLong()
 
     private fun load() {
-        val c = p.client ?: return
+        // noch nicht verbunden (Start): gleich erneut versuchen statt erst zum nächsten Intervall
+        val c = p.client?.takeIf { it.ready } ?: run { p.act.later(2000) { load() }; return }
         if (mode == Mode.STATS) {
             Prefetch.request(c, "stats|$id", payload = { statsPayload(id) }) { ok, msg ->
                 val arr = msg.optJSONObject("result")?.optJSONArray(id)
@@ -151,18 +152,11 @@ class HistoryChart(private val p: Panel, private val id: String) : View(p.act) {
 
     private fun xAxis(c: Canvas, left: Float, right: Float, y: Float, t0: Long, t1: Long) {
         text.color = C.DIM; text.textAlign = Paint.Align.CENTER
-        // Uhrzeiten auf vollen Stunden, Abstand so, dass mindestens 56 dp zwischen den Beschriftungen liegen
+        // wie ECharts in HA: volle Stunden, Mitternacht als Datum
         val span = (t1 - t0).toDouble()
-        val steps = intArrayOf(1, 2, 3, 4, 6, 12)
-        val maxLabels = ((right - left) / (56 * dp)).toInt().coerceAtLeast(2)
-        val stepH = steps.firstOrNull { span / (it * 3600_000.0) <= maxLabels } ?: 12
-        val cal = java.util.Calendar.getInstance().apply { timeInMillis = t0; set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0); add(java.util.Calendar.HOUR_OF_DAY, 1) }
-        while (cal.get(java.util.Calendar.HOUR_OF_DAY) % stepH != 0) cal.add(java.util.Calendar.HOUR_OF_DAY, 1)
-        while (cal.timeInMillis < t1) {
-            val x = left + ((cal.timeInMillis - t0) / span * (right - left)).toFloat()
-            c.drawText(hhmm.format(cal.time), x, y, text)
-            cal.add(java.util.Calendar.HOUR_OF_DAY, stepH)
-        }
+        val maxLabels = ((right - left) / (52 * dp)).toInt().coerceAtLeast(2)
+        for ((t, s) in ChartAxis.timeTicks(t0, t1, maxLabels, android.text.format.DateFormat.is24HourFormat(context)))
+            c.drawText(s, left + ((t - t0) / span * (right - left)).toFloat(), y, text)
     }
 
     /** „Schöne“ Achsenwerte (1, 2, 2,5, 5 × 10^n). */
@@ -183,7 +177,7 @@ class HistoryChart(private val p: Panel, private val id: String) : View(p.act) {
         var lo = Double.MAX_VALUE; var hi = -Double.MAX_VALUE
         for (q in pts) { val a = if (q.size > 2) q[2] else q[1]; val b = if (q.size > 3) q[3] else q[1]; lo = minOf(lo, a); hi = maxOf(hi, b) }
         if (lo == hi) { lo -= 1; hi += 1 }
-        val step = niceStep(hi - lo, 4)
+        val step = ChartAxis.step(hi - lo)
         val yMin = floor(lo / step) * step; val yMax = ceil(hi / step) * step
         // linke Spalte: breiteste Beschriftung
         var lw = 0f

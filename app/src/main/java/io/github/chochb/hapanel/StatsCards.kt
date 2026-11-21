@@ -85,7 +85,7 @@ class SeriesChart(ctx: Context) : View(ctx) {
         minY?.let { lo = if (fitY) min(lo, it) else it }
         maxY?.let { hi = if (fitY) max(hi, it) else it }
         if (lo == hi) { lo -= 1; hi += 1 }
-        val step = niceStep(hi - lo, 4)
+        val step = ChartAxis.step(hi - lo)
         val yMin = if (minY != null && !fitY) lo else floor(lo / step) * step
         val yMax = if (maxY != null && !fitY) hi else ceil(hi / step) * step
         var lw = 0f
@@ -142,27 +142,9 @@ class SeriesChart(ctx: Context) : View(ctx) {
     private fun xAxis(c: Canvas, left: Float, right: Float, y: Float) {
         text.color = C.DIM; text.textAlign = Paint.Align.CENTER
         val span = (t1 - t0).toDouble()
-        val maxLabels = ((right - left) / (60 * dp)).toInt().coerceAtLeast(2)
-        val cal = Calendar.getInstance().apply { timeInMillis = t0; set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
-        if (span <= 2.5 * 86400_000) {
-            val stepH = intArrayOf(1, 2, 3, 4, 6, 12, 24).firstOrNull { span / (it * 3600_000.0) <= maxLabels } ?: 24
-            val f = SimpleDateFormat("HH:mm", I18n.locale)
-            cal.add(Calendar.HOUR_OF_DAY, 1)
-            while (cal.get(Calendar.HOUR_OF_DAY) % stepH != 0) cal.add(Calendar.HOUR_OF_DAY, 1)
-            while (cal.timeInMillis < t1) {
-                c.drawText(f.format(cal.time), left + ((cal.timeInMillis - t0) / span * (right - left)).toFloat(), y, text)
-                cal.add(Calendar.HOUR_OF_DAY, stepH)
-            }
-        } else {
-            val days = span / 86400_000
-            val stepD = intArrayOf(1, 2, 3, 7, 14, 30, 61, 91).firstOrNull { days / it <= maxLabels } ?: 182
-            val f = SimpleDateFormat(if (stepD >= 30) "MMM" else "d. MMM", I18n.locale)
-            cal.set(Calendar.HOUR_OF_DAY, 0); cal.add(Calendar.DAY_OF_MONTH, 1)
-            while (cal.timeInMillis < t1) {
-                c.drawText(f.format(cal.time), left + ((cal.timeInMillis - t0) / span * (right - left)).toFloat(), y, text)
-                cal.add(Calendar.DAY_OF_MONTH, stepD)
-            }
-        }
+        val maxLabels = ((right - left) / (52 * dp)).toInt().coerceAtLeast(2)
+        for ((t, s) in ChartAxis.timeTicks(t0, t1, maxLabels, android.text.format.DateFormat.is24HourFormat(context)))
+            c.drawText(s, left + ((t - t0) / span * (right - left)).toFloat(), y, text)
     }
 }
 
@@ -274,7 +256,8 @@ object StatisticsGraphCard : CardType {
         chart.maxY = card.optDouble("max_y_axis", Double.NaN).takeIf { !it.isNaN() }
         chart.fitY = card.optBoolean("fit_y_data")
         fun load() {
-            val c = p.client ?: return
+            // noch nicht verbunden (Start): gleich erneut versuchen statt erst zum nächsten Intervall
+            val c = p.client?.takeIf { it.ready } ?: run { p.act.later(2000) { load() }; return }
             val ids = JSONArray().apply { ents.forEach { put(it.first) } }
             c.request(JSONObject().put("type", "recorder/get_statistics_metadata").put("statistic_ids", ids)) { okM, mm ->
                 val meta = HashMap<String, JSONObject>()
@@ -350,7 +333,8 @@ object HistoryGraphCard : CardType {
         val loading = TextView(ctx).apply { text = I18n.s(R.string.history_loading); setTextColor(C.DIM); gravity = Gravity.CENTER; haFont("s", 12f) }
         box.addView(loading, LinearLayout.LayoutParams(MATCH, ctx.dpi(60)))
         fun load() {
-            val c = p.client ?: return
+            // noch nicht verbunden (Start): gleich erneut versuchen statt erst zum nächsten Intervall
+            val c = p.client?.takeIf { it.ready } ?: run { p.act.later(2000) { load() }; return }
             val now = System.currentTimeMillis(); val start = now - (hours * 3_600_000).toLong()
             c.request(JSONObject().put("type", "history/history_during_period").put("start_time", StatsUtil.iso(start))
                 .put("entity_ids", JSONArray().apply { ents.forEach { put(it.first) } }).put("minimal_response", true)
@@ -459,7 +443,8 @@ object StatisticCard : CardType {
         card.optString("unit").ifEmpty { null }?.let { unit.text = it }
         val stat = card.optString("stat_type", "change")
         fun load() {
-            val c = p.client ?: return
+            // noch nicht verbunden (Start): gleich erneut versuchen statt erst zum nächsten Intervall
+            val c = p.client?.takeIf { it.ready } ?: run { p.act.later(2000) { load() }; return }
             val req = JSONObject().put("type", "recorder/statistic_during_period").put("statistic_id", id).put("types", JSONArray().put(stat))
             card.optJSONObject("period")?.let { per -> for (k in listOf("calendar", "fixed_period", "rolling_window")) per.optJSONObject(k)?.let { req.put(k, it) } }
             c.request(req) { ok, msg ->

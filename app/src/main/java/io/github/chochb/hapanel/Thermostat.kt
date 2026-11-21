@@ -55,9 +55,11 @@ class ThermostatCard(private val p: Panel, card: JSONObject, private val bare: B
     private val id = card.optString("entity")
     private val title = TextView(context).apply {
         haFont("l", 16f); setTextColor(C.TEXT); gravity = Gravity.CENTER
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        // .title: Schrift normal (400), line-height expanded (2 → 32 px), padding 8 30 → 48 hoch
+        typeface = Typeface.create("sans-serif", Typeface.NORMAL)
         maxLines = 1; ellipsize = TextUtils.TruncateAt.END
         setPadding(context.dpi(30), context.dpi(8), context.dpi(30), context.dpi(8))
+        minHeight = context.dpi(48)
     }
     private val gauge = ThermostatGauge(context) { v -> send(v) }.apply { currentPrimary = card.optBoolean("show_current_as_primary") }
     private val minus = roundButton("mdi:minus") { step(-1) }
@@ -131,7 +133,8 @@ class ThermostatCard(private val p: Panel, card: JSONObject, private val bare: B
             avail = w
             h = th + avail + fh
         }
-        val s = max(0, min(w, avail) - 2 * pad)
+        // HA: .container flex 1 (quadratisch, überlaufend), Regler mit padding 8 → Ring = verfügbare Höhe bzw. Breite − 16
+        val s = max(0, min(w - 2 * pad, avail))
         gauge.measure(MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(s, MeasureSpec.EXACTLY))
         val b = MeasureSpec.makeMeasureSpec(context.dpi(48), MeasureSpec.EXACTLY)
         minus.measure(b, b); plus.measure(b, b); more.measure(b, b)
@@ -303,17 +306,20 @@ class ThermostatGauge(ctx: Context, private val onSet: (Double) -> Unit) : View(
         val bigVal: Double? = if (currentPrimary && cur != null) cur else if (!currentPrimary && hasTarget) t else null
         val secondary = cls != "xs" && (if (currentPrimary) hasTarget else cur != null)
         val showBig = bigVal != null
-        val labelH = small * 1.5f
-        val bigH = bigSize * 1.15f
+        // HA (gemessen, lg): .label line-height 1.6 (25,6), ha-big-number 1.12 (63,84), je 8 px Abstand dazwischen
+        val labelH = small * 1.6f
+        val bigH = bigSize * 1.12f
+        val gap = sp(if (cls == "lg" || cls == "md") 8f else 4f)
         var total = labelH
-        if (showBig) total += bigH
-        if (secondary) total += labelH
+        if (showBig) total += bigH + gap
+        if (secondary) total += labelH + gap
         var y = cy - total / 2f
         // Label (Aktion bzw. Zustand)
         txt.typeface = medium; txt.textSize = small; txt.color = act ?: C.TEXT
         drawCentered(c, label, cx, y + labelH / 2f)
         y += labelH
         if (showBig) {
+            y += gap
             val dec = if (currentPrimary) 1 else decimals()
             val str = String.format(I18n.locale, "%.${dec}f", bigVal)
             val intPart = str.substringBefore(',')
@@ -336,16 +342,18 @@ class ThermostatGauge(ctx: Context, private val onSet: (Double) -> Unit) : View(
             y += bigH
         }
         if (secondary) {
+            y += gap
             // Ist mit Thermometer bzw. (show_current_as_primary) Soll mit Thermostat-Symbol wie HA
             val v = if (currentPrimary) t!! else cur!!
             val curStr = String.format(I18n.locale, "%.${if (currentPrimary) decimals() else 1}f", v) + " " + unit
             txt.typeface = Mdi.typeface; txt.textSize = small
             val icon = Mdi.glyph(if (currentPrimary) "mdi:thermostat" else "mdi:thermometer") ?: ""
-            val wi = txt.measureText(icon)
+            val wi = txt.measureText(icon) + sp(4f)   // Abstand Symbol – Text wie HA
             txt.typeface = medium
             val wt = txt.measureText(curStr)
             val x0 = cx - (wi + wt) / 2f
-            txt.color = C.TEXT
+            // .label: Farbe der Aktion wie die obere Zeile (Heizen orange)
+            txt.color = act ?: C.TEXT
             val fm = txt.fontMetrics
             val base = y + labelH / 2f - (fm.ascent + fm.descent) / 2f
             txt.typeface = Mdi.typeface; c.drawText(icon, x0, base, txt)

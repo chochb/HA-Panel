@@ -123,6 +123,19 @@ object EntitiesCard : CardType {
             "number", "input_number" -> numberControl(ctx, p, id, d)
             "input_datetime" -> dateTimeControl(ctx, p, id)
             "input_text", "text" -> textControl(ctx, p, id, d)
+            // hui-lock-entity-row: Textknopf Entriegeln/Verriegeln
+            "lock" -> textButton(ctx, "") {
+                val locked = p.state(id)?.state == "locked"
+                p.callEntity(if (locked) "lock.unlock" else "lock.lock", id)
+            }.also { b -> p.bind(id) {
+                val st = p.state(id)
+                b.text = if (st?.state == "locked") (if (I18n.de) "Entriegeln" else "Unlock") else (if (I18n.de) "Verriegeln" else "Lock")
+                b.isEnabled = st?.state != "unavailable"; b.alpha = if (b.isEnabled) 1f else 0.4f
+            } }
+            // hui-cover-entity-row / ha-cover-controls: Öffnen, Stopp, Schließen
+            "cover" -> coverControls(ctx, p, id)
+            // hui-input-select-entity-row / hui-select-entity-row: Auswahl
+            "input_select", "select" -> selectControl(ctx, p, id, d)
             else -> if (d in Ha.TOGGLEABLE) RowSwitch(ctx) { p.toggle(id) }.also { sw ->
                 p.bind(id) { sw.checked = p.state(id)?.state == "on"; sw.isEnabled = p.state(id)?.state != "unavailable" }
             } else null
@@ -147,7 +160,7 @@ object EntitiesCard : CardType {
     }
 
     private fun iconColor(id: String, st: EntityState?, stateColor: Boolean): Int =
-        if (stateColor && StateColor.isActive(id, st)) StateColor.stateColor(id, st) ?: StateColor.ICON else StateColor.ICON
+        StdUtil.iconColor(id, st, stateColor)   // wie state-badge: auch inaktive Zustandsfarben (Schloss verriegelt grün)
 
     /** Abschnittszeile: Trennlinie über die ganze Breite, darunter die Beschriftung (500, 16 dp Abstand). */
     private fun section(ctx: Context, label: String): View = LinearLayout(ctx).apply {
@@ -158,6 +171,62 @@ object EntitiesCard : CardType {
             text = label; haFont("m", 14f); setTextColor(C.TEXT)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(8); topMargin = ctx.dpi(16); bottomMargin = ctx.dpi(8) })
+    }
+
+    /** ha-cover-controls: Pfeil hoch, Stopp, Pfeil runter (je 48, deaktiviert nach Zustand/Position). */
+    private fun coverControls(ctx: Context, p: Panel, id: String): View {
+        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        fun b(icon: String, svc: String) = IconView(ctx, 24, false).apply {
+            set(icon, C.TEXT, false); isClickable = true
+            background = null
+            setOnClickListener { p.callEntity("cover.$svc", id) }
+        }
+        val up = b("mdi:arrow-up", "open_cover"); val stop = b("mdi:stop", "stop_cover"); val down = b("mdi:arrow-down", "close_cover")
+        for (v in listOf(up, stop, down)) row.addView(v, LinearLayout.LayoutParams(ctx.dpi(48), ctx.dpi(48)))
+        p.bind(id) {
+            val st = p.state(id); val s = st?.state
+            val f = st?.attrs?.optInt("supported_features") ?: 0
+            val pos = st?.attrs?.optDouble("current_position", Double.NaN) ?: Double.NaN
+            val fullyOpen = if (!pos.isNaN()) pos >= 100 else s == "open"
+            val fullyClosed = if (!pos.isNaN()) pos <= 0 else s == "closed"
+            fun en(v: IconView, on: Boolean, supported: Boolean) {
+                v.visibility = if (supported) View.VISIBLE else View.INVISIBLE
+                v.isEnabled = on && s != "unavailable"
+                v.setTextColor(if (v.isEnabled) C.TEXT else Theme.color("disabled-text-color", HaUi.alpha(C.TEXT, 0.38f)))
+            }
+            en(up, !fullyOpen && s != "opening", f and 1 != 0)
+            en(stop, true, f and 8 != 0)
+            en(down, !fullyClosed && s != "closing", f and 2 != 0)
+        }
+        return row
+    }
+
+    /** Auswahl (input_select/select): aktuelle Option mit Pfeil, Tippen öffnet die Liste. */
+    private fun selectControl(ctx: Context, p: Panel, id: String, d: String): View {
+        val t = TextView(ctx).apply {
+            haFont("m", 14f); setTextColor(C.TEXT); gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            maxLines = 1; ellipsize = TextUtils.TruncateAt.END; minHeight = ctx.dpi(40)
+            compoundDrawablePadding = ctx.dpi(4); setPadding(ctx.dpi(8), 0, 0, 0)
+        }
+        p.bind(id) {
+            val st = p.state(id)
+            t.text = android.text.SpannableStringBuilder(st?.state?.let { Registry.translateState(id, it, "") ?: it } ?: "–").append("  ").append(
+                android.text.SpannableString(Mdi.glyph("mdi:menu-down") ?: "▾").apply { setSpan(MdiSpanSel(ctx.dpf(20f)), 0, length, 0) })
+        }
+        t.setOnClickListener {
+            val st = p.state(id) ?: return@setOnClickListener
+            val opts = st.attrs.optJSONArray("options") ?: return@setOnClickListener
+            val list = (0 until opts.length()).map { opts.optString(it) }
+            HaUi.choose(ctx, Ha.friendly(st, id), list.map { Registry.translateState(id, it, "") ?: it }, list.map { null }, list.indexOf(st.state)) { i ->
+                p.callEntity("$d.select_option", id, org.json.JSONObject().put("option", list[i]))
+            }
+        }
+        return t
+    }
+
+    private class MdiSpanSel(private val px: Float) : android.text.style.MetricAffectingSpan() {
+        override fun updateDrawState(tp: android.text.TextPaint) { tp.typeface = Mdi.typeface; tp.textSize = px }
+        override fun updateMeasureState(tp: android.text.TextPaint) { tp.typeface = Mdi.typeface; tp.textSize = px }
     }
 
     private fun textButton(ctx: Context, label: String, onClick: () -> Unit): TextView = TextView(ctx).apply {

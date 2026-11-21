@@ -2,6 +2,139 @@
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
     {
+      "version": "1.42",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "weather-forecast",
+      "text": "Zeitformat „0:00“ statt „00:00“, Tageskennung („So“) auch vor dem ersten Eintrag, CSS-Zeilenhöhen (Vorhersage 1, Kopf 1,2), Abstand Symbol–Text 16"
+    },
+    {
+      "version": "1.42",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "thermostat",
+      "text": "Titel normal 48 hoch, Regler = verfügbare Höhe, Abstände Zustand/Zahl/Ziel wie HA (1,6 / 1,12 / 8 px), Zielangabe in Aktionsfarbe"
+    },
+    {
+      "version": "1.42",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "statistics-graph",
+      "text": "Achsen wie ECharts (5 Teile, Mitternacht als Datum, „4:00“); Laden erst nach Anmeldung (vorher hing „wird geladen“)"
+    },
+    {
+      "version": "1.42",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "history-graph",
+      "text": "Achsen wie ECharts; Laden erst nach Anmeldung"
+    },
+    {
+      "version": "1.42",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "entity",
+      "text": "neu: Entitätskarte (Name, Symbol, Wert + Einheit, attribute, unit, state_color, color, footer buttons)"
+    },
+    {
+      "version": "1.42",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "sensor",
+      "text": "neu: Sensorkarte mit Verlauf (graph: line, hours_to_show)"
+    },
+    {
+      "version": "1.42",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "glance",
+      "text": "neu: Glance (Spalten, show_name/icon/state, state_color)"
+    },
+    {
+      "version": "1.42",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "gauge",
+      "text": "neu: Gauge (min/max, severity, segments, needle, Text skaliert wie ha-gauge)"
+    },
+    {
+      "version": "1.42",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "light",
+      "text": "neu: Lichtkarte (Rundregler Helligkeit, Lampenknopf, Helligkeit/Name)"
+    },
+    {
+      "version": "1.42",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "picture-entity",
+      "text": "neu: Bild einer Entität mit Name/Zustand-Leiste"
+    },
+    {
+      "version": "1.42",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "picture-glance",
+      "text": "neu: Bild mit Leiste, Titel und Symboltasten (umschaltbar rechts)"
+    },
+    {
+      "version": "1.42",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "alarm-panel",
+      "text": "neu: Alarmkarte (Zustandsmarke, Aktionsknöpfe; Code über Detaildialog)"
+    },
+    {
+      "version": "1.42",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "entity-filter",
+      "text": "neu: Entitätsfilter (conditions, state_filter) in innerer Karte, state_color an"
+    },
+    {
+      "version": "1.42",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "media-control",
+      "text": "neu: Medienkarte (Farben aus dem Cover, Tasten nach Funktionen, Medien durchsuchen/gruppieren)"
+    },
+    {
+      "version": "1.42",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "entities",
+      "text": "Zeilen: Schloss mit Entriegeln/Verriegeln, Rollladen mit Auf/Stopp/Ab, Auswahl (input_select/select); Symbolfarben wie state-badge"
+    },
+    {
+      "version": "1.42",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "markdown",
+      "text": "title, show_empty, tap/hold/double_tap_action"
+    },
+    {
+      "version": "1.42",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "button",
+      "text": "color, state_color, icon_height"
+    },
+    {
+      "version": "1.42",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "picture",
+      "text": "alt_text als Beschreibung"
+    },
+    {
+      "version": "1.42",
+      "date": "2026-11-22",
+      "kind": "badge",
+      "type": "entity",
+      "text": "show_entity_picture, display_type, state_content"
+    },
+    {
       "version": "1.41",
       "date": "2026-11-21",
       "kind": "app",

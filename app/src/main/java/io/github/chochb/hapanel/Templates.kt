@@ -218,13 +218,28 @@ object Templates {
             // text-align: var(--card-text-align, inherit), z. B. Kopfkarte einer Ansicht mit Layout „center“
             if (Theme.raw("card-text-align")?.trim() == "center") gravity = Gravity.CENTER_HORIZONTAL
         }
-        render(p, card.optString("content")) { r -> tv.text = markdown(r, ctx.resources.displayMetrics.density) }
+        // title: ha-card-Kopf über dem Inhalt (ha-markdown dann padding 0 16 16)
+        val title = card.optString("title").ifEmpty { null }
+        val root: View = if (title != null && !card.optBoolean("text_only")) LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = tv.background; tv.background = null
+            tv.setPadding(ctx.dpi(16), 0, ctx.dpi(16), ctx.dpi(16))
+            addView(cardHeader(ctx, title)); addView(tv, LinearLayout.LayoutParams(MATCH, WRAP))
+        } else tv
+        val showEmpty = card.optBoolean("show_empty", true)
+        render(p, card.optString("content")) { r ->
+            tv.text = markdown(r, ctx.resources.displayMetrics.density)
+            // show_empty: false → Karte ausblenden, solange der Inhalt leer ist
+            if (!showEmpty) root.visibility = if (r.isBlank()) View.GONE else View.VISIBLE
+        }
         if (!card.optBoolean("text_only")) CardMod.watch(card, p) { s ->
-            tv.background = cardShape(ctx, s.background ?: C.TILE, !s.noBorder, s.radius)
+            root.background = cardShape(ctx, s.background ?: C.TILE, !s.noBorder, s.radius)
             (s.color ?: s.text)?.let { tv.setTextColor(it) }
             s.applyFont(tv)
         }
-        return tv
+        if (card.has("tap_action") || card.has("hold_action") || card.has("double_tap_action"))
+            attachActions(root, p, card, card.optString("entity").ifEmpty { null }, "none", defHold = "none")
+        return root
     }
 
     fun mushroomTemplate(card: JSONObject, p: Panel): View {

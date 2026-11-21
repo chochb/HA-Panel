@@ -10,6 +10,7 @@ import android.widget.TextClock
 import android.widget.TextView
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.roundToInt
 
 /** Button und Shortcut. */
 object ButtonCard : CardType {
@@ -19,7 +20,7 @@ object ButtonCard : CardType {
     override val specs = mapOf(
         "button" to """
             {
-              "keys": ["theme", 
+              "keys": ["theme", "color", "state_color", "icon_height",
                 "entity",
                 "name",
                 "label",
@@ -62,7 +63,9 @@ object ButtonCard : CardType {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             background = cardBg(ctx); setPadding(ctx.dpi(6), ctx.dpi(6), ctx.dpi(6), ctx.dpi(6))
         }
-        val icon = IconView(ctx, 30, false)
+        // icon_height (z. B. „40px“) setzt die Symbolgröße
+        val iconH = card.optString("icon_height").ifEmpty { null }?.let { Theme.len(it) }?.roundToInt()
+        val icon = IconView(ctx, iconH ?: 30, false)
         val label = TextView(ctx).apply { textSize = 13f; setTextColor(C.TEXT); gravity = Gravity.CENTER; maxLines = 2 }
         if (card.optBoolean("show_icon", true)) col.addView(icon, LinearLayout.LayoutParams(WRAP, WRAP))
         val showName = card.optBoolean("show_name", true)
@@ -71,8 +74,16 @@ object ButtonCard : CardType {
         val iconCfg = card.optString("icon").ifEmpty { null }
         p.bind(id) {
             val st = id?.let { p.state(it) }
-            icon.set(iconCfg ?: id?.let { Icons.forEntity(it, st) } ?: "mdi:gesture-tap",
-                if (id != null && Ha.isActive(st)) Ha.activeColor(Ha.domain(id), st) else C.TEXT, false)
+            // state_color (Standard an) und color wie hui-button-card _computeColor
+            val stateColor = card.optBoolean("state_color", true)
+            val cfgColor = card.optString("color").ifEmpty { null }
+            val col = when {
+                id == null || !stateColor -> C.TEXT
+                !StateColor.isActive(id, st) -> C.TEXT
+                cfgColor != null && cfgColor != "state" -> StateColor.named(cfgColor) ?: Theme.parse(cfgColor) ?: Ha.activeColor(Ha.domain(id), st)
+                else -> Ha.activeColor(Ha.domain(id), st)
+            }
+            icon.set(iconCfg ?: id?.let { Icons.forEntity(it, st) } ?: "mdi:gesture-tap", col, false)
             val n = card.optString("label").ifEmpty { null } ?: Ha.cardName(card, "name", st, id)
             label.text = listOfNotNull(if (showName) n else null, if (showState && id != null) Ha.stateText(id, st) else null).joinToString("\n")
         }

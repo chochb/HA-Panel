@@ -147,7 +147,10 @@ object Ha {
                 val unit = st.attrs.optString("unit_of_measurement")
                 val num = s.toDoubleOrNull()
                 val dp = Registry.precision(id)
-                val v = if (num != null && dp != null) String.format(I18n.locale, "%.${dp}f", num)
+                // input_number/number: Nachkommastellen aus step (HA getNumberFormatOptions), z. B. step 1 → „42“
+                val stepDp = if (domain(id) != "sensor") st.attrs.optString("step").takeIf { it.isNotEmpty() }?.let { stp ->
+                    stp.toDoubleOrNull()?.let { if (it % 1.0 == 0.0) 0 else stp.substringAfter('.', "").trimEnd('0').length } } else null
+                val v = if (num != null && (dp ?: stepDp) != null) String.format(I18n.locale, "%.${dp ?: stepDp}f", num)
                     else if (num != null) fmtNum(s) else Registry.translateState(id, s, dc) ?: s
                 if (unit.isNotEmpty()) "$v $unit" else v
             }

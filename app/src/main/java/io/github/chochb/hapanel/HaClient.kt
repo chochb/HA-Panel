@@ -309,6 +309,9 @@ class HaClient(
     }
 
     /** Einzelne Anfrage, cb(ok, ganze Antwort). */
+    /** Verbunden und angemeldet: request/subscribe werden gesendet (sonst -1 ohne Rückruf). */
+    val ready: Boolean get() = ws != null && authOk
+
     fun request(payload: JSONObject, cb: (Boolean, JSONObject) -> Unit): Int {
         val s = ws ?: return -1
         if (!authOk) return -1

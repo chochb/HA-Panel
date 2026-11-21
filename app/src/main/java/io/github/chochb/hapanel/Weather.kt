@@ -183,6 +183,13 @@ class WeatherCard(private val p: Panel, private val card: JSONObject, private va
     private var nameBlank = false
     private var widthCls = ""; private var short = false
 
+    /** CSS line-height als Faktor der Schriftgröße: Textzeile (ohne Font-Padding) per Rand auf die Zeilenhöhe bringen. */
+    private fun lh(tv: TextView, factor: Float): LayoutParams {
+        val fm = tv.paint.fontMetricsInt
+        val m = Math.round((tv.textSize * factor - (fm.descent - fm.ascent)) / 2f)
+        return LayoutParams(WRAP, WRAP).apply { topMargin = m; bottomMargin = m }
+    }
+
     private fun text(sp: Float, col: Int) = TextView(context).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, sp); setTextColor(col); maxLines = 1
         ellipsize = TextUtils.TruncateAt.END; includeFontPadding = false; setLineSpacing(0f, 1f)
@@ -317,7 +324,8 @@ class WeatherCard(private val p: Panel, private val card: JSONObject, private va
         val hourly = type == "hourly"; val twice = type == "twice_daily"
         val grouped = !short && (hourly || twice)
         val inline = short && (hourly || twice)
-        val tf = SimpleDateFormat("HH:mm", I18n.locale)
+        // formatTime wie HA (Intl, hour: numeric): „0:00“ statt „00:00“; 12-h-Sprachen mit am/pm
+        val tf = SimpleDateFormat(if (android.text.format.DateFormat.is24HourFormat(context)) "H:mm" else "h:mm a", I18n.locale)
         // Wochentag kurz ohne Punkt („Do“ wie HA)
         val wf = object : SimpleDateFormat("EEE", I18n.locale) {
             override fun format(d: java.util.Date, sb: StringBuffer, fp: java.text.FieldPosition): StringBuffer {
@@ -335,9 +343,11 @@ class WeatherCard(private val p: Panel, private val card: JSONObject, private va
             val d = parse(o.optString("datetime"))
             val key = d?.let { dayKey(it) }
             val t = o.optDouble("temperature", Double.NaN); val tl = o.optDouble("templow", Double.NaN)
-            if (inline && d != null && key != prevKey && prevKey != null && key != today) {
+            // HA _renderInlineDayGroupLabel: beim ersten Eintrag und bei Tageswechsel, nur nicht für heute
+            if (inline && d != null && key != prevKey && key != today) {
                 forecast.addView(item().apply {
-                    addView(text(12f, C.DIM).apply { text = wf.format(d); setTypeface(typeface, android.graphics.Typeface.BOLD) })
+                    val tv = text(12f, C.DIM).apply { text = wf.format(d); setTypeface(typeface, android.graphics.Typeface.BOLD) }
+                    addView(tv, lh(tv, 1f))
                 })
             }
             prevKey = key
@@ -356,7 +366,7 @@ class WeatherCard(private val p: Panel, private val card: JSONObject, private va
                 hourly -> d?.let { tf.format(it) } ?: ""
                 else -> d?.let { wf.format(it) } ?: ""
             }
-            slot.addView(text(12f, C.DIM).apply { text = label })
+            text(12f, C.DIM).apply { text = label }.let { slot.addView(it, lh(it, 1f)) }
             val cond = o.optString("condition")
             if (cond.isNotEmpty()) {
                 val box = android.widget.FrameLayout(context).apply { setPadding(0, context.dpi(iconPad), 0, context.dpi(iconPad)) }
@@ -368,9 +378,10 @@ class WeatherCard(private val p: Panel, private val card: JSONObject, private va
                     android.widget.FrameLayout.LayoutParams(context.dpi(iconDp), context.dpi(iconDp)))
                 slot.addView(box)
             }
-            slot.addView(text(16f, C.TEXT).apply { text = if (t.isNaN()) "—" else num(t) + "°" })
+            // .forecast .temp: line-height 1 (Zeilen 12 + 4 + Symbol + 4 + 16 wie HA)
+            text(16f, C.TEXT).apply { text = if (t.isNaN()) "—" else num(t) + "°" }.let { slot.addView(it, lh(it, 1f)) }
             val lowTxt = if (!tl.isNaN()) num(tl) + "°" else if (hourly) "" else "—"
-            if (lowTxt.isNotEmpty()) slot.addView(text(16f, C.DIM).apply { text = lowTxt })
+            if (lowTxt.isNotEmpty()) text(16f, C.DIM).apply { text = lowTxt }.let { slot.addView(it, lh(it, 1f)) }
             forecast.addView(slot)
         }
     }
@@ -401,11 +412,14 @@ class WeatherCard(private val p: Panel, private val card: JSONObject, private va
         val iconDp = when { vvn || short -> 48; narrow -> 52; else -> 64 }
         (iconBox.layoutParams as LayoutParams).apply {
             width = context.dpi(iconDp); height = context.dpi(iconDp)
-            marginEnd = if (vvn) 0 else context.dpi(16)
+            // margin-right 16 (marginEnd allein wird hier vor dem Messen nicht aufgelöst)
+            marginEnd = if (vvn) 0 else context.dpi(16); rightMargin = marginEnd
         }
         mdiIcon.setTextSize(TypedValue.COMPLEX_UNIT_DIP, iconDp.toFloat())
         val big = when { narrow -> 20f; short -> 24f; else -> 28f }
         state.setTextSize(TypedValue.COMPLEX_UNIT_DIP, big)
+        // --ha-line-height-condensed (1.2) für Zustand und Name
+        state.layoutParams = lh(state, 1.2f); name.layoutParams = lh(name, 1.2f); attr.layoutParams = lh(attr, 1.2f).apply { gravity = Gravity.END }
         temp.configure(big, if (narrow) 16f else 24f, if (narrow) 16 else 24)
         name.visibility = if (vn || nameBlank) GONE else VISIBLE
         attr.visibility = if (vn) GONE else VISIBLE

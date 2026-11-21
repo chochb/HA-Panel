@@ -89,13 +89,18 @@ object MarkdownCard : CardType {
             {
               "keys": ["theme", 
                 "content",
-                "text_only"
+                "text_only",
+                "title",
+                "show_empty",
+                "tap_action",
+                "hold_action",
+                "double_tap_action"
               ],
               "partial": {
                 "card_mod": {"en": "Custom styling (card_mod): the display takes over background, border: none and text/icon colours set via variables (also with Jinja) – other CSS (fonts, spacing, layout) stays default", "de": "Eigenes Styling (card_mod): Das Display übernimmt Hintergrund, „border: none“ und Text-/Symbolfarben über Variablen (auch mit Jinja) – übriges CSS (Schrift, Abstände, Aufbau) bleibt Standard"}
               },
               "superfluous": [
-                "entity_id"
+                "entity_id", "entity_ids", "card_size"
               ]
             }
         """.trimIndent(),
@@ -162,6 +167,7 @@ object PictureCard : CardType {
                 "image",
                 "image_entity",
                 "entity",
+                "alt_text",
                 "tap_action",
                 "hold_action",
                 "double_tap_action"
@@ -169,5 +175,8 @@ object PictureCard : CardType {
             }
         """.trimIndent(),
     )
-    override fun create(card: JSONObject, p: Panel): View? = Bubble.picture(card, p, Cards.lp(card).rows > 0)
+    override fun create(card: JSONObject, p: Panel): View? = Bubble.picture(card, p, Cards.lp(card).rows > 0).apply {
+        // alt_text: Beschreibung für Bedienungshilfen (wie img alt)
+        card.optString("alt_text").ifEmpty { null }?.let { contentDescription = it }
+    }
 }

@@ -107,9 +107,18 @@ object Badges {
             }
             "entity" -> {
                 val id = card.optString("entity")
+                // display_type (ältere Form): minimal = nur Symbol, complete = Name + Zustand, standard = Zustand
+                val dt = card.optString("display_type").ifEmpty { null }
                 val showIcon = truthy(card.opt("show_icon"), true)
-                val showName = truthy(card.opt("show_name"), false)
-                val showState = truthy(card.opt("show_state"), true)
+                val showName = truthy(card.opt("show_name"), dt == "complete")
+                val showState = truthy(card.opt("show_state"), dt != "minimal")
+                // show_entity_picture: Bild der Entität (rund 24) statt Symbol
+                val pic = if (truthy(card.opt("show_entity_picture"), false)) android.widget.ImageView(ctx).apply {
+                    scaleType = android.widget.ImageView.ScaleType.CENTER_CROP; clipToOutline = true
+                    background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL }
+                    visibility = View.GONE
+                }.also { pill.addView(it, 0, LinearLayout.LayoutParams(ctx.dpi(24), ctx.dpi(24)).apply { marginStart = -ctx.dpi(6) }) } else null
+                var lastPic: String? = null
                 if (!showIcon) icon.visibility = View.GONE
                 val iconCfg = card.optString("icon").ifEmpty { null }
                 p.bind(id) {
@@ -126,9 +135,16 @@ object Badges {
                         else -> StateColor.stateColor(id, st)
                     } ?: if (active) C.PRIMARY else StateColor.INACTIVE
                     icon.set(iconCfg ?: Icons.forEntity(id, st), col, false)
+                    if (pic != null) {
+                        val url = st?.attrs?.optString("entity_picture")?.ifEmpty { null }
+                        pic.visibility = if (url != null && showIcon) View.VISIBLE else View.GONE
+                        icon.visibility = if (url != null || !showIcon) View.GONE else View.VISIBLE
+                        if (url != null && url != lastPic) { lastPic = url; Images.load(url, pic, ctx.dpi(48)) }
+                    }
                     // wie hui-entity-badge: Name und Zustand → label = Name, Inhalt = Zustand (zwei Zeilen)
                     val name = if (showName) Ha.cardName(card, "name", st, id) else null
-                    val state = if (showState) Ha.stateText(id, st) else null
+                    // state_content: eigene Zustandsangabe (Attribute, last_changed …) wie Kacheln
+                    val state = if (showState) (if (card.has("state_content")) Ha.stateContent(id, st, card.opt("state_content")) else Ha.stateText(id, st)) else null
                     lab.text = if (name != null && state != null) name else ""
                     lab.visibility = if (name != null && state != null) View.VISIBLE else View.GONE
                     val content = state ?: name
