@@ -40,6 +40,9 @@ object Bubble {
     private val BG_BUTTON get() = Theme.color(arrayOf("bubble-button-main-background-color", "bubble-main-background-color", "background-color-2", "secondary-background-color"), C.BTN)
     private val BG_ICON get() = Theme.color(arrayOf("bubble-icon-background-color", "bubble-secondary-background-color", "card-background-color", "ha-card-background"), C.BTN)
     private val BG_SUB get() = Theme.color(arrayOf("bubble-sub-button-background-color", "bubble-icon-background-color", "bubble-secondary-background-color", "card-background-color", "ha-card-background"), C.BTN)
+    /** Pop-up-Hintergrund: Bubble-styles (.bubble-pop-up, .bubble-pop-up-background; nur einfache Farben) vor Theme. */
+    private fun popupBg(card: JSONObject): Int = listOf("bubble-pop-up", "bubble-pop-up-background").firstNotNullOfOrNull { c ->
+        BubbleStyles.props(card, c).let { it["background-color"] ?: it["background"] }?.takeIf { !it.contains("\${") }?.let { Theme.parse(it) } } ?: BG_POPUP
     private val BG_POPUP get() = Theme.color(arrayOf("bubble-pop-up-main-background-color", "bubble-pop-up-background-color", "bubble-secondary-background-color", "background-color", "secondary-background-color"), C.DIALOG)
 
     /**
@@ -422,7 +425,7 @@ object Bubble {
         val ctx = p.act
         val col = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundBg(BG_POPUP, ctx.dpf(Theme.px("bubble-pop-up-border-radius") ?: 20f))
+            background = roundBg(popupBg(card), ctx.dpf(Theme.px("bubble-pop-up-border-radius") ?: 20f))
             setPadding(ctx.dpi(14), ctx.dpi(14), ctx.dpi(14), ctx.dpi(18))
         }
         val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -480,7 +483,7 @@ object Bubble {
         d.window?.setGravity(if (top) Gravity.TOP else Gravity.BOTTOM)
         if (top) {
             BubbleStyles.radii(ctx, BubbleStyles.props(card, "bubble-pop-up")["border-radius"]
-                ?: BubbleStyles.props(card, "bubble-pop-up-background")["border-radius"])?.let { col.background = BubbleStyles.radiiBg(BG_POPUP, it) }
+                ?: BubbleStyles.props(card, "bubble-pop-up-background")["border-radius"])?.let { col.background = BubbleStyles.radiiBg(popupBg(card), it) }
             d.window?.setWindowAnimations(0)
             col.alpha = 0f
             col.post { col.translationY = -col.height.toFloat(); col.alpha = 1f; col.animate().translationY(0f).setDuration(280).start() }

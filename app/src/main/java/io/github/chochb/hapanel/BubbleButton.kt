@@ -47,7 +47,10 @@ object BubbleButton {
         val type = if (kind == "button") card.optString("button_type", if (id == null) "name" else "switch") else "state-$kind"
         val layout = layoutOf(card)
         val large = layout.startsWith("large")
-        val radius = Theme.len("var(--bubble-$kind-border-radius, var(--bubble-border-radius, 28px))") ?: 28f
+        // Stil-Standard: Bubble-styles (.bubble-button-card-container/.bubble-container) vor Theme-Variablen
+        val radius = BubbleStyles.props(card, "bubble-button-card-container")["border-radius"]?.let { BubbleStyles.firstLen(it) }
+            ?: BubbleStyles.props(card, "bubble-container")["border-radius"]?.let { BubbleStyles.firstLen(it) }
+            ?: Theme.len("var(--bubble-$kind-border-radius, var(--bubble-border-radius, 28px))") ?: 28f
         val bg = Theme.color(arrayOf("bubble-$kind-main-background-color", "bubble-main-background-color", "background-color-2", "secondary-background-color"), C.BTN)
         val root = FrameLayout(ctx).apply { background = Bubble.surface(ctx, bg, radius); minimumHeight = ctx.dpi(56) }
         // innere, gerundet beschnittene Ebene für Schalterfarbe und Reglerfüllung
@@ -66,8 +69,9 @@ object BubbleButton {
         root.addView(row, FrameLayout.LayoutParams(MATCH, MATCH))
         // Symbolfläche
         val iconSize = if (large) 42 else 38
+        val iconBg = GradientDrawable()
         val iconBox = FrameLayout(ctx).apply {
-            background = GradientDrawable().apply {
+            background = iconBg.apply {
                 setColor(Theme.color(arrayOf("bubble-$kind-icon-background-color", "bubble-icon-background-color", "bubble-secondary-background-color", "card-background-color", "ha-card-background"), C.BTN))
                 val r = Theme.len("var(--bubble-$kind-icon-border-radius, var(--bubble-icon-border-radius, var(--bubble-border-radius, 50%)))", iconSize.toFloat()) ?: (iconSize / 2f)
                 cornerRadius = ctx.dpf(r.coerceAtMost(iconSize / 2f))
@@ -119,6 +123,7 @@ object BubbleButton {
             row.addView(box, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginEnd = ctx.dpi(8) })
         }
 
+        val styled = BubbleStyles.has(card)
         val iconCfg = card.optString("icon").ifEmpty { null }
         val forceIcon = card.optBoolean("force_icon", false)
         val accent = card.optBoolean("use_accent_color", false)
@@ -129,7 +134,8 @@ object BubbleButton {
             val on = id != null && Ha.isActive(st)
             val unavailable = id != null && (st == null || st.state == "unavailable")
             root.alpha = if (unavailable) 0.5f else 1f
-            val activeColor = if (on && type != "name") Ha.activeColor(Ha.domain(id!!), st) else C.TEXT
+            val activeColor = (if (styled) BubbleStyles.colorOf(card, ICON, listOf("color"), st, p) else null)
+                ?: if (on && type != "name") Ha.activeColor(Ha.domain(id!!), st) else C.TEXT
             icon.set(iconFor?.invoke(st) ?: iconCfg ?: id?.let { Icons.forEntity(it, st) } ?: "mdi:gesture-tap", activeColor, false)
             icon.alpha = if (id != null && !on) 0.6f else 1f
             // Bild der Entität (entity_picture), außer force_icon
@@ -152,6 +158,7 @@ object BubbleButton {
                 tint.setBackgroundColor(c); tint.alpha = a
             }
             range?.refresh()
+            if (styled) applyStyles(card, p, st, root, bg, radius, iconBg, icon, name, state, unavailable)
         }
         // Aktionen: tap_action für die Karte, button_action für den Hintergrund (bubble-card); Symbol: more-info
         val actions = card.optJSONObject("button_action")?.let { ba ->
@@ -163,6 +170,32 @@ object BubbleButton {
         attachActions(iconBox, p, actions, id, if (id != null) "more-info" else defTap, defHold = "none")
         return root
     }
+
+    private val CONT = listOf("bubble-button-card-container", "bubble-container")
+    private val ICON = listOf("bubble-main-icon", "bubble-icon")
+    private val BG = listOf("background-color", "background")
+
+    /**
+     * Bubble-styles nach dem Stil-Standard auf die nativen Teile legen (je Zustand, wegen ${…}):
+     * Kartenfläche (Hintergrund, opacity), Symbolfläche (Hintergrund), Name/Zustand (color, font-size, font-weight, opacity),
+     * Symbol (opacity; color über activeColor). Nicht gesetzte Eigenschaften bleiben beim Standardaussehen.
+     */
+    private fun applyStyles(card: JSONObject, p: Panel, st: EntityState?, root: View, bg: Int, radius: Float,
+                            iconBg: GradientDrawable, icon: View, name: TextView, state: TextView, unavailable: Boolean) {
+        val ctx = p.act
+        root.background = Bubble.surface(ctx, BubbleStyles.colorOf(card, CONT, BG, st, p) ?: bg, radius)
+        BubbleStyles.value(card, CONT, "opacity", st, p)?.let { BubbleStyles.alpha(it) }?.let { root.alpha = it * (if (unavailable) 0.5f else 1f) }
+        BubbleStyles.colorOf(card, listOf("bubble-icon-container"), BG, st, p)?.let { iconBg.setColor(it) }
+        BubbleStyles.value(card, ICON, "opacity", st, p)?.let { BubbleStyles.alpha(it) }?.let { icon.alpha = it }
+        for ((tv, cls, defSize, defW) in listOf(Quad(name, "bubble-name", 13f, 600), Quad(state, "bubble-state", 12f, 400))) {
+            val c = listOf(cls)
+            BubbleStyles.colorOf(card, c, listOf("color"), st, p)?.let { tv.setTextColor(it) }
+            BubbleStyles.value(card, c, "font-size", st, p)?.let { tv.textSize = Theme.fs(it, defSize) }
+            BubbleStyles.value(card, c, "font-weight", st, p)?.let { tv.typeface = Theme.typeface(Theme.fw(it, defW)) }
+            BubbleStyles.value(card, c, "opacity", st, p)?.let { BubbleStyles.alpha(it) }?.let { tv.alpha = it }
+        }
+    }
+    private data class Quad(val tv: TextView, val cls: String, val size: Float, val weight: Int)
 
     fun accentColor(): Int = Theme.parse("var(--bubble-button-accent-color, var(--bubble-accent-color, var(--bubble-default-color, var(--accent-color))))") ?: C.PRIMARY
 }
