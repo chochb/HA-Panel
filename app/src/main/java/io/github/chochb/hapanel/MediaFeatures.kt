@@ -11,17 +11,36 @@ import kotlin.math.roundToInt
 
 // Kachelfunktionen: Medien
 
+/** HA stateActive für media_player: aktiv außer standby, off, unavailable, unknown. */
+internal fun mediaActive(st: EntityState?): Boolean = st != null && st.state !in setOf("standby", "off", "unavailable", "unknown")
+
+/** Tastenzustand wie media-player-playback-controls (HA 2026.11): Taste deaktiviert, wenn sie im Zustand nicht greift. */
+private fun mediaContext(st: EntityState?): Boolean =
+    st != null && (st.state == "playing" || st.state == "paused" || st.attrs.optBoolean("assumed_state"))
+
+/** Deaktivierte Taste wie ha-control-button[disabled]: Symbol halb durchsichtig, nicht antippbar. */
+internal fun setDisabled(b: View, disabled: Boolean) {
+    b.isEnabled = !disabled; b.isClickable = !disabled
+    // ha-control-button[disabled]: Fläche bleibt, nur das Symbol wird blass (--disabled-text-color)
+    (b as? android.widget.TextView)?.let { tv ->
+        val base = (tv.tag as? Int) ?: tv.currentTextColor.also { tv.tag = it }
+        tv.setTextColor(if (disabled) (base and 0x00FFFFFF) or (0x61 shl 24) else base)
+    }
+}
+
 object MediaPlayerPlaybackFeature : FeatureType {
     override val types = setOf("media-player-playback")
     override val specs = mapOf(
-        "media-player-playback" to """["controls"]""",
+        "media-player-playback" to """["controls", "hide_disabled_controls"]""",
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
             val ctrls = cfgList("controls") ?: listOf("previous", "play_pause", "next")
+            val hide = f.optBoolean("hide_disabled_controls")
             val views = ArrayList<View>()
-            for (c in ctrls) {
-                val (icon, svc) = when (c) {
+            val group = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+            for (k in ctrls) {
+                val (icon, svc) = when (k) {
                     "previous" -> "mdi:skip-previous" to "media_previous_track"; "next" -> "mdi:skip-next" to "media_next_track"
                     "play_pause" -> "mdi:play-pause" to "media_play_pause"; "play" -> "mdi:play" to "media_play"
                     "pause" -> "mdi:pause" to "media_pause"; "stop" -> "mdi:stop" to "media_stop"
@@ -29,11 +48,37 @@ object MediaPlayerPlaybackFeature : FeatureType {
                     "volume_up" -> "mdi:volume-plus" to "volume_up"; "volume_down" -> "mdi:volume-minus" to "volume_down"
                     else -> continue
                 }
-                val b = HaUi.button(ctx, icon) { call("media_player.$svc") }
-                if (c == "play_pause") p.bind(id, own) { b.text = Mdi.glyph(if (st()?.state == "playing") "mdi:pause" else "mdi:play") }
+                var action = svc
+                val b = HaUi.button(ctx, icon) { call("media_player.$action") }
+                // Zustand je Taste wie MEDIA_PLAYER_PLAYBACK_CONTROLS_BUTTONS
+                p.bind(id, own) {
+                    val st = st()
+                    val playing = st?.state == "playing"
+                    val disabled = when (k) {
+                        "previous", "next", "stop" -> !mediaContext(st)
+                        "play_pause" -> {
+                            val canPause = (a().optInt("supported_features") and 1) != 0
+                            action = if (!playing) "media_play" else if (canPause) "media_pause" else "media_stop"
+                            b.text = Mdi.glyph(if (!playing) "mdi:play" else if (canPause) "mdi:pause" else "mdi:stop")
+                            !mediaActive(st)
+                        }
+                        "play" -> !st?.attrs?.optBoolean("assumed_state").let { it == true } && (!mediaActive(st) || playing)
+                        "pause" -> !playing && st?.attrs?.optBoolean("assumed_state") != true
+                        "turn_on" -> st == null || st.state == "unavailable" || mediaActive(st)
+                        "turn_off" -> !mediaActive(st)
+                        else -> !mediaActive(st)
+                    }
+                    setDisabled(b, disabled)
+                    // hide_disabled_controls: deaktivierte Tasten ausblenden statt grau
+                    if (hide) b.visibility = if (disabled) View.GONE else View.VISIBLE
+                }
                 views += b
             }
-            HaUi.group(ctx, views)
+            // Abstand 12 nur zwischen sichtbaren Tasten (wie gap)
+            group.dividerDrawable = android.graphics.drawable.GradientDrawable().apply { setColor(0); setSize(ctx.dpi(HaUi.GAP), 1) }
+            group.showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
+            for (v in views) group.addView(v, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+            group
     } }
 }
 
@@ -69,13 +114,31 @@ object MediaPlayerVolumeButtonsFeature : FeatureType {
 object MediaPlayerVolumeSliderFeature : FeatureType {
     override val types = setOf("media-player-volume-slider")
     override val specs = mapOf(
-        "media-player-volume-slider" to """[]""",
+        "media-player-volume-slider" to """["show_mute_button"]""",
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
-            slider({ a().optDouble("volume_level", 0.0).toFloat() }) { fr ->
-            call("media_player.volume_set", JSONObject().put("volume_level", fr.toDouble()))
-        }
+            val sl = slider({ a().optDouble("volume_level", 0.0).toFloat() }) { fr ->
+                call("media_player.volume_set", JSONObject().put("volume_level", fr.toDouble()))
+            }
+            // Stummschalten daneben wie HA (renderMuteButton): nur mit VOLUME_MUTE (8) und show_mute_button nicht false
+            if (!f.optBoolean("show_mute_button", true) || (a().optInt("supported_features") and 8) == 0) return@with sl
+            val mute = HaUi.button(ctx, "mdi:volume-high") {
+                call("media_player.volume_mute", JSONObject().put("is_volume_muted", !a().optBoolean("is_volume_muted")))
+            }
+            p.bind(id, own) {
+                mute.text = Mdi.glyph(if (a().optBoolean("is_volume_muted")) "mdi:volume-off" else "mdi:volume-high")
+                setDisabled(mute, st()?.state == "unavailable")
+            }
+            LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                addView(sl, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+                // .mute: Breite = --feature-height (quadratisch), Abstand --feature-button-spacing
+                addView(mute, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT).apply { marginStart = ctx.dpi(HaUi.GAP) })
+                addOnLayoutChangeListener { _, _, t, _, b, _, _, _, _ ->
+                    val h = b - t
+                    if (h > 0 && mute.layoutParams.width != h) post { mute.layoutParams = mute.layoutParams.apply { width = h } } }
+            }
     } }
 }
 
