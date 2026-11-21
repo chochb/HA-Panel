@@ -1,27 +1,173 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
-    {"version": "1.40", "date": "2026-11-21", "kind": "card", "type": "custom:bubble-card/pop-up", "text": "Spezifikation nachgezogen: popup_mode, with_bottom_offset, show_close_button und die Angaben der Kopf-Taste gelten als unterstützt (umgesetzt in 1.33/1.34)"},
-    {"version": "1.40", "date": "2026-11-21", "kind": "card", "type": "custom:bubble-card/media-player", "text": "Spezifikation nachgezogen: rows gilt als unterstützt (umgesetzt in 1.36)"},
-    {"version": "1.39", "date": "2026-11-21", "kind": "app", "type": "autostart", "text": "Eigener Start meldet sich an die Integration (takes_over „start“), wenn Autostart an, Einblende-Recht da und BOOT_COMPLETED seit dem letzten Neustart empfangen"},
-    {"version": "1.38", "date": "2026-11-21", "kind": "app", "type": "autostart", "text": "Eigener Autostart unabhängig von ShellyElevate: Boot-Empfänger, Vordergrunddienst mit Wächter (30 s Prüfung, 60 s Frist), abschaltbar per --ez autostart false"},
-    {"version": "1.37", "date": "2026-11-21", "kind": "badge", "type": "entity", "text": "Badge-Breite vom ersten Text (WRAP_CONTENT) statt fester Breite"},
-    {"version": "1.37", "date": "2026-11-21", "kind": "card", "type": "markdown", "text": "text_only: Innenabstand 2/4 px wie ha-markdown"},
-    {"version": "1.37", "date": "2026-11-21", "kind": "app", "type": "layout", "text": "Abschnitte nur mit Pop-ups bleiben erhalten (Höhe 0, Abstand zählt wie in HA)"},
-    {"version": "1.36", "date": "2026-11-21", "kind": "card", "type": "custom:bubble-card/media-player", "text": "Wie bubble-card 3.2: rows-Höhe, Cover-Hintergrund weich (Deckkraft 0,5), Tasten 36/42, untere Tastenreihe und Unterknöpfe, Sichtbarkeit der Tasten nach Zustand und Funktionen, Akzent wie --bubble-default-color"},
-    {"version": "1.36", "date": "2026-11-21", "kind": "card", "type": "custom:bubble-card/sub_button", "text": "Select-Unterknopf: Text nur mit show_state/show_name"},
-    {"version": "1.36", "date": "2026-11-21", "kind": "app", "type": "bilder", "text": "JSON-null-Adresse und ungültige Bildadressen abgefangen (Absturz „8123null“)"},
-    {"version": "1.35", "date": "2026-11-21", "kind": "card", "type": "picture", "text": "Wie hui-picture-card: volle Breite, oben ausgerichtet, Fläche und Radius aus dem Theme"},
-    {"version": "1.35", "date": "2026-11-21", "kind": "card", "type": "custom:bubble-card/pop-up", "text": "Pop-up-Fläche zeichnet die Abdunklung mit (wie backdrop-filter über .bubble-backdrop); with_bottom_offset nach dem Setzen der Fläche"},
-    {"version": "1.35", "date": "2026-11-21", "kind": "app", "type": "layout", "text": "Nach den ersten Zuständen Seite ohne Neubau neu einsetzen (Texte hatten die Breite vom leeren Zustand)"},
-    {"version": "1.34", "date": "2026-11-21", "kind": "card", "type": "custom:bubble-card/pop-up", "text": "Kopf wie bubble-card 3.2: Bubble-Taste (entity, name, icon, button_type, show_state, sub_button …, Höhe 50) und runder Schließen-Knopf 50 × 50; .bubble-header-Stile auf die Kopf-Taste"},
-    {"version": "1.33", "date": "2026-11-21", "kind": "card", "type": "custom:bubble-card/pop-up", "text": "popup_mode (fit-content/adaptive-dialog als Blatt in Inhaltshöhe, adaptive-dialog ab 871 × 501 und centered als mittiger Dialog), with_bottom_offset (84 statt 18 unten)"},
-    {"version": "1.32", "date": "2026-11-21", "kind": "card", "type": "markdown", "text": "Wie ha-markdown: Absätze 1em, Zeilenhöhe 1.6, Listen 40 px mit Nummer/Punkt, verschachtelt, Überschriften h1–h6, Innenabstand 16 px"},
-    {"version": "1.32", "date": "2026-11-21", "kind": "card", "type": "custom:bubble-card/calendar", "text": "Monat eigenständig (Nov statt Nov.)"},
-    {"version": "1.31", "date": "2026-11-21", "kind": "app", "type": "platzhalter", "text": "Nicht unterstützte Karten als schlichter Platzhalter an der Stelle der Karte; Hinweis am Seitenende entfällt (Meldung über die Reparaturen der Integration)"},
-    {"version": "1.30", "date": "2026-11-21", "kind": "app", "type": "theme", "text": "Modus der Integration (hell/dunkel/auto) speichern und beim Start setzen – kein Neuaufbau nach dem Anmelden"},
-    {"version": "1.29", "date": "2026-11-21", "kind": "app", "type": "start", "text": "Startblockade: Neuaufbauten zusammengefasst, Hintergrundbild ohne Neuaufbau, JSON im Empfangs-Thread, Warmup, Register und Navigation zwischengespeichert, Zeitmessung je Karte"},
-    {"version": "1.28", "date": "2026-11-21", "kind": "app", "type": "kopfzeile", "text": "Titelleiste nimmt den Dashboard-Titel aus get_panels (wie hui-root), wenn config.title fehlt"},
-    {"version": "1.27", "date": "2026-11-21", "kind": "app", "type": "leistung", "text": "Leistungsprotokoll (HaPanelPerf: build, show, first)"}
+    {
+      "version": "1.41",
+      "date": "2026-11-21",
+      "kind": "app",
+      "type": "wischen",
+      "text": "Seitenwechsel folgt dem Finger: aktuelle und vorgebaute Nachbarseite gehen mit, beim Loslassen einrasten (ab 18 % Breite oder schnellem Wischen) oder zurück; am Rand nur angedeutet. Während des Wischens Seiten als Hardware-Ebene (Glas-Ausschnitt erst danach korrigiert). Diagnose: --es swipe_test next|prev|back"
+    },
+    {
+      "version": "1.41",
+      "date": "2026-11-21",
+      "kind": "app",
+      "type": "glas",
+      "text": "Glasflächen per BitmapShader statt clipPath mit Vollbild-Bitmap (weniger Füllarbeit je Karte)"
+    },
+    {
+      "version": "1.40",
+      "date": "2026-11-21",
+      "kind": "card",
+      "type": "custom:bubble-card/pop-up",
+      "text": "Spezifikation nachgezogen: popup_mode, with_bottom_offset, show_close_button und die Angaben der Kopf-Taste gelten als unterstützt (umgesetzt in 1.33/1.34)"
+    },
+    {
+      "version": "1.40",
+      "date": "2026-11-21",
+      "kind": "card",
+      "type": "custom:bubble-card/media-player",
+      "text": "Spezifikation nachgezogen: rows gilt als unterstützt (umgesetzt in 1.36)"
+    },
+    {
+      "version": "1.39",
+      "date": "2026-11-21",
+      "kind": "app",
+      "type": "autostart",
+      "text": "Eigener Start meldet sich an die Integration (takes_over „start“), wenn Autostart an, Einblende-Recht da und BOOT_COMPLETED seit dem letzten Neustart empfangen"
+    },
+    {
+      "version": "1.38",
+      "date": "2026-11-21",
+      "kind": "app",
+      "type": "autostart",
+      "text": "Eigener Autostart unabhängig von ShellyElevate: Boot-Empfänger, Vordergrunddienst mit Wächter (30 s Prüfung, 60 s Frist), abschaltbar per --ez autostart false"
+    },
+    {
+      "version": "1.37",
+      "date": "2026-11-21",
+      "kind": "badge",
+      "type": "entity",
+      "text": "Badge-Breite vom ersten Text (WRAP_CONTENT) statt fester Breite"
+    },
+    {
+      "version": "1.37",
+      "date": "2026-11-21",
+      "kind": "card",
+      "type": "markdown",
+      "text": "text_only: Innenabstand 2/4 px wie ha-markdown"
+    },
+    {
+      "version": "1.37",
+      "date": "2026-11-21",
+      "kind": "app",
+      "type": "layout",
+      "text": "Abschnitte nur mit Pop-ups bleiben erhalten (Höhe 0, Abstand zählt wie in HA)"
+    },
+    {
+      "version": "1.36",
+      "date": "2026-11-21",
+      "kind": "card",
+      "type": "custom:bubble-card/media-player",
+      "text": "Wie bubble-card 3.2: rows-Höhe, Cover-Hintergrund weich (Deckkraft 0,5), Tasten 36/42, untere Tastenreihe und Unterknöpfe, Sichtbarkeit der Tasten nach Zustand und Funktionen, Akzent wie --bubble-default-color"
+    },
+    {
+      "version": "1.36",
+      "date": "2026-11-21",
+      "kind": "card",
+      "type": "custom:bubble-card/sub_button",
+      "text": "Select-Unterknopf: Text nur mit show_state/show_name"
+    },
+    {
+      "version": "1.36",
+      "date": "2026-11-21",
+      "kind": "app",
+      "type": "bilder",
+      "text": "JSON-null-Adresse und ungültige Bildadressen abgefangen (Absturz „8123null“)"
+    },
+    {
+      "version": "1.35",
+      "date": "2026-11-21",
+      "kind": "card",
+      "type": "picture",
+      "text": "Wie hui-picture-card: volle Breite, oben ausgerichtet, Fläche und Radius aus dem Theme"
+    },
+    {
+      "version": "1.35",
+      "date": "2026-11-21",
+      "kind": "card",
+      "type": "custom:bubble-card/pop-up",
+      "text": "Pop-up-Fläche zeichnet die Abdunklung mit (wie backdrop-filter über .bubble-backdrop); with_bottom_offset nach dem Setzen der Fläche"
+    },
+    {
+      "version": "1.35",
+      "date": "2026-11-21",
+      "kind": "app",
+      "type": "layout",
+      "text": "Nach den ersten Zuständen Seite ohne Neubau neu einsetzen (Texte hatten die Breite vom leeren Zustand)"
+    },
+    {
+      "version": "1.34",
+      "date": "2026-11-21",
+      "kind": "card",
+      "type": "custom:bubble-card/pop-up",
+      "text": "Kopf wie bubble-card 3.2: Bubble-Taste (entity, name, icon, button_type, show_state, sub_button …, Höhe 50) und runder Schließen-Knopf 50 × 50; .bubble-header-Stile auf die Kopf-Taste"
+    },
+    {
+      "version": "1.33",
+      "date": "2026-11-21",
+      "kind": "card",
+      "type": "custom:bubble-card/pop-up",
+      "text": "popup_mode (fit-content/adaptive-dialog als Blatt in Inhaltshöhe, adaptive-dialog ab 871 × 501 und centered als mittiger Dialog), with_bottom_offset (84 statt 18 unten)"
+    },
+    {
+      "version": "1.32",
+      "date": "2026-11-21",
+      "kind": "card",
+      "type": "markdown",
+      "text": "Wie ha-markdown: Absätze 1em, Zeilenhöhe 1.6, Listen 40 px mit Nummer/Punkt, verschachtelt, Überschriften h1–h6, Innenabstand 16 px"
+    },
+    {
+      "version": "1.32",
+      "date": "2026-11-21",
+      "kind": "card",
+      "type": "custom:bubble-card/calendar",
+      "text": "Monat eigenständig (Nov statt Nov.)"
+    },
+    {
+      "version": "1.31",
+      "date": "2026-11-21",
+      "kind": "app",
+      "type": "platzhalter",
+      "text": "Nicht unterstützte Karten als schlichter Platzhalter an der Stelle der Karte; Hinweis am Seitenende entfällt (Meldung über die Reparaturen der Integration)"
+    },
+    {
+      "version": "1.30",
+      "date": "2026-11-21",
+      "kind": "app",
+      "type": "theme",
+      "text": "Modus der Integration (hell/dunkel/auto) speichern und beim Start setzen – kein Neuaufbau nach dem Anmelden"
+    },
+    {
+      "version": "1.29",
+      "date": "2026-11-21",
+      "kind": "app",
+      "type": "start",
+      "text": "Startblockade: Neuaufbauten zusammengefasst, Hintergrundbild ohne Neuaufbau, JSON im Empfangs-Thread, Warmup, Register und Navigation zwischengespeichert, Zeitmessung je Karte"
+    },
+    {
+      "version": "1.28",
+      "date": "2026-11-21",
+      "kind": "app",
+      "type": "kopfzeile",
+      "text": "Titelleiste nimmt den Dashboard-Titel aus get_panels (wie hui-root), wenn config.title fehlt"
+    },
+    {
+      "version": "1.27",
+      "date": "2026-11-21",
+      "kind": "app",
+      "type": "leistung",
+      "text": "Leistungsprotokoll (HaPanelPerf: build, show, first)"
+    }
   ]
 }

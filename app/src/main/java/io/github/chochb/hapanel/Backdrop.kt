@@ -453,21 +453,28 @@ object Backdrop {
     fun glass(fill: Int): Boolean = (fill ushr 24) < 255 && blurred != null
 
     /** Weichgezeichneten Hintergrund unter eine Fläche (shape) der View zeichnen. */
+    private val glassPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private var glassShaderSrc: Bitmap? = null
+    private var glassShader: android.graphics.BitmapShader? = null
+    private val glassMatrix = android.graphics.Matrix()
+
+    @Suppress("UNUSED_PARAMETER")
     fun drawGlass(c: Canvas, v: View, shape: Path, b: android.graphics.Rect, paint: Paint) {
         val bl = blurred ?: return
         val o = offset(v) ?: return
         glassViews[v] = true
-        c.save()
-        c.clipPath(shape)
-        c.translate(b.left - o.second[0], b.top - o.second[1])
         val w = o.first.width.toFloat(); val h = o.first.height.toFloat()
         val s = max(w / bl.width, h / bl.height)
         val bw = bl.width * s; val bh = bl.height * s
-        // paint kommt von der Karte und trägt evtl. noch Füll-/Randfarbe mit Alpha: Bild deckend zeichnen
-        val keep = paint.color
-        paint.color = Color.BLACK; paint.alpha = 255
-        c.drawBitmap(bl, null, RectF((w - bw) / 2, (h - bh) / 2, (w + bw) / 2, (h + bh) / 2), paint)
-        paint.color = keep
-        c.restore()
+        // Bild als Shader der Form statt clipPath + Vollbild-Bitmap: kein Stencil-Clip, nur die Kartenfläche wird gefüllt
+        // (beim Wischen wird jede Glasfläche je Bild neu gezeichnet)
+        if (glassShaderSrc !== bl || glassShader == null) {
+            glassShader = android.graphics.BitmapShader(bl, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP); glassShaderSrc = bl
+        }
+        glassMatrix.setScale(s, s)
+        glassMatrix.postTranslate(b.left - o.second[0] + (w - bw) / 2, b.top - o.second[1] + (h - bh) / 2)
+        glassShader!!.setLocalMatrix(glassMatrix)
+        glassPaint.shader = glassShader
+        c.drawPath(shape, glassPaint)
     }
 }

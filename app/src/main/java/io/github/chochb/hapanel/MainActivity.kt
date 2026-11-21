@@ -9,6 +9,8 @@ import android.os.Looper
 import android.util.Log
 import android.view.Gravity
 import android.view.View
+import android.view.ViewConfiguration
+import kotlin.math.abs
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -116,6 +118,8 @@ class MainActivity : Activity(), HaClient.Listener {
         // Diagnose: Medienbrowser bzw. Lautsprecher-Auswahl ohne Antippen öffnen
         intent.getStringExtra("browse_media")?.let { id -> MediaExtras.browse(panel, id); return }
         intent.getStringExtra("join_media")?.let { id -> MediaExtras.group(panel, id); return }
+        // Diagnose: Wischen mit dem Finger nachstellen, ohne Eingabe (--es swipe_test next|prev|back = halb ziehen, loslassen bzw. zurück)
+        intent.getStringExtra("swipe_test")?.let { k -> swipeTest(k); return }
         // Diagnose: eigene Dialoge ansehen, ohne etwas auszuloesen (Rueckrufe leer)
         intent.getStringExtra("dialog_test")?.let { k ->
             when (k) {
@@ -319,16 +323,94 @@ class MainActivity : Activity(), HaClient.Listener {
         }
     }
 
-    private fun swipe(dir: Int) {
-        val views = config?.optJSONArray("views") ?: return
+    /** Nächste Hauptansicht in Richtung dir (1 = rechts daneben, -1 = links), sonst null. */
+    private fun swipeTarget(dir: Int): Int? {
+        val views = config?.optJSONArray("views") ?: return null
         val main = (0 until views.length()).filter { views.optJSONObject(it)?.optBoolean("subview") != true && viewVisible(views.optJSONObject(it)) }
         val pos = main.indexOf(viewIndex)
-        if (pos < 0) return
-        val next = main.getOrNull(pos + dir) ?: return
+        if (pos < 0) return null
+        return main.getOrNull(pos + dir)
+    }
+
+    private fun swipe(dir: Int) {
+        val next = swipeTarget(dir) ?: return
         lastSwipeDir = dir
         viewIndex = next
         navPending = true
         render()
+    }
+
+    // --- Wischen mit dem Finger: aktuelle Seite und vorgebaute Nachbarseite gehen mit, beim Loslassen einrasten oder zurück ---
+
+    private var dragNb: View? = null
+    private var dragDir = 0
+
+    private fun dragMove(frame: FrameLayout, page: View, dx: Float) {
+        val w = frame.width.toFloat().takeIf { it > 0 } ?: return
+        val dir = if (dx < 0) 1 else -1
+        if (dragDir != dir) {
+            dragNb?.let { it.animate().cancel(); it.setLayerType(View.LAYER_TYPE_NONE, null); frame.removeView(it) }
+            dragNb = null; dragDir = dir
+            val nb = swipeTarget(dir)?.let { pages[it]?.page }
+            if (nb != null) {
+                (nb.parent as? android.view.ViewGroup)?.removeView(nb)
+                nb.setPadding(0, page.paddingTop, 0, 0); nb.alpha = 1f
+                frame.addView(nb, frame.indexOfChild(page) + 1)
+                nb.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                dragNb = nb
+            }
+        }
+        page.animate().cancel()
+        // Seiten als Hardware-Ebene verschieben: ganzer Bildschirm neu zeichnen kostet auf dem X2 ~45 ms GPU,
+        // eine Ebene verschieben nicht. Glas bleibt dabei an der Karte (Ausschnitt erst nach dem Wischen korrigiert).
+        if (page.layerType != View.LAYER_TYPE_HARDWARE) page.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        // ohne Nachbarn (Rand oder noch nicht vorgebaut) nur angedeutet
+        val x = if (dragNb == null) dx * 0.25f else dx.coerceIn(-w, w)
+        page.translationX = x
+        dragNb?.translationX = x + dir * w
+    }
+
+    private fun dragLayersOff(vararg vs: View?) {
+        for (v in vs) v?.setLayerType(View.LAYER_TYPE_NONE, null)
+        Backdrop.invalidateGlass()
+    }
+
+    private fun dragEnd(frame: FrameLayout, page: View, dx: Float, vx: Float) {
+        val w = frame.width.toFloat().takeIf { it > 0 } ?: return
+        val dir = if (dx < 0) 1 else -1
+        val nb = dragNb
+        val target = swipeTarget(dir)
+        val fling = ViewConfiguration.get(this).scaledMinimumFlingVelocity * 8f
+        val go = nb != null && target != null && dragDir == dir && dx != 0f &&
+            (abs(dx) > w * 0.18f || (abs(vx) > fling && (vx < 0) == (dx < 0)))
+        dragNb = null; dragDir = 0
+        if (go && nb != null && target != null) {
+            val dur = (240f * (w - abs(dx)) / w).toLong().coerceIn(90L, 240L)
+            page.animate().translationX(-dir * w).setDuration(dur).setUpdateListener(null).start()
+            nb.animate().translationX(0f).setDuration(dur).setUpdateListener(null).withEndAction {
+                dragLayersOff(page, nb)
+                lastSwipeDir = 0; viewIndex = target; navPending = true; render()
+            }.start()
+        } else {
+            page.animate().translationX(0f).setDuration(180).setUpdateListener(null).withEndAction { dragLayersOff(page) }.start()
+            nb?.animate()?.translationX(dir * w)?.setDuration(180)?.setUpdateListener(null)?.withEndAction { dragLayersOff(nb); frame.removeView(nb) }?.start()
+        }
+    }
+
+    /** Diagnose: Ziehen über 300 ms bis 45 % (next/prev) bzw. 10 % (back, springt zurück), dann loslassen. */
+    private fun swipeTest(kind: String) {
+        val frame = window.decorView.findViewById<android.view.ViewGroup>(android.R.id.content)?.getChildAt(0) as? SwipeFrame ?: return
+        val page = frame.getChildAt(0) ?: return
+        val sign = if (kind == "prev") 1f else -1f
+        val to = sign * frame.width * (if (kind == "back") 0.10f else 0.45f)
+        android.animation.ValueAnimator.ofFloat(0f, to).apply {
+            duration = 300
+            addUpdateListener { dragMove(frame, page, it.animatedValue as Float) }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(a: android.animation.Animator) { dragEnd(frame, page, to, 0f) }
+            })
+            start()
+        }
     }
 
     private fun showLog() {
@@ -479,8 +561,12 @@ class MainActivity : Activity(), HaClient.Listener {
         for (k in pages.keys.toList()) if (k !in keep) pages.remove(k)?.panel?.clear()
         val page = built.page
         (page.parent as? android.view.ViewGroup)?.removeView(page)
+        page.animate().cancel()
         page.translationX = 0f; page.alpha = 1f
         frame.addView(page)
+        dragNb = null; dragDir = 0
+        frame.onDrag = { dx -> dragMove(frame, page, dx) }
+        frame.onDragEnd = { dx, vx -> dragEnd(frame, page, dx, vx) }
         // Kopfzeile wie HA (Schalter „Titelleiste“ der Integration, Dashboard kiosk_mode.hide_header)
         if (HeaderBar.wanted(cfg, prefs.getBoolean("header", true))) {
             val hh = dpf(HeaderBar.heightDp()).toInt()
