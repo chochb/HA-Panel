@@ -592,7 +592,8 @@ class MainActivity : Activity(), HaClient.Listener {
         // ab Integration 0.15.0: Schlüssel des Displays ("" = noch keiner; die Integration gibt ihn bei Freigabe aus)
         if (level >= 3) payload.put("key", prefs.getString(PANEL_KEY, "") ?: "")
         // ab Integration 0.18: Zugangsart, damit die Integration einen Refresh-Token ausstellt bzw. prüft
-        if (level >= 4) payload.put("login", JSONObject().put("type", if (auth.usesRefresh) "refresh" else "token").put("client_id", auth.clientId))
+        if (level >= 4) payload.put("login", JSONObject().put("type", when { !auth.usesRefresh -> "token"; auth.broken -> "broken"; else -> "refresh" })
+            .put("client_id", auth.clientId).put("hash", auth.refreshHash()))
         if (withCaps) try { payload.put("capabilities", Capabilities.build(this)) } catch (e: Exception) { AppLog.add("Faehigkeiten nicht lesbar: ${e.message}") }
         c.subscribe(payload, onResult = { ok, msg ->
             // aeltere Integration kennt "capabilities" nicht: ohne erneut anmelden
