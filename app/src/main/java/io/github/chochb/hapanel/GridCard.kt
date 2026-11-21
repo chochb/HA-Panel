@@ -22,7 +22,8 @@ object GridCard : CardType {
               "keys": [
                 "columns",
                 "cards",
-                "square"
+                "square",
+                "title"
               ]
             }
         """.trimIndent(),
@@ -42,7 +43,14 @@ object GridCard : CardType {
                 g.addView(if (square) SquareFrame(p.act).apply { addView(v, android.widget.FrameLayout.LayoutParams(MATCH, MATCH)) } else v, SectionGrid.LP(1, 0))
             }
         }
-        return if (g.childCount == 0) null else g
+        if (g.childCount == 0) return null
+        // title: Kopfzeile (card-header) über dem Raster
+        val title = card.optString("title").trim()
+        if (title.isEmpty()) return g
+        return android.widget.LinearLayout(p.act).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            addView(cardHeader(p.act, title)); addView(g, android.widget.LinearLayout.LayoutParams(MATCH, WRAP))
+        }
     }
 }
 

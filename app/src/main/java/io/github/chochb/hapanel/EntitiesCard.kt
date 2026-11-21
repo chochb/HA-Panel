@@ -34,11 +34,29 @@ object EntitiesCard : CardType {
     override val specs = mapOf(
         "entities" to """
             {
-              "keys": ["title", "entities", "state_color", "theme"],
+              "keys": ["title", "entities", "state_color", "theme", "header", "footer", "icon"],
               "superfluous": ["show_header_toggle"]
             }
         """.trimIndent(),
     )
+
+    /** hui-header-footer: picture (Bild über die Breite), buttons (Symboltasten), graph (Verlauf einer Entität). */
+    fun headerFooter(cfg: JSONObject, p: Panel): View? {
+        val ctx = p.act
+        return when (cfg.optString("type")) {
+            "picture" -> android.widget.ImageView(ctx).apply {
+                scaleType = android.widget.ImageView.ScaleType.FIT_CENTER; adjustViewBounds = true
+                Images.load(cfg.optString("image"), this, ctx.resources.displayMetrics.widthPixels)
+                attachActions(this, p, cfg, null, "none", defHold = "none")
+            }
+            "buttons" -> EntityCardType.buttonsRow(cfg, p)
+            "graph" -> cfg.optString("entity").ifEmpty { null }?.let { id ->
+                TrendGraph(p, id, JSONObject().put("hours_to_show", cfg.optDouble("hours_to_show", 24.0)).put("detail", cfg.optInt("detail", 1) == 2)) {
+                    Theme.color("accent-color", 0xFFFF9800.toInt()) }.apply { minimumHeight = ctx.dpi(40) }
+            }
+            else -> null
+        }
+    }
 
     /** HA-Primärfarbe (Standard-Theme), für Schalter, Regler und Textknöpfe. */
     private val PRIMARY: Int get() = C.PRIMARY
@@ -49,8 +67,17 @@ object EntitiesCard : CardType {
         val stateColor = card.optBoolean("state_color", false)
         val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; background = cardBg(ctx) }
         val title = card.optString("title").trim()
+        // header (hui-header-footer): vor der Kopfzeile
+        card.optJSONObject("header")?.let { cfg -> headerFooter(cfg, p)?.let { root.addView(it, LinearLayout.LayoutParams(MATCH, if (cfg.optString("type") == "graph") ctx.dpi(48) else WRAP)) } }
         if (title.isNotEmpty()) {
-            root.addView(cardHeader(ctx, title), LinearLayout.LayoutParams(MATCH, WRAP))
+            val h = cardHeader(ctx, title)
+            // icon: Symbol vor dem Titel
+            card.optString("icon").ifEmpty { null }?.let { ic ->
+                val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                row.addView(IconView(ctx, 24, false).apply { set(ic, StateColor.ICON, false) }, LinearLayout.LayoutParams(ctx.dpi(24), ctx.dpi(24)).apply { leftMargin = ctx.dpi(16); topMargin = ctx.dpi(8) })
+                row.addView(h, LinearLayout.LayoutParams(0, WRAP, 1f)); h.setPadding(ctx.dpi(8), h.paddingTop, h.paddingRight, h.paddingBottom)
+                root.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
+            } ?: root.addView(h, LinearLayout.LayoutParams(MATCH, WRAP))
         }
         // .card-content wie ha-card: padding space-4; direkt nach der Kopfzeile padding-top 0 und margin-top −space-2
         val box = LinearLayout(ctx).apply {
@@ -68,6 +95,7 @@ object EntitiesCard : CardType {
             box.addView(v, LinearLayout.LayoutParams(MATCH, WRAP).apply { if (box.childCount > 0) topMargin = ctx.dpi(8) })
             cfg.optJSONArray("visibility")?.let { p.visibility(v, it, cfg.optString("entity").ifEmpty { null }) }
         }
+        card.optJSONObject("footer")?.let { cfg -> headerFooter(cfg, p)?.let { root.addView(it, LinearLayout.LayoutParams(MATCH, if (cfg.optString("type") == "graph") ctx.dpi(48) else WRAP)) } }
         return root
     }
 

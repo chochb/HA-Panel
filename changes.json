@@ -2,6 +2,76 @@
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
     {
+      "version": "1.43",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "toggle-group",
+      "text": "neu: Schalter für mehrere Entitäten (Alle an/aus, n von m an)"
+    },
+    {
+      "version": "1.43",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "updates",
+      "text": "neu: Anzahl verfügbarer Updates (get_states, alle 10 min)"
+    },
+    {
+      "version": "1.43",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "repairs",
+      "text": "neu: Anzahl offener Reparaturen"
+    },
+    {
+      "version": "1.43",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "date",
+      "text": "neu: Datumskarte (Größen, date_format, time_zone, no_background, Wechsel um Mitternacht)"
+    },
+    {
+      "version": "1.43",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "alert",
+      "text": "neu: Melder-Kachel (Alarmfarbe 0,3, pulse, Zustand · Zeit · Bereich)"
+    },
+    {
+      "version": "1.43",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "plant-status",
+      "text": "neu: Pflanzenstatus (Messwerte, Probleme rot)"
+    },
+    {
+      "version": "1.43",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "logbook",
+      "text": "neu: Logbuch wie HA 2026 (Tageskopf, Zeitleiste, Zustand und Uhrzeit, Detaildialog)"
+    },
+    {
+      "version": "1.43",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "calendar",
+      "text": "neu: Kalender (Monatsraster mit „+n“, Tag, Liste 7 Tage ab heute; ‹ ›, Heute, Ansichtswahl)"
+    },
+    {
+      "version": "1.43",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "entities",
+      "text": "header/footer (picture, buttons, graph), icon"
+    },
+    {
+      "version": "1.43",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "grid",
+      "text": "title"
+    },
+    {
       "version": "1.42",
       "date": "2026-11-22",
       "kind": "card",

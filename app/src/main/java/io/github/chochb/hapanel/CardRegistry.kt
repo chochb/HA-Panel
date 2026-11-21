@@ -45,7 +45,8 @@ object CardRegistry {
         StackCard, GridCard, MarkdownCard, MushroomTemplateCard, MushroomEmptyCard, MushroomChipsCard, BubbleCard, PictureCard,
         EntitiesCard, ConditionalCard, TodoListCard, BerlinTransportCard, StatisticsGraphCard, HistoryGraphCard, StatisticCard, AreaCard,
         EntityCardType, SensorCardType, GlanceCardType, GaugeCardType, LightCardType, PictureEntityCardType,
-        PictureGlanceCardType, AlarmPanelCardType, EntityFilterCardType, MediaControlCardType,
+        PictureGlanceCardType, AlarmPanelCardType, EntityFilterCardType, MediaControlCardType, ToggleGroupCardType,
+        UpdatesCardType, RepairsCardType, DateCardType, AlertCardType, PlantStatusCardType, LogbookCardType, CalendarCardType,
     )
 
     private val byType: Map<String, CardType> = buildMap {

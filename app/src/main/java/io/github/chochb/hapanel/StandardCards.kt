@@ -58,6 +58,18 @@ object StdUtil {
         if (weight >= 500) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
 
+    /** ha-relative-time format short: „vor 37 Sek.“, „vor 5 Min.“, „vor 2 Std.“, „vor 3 Tg.“ */
+    fun relShort(epochSec: Double): String {
+        val s = ((System.currentTimeMillis() / 1000.0) - epochSec).toLong().coerceAtLeast(0)
+        val (n, de, en) = when {
+            s < 60 -> Triple(s, "Sek.", "sec.")
+            s < 3600 -> Triple(s / 60, "Min.", "min.")
+            s < 86400 -> Triple(s / 3600, "Std.", "hr.")
+            else -> Triple(s / 86400, "Tg.", "days")
+        }
+        return if (I18n.de) "vor $n $de" else "$n $en ago"
+    }
+
     /** Textzeile auf CSS-line-height (px) bringen: Rand oben/unten. */
     fun lh(tv: TextView, px: Float): LinearLayout.LayoutParams {
         val fm = tv.paint.fontMetricsInt
