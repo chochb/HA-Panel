@@ -100,7 +100,10 @@ class HaClient(
         val req = Request.Builder().url(url).build()
         ws = http.newWebSocket(req, object : WebSocketListener() {
             override fun onMessage(webSocket: WebSocket, text: String) {
-                main.post { if (webSocket === ws) handle(webSocket, text) }
+                // JSON im Empfangs-Thread lesen (große Antworten wie Registry/Übersetzungen blockierten sonst
+                // den Hauptthread mehrere Sekunden); verarbeitet wird weiter im Hauptthread.
+                val msgs = parse(text)
+                main.post { if (webSocket === ws) msgs.forEach { handleMsg(webSocket, it) } }
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
@@ -121,18 +124,15 @@ class HaClient(
         backoffMs = (backoffMs * 2).coerceAtMost(30_000L)
     }
 
-    private fun handle(socket: WebSocket, text: String) {
-        try {
-            val t = text.trimStart()
-            if (t.startsWith("[")) {
-                val arr = JSONArray(t)
-                for (i in 0 until arr.length()) handleMsg(socket, arr.getJSONObject(i))
-            } else {
-                handleMsg(socket, JSONObject(t))
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "Nachricht nicht lesbar", e)
-        }
+    private fun parse(text: String): List<JSONObject> = try {
+        val t = text.trimStart()
+        if (t.startsWith("[")) {
+            val arr = JSONArray(t)
+            (0 until arr.length()).map { arr.getJSONObject(it) }
+        } else listOf(JSONObject(t))
+    } catch (e: Exception) {
+        Log.w(TAG, "Nachricht nicht lesbar", e)
+        emptyList()
     }
 
     private fun handleMsg(socket: WebSocket, msg: JSONObject) {

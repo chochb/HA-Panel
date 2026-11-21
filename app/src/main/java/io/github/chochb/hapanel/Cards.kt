@@ -40,6 +40,7 @@ object Cards {
             return null
         }
         // Option `theme` (wie HA applyThemesOnElement am Kartenelement), darin card-mod-Stile des Themes: Variablen und Fläche
+        val t0 = android.os.SystemClock.uptimeMillis()
         val v = Theme.withVars(if (type in THEMED) Theme.themeVars(card.optString("theme")) else emptyMap()) {
             ThemeCss.build("card-mod-card", ThemeCss.cardHost(card),
                 listOf("ha-card", "ha-card::before", "bubble-container", "bubble-container::before")) {
@@ -49,6 +50,8 @@ object Cards {
                 }
             }
         } ?: return null
+        // Leistungsmessung: langsame Karten (inkl. enthaltener Karten) im Log
+        (android.os.SystemClock.uptimeMillis() - t0).let { if (it >= 40) Perf.log("card", "type=$type ms=$it") }
         p.visibility(v, card.optJSONArray("visibility"), card.optString("entity").ifEmpty { null })
         return v
     }

@@ -22,82 +22,172 @@ object Registry {
     private val tr = HashMap<String, String>()            // Übersetzungen (component.….state.…)
     @Volatile var loaded = false; private set
 
-    /** Sprache aus HA ermitteln (Profil des Display-Benutzers, sonst Systemsprache), dann Register und Übersetzungen laden. */
-    fun load(c: HaClient, done: () -> Unit) {
+    /**
+     * Stand der Register als JSON (Sprache, Entitäten, Geräte, Bereiche, Zustandsübersetzungen). Wird in einer Datei
+     * gespeichert: Beim Start baut die App sofort damit auf; nach dem Verbinden wird nur neu aufgebaut, wenn sich in HA
+     * etwas geändert hat (vorher zwei volle Neuaufbauten je Start, auf dem X2 je ~0,7 s im Hauptthread).
+     */
+    private var snapshotJson: String? = null
+    private const val FILE = "registry.json"
+
+    /** Gespeicherten Stand laden (Hintergrund-Thread beim Start; der Hauptthread wartet über awaitRestore). */
+    private val restored = java.util.concurrent.CountDownLatch(1)
+
+    fun restoreAsync(ctx: android.content.Context) {
+        val f = java.io.File(ctx.filesDir, FILE)
+        Thread({
+            try {
+                if (f.exists()) {
+                    val t0 = android.os.SystemClock.uptimeMillis()
+                    val txt = f.readText()
+                    val snap = JSONObject(txt)
+                    apply(snap, withLanguage = false)  // Sprache setzt der Hauptthread (awaitRestore)
+                    pendingLang = snap
+                    snapshotJson = txt
+                    Perf.log("registry", "restore ms=${android.os.SystemClock.uptimeMillis() - t0}")
+                }
+            } catch (e: Throwable) { AppLog.add("Register-Zwischenspeicher nicht lesbar: ${e.message}") }
+            restored.countDown()
+        }, "hapanel-registry").start()
+    }
+
+    /** Vor dem ersten Aufbau: auf den gespeicherten Stand warten (höchstens 3 s). */
+    @Volatile private var pendingLang: JSONObject? = null
+
+    fun awaitRestore() {
+        restored.await(3, java.util.concurrent.TimeUnit.SECONDS)
+        pendingLang?.let { pendingLang = null; applyLanguage(it) }
+    }
+
+    /**
+     * Sprache aus HA ermitteln (Profil des Display-Benutzers, sonst Systemsprache), dann Register und Übersetzungen
+     * laden. done(changed): changed = anderer Stand als zuletzt (dann neu aufbauen).
+     */
+    fun load(c: HaClient, done: (Boolean) -> Unit) {
+        val snap = JSONObject()
         c.request(JSONObject().put("type", "frontend/get_user_data").put("key", "language")) { ok, msg ->
             val v = if (ok) msg.optJSONObject("result")?.optJSONObject("value") else null
-            val l = v?.optString("language").orEmpty()
-            I18n.timeFormat = v?.optString("time_format").orEmpty().ifEmpty { "language" }
-            I18n.timeZoneMode = v?.optString("time_zone").orEmpty().ifEmpty { "local" }
+            snap.put("lang", v ?: JSONObject())
             c.request(JSONObject().put("type", "get_config")) { ok2, m2 ->
                 val cfg = if (ok2) m2.optJSONObject("result") else null
-                I18n.serverTimeZone = cfg?.optString("time_zone").orEmpty().ifEmpty { null }
-                I18n.setLanguage(l.ifEmpty { cfg?.optString("language").orEmpty() })
-                loadAll(c, done)
+                snap.put("config", JSONObject().put("time_zone", cfg?.optString("time_zone").orEmpty()).put("language", cfg?.optString("language").orEmpty()))
+                // Sprache sofort setzen: die Übersetzungen werden in dieser Sprache geholt
+                applyLanguage(snap)
+                loadAll(c, snap, done)
             }
         }
     }
 
-    private fun loadAll(c: HaClient, done: () -> Unit) {
-        tr.clear()
+    private fun loadAll(c: HaClient, snap: JSONObject, done: (Boolean) -> Unit) {
+        val trs = JSONObject()
         var pending = 4
-        fun step() { if (--pending == 0) { loaded = true; done() } }
-        c.request(JSONObject().put("type", "config/entity_registry/list_for_display")) { ok, msg ->
-            if (ok) msg.optJSONObject("result")?.optJSONArray("entities")?.let { a ->
-                for (i in 0 until a.length()) {
-                    val e = a.optJSONObject(i) ?: continue
-                    val id = e.optString("ei")
-                    entityName[id] = if (e.has("en")) e.optString("en") else null
-                    e.optString("di").takeIf { it.isNotEmpty() }?.let { entityDevice[id] = it }
-                    e.optString("ai").takeIf { it.isNotEmpty() }?.let { entityArea[id] = it }
-                    e.optString("pl").takeIf { it.isNotEmpty() }?.let { platform[id] = it }
-                    e.optString("tk").takeIf { it.isNotEmpty() }?.let { transKey[id] = it }
-                    if (e.has("dp")) precision[id] = e.optInt("dp")
-                    if (e.optBoolean("hb")) hidden += id
-                    if (e.has("ec")) category[id] = e.optInt("ec")
-                }
+        fun step() {
+            if (--pending != 0) return
+            snap.put("tr", trs)
+            val txt = snap.toString()
+            val changed = txt != snapshotJson
+            if (changed) {
+                apply(snap)
+                snapshotJson = txt
+                appCtx?.let { ctx -> Thread({ try { java.io.File(ctx.filesDir, FILE).writeText(txt) } catch (_: Throwable) {} }, "hapanel-registry-save").start() }
             }
+            loaded = true
+            AppLog.add("Register: ${if (changed) "geändert" else "unverändert"} (${trs.length()} Zustandsübersetzungen)")
+            done(changed)
+        }
+        c.request(JSONObject().put("type", "config/entity_registry/list_for_display")) { ok, msg ->
+            val ents = if (ok) msg.optJSONObject("result")?.optJSONArray("entities") else null
+            snap.put("entities", ents ?: org.json.JSONArray())
             // Zustandsübersetzungen der beteiligten Integrationen (wie HA formatEntityState)
-            val pls = org.json.JSONArray(platform.values.toSortedSet().toList())
+            val pls = java.util.TreeSet<String>()
+            ents?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.optString("pl")?.takeIf { it.isNotEmpty() }?.let { pls += it } }
             pending++
             c.request(JSONObject().put("type", "frontend/get_translations").put("language", I18n.lang).put("category", "entity")
-                .put("integration", pls)) { ok2, m2 -> if (ok2) addTr(m2); step() }
+                .put("integration", org.json.JSONArray(pls.toList()))) { ok2, m2 -> if (ok2) addTr(m2, trs); step() }
             step()
         }
         c.request(JSONObject().put("type", "frontend/get_translations").put("language", I18n.lang).put("category", "entity_component")) { ok, msg ->
-            if (ok) addTr(msg)
+            if (ok) addTr(msg, trs)
             step()
         }
         c.request(JSONObject().put("type", "config/device_registry/list")) { ok, msg ->
-            if (ok) msg.optJSONArray("result")?.let { a ->
-                for (i in 0 until a.length()) {
-                    val d = a.optJSONObject(i) ?: continue
-                    val id = d.optString("id")
-                    val n = d.optString("name_by_user").takeIf { it.isNotEmpty() && it != "null" } ?: d.optString("name")
-                    if (n.isNotEmpty() && n != "null") deviceName[id] = n
-                    d.optString("area_id").takeIf { it.isNotEmpty() && it != "null" }?.let { deviceArea[id] = it }
-                }
-            }
+            snap.put("devices", (if (ok) msg.optJSONArray("result") else null)?.let { slimDevices(it) } ?: org.json.JSONArray())
             step()
         }
         c.request(JSONObject().put("type", "config/area_registry/list")) { ok, msg ->
-            if (ok) msg.optJSONArray("result")?.let { a ->
-                for (i in 0 until a.length()) {
-                    val ar = a.optJSONObject(i) ?: continue
-                    areaName[ar.optString("area_id")] = ar.optString("name")
-                    areaInfo[ar.optString("area_id")] = ar
-                }
-            }
+            snap.put("areas", (if (ok) msg.optJSONArray("result") else null) ?: org.json.JSONArray())
             step()
         }
     }
 
-    private fun addTr(msg: JSONObject) {
+    @Volatile private var appCtx: android.content.Context? = null
+    fun init(ctx: android.content.Context) { appCtx = ctx.applicationContext }
+
+    /** Geräte nur mit den genutzten Feldern speichern (Liste enthält sonst viel Unveränderliches/Wechselndes). */
+    private fun slimDevices(a: org.json.JSONArray): org.json.JSONArray {
+        val out = org.json.JSONArray()
+        for (i in 0 until a.length()) {
+            val d = a.optJSONObject(i) ?: continue
+            out.put(JSONObject().put("id", d.optString("id")).put("name", d.optString("name"))
+                .put("name_by_user", d.optString("name_by_user")).put("area_id", d.optString("area_id")))
+        }
+        return out
+    }
+
+    private fun addTr(msg: JSONObject, into: JSONObject) {
         val r = msg.optJSONObject("result")?.optJSONObject("resources") ?: return
         val it = r.keys()
-        var n = 0
-        while (it.hasNext()) { val k = it.next(); if (k.contains(".state.")) { tr[k] = r.optString(k); n++ } }
-        AppLog.add("Uebersetzungen: $n Zustaende (${transKey.size} Entitaeten mit Schluessel)")
+        while (it.hasNext()) { val k = it.next(); if (k.contains(".state.")) into.put(k, r.optString(k)) }
+    }
+
+    private fun applyLanguage(snap: JSONObject) {
+        val v = snap.optJSONObject("lang") ?: JSONObject()
+        val cfg = snap.optJSONObject("config") ?: JSONObject()
+        I18n.timeFormat = v.optString("time_format").ifEmpty { "language" }
+        I18n.timeZoneMode = v.optString("time_zone").ifEmpty { "local" }
+        I18n.serverTimeZone = cfg.optString("time_zone").ifEmpty { null }
+        I18n.setLanguage(v.optString("language").ifEmpty { cfg.optString("language") })
+    }
+
+    /** Stand übernehmen (Start: aus der Datei; nach dem Laden: nur bei Änderung). */
+    @Synchronized
+    private fun apply(snap: JSONObject, withLanguage: Boolean = true) {
+        if (withLanguage) applyLanguage(snap)
+        entityName.clear(); entityDevice.clear(); entityArea.clear(); platform.clear(); transKey.clear()
+        precision.clear(); hidden.clear(); category.clear(); deviceName.clear(); deviceArea.clear()
+        areaName.clear(); areaInfo.clear(); tr.clear()
+        snap.optJSONArray("entities")?.let { a ->
+            for (i in 0 until a.length()) {
+                val e = a.optJSONObject(i) ?: continue
+                val id = e.optString("ei")
+                entityName[id] = if (e.has("en")) e.optString("en") else null
+                e.optString("di").takeIf { it.isNotEmpty() }?.let { entityDevice[id] = it }
+                e.optString("ai").takeIf { it.isNotEmpty() }?.let { entityArea[id] = it }
+                e.optString("pl").takeIf { it.isNotEmpty() }?.let { platform[id] = it }
+                e.optString("tk").takeIf { it.isNotEmpty() }?.let { transKey[id] = it }
+                if (e.has("dp")) precision[id] = e.optInt("dp")
+                if (e.optBoolean("hb")) hidden += id
+                if (e.has("ec")) category[id] = e.optInt("ec")
+            }
+        }
+        snap.optJSONArray("devices")?.let { a ->
+            for (i in 0 until a.length()) {
+                val d = a.optJSONObject(i) ?: continue
+                val id = d.optString("id")
+                val n = d.optString("name_by_user").takeIf { it.isNotEmpty() && it != "null" } ?: d.optString("name")
+                if (n.isNotEmpty() && n != "null") deviceName[id] = n
+                d.optString("area_id").takeIf { it.isNotEmpty() && it != "null" }?.let { deviceArea[id] = it }
+            }
+        }
+        snap.optJSONArray("areas")?.let { a ->
+            for (i in 0 until a.length()) {
+                val ar = a.optJSONObject(i) ?: continue
+                areaName[ar.optString("area_id")] = ar.optString("name")
+                areaInfo[ar.optString("area_id")] = ar
+            }
+        }
+        snap.optJSONObject("tr")?.let { t -> val it = t.keys(); while (it.hasNext()) { val k = it.next(); tr[k] = t.optString(k) } }
+        loaded = true
     }
 
     /**

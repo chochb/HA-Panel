@@ -5,10 +5,12 @@ import android.graphics.Typeface
 
 /** Material Design Icons als Font. Namen wie in HA ("mdi:lightbulb"); "ios:"-Icons werden ersetzt. */
 object Mdi {
-    private var map: HashMap<String, Int>? = null
+    @Volatile private var map: HashMap<String, Int>? = null
     lateinit var typeface: Typeface
         private set
 
+    /** Synchronisiert: wird beim Start im Hintergrund geladen (Warmup); der Hauptthread wartet nur, falls noch nicht fertig. */
+    @Synchronized
     fun init(ctx: Context) {
         if (map != null) return
         typeface = Typeface.createFromAsset(ctx.assets, "mdi.ttf")

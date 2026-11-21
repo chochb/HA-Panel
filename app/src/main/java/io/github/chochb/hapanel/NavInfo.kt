@@ -11,9 +11,22 @@ object NavInfo {
     @Volatile private var panels: JSONObject? = null
     var onLoaded: (() -> Unit)? = null
 
+    /** Gespeicherter Stand (Start ohne Verbindung); onLoaded nur, wenn HA etwas anderes liefert. */
+    var onSave: ((String) -> Unit)? = null
+
+    fun restore(json: String?) {
+        if (json.isNullOrEmpty()) return
+        try { panels = JSONObject(json) } catch (_: Exception) {}
+    }
+
     fun load(c: HaClient) {
         c.request(JSONObject().put("type", "get_panels")) { ok, msg ->
-            if (ok) { panels = msg.optJSONObject("result"); onLoaded?.invoke() }
+            if (!ok) return@request
+            val r = msg.optJSONObject("result") ?: return@request
+            val old = panels?.toString()
+            panels = r
+            val txt = r.toString()
+            if (txt != old) { onSave?.invoke(txt); onLoaded?.invoke() }
         }
     }
 

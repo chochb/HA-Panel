@@ -54,8 +54,10 @@ class MainActivity : Activity(), HaClient.Listener {
         Screen.attach(this)
         Screen.onDensity = { handler.post { recreate() } }
         Screen.onChange = { handler.removeCallbacks(reportScreen); handler.postDelayed(reportScreen, 300) }
-        Mdi.init(this)
+        Warmup.start(this)  // Symbolschrift und ICU im Hintergrund
         I18n.init(this)
+        // Register (Namen, Bereiche, Übersetzungen) aus dem Zwischenspeicher, damit der erste Aufbau vollständig ist
+        Registry.init(this); Registry.restoreAsync(this)
         AppLog.init(this)
         AppLog.add("Start ${BuildConfigLite.VERSION}")
         Theme.init(this, prefs.getString("theme_themes", null), prefs.getString("theme_selection", null),
@@ -63,9 +65,12 @@ class MainActivity : Activity(), HaClient.Listener {
         // Grundtheme je Display aus der Integration (ab 0.23), gespeichert für den Start ohne Verbindung
         Theme.setProfileTheme(prefs.getString("profile_theme", null))
         Backdrop.install(window.decorView)
-        Backdrop.onLoaded = { render(true) }
+        // Hintergrundbild geladen: nur Fläche neu setzen, Seiten bleiben (Glas liest das Bild beim Zeichnen)
+        Backdrop.onLoaded = { requestRender("hintergrund", rebuild = false); handler.post { Backdrop.invalidateGlass() } }
         Icons.onLoaded = { handler.removeCallbacks(refreshIcons); handler.postDelayed(refreshIcons, 300) }
-        NavInfo.onLoaded = { runOnUiThread { render(true) } }
+        NavInfo.restore(prefs.getString("panels", null))
+        NavInfo.onSave = { prefs.edit().putString("panels", it).apply() }
+        NavInfo.onLoaded = { requestRender("navinfo") }
         panel = Panel(this)
         Debug.enabled = prefs.getBoolean("debug", false)
         // Ergebnis ins App-Protokoll (--ez log true); seit 1.08 nicht mehr an die Integration
@@ -74,6 +79,8 @@ class MainActivity : Activity(), HaClient.Listener {
         registerReceiver(screenOn, android.content.IntentFilter(Intent.ACTION_SCREEN_ON))
         readConfig(intent)
         loadCache()
+        Mdi.init(this)  // wartet nur, falls Warmup noch lädt
+        Registry.awaitRestore()
         render()
     }
 
@@ -393,7 +400,30 @@ class MainActivity : Activity(), HaClient.Listener {
         handler.removeCallbacks(prebuild); handler.postDelayed(prebuild, 400)
     }
 
+    /**
+     * Neuaufbau aus Hintergrund-Ereignissen (Theme, Übersetzungen, Symbole, Navigation …) zusammenfassen:
+     * kommen mehrere kurz nacheinander (Start), wird nur einmal gebaut. Grund steht im Log (HaPanelPerf „render“).
+     * Bedienung (Wechsel, Navigation) ruft render() weiter direkt auf.
+     */
+    private var pendingRebuild = false
+    private val pendingWhy = LinkedHashSet<String>()
+    private val renderLater = Runnable {
+        val rb = pendingRebuild
+        Perf.log("render", "rebuild=$rb why=${pendingWhy.joinToString(",")}")
+        pendingRebuild = false; pendingWhy.clear()
+        render(rb)
+    }
+
+    private fun requestRender(why: String, rebuild: Boolean = true) {
+        runOnUiThread {
+            pendingRebuild = pendingRebuild || rebuild
+            pendingWhy += why
+            handler.removeCallbacks(renderLater); handler.postDelayed(renderLater, 150)
+        }
+    }
+
     private fun render(rebuild: Boolean = false) {
+        handler.removeCallbacks(renderLater)
         // Theme des Dashboards (erste Ansicht mit `theme`) – ab Integration 0.18 statt Profil
         config?.optJSONArray("views")?.let { vs ->
             val t = (0 until vs.length()).asSequence().mapNotNull { vs.optJSONObject(it)?.optString("theme")?.takeIf { x -> x.isNotEmpty() } }.firstOrNull().orEmpty()
@@ -736,7 +766,7 @@ class MainActivity : Activity(), HaClient.Listener {
     private fun applyProfileTheme(name: String) {
         val n = name.ifEmpty { null }
         prefs.edit().putString("profile_theme", n).apply()
-        runOnUiThread { if (Theme.setProfileTheme(n)) { AppLog.add("Theme von der Integration: ${n ?: "Profil"}"); reportTheme(); render(true) } }
+        runOnUiThread { if (Theme.setProfileTheme(n)) { AppLog.add("Theme von der Integration: ${n ?: "Profil"}"); reportTheme(); requestRender("grundtheme") } }
     }
 
     /** Schalter „Titelleiste“ je Display aus der Integration (ab Integration 0.22). */
@@ -744,13 +774,13 @@ class MainActivity : Activity(), HaClient.Listener {
         if (prefs.getBoolean("header", true) == show && prefs.contains("header")) return
         prefs.edit().putBoolean("header", show).apply()
         AppLog.add("Titelleiste von der Integration: ${if (show) "an" else "aus"}")
-        runOnUiThread { render() }
+        requestRender("titelleiste", rebuild = false)
     }
 
     /** Hell/Dunkel/Automatisch je Display aus der Integration (ab 0.18). */
     private fun applyMode(mode: String) {
         runOnUiThread {
-            if (Theme.setMode(mode)) { AppLog.add("Modus von der Integration: $mode"); reportTheme(); render(true) }
+            if (Theme.setMode(mode)) { AppLog.add("Modus von der Integration: $mode"); reportTheme(); requestRender("modus") }
         }
     }
 
@@ -766,7 +796,7 @@ class MainActivity : Activity(), HaClient.Listener {
         if (visual) AppLog.add("Dunkelmodus von der Integration: ${if (dark) "an" else "aus"}")
         if (requestId != null) c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", requestId).put("ok", true)) { _, _ -> }
         reportTheme()
-        if (visual) runOnUiThread { render(true) }
+        if (visual) requestRender("nacht")
     }
 
     /** Fremdsymbole aus der Integration holen; bei Aenderung zwischenspeichern und neu aufbauen. */
@@ -774,7 +804,7 @@ class MainActivity : Activity(), HaClient.Listener {
         CustomIcons.load(c) { changed, json ->
             if (!changed) return@load
             prefs.edit().putString("custom_icons", json).apply()
-            runOnUiThread { render(true) }
+            requestRender("fremdsymbole")
         }
     }
 
@@ -840,9 +870,9 @@ class MainActivity : Activity(), HaClient.Listener {
         Theme.load(c) { visual ->
             prefs.edit().putString("theme_themes", Theme.themesJson()).putString("theme_selection", Theme.selectionJson()).apply()
             reportTheme()
-            if (visual) runOnUiThread { render(true) }
+            if (visual) requestRender("themes")
         }
-        Registry.load(c) { runOnUiThread { if (config != null) render(true) } }
+        Registry.load(c) { changed -> if (changed && config != null) requestRender("registry") }
         subscribedIds = emptySet()
         if (config != null) subscribeEntities()
         c.fetchLayout(dashboard)
@@ -858,6 +888,7 @@ class MainActivity : Activity(), HaClient.Listener {
         configJson = json
         prefs.edit().putString("layout", json).apply()
         this.config = config
+        Perf.log("render", "rebuild=true why=layout")
         render(true)
         subscribeEntities()
     }
