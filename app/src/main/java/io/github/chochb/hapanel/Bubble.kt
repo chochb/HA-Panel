@@ -326,7 +326,7 @@ object Bubble {
                 p.visibility(pill, b.optJSONArray("visibility"), id)
                 return
             }
-            val sv = subButtonView(b, p, card.optString("entity").ifEmpty { null })
+            val sv = subButtonView(b, p, card.optString("entity").ifEmpty { null }, card)
             into.addView(sv, (sv.layoutParams as LinearLayout.LayoutParams).apply { if (into.childCount > 0) marginStart = ctx.dpi(8) })
         }
         for (i in 0 until list.length()) {
@@ -350,12 +350,16 @@ object Bubble {
      * sonst --bubble-sub-button-background-color …; Inhalt Symbol (show_icon) und Text: Name (show_name, Standard aus)
      * · Zustandsteile (Bubble.content, kind sub_button), erster Buchstabe groß; fill_width.
      */
-    internal fun subButtonView(b: JSONObject, p: Panel, parentId: String? = null): View {
+    internal fun subButtonView(b: JSONObject, p: Panel, parentId: String? = null, card: JSONObject? = null, index: Int = 0): View {
         val ctx = p.act
         val id = b.optString("entity").ifEmpty { null } ?: parentId
         val iconCfg = b.optString("icon").ifEmpty { null }
         val h = b.optDouble("custom_height", Double.NaN).takeIf { !it.isNaN() }?.toFloat() ?: (Theme.len("var(--bubble-sub-button-height, 36px)") ?: 36f)
-        val radius = (Theme.len("var(--bubble-sub-button-border-radius, var(--bubble-border-radius, 18px))", h) ?: 18f).coerceAtMost(h / 2)
+        // Stil-Standard: styles der Karte an .bubble-sub-button-N (1-basiert, nur Hauptknöpfe) vor .bubble-sub-button
+        val styled = card != null && BubbleStyles.has(card)
+        val sCls = listOf("bubble-sub-button-$index", "bubble-sub-button")
+        val radius = ((if (styled) sCls.firstNotNullOfOrNull { BubbleStyles.props(card!!, it)["border-radius"]?.let { r -> BubbleStyles.firstLen(r) } } else null)
+            ?: Theme.len("var(--bubble-sub-button-border-radius, var(--bubble-border-radius, 18px))", h) ?: 18f).coerceAtMost(h / 2)
         val v = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
             minimumWidth = ctx.dpi(36); setPadding(ctx.dpi(8), 0, ctx.dpi(8), 0)
@@ -380,9 +384,17 @@ object Bubble {
                 on && stateBg -> Theme.parse("var(--bubble-sub-button-light-background-color, var(--bubble-accent-color, var(--bubble-default-color, var(--accent-color))))") ?: C.PRIMARY
                 else -> BG_SUB
             }
-            v.background = pressBg(ctx, bg, over(if (bg == Color.TRANSPARENT) C.BTN else bg, C.TEXT, 0.12f), radius)
-            val fg = if (showBg && on && stateBg) (Theme.parse("var(--bubble-sub-button-light-text-color)") ?: C.TEXT) else C.TEXT
-            ic.set(iconCfg ?: id?.let { Icons.forEntity(it, st) } ?: "mdi:circle", if (on && !(showBg && stateBg)) Ha.activeColor(Ha.domain(id!!), st) else fg, false)
+            val sBg = if (styled) BubbleStyles.colorOf(card!!, sCls, listOf("background-color", "background"), st, p) else null
+            val sFg = if (styled) BubbleStyles.colorOf(card!!, sCls, listOf("color"), st, p) else null
+            val bgF = sBg ?: bg
+            v.background = pressBg(ctx, bgF, over(if (bgF == Color.TRANSPARENT) C.BTN else bgF, C.TEXT, 0.12f), radius)
+            val fg = sFg ?: if (showBg && on && stateBg) (Theme.parse("var(--bubble-sub-button-light-text-color)") ?: C.TEXT) else C.TEXT
+            ic.set(iconCfg ?: id?.let { Icons.forEntity(it, st) } ?: "mdi:circle", if (sFg == null && on && !(showBg && stateBg)) Ha.activeColor(Ha.domain(id!!), st) else fg, false)
+            if (styled) {
+                BubbleStyles.value(card!!, sCls, "opacity", st, p)?.let { BubbleStyles.alpha(it) }?.let { v.alpha = it }
+                BubbleStyles.value(card, sCls, "font-size", st, p)?.let { tv.textSize = Theme.fs(it, 12f) }
+                BubbleStyles.value(card, sCls, "font-weight", st, p)?.let { tv.typeface = Theme.typeface(Theme.fw(it, 400)) }
+            }
             val parts = ArrayList<String>()
             if (showName) (b.optString("name").ifEmpty { null } ?: id?.let { Ha.friendly(st, it) })?.let { parts += it }
             if (content != null && id != null && content.isNotEmpty()) Ha.stateContent(id, st, JSONArray(content), " · ").takeIf { it.isNotEmpty() }?.let { parts += it }
@@ -408,12 +420,13 @@ object Bubble {
         if (list.length() == 0) return null
         val ctx = p.act
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        var n = 0
         for (i in 0 until list.length()) {
             val b = list.optJSONObject(i) ?: continue
             val grp = b.optJSONArray("group")
             val items = if (grp != null) (0 until grp.length()).mapNotNull { grp.optJSONObject(it) } else listOf(b)
             for (it in items) {
-                val sv = subButtonView(it, p, card.optString("entity").ifEmpty { null })
+                val sv = subButtonView(it, p, card.optString("entity").ifEmpty { null }, card, ++n)
                 row.addView(sv, (sv.layoutParams as LinearLayout.LayoutParams).apply { if (row.childCount > 0) marginStart = ctx.dpi(8) })
             }
         }
@@ -429,11 +442,23 @@ object Bubble {
             setPadding(ctx.dpi(14), ctx.dpi(14), ctx.dpi(14), ctx.dpi(18))
         }
         val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val icon = IconView(ctx, 36, true).apply { set(card.optString("icon").ifEmpty { "mdi:dots-horizontal" }, C.TEXT) }
-        head.addView(icon, icon.lp())
-        head.addView(TextView(ctx).apply { text = card.optString("name"); textSize = 17f; setTextColor(C.TEXT) },
+        // Stil-Standard: .bubble-header (Hintergrund, Radius, opacity; color/Schrift für den Namen)
+        val hp = BubbleStyles.props(card, "bubble-header").filterValues { !it.contains("\${") }
+        val hColor = hp["color"]?.let { Theme.parse(it) }
+        // Kopf wie bubble-card: Symbol und Name in einer eigenen Fläche, Schließen daneben
+        val title = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val icon = IconView(ctx, 36, true).apply { set(card.optString("icon").ifEmpty { "mdi:dots-horizontal" }, hColor ?: C.TEXT) }
+        title.addView(icon, icon.lp())
+        title.addView(TextView(ctx).apply { text = card.optString("name"); textSize = 17f; setTextColor(hColor ?: C.TEXT)
+                hp["font-size"]?.let { textSize = Theme.fs(it, 17f) }; hp["font-weight"]?.let { typeface = Theme.typeface(Theme.fw(it, 400)) } },
             LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(10) })
-        head.addView(iconButton(ctx, "mdi:close") { onClose() }, LinearLayout.LayoutParams(ctx.dpi(44), ctx.dpi(44)))
+        head.addView(title, LinearLayout.LayoutParams(0, WRAP, 1f))
+        (hp["background-color"] ?: hp["background"])?.let { Theme.parse(it) }?.let { c ->
+            title.background = roundBg(c, ctx.dpf(hp["border-radius"]?.let { BubbleStyles.firstLen(it) } ?: 0f))
+            title.setPadding(ctx.dpi(4), ctx.dpi(4), ctx.dpi(8), ctx.dpi(4))
+        }
+        hp["opacity"]?.let { BubbleStyles.alpha(it) }?.let { title.alpha = it }
+        head.addView(iconButton(ctx, "mdi:close") { onClose() }, LinearLayout.LayoutParams(ctx.dpi(44), ctx.dpi(44)).apply { marginStart = ctx.dpi(8) })
         // show_header: false blendet die Kopfzeile samt Schließen aus (Schließen per Zurück bzw. außerhalb tippen)
         if (card.optBoolean("show_header", true)) col.addView(head)
         val grid = SectionGrid(ctx)

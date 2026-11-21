@@ -19,6 +19,7 @@
       ".bubble-name": "Name",
       ".bubble-state": "Zustand",
       ".bubble-sub-button": "Unterknopf",
+      ".bubble-sub-button-N": "Unterknopf Nr. N (1-basiert, Hauptknoepfe)",
       ".bubble-buttons-container": "Tastenleiste",
       ".bubble-header": "Kopfzeile Pop-up",
       ".bubble-pop-up": "Pop-up",

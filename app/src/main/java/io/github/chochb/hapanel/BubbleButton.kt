@@ -120,6 +120,12 @@ object BubbleButton {
         if (main != null) {
             val box = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             main(box)
+            // Stil-Standard: .bubble-buttons-container (Hintergrund, Radius, opacity; ohne Vorlagen)
+            BubbleStyles.props(card, "bubble-buttons-container").filterValues { !it.contains("\${") }.let { bp ->
+                (bp["background-color"] ?: bp["background"])?.let { Theme.parse(it) }?.let { c ->
+                    box.background = GradientDrawable().apply { setColor(c); cornerRadius = ctx.dpf(bp["border-radius"]?.let { BubbleStyles.firstLen(it) } ?: 0f) } }
+                bp["opacity"]?.let { BubbleStyles.alpha(it) }?.let { box.alpha = it }
+            }
             row.addView(box, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginEnd = ctx.dpi(8) })
         }
 
