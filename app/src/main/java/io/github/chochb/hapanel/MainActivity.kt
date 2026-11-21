@@ -444,7 +444,8 @@ class MainActivity : Activity(), HaClient.Listener {
         if (HeaderBar.wanted(cfg, prefs.getBoolean("header", true))) {
             val hh = dpf(HeaderBar.heightDp()).toInt()
             page.setPadding(0, hh, 0, 0)
-            frame.addView(HeaderBar(this, views, viewIndex, { viewVisible(it) }, cfg.optString("title").ifEmpty { null },
+            // Titel wie hui-root: config.title, sonst Titel des Dashboards (Seitenleiste, get_panels)
+            frame.addView(HeaderBar(this, views, viewIndex, { viewVisible(it) }, cfg.optString("title").ifEmpty { null } ?: NavInfo.panelTitle(dashboardId()),
                 onSelect = { i -> lastSwipeDir = 0; viewIndex = i; viewExplicit = true; navPending = true; render() },
                 onBack = { goBack(view) }), FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, hh, Gravity.TOP))
         } else page.setPadding(0, 0, 0, 0)

@@ -17,6 +17,10 @@ object NavInfo {
         }
     }
 
+    /** Titel eines Dashboards aus get_panels (wie in der Seitenleiste); null, wenn unbekannt. */
+    fun panelTitle(dashboard: String?): String? =
+        dashboard?.let { panels?.optJSONObject(it)?.optString("title") }?.takeIf { it.isNotEmpty() && it != "null" }
+
     /** (Bezeichnung, Symbol) für einen Pfad wie „/db-bad/musik“; null, wenn nichts bekannt ist. */
     fun of(path: String, dashboard: String?, config: JSONObject?): Pair<String, String>? {
         val segs = path.substringBefore('?').substringBefore('#').trim('/').split('/').filter { it.isNotEmpty() }
