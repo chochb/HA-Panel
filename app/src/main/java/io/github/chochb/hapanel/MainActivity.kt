@@ -241,6 +241,8 @@ class MainActivity : Activity(), HaClient.Listener {
         }
         val parts = path.trim('/').split('/')
         if (parts.firstOrNull() != dashboard) return
+        // wie HA/bubble-card: ein Pfad ohne #hash schließt ein offenes Pop-up
+        Bubble.closePopup()
         val views = config?.optJSONArray("views") ?: return
         val key = parts.getOrNull(1)
         val idx = when {

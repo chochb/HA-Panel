@@ -53,7 +53,34 @@ object Bubble {
 
     /** Pop-up-Hintergrund: Bubble-styles (.bubble-pop-up, .bubble-pop-up-background; nur einfache Farben) vor Theme. */
     private fun popupBg(card: JSONObject): Int = listOf("bubble-pop-up", "bubble-pop-up-background").firstNotNullOfOrNull { c ->
-        BubbleStyles.props(card, c).let { it["background-color"] ?: it["background"] }?.takeIf { !it.contains("\${") }?.let { Theme.parse(it) } } ?: BG_POPUP
+        BubbleStyles.props(card, c).let { it["background-color"] ?: it["background"] }?.takeIf { !it.contains("\${") }?.let { Theme.parse(it) } }
+        // bubble-card: --bubble-pop-up-main-background-color (Theme) vor der berechneten --bubble-pop-up-background-color
+        ?: Theme.colorOrNull("bubble-pop-up-main-background-color")
+        ?: popupColor(card)
+        ?: BG_POPUP
+
+    /** Kartenfläche des Themes wie Bubbles Grundfarbe: --ha-card-background, sonst --card-background-color. */
+    private fun cardBase(): Int? = Theme.colorOrNull("ha-card-background") ?: Theme.colorOrNull("card-background-color")
+
+    /** bubble-card convertToRGBA: Kanäle × Helligkeit (höchstens 255), Deckkraft ersetzt. */
+    private fun rgba(c: Int, alpha: Float, light: Float): Int = Color.argb((alpha.coerceIn(0f, 1f) * 255).toInt(),
+        (Color.red(c) * light).toInt().coerceAtMost(255), (Color.green(c) * light).toInt().coerceAtMost(255), (Color.blue(c) * light).toInt().coerceAtMost(255))
+
+    /** --bubble-pop-up-background-color wie bubble-card: bg_color (sonst Kartenfläche) mit bg_opacity (88) und Helligkeit 1,02. */
+    private fun popupColor(card: JSONObject): Int? {
+        val base = card.optString("bg_color").ifEmpty { null }?.let { Theme.parse(it) } ?: cardBase() ?: return null
+        val op = (card.optString("bg_opacity").toFloatOrNull() ?: 88f) / 100f
+        return rgba(base, op, 1.02f)
+    }
+
+    /**
+     * Abdunklung: --bubble-backdrop-background-color, sonst Bubbles Standard --bubble-default-backdrop-background-color =
+     * convertToRGBA(Kartenfläche, 0,8, 0,6). Bubble liest die Kartenfläche am Dokument, also aus dem HA-Grundtheme, nicht aus
+     * dem Theme der Ansicht (HA-Vergleich 21.11.2026: hell #fff → rgba(153,153,153,0,8), dunkel #1c1c1c).
+     */
+    private fun backdropColor(): Int? = Theme.colorOrNull("bubble-backdrop-background-color")
+        ?: rgba(if (Theme.dark) Color.rgb(0x1c, 0x1c, 0x1c) else Color.WHITE, 0.8f, 0.6f)
+
     private val BG_POPUP get() = Theme.color(arrayOf("bubble-pop-up-main-background-color", "bubble-pop-up-background-color", "bubble-secondary-background-color", "background-color", "secondary-background-color"), C.DIALOG)
 
     /**
@@ -538,7 +565,8 @@ object Bubble {
         // bzw. blur(backdrop_blur) aus der Karte; gezeichnet über der Momentaufnahme der Seite (Backdrop.scrim)
         d.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         val bb = card.optDouble("backdrop_blur", 0.0)
-        own += Backdrop.scrim(ctx, Theme.colorOrNull("bubble-backdrop-background-color"),
+        // hide_backdrop: keine Abdunklung (bubble-card blendet .bubble-backdrop aus)
+        if (!card.optBoolean("hide_backdrop")) own += Backdrop.scrim(ctx, backdropColor(),
             "var(--bubble-backdrop-filter, ${if (bb > 0) "blur(${bb}px)" else "none"})")
         d.setCanceledOnTouchOutside(true)
         d.setOnShowListener { if (closeOnClick) p.afterAction = { d.dismiss() } }
