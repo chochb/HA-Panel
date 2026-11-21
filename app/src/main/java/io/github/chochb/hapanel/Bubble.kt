@@ -465,8 +465,26 @@ object Bubble {
         val col = popupView(card, p, own) { d.dismiss() }
         d.setContentView(col)
         d.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        d.window?.setLayout((ctx.resources.displayMetrics.widthPixels * 0.94).toInt(), WRAP)
-        d.window?.setGravity(Gravity.BOTTOM)
+        // Breite: Desktop (ab 768 dp wie Bubbles @media min-width: 768px) width_desktop, sonst wie bisher;
+        // Muster „Pop-up von oben“ (styles: .bubble-pop-up { top: 0 }) volle Breite oben, Ecken aus border-radius, Einblenden von oben
+        val screenW = ctx.resources.displayMetrics.widthPixels
+        val desktop = ctx.resources.configuration.screenWidthDp >= 768
+        val top = BubbleStyles.popupTop(card)
+        val w = when {
+            desktop && card.optString("width_desktop").isNotEmpty() ->
+                Theme.len(card.optString("width_desktop"), ctx.resources.configuration.screenWidthDp.toFloat())?.let { ctx.dpf(it).toInt().coerceAtMost(screenW) }
+            top -> screenW
+            else -> null
+        } ?: (screenW * 0.94).toInt()
+        d.window?.setLayout(w, WRAP)
+        d.window?.setGravity(if (top) Gravity.TOP else Gravity.BOTTOM)
+        if (top) {
+            BubbleStyles.radii(ctx, BubbleStyles.props(card, "bubble-pop-up")["border-radius"]
+                ?: BubbleStyles.props(card, "bubble-pop-up-background")["border-radius"])?.let { col.background = BubbleStyles.radiiBg(BG_POPUP, it) }
+            d.window?.setWindowAnimations(0)
+            col.alpha = 0f
+            col.post { col.translationY = -col.height.toFloat(); col.alpha = 1f; col.animate().translationY(0f).setDuration(280).start() }
+        }
         // Abdunklung wie .bubble-backdrop: Farbe --bubble-backdrop-background-color, Filter --bubble-backdrop-filter
         // bzw. blur(backdrop_blur) aus der Karte; gezeichnet über der Momentaufnahme der Seite (Backdrop.scrim)
         d.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
