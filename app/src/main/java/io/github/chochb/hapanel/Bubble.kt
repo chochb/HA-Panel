@@ -480,24 +480,39 @@ object Bubble {
             background = popupSurface(card, FloatArray(8) { ctx.dpf(Theme.px("bubble-pop-up-border-radius") ?: 20f) })
             setPadding(ctx.dpi(14), ctx.dpi(14), ctx.dpi(14), ctx.dpi(18))
         }
-        val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        // Stil-Standard: .bubble-header (Hintergrund, Radius, opacity; color/Schrift für den Namen)
+        val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            // .bubble-header-container: padding 18 18 22 (Spalte hat 14 → 4 seitlich/oben)
+            setPadding(ctx.dpi(4), ctx.dpi(4), ctx.dpi(4), 0) }
+        // Kopf wie bubble-card 3.2 (Stil „bubble“): eine Bubble-Taste (.bubble-button-container) mit den Angaben des
+        // Pop-ups (entity, name, icon, button_type, show_state …), rechts daneben runde Aktionsknöpfe 50 × 50
+        // (.bubble-header-action-button, Abstand 14, Hintergrund --bubble-pop-up-main-background-color)
+        val hc = JSONObject()
+        for (k in listOf("entity", "name", "icon", "button_type", "show_state", "show_name", "show_icon", "show_attribute", "attribute",
+                "show_last_changed", "show_last_updated", "scrolling_effect", "force_icon", "use_accent_color", "sub_button",
+                "tap_action", "double_tap_action", "hold_action", "button_action", "styles", "card_layout"))
+            if (card.has(k)) hc.put(k, card.get(k))
+        if (!hc.has("name") && !hc.has("entity")) hc.put("name", "")
+        if (!hc.has("card_layout")) hc.put("card_layout", "normal")
+        hc.put("card_type", "button")
+        // Stil-Standard: .bubble-header (Fläche, Radius, opacity; color/Schrift für Name und Symbol) auf die Kopf-Taste übertragen
         val hp = BubbleStyles.props(card, "bubble-header").filterValues { !it.contains("\${") }
-        val hColor = hp["color"]?.let { Theme.parse(it) }
-        // Kopf wie bubble-card: Symbol und Name in einer eigenen Fläche, Schließen daneben
-        val title = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val icon = IconView(ctx, 36, true).apply { set(card.optString("icon").ifEmpty { "mdi:dots-horizontal" }, hColor ?: C.TEXT) }
-        title.addView(icon, icon.lp())
-        title.addView(TextView(ctx).apply { text = card.optString("name"); textSize = 17f; setTextColor(hColor ?: C.TEXT)
-                hp["font-size"]?.let { textSize = Theme.fs(it, 17f) }; hp["font-weight"]?.let { typeface = Theme.typeface(Theme.fw(it, 400)) } },
-            LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(10) })
-        head.addView(title, LinearLayout.LayoutParams(0, WRAP, 1f))
-        (hp["background-color"] ?: hp["background"])?.let { Theme.parse(it) }?.let { c ->
-            title.background = roundBg(c, ctx.dpf(hp["border-radius"]?.let { BubbleStyles.firstLen(it) } ?: 0f))
-            title.setPadding(ctx.dpi(4), ctx.dpi(4), ctx.dpi(8), ctx.dpi(4))
+        if (hp.isNotEmpty()) {
+            val surf = listOf("background", "background-color", "border-radius", "opacity").mapNotNull { k -> hp[k]?.let { "$k: $it;" } }.joinToString(" ")
+            val text = listOf("color", "font-size", "font-weight").mapNotNull { k -> hp[k]?.let { "$k: $it;" } }.joinToString(" ")
+            val extra = buildString {
+                if (surf.isNotEmpty()) append("\n.bubble-button-card-container { $surf }")
+                if (text.isNotEmpty()) append("\n.bubble-name { $text }")
+                hp["color"]?.let { append("\n.bubble-icon { color: $it; }") }
+            }
+            hc.put("styles", card.optString("styles") + extra)
         }
-        hp["opacity"]?.let { BubbleStyles.alpha(it) }?.let { title.alpha = it }
-        head.addView(iconButton(ctx, "mdi:close") { onClose() }, LinearLayout.LayoutParams(ctx.dpi(44), ctx.dpi(44)).apply { marginStart = ctx.dpi(8) })
+        val title = BubbleButton.create(hc, p, "button")
+        head.addView(title, LinearLayout.LayoutParams(0, ctx.dpi(50), 1f).apply { marginEnd = ctx.dpi(14) })
+        if (card.optBoolean("show_close_button", true)) {
+            val actBg = Theme.color(arrayOf("bubble-pop-up-main-background-color", "bubble-secondary-background-color", "background-color", "secondary-background-color"), C.BTN)
+            val close = iconButton(ctx, "mdi:close") { onClose() }.apply { background = roundBg(actBg, ctx.dpf(25f)) }
+            head.addView(close, LinearLayout.LayoutParams(ctx.dpi(50), ctx.dpi(50)))
+        }
         // show_header: false blendet die Kopfzeile samt Schließen aus (Schließen per Zurück bzw. außerhalb tippen)
         if (card.optBoolean("show_header", true)) col.addView(head)
         val grid = SectionGrid(ctx)
