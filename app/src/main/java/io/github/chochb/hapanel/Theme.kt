@@ -20,6 +20,8 @@ import java.util.concurrent.ConcurrentHashMap
 object Theme {
     private class State(
         val layers: List<Map<String, String>>,
+        /** Grundtheme des Displays (Auswahl „Theme“ der Integration bzw. Profil) ohne Theme der Ansicht, für [base]. */
+        val baseLayers: List<Map<String, String>>,
         val dark: Boolean,
         val name: String,
         /** Variablen, die das gewählte Theme selbst setzt (Theme + Modus), für die Prüfung. */
@@ -33,7 +35,7 @@ object Theme {
     private var darkBase: Map<String, String> = emptyMap()
     @Volatile private var themes: JSONObject? = null
     @Volatile private var selection: JSONObject? = null
-    @Volatile private var state = State(emptyList(), true, "default")
+    @Volatile private var state = State(emptyList(), emptyList(), true, "default")
 
     /** Für die Prüfung: welche Variablen die App liest, welche Werte sie nicht lesen kann. */
     private val used: MutableSet<String> = ConcurrentHashMap.newKeySet()
@@ -97,6 +99,15 @@ object Theme {
     @Volatile private var dashTheme = ""
     @Volatile private var modeOverride: String? = null
     fun setDashboardTheme(name: String): Boolean { if (name == dashTheme) return false; dashTheme = name; return rebuild() }
+    /**
+     * Grundtheme je Display aus der Integration (ab 0.23): „system“ = Standard aus HA (default_theme/default_dark_theme),
+     * „default“ = Home Assistant, sonst Name; null = nicht gesetzt (Profil des Benutzers). Entspricht dem Profil-Theme
+     * im Browser: gilt für Kopfzeile, Dialoge und als Grundlage unter dem Theme der Ansicht.
+     */
+    @Volatile private var profileTheme: String? = null
+    fun setProfileTheme(name: String?): Boolean { val n = name?.ifEmpty { null }; if (n == profileTheme) return false; profileTheme = n; return rebuild() }
+    fun profileTheme(): String? = profileTheme
+
     fun setMode(mode: String?): Boolean { val m = mode?.takeIf { it in setOf("auto", "light", "dark") }; if (m == modeOverride) return false; modeOverride = m; return rebuild() }
 
     fun themesJson(): String? = themes?.toString()
@@ -118,42 +129,55 @@ object Theme {
             else -> if (sel != null && sel.has("dark") && !sel.isNull("dark")) sel.optBoolean("dark") else systemDark
         }
         val defTheme = themes?.optString("default_theme").orEmpty().ifEmpty { "default" }
-        val tn = dashTheme.ifEmpty { sel?.optString("theme").orEmpty().takeUnless { it == "null" }.orEmpty() }
-            .ifEmpty { if (d && defDark.isNotEmpty()) defDark else defTheme }
-        val t = if (tn != "default") all?.optJSONObject(tn) else null
-        if (t != null) {
-            val modes = t.optJSONObject("modes")
+        // Grundtheme wie das Profil im Browser: Auswahl der Integration, sonst Profil, sonst HA-Standard (default_theme)
+        val pSel = profileTheme ?: sel?.optString("theme").orEmpty().takeUnless { it == "null" }.orEmpty()
+        val pn = pSel.takeUnless { it.isEmpty() || it == "system" } ?: if (d && defDark.isNotEmpty()) defDark else defTheme
+        val pt = if (pn != "default") all?.optJSONObject(pn) else null
+        // Hell/Dunkel richtet sich wie in HA nach dem Grundtheme: nur dunkel → dunkel, ohne Modi → hell
+        if (pt != null) {
+            val modes = pt.optJSONObject("modes")
             if (modes != null && modes.has("dark")) { if (!modes.has("light")) d = true } else d = false
         }
-        val layers = ArrayList<Map<String, String>>()
-        if (t != null) {
-            t.optJSONObject("modes")?.optJSONObject(if (d) "dark" else "light")?.let { layers += withRgb(toMap(it)) }
-            layers += withRgb(toMap(t))
+        fun themeLayers(t: JSONObject?): List<Map<String, String>> {
+            if (t == null) return emptyList()
+            val out = ArrayList<Map<String, String>>()
+            t.optJSONObject("modes")?.optJSONObject(if (d) "dark" else "light")?.let { out += withRgb(toMap(it)) }
+            out += withRgb(toMap(t))
+            return out
         }
-        if (tn == "default" && sel != null) {
+        val base = ArrayList<Map<String, String>>()
+        base += themeLayers(pt)
+        if (pn == "default" && sel != null) {
             val m = HashMap<String, String>()
             sel.optString("primaryColor").takeIf { it.isNotEmpty() && it != "null" }?.let { m["primary-color"] = it }
             sel.optString("accentColor").takeIf { it.isNotEmpty() && it != "null" }?.let { m["accent-color"] = it }
-            if (m.isNotEmpty()) layers += withRgb(m)
+            if (m.isNotEmpty()) base += withRgb(m)
         }
-        if (d) {
-            layers += withRgb(darkBase)
-        }
-        layers += light
+        if (d) base += withRgb(darkBase)
+        base += light
+        // Theme des Dashboards (Ansicht) liegt über dem Grundtheme, wie applyThemesOnElement an hui-view
+        val tn = dashTheme.ifEmpty { pn }
+        val t = if (tn != "default") all?.optJSONObject(tn) else null
+        val layers = ArrayList<Map<String, String>>()
+        if (dashTheme.isNotEmpty() && dashTheme != pn) layers += themeLayers(t)
+        layers += base
         // card-mod-root (`:host { --x: … }` an hui-root) gilt im ganzen Dashboard vor dem Theme
         ThemeCss.rootVars(layers.firstNotNullOfOrNull { it["card-mod-root"] }).takeIf { it.isNotEmpty() }?.let { layers.add(0, it) }
         val keys = if (t != null) (toMap(t).keys + (t.optJSONObject("modes")?.optJSONObject(if (d) "dark" else "light")?.let { toMap(it).keys } ?: emptySet())) else emptySet()
         unparsed.clear()
-        state = State(layers, d, if (t != null) tn else "default", keys)
+        state = State(layers, base, d, if (t != null) tn else "default", keys)
+        if (pn != lastBase) { lastBase = pn; AppLog.add("Grundtheme: $pn") }
         val changed = signature() != before
         if (changed) AppLog.add("Theme: ${state.name}, ${if (d) "dunkel" else "hell"}")
         return changed
     }
 
 
+    @Volatile private var lastBase = ""
+
     private fun signature(): String {
         val s = state
-        return s.name + "|" + s.dark + "|" + s.layers.dropLast(1).joinToString("|") { it.hashCode().toString() }
+        return s.name + "|" + s.dark + "|" + s.layers.dropLast(1).joinToString("|") { it.hashCode().toString() } + "#" + s.baseLayers.dropLast(1).joinToString("|") { it.hashCode().toString() }
     }
 
     private fun toMap(o: JSONObject?): Map<String, String> {
@@ -183,11 +207,11 @@ object Theme {
     // --- Abfrage ---
 
     /** Rohwert einer Variablen (ohne "--"), oberste Ebene gewinnt. */
-    /** Nur HA-Standard-Theme (Grundtheme des Browsers), z. B. für Kopfzeile und Bubble-Abdunklung; siehe [base]. */
+    /** Nur Grundtheme des Displays (ohne Theme der Ansicht), z. B. für Kopfzeile und Bubble-Abdunklung; siehe [base]. */
     private val baseOnly = ThreadLocal.withInitial { false }
 
     /**
-     * Block mit Variablen nur aus dem HA-Standard-Theme (dunkel/hell wie gewählt), ohne Theme des Dashboards:
+     * Block mit Variablen nur aus dem Grundtheme des Displays (dunkel/hell wie gewählt), ohne Theme des Dashboards:
      * HA wendet das Theme einer Ansicht nur auf die Ansicht an; Kopfzeile und Dokument behalten das Grundtheme.
      */
     fun <T> base(block: () -> T): T {
@@ -196,11 +220,11 @@ object Theme {
         try { return block() } finally { baseOnly.set(before) }
     }
 
-    /** Farbe einer Variablen aus dem HA-Standard-Theme. */
+    /** Farbe einer Variablen aus dem Grundtheme des Displays. */
     fun baseColor(name: String): Int? = base { raw(name)?.let { parse(it) } }
 
     fun raw(name: String): String? {
-        if (baseOnly.get()!!) return (if (state.dark) darkBase[name] else null) ?: light[name]
+        if (baseOnly.get()!!) { for (l in state.baseLayers) l[name]?.let { return it }; return null }
         used += name
         if (scopes.isNotEmpty()) for (i in scopes.indices.reversed()) scopes[i][name]?.let { return it }
         for (l in state.layers) l[name]?.let { return it }
@@ -537,7 +561,7 @@ object Theme {
 
     /** Stand für die Integration: gewählt (Profil) und tatsächlich gezeigt. */
     fun stateJson(): JSONObject = JSONObject().put("theme", selectedTheme()).put("mode", mode()).put("effective", name).put("dark", dark)
-        .put("system_dark", systemDark)
+        .put("system_dark", systemDark).put("base_theme", lastBase)
         .put("check", check())
 
     private fun glob(p: String) = Regex("^" + p.split("*").joinToString(".*") { Regex.escape(it) } + "$")

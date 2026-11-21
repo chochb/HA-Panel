@@ -58,6 +58,8 @@ class MainActivity : Activity(), HaClient.Listener {
         AppLog.add("Start ${BuildConfigLite.VERSION}")
         Theme.init(this, prefs.getString("theme_themes", null), prefs.getString("theme_selection", null),
             if (prefs.contains("night")) prefs.getBoolean("night", false) else null)
+        // Grundtheme je Display aus der Integration (ab 0.23), gespeichert für den Start ohne Verbindung
+        Theme.setProfileTheme(prefs.getString("profile_theme", null))
         Backdrop.install(window.decorView)
         Backdrop.onLoaded = { render(true) }
         Icons.onLoaded = { handler.removeCallbacks(refreshIcons); handler.postDelayed(refreshIcons, 300) }
@@ -617,6 +619,8 @@ class MainActivity : Activity(), HaClient.Listener {
             if (ok) loadCustomIcons(c)
             // Hell/Dunkel je Display (ab Integration 0.18)
             result?.optString("mode")?.ifEmpty { null }?.let { m -> applyMode(m) }
+            // Grundtheme je Display (ab Integration 0.23)
+            result?.takeIf { it.has("theme") }?.let { r -> applyProfileTheme(r.optString("theme")) }
             // Titelleiste je Display (ab Integration 0.22)
             result?.takeIf { it.has("header") }?.let { r -> applyHeader(r.optBoolean("header", true)) }
             // Schalter „Dunkelmodus“ der Integration (ab 0.8.2) steht in der Anmeldeantwort
@@ -636,6 +640,7 @@ class MainActivity : Activity(), HaClient.Listener {
                 "rejected" -> runOnUiThread { notify("In Home Assistant abgelehnt") }
                 "set_mode" -> applyMode(ev.optString("mode"))
                 "set_header" -> applyHeader(ev.optBoolean("show", true))
+                "set_theme" -> applyProfileTheme(ev.optString("theme"))
                 // neuer Zugang (Refresh-Token) von der Integration; die laufende Verbindung bleibt, die nächste nutzt ihn
                 "set_login" -> {
                     val rt = ev.optString("refresh_token"); val cid = ev.optString("client_id")
@@ -692,6 +697,13 @@ class MainActivity : Activity(), HaClient.Listener {
         val bp = view.optString("back_path").ifEmpty { null }
         if (bp != null) { navigate(bp); return }
         lastSwipeDir = 0; viewIndex = lastMain; viewExplicit = false; navPending = true; render()
+    }
+
+    /** Auswahl „Theme“ je Display aus der Integration (ab 0.23): Grundtheme wie das Profil-Theme im Browser. */
+    private fun applyProfileTheme(name: String) {
+        val n = name.ifEmpty { null }
+        prefs.edit().putString("profile_theme", n).apply()
+        runOnUiThread { if (Theme.setProfileTheme(n)) { AppLog.add("Theme von der Integration: ${n ?: "Profil"}"); reportTheme(); render(true) } }
     }
 
     /** Schalter „Titelleiste“ je Display aus der Integration (ab Integration 0.22). */
