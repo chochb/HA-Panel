@@ -432,6 +432,14 @@ class MainActivity : Activity(), HaClient.Listener {
         (page.parent as? android.view.ViewGroup)?.removeView(page)
         page.translationX = 0f; page.alpha = 1f
         frame.addView(page)
+        // Kopfzeile wie HA (Schalter „Titelleiste“ der Integration, Dashboard kiosk_mode.hide_header)
+        if (HeaderBar.wanted(cfg, prefs.getBoolean("header", true))) {
+            val hh = dpf(HeaderBar.heightDp()).toInt()
+            page.setPadding(0, hh, 0, 0)
+            frame.addView(HeaderBar(this, views, viewIndex, { viewVisible(it) }, cfg.optString("title").ifEmpty { null },
+                onSelect = { i -> lastSwipeDir = 0; viewIndex = i; viewExplicit = true; navPending = true; render() },
+                onBack = { goBack(view) }), FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, hh, Gravity.TOP))
+        } else page.setPadding(0, 0, 0, 0)
         addStatus(frame)
         Debug.attach(frame)
         setContentView(frame)
@@ -609,6 +617,8 @@ class MainActivity : Activity(), HaClient.Listener {
             if (ok) loadCustomIcons(c)
             // Hell/Dunkel je Display (ab Integration 0.18)
             result?.optString("mode")?.ifEmpty { null }?.let { m -> applyMode(m) }
+            // Titelleiste je Display (ab Integration 0.22)
+            result?.takeIf { it.has("header") }?.let { r -> applyHeader(r.optBoolean("header", true)) }
             // Schalter „Dunkelmodus“ der Integration (ab 0.8.2) steht in der Anmeldeantwort
             msg.optJSONObject("result")?.takeIf { it.has("night") }?.let { applyNight(c, it.optBoolean("night"), null) }
             // Bildschirm: gespeicherte Einstellungen der Integration übernehmen, dann Zustand melden (ab Integration 0.10)
@@ -625,6 +635,7 @@ class MainActivity : Activity(), HaClient.Listener {
                 }
                 "rejected" -> runOnUiThread { notify("In Home Assistant abgelehnt") }
                 "set_mode" -> applyMode(ev.optString("mode"))
+                "set_header" -> applyHeader(ev.optBoolean("show", true))
                 // neuer Zugang (Refresh-Token) von der Integration; die laufende Verbindung bleibt, die nächste nutzt ihn
                 "set_login" -> {
                     val rt = ev.optString("refresh_token"); val cid = ev.optString("client_id")
@@ -674,6 +685,21 @@ class MainActivity : Activity(), HaClient.Listener {
         if (st.toString() == lastThemeState) return
         lastThemeState = st.toString()
         c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("theme", st)) { _, _ -> }
+    }
+
+    /** Zurück aus einer Unteransicht: back_path, sonst die zuletzt besuchte Hauptansicht. */
+    private fun goBack(view: JSONObject) {
+        val bp = view.optString("back_path").ifEmpty { null }
+        if (bp != null) { navigate(bp); return }
+        lastSwipeDir = 0; viewIndex = lastMain; viewExplicit = false; navPending = true; render()
+    }
+
+    /** Schalter „Titelleiste“ je Display aus der Integration (ab Integration 0.22). */
+    private fun applyHeader(show: Boolean) {
+        if (prefs.getBoolean("header", true) == show && prefs.contains("header")) return
+        prefs.edit().putBoolean("header", show).apply()
+        AppLog.add("Titelleiste von der Integration: ${if (show) "an" else "aus"}")
+        runOnUiThread { render() }
     }
 
     /** Hell/Dunkel/Automatisch je Display aus der Integration (ab 0.18). */

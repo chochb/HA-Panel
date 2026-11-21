@@ -79,7 +79,8 @@ object Bubble {
      * dem Theme der Ansicht (HA-Vergleich 21.11.2026: hell #fff → rgba(153,153,153,0,8), dunkel #1c1c1c).
      */
     private fun backdropColor(): Int? = Theme.colorOrNull("bubble-backdrop-background-color")
-        ?: rgba(if (Theme.dark) Color.rgb(0x1c, 0x1c, 0x1c) else Color.WHITE, 0.8f, 0.6f)
+        ?: rgba(Theme.baseColor("ha-card-background") ?: Theme.baseColor("card-background-color")
+            ?: if (Theme.dark) Color.rgb(0x1c, 0x1c, 0x1c) else Color.WHITE, 0.8f, 0.6f)
 
     private val BG_POPUP get() = Theme.color(arrayOf("bubble-pop-up-main-background-color", "bubble-pop-up-background-color", "bubble-secondary-background-color", "background-color", "secondary-background-color"), C.DIALOG)
 

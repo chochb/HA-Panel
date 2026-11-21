@@ -183,7 +183,24 @@ object Theme {
     // --- Abfrage ---
 
     /** Rohwert einer Variablen (ohne "--"), oberste Ebene gewinnt. */
+    /** Nur HA-Standard-Theme (Grundtheme des Browsers), z. B. für Kopfzeile und Bubble-Abdunklung; siehe [base]. */
+    private val baseOnly = ThreadLocal.withInitial { false }
+
+    /**
+     * Block mit Variablen nur aus dem HA-Standard-Theme (dunkel/hell wie gewählt), ohne Theme des Dashboards:
+     * HA wendet das Theme einer Ansicht nur auf die Ansicht an; Kopfzeile und Dokument behalten das Grundtheme.
+     */
+    fun <T> base(block: () -> T): T {
+        val before = baseOnly.get()!!
+        baseOnly.set(true)
+        try { return block() } finally { baseOnly.set(before) }
+    }
+
+    /** Farbe einer Variablen aus dem HA-Standard-Theme. */
+    fun baseColor(name: String): Int? = base { raw(name)?.let { parse(it) } }
+
     fun raw(name: String): String? {
+        if (baseOnly.get()!!) return (if (state.dark) darkBase[name] else null) ?: light[name]
         used += name
         if (scopes.isNotEmpty()) for (i in scopes.indices.reversed()) scopes[i][name]?.let { return it }
         for (l in state.layers) l[name]?.let { return it }
