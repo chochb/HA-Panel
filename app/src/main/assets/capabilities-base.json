@@ -447,6 +447,7 @@
         "days",
         "limit",
         "rows",
+        "card_layout",
         "show_end",
         "show_progress",
         "show_place",

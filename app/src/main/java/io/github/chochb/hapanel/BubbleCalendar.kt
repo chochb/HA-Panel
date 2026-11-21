@@ -25,7 +25,7 @@ import java.util.Locale
  * Termine der Kalender (`entities` mit `color`) für `days` Tage ab jetzt über `calendar/event/subscribe`,
  * mehrtägige Termine je Tag aufgeteilt, nach Beginn sortiert, höchstens `limit` Tage; je Tag ein Datums-Chip
  * (42 × 42, Zahl 24/600, Monat 12) und die Termine (Farbpunkt 12, Zeit 12 · 70 %, Name 13/600).
- * Optionen: show_end, show_progress, show_place, show_started_events, event_action (Standard more-info), rows.
+ * Optionen: show_end, show_progress, show_place, show_started_events, event_action (Standard more-info), rows, card_layout.
  */
 object BubbleCalendar {
     private class Ev(val entity: String, val color: Int?, val summary: String, val start: Date, val end: Date,
@@ -73,15 +73,20 @@ object BubbleCalendar {
         val scroll = ScrollView(ctx).apply { isVerticalScrollBarEnabled = false; addView(list) }
         val root = android.widget.FrameLayout(ctx).apply {
             background = Bubble.surface(ctx, bg, radius)
-            minimumHeight = ctx.dpi(56 * card.optInt("rows", 1).coerceAtLeast(1))
+            // Höhe wie bubble-card: --row-size = rows bzw. grid_options.rows; card_layout large* (Standard in Abschnitten, und
+            // wenn rows gesetzt ist) → Zeilenhöhe 56 × Zeilen + 8 je Zwischenraum; normal → --bubble-calendar-height (56)
+            val rowsN = (card.opt("rows") ?: card.optJSONObject("grid_options")?.opt("rows"))?.toString()?.toFloatOrNull()?.coerceAtLeast(1f) ?: 1f
+            val normal = card.optString("card_layout") == "normal"
+            minimumHeight = ctx.dpf(if (normal) (Theme.len("var(--bubble-calendar-height, 56px)") ?: 56f) else 56f * rowsN + 8f * (rowsN - 1f)).toInt()
             // bubble-card calendar: .bubble-container flex (gap 8) – Inhalt wächst, Unterknöpfe rechts oben (sticky, margin-top 10)
             val sub = Bubble.subButtons(card, p)
             if (sub == null) addView(scroll, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
             else addView(LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 addView(scroll, LinearLayout.LayoutParams(0, MATCH, 1f))
+                // HA-Vergleich (db-arbeitszimmer, 21.11.2026): Unterknöpfe senkrecht mittig zur Karte
                 addView(sub, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                    topMargin = ctx.dpi(10); marginStart = ctx.dpi(8); marginEnd = ctx.dpi(10) })
+                    gravity = Gravity.CENTER_VERTICAL; marginStart = ctx.dpi(8); marginEnd = ctx.dpi(10) })
             }, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
         }
         val byEntity = HashMap<String, List<JSONObject>>()
