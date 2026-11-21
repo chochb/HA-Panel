@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icon HA Panel (Entwurf A, 21.11.2026), erzeugt mit tools/icon/gen.py -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M42.24,29.64h23.52a5.04,5.04 0 0 1 5.04,5.04v38.64a5.04,5.04 0 0 1 -5.04,5.04h-23.52a5.04,5.04 0 0 1 -5.04,-5.04v-38.64a5.04,5.04 0 0 1 5.04,-5.04z" android:strokeColor="#FFFFFF" android:strokeWidth="2.52" />
+    <path android:pathData="M44.34,35.52h6.3a2.1,2.1 0 0 1 2.1,2.1v6.3a2.1,2.1 0 0 1 -2.1,2.1h-6.3a2.1,2.1 0 0 1 -2.1,-2.1v-6.3a2.1,2.1 0 0 1 2.1,-2.1z" android:fillColor="#FFFFFF" />
+    <path android:pathData="M57.36,35.52h6.3a2.1,2.1 0 0 1 2.1,2.1v6.3a2.1,2.1 0 0 1 -2.1,2.1h-6.3a2.1,2.1 0 0 1 -2.1,-2.1v-6.3a2.1,2.1 0 0 1 2.1,-2.1z" android:fillColor="#9FA8FF" />
+    <path android:pathData="M44.34,48.54h6.3a2.1,2.1 0 0 1 2.1,2.1v6.3a2.1,2.1 0 0 1 -2.1,2.1h-6.3a2.1,2.1 0 0 1 -2.1,-2.1v-6.3a2.1,2.1 0 0 1 2.1,-2.1z" android:fillColor="#9FA8FF" />
+    <path android:pathData="M57.36,48.54h6.3a2.1,2.1 0 0 1 2.1,2.1v6.3a2.1,2.1 0 0 1 -2.1,2.1h-6.3a2.1,2.1 0 0 1 -2.1,-2.1v-6.3a2.1,2.1 0 0 1 2.1,-2.1z" android:fillColor="#FFFFFF" />
+    <path android:pathData="M44.34,61.56h19.32a2.1,2.1 0 0 1 2.1,2.1v6.72a2.1,2.1 0 0 1 -2.1,2.1h-19.32a2.1,2.1 0 0 1 -2.1,-2.1v-6.72a2.1,2.1 0 0 1 2.1,-2.1z" android:fillColor="#FFC857" />
+</vector>
