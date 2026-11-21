@@ -561,25 +561,11 @@ object Theme {
             .put("unparsed", JSONObject(unparsed.toMap()))
     }
 
-    private var listener: ((Boolean) -> Unit)? = null
-
-    /** Auswahl ins Profil des Display-Benutzers schreiben (frontend/set_user_data); Primär-/Akzentfarbe bleiben. */
-    fun write(c: HaClient, theme: String, mode: String, done: (Boolean, String?) -> Unit) {
-        val v = JSONObject(selection?.toString() ?: "{}")
-        v.put("theme", theme)
-        when (mode) { "dark" -> v.put("dark", true); "light" -> v.put("dark", false); else -> v.remove("dark") }
-        c.request(JSONObject().put("type", "frontend/set_user_data").put("key", "theme").put("value", v)) { ok, msg ->
-            if (ok) listener?.invoke(setSelection(v))   // auch ohne Abo sofort übernehmen
-            done(ok, if (ok) null else msg.optJSONObject("error")?.optString("message"))
-        }
-    }
-
     /**
      * Themes (inkl. HA-Standard-Themes) und Profilauswahl laden und abonnieren.
      * onChange(visual): bei jeder Änderung der Auswahl; visual = Darstellung hat sich geändert.
      */
     fun load(c: HaClient, onChange: (Boolean) -> Unit) {
-        listener = onChange
         fun fetchThemes() = c.request(JSONObject().put("type", "frontend/get_themes")) { ok, msg ->
             if (ok) onChange(setThemes(msg.optJSONObject("result")))
         }

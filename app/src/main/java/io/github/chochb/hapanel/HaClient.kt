@@ -18,8 +18,9 @@ class EntityState(var state: String, var attrs: JSONObject, var lc: Double = 0.0
 /** Minimaler HA-WebSocket-Client: auth, subscribe_entities (nur gewaehlte IDs), call_service. */
 class HaClient(
     private val baseUrl: String,
-    /** liefert das Zugangstoken (blockierend, im Hintergrund aufgerufen) – Refresh-Token oder Langzeit-Token, siehe Auth */
-    private val tokenSource: () -> String?,
+    /** liefert das Zugangstoken (blockierend, im Hintergrund aufgerufen) – Refresh-Token oder Langzeit-Token, siehe Auth;
+     *  force = neu holen statt zwischengespeichertes verwenden */
+    private val tokenSource: (Boolean) -> String?,
     private val listener: Listener,
 ) {
     /** zuletzt verwendetes Zugangstoken (auch für Bilder) */
@@ -52,6 +53,10 @@ class HaClient(
     private var backoffMs = 1000L
     private var stopped = false
     private var authOk = false
+    /** nächste Verbindung holt das Token neu (nach auth_invalid) */
+    private var forceToken = false
+    /** seit der letzten erfolgreichen Anmeldung schon einmal neu angemeldet */
+    private var authRetried = false
     private val pending = HashMap<String, Long>()
     private var entitySubId = -1
     private var lovelaceSubId = -1
@@ -77,7 +82,9 @@ class HaClient(
         listener.onConnection(I18n.s(R.string.connecting), false)
         // Token zuerst holen (Refresh-Token: Netzzugriff), dann verbinden
         Thread {
-            val t = try { tokenSource() } catch (e: Exception) { null }
+            val force = forceToken
+            forceToken = false
+            val t = try { tokenSource(force) } catch (e: Exception) { null }
             main.post {
                 if (stopped) return@post
                 if (t.isNullOrEmpty()) { dropped("kein gültiger Zugang"); return@post }
@@ -135,6 +142,7 @@ class HaClient(
             )
             "auth_ok" -> {
                 authOk = true
+                authRetried = false
                 backoffMs = 1000L
                 entitySubId = -1
                 callbacks.clear(); eventHandlers.clear(); layoutReqs.clear()
@@ -147,9 +155,19 @@ class HaClient(
                 listener.onReady()
             }
             "auth_invalid" -> {
-                stopped = true
-                listener.onConnection("Token ungültig: ${msg.optString("message")}", false)
-                socket.close(1000, null)
+                if (!authRetried) {
+                    // z. B. zwischengespeichertes Token widerrufen: einmal mit neu geholtem Token anmelden
+                    authRetried = true
+                    forceToken = true
+                    ws = null
+                    socket.close(1000, null)
+                    listener.onConnection("Token abgelehnt – neue Anmeldung", false)
+                    main.postDelayed({ connect() }, 1000)
+                } else {
+                    stopped = true
+                    listener.onConnection("Token ungültig: ${msg.optString("message")}", false)
+                    socket.close(1000, null)
+                }
             }
             "event" -> {
                 val id = msg.optInt("id", -1)

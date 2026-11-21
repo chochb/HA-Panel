@@ -9,9 +9,9 @@ import org.json.JSONObject
 
 /**
  * Debug „Vorladen“: prüft, ob Nachbarseiten vorgebaut und die Detail-Daten der Entitäten im Speicher sind,
- * und zählt Treffer beim Wischen und Öffnen. Schaltbar über den Schalter der Integration (`set_debug`) oder
- * `adb … --ez debug true|false`; Zustand bleibt gespeichert. Ergebnis: Leiste unten links, hapanel.log,
- * Meldung an die Integration (Attribute des Schalters).
+ * und zählt Treffer beim Wischen und Öffnen. Schaltbar per `adb … --ez debug true|false` (Entwicklungsumgebung:
+ * Werkzeug display_intent); Zustand bleibt gespeichert. Ergebnis: Leiste unten links, hapanel.log und App-Protokoll.
+ * Seit 1.08 ohne Schalter und Meldung an die Integration.
  */
 object Debug {
     @Volatile var enabled = false

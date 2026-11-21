@@ -63,7 +63,8 @@ class MainActivity : Activity(), HaClient.Listener {
         Icons.onLoaded = { handler.removeCallbacks(refreshIcons); handler.postDelayed(refreshIcons, 300) }
         panel = Panel(this)
         Debug.enabled = prefs.getBoolean("debug", false)
-        Debug.onResult = { r -> reportDebug(r) }
+        // Ergebnis ins App-Protokoll (--ez log true); seit 1.08 nicht mehr an die Integration
+        Debug.onResult = { r -> AppLog.add("Debug Vorladen: $r") }
         // Display an: aktuelle und benachbarte Seiten samt Detail-Daten auffrischen
         registerReceiver(screenOn, android.content.IntentFilter(Intent.ACTION_SCREEN_ON))
         readConfig(intent)
@@ -201,7 +202,7 @@ class MainActivity : Activity(), HaClient.Listener {
     private fun startClient() {
         if (client != null || !configured) return
         Images.baseUrl = url
-        client = HaClient(url, { auth.accessToken() }, this).also { c ->
+        client = HaClient(url, { force -> auth.accessToken(force) }, this).also { c ->
             c.onToken = { t -> Images.token = t }
             c.start()
         }
@@ -291,12 +292,6 @@ class MainActivity : Activity(), HaClient.Listener {
             }
             Debug.check(nb.map { name(it) }, pages.keys.map { name(it) }.toSet(), keys.distinct())
         }
-    }
-
-    private fun reportDebug(r: JSONObject) {
-        val c = client ?: return
-        if (deviceId.isEmpty()) return
-        c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("debug_result", r)) { _, _ -> }
     }
 
     private fun swipe(dir: Int) {
@@ -574,10 +569,6 @@ class MainActivity : Activity(), HaClient.Listener {
         handler.postDelayed(hideStatus, ms)
     }
 
-    // --- Echtbild fuer den Panel-Builder (Integration hapanel) ---
-
-    private var previewBusy = false
-
     /** Stufen bei Ablehnung (invalid_format) durch ältere Integration: 4 = alles, 3 = ohne Zugangsart, 2 = ohne Schlüssel, 1 = ohne Netz/Übernahmen, 0 = ohne Fähigkeiten. */
     private fun registerDevice(c: HaClient, withCaps: Boolean = true, level: Int = if (withCaps) 4 else 0) {
         val dm = resources.displayMetrics
@@ -612,14 +603,12 @@ class MainActivity : Activity(), HaClient.Listener {
                 runOnUiThread { notify(text, 120_000, error = false) }
                 return@subscribe
             }
-            AppLog.add(if (ok) "beim Panel-Builder angemeldet" else "Panel-Builder nicht verfuegbar: ${msg.optJSONObject("error")?.optString("message")}")
+            AppLog.add(if (ok) "bei der Integration angemeldet" else "Integration nicht verfuegbar: ${msg.optJSONObject("error")?.optString("message")}")
             if (ok) loadCustomIcons(c)
             // Hell/Dunkel je Display (ab Integration 0.18)
             result?.optString("mode")?.ifEmpty { null }?.let { m -> applyMode(m) }
             // Schalter „Dunkelmodus“ der Integration (ab 0.8.2) steht in der Anmeldeantwort
             msg.optJSONObject("result")?.takeIf { it.has("night") }?.let { applyNight(c, it.optBoolean("night"), null) }
-            // Schalter „Debug Vorladen“ der Integration (ab 0.8.13)
-            msg.optJSONObject("result")?.takeIf { it.has("debug") }?.let { r -> runOnUiThread { setDebug(r.optBoolean("debug")) } }
             // Bildschirm: gespeicherte Einstellungen der Integration übernehmen, dann Zustand melden (ab Integration 0.10)
             msg.optJSONObject("result")?.takeIf { it.has("screen") }?.let { r -> runOnUiThread { Screen.configure(r.optJSONObject("screen") ?: JSONObject()) } }
             // HA laedt eigene Integrationen nach dem Start verzoegert: spaeter erneut versuchen
@@ -641,15 +630,8 @@ class MainActivity : Activity(), HaClient.Listener {
                     if (ok) { auth.setLogin(rt, cid); AppLog.add("Neuer Zugang von der Integration") }
                     ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", ok)) { _, _ -> } }
                 }
-                "render" -> handlePreview(ev)
                 "set_dashboard" -> setDashboard(ev)
-                "navigate" -> navigateRemote(ev)
-                "set_theme" -> setTheme(ev)
                 "set_night" -> setNight(ev)
-                "set_debug" -> {
-                    runOnUiThread { setDebug(ev.optBoolean("on")) }
-                    ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", true)) { _, _ -> } }
-                }
                 "icons_updated" -> loadCustomIcons(c)
                 "set_screen" -> runOnUiThread {
                     Screen.configure(ev)
@@ -692,18 +674,6 @@ class MainActivity : Activity(), HaClient.Listener {
         c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("theme", st)) { _, _ -> }
     }
 
-    /** Auftrag: Theme/Modus setzen. Die App schreibt ins Profil ihres Benutzers; das Abo uebernimmt den Rest. */
-    private fun setTheme(ev: JSONObject) {
-        val c = client ?: return
-        val res = JSONObject().put("type", "hapanel/device/render_result").put("request_id", ev.optString("request_id"))
-        val theme = ev.optString("theme"); val mode = ev.optString("mode", "auto")
-        Theme.write(c, theme, mode) { ok, err ->
-            AppLog.add(if (ok) "Theme vom Panel-Builder: ${theme.ifEmpty { "Standard" }}, $mode" else "Theme nicht gespeichert: $err")
-            if (ok) c.request(res.put("ok", true)) { _, _ -> }
-            else { val e = errorReply("theme_failed", "Could not save the theme", err); for (k in e.keys()) res.put(k, e.get(k)); sendResult(c, res) }
-        }
-    }
-
     /** Hell/Dunkel/Automatisch je Display aus der Integration (ab 0.18). */
     private fun applyMode(mode: String) {
         runOnUiThread {
@@ -735,23 +705,6 @@ class MainActivity : Activity(), HaClient.Listener {
         }
     }
 
-    /** Auftrag aus der Vergleichsansicht: Ansicht/Unteransicht wechseln, Pop-up (#hash) öffnen oder schließen. */
-    private fun navigateRemote(ev: JSONObject) {
-        val c = client ?: return
-        val path = ev.optString("path")
-        runOnUiThread {
-            val base = path.substringBefore('#')
-            val hash = path.substringAfter('#', "")
-            Bubble.closePopup()
-            if (base.isNotEmpty()) navigate(base)
-            if (hash.isNotEmpty()) handler.postDelayed({ navigate("#$hash") }, 250)
-            c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", ev.optString("request_id")).put("ok", true)) { _, _ -> }
-        }
-    }
-
-    /** Fehler einer Vorschau mit Schluessel (Integration uebersetzt als app_<key>), Text englisch. */
-    private class PreviewError(val key: String, val detail: String, text: String) : Exception(text)
-
     /** Fehlerantwort: englischer Text (aeltere Integration zeigt ihn roh), dazu error_key und ggf. error_detail. */
     private fun errorReply(key: String, text: String, detail: String? = null): JSONObject =
         JSONObject().put("error", text).put("error_key", key).apply { if (!detail.isNullOrEmpty()) put("error_detail", detail) }
@@ -766,7 +719,7 @@ class MainActivity : Activity(), HaClient.Listener {
         }
     }
 
-    /** Auftrag aus dem Panel-Builder: anderes Dashboard anzeigen (wie per adb --es dashboard). */
+    /** Auftrag der Integration (Auswahl „Dashboard“): anderes Dashboard anzeigen (wie per adb --es dashboard). */
     private fun setDashboard(ev: JSONObject) {
         val c = client ?: return
         val path = ev.optString("url_path").trim()
@@ -777,7 +730,7 @@ class MainActivity : Activity(), HaClient.Listener {
             sendResult(c, res); return
         }
         c.request(res.put("ok", true).put("dashboard", path)) { _, _ -> }
-        AppLog.add("Dashboard vom Panel-Builder: $path")
+        AppLog.add("Dashboard von der Integration: $path")
         handler.postDelayed({
             prefs.edit().putString("dashboard", path).remove("layout").apply()
             stopClient()
@@ -787,154 +740,6 @@ class MainActivity : Activity(), HaClient.Listener {
             render(true)
             startClient()
         }, 300)
-    }
-
-    /** Auftrag: Entwurf unsichtbar mit demselben Code aufbauen und als JPEG zurueckschicken, oder den Bildschirm. */
-    private fun handlePreview(ev: JSONObject) {
-        val c = client ?: return
-        val reqId = ev.optString("request_id")
-        fun reply(res: JSONObject) { sendResult(c, res.put("type", "hapanel/device/render_result").put("request_id", reqId)) }
-        val scale = ev.optDouble("scale", 1.0).toFloat().coerceIn(0.1f, 1f)
-        val quality = ev.optInt("quality", 85).coerceIn(30, 95)
-        val started = android.os.SystemClock.elapsedRealtime()
-        if (ev.optString("source") == "screen") {
-            try { reply(captureScreen(scale, quality, started)) }
-            catch (e: Exception) { reply(errorReply("screen_failed", "Screen capture failed: ${e.message}", e.message)) }
-            return
-        }
-        if (previewBusy) { reply(errorReply("busy", "Display is rendering another preview")); return }
-        // Entwurf ohne views: das auf dem Display geladene Dashboard verwenden
-        val cfg = ev.optJSONObject("config")?.takeIf { it.has("views") } ?: config
-            ?: run { reply(errorReply("no_dashboard", "No dashboard loaded")); return }
-        previewBusy = true
-        var host: FrameLayout? = null
-        var p: Panel? = null
-        val decor = window.decorView as android.view.ViewGroup
-        try {
-            val views = cfg.optJSONArray("views") ?: JSONArray()
-            val view = views.optJSONObject(ev.optInt("view", 0)) ?: JSONObject()
-            // Entitaeten des Entwurfs mit abonnieren (bleiben bis zum naechsten Layout-Wechsel)
-            val need = HashSet<String>(); Visibility.collectEntities(cfg, need)
-            if (!subscribedIds.containsAll(need)) { subscribedIds = subscribedIds + need; c.setEntities(subscribedIds) }
-            val saved = HashMap(Bubble.popups)
-            val pp = Panel(this).apply { userId = panel.userId }
-            p = pp
-            val popupHash = ev.optString("popup").removePrefix("#")
-            var popupCard: JSONObject? = null
-            val page = try {
-                buildPage(view, pp).also { popupCard = if (popupHash.isNotEmpty()) Bubble.popups[popupHash] ?: Bubble.popups["#$popupHash"] else null }
-            } finally { Bubble.popups.clear(); Bubble.popups.putAll(saved) }
-            if (popupHash.isNotEmpty() && popupCard == null) throw PreviewError("popup_missing", "#$popupHash", "Pop-up #$popupHash is not in this view")
-            // sichtbar (TextClock & Co. laufen), aber neben den Bildschirm geschoben und ohne Touch
-            val h = object : FrameLayout(this) {
-                override fun dispatchTouchEvent(e: android.view.MotionEvent?) = false
-            }
-            h.background = Backdrop.page(h, Backdrop.spec(null))
-            h.translationX = resources.displayMetrics.widthPixels * 2f
-            val pc = popupCard
-            if (pc != null) {
-                // Pop-up wie im Dialog: 94 % Breite, unten
-                val pv = Bubble.popupView(pc, pp, ArrayList()) {}
-                captureView = pv
-                h.addView(pv, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.94).toInt(), FrameLayout.LayoutParams.WRAP_CONTENT,
-                    android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL))
-            } else {
-                captureView = page
-                h.addView(page, FrameLayout.LayoutParams(MATCH, MATCH))
-            }
-            decor.addView(h, android.view.ViewGroup.LayoutParams(MATCH, MATCH))
-            host = h
-        } catch (e: Exception) {
-            host?.let { decor.removeView(it) }; p?.clear(); previewBusy = false
-            reply(if (e is PreviewError) errorReply(e.key, e.message ?: e.key, e.detail)
-                  else errorReply("build_failed", "Building failed: ${e.message}", e.message)); return
-        }
-        handler.postDelayed({
-            try {
-                p?.refreshAll()
-                val cv = captureView
-                reply(when {
-                    ev.optString("popup").isNotEmpty() && cv != null -> capture(cv, scale, quality, started)
-                    ev.optBoolean("full") && cv is android.view.ViewGroup -> captureFull(cv, scale, quality, started)
-                    else -> capture(host!!, scale, quality, started)
-                })
-            }
-            catch (e: Exception) { reply(errorReply("render_failed", "Rendering failed: ${e.message}", e.message)) }
-            finally { host?.let { decor.removeView(it) }; p?.clear(); previewBusy = false }
-        }, 1800)
-    }
-
-    private var captureView: View? = null
-
-    /** Ganze Seite: ScrollView-Inhalt in voller Hoehe statt nur des sichtbaren Ausschnitts. */
-    private fun captureFull(page: android.view.ViewGroup, scale: Float, quality: Int, started: Long): JSONObject {
-        val parts = (0 until page.childCount).map { page.getChildAt(it) }.filter { it.visibility != View.GONE }
-            .map { if (it is ScrollView && it.childCount > 0) it.getChildAt(0) else it }
-        val total = parts.sumOf { it.height }.coerceAtLeast(1)
-        val w = (page.width * scale).toInt().coerceAtLeast(1)
-        val h = (total * scale).toInt().coerceIn(1, 16000)
-        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
-        val cv = android.graphics.Canvas(bmp)
-        cv.drawColor(C.BG)
-        cv.scale(scale, scale)
-        for (v in parts) { v.draw(cv); cv.translate(0f, v.height.toFloat()) }
-        val out = java.io.ByteArrayOutputStream()
-        bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, out)
-        bmp.recycle()
-        return JSONObject().put("image", android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP))
-            .put("width", w).put("height", h).put("duration_ms", (android.os.SystemClock.elapsedRealtime() - started).toInt())
-    }
-
-    /** Bildschirm wie sichtbar: Hauptfenster plus offenes Pop-up (eigenes Fenster) mit Abdunklung. */
-    private fun captureScreen(scale: Float, quality: Int, started: Long): JSONObject {
-        val root = window.decorView
-        val w = (root.width * scale).toInt().coerceAtLeast(1)
-        val h = (root.height * scale).toInt().coerceAtLeast(1)
-        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
-        val cv = android.graphics.Canvas(bmp)
-        cv.scale(scale, scale)
-        root.draw(cv)
-        // Alle weiteren Fenster der App darüber in ihrer Reihenfolge: Pop-ups, Detail-Dialog, Auswahllisten, Eingabe-
-        // und Bestätigungsdialoge, Datums-/Zeitauswahl. Dialoge sind eigene Fenster; root.draw erfasst sie nicht.
-        // Abdunklung je Fenster nach FLAG_DIM_BEHIND/dimAmount (Pop-up und Detail-Dialog zeichnen sie selbst als Overlay
-        // im Hauptfenster). Liste aus WindowManagerGlobal (Android 8.1 ohne Sperre für versteckte Schnittstellen);
-        // ohne sie nur die bekannten Dialoge.
-        val a = IntArray(2); root.getLocationOnScreen(a)
-        val wins: List<Pair<View, android.view.WindowManager.LayoutParams?>> = try {
-            val g = Class.forName("android.view.WindowManagerGlobal")
-            val inst = g.getMethod("getInstance").invoke(null)
-            @Suppress("UNCHECKED_CAST") val views = ArrayList(g.getDeclaredField("mViews").apply { isAccessible = true }.get(inst) as List<View>)
-            @Suppress("UNCHECKED_CAST") val params = ArrayList(g.getDeclaredField("mParams").apply { isAccessible = true }.get(inst) as List<android.view.WindowManager.LayoutParams>)
-            views.mapIndexed { i, v -> v to params.getOrNull(i) }
-        } catch (e: Throwable) {
-            listOfNotNull(Bubble.current, MoreInfo.current).filter { it.isShowing }.mapNotNull { d -> d.window?.let { it.decorView to it.attributes } }
-        }
-        for ((dv, lp) in wins) {
-            if (dv === root || !dv.isAttachedToWindow || dv.visibility != View.VISIBLE || dv.width == 0) continue
-            if (lp != null && lp.flags and android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND != 0 && lp.dimAmount > 0f)
-                cv.drawColor(((lp.dimAmount * 255).toInt().coerceIn(0, 255)) shl 24)
-            val b = IntArray(2); dv.getLocationOnScreen(b)
-            cv.save(); cv.translate((b[0] - a[0]).toFloat(), (b[1] - a[1]).toFloat()); dv.draw(cv); cv.restore()
-        }
-        val out = java.io.ByteArrayOutputStream()
-        bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, out)
-        bmp.recycle()
-        return JSONObject().put("image", android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP))
-            .put("width", w).put("height", h).put("duration_ms", (android.os.SystemClock.elapsedRealtime() - started).toInt())
-    }
-
-    private fun capture(v: View, scale: Float, quality: Int, started: Long): JSONObject {
-        val w = (v.width * scale).toInt().coerceAtLeast(1)
-        val h = (v.height * scale).toInt().coerceAtLeast(1)
-        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
-        val cv = android.graphics.Canvas(bmp)
-        cv.scale(scale, scale)
-        v.draw(cv)
-        val out = java.io.ByteArrayOutputStream()
-        bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, out)
-        bmp.recycle()
-        return JSONObject().put("image", android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP))
-            .put("width", w).put("height", h).put("duration_ms", (android.os.SystemClock.elapsedRealtime() - started).toInt())
     }
 
     // --- HaClient.Listener ---
