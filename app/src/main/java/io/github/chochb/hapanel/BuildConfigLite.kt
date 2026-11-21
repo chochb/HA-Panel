@@ -1,3 +1,3 @@
 package io.github.chochb.hapanel
 
-object BuildConfigLite { const val VERSION = "1.20" }
+object BuildConfigLite { const val VERSION = "1.21" }

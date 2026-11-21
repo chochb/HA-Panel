@@ -17,14 +17,14 @@ import org.json.JSONObject
 
 /**
  * Kopfzeile wie hui-root im HA-Frontend (2026.11), schmale Darstellung:
- * Höhe --header-height (56), Rand 4; links Menü (bzw. Zurück in einer Unteransicht), dann Reiter der Ansichten
+ * Höhe --header-height (56), Rand 4; links Zurück (nur Unteransicht), dann Reiter der Ansichten
  * (bei mehr als einer Hauptansicht) oder Titel (Unteransicht: deren Titel; sonst Titel der ersten Ansicht bzw. des
- * Dashboards, 20/400, Abstand 8), rechts Überlauf. Reiter: Symbol (icon), Symbol und Titel (show_icon_and_title)
+ * Dashboards, 20/400, Abstand 8). Reiter: Symbol (icon), Symbol und Titel (show_icon_and_title)
  * oder Titel; Unteransichten und für den Benutzer ausgeblendete Ansichten nur, wenn sie gerade offen sind.
  *
  * Farben und Rand aus dem HA-Grundtheme ([Theme.base]): HA wendet das Theme einer Ansicht nicht auf die Kopfzeile an
  * (HA-Vergleich 21.11.2026: Liquid Glass am Dashboard, Kopfzeile #1c1c1c wie Standard dunkel).
- * Menü und Überlauf haben in der App keine Funktion (keine Seitenleiste, keine Bearbeitung).
+ * Menü und Überlauf von HA fehlen bewusst (keine Seitenleiste, keine Bearbeitung).
  */
 class HeaderBar(
     ctx: Context,
@@ -58,8 +58,8 @@ class HeaderBar(
         addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         val cur = views.optJSONObject(current) ?: JSONObject()
         val sub = cur.optBoolean("subview")
-        row.addView(button(ctx, if (sub) "mdi:arrow-left" else "mdi:menu", if (sub) onBack else null),
-            LinearLayout.LayoutParams(ctx.dpi(48), ctx.dpi(48)))
+        // Menü und Überlauf hat die App nicht (Entscheidung Maintainer, 21.11.2026); Zurück nur in Unteransichten
+        if (sub) row.addView(button(ctx, "mdi:arrow-left", onBack), LinearLayout.LayoutParams(ctx.dpi(48), ctx.dpi(48)))
         val tabViews = (0 until views.length()).filter { views.optJSONObject(it)?.optBoolean("subview") != true }
         when {
             sub -> row.addView(title(ctx, cur.optString("title")), LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = ctx.dpi(8) })
@@ -80,7 +80,6 @@ class HeaderBar(
             else -> row.addView(title(ctx, views.optJSONObject(0)?.optString("title")?.ifEmpty { null } ?: dashboardTitle ?: "Home Assistant"),
                 LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = ctx.dpi(8) })
         }
-        row.addView(button(ctx, "mdi:dots-vertical", null), LinearLayout.LayoutParams(ctx.dpi(48), ctx.dpi(48)))
     }
 
     override fun onDraw(c: Canvas) {
