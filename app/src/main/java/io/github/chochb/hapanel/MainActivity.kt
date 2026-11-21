@@ -914,8 +914,15 @@ class MainActivity : Activity(), HaClient.Listener {
 
     override fun onChanged(ids: Set<String>) {
         panels().forEach { it.changed(ids) }
-        if (!warmedAfterConnect && ids.isNotEmpty()) { warmedAfterConnect = true; handler.postDelayed({ warmUp() }, 1000) }
+        if (!warmedAfterConnect && ids.isNotEmpty()) {
+            warmedAfterConnect = true; handler.postDelayed({ warmUp() }, 1000)
+            // Erste Zustände nach dem Verbinden: Seiten wurden vorher (ohne Zustände) gebaut und seit 1.29 nicht mehr neu
+            // aufgebaut. Einzelne Texte behielten dabei die Breite vom leeren Zustand (Android 8). Seite ohne Neubau neu
+            // einsetzen (wie ein Ansichtswechsel), das misst alles neu.
+            requestRender("zustaende", rebuild = false)
+        }
     }
+
 
     override fun onLatency(entityId: String, ms: Long) {
         Log.d(HaClient.TAG, "Latenz $entityId: $ms ms")

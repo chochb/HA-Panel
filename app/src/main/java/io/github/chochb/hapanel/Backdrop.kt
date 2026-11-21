@@ -260,6 +260,7 @@ object Backdrop {
                 c.translate(bounds.left - loc[0].toFloat(), bounds.top - loc[1].toFloat())
                 paint.color = Color.BLACK; paint.alpha = 255
                 c.drawBitmap(sb, null, RectF(0f, 0f, snapW.toFloat(), snapH.toFloat()), paint)
+                scrimColor?.let { c.drawColor(it) }
                 c.restore()
             } else if ((fill ushr 24) < 255 && src != null && f != null && v != null) {
                 if (dialogKey != f.key || dialogSrc !== src || dialogBlurred == null) { dialogBlurred = blur(src, f, v.resources.displayMetrics.density); dialogKey = f.key; dialogSrc = src }
@@ -310,8 +311,15 @@ object Backdrop {
      * Öffnen), darüber die Farbe. Liegt als Overlay auf dem Fenster der Activity. Rückgabe: Aufräumen beim Schließen.
      * Ohne Farbe und Filter bleibt die Seite unverändert (wie HA: scrim transparent / none).
      */
+    /**
+     * Farbe der aktiven Abdunklung: Pop-up-Flächen mit backdrop-filter sehen in HA die Seite samt Abdunklung
+     * (.bubble-backdrop liegt darunter), die Momentaufnahme hier enthält sie nicht – dialogSurface legt sie darüber.
+     */
+    @Volatile var scrimColor: Int? = null
+
     fun scrim(act: android.app.Activity, color: Int?, filterExpr: String?): () -> Unit {
         val root = act.window.decorView
+        scrimColor = color?.takeIf { Color.alpha(it) > 0 }
         if (snapUsers++ == 0) { snap = takeSnap(root); snapW = root.width; snapH = root.height; synchronized(snapBlur) { snapBlur.clear() } }
         val f = filterExpr?.let { filterOf(it) }
         val density = act.resources.displayMetrics.density
@@ -332,6 +340,7 @@ object Backdrop {
             if (!done) {
                 done = true
                 root.overlay.remove(d)
+                scrimColor = null
                 if (--snapUsers == 0) { snap = null; synchronized(snapBlur) { snapBlur.clear() } }
             }
         }

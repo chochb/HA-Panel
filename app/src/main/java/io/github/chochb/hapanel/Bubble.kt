@@ -561,9 +561,6 @@ object Bubble {
         val dialog = !top && (mode == "centered" || (mode == "adaptive-dialog" && cfgW >= 871 && cfgH >= 501))
         val sheet = !top && !dialog && !desktop && (mode == "fit-content" || mode == "adaptive-dialog")
         val radius = ctx.dpf(Theme.len("var(--bubble-pop-up-border-radius, var(--bubble-border-radius, 42px))") ?: 42f)
-        // nur als Blatt unten (mobil); im Dialog gilt der normale Abstand (18)
-        if (sheet && card.optBoolean("with_bottom_offset"))
-            col.setPadding(col.paddingLeft, col.paddingTop, col.paddingRight, ctx.dpi(84))
         val w = when {
             // Dialog: width calc(100vw - 32px), höchstens --desktop-width (width_desktop, sonst 540px)
             dialog -> minOf(screenW - ctx.dpi(32), ctx.dpf(Theme.len(card.optString("width_desktop").ifEmpty { "540px" }, cfgW.toFloat()) ?: 540f).toInt())
@@ -587,6 +584,9 @@ object Bubble {
             if (sheet) col.background = popupSurface(card, floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f))
             if (dialog) col.background = popupSurface(card, FloatArray(8) { radius })
         }
+        // with_bottom_offset nur als Blatt unten (mobil), im Dialog gilt der normale Abstand (18); nach dem Setzen der Fläche
+        if (sheet && card.optBoolean("with_bottom_offset"))
+            col.setPadding(col.paddingLeft, col.paddingTop, col.paddingRight, ctx.dpi(84))
         if (dialog) { d.window?.setGravity(Gravity.CENTER) } else
         d.window?.setGravity(if (top) Gravity.TOP else Gravity.BOTTOM)
         if (top) {
@@ -615,15 +615,36 @@ object Bubble {
         return true
     }
 
-    /** picture-Karte: image (URL oder media-source) oder image_entity. */
+    /**
+     * Bild in voller Breite, oben ausgerichtet, Höhe nach Seitenverhältnis (wie img width 100 %, height auto in
+     * hui-picture-card); bei fester Kartenhöhe (grid rows) bleibt unten die Kartenfläche frei bzw. wird abgeschnitten.
+     */
+    private class TopWidthImageView(ctx: android.content.Context) : ImageView(ctx) {
+        init { scaleType = ScaleType.MATRIX }
+        private fun fit() {
+            val d = drawable ?: return
+            if (width <= 0 || d.intrinsicWidth <= 0) return
+            val s = width.toFloat() / d.intrinsicWidth
+            imageMatrix = android.graphics.Matrix().apply { setScale(s, s) }
+        }
+        override fun setImageDrawable(drawable: android.graphics.drawable.Drawable?) { super.setImageDrawable(drawable); fit() }
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) { super.onLayout(changed, l, t, r, b); fit() }
+    }
+
+    /** picture-Karte: image (URL oder media-source) oder image_entity; Fläche und Radius wie ha-card im Theme. */
     fun picture(card: JSONObject, p: Panel, fixedRows: Boolean): View {
         val ctx = p.act
-        val iv = ImageView(ctx).apply {
-            scaleType = if (fixedRows) ImageView.ScaleType.CENTER_CROP else ImageView.ScaleType.FIT_CENTER
-            adjustViewBounds = !fixedRows
-            background = roundBg(C.TILE, ctx.dpf(12f)); clipToOutline = true
+        val radius = ctx.dpf(ThemeCss.prop("ha-card", "border-radius")?.trim()?.split(Regex("\\s+"))?.firstOrNull()?.let { Theme.len(it) } ?: Theme.cardRadius())
+        val frame = FrameLayout(ctx).apply {
+            background = cardShape(ctx)
+            clipToOutline = true
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, radius) }
+            }
             minimumHeight = ctx.dpi(56)
         }
+        val iv: ImageView = if (fixedRows) TopWidthImageView(ctx) else ImageView(ctx).apply { scaleType = ImageView.ScaleType.FIT_CENTER; adjustViewBounds = true }
+        frame.addView(iv, FrameLayout.LayoutParams(MATCH, if (fixedRows) MATCH else WRAP))
         val size = ctx.resources.displayMetrics.widthPixels
         val imgEntity = card.optString("image_entity").ifEmpty { null }
         val img = card.opt("image")
@@ -635,9 +656,9 @@ object Bubble {
             img is String -> Images.load(img, iv, size)
             img is JSONObject -> img.optString("media_content_id").takeIf { it.isNotEmpty() }?.let { resolve(it, iv, size, p) }
         }
-        attachActions(iv, p, card, card.optString("entity").ifEmpty { null } ?: imgEntity,
+        attachActions(frame, p, card, card.optString("entity").ifEmpty { null } ?: imgEntity,
             if (imgEntity != null) "more-info" else "none", defHold = "none")
-        return iv
+        return frame
     }
 
     private fun resolve(mediaId: String, iv: ImageView, size: Int, p: Panel) {
