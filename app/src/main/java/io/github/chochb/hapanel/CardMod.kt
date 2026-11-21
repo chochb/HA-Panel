@@ -3,19 +3,21 @@ package io.github.chochb.hapanel
 import org.json.JSONObject
 
 /**
- * card_mod (Teilmenge): Hintergrund, "border: none" und CSS-Variablen aus `card_mod.style`,
- * auch mit Jinja (wird wie bei card_mod über render_template ausgewertet).
- * Ausgewertet werden: background/background-color, --ha-card-background, --card-background-color,
- * --primary-text-color, --secondary-text-color, --card-mod-icon-color, --mush-rgb-<farbe>, border: none.
- * Übriges CSS (Schrift, Abstände, Selektoren) bleibt unbeachtet.
+ * card_mod nach dem Stil-Standard (assets/style-standard.json): `card_mod.style` wird mit demselben Regelleser wie
+ * die Theme-Stile ausgewertet ([ThemeCss.styleOf]); Ziele `:host`, `ha-card`, `ha-state-icon`. Jinja wertet HA aus
+ * (render_template), danach wird gelesen. Ohne Selektor gilt der Text als `ha-card { … }`.
+ * Genutzt werden: background/background-color, border none/0, color (Text), CSS-Variablen (--ha-card-background,
+ * --card-background-color, --primary-text-color, --secondary-text-color, --card-mod-icon-color, --mush-rgb-<farbe>).
  */
 object CardMod {
-    class Style(val css: String) {
-        val vars: Map<String, String> = LinkedHashMap<String, String>().also { m ->
-            for (r in VAR.findAll(css)) m[r.groupValues[1]] = r.groupValues[2].trim().removeSuffix("!important").trim()
-        }
-        val noBorder: Boolean = NO_BORDER.containsMatchIn(css)
-        private val backgroundRaw: String? = BACKGROUND.find(css)?.groupValues?.get(1)?.trim()?.removeSuffix("!important")?.trim()
+    class Style(val css: String, host: ThemeCss.Host = ThemeCss.Host("")) {
+        private val src = if (css.contains('{')) css else "ha-card { $css }"
+        private val card = ThemeCss.styleOf(src, host, "ha-card")
+        private val iconSt = ThemeCss.styleOf(src, host, "ha-state-icon")
+        /** Variablen von `:host`, `ha-card` und `ha-state-icon` (spätere Ziele überschreiben). */
+        val vars: Map<String, String> = LinkedHashMap<String, String>().also { it.putAll(card.vars); it.putAll(iconSt.vars) }
+        val noBorder: Boolean = card.props["border"]?.let { it == "none" || it.startsWith("0") } == true
+        private val backgroundRaw: String? = card.props["background"] ?: card.props["background-color"]
 
         /** Farbe eines CSS-Werts; var(--x) zuerst aus diesem Stil, dann aus dem Theme. */
         fun color(value: String?): Int? {
@@ -33,18 +35,15 @@ object CardMod {
         fun varColor(name: String): Int? = color(vars[name])
 
         val background: Int? get() = color(backgroundRaw) ?: varColor("ha-card-background") ?: varColor("card-background-color")
-        val text: Int? get() = varColor("primary-text-color")
+        val text: Int? get() = varColor("primary-text-color") ?: color(card.props["color"])
         val secondary: Int? get() = varColor("secondary-text-color")
-        val icon: Int? get() = varColor("card-mod-icon-color")
+        val icon: Int? get() = varColor("card-mod-icon-color") ?: color(iconSt.props["color"])
 
         /** Mushroom-Farbname mit überschriebenem --mush-rgb-<name> ("r, g, b"). */
         fun mushColor(name: String): Int? = vars["mush-rgb-$name"]?.let { color("rgb($it)") }
     }
 
-    private val VAR = Regex("--([a-zA-Z0-9_-]+)\\s*:\\s*([^;}]+)")
     private val LOCAL_VAR = Regex("var\\(\\s*--([a-zA-Z0-9_-]+)\\s*\\)")
-    private val NO_BORDER = Regex("(^|[;{\\s])border\\s*:\\s*(none|0(px)?)\\s*(!important)?\\s*[;}]")
-    private val BACKGROUND = Regex("(?<![-\\w])background(?:-color)?\\s*:\\s*([^;}]+)")
 
     fun raw(card: JSONObject): String? = when (val cm = card.opt("card_mod")) {
         is JSONObject -> when (val s = cm.opt("style")) {
@@ -58,9 +57,10 @@ object CardMod {
     /** Stil sofort (ohne Vorlage) bzw. bei jeder Änderung der Vorlage; ohne card_mod nie. */
     fun watch(card: JSONObject, p: Panel, onStyle: (Style) -> Unit) {
         val css = raw(card) ?: return
-        Templates.render(p, css) { onStyle(Style(it)) }
+        val host = ThemeCss.cardHost(card)
+        Templates.render(p, css) { onStyle(Style(it, host)) }
     }
 
     /** Statischer Stil (ohne Jinja) für Stellen, die nicht abonnieren; Vorlagen werden übergangen. */
-    fun static(card: JSONObject): Style? = raw(card)?.takeUnless { it.contains("{{") || it.contains("{%") }?.let { Style(it) }
+    fun static(card: JSONObject): Style? = raw(card)?.takeUnless { it.contains("{{") || it.contains("{%") }?.let { Style(it, ThemeCss.cardHost(card)) }
 }

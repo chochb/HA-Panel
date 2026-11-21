@@ -135,6 +135,7 @@ object ThemeCss {
     /** Ziel: Name (`ha-card`, `ha-card::before`, `.bubble-container` …) und Klassen am Ziel; null = nicht unterstützt. */
     private fun target(t: String): Pair<String, Set<String>>? {
         if (t == "host") return "host" to emptySet()
+        if (t == "ha-state-icon") return "ha-state-icon" to emptySet()
         val before = t.endsWith("::before")
         val base = t.removeSuffix("::before")
         val m = Regex("^(ha-card|ha-badge)?((?:\\.[A-Za-z0-9_-]+)*)$").find(base) ?: return null
@@ -167,6 +168,14 @@ object ThemeCss {
      */
     fun style(key: String, host: Host, target: String): Style {
         val css = Theme.raw(key) ?: return Style(emptyMap(), emptyMap())
+        return styleOf(css, host, target)
+    }
+
+    /**
+     * Stil für ein Ziel aus beliebigem CSS (Theme-Stile, card_mod): gleiche Regeln, gleiche Kaskade
+     * (`!important` vor normal, sonst die spätere Angabe). Siehe assets/style-standard.json.
+     */
+    fun styleOf(css: String, host: Host, target: String): Style {
         val vars = HashMap<String, Pair<String, Boolean>>()
         val props = HashMap<String, Pair<String, Boolean>>()
         fun put(m: HashMap<String, Pair<String, Boolean>>, k: String, v: String, imp: Boolean) {

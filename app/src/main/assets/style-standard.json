@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "note": "Stil-Standard von HA Panel (Entscheidung 21.11.2026): eine Stil-Schicht fuer card_mod, Bubble-styles und Theme-CSS. Unterstuetzt wird nur, was hier steht; Unbekanntes meldet die Pruefung. Gelesen von App, Integration und hapanel-dev.",
+  "properties": ["--*", "background", "background-color", "color", "border", "border-radius", "opacity", "box-shadow",
+                 "font-size", "font-weight", "backdrop-filter", "content"],
+  "selectors": {
+    "card_mod": {
+      "ha-card": "Kartenflaeche",
+      ":host": "Kartenelement (Variablen, vererbt)",
+      "ha-state-icon": "Symbol",
+      "ha-card::before": "Ebene ueber der Kartenflaeche"
+    },
+    "bubble": {
+      ".bubble-button-card-container": "Kartenflaeche",
+      ".bubble-container": "Kartenflaeche (aussen)",
+      ".bubble-icon": "Symbol",
+      ".bubble-icon-container": "Symbolflaeche",
+      ".bubble-main-icon": "Hauptsymbol",
+      ".bubble-name": "Name",
+      ".bubble-state": "Zustand",
+      ".bubble-sub-button": "Unterknopf",
+      ".bubble-buttons-container": "Tastenleiste",
+      ".bubble-header": "Kopfzeile Pop-up",
+      ".bubble-pop-up": "Pop-up",
+      ".bubble-pop-up-background": "Pop-up-Hintergrund"
+    },
+    "theme": {
+      "ha-card": "Kartenflaeche",
+      "ha-card::before": "Ebene ueber der Kartenflaeche",
+      ":host(...) ha-card": "Kartenflaeche je Kartentyp",
+      ".bubble-container": "Bubble-Kartenflaeche",
+      "ha-badge": "Badge",
+      ".badge": "Badge"
+    }
+  },
+  "templates": {
+    "jinja": "von HA ausgewertet (render_template)",
+    "js-einfach": "${...} in Bubble-styles: Vergleich mit ?: (state, hass.states['x'].state), keine JS-Engine"
+  },
+  "patterns": {
+    "popup-top": "Pop-up von oben (top: 0, transform translateY(-100%)) -> native Option"
+  }
+}

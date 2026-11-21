@@ -291,6 +291,7 @@ object Theme {
             val c = hsl(h, s, l)
             return (c and 0x00FFFFFF) or ((a.coerceIn(0f, 1f) * 255 + 0.5f).toInt() shl 24)
         }
+        CssColors.of(v)?.let { return it }
         return try { Color.parseColor(v) } catch (e: Exception) { null }
     }
 
