@@ -666,7 +666,7 @@ class MainActivity : Activity(), HaClient.Listener {
             .put("density", dm.density.toDouble()).put("app_version", BuildConfigLite.VERSION).put("dashboard", dashboard)
         deviceId = id
         if (withCaps) payload.put("theme", Theme.stateJson())   // ab Integration 0.7.0; aeltere lehnt ab -> ohne erneut
-        if (level >= 2) payload.put("network", Stats.network()).put("takes_over", org.json.JSONArray(Stats.takesOver()))   // ab Integration 0.9.0
+        if (level >= 2) payload.put("network", Stats.network()).put("takes_over", org.json.JSONArray(Stats.takesOver(this)))   // ab Integration 0.9.0
         // ab Integration 0.15.0: Schlüssel des Displays ("" = noch keiner; die Integration gibt ihn bei Freigabe aus)
         if (level >= 3) payload.put("key", prefs.getString(PANEL_KEY, "") ?: "")
         // ab Integration 0.18: Zugangsart, damit die Integration einen Refresh-Token ausstellt bzw. prüft
@@ -741,7 +741,7 @@ class MainActivity : Activity(), HaClient.Listener {
         val c = client ?: return@Runnable
         if (deviceId.isEmpty()) return@Runnable
         c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("screen", Screen.state())
-            .put("takes_over", org.json.JSONArray(Stats.takesOver()))) { _, _ -> }
+            .put("takes_over", org.json.JSONArray(Stats.takesOver(this)))) { _, _ -> }
     }
 
     /** Messwerte alle 60 s an die Integration (ältere Integration lehnt „stats“ ab – Antwort wird ignoriert). */

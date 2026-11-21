@@ -34,6 +34,24 @@ object Autostart {
 
     fun enabled(ctx: Context) = ctx.getSharedPreferences("cfg", Context.MODE_PRIVATE).getBoolean("autostart", true)
 
+    private fun bootCount(ctx: Context): Int =
+        try { android.provider.Settings.Global.getInt(ctx.contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1) } catch (_: Exception) { -1 }
+
+    /** Startmeldung dieses Systemstarts erhalten (Hersteller-Startsperren verwerfen sie sonst still, z. B. Unisoc im X2). */
+    fun markBoot(ctx: Context) { ctx.getSharedPreferences("cfg", Context.MODE_PRIVATE).edit().putInt("boot_seen", bootCount(ctx)).apply() }
+
+    /**
+     * Startet sich HA Panel nachweislich selbst? An, Recht „Über anderen Apps einblenden“ (ab Android 10 nötig) und
+     * Startmeldung in diesem Systemstart erhalten. Nur dann meldet die App „start“ an die Integration (takes_over) –
+     * dann darf ShellyElevate in den Lite-Modus; sonst bleibt der Start bei ShellyElevate.
+     */
+    fun ready(ctx: Context): Boolean {
+        if (!enabled(ctx)) return false
+        if (Build.VERSION.SDK_INT >= 29 && !android.provider.Settings.canDrawOverlays(ctx)) return false
+        val bc = bootCount(ctx)
+        return bc >= 0 && ctx.getSharedPreferences("cfg", Context.MODE_PRIVATE).getInt("boot_seen", -2) == bc
+    }
+
     fun setEnabled(ctx: Context, on: Boolean) {
         ctx.getSharedPreferences("cfg", Context.MODE_PRIVATE).edit().putBoolean("autostart", on).apply()
         if (on) startService(ctx) else ctx.stopService(Intent(ctx, AutostartService::class.java))
@@ -73,6 +91,7 @@ class AutostartReceiver : BroadcastReceiver() {
         if (!Autostart.enabled(ctx)) return
         when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED, "android.intent.action.QUICKBOOT_POWERON", Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) Autostart.markBoot(ctx)
                 Autostart.startService(ctx)
                 Autostart.launch(ctx, intent.action ?: "")
             }

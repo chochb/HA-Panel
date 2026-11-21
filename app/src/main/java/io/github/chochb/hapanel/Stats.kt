@@ -66,5 +66,8 @@ object Stats {
     }
 
     /** Funktionen, die HA Panel selbst übernimmt (die Integration prüft danach ShellyElevate). */
-    fun takesOver(): List<String> = listOfNotNull(if (Screen.enabled) "screen" else null, if (Screen.enabled && Screen.autoBrightness) "brightness" else null)
+    fun takesOver(ctx: android.content.Context): List<String> = listOfNotNull(if (Screen.enabled) "screen" else null,
+        if (Screen.enabled && Screen.autoBrightness) "brightness" else null,
+        // ab 1.39: Start nach dem Neustart des Displays (Autostart.ready) – ShellyElevate kann dann in den Lite-Modus
+        if (Autostart.ready(ctx)) "start" else null)
 }
