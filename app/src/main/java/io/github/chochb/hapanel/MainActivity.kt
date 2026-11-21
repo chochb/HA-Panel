@@ -497,7 +497,10 @@ class MainActivity : Activity(), HaClient.Listener {
         val badgesTop = header?.optString("badges_position") == "top"
         fun addBadges() { if (badges != null && badges.length() > 0) addHead(Badges.row(badges, p)) }
         if (badgesTop) addBadges()
-        header?.optJSONObject("card")?.let { c -> Cards.create(c, p)?.let { addHead(it) } }
+        // header.layout (Standard center, hui-view-header): Kopfkarte mit --card-text-align: center
+        val headCenter = (header?.optString("layout")?.ifEmpty { null } ?: "center") == "center"
+        header?.optJSONObject("card")?.let { c ->
+            Theme.withVars(if (headCenter) mapOf("card-text-align" to "center") else mapOf("card-text-align" to "start")) { Cards.create(c, p) }?.let { addHead(it) } }
         if (!badgesTop) addBadges()
 
         secs?.let { a ->
@@ -537,15 +540,34 @@ class MainActivity : Activity(), HaClient.Listener {
 
         col.setPadding(col.paddingLeft, 0, col.paddingRight, dpi(rowGap))
         scroll.addView(col)
-        page.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        val holder = FrameLayout(this)
+        holder.addView(scroll, FrameLayout.LayoutParams(MATCH, MATCH))
+        page.addView(holder, LinearLayout.LayoutParams(MATCH, 0, 1f))
         footer?.let {
-            // Fusszeile wie HA: hoechstens max_width (Standard 600), mittig
+            // Fußzeile wie hui-view-footer: hoechstens max_width (Standard 600), mittig, Rand 8 oben/unten; „sticky“
+            // (bottom: row-gap 8): steht im Fluss nach den Abschnitten und bleibt beim Scrollen am unteren Rand über dem Inhalt
             val fW = minOf(view.optJSONObject("footer")?.optInt("max_width", 600) ?: 600, wDp - 2 * colGap)
             val fSide = ((wDp - fW) / 2).coerceAtLeast(colGap)
-            val box = FrameLayout(this).apply { setPadding(dpi(fSide), dpi(6), dpi(fSide), dpi(10)) }
-            box.background = Backdrop.page(null, Theme.withVars(Theme.themeVars(view.optString("theme"))) { Backdrop.spec(view.opt("background") ?: config?.opt("background")) })
+            val box = FrameLayout(this).apply { setPadding(dpi(fSide), dpi(8), dpi(fSide), dpi(8)) }
             box.addView(it, FrameLayout.LayoutParams(MATCH, WRAP))
-            page.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
+            holder.addView(box, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP))
+            // wie hui-sections-view: Seite mindestens so hoch wie der Bildschirm, Fußzeile am Ende (Füller dazwischen)
+            col.addView(View(this), LinearLayout.LayoutParams(MATCH, 0, 1f))
+            val spacer = View(this)
+            col.addView(spacer, LinearLayout.LayoutParams(MATCH, 0))
+            col.setPadding(col.paddingLeft, col.paddingTop, col.paddingRight, 0)
+            // sticky bottom: var(--row-gap), in hui-sections-view = --ha-view-sections-row-gap (24)
+            val bottomGap = dpi(rowGap)
+            fun place() {
+                if (spacer.layoutParams.height != box.height) { spacer.layoutParams = spacer.layoutParams.apply { height = box.height }; return }
+                val flow = col.top + spacer.top - scroll.scrollY
+                val stuck = holder.height - box.height - bottomGap
+                box.translationY = minOf(flow, stuck).toFloat()
+            }
+            scroll.setOnScrollChangeListener { _, _, _, _, _ -> place() }
+            box.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> place() }
+            holder.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> place() }
+            col.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> place() }
         }
         return page
     }

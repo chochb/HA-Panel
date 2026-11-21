@@ -44,6 +44,8 @@ object Templates {
                 val s = out.length
                 out.append(g)
                 out.setSpan(TypefaceSpan2(Mdi.typeface), s, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                // ha-icon: --mdc-icon-size 24px, unabhängig von der Schriftgröße
+                out.setSpan(android.text.style.AbsoluteSizeSpan(24, true), s, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
             last = m.range.last + 1
         }
@@ -101,6 +103,8 @@ object Templates {
             haFont("m", 14f); setTextColor(C.TEXT); setLineSpacing(0f, 1.15f); setLinkTextColor(C.PRIMARY)
             setPadding(ctx.dpi(14), ctx.dpi(10), ctx.dpi(14), ctx.dpi(10))
             if (!card.optBoolean("text_only")) background = cardShape(ctx, cardModBackground(card) ?: C.TILE, !cardModNoBorder(card), CardMod.static(card)?.radius)
+            // text-align: var(--card-text-align, inherit), z. B. Kopfkarte einer Ansicht mit Layout „center“
+            if (Theme.raw("card-text-align")?.trim() == "center") gravity = Gravity.CENTER_HORIZONTAL
         }
         render(p, card.optString("content")) { r -> tv.text = markdown(r) }
         if (!card.optBoolean("text_only")) CardMod.watch(card, p) { s ->
