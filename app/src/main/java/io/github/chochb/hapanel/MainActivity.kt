@@ -348,8 +348,11 @@ class MainActivity : Activity(), HaClient.Listener {
         val saved = HashMap(Bubble.popups)
         Bubble.popups.clear()
         val p = Panel(this).apply { userId = panel.userId }
+        val t0 = android.os.SystemClock.uptimeMillis()
         try {
             val page = buildPage(view, p)
+            // Leistungsmessung (hapanel-dev perf): Aufbauzeit je Ansicht im Hauptthread
+            Perf.log("build", "view=$index ms=${android.os.SystemClock.uptimeMillis() - t0}")
             return Built(p, page, HashMap(Bubble.popups))
         } finally { Bubble.popups.clear(); Bubble.popups.putAll(saved) }
     }
@@ -447,7 +450,9 @@ class MainActivity : Activity(), HaClient.Listener {
         } else page.setPadding(0, 0, 0, 0)
         addStatus(frame)
         Debug.attach(frame)
+        val tRender = android.os.SystemClock.uptimeMillis()
         setContentView(frame)
+        Perf.firstDraw(frame, "show view=$viewIndex", tRender)
         // gelesene Theme-Variablen wachsen mit dem Aufbau: Stand verzögert melden
         handler.removeCallbacks(reportLater); handler.postDelayed(reportLater, 3000)
         Prefetch.view(panel, view)
