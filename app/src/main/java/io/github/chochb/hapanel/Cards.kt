@@ -11,7 +11,7 @@ import android.widget.TextView
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Baut native Views aus Lovelace-Kartenkonfigurationen über die [CardRegistry]. Unbekannte Karten: null (gezählt). */
+/** Baut native Views aus Lovelace-Kartenkonfigurationen über die [CardRegistry]. Unbekannte Karten: Platzhalter. */
 object Cards {
     fun lp(card: JSONObject): SectionGrid.LP {
         val def = CardRegistry.of(card.optString("type"))?.defaultSize(card) ?: SectionGrid.LP(12, 0)
@@ -33,11 +33,12 @@ object Cards {
         val type = card.optString("type")
         val t = CardRegistry.of(type)
         if (t == null) {
-            // Hinweis nur für Karten, die HA gerade zeigen würde (visibility beim Aufbau ausgewertet)
-            val conds = card.optJSONArray("visibility")
-            if (conds == null || conds.length() == 0 || Visibility.eval(conds, p, card.optString("entity").ifEmpty { null })) p.unsupported++
+            // Nicht unterstützt: schlichter Platzhalter an der Stelle der Karte (Layout bleibt wie in HA);
+            // gemeldet wird über die Reparaturen der Integration. Sichtbarkeit wie bei echten Karten.
             Log.i(HaClient.TAG, "Karte nicht unterstuetzt: $type")
-            return null
+            val v = placeholder(p.act, type)
+            p.visibility(v, card.optJSONArray("visibility"), card.optString("entity").ifEmpty { null })
+            return v
         }
         // Option `theme` (wie HA applyThemesOnElement am Kartenelement), darin card-mod-Stile des Themes: Variablen und Fläche
         val t0 = android.os.SystemClock.uptimeMillis()
@@ -55,6 +56,27 @@ object Cards {
         p.visibility(v, card.optJSONArray("visibility"), card.optString("entity").ifEmpty { null })
         return v
     }
+
+    /** Platzhalter: Kartenfläche im Theme, dezentes Symbol und Kartentyp (keine Warnfarbe). */
+    private fun placeholder(ctx: android.content.Context, type: String): View =
+        android.widget.LinearLayout(ctx).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER
+            background = cardShape(ctx)
+            minimumHeight = ctx.dpi(56)
+            setPadding(ctx.dpi(12), ctx.dpi(8), ctx.dpi(12), ctx.dpi(8))
+            Mdi.glyph("mdi:puzzle-outline")?.let { g ->
+                addView(TextView(ctx).apply {
+                    typeface = Mdi.typeface; text = g; textSize = 18f; setTextColor(C.DIM)
+                    setPadding(0, 0, ctx.dpi(8), 0)
+                })
+            }
+            addView(TextView(ctx).apply {
+                text = type.ifEmpty { "?" }; textSize = 12f; setTextColor(C.DIM)
+                maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            contentDescription = type
+        }
 
     fun addAll(g: SectionGrid, cards: JSONArray?, p: Panel, full: Boolean = false) {
         if (cards == null) return

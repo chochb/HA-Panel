@@ -575,10 +575,6 @@ class MainActivity : Activity(), HaClient.Listener {
             add(g, 12)
         }
         val footer = view.optJSONObject("footer")?.optJSONObject("card")?.let { c -> Cards.create(c, p) }
-        if (p.unsupported > 0) add(TextView(this).apply {
-            setTextColor(C.DIM); textSize = 11f; gravity = Gravity.CENTER
-            text = I18n.plural(R.plurals.unsupported_cards, p.unsupported)
-        }, 16)
 
         col.setPadding(col.paddingLeft, 0, col.paddingRight, dpi(rowGap))
         scroll.addView(col)
