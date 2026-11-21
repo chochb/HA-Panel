@@ -215,6 +215,7 @@
     "button": {
       "keys": [
         "card_type",
+        "styles",
         "button_type",
         "entity",
         "name",
@@ -279,6 +280,7 @@
     "separator": {
       "keys": [
         "card_type",
+        "styles",
         "name",
         "icon"
       ]
@@ -286,7 +288,9 @@
     "pop-up": {
       "keys": [
         "card_type",
+        "styles",
         "hash",
+        "width_desktop",
         "cards",
         "name",
         "icon",
@@ -337,6 +341,7 @@
     "media-player": {
       "keys": [
         "card_type",
+        "styles",
         "entity",
         "name",
         "icon",
@@ -367,6 +372,7 @@
     "horizontal-buttons-stack": {
       "keys": [
         "card_type",
+        "styles",
         "1_link",
         "1_name",
         "1_icon",
@@ -436,6 +442,7 @@
     "calendar": {
       "keys": [
         "card_type",
+        "styles",
         "entities",
         "days",
         "limit",
@@ -454,6 +461,7 @@
     "cover": {
       "keys": [
         "card_type",
+        "styles",
         "entity",
         "name",
         "icon",
@@ -500,6 +508,7 @@
     "climate": {
       "keys": [
         "card_type",
+        "styles",
         "entity",
         "name",
         "icon",
@@ -529,6 +538,7 @@
     "select": {
       "keys": [
         "card_type",
+        "styles",
         "entity",
         "name",
         "icon",
@@ -554,13 +564,15 @@
     "sub-buttons": {
       "keys": [
         "card_type",
+        "styles",
         "sub_button",
         "rows"
       ]
     },
     "empty-column": {
       "keys": [
-        "card_type"
+        "card_type",
+        "styles"
       ]
     }
   },

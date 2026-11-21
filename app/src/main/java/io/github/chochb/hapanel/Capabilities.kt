@@ -14,6 +14,8 @@ object Capabilities {
         val features = JSONObject()
         for (t in FeatureRegistry.ALL) for ((type, spec) in t.specs) features.put(type, org.json.JSONArray(spec))
         caps.put("features", features)
+        // Stil-Standard (ab 1.13): die Integration prüft card_mod und Bubble-styles dagegen
+        caps.put("style", JSONObject(ctx.assets.open("style-standard.json").bufferedReader().use { it.readText() }))
         return caps
     }
 }
