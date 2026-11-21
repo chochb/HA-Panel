@@ -40,7 +40,12 @@ object Cards {
         // Option `theme` (wie HA applyThemesOnElement am Kartenelement), darin card-mod-Stile des Themes: Variablen und Fläche
         val v = Theme.withVars(if (type in THEMED) Theme.themeVars(card.optString("theme")) else emptyMap()) {
             ThemeCss.build("card-mod-card", ThemeCss.cardHost(card),
-                listOf("ha-card", "ha-card::before", "bubble-container", "bubble-container::before")) { t.create(card, p) }
+                listOf("ha-card", "ha-card::before", "bubble-container", "bubble-container::before")) {
+                t.create(card, p)?.also { v ->
+                    // opacity (Stil-Standard): card_mod vor Theme
+                    (CardMod.static(card)?.opacity ?: ThemeCss.prop("ha-card", "opacity")?.trim()?.toFloatOrNull())?.let { v.alpha = it.coerceIn(0f, 1f) }
+                }
+            }
         } ?: return null
         p.visibility(v, card.optJSONArray("visibility"), card.optString("entity").ifEmpty { null })
         return v

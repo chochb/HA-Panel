@@ -219,6 +219,8 @@ fun cardMod(target: String, fill: Int, border: Boolean, shadows: List<Shadows.Sh
 
 fun cardShape(ctx: Context, fill0: Int = C.TILE, border0: Boolean = true, radiusDp: Float? = null): android.graphics.drawable.Drawable {
     val cm = cardMod("ha-card", fill0, border0, Shadows.card())
+    // border-radius aus den card-mod-Stilen des Themes (ha-card), wenn der Aufrufer keinen eigenen Radius vorgibt
+    @Suppress("NAME_SHADOWING") val radiusDp = radiusDp ?: ThemeCss.prop("ha-card", "border-radius")?.trim()?.split(Regex("\\s+"))?.firstOrNull()?.let { Theme.len(it) }
     val fill = cm.fill; val border = cm.border
     val glass = cm.glass
     val shadows = cm.shadows

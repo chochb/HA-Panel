@@ -100,12 +100,13 @@ object Templates {
         val tv = TextView(ctx).apply {
             haFont("m", 14f); setTextColor(C.TEXT); setLineSpacing(0f, 1.15f); setLinkTextColor(C.PRIMARY)
             setPadding(ctx.dpi(14), ctx.dpi(10), ctx.dpi(14), ctx.dpi(10))
-            if (!card.optBoolean("text_only")) background = cardShape(ctx, cardModBackground(card) ?: C.TILE, !cardModNoBorder(card))
+            if (!card.optBoolean("text_only")) background = cardShape(ctx, cardModBackground(card) ?: C.TILE, !cardModNoBorder(card), CardMod.static(card)?.radius)
         }
         render(p, card.optString("content")) { r -> tv.text = markdown(r) }
         if (!card.optBoolean("text_only")) CardMod.watch(card, p) { s ->
-            tv.background = cardShape(ctx, s.background ?: C.TILE, !s.noBorder)
-            s.text?.let { tv.setTextColor(it) }
+            tv.background = cardShape(ctx, s.background ?: C.TILE, !s.noBorder, s.radius)
+            (s.color ?: s.text)?.let { tv.setTextColor(it) }
+            s.applyFont(tv)
         }
         return tv
     }
@@ -118,7 +119,7 @@ object Templates {
         val root = LinearLayout(ctx).apply {
             orientation = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
             gravity = if (vertical) Gravity.CENTER else Gravity.CENTER_VERTICAL
-            background = cardBg(ctx, cardModBackground(card) ?: C.TILE, !cardModNoBorder(card))
+            background = cardBg(ctx, cardModBackground(card) ?: C.TILE, !cardModNoBorder(card), CardMod.static(card)?.radius)
             setPadding(ctx.dpi(10), ctx.dpi(8), ctx.dpi(10), ctx.dpi(8))
         }
         val icon = IconView(ctx, (Theme.len("var(--mush-icon-size, 36px)") ?: 36f).roundToInt(), true)
@@ -142,7 +143,7 @@ object Templates {
         render(p, card.optString("primary")) { r -> primary.text = r.trim(); primary.visibility = if (r.isBlank()) View.GONE else View.VISIBLE; textsVis() }
         render(p, card.optString("secondary")) { r -> secondary.text = r.trim(); secondary.visibility = if (r.isBlank()) View.GONE else View.VISIBLE; textsVis() }
         CardMod.watch(card, p) { s ->
-            root.background = cardBg(ctx, s.background ?: C.TILE, !s.noBorder)
+            root.background = cardBg(ctx, s.background ?: C.TILE, !s.noBorder, s.radius)
             s.text?.let { primary.setTextColor(it) }
             s.secondary?.let { secondary.setTextColor(it) }
         }

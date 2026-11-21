@@ -6,7 +6,8 @@ import org.json.JSONObject
  * card_mod nach dem Stil-Standard (assets/style-standard.json): `card_mod.style` wird mit demselben Regelleser wie
  * die Theme-Stile ausgewertet ([ThemeCss.styleOf]); Ziele `:host`, `ha-card`, `ha-state-icon`. Jinja wertet HA aus
  * (render_template), danach wird gelesen. Ohne Selektor gilt der Text als `ha-card { … }`.
- * Genutzt werden: background/background-color, border none/0, color (Text), CSS-Variablen (--ha-card-background,
+ * Genutzt werden: background/background-color, border none/0, border-radius, opacity, color, font-size, font-weight
+ * (nur ererbender Text), CSS-Variablen (--ha-card-background,
  * --card-background-color, --primary-text-color, --secondary-text-color, --card-mod-icon-color, --mush-rgb-<farbe>).
  */
 object CardMod {
@@ -35,7 +36,20 @@ object CardMod {
         fun varColor(name: String): Int? = color(vars[name])
 
         val background: Int? get() = color(backgroundRaw) ?: varColor("ha-card-background") ?: varColor("card-background-color")
-        val text: Int? get() = varColor("primary-text-color") ?: color(card.props["color"])
+        /** Textfarbe über Variable (wirkt auch dort, wo die Karte eigene Textfarben setzt, z. B. Mushroom). */
+        val text: Int? get() = varColor("primary-text-color")
+        /** `color` an `ha-card`: erbt nur Text ohne eigene Farbe (z. B. Markdown). */
+        val color: Int? get() = color(card.props["color"])
+        /** `border-radius` an `ha-card` in dp (erster Wert). */
+        val radius: Float? get() = card.props["border-radius"]?.trim()?.split(Regex("\\s+"))?.firstOrNull()?.let { Theme.len(it) }
+        /** `opacity` an `ha-card` (0..1, auch Prozent). */
+        val opacity: Float? get() = card.props["opacity"]?.trim()?.let { if (it.endsWith("%")) it.dropLast(1).toFloatOrNull()?.div(100f) else it.toFloatOrNull() }?.coerceIn(0f, 1f)
+
+        /** `font-size`/`font-weight` an `ha-card` auf ererbenden Text anwenden (z. B. Markdown). */
+        fun applyFont(tv: android.widget.TextView) {
+            card.props["font-size"]?.let { tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, Theme.fs(it, tv.textSize / tv.resources.displayMetrics.density)) }
+            card.props["font-weight"]?.let { tv.typeface = Theme.typeface(Theme.fw(it, 400)) }
+        }
         val secondary: Int? get() = varColor("secondary-text-color")
         val icon: Int? get() = varColor("card-mod-icon-color") ?: color(iconSt.props["color"])
 
