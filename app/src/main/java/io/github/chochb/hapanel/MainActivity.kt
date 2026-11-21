@@ -60,6 +60,7 @@ class MainActivity : Activity(), HaClient.Listener {
         Registry.init(this); Registry.restoreAsync(this)
         AppLog.init(this)
         AppLog.add("Start ${BuildConfigLite.VERSION}")
+        Autostart.startService(this)
         Theme.init(this, prefs.getString("theme_themes", null), prefs.getString("theme_selection", null),
             if (prefs.contains("night")) prefs.getBoolean("night", false) else null)
         // Grundtheme je Display aus der Integration (ab 0.23), gespeichert für den Start ohne Verbindung
@@ -152,6 +153,13 @@ class MainActivity : Activity(), HaClient.Listener {
         super.onDestroy()
     }
 
+    override fun onResume() { super.onResume(); Autostart.visible = true }
+
+    override fun onPause() {
+        Autostart.visible = false; Autostart.hiddenSince = android.os.SystemClock.elapsedRealtime()
+        super.onPause()
+    }
+
     override fun onStart() {
         super.onStart()
         startClient()
@@ -188,6 +196,8 @@ class MainActivity : Activity(), HaClient.Listener {
     /** Konfiguration per adb: am start ... --es url <url> --es token <token> --es dashboard <url_path> */
     private fun readConfig(i: Intent?): Boolean {
         if (i == null) return false
+        // Autostart an/aus (adb: --ez autostart false), wirkt sofort
+        if (i.hasExtra("autostart")) { Autostart.setEnabled(this, i.getBooleanExtra("autostart", true)); i.removeExtra("autostart") }
         var changed = false
         val e = prefs.edit()
         // ab Integration 0.18 (hapanel.install): refresh_token + client_id statt token, dazu der Schlüssel der Freigabe
@@ -555,8 +565,13 @@ class MainActivity : Activity(), HaClient.Listener {
                 // Option `theme` am Abschnitt (hui-section wendet sie wie an Karten an)
                 val g = Theme.withVars(Theme.themeVars(s.optString("theme"))) { SectionGrid(this).also { Cards.addAll(it, s.optJSONArray("cards"), p) } }
                 p.visibility(g, s.optJSONArray("visibility"), null)
-                // wie hui-section: Abschnitt ausblenden, wenn alle Karten ausgeblendet sind (oder keine darstellbar ist)
-                g.hideWhenEmpty = true
+                // wie hui-section: Abschnitt ausblenden, wenn alle Karten ausgeblendet sind (oder keine darstellbar ist).
+                // Ausnahme: Abschnitt mit Bubble-Pop-ups ohne andere Karten – in HA bleibt er mit Höhe 0 stehen (Pop-up-Karten
+                // sind nicht „hidden“), sein Abstand zählt mit (HA-Messung 21.11.2026: +24 px)
+                val cs = s.optJSONArray("cards")
+                val onlyPopups = cs != null && cs.length() > 0 && g.childCount == 0 &&
+                    (0 until cs.length()).all { cs.optJSONObject(it)?.optString("card_type") == "pop-up" }
+                g.hideWhenEmpty = !onlyPopups
                 if (colCount == 1) { add(g, rowGap); continue }
                 val span = s.optInt("column_span", 1).coerceIn(1, colCount)
                 var r = row

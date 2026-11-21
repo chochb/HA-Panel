@@ -211,7 +211,9 @@ object Templates {
         val tv = TextView(ctx).apply {
             // ha-markdown: 14 px, Zeilenhöhe 1.6 (LinesSpan), Innenabstand 16 px
             haFont("m", 14f); setTextColor(C.TEXT); setLinkTextColor(C.PRIMARY); includeFontPadding = false
-            setPadding(ctx.dpi(16), ctx.dpi(16), ctx.dpi(16), ctx.dpi(16))
+            // text_only: ha-markdown padding 2px 4px (HA-Messung 21.11.2026), sonst 16px
+            if (card.optBoolean("text_only")) setPadding(ctx.dpi(4), ctx.dpi(2), ctx.dpi(4), ctx.dpi(2))
+            else setPadding(ctx.dpi(16), ctx.dpi(16), ctx.dpi(16), ctx.dpi(16))
             if (!card.optBoolean("text_only")) background = cardShape(ctx, cardModBackground(card) ?: C.TILE, !cardModNoBorder(card), CardMod.static(card)?.radius)
             // text-align: var(--card-text-align, inherit), z. B. Kopfkarte einer Ansicht mit Layout „center“
             if (Theme.raw("card-text-align")?.trim() == "center") gravity = Gravity.CENTER_HORIZONTAL

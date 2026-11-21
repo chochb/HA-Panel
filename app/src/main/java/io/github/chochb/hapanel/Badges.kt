@@ -85,7 +85,11 @@ object Badges {
             haFont("var(--ha-font-size-xs)", 10f, "medium"); setTextColor(C.DIM); maxLines = 1; includeFontPadding = false
             visibility = View.GONE
         }
-        val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; addView(lab); addView(text) }
+        // Texte mit WRAP_CONTENT: ohne Angabe gibt ein senkrechtes LinearLayout MATCH_PARENT vor; dann fordert setText bei
+        // kürzerem Text kein neues Layout an und die Breite vom ersten Text (z. B. Entitäts-ID vor den Zuständen) blieb
+        // im Messcache stehen (Badge „Gute Nacht“ 222 statt ~95 px, 21.11.2026)
+        val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
+            addView(lab, LinearLayout.LayoutParams(WRAP, WRAP)); addView(text, LinearLayout.LayoutParams(WRAP, WRAP)) }
         pill.addView(icon, LinearLayout.LayoutParams(WRAP, WRAP))
         pill.addView(texts, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.space(2) })
         when (card.optString("type", "entity")) {
