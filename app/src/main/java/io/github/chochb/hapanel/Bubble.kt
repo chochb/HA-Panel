@@ -40,6 +40,17 @@ object Bubble {
     private val BG_BUTTON get() = Theme.color(arrayOf("bubble-button-main-background-color", "bubble-main-background-color", "background-color-2", "secondary-background-color"), C.BTN)
     private val BG_ICON get() = Theme.color(arrayOf("bubble-icon-background-color", "bubble-secondary-background-color", "card-background-color", "ha-card-background"), C.BTN)
     private val BG_SUB get() = Theme.color(arrayOf("bubble-sub-button-background-color", "bubble-icon-background-color", "bubble-secondary-background-color", "card-background-color", "ha-card-background"), C.BTN)
+    /**
+     * Fläche des Pop-ups wie bubble-card (.bubble-pop-up backdrop-filter: --custom-popup-filter): Füllfarbe über dem
+     * weichgezeichneten Hintergrund, blur(bg_blur, Standard 10); keiner, wenn backdrop_blur gesetzt ist (außer hide_backdrop).
+     */
+    private fun popupSurface(card: JSONObject, radii: FloatArray): android.graphics.drawable.Drawable {
+        val bd = card.optString("backdrop_blur").let { it.isNotEmpty() && it != "0" }
+        val blur = if (!card.optBoolean("hide_backdrop") && bd) 0f else card.optString("bg_blur").toFloatOrNull() ?: 10f
+        val f = if (blur > 0f) Backdrop.filterOf("blur(${blur}px)") else null
+        return Backdrop.dialogSurface(popupBg(card), radii, f, useDialogFilter = false)
+    }
+
     /** Pop-up-Hintergrund: Bubble-styles (.bubble-pop-up, .bubble-pop-up-background; nur einfache Farben) vor Theme. */
     private fun popupBg(card: JSONObject): Int = listOf("bubble-pop-up", "bubble-pop-up-background").firstNotNullOfOrNull { c ->
         BubbleStyles.props(card, c).let { it["background-color"] ?: it["background"] }?.takeIf { !it.contains("\${") }?.let { Theme.parse(it) } } ?: BG_POPUP
@@ -438,7 +449,7 @@ object Bubble {
         val ctx = p.act
         val col = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundBg(popupBg(card), ctx.dpf(Theme.px("bubble-pop-up-border-radius") ?: 20f))
+            background = popupSurface(card, FloatArray(8) { ctx.dpf(Theme.px("bubble-pop-up-border-radius") ?: 20f) })
             setPadding(ctx.dpi(14), ctx.dpi(14), ctx.dpi(14), ctx.dpi(18))
         }
         val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -503,12 +514,22 @@ object Bubble {
                 Theme.len(card.optString("width_desktop"), ctx.resources.configuration.screenWidthDp.toFloat())?.let { ctx.dpf(it).toInt().coerceAtMost(screenW) }
             top -> screenW
             else -> null
-        } ?: (screenW * 0.94).toInt()
-        d.window?.setLayout(w, WRAP)
+        } ?: if (desktop) (screenW * 0.94).toInt() else screenW
+        // Mobil wie bubble-card (unter 768 dp): volle Breite, von 56 dp (+ margin_top_mobile) unter dem oberen Rand bis unten,
+        // oben gerundet (--bubble-pop-up-border-radius, Standard 42), Inhalt scrollt
+        val full = !desktop && !top
+        if (full) {
+            val screenH = (ctx as? android.app.Activity)?.window?.decorView?.height?.takeIf { it > 0 } ?: ctx.resources.displayMetrics.heightPixels
+            val off = 56f + (Theme.len(card.optString("margin_top_mobile").ifEmpty { "0px" }) ?: 0f)
+            d.window?.setLayout(w, (screenH - ctx.dpf(off)).toInt().coerceAtLeast(ctx.dpi(200)))
+            val r = ctx.dpf(Theme.len("var(--bubble-pop-up-border-radius, var(--bubble-border-radius, 42px))") ?: 42f)
+            col.background = popupSurface(card, floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f))
+            (col.getChildAt(col.childCount - 1).layoutParams as? LinearLayout.LayoutParams)?.let { it.height = 0; it.weight = 1f }
+        } else d.window?.setLayout(w, WRAP)
         d.window?.setGravity(if (top) Gravity.TOP else Gravity.BOTTOM)
         if (top) {
             BubbleStyles.radii(ctx, BubbleStyles.props(card, "bubble-pop-up")["border-radius"]
-                ?: BubbleStyles.props(card, "bubble-pop-up-background")["border-radius"])?.let { col.background = BubbleStyles.radiiBg(popupBg(card), it) }
+                ?: BubbleStyles.props(card, "bubble-pop-up-background")["border-radius"])?.let { col.background = popupSurface(card, it) }
             d.window?.setWindowAnimations(0)
             col.alpha = 0f
             col.post { col.translationY = -col.height.toFloat(); col.alpha = 1f; col.animate().translationY(0f).setDuration(280).start() }

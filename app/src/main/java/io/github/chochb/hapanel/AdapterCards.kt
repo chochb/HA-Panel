@@ -120,6 +120,7 @@ object MushroomTemplateCard : CardType {
                 "layout",
                 "vertical",
                 "fill_container",
+                "multiline_secondary",
                 "tap_action",
                 "hold_action",
                 "double_tap_action"
@@ -136,6 +137,12 @@ object MushroomTemplateCard : CardType {
             }
         """.trimIndent(),
     )
+    /** Breite wie Mushroom getGridOptions (template-card, v5): 6 Spalten, 12 bei Features inline; Höhe automatisch (HA: 1 Zeile + Features). */
+    override fun defaultSize(card: JSONObject): SectionGrid.LP {
+        val inline = card.optString("features_position") == "inline" && (card.optJSONArray("features")?.length() ?: 0) > 0
+        return SectionGrid.LP(if (inline) 12 else 6, 0)
+    }
+
     override fun create(card: JSONObject, p: Panel): View? = Templates.mushroomTemplate(card, p)
 }
 

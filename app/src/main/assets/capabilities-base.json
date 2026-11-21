@@ -291,6 +291,8 @@
         "styles",
         "hash",
         "width_desktop",
+        "margin_top_mobile",
+        "bg_blur",
         "cards",
         "name",
         "icon",

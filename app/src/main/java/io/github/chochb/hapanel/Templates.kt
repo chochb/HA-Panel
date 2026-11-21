@@ -124,8 +124,12 @@ object Templates {
         }
         val icon = IconView(ctx, (Theme.len("var(--mush-icon-size, 36px)") ?: 36f).roundToInt(), true)
         val primary = TextView(ctx).apply { haFont("var(--mush-card-primary-font-size, 14px)", 14f, "var(--mush-card-primary-font-weight, 500)"); setTextColor(C.TEXT)
-            if (vertical) gravity = Gravity.CENTER_HORIZONTAL }
-        val secondary = TextView(ctx).apply { haFont("var(--mush-card-secondary-font-size, 12px)", 12f, "var(--mush-card-secondary-font-weight, 400)"); setTextColor(C.DIM); if (vertical) gravity = Gravity.CENTER_HORIZONTAL }
+            if (vertical) gravity = Gravity.CENTER_HORIZONTAL
+            // wie Mushroom (.primary): eine Zeile, Auslassungspunkte
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+        val secondary = TextView(ctx).apply { haFont("var(--mush-card-secondary-font-size, 12px)", 12f, "var(--mush-card-secondary-font-weight, 400)"); setTextColor(C.DIM); if (vertical) gravity = Gravity.CENTER_HORIZONTAL
+            // .secondary: eine Zeile, außer multiline_secondary
+            if (!card.optBoolean("multiline_secondary")) { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END } }
         val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(primary); addView(secondary)
             if (vertical) gravity = Gravity.CENTER_HORIZONTAL }
         root.addView(icon, icon.lp())

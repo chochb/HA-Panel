@@ -22,39 +22,66 @@ class SectionGrid(ctx: Context, private val columns: Int = 12) : ViewGroup(ctx) 
     override fun checkLayoutParams(p: ViewGroup.LayoutParams?) = p is LP
     override fun generateLayoutParams(p: ViewGroup.LayoutParams?): ViewGroup.LayoutParams = LP(columns, 0)
 
+    /**
+     * Wie das CSS-Raster von hui-grid-section (HA 2026.11): grid-auto-rows auto, Platzierung zeilenweise ohne „dense“
+     * (Cursor wandert nur vorwärts), Karten mit Zeilenzahl belegen so viele Spuren (feste Höhe, .fit-rows), Karten mit
+     * Höhe „auto“ eine Spur und werden auf deren Höhe gestreckt. Spurhöhen: zuerst aus Karten über eine Spur, dann
+     * fehlende Höhe mehrzeiliger Karten gleichmäßig auf ihre Spuren verteilt.
+     */
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
         val colW = (w - (columns - 1) * gap) / columns.toFloat()
         xs.clear(); ys.clear()
-        var x = 0
-        var y = 0
-        var rowMax = 0
-        var any = false
-        // Karten mit Höhe „auto“ einer Zeile werden wie im CSS-Grid (align-items: stretch) auf die Zeilenhöhe gestreckt
-        val autoInRow = ArrayList<View>()
-        fun stretch() {
-            for (c in autoInRow) if (c.measuredHeight < rowMax)
-                c.measure(MeasureSpec.makeMeasureSpec(c.measuredWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(rowMax, MeasureSpec.EXACTLY))
-            autoInRow.clear()
+        val n = childCount
+        val pr = IntArray(n) { -1 }; val pc = IntArray(n); val ps = IntArray(n); val prs = IntArray(n)
+        val occ = ArrayList<BooleanArray>()
+        fun row(r: Int): BooleanArray { while (occ.size <= r) occ += BooleanArray(columns); return occ[r] }
+        fun free(r: Int, c: Int, cs: Int, rs: Int): Boolean {
+            for (rr in r until r + rs) { val o = row(rr); for (cc in c until c + cs) if (o[cc]) return false }
+            return true
         }
-        for (i in 0 until childCount) {
+        var cr = 0; var cc = 0
+        for (i in 0 until n) {
             val c = getChildAt(i)
-            if (c.visibility == View.GONE) { xs += 0; ys += 0; continue }
+            if (c.visibility == View.GONE) continue
             val lp = c.layoutParams as? LP ?: LP(columns, 0)
             val span = lp.cols.coerceIn(1, columns)
-            if (x + span > columns) { stretch(); y += rowMax + rgap; x = 0; rowMax = 0 }
+            val rs = if (lp.rows > 0) lp.rows else 1
+            var r = cr; var col = cc
+            while (true) {
+                if (col + span > columns) { r++; col = 0; continue }
+                if (free(r, col, span, rs)) break
+                col++
+            }
+            for (rr in r until r + rs) { val o = row(rr); for (k in col until col + span) o[k] = true }
+            pr[i] = r; pc[i] = col; ps[i] = span; prs[i] = rs
+            cr = r; cc = col + span
             val cw = (colW * span + gap * (span - 1)).toInt()
             val hs = if (lp.rows > 0) MeasureSpec.makeMeasureSpec(rowH * lp.rows + rgap * (lp.rows - 1), MeasureSpec.EXACTLY)
             else MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
             c.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), hs)
-            if (lp.rows <= 0) autoInRow += c
-            xs += (x * (colW + gap)).toInt(); ys += y
-            rowMax = max(rowMax, c.measuredHeight)
-            x += span
-            any = true
         }
-        stretch()
-        setMeasuredDimension(w, if (any) y + rowMax else 0)
+        val tracks = IntArray(occ.size)
+        for (i in 0 until n) if (pr[i] >= 0 && prs[i] == 1) tracks[pr[i]] = max(tracks[pr[i]], getChildAt(i).measuredHeight)
+        for (i in (0 until n).filter { pr[it] >= 0 && prs[it] > 1 }.sortedBy { prs[it] }) {
+            val r0 = pr[i]; val rs = prs[i]
+            val have = (r0 until r0 + rs).sumOf { tracks[it] } + rgap * (rs - 1)
+            var need = getChildAt(i).measuredHeight - have
+            if (need > 0) for (k in 0 until rs) { val add = need / (rs - k); tracks[r0 + k] += add; need -= add }
+        }
+        val top = IntArray(tracks.size + 1)
+        for (t in tracks.indices) top[t + 1] = top[t] + tracks[t] + rgap
+        for (i in 0 until n) {
+            if (pr[i] < 0) { xs += 0; ys += 0; continue }
+            val c = getChildAt(i)
+            val lp = c.layoutParams as? LP ?: LP(columns, 0)
+            // „auto“: wie align-items: stretch auf die Spurhöhe
+            if (lp.rows <= 0 && c.measuredHeight < tracks[pr[i]])
+                c.measure(MeasureSpec.makeMeasureSpec(c.measuredWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(tracks[pr[i]], MeasureSpec.EXACTLY))
+            xs += (pc[i] * (colW + gap)).toInt(); ys += top[pr[i]]
+        }
+        val any = tracks.isNotEmpty()
+        setMeasuredDimension(w, if (any) top[tracks.size] - rgap else 0)
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {

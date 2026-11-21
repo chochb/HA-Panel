@@ -244,13 +244,13 @@ object Backdrop {
      * Füllung das weichgezeichnete Hintergrundbild, ausgerichtet an der Bildschirmlage (der Seitenhintergrund ist „fixed“).
      * radii wie GradientDrawable (8 Werte, px).
      */
-    fun dialogSurface(fill: Int, radii: FloatArray): Drawable = object : Drawable() {
+    fun dialogSurface(fill: Int, radii: FloatArray, filter: Filter? = null, useDialogFilter: Boolean = true): Drawable = object : Drawable() {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private val path = Path()
         override fun draw(c: Canvas) {
             path.reset(); path.addRoundRect(RectF(bounds), radii, Path.Direction.CW)
             val src = bitmap
-            val f = dialogFilter()
+            val f = if (useDialogFilter) dialogFilter() else filter
             val v = viewOf(this)
             val sb = if ((fill ushr 24) < 255 && f != null && v != null) snapBlurred(f, v.resources.displayMetrics.density) else null
             if (sb != null && v != null) {
