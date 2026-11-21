@@ -64,6 +64,7 @@ class MainActivity : Activity(), HaClient.Listener {
             if (prefs.contains("night")) prefs.getBoolean("night", false) else null)
         // Grundtheme je Display aus der Integration (ab 0.23), gespeichert für den Start ohne Verbindung
         Theme.setProfileTheme(prefs.getString("profile_theme", null))
+        Theme.setMode(prefs.getString("mode", null))
         Backdrop.install(window.decorView)
         // Hintergrundbild geladen: nur Fläche neu setzen, Seiten bleiben (Glas liest das Bild beim Zeichnen)
         Backdrop.onLoaded = { requestRender("hintergrund", rebuild = false); handler.post { Backdrop.invalidateGlass() } }
@@ -779,6 +780,8 @@ class MainActivity : Activity(), HaClient.Listener {
 
     /** Hell/Dunkel/Automatisch je Display aus der Integration (ab 0.18). */
     private fun applyMode(mode: String) {
+        // speichern: beim nächsten Start gleich im richtigen Modus bauen (sonst Neuaufbau nach dem Anmelden)
+        prefs.edit().putString("mode", mode).apply()
         runOnUiThread {
             if (Theme.setMode(mode)) { AppLog.add("Modus von der Integration: $mode"); reportTheme(); requestRender("modus") }
         }
