@@ -34,8 +34,71 @@ object Templates {
 
     private val ICON_TAG = Regex("<ha-icon[^>]*icon=\\\"([^\\\"]+)\\\"[^>]*>\\s*(</ha-icon>)?")
 
-    /** Einfaches Markdown + HTML (b, i, br) + <ha-icon>. */
-    fun markdown(src: String): CharSequence {
+    /**
+     * Markdown wie ha-markdown (HA-Frontend 2026.11, gemessen): Absätze mit 1em Abstand (14 px), Zeilenhöhe 1.6,
+     * Listen eingerückt 40 px mit Nummer bzw. Punkt davor (verschachtelt je 2 Leerzeichen), einfacher Zeilenumbruch
+     * im Absatz = Umbruch (breaks), Überschriften fett (h1 2em … h6 0.67em). Inline: **fett**, *kursiv*, Links,
+     * einfache HTML-Tags (b, i, br) und <ha-icon>. dens = Dichte für Abstände in px.
+     */
+    fun markdown(src: String, dens: Float = 1f): CharSequence {
+        data class Block(val kind: Char, val level: Int, val marker: String, val text: StringBuilder)  // kind: p, h, o, u
+        val blocks = ArrayList<Block>()
+        val counters = IntArray(8)
+        var para: Block? = null
+        for (raw in src.replace("\r\n", "\n").split('\n')) {
+            val line = raw.trimEnd()
+            if (line.isBlank()) { para = null; continue }
+            val indent = raw.length - raw.trimStart().length
+            val h = Regex("^\\s{0,3}(#{1,6})\\s+(.*)").find(line)
+            val ol = Regex("^(\\s*)(\\d+)[.)]\\s+(.*)").find(line)
+            val ul = Regex("^(\\s*)[-*+]\\s+(.*)").find(line)
+            when {
+                h != null -> { blocks += Block('h', h.groupValues[1].length, "", StringBuilder(h.groupValues[2])); para = null }
+                ol != null -> {
+                    val lv = (ol.groupValues[1].length / 2).coerceAtMost(6)
+                    val prev = blocks.lastOrNull()
+                    val start = if (prev != null && prev.kind == 'o' && prev.level == lv) counters[lv] + 1
+                        else if (prev != null && (prev.kind == 'o' || prev.kind == 'u') && prev.level > lv && counters[lv] > 0) counters[lv] + 1
+                        else ol.groupValues[2].toIntOrNull() ?: 1
+                    counters[lv] = start
+                    blocks += Block('o', lv, "$start.", StringBuilder(ol.groupValues[3])); para = null
+                }
+                ul != null -> { blocks += Block('u', (ul.groupValues[1].length / 2).coerceAtMost(6), "", StringBuilder(ul.groupValues[2])); para = null }
+                para == null && indent >= 2 && blocks.lastOrNull()?.kind.let { it == 'o' || it == 'u' } ->
+                    blocks.last().text.append('\n').append(line.trim())   // Fortsetzung eines Listenpunkts
+                para != null -> para.text.append('\n').append(line)
+                else -> { para = Block('p', 0, "", StringBuilder(line)); blocks += para }
+            }
+        }
+        val out = SpannableStringBuilder()
+        val gapEnds = HashSet<Int>()
+        val gap = (14 * dens).roundToInt()
+        for ((i, b) in blocks.withIndex()) {
+            val st = out.length
+            out.append(inline(b.text.toString()))
+            val en = out.length
+            if (b.kind == 'h') {
+                out.setSpan(android.text.style.StyleSpan(Typeface.BOLD), st, en, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                val f = floatArrayOf(2f, 1.5f, 1.17f, 1f, 0.83f, 0.67f)[(b.level - 1).coerceIn(0, 5)]
+                out.setSpan(android.text.style.RelativeSizeSpan(f), st, en, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            val next = blocks.getOrNull(i + 1)
+            if (next != null) out.append('\n')
+            // nur über den Text des Punkts (ohne Zeilenumbruch): ein Span bis zum Beginn des nächsten Absatzes
+            // würde auf Android 8 auch dort als Einzug zählen (Einzüge summierten sich)
+            if (b.kind == 'o' || b.kind == 'u')
+                out.setSpan(ListItemSpan(((b.level + 1) * 40 * dens).roundToInt(), b.marker, dens), st, maxOf(en, st), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            if (next == null) break
+            // Abstand wie Block-Ränder (1em): zwischen Absätzen, vor/nach Listen und Überschriften, nicht zwischen Listenpunkten
+            val inList = (b.kind == 'o' || b.kind == 'u') && (next.kind == 'o' || next.kind == 'u')
+            if (!inList) gapEnds += out.length
+        }
+        if (out.isNotEmpty()) out.setSpan(LinesSpan(1.6f, gapEnds, gap), 0, out.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+        return out
+    }
+
+    /** Inline: Symbole (<ha-icon>), **fett**, *kursiv*, Links, einfache HTML-Tags. */
+    private fun inline(src: String): CharSequence {
         val out = SpannableStringBuilder()
         var last = 0
         for (m in ICON_TAG.findAll(src)) {
@@ -57,17 +120,63 @@ object Templates {
     @Suppress("DEPRECATION")
     private fun md(s: String): CharSequence {
         if (s.isEmpty()) return ""
-        val html = s.lines().joinToString("<br>") { line ->
-            var l = line
-            val h = Regex("^(#{1,6})\\s+(.*)").find(l)
-            if (h != null) l = "<b>${h.groupValues[2]}</b>"
-            if (l.trimStart().startsWith("- ") || l.trimStart().startsWith("* ")) l = "• " + l.trimStart().substring(2)
+        val html = s.lines().joinToString("<br>") { l ->
             // Links [Text](Adresse) wie HA als Link (Primärfarbe); auf dem Display nicht antippbar
             l.replace(Regex("\\[([^\\]]+)\\]\\(([^)\\s]+)\\)"), "<a href=\"$2\">$1</a>")
                 .replace(Regex("\\*\\*(.+?)\\*\\*"), "<b>$1</b>").replace(Regex("(?<![*\\w])\\*(?!\\s)(.+?)\\*"), "<i>$1</i>")
         }
         val sp = Html.fromHtml(html)
         return if (s.endsWith(" ") && !sp.endsWith(" ")) SpannableStringBuilder(sp).append(" ") else sp
+    }
+
+    /**
+     * Zeilenhöhe wie CSS line-height (Faktor auf die Schriftgröße, Halbabstand oben und unten) und Blockabstand
+     * nach Zeilen, die an einer Blockgrenze enden. Die natürliche Höhe von Roboto ist ~1.17 em.
+     */
+    private class LinesSpan(private val factor: Float, private val gapEnds: Set<Int>, private val gap: Int) : android.text.style.LineHeightSpan.WithDensity {
+        private val nat = android.graphics.Paint.FontMetricsInt()
+        override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, lineHeight: Int, fm: android.graphics.Paint.FontMetricsInt) {}
+        override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, lineHeight: Int,
+                                  fm: android.graphics.Paint.FontMetricsInt, paint: android.text.TextPaint) {
+            // Absolut aus der Schrift setzen (nicht auf fm aufaddieren: Android reicht fm zeilenweise weiter, sonst wachsen die Abstände)
+            var size = paint.textSize
+            (text as? Spanned)?.let { sp ->
+                for (a in sp.getSpans(start, end, android.text.style.AbsoluteSizeSpan::class.java))
+                    size = maxOf(size, if (a.dip) a.size * paint.density else a.size.toFloat())
+                for (r in sp.getSpans(start, end, android.text.style.RelativeSizeSpan::class.java))
+                    size = maxOf(size, paint.textSize * r.sizeChange)
+            }
+            val p2 = android.text.TextPaint(paint).apply { textSize = size }
+            p2.getFontMetricsInt(nat)
+            val natural = nat.descent - nat.ascent
+            val target = maxOf(Math.round(size * factor), natural)
+            val diff = target - natural
+            fm.ascent = nat.ascent - diff / 2; fm.top = fm.ascent
+            fm.descent = nat.descent + (diff - diff / 2); fm.bottom = fm.descent
+            if (end in gapEnds) { fm.descent += gap; fm.bottom += gap }
+        }
+    }
+
+    /** Listenpunkt: Einzug (40 px je Ebene), Nummer rechtsbündig vor dem Text bzw. Punkt (disc/circle/square je Ebene). */
+    private class ListItemSpan(private val indent: Int, private val marker: String, private val dens: Float) : android.text.style.LeadingMarginSpan {
+        override fun getLeadingMargin(first: Boolean) = indent
+        override fun drawLeadingMargin(c: android.graphics.Canvas, p: android.graphics.Paint, x: Int, dir: Int, top: Int, baseline: Int,
+                                       bottom: Int, text: CharSequence, start: Int, end: Int, first: Boolean, layout: android.text.Layout?) {
+            if (!first || (text as? Spanned)?.getSpanStart(this) != start) return
+            val edge = x + dir * indent
+            if (marker.isNotEmpty()) {
+                val w = p.measureText("$marker ")
+                c.drawText(marker, if (dir > 0) edge - w else edge + p.measureText(" "), baseline.toFloat(), p)
+            } else {
+                val r = 2.6f * dens
+                val cx = edge - dir * (r + 8.4f * dens)
+                val cy = baseline - p.textSize * 0.33f
+                val st = p.style
+                p.style = android.graphics.Paint.Style.FILL
+                c.drawCircle(cx, cy, r, p)
+                p.style = st
+            }
+        }
     }
 
     /** card_mod: "background: rgba(...)" / "#rrggbb" aus dem Style lesen. */
@@ -100,13 +209,14 @@ object Templates {
     fun markdownCard(card: JSONObject, p: Panel): View {
         val ctx = p.act
         val tv = TextView(ctx).apply {
-            haFont("m", 14f); setTextColor(C.TEXT); setLineSpacing(0f, 1.15f); setLinkTextColor(C.PRIMARY)
-            setPadding(ctx.dpi(14), ctx.dpi(10), ctx.dpi(14), ctx.dpi(10))
+            // ha-markdown: 14 px, Zeilenhöhe 1.6 (LinesSpan), Innenabstand 16 px
+            haFont("m", 14f); setTextColor(C.TEXT); setLinkTextColor(C.PRIMARY); includeFontPadding = false
+            setPadding(ctx.dpi(16), ctx.dpi(16), ctx.dpi(16), ctx.dpi(16))
             if (!card.optBoolean("text_only")) background = cardShape(ctx, cardModBackground(card) ?: C.TILE, !cardModNoBorder(card), CardMod.static(card)?.radius)
             // text-align: var(--card-text-align, inherit), z. B. Kopfkarte einer Ansicht mit Layout „center“
             if (Theme.raw("card-text-align")?.trim() == "center") gravity = Gravity.CENTER_HORIZONTAL
         }
-        render(p, card.optString("content")) { r -> tv.text = markdown(r) }
+        render(p, card.optString("content")) { r -> tv.text = markdown(r, ctx.resources.displayMetrics.density) }
         if (!card.optBoolean("text_only")) CardMod.watch(card, p) { s ->
             tv.background = cardShape(ctx, s.background ?: C.TILE, !s.noBorder, s.radius)
             (s.color ?: s.text)?.let { tv.setTextColor(it) }

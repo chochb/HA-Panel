@@ -152,7 +152,8 @@ object BubbleCalendar {
                     setLineSpacing(0f, 1f)
                 })
                 chip.addView(TextView(ctx).apply {
-                    text = SimpleDateFormat("MMM", I18n.locale).format(day)
+                    // wie bubble-card (toLocaleDateString(lang, {month: "short"})): eigenständige Form, de „Nov“ statt „Nov.“
+                    text = android.icu.text.SimpleDateFormat("LLL", I18n.locale).format(day)
                     setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 12f); includeFontPadding = false
                     setTextColor(HaUi.alpha(C.TEXT, if (active) 1f else 0.6f)); gravity = Gravity.CENTER
                 })

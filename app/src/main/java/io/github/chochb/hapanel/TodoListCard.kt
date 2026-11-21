@@ -651,7 +651,7 @@ object TodoListCard : CardType {
                 if (done) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
             })
             if (desc.isNotEmpty()) col.addView(TextView(ctx).apply {
-                text = Templates.markdown(desc); setTextColor(C.DIM); haFont("s", 12f)
+                text = Templates.markdown(desc, context.resources.displayMetrics.density); setTextColor(C.DIM); haFont("s", 12f)
                 maxLines = 3; ellipsize = TextUtils.TruncateAt.END
             })
             if (due != null) {
