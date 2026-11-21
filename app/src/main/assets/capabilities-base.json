@@ -301,13 +301,39 @@
         "icon",
         "close_on_click",
         "backdrop_blur",
-        "show_header"
-      ],
-      "superfluous": [
-        "button_type",
+        "show_header",
         "popup_mode",
-        "with_bottom_offset"
-      ]
+        "with_bottom_offset",
+        "show_close_button",
+        "entity",
+        "button_type",
+        "show_state",
+        "show_name",
+        "show_icon",
+        "show_attribute",
+        "attribute",
+        "show_last_changed",
+        "show_last_updated",
+        "scrolling_effect",
+        "force_icon",
+        "use_accent_color",
+        "sub_button",
+        "tap_action",
+        "double_tap_action",
+        "hold_action",
+        "button_action",
+        "card_layout"
+      ],
+      "values": {
+        "popup_mode": {
+          "allowed": [
+            "default",
+            "fit-content",
+            "centered",
+            "adaptive-dialog"
+          ]
+        }
+      }
     },
     "sub_button": {
       "keys": [
@@ -360,9 +386,7 @@
         "hide",
         "main_buttons_position",
         "main_buttons_full_width",
-        "cover_background"
-      ],
-      "superfluous": [
+        "cover_background",
         "rows"
       ],
       "values": {
