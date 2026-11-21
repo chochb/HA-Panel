@@ -535,25 +535,44 @@ object Bubble {
         // Breite: Desktop (ab 768 dp wie Bubbles @media min-width: 768px) width_desktop, sonst wie bisher;
         // Muster „Pop-up von oben“ (styles: .bubble-pop-up { top: 0 }) volle Breite oben, Ecken aus border-radius, Einblenden von oben
         val screenW = ctx.resources.displayMetrics.widthPixels
-        val desktop = ctx.resources.configuration.screenWidthDp >= 768
+        val cfgW = ctx.resources.configuration.screenWidthDp
+        val cfgH = ctx.resources.configuration.screenHeightDp
+        val desktop = cfgW >= 768
         val top = BubbleStyles.popupTop(card)
+        // popup_mode (bubble-card 3.2): default = volle Höhe; fit-content = Blatt unten in Inhaltshöhe;
+        // adaptive-dialog = mobil wie fit-content, ab 871 × 501 (CSS) mittiger Dialog; centered = immer mittiger Dialog.
+        // with_bottom_offset (fit-content, adaptive-dialog als Blatt): Innenabstand unten 84 statt 18 (Platz für Fußzeilen-Karten).
+        val mode = card.optString("popup_mode").takeIf { it in setOf("fit-content", "centered", "adaptive-dialog") } ?: "default"
+        val dialog = !top && (mode == "centered" || (mode == "adaptive-dialog" && cfgW >= 871 && cfgH >= 501))
+        val sheet = !top && !dialog && !desktop && (mode == "fit-content" || mode == "adaptive-dialog")
+        val radius = ctx.dpf(Theme.len("var(--bubble-pop-up-border-radius, var(--bubble-border-radius, 42px))") ?: 42f)
+        // nur als Blatt unten (mobil); im Dialog gilt der normale Abstand (18)
+        if (sheet && card.optBoolean("with_bottom_offset"))
+            col.setPadding(col.paddingLeft, col.paddingTop, col.paddingRight, ctx.dpi(84))
         val w = when {
+            // Dialog: width calc(100vw - 32px), höchstens --desktop-width (width_desktop, sonst 540px)
+            dialog -> minOf(screenW - ctx.dpi(32), ctx.dpf(Theme.len(card.optString("width_desktop").ifEmpty { "540px" }, cfgW.toFloat()) ?: 540f).toInt())
             desktop && card.optString("width_desktop").isNotEmpty() ->
-                Theme.len(card.optString("width_desktop"), ctx.resources.configuration.screenWidthDp.toFloat())?.let { ctx.dpf(it).toInt().coerceAtMost(screenW) }
-            top -> screenW
+                Theme.len(card.optString("width_desktop"), cfgW.toFloat())?.let { ctx.dpf(it).toInt().coerceAtMost(screenW) }
+            top || sheet -> screenW
             else -> null
         } ?: if (desktop) (screenW * 0.94).toInt() else screenW
         // Mobil wie bubble-card (unter 768 dp): volle Breite, von 56 dp (+ margin_top_mobile) unter dem oberen Rand bis unten,
         // oben gerundet (--bubble-pop-up-border-radius, Standard 42), Inhalt scrollt
-        val full = !desktop && !top
+        val full = !desktop && !top && !sheet && !dialog
         if (full) {
             val screenH = (ctx as? android.app.Activity)?.window?.decorView?.height?.takeIf { it > 0 } ?: ctx.resources.displayMetrics.heightPixels
             val off = 56f + (Theme.len(card.optString("margin_top_mobile").ifEmpty { "0px" }) ?: 0f)
             d.window?.setLayout(w, (screenH - ctx.dpf(off)).toInt().coerceAtLeast(ctx.dpi(200)))
-            val r = ctx.dpf(Theme.len("var(--bubble-pop-up-border-radius, var(--bubble-border-radius, 42px))") ?: 42f)
-            col.background = popupSurface(card, floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f))
+            col.background = popupSurface(card, floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f))
             (col.getChildAt(col.childCount - 1).layoutParams as? LinearLayout.LayoutParams)?.let { it.height = 0; it.weight = 1f }
-        } else d.window?.setLayout(w, WRAP)
+        } else {
+            d.window?.setLayout(w, WRAP)
+            // Blatt unten: oben gerundet, unten eckig; Dialog: rundum gerundet
+            if (sheet) col.background = popupSurface(card, floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f))
+            if (dialog) col.background = popupSurface(card, FloatArray(8) { radius })
+        }
+        if (dialog) { d.window?.setGravity(Gravity.CENTER) } else
         d.window?.setGravity(if (top) Gravity.TOP else Gravity.BOTTOM)
         if (top) {
             BubbleStyles.radii(ctx, BubbleStyles.props(card, "bubble-pop-up")["border-radius"]
