@@ -84,10 +84,10 @@ class ThermostatCard(private val p: Panel, card: JSONObject, private val bare: B
             }
         }
         if (feats.childCount == 0) feats.visibility = GONE
-        val nameCfg = (card.opt("name") as? String)?.takeIf { it.isNotBlank() }
         p.bind(id) {
             val st = p.state(id)
-            title.text = nameCfg ?: st?.attrs?.optString("friendly_name")?.takeIf { it.isNotEmpty() } ?: id
+            // name als Text oder Objekt ({type: entity|device|area|text}) wie die übrigen Karten
+            title.text = Ha.cardName(card, "name", st, id) ?: id
             gauge.update(st)
             val on = gauge.enabled
             minus.isEnabled = on; plus.isEnabled = on

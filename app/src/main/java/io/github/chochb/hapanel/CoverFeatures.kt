@@ -18,8 +18,21 @@ object CoverOpenCloseFeature : FeatureType {
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
-            buttons(listOf("mdi:arrow-up" to { call("cover.open_cover") }, "mdi:stop" to { call("cover.stop_cover") },
+            val g = buttons(listOf("mdi:arrow-up" to { call("cover.open_cover") }, "mdi:stop" to { call("cover.stop_cover") },
             "mdi:arrow-down" to { call("cover.close_cover") }))
+            // Tasten deaktiviert wie canOpen/canClose/canStop (data/cover.ts)
+            p.bind(id, own) {
+                val st = st()
+                val unav = st == null || st.state == "unavailable"
+                val assumed = a().optBoolean("assumed_state")
+                val pos = if (a().has("current_position")) a().optInt("current_position") else null
+                val fullyOpen = pos?.let { it == 100 } ?: (st?.state == "open")
+                val fullyClosed = pos?.let { it == 0 } ?: (st?.state == "closed")
+                setDisabled(g.getChildAt(0), unav || !(assumed || (!fullyOpen && st?.state != "opening")))
+                setDisabled(g.getChildAt(1), unav)
+                setDisabled(g.getChildAt(2), unav || !(assumed || (!fullyClosed && st?.state != "closing")))
+            }
+            g
     } }
 }
 

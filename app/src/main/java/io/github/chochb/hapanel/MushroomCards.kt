@@ -15,10 +15,11 @@ import android.widget.TextView
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
-/** custom:mushroom-empty-card: leerer Platzhalter ohne Höhe (wie die Karte: rendert nichts). */
+/** custom:mushroom-empty-card: leerer Platzhalter; rendert nichts, belegt aber wie getGridOptions 6 Spalten × 1 Zeile. */
 object MushroomEmptyCard : CardType {
     override val types = setOf("custom:mushroom-empty-card")
     override val specs = mapOf("custom:mushroom-empty-card" to """{"keys": []}""")
+    override fun defaultSize(card: JSONObject) = SectionGrid.LP(6, 1)
     override fun create(card: JSONObject, p: Panel): View? = View(p.act).apply { minimumHeight = 0 }
 }
 

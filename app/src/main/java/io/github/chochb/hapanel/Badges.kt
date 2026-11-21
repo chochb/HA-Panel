@@ -39,7 +39,8 @@ object Badges {
     private fun mushroom(card: JSONObject, p: Panel, pill: LinearLayout, icon: IconView, text: TextView) {
         val ctx = p.act
         val label = TextView(ctx).apply { haFont("var(--ha-badge-font-size, var(--ha-font-size-s))", 10f); setTextColor(C.DIM); visibility = View.GONE }
-        pill.removeView(text)
+        // eigene Spalte mit Label (Jinja) statt der des Entity-Badges
+        (text.parent as? android.view.ViewGroup)?.let { pill.removeView(it as View); it.removeView(text) }
         val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(label); addView(text) }
         pill.addView(col, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.space(2) })
         val id = card.optString("entity").ifEmpty { null }
@@ -79,13 +80,23 @@ object Badges {
             haFont("var(--ha-badge-font-size, var(--ha-font-size-s))", 12f, "medium"); setTextColor(C.TEXT); letterSpacing = 0.1f / 12f
             maxLines = 1; haLine("var(--ha-line-height-condensed)")
         }
+        // ha-badge mit label: Bezeichnung (10px, --secondary-text-color) über dem Inhalt
+        val lab = TextView(ctx).apply {
+            haFont("var(--ha-font-size-xs)", 10f, "medium"); setTextColor(C.DIM); maxLines = 1; includeFontPadding = false
+            visibility = View.GONE
+        }
+        val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; addView(lab); addView(text) }
         pill.addView(icon, LinearLayout.LayoutParams(WRAP, WRAP))
-        pill.addView(text, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.space(2) })
+        pill.addView(texts, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.space(2) })
         when (card.optString("type", "entity")) {
             "shortcut" -> {
                 // color: benannte Farbe für das Symbol
-                icon.set(card.optString("icon").ifEmpty { "mdi:gesture-tap" }, card.optString("color").ifEmpty { null }?.let { StateColor.named(it) } ?: C.TEXT, false)
-                val t = card.optString("text").trim()
+                // ohne text/icon wie getShortcutCardDefaults: Bezeichnung und Symbol des Navigationsziels
+                val ta = card.optJSONObject("tap_action")
+                val nav = if (ta?.optString("action") == "navigate") NavInfo.of(ta.optString("navigation_path"), p.act.dashboardId(), p.act.dashboardConfig()) else null
+                // --badge-color: color, sonst --primary-color (hui-shortcut-badge)
+                icon.set(card.optString("icon").ifEmpty { null } ?: nav?.second ?: "mdi:gesture-tap", card.optString("color").ifEmpty { null }?.let { StateColor.named(it) } ?: C.PRIMARY, false)
+                val t = card.optString("text").trim().ifEmpty { nav?.first.orEmpty() }
                 text.text = t
                 if (t.isEmpty()) { text.visibility = View.GONE; pill.setPadding(ctx.dpi(9), 0, ctx.dpi(9), 0) }
                 attachActions(pill, p, card, null, "none", defHold = "none")
@@ -100,19 +111,25 @@ object Badges {
                 p.bind(id) {
                     val st = p.state(id)
                     // color: none = ohne Farbe, Farbname = diese Farbe bei aktivem Zustand, sonst Zustandsfarbe
+                    // wie hui-entity-badge: eigene Farbe nur aktiv, Licht in RGB, sonst Zustandsfarbe; ohne Farbe
+                    // aktiv --primary-color, inaktiv --state-inactive-color (ha-badge.active)
                     val cfgCol = card.optString("color").ifEmpty { null }
+                    val active = StateColor.isActive(id, st)
+                    val rgb = st?.attrs?.optJSONArray("rgb_color")
                     val col = when {
-                        !Ha.isActive(st) || cfgCol == "none" -> C.DIM
-                        cfgCol != null && cfgCol != "state" -> StateColor.named(cfgCol) ?: Ha.activeColor(Ha.domain(id), st)
-                        else -> Ha.activeColor(Ha.domain(id), st)
-                    }
+                        cfgCol != null && cfgCol != "state" -> if (active) StateColor.named(cfgCol) else null
+                        Ha.domain(id) == "light" && rgb != null -> StateColor.lightColor(rgb.optInt(0), rgb.optInt(1), rgb.optInt(2))
+                        else -> StateColor.stateColor(id, st)
+                    } ?: if (active) C.PRIMARY else StateColor.INACTIVE
                     icon.set(iconCfg ?: Icons.forEntity(id, st), col, false)
-                    val parts = listOfNotNull(
-                        if (showName) Ha.cardName(card, "name", st, id) else null,
-                        if (showState) Ha.stateText(id, st) else null,
-                    )
-                    text.text = parts.joinToString(" · ")
-                    text.visibility = if (parts.isEmpty()) View.GONE else View.VISIBLE
+                    // wie hui-entity-badge: Name und Zustand → label = Name, Inhalt = Zustand (zwei Zeilen)
+                    val name = if (showName) Ha.cardName(card, "name", st, id) else null
+                    val state = if (showState) Ha.stateText(id, st) else null
+                    lab.text = if (name != null && state != null) name else ""
+                    lab.visibility = if (name != null && state != null) View.VISIBLE else View.GONE
+                    val content = state ?: name
+                    text.text = content ?: ""
+                    text.visibility = if (content == null) View.GONE else View.VISIBLE
                 }
                 attachActions(pill, p, card, id, "more-info")
             }

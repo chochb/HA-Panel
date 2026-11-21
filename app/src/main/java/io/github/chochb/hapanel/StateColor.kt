@@ -146,7 +146,7 @@ object StateColor {
         ?: Theme.parse(c)
 
     /** HA: blasse Lichtfarben anheben (Saettigung mind. 0,4; fast weiss -> Helligkeit 225). */
-    private fun lightColor(r: Int, g: Int, b: Int): Int {
+    fun lightColor(r: Int, g: Int, b: Int): Int {
         val hsv = FloatArray(3)
         Color.RGBToHSV(r, g, b, hsv)
         if (hsv[1] < 0.4f) { if (hsv[1] < 0.1f) hsv[2] = 225f / 255f else hsv[1] = 0.4f }

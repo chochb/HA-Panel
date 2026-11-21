@@ -29,9 +29,9 @@ object Visibility {
     ) {
         "state" -> {
             val st = entityOf(c, def)?.let { p.state(it) }
-            val v = st?.let { if (c.has("attribute")) it.attrs.optString(c.getString("attribute")) else it.state }
+            // wie checkStateCondition (HA): fehlende Entität gilt als „unavailable“
+            val v = st?.let { if (c.has("attribute")) it.attrs.optString(c.getString("attribute")) else it.state } ?: "unavailable"
             when {
-                v == null -> c.has("state_not")
                 c.has("state") -> matches(v, c.opt("state"))
                 c.has("state_not") -> !matches(v, c.opt("state_not"))
                 else -> true

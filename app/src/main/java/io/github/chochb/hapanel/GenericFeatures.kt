@@ -18,7 +18,12 @@ object ToggleFeature : FeatureType {
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
-            HaSwitch(ctx, "mdi:power", "mdi:power-off") { p.toggle(id) }.also { s ->
+            // Symbole je Domäne wie hui-toggle-card-feature (DOMAIN_ICONS), sonst Ein/Aus
+            val (on, off) = when (d) {
+                "light" -> "mdi:lightbulb-on" to "mdi:lightbulb-off"; "fan" -> "mdi:fan" to "mdi:fan-off"
+                "siren" -> "mdi:volume-high" to "mdi:volume-off"; else -> "mdi:power" to "mdi:power-off"
+            }
+            HaSwitch(ctx, on, off) { p.toggle(id) }.also { s ->
             p.bind(id, own) { s.color = col(); s.checked = StateColor.isActive(id, st()) }
         }
     } }

@@ -22,6 +22,8 @@ class MainActivity : Activity(), HaClient.Listener {
         private set
     private lateinit var panel: Panel
     private var config: JSONObject? = null
+    fun dashboardConfig(): JSONObject? = config
+    fun dashboardId(): String = dashboard
     private var configJson = ""
     private var viewIndex = 0
     private var subscribedIds: Set<String> = emptySet()
@@ -63,6 +65,7 @@ class MainActivity : Activity(), HaClient.Listener {
         Backdrop.install(window.decorView)
         Backdrop.onLoaded = { render(true) }
         Icons.onLoaded = { handler.removeCallbacks(refreshIcons); handler.postDelayed(refreshIcons, 300) }
+        NavInfo.onLoaded = { runOnUiThread { render(true) } }
         panel = Panel(this)
         Debug.enabled = prefs.getBoolean("debug", false)
         // Ergebnis ins App-Protokoll (--ez log true); seit 1.08 nicht mehr an die Integration
@@ -515,6 +518,8 @@ class MainActivity : Activity(), HaClient.Listener {
                 // Option `theme` am Abschnitt (hui-section wendet sie wie an Karten an)
                 val g = Theme.withVars(Theme.themeVars(s.optString("theme"))) { SectionGrid(this).also { Cards.addAll(it, s.optJSONArray("cards"), p) } }
                 p.visibility(g, s.optJSONArray("visibility"), null)
+                // wie hui-section: Abschnitt ausblenden, wenn alle Karten ausgeblendet sind (oder keine darstellbar ist)
+                g.hideWhenEmpty = true
                 if (colCount == 1) { add(g, rowGap); continue }
                 val span = s.optInt("column_span", 1).coerceIn(1, colCount)
                 var r = row
@@ -825,6 +830,7 @@ class MainActivity : Activity(), HaClient.Listener {
             if (ok) { val uid = msg.optJSONObject("result")?.optString("id"); panels().forEach { it.userId = uid; it.tick() } }
         }
         Icons.load(c)
+        NavInfo.load(c)
         Theme.load(c) { visual ->
             prefs.edit().putString("theme_themes", Theme.themesJson()).putString("theme_selection", Theme.selectionJson()).apply()
             reportTheme()

@@ -33,7 +33,9 @@ object Cards {
         val type = card.optString("type")
         val t = CardRegistry.of(type)
         if (t == null) {
-            p.unsupported++
+            // Hinweis nur für Karten, die HA gerade zeigen würde (visibility beim Aufbau ausgewertet)
+            val conds = card.optJSONArray("visibility")
+            if (conds == null || conds.length() == 0 || Visibility.eval(conds, p, card.optString("entity").ifEmpty { null })) p.unsupported++
             Log.i(HaClient.TAG, "Karte nicht unterstuetzt: $type")
             return null
         }

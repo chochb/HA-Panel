@@ -18,6 +18,25 @@ class SectionGrid(ctx: Context, private val columns: Int = 12) : ViewGroup(ctx) 
 
     class LP(val cols: Int, val rows: Int) : ViewGroup.LayoutParams(MATCH, WRAP)
 
+    /**
+     * Abschnitt wie hui-section ausblenden, wenn alle Karten ausgeblendet sind; der Rand des Abschnitts (Abstand
+     * in der Ansicht) entfällt dann mit. Eigene Sichtbarkeit (visibility des Abschnitts) bleibt davon unberührt.
+     */
+    var hideWhenEmpty = false
+    private var selfHidden = false
+
+    // Sichtbarkeit der Karten ändert sich über Bedingungen: nach jedem Layout-Durchlauf prüfen (auch wenn der Abschnitt selbst ausgeblendet ist)
+    private val emptyCheck = android.view.ViewTreeObserver.OnGlobalLayoutListener { checkEmpty() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); if (hideWhenEmpty) viewTreeObserver.addOnGlobalLayoutListener(emptyCheck); checkEmpty() }
+    override fun onDetachedFromWindow() { viewTreeObserver.removeOnGlobalLayoutListener(emptyCheck); super.onDetachedFromWindow() }
+
+    private fun checkEmpty() {
+        if (!hideWhenEmpty) return
+        val empty = (0 until childCount).all { getChildAt(it).visibility == View.GONE }
+        if (empty && visibility == View.VISIBLE) { selfHidden = true; visibility = View.GONE }
+        else if (!empty && selfHidden) { selfHidden = false; visibility = View.VISIBLE }
+    }
+
     override fun generateDefaultLayoutParams(): ViewGroup.LayoutParams = LP(columns, 0)
     override fun checkLayoutParams(p: ViewGroup.LayoutParams?) = p is LP
     override fun generateLayoutParams(p: ViewGroup.LayoutParams?): ViewGroup.LayoutParams = LP(columns, 0)

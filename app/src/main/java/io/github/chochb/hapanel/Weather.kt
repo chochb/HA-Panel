@@ -79,6 +79,11 @@ class WeatherIcon(ctx: Context) : View(ctx) {
             "snowy", "snowy-rainy", "pouring", "lightning", "lightning-rainy")
         private val RAINY = setOf("hail", "rainy", "pouring", "lightning-rainy")
         private val WINDY_SET = setOf("windy", "windy-variant")
+        /** weatherAttrIcons (HA data/weather.ts). */
+        internal val ATTR_ICONS = mapOf("apparent_temperature" to "mdi:thermometer", "cloud_coverage" to "mdi:weather-cloudy",
+            "dew_point" to "mdi:thermometer-water", "humidity" to "mdi:water-percent", "wind_bearing" to "mdi:weather-windy",
+            "wind_speed" to "mdi:weather-windy", "wind_gust_speed" to "mdi:weather-windy", "pressure" to "mdi:gauge",
+            "temperature" to "mdi:thermometer", "uv_index" to "mdi:sun-wireless", "visibility" to "mdi:weather-fog", "precipitation" to "mdi:weather-rainy")
         private val SNOWY = setOf("snowy", "snowy-rainy")
         private val LIGHT = setOf("lightning", "lightning-rainy")
 
@@ -230,13 +235,20 @@ class WeatherCard(private val p: Panel, private val card: JSONObject, private va
         if (!hasSvg) mdiIcon.set(Icons.forEntity(id, st), C.TEXT, false)
         state.text = Ha.stateText(id, st)
         // HA formatEntityName: ein gesetzter Name gilt auch leer (" " blendet die Zeile aus)
-        val nm = (card.opt("name") as? String) ?: st?.attrs?.optString("friendly_name")?.ifEmpty { null } ?: id
+        val nm = Ha.cardName(card, "name", st, id) ?: id
         name.text = nm.trim()
         nameBlank = nm.isBlank()
         name.visibility = if (nameBlank || widthCls.startsWith("very")) GONE else VISIBLE
         val t = st?.attrs?.optDouble("temperature", Double.NaN) ?: Double.NaN
         temp.set(if (t.isNaN()) "" else num(t), if (t.isNaN()) "" else unit())
         attr.text = attribute(st)
+    }
+
+    /** getWindBearingText mit deutschen Richtungen wie HA (ui.card.weather.cardinal_direction). */
+    private fun bearing(b: Any): String {
+        val d = (b as? Number)?.toDouble() ?: b.toString().toDoubleOrNull() ?: return b.toString()
+        val en = listOf("N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW", "N")[((d + 11.25) / 22.5).toInt() % 16]
+        return if (I18n.de) en.replace('E', 'O') else en
     }
 
     /** Wie HA: secondary_info_attribute, sonst Hoch/Tief von heute, sonst Niederschlag oder Feuchte. */
@@ -247,9 +259,14 @@ class WeatherCard(private val p: Panel, private val card: JSONObject, private va
             val u = when (secondary) {
                 "humidity", "cloud_coverage" -> "%"
                 "temperature", "apparent_temperature", "dew_point" -> unit()
+                "wind_gust_speed" -> a.optString("wind_speed_unit").ifEmpty { null }
                 else -> a.optString(secondary + "_unit").ifEmpty { null }
             }
-            return if (v is Number) num(v.toDouble()) + (u?.let { " $it" } ?: "") else v.toString()
+            var txt = if (v is Number) num(v.toDouble()) + (u?.let { " $it" } ?: "") else v.toString()
+            // wie getWind: Geschwindigkeit mit Himmelsrichtung aus wind_bearing
+            if (secondary == "wind_speed") a.opt("wind_bearing")?.takeIf { it != JSONObject.NULL }?.let { b -> txt += " (" + bearing(b) + ")" }
+            // weatherAttrIcons: Symbol vor dem Wert
+            return WeatherIcon.ATTR_ICONS[secondary]?.let { iconText(it, txt) } ?: txt
         }
         // HA nO/H: Hoch/Tief und Niederschlag nur aus der angezeigten Vorhersage (show_forecast, forecast_slots)
         val f = fc?.takeIf { showForecast }?.let { all -> org.json.JSONArray().apply { for (i in 0 until minOf(slotsCfg, all.length())) put(all.opt(i)) } }
