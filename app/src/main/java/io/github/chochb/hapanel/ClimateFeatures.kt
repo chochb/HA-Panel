@@ -75,10 +75,13 @@ object ClimateSwingHorizontalModesFeature : FeatureType {
 object TargetTemperatureFeature : FeatureType {
     override val types = setOf("target-temperature")
     override val specs = mapOf(
-        "target-temperature" to """[]""",
+        "target-temperature" to """["style"]""",
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
+            if (f.optString("style") == "slider") return@with targetSlider(c, "temperature", "min_temp", "max_temp", 7.0, 35.0,
+                { a().optDouble("target_temp_step", Double.NaN).takeIf { !it.isNaN() } ?: 0.5 }) { v ->
+                call(if (d == "water_heater") "water_heater.set_temperature" else "climate.set_temperature", JSONObject().put("temperature", v)) }
             numberButtons(id, p, own, "temperature", "min_temp", "max_temp", 7.0, 35.0,
             { a().optDouble("target_temp_step", Double.NaN).takeIf { !it.isNaN() } ?: if (a().optString("temperature_unit") == "°F") 1.0 else 0.5 },
             { a().optString("temperature_unit").ifEmpty { "°C" } }) { v ->
@@ -90,10 +93,12 @@ object TargetTemperatureFeature : FeatureType {
 object TargetHumidityFeature : FeatureType {
     override val types = setOf("target-humidity")
     override val specs = mapOf(
-        "target-humidity" to """[]""",
+        "target-humidity" to """["style"]""",
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
+            if (f.optString("style") == "slider") return@with targetSlider(c, "humidity", "min_humidity", "max_humidity", 0.0, 100.0, { 1.0 }) { v ->
+                call("humidifier.set_humidity", JSONObject().put("humidity", v.roundToInt())) }
             numberButtons(id, p, own, "humidity", "min_humidity", "max_humidity", 0.0, 100.0, { 1.0 }, { "%" }) { v ->
             call("humidifier.set_humidity", JSONObject().put("humidity", v.roundToInt()))
         }
@@ -136,4 +141,22 @@ object WaterHeaterOperationModesFeature : FeatureType {
             WH_ICON, WH_TEXT, "mdi:water-boiler",
             { m -> StateColor.stateColor(id, EntityState(m, a())) ?: col() }) { call("water_heater.set_operation_mode", JSONObject().put("operation_mode", it)) }
     } }
+}
+
+
+/** style: slider – Regler zwischen min und max (Schritt), Wert in der Zustandsfarbe. */
+internal fun targetSlider(c: FeatureCtx, attr: String, minKey: String, maxKey: String, minDef: Double, maxDef: Double,
+                          step: () -> Double, send: (Double) -> Unit): android.view.View = with(c) {
+    fun lo() = a().optDouble(minKey, minDef)
+    fun hi() = a().optDouble(maxKey, maxDef)
+    val sl = HaSlider(ctx) { fr ->
+        val s = step(); val v = Math.round((lo() + fr * (hi() - lo())) / s) * s
+        send(v.coerceIn(lo(), hi()))
+    }
+    p.bind(id, own) {
+        val v = a().optDouble(attr, Double.NaN)
+        sl.color = col()
+        sl.set(if (v.isNaN() || hi() <= lo()) 0f else ((v - lo()) / (hi() - lo())).toFloat())
+    }
+    sl
 }

@@ -60,7 +60,7 @@ object VacuumCommandsFeature : FeatureType {
 object VacuumFanSpeedFeature : FeatureType {
     override val types = setOf("vacuum-fan-speed")
     override val specs = mapOf(
-        "vacuum-fan-speed" to """["style"]""",
+        "vacuum-fan-speed" to """["style", "fan_speeds"]""",
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {

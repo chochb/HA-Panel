@@ -85,6 +85,7 @@ object DateSetFeature : FeatureType {
 /** hui-light-color-card-feature: Farbton (Regenbogen) und Sättigung als Regler (HA: aufklappbare Achsen, hier nebeneinander). */
 object LightColorFeature : FeatureType {
     override val types = setOf("light-color")
+    override val specs = mapOf("light-color" to """["controls"]""")
     override fun create(c: FeatureCtx): View? = with(c) {
         if (d != "light") return null
         val modes = a().optJSONArray("supported_color_modes")?.toList() ?: emptyList()
@@ -100,10 +101,12 @@ object LightColorFeature : FeatureType {
             sat.gradient = intArrayOf(Color.WHITE, Color.HSVToColor(floatArrayOf(h, 1f, 1f)))
             val on = Ha.isActive(st()); hue.alpha = if (on) 1f else 0.6f; sat.alpha = hue.alpha
         }
+        // controls: hue (Standard), saturation, hue_saturation (beide nebeneinander)
+        val ctl = f.optString("controls", "hue")
         LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(hue, LinearLayout.LayoutParams(0, MATCH, 2f))
-            addView(sat, LinearLayout.LayoutParams(0, MATCH, 1f).apply { marginStart = ctx.dpi(12) })
+            if (ctl != "saturation") addView(hue, LinearLayout.LayoutParams(0, MATCH, 1f))
+            if (ctl != "hue") addView(sat, LinearLayout.LayoutParams(0, MATCH, 1f).apply { if (ctl == "hue_saturation") marginStart = ctx.dpi(HaUi.GAP) })
         }
     }
 }

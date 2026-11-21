@@ -221,6 +221,39 @@
         "hold_action",
         "double_tap_action"
       ]
+    },
+    "state-label": {
+      "keys": [
+        "entity",
+        "color",
+        "show_name",
+        "visibility"
+      ]
+    },
+    "entity-filter": {
+      "keys": [
+        "entities",
+        "conditions",
+        "state_filter",
+        "visibility"
+      ]
+    },
+    "alert": {
+      "keys": [
+        "entity",
+        "name",
+        "icon",
+        "show_icon",
+        "show_name",
+        "show_state",
+        "alert_color",
+        "clear_color",
+        "pulse",
+        "tap_action",
+        "hold_action",
+        "double_tap_action",
+        "visibility"
+      ]
     }
   },
   "bubble": {

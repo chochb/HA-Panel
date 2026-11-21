@@ -85,7 +85,7 @@ object MediaPlayerPlaybackFeature : FeatureType {
 object MediaPlayerVolumeButtonsFeature : FeatureType {
     override val types = setOf("media-player-volume-buttons")
     override val specs = mapOf(
-        "media-player-volume-buttons" to """["step"]""",
+        "media-player-volume-buttons" to """["step", "show_mute_button"]""",
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
@@ -107,7 +107,20 @@ object MediaPlayerVolumeButtonsFeature : FeatureType {
                 val v = a().optDouble("volume_level", Double.NaN)
                 nb.value.text = if (v.isNaN()) "–" else "${(v * 100).roundToInt()} %"
             }
-            nb
+            // Stummschalten daneben wie HA: nur mit VOLUME_MUTE (8) und show_mute_button nicht false
+            if (!f.optBoolean("show_mute_button", true) || (a().optInt("supported_features") and 8) == 0) return@with nb
+            val mute = HaUi.button(ctx, "mdi:volume-high") {
+                call("media_player.volume_mute", JSONObject().put("is_volume_muted", !a().optBoolean("is_volume_muted")))
+            }
+            p.bind(id, own) { mute.text = Mdi.glyph(if (a().optBoolean("is_volume_muted")) "mdi:volume-off" else "mdi:volume-high") }
+            LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                addView(nb, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+                addView(mute, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT).apply { marginStart = ctx.dpi(HaUi.GAP) })
+                addOnLayoutChangeListener { _, _, t, _, b, _, _, _, _ ->
+                    val h = b - t
+                    if (h > 0 && mute.layoutParams.width != h) post { mute.layoutParams = mute.layoutParams.apply { width = h } } }
+            }
     } }
 }
 
@@ -145,7 +158,7 @@ object MediaPlayerVolumeSliderFeature : FeatureType {
 object MediaPlayerSourceFeature : FeatureType {
     override val types = setOf("media-player-source")
     override val specs = mapOf(
-        "media-player-source" to """["style"]""",
+        "media-player-source" to """["style", "sources"]""",
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
@@ -157,7 +170,7 @@ object MediaPlayerSourceFeature : FeatureType {
 object MediaPlayerSoundModeFeature : FeatureType {
     override val types = setOf("media-player-sound-mode")
     override val specs = mapOf(
-        "media-player-sound-mode" to """["style"]""",
+        "media-player-sound-mode" to """["style", "sound_modes"]""",
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {

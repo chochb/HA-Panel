@@ -49,7 +49,7 @@ object LightColorTempFeature : FeatureType {
 object LightEffectFeature : FeatureType {
     override val types = setOf("light-effect")
     override val specs = mapOf(
-        "light-effect" to """["style"]""",
+        "light-effect" to """["style", "effects"]""",
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {

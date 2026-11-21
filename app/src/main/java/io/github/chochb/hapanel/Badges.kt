@@ -12,17 +12,42 @@ object Badges {
     fun row(badges: JSONArray, p: Panel): View {
         val flow = FlowRow(p.act)
         for (i in 0 until badges.length()) {
-            val card = when (val b = badges.opt(i)) {
+            var card = when (val b = badges.opt(i)) {
                 is String -> JSONObject().put("type", "entity").put("entity", b)
                 is JSONObject -> b
                 else -> null
             } ?: continue
+            // hui-state-label-badge: wie entity mit show_name (Standard an)
+            if (card.optString("type") == "state-label") card = JSONObject().put("type", "entity").put("entity", card.optString("entity"))
+                .put("show_name", card.opt("show_name") ?: true).apply { card.optString("color").ifEmpty { null }?.let { put("color", it) } }
+            // hui-entity-filter-badge: passende Entitäten als eigene Badges (Bedingungen wie entity-filter-Karte)
+            if (card.optString("type") == "entity-filter") { filterBadges(card, p, flow); continue }
             val v = ThemeCss.build("card-mod-badge", ThemeCss.Host("hui-" + card.optString("type").ifEmpty { "entity" } + "-badge"),
                 listOf("badge")) { badge(card, p) } ?: continue
             flow.addView(v)
             p.visibility(v, card.optJSONArray("visibility"), card.optString("entity").ifEmpty { null })
         }
         return flow
+    }
+
+    private fun filterBadges(cfg: JSONObject, p: Panel, flow: FlowRow) {
+        val arr = cfg.optJSONArray("entities") ?: return
+        val ents = (0 until arr.length()).mapNotNull { i -> arr.opt(i).let { if (it is String) JSONObject().put("entity", it) else it as? JSONObject } }
+        val views = ents.map { e ->
+            val c = JSONObject(e.toString()).put("type", "entity"); c.remove("conditions"); c.remove("state_filter")
+            badge(c, p)?.also { flow.addView(it) }
+        }
+        fun ok(e: JSONObject): Boolean {
+            val id = e.optString("entity")
+            val conds = e.optJSONArray("conditions") ?: cfg.optJSONArray("conditions")
+            if (conds != null) return Visibility.eval(JSONArray().apply {
+                for (k in 0 until conds.length()) conds.optJSONObject(k)?.let { c -> put(JSONObject(c.toString()).apply { if (!has("entity")) put("entity", id) }) }
+            }, p, id)
+            val sf = e.optJSONArray("state_filter") ?: cfg.optJSONArray("state_filter") ?: return true
+            val s = p.state(id)?.state
+            return (0 until sf.length()).any { k -> sf.opt(k).let { f -> (f is String && f == s) || (f is JSONObject && f.optString("value") == s && f.optString("operator", "==") == "==") } }
+        }
+        ents.forEachIndexed { i, e -> p.bind(e.optString("entity")) { views[i]?.visibility = if (ok(e)) View.VISIBLE else View.GONE } }
     }
 
     private fun truthy(o: Any?, def: Boolean): Boolean = when (o) {
@@ -154,6 +179,34 @@ object Badges {
                 attachActions(pill, p, card, id, "more-info")
             }
             "custom:mushroom-template-badge" -> mushroom(card, p, pill, icon, text)
+            // hui-alert-badge: Melder; aktiv Fläche in Alarmfarbe (0,3) bzw. pulsierend, sonst clear_color (Standard keine)
+            "alert" -> {
+                val id = card.optString("entity")
+                val showIcon = truthy(card.opt("show_icon"), true); val showName = truthy(card.opt("show_name"), false); val showState = truthy(card.opt("show_state"), true)
+                if (!showIcon) icon.visibility = View.GONE
+                var anim: android.animation.ValueAnimator? = null
+                p.bind(id) {
+                    val st = p.state(id)
+                    val active = StateColor.isActive(id, st)
+                    val cfg = if (active) card.optString("alert_color", "state") else card.optString("clear_color", "none")
+                    val color: Int? = when (cfg) { "none", "" -> null; "state" -> StateColor.stateColor(id, st); else -> StateColor.named(cfg) ?: Theme.parse(cfg) }
+                    icon.set(card.optString("icon").ifEmpty { null } ?: Icons.forEntity(id, st), color ?: C.DIM, false)
+                    val name = Ha.cardName(card, "name", st, id) ?: id
+                    val content = if (showState) Ha.stateText(id, st) else if (showName) name else null
+                    lab.text = if (showState && showName) name else ""; lab.visibility = if (showState && showName) View.VISIBLE else View.GONE
+                    text.text = content ?: ""; text.visibility = if (content == null) View.GONE else View.VISIBLE
+                    anim?.cancel(); anim = null
+                    val bg = pill.background
+                    if (color != null) {
+                        val tint = android.graphics.drawable.GradientDrawable().apply { cornerRadius = ctx.dpf(18f); setColor(HaUi.alpha(color, 0.3f)) }
+                        pill.background = android.graphics.drawable.LayerDrawable(arrayOf(cardBg(ctx, radiusDp = 18f), tint))
+                        if (active && card.optBoolean("pulse")) anim = android.animation.ValueAnimator.ofInt(0, 77).apply {
+                            duration = 1000; repeatMode = android.animation.ValueAnimator.REVERSE; repeatCount = android.animation.ValueAnimator.INFINITE
+                            addUpdateListener { tint.alpha = it.animatedValue as Int * 255 / 77 }; start() }
+                    } else if (bg is android.graphics.drawable.LayerDrawable) pill.background = cardBg(ctx, radiusDp = 18f)
+                }
+                attachActions(pill, p, card, id, "more-info")
+            }
             else -> return null
         }
         return pill
