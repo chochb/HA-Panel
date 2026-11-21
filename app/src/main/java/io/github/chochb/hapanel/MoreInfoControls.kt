@@ -467,7 +467,7 @@ object MoreInfoControls {
             val a = st?.attrs ?: JSONObject()
             val sf = a.optInt("supported_features", 0)
             val playing = st?.state == "playing"
-            val pic = a.optString("entity_picture_local").ifEmpty { a.optString("entity_picture") }
+            val pic = Ha.str(a, "entity_picture_local").ifEmpty { Ha.str(a, "entity_picture") }
             val sz = ctx.dpi(if (playing) 320 else 240).coerceAtMost(ctx.resources.displayMetrics.widthPixels - ctx.dpi(48))
             (cover.layoutParams as FrameLayout.LayoutParams).apply { width = sz; height = sz }; cover.requestLayout()
             if (pic.isNotEmpty() && st?.state != "unavailable") { cover.visibility = View.VISIBLE; empty.visibility = View.GONE; Images.load(pic, cover, sz) }

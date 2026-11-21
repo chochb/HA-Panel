@@ -27,12 +27,17 @@ object Images {
     fun abs(url: String): String = if (url.startsWith("http")) url else baseUrl.trimEnd('/') + url
 
     fun load(url: String?, into: ImageView, sizePx: Int, onDone: ((Boolean) -> Unit)? = null) {
-        if (url.isNullOrEmpty()) { into.setImageDrawable(null); into.tag = null; onDone?.invoke(false); return }
+        // "null": JSONObject.optString liefert für JSON-null den Text "null" (Absturz „Invalid URL port: 8123null“, 21.11.2026)
+        if (url.isNullOrEmpty() || url == "null") { into.setImageDrawable(null); into.tag = null; onDone?.invoke(false); return }
         val full = abs(url)
         if (into.tag == full && into.drawable != null) { onDone?.invoke(true); return }
         into.tag = full
         cache.get(full)?.let { into.setImageBitmap(it); onDone?.invoke(true); return }
-        val req = Request.Builder().url(full).apply { if (!url.contains("token=") && !url.contains("authSig=")) header("Authorization", "Bearer $token") }.build()
+        val req = try {
+            Request.Builder().url(full).apply { if (!url.contains("token=") && !url.contains("authSig=")) header("Authorization", "Bearer $token") }.build()
+        } catch (e: IllegalArgumentException) {
+            Log.w(HaClient.TAG, "Bildadresse ungültig: $url"); into.tag = null; onDone?.invoke(false); return
+        }
         http.newCall(req).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
                 Log.w(HaClient.TAG, "Bild nicht ladbar: ${e.message}")

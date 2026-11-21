@@ -8,6 +8,9 @@ import java.util.Locale
 object Ha {
     fun domain(id: String) = id.substringBefore('.', "")
 
+    /** Text eines Attributs; JSON-null und fehlend → "" (optString liefert für null den Text "null"). */
+    fun str(o: org.json.JSONObject, k: String): String = if (o.isNull(k)) "" else o.optString(k)
+
     fun friendly(st: EntityState?, id: String): String =
         st?.attrs?.optString("friendly_name")?.takeIf { it.isNotEmpty() } ?: id
 
