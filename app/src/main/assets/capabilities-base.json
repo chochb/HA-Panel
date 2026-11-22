@@ -335,7 +335,10 @@
         "card_type",
         "styles",
         "name",
-        "icon"
+        "icon",
+        "rows",
+        "sub_button",
+        "card_layout"
       ]
     },
     "pop-up": {
@@ -379,7 +382,13 @@
         "close_by_clicking_outside",
         "auto_close",
         "open_action",
-        "close_action"
+        "close_action",
+        "trigger",
+        "trigger_entity",
+        "trigger_state",
+        "trigger_close",
+        "show_previous_button",
+        "buttons_position"
       ],
       "values": {
         "popup_mode": {
@@ -421,7 +430,8 @@
         "show_last_updated",
         "hide_when_parent_unavailable",
         "width",
-        "show_arrow"
+        "show_arrow",
+        "select_attribute"
       ],
       "areas": [
         "main",
@@ -559,7 +569,10 @@
         "show_place",
         "show_started_events",
         "event_action",
-        "sub_button"
+        "sub_button",
+        "tap_action",
+        "hold_action",
+        "double_tap_action"
       ],
       "superfluous": [
         "text_scrolling"
@@ -647,7 +660,8 @@
         "max_temp",
         "main_buttons_position",
         "main_buttons_full_width",
-        "main_buttons_alignment"
+        "main_buttons_alignment",
+        "state_color"
       ]
     },
     "select": {

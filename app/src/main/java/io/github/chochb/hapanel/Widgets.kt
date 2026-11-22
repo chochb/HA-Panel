@@ -153,19 +153,22 @@ class Slider(ctx: Context, private val onCommit: (Float) -> Unit) : View(ctx) {
  * Mit double_tap wartet ein Tipp kurz (wie im HA-Frontend).
  */
 @SuppressLint("ClickableViewAccessibility")
-fun attachActions(v: View, p: Panel, card: JSONObject, entity: String?, defTap: String, prefix: String = "", defHold: String = "more-info") {
+fun attachActions(v: View, p: Panel, card: JSONObject, entity: String?, defTap: String, prefix: String = "", defHold: String = "more-info",
+                  onTap: (() -> Unit)? = null) {
     val tap = card.optJSONObject(prefix + "tap_action")
+    // onTap: eigenes Standard-Tippen (z. B. Auswahlliste), nur ohne konfigurierte tap_action
+    val tapFn: () -> Unit = if (onTap != null && tap == null) onTap else { { p.run(tap, entity, defTap) } }
     val hold = card.optJSONObject(prefix + "hold_action")
     val dbl = card.optJSONObject(prefix + "double_tap_action")
     val hasDbl = p.actionOf(dbl, "none") != "none"
     val gd = GestureDetector(v.context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent) = true
         override fun onSingleTapUp(e: MotionEvent): Boolean {
-            if (!hasDbl) p.run(tap, entity, defTap)
+            if (!hasDbl) tapFn()
             return true
         }
         override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-            if (hasDbl) p.run(tap, entity, defTap)
+            if (hasDbl) tapFn()
             return true
         }
         override fun onDoubleTap(e: MotionEvent): Boolean {

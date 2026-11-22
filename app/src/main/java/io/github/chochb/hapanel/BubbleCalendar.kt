@@ -168,6 +168,8 @@ object BubbleCalendar {
                     setTextColor(HaUi.alpha(C.TEXT, if (active) 1f else 0.6f)); gravity = Gravity.CENTER
                 })
                 wrap.addView(chip, LinearLayout.LayoutParams(ctx.dpi(42), ctx.dpi(42)))
+                // tap/hold/double_tap_action der Karte am Datums-Chip (bubble-card addActions ohne Entität)
+                if (card.has("tap_action") || card.has("hold_action") || card.has("double_tap_action")) attachActions(chip, p, card, null, "none", defHold = "none")
                 val evCol = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
                 val items = if (empty) listOf<Ev?>(null) else list2
                 for (e in items) {

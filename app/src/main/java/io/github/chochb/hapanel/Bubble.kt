@@ -23,7 +23,7 @@ object Bubble {
     val popups = HashMap<String, JSONObject>()
 
     fun card(card: JSONObject, p: Panel): View? = when (card.optString("card_type")) {
-        "pop-up" -> { popups[card.optString("hash")] = card; null }
+        "pop-up" -> { popups[card.optString("hash")] = card; popupTrigger(card, p); null }
         "button", "" -> BubbleButton.create(card, p)
         "separator" -> separator(card, p)
         "media-player" -> media(card, p)
@@ -201,12 +201,32 @@ object Bubble {
     internal fun contentText(id: String, st: EntityState?, content: List<String>): String =
         Ha.stateContent(id, st, JSONArray(content), " • ").replaceFirstChar { it.uppercase(I18n.locale) }
 
+    /**
+     * bubble-card separator (HA-Messung 22.11.2026): Höhe large 43,2 (normal 40, rows n: n × 56 + (n − 1) × 8), Inhalt mittig;
+     * Symbol 24 (Rand 8 | 22), Name 16 px (Rand rechts 30; ohne Symbol Einzug 16), Linie 6 hoch, Radius 6, Deckkraft 0,6
+     * (--bubble-line-background-color → --ha-card-background-color → --secondary-background-color), Rand rechts 14;
+     * Unterknöpfe rechts (Rand links 8, rechts 8).
+     */
     private fun separator(card: JSONObject, p: Panel): View {
         val ctx = p.act
-        return TextView(ctx).apply {
-            text = card.optString("name"); textSize = 15f; setTextColor(C.TEXT)
-            setPadding(ctx.dpi(4), ctx.dpi(8), ctx.dpi(4), ctx.dpi(2))
+        val rows = card.optDouble("rows", Double.NaN)
+        val hDp = when {
+            !rows.isNaN() && rows > 0 -> rows * 56 + (rows - 1) * 8
+            BubbleButton.layoutOf(card) == "normal" -> 40.0
+            else -> 43.2
         }
+        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val iconName = card.optString("icon").ifEmpty { null }
+        if (iconName != null) row.addView(IconView(ctx, 24, false).apply { set(iconName, C.TEXT, false) },
+            LinearLayout.LayoutParams(ctx.dpi(24), ctx.dpi(24)).apply { marginStart = ctx.dpi(8); marginEnd = ctx.dpi(22) })
+        val name = card.optString("name")
+        if (name.isNotEmpty()) row.addView(TextView(ctx).apply { text = name; textSize = 16f; setTextColor(C.TEXT); typeface = Theme.typeface(700); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END },
+            LinearLayout.LayoutParams(WRAP, WRAP).apply { if (iconName == null) marginStart = ctx.dpi(16); marginEnd = ctx.dpi(30) })
+        val lineCol = Theme.color(arrayOf("bubble-line-background-color", "ha-card-background-color", "secondary-background-color"), C.BTN)
+        row.addView(View(ctx).apply { background = GradientDrawable().apply { setColor(lineCol); cornerRadius = ctx.dpf(6f) }; alpha = 0.6f },
+            LinearLayout.LayoutParams(0, ctx.dpi(6), 1f).apply { if (iconName == null && name.isEmpty()) marginStart = ctx.dpi(16); marginEnd = ctx.dpi(14) })
+        subButtons(card, p)?.let { row.addView(it, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginEnd = ctx.dpi(8) }) }
+        return FrameLayout(ctx).apply { addView(row, FrameLayout.LayoutParams(MATCH, ctx.dpi(hDp.toFloat().roundToInt()))) }
     }
 
     // ------------------------------------------------------------------ media-player
@@ -418,7 +438,7 @@ object Bubble {
         fun one(b: JSONObject, into: LinearLayout) {
             val id = b.optString("entity").ifEmpty { null }
             val iconCfg = b.optString("icon").ifEmpty { null }
-            if (b.optString("sub_button_type") == "select" && id != null) {
+            if (isSelect(b, id) && id != null) {
                 val pill = LinearLayout(ctx).apply {
                     orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                     background = pressBg(ctx, BG_SUB, over(BG_SUB, C.TEXT, 0.12f), 18f); setPadding(ctx.dpi(10), 0, ctx.dpi(8), 0)
@@ -428,7 +448,7 @@ object Bubble {
                 pill.addView(ic, LinearLayout.LayoutParams(ctx.dpi(20), ctx.dpi(20)))
                 pill.addView(tv, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(6) })
                 // show_arrow: false blendet den Pfeil aus
-                if (b.optBoolean("show_arrow", true)) pill.addView(IconView(ctx, 20, false).apply { set("mdi:menu-down", C.DIM, false) })
+                if (b.optBoolean("show_arrow", true)) pill.addView(IconView(ctx, 20, false).apply { set("mdi:chevron-down", C.TEXT, false) })
                 // Text nur mit show_state (Zustand) bzw. show_name (Name), sonst nur Symbol und Pfeil (bubble-card)
                 val showSt = b.optBoolean("show_state", false); val showNm = b.optBoolean("show_name", false)
                 if (!showSt && !showNm) tv.text = ""
@@ -438,13 +458,7 @@ object Bubble {
                     if (showSt || showNm) tv.text = listOfNotNull(if (showNm) b.optString("name").ifEmpty { null } ?: st?.let { Ha.friendly(it, id) } else null,
                         if (showSt) st?.let { Ha.stateText(id, it) } else null).joinToString(" · ")
                 }
-                pill.setOnClickListener {
-                    val st = p.state(id) ?: return@setOnClickListener
-                    val opts = st.attrs.optJSONArray("options")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: return@setOnClickListener
-                    HaUi.choose(ctx, b.optString("name").ifEmpty { Ha.friendly(st, id) }, opts.map { Registry.translateState(id, it, "") ?: it }, opts.map { null }, opts.indexOf(st.state), selectListStyle()) { i ->
-                        p.callEntity("${Ha.domain(id)}.select_option", id, JSONObject().put("option", opts[i]))
-                    }
-                }
+                pill.setOnClickListener { openSelect(b, id, p) }
                 val fill = b.optBoolean("fill_width")
                 into.addView(pill, LinearLayout.LayoutParams(if (fill) 0 else WRAP, ctx.dpi(36), if (fill) 1f else 0f).apply { if (into.childCount > 0) marginStart = ctx.dpi(6) })
                 p.visibility(pill, b.optJSONArray("visibility"), id)
@@ -474,6 +488,41 @@ object Bubble {
      * sonst --bubble-sub-button-background-color …; Inhalt Symbol (show_icon) und Text: Name (show_name, Standard aus)
      * · Zustandsteile (Bubble.content, kind sub_button), erster Buchstabe groß; fill_width.
      */
+    /** Auswahl-Unterknopf (bubble-card dropdown): Typ select ausdrücklich oder implizit (input_select/select, select_attribute). */
+    internal fun isSelect(b: JSONObject, id: String?): Boolean {
+        val explicit = b.optString("sub_button_type").ifEmpty { null }
+        if (explicit != null) return explicit == "select"
+        return id != null && (Ha.domain(id) in setOf("input_select", "select") || b.has("select_attribute"))
+    }
+
+    /** Optionen, gewählter Wert und Dienst je select_attribute (bubble-card dropdown/helpers.js). */
+    private val SEL_CUR = mapOf("fan_modes" to "fan_mode", "swing_modes" to "swing_mode", "swing_horizontal_modes" to "swing_horizontal_mode",
+        "preset_modes" to "preset_mode", "available_modes" to "mode", "effect_list" to "effect", "source_list" to "source",
+        "sound_mode_list" to "sound_mode", "fan_speed_list" to "fan_speed", "activity_list" to "current_activity", "direction" to "direction")
+    private val SEL_CALL = mapOf(
+        "climate/hvac_modes" to ("climate.set_hvac_mode" to "hvac_mode"), "climate/fan_modes" to ("climate.set_fan_mode" to "fan_mode"),
+        "climate/swing_modes" to ("climate.set_swing_mode" to "swing_mode"), "climate/swing_horizontal_modes" to ("climate.set_swing_horizontal_mode" to "swing_horizontal_mode"),
+        "climate/preset_modes" to ("climate.set_preset_mode" to "preset_mode"), "humidifier/available_modes" to ("humidifier.set_mode" to "mode"),
+        "water_heater/operation_list" to ("water_heater.set_operation_mode" to "operation_mode"), "fan/preset_modes" to ("fan.set_preset_mode" to "preset_mode"),
+        "fan/direction" to ("fan.set_direction" to "direction"), "vacuum/fan_speed_list" to ("vacuum.set_fan_speed" to "fan_speed"),
+        "remote/activity_list" to ("remote.turn_on" to "activity"), "light/effect_list" to ("light.turn_on" to "effect"),
+        "media_player/source_list" to ("media_player.select_source" to "source"), "media_player/sound_mode_list" to ("media_player.select_sound_mode" to "sound_mode"))
+
+    internal fun openSelect(b: JSONObject, id: String, p: Panel) {
+        val st = p.state(id) ?: return
+        val attr = b.optString("select_attribute").ifEmpty { null }
+        val opts = (if (attr == "direction") JSONArray().put("forward").put("reverse") else st.attrs.optJSONArray(attr ?: "options"))
+            ?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: return
+        val cur = if (attr == null) st.state else st.attrs.optString(SEL_CUR[attr] ?: "", st.state)
+        HaUi.choose(p.act, b.optString("name").ifEmpty { Ha.friendly(st, id) },
+            opts.map { if (attr == null) Registry.translateState(id, it, "") ?: it else Registry.translateAttr(id, SEL_CUR[attr] ?: attr, it) ?: it },
+            opts.map { null }, opts.indexOf(cur), selectListStyle()) { i ->
+            val d = Ha.domain(id)
+            if (attr == null) p.callEntity("$d.select_option", id, JSONObject().put("option", opts[i]))
+            else SEL_CALL["$d/$attr"]?.let { (svc, key) -> p.callEntity(svc, id, JSONObject().put(key, opts[i])) }
+        }
+    }
+
     internal fun subButtonView(b: JSONObject, p: Panel, parentId: String? = null, card: JSONObject? = null, index: Int = 0): View {
         val ctx = p.act
         val id = b.optString("entity").ifEmpty { null } ?: parentId
@@ -500,7 +549,8 @@ object Bubble {
         val lightBg = b.optBoolean("light_background", true)
         p.bind(id) {
             val st = id?.let { p.state(it) }
-            val on = id != null && Ha.isActive(st) && Ha.domain(id) != "button"
+            // Auswahl-Unterknöpfe ohne Zustandsfläche (bubble-card dropdown)
+            val on = id != null && Ha.isActive(st) && Ha.domain(id) != "button" && !isSelect(b, id)
             val light = on && Ha.domain(id!!) == "light" && st?.attrs?.optJSONArray("rgb_color") != null
             val bg = when {
                 !showBg -> Color.TRANSPARENT
@@ -526,8 +576,12 @@ object Bubble {
             tv.setTextColor(fg)
             tv.visibility = if (parts.isEmpty()) View.GONE else View.VISIBLE
         }
+        val sel = isSelect(b, id)
+        if (sel && b.optBoolean("show_arrow", true)) v.addView(IconView(ctx, 20, false).apply { set("mdi:chevron-down", C.TEXT, false) })
         val defTap = if (id != null && Ha.domain(id) in Ha.TOGGLEABLE) "toggle" else if (id != null) "more-info" else "none"
-        attachActions(v, p, b, id, defTap, defHold = if (id != null) "more-info" else "none")
+        // Auswahl: Tippen öffnet die Liste (bubble-card dropdown), sofern keine tap_action gesetzt ist
+        attachActions(v, p, b, id, defTap, defHold = if (id != null) "more-info" else "none",
+            onTap = if (sel && id != null) ({ openSelect(b, id, p) }) else null)
         p.visibility(v, b.optJSONArray("visibility"), id)
         // hide_when_parent_unavailable: ausblenden, solange die Entität der Karte nicht verfügbar ist
         if (b.optBoolean("hide_when_parent_unavailable") && parentId != null) p.bind(parentId) {
@@ -589,7 +643,7 @@ object Bubble {
             if (card.has(k)) hc.put(k, card.get(k))
         if (!hc.has("name") && !hc.has("entity")) hc.put("name", "")
         if (!hc.has("card_layout")) hc.put("card_layout", "normal")
-        hc.put("card_type", "button")
+        hc.put("card_type", "button").put("_popup_header", true)
         // Stil-Standard: .bubble-header (Fläche, Radius, opacity; color/Schrift für Name und Symbol) auf die Kopf-Taste übertragen
         val hp = BubbleStyles.props(card, "bubble-header").filterValues { !it.contains("\${") }
         if (hp.isNotEmpty()) {
@@ -603,12 +657,21 @@ object Bubble {
             hc.put("styles", card.optString("styles") + extra)
         }
         val title = BubbleButton.create(hc, p, "button")
-        head.addView(title, LinearLayout.LayoutParams(0, ctx.dpi(56), 1f).apply { marginEnd = ctx.dpi(14) })
-        if (card.optBoolean("show_close_button", true)) {
-            val actBg = Theme.color(arrayOf("bubble-pop-up-main-background-color", "bubble-secondary-background-color", "background-color", "secondary-background-color"), C.BTN)
-            val close = iconButton(ctx, "mdi:close") { onClose() }.apply { background = roundBg(actBg, ctx.dpf(25f)) }
-            head.addView(close, LinearLayout.LayoutParams(ctx.dpi(56), ctx.dpi(56)))
-        }
+        // .bubble-header-actions: Zurück (show_previous_button) und Schließen (show_close_button), Abstand 14;
+        // buttons_position: left stellt sie vor die Kopf-Taste (close-button-left)
+        val actBg = Theme.color(arrayOf("bubble-pop-up-main-background-color", "bubble-secondary-background-color", "background-color", "secondary-background-color"), C.BTN)
+        val acts = ArrayList<View>()
+        if (card.optBoolean("show_previous_button", false)) acts += iconButton(ctx, "mdi:arrow-left") {
+            val prev = popupPrev[card.optString("hash")]
+            if (prev != null && popups.containsKey(prev)) p.act.window.decorView.post { goingBack = true; openPopup(prev, p); goingBack = false } else onClose()
+        }.apply { background = roundBg(actBg, ctx.dpf(25f)) }
+        if (card.optBoolean("show_close_button", true)) acts += iconButton(ctx, "mdi:close") { onClose() }.apply { background = roundBg(actBg, ctx.dpf(25f)) }
+        val left = card.optString("buttons_position") == "left"
+        fun addActs() = acts.forEachIndexed { i, a -> head.addView(a, LinearLayout.LayoutParams(ctx.dpi(56), ctx.dpi(56)).apply { if (i > 0) marginStart = ctx.dpi(14) }) }
+        if (left) addActs()
+        head.addView(title, LinearLayout.LayoutParams(0, ctx.dpi(56), 1f).apply {
+            if (acts.isNotEmpty()) { if (left) marginStart = ctx.dpi(14) else marginEnd = ctx.dpi(14) } })
+        if (!left) addActs()
         // show_header: false blendet die Kopfzeile samt Schließen aus (Schließen per Zurück bzw. außerhalb tippen)
         if (card.optBoolean("show_header", true)) col.addView(head)
         val grid = SectionGrid(ctx)
@@ -628,11 +691,49 @@ object Bubble {
 
     /** Gerade offenes Pop-up (für Screenshot und Fernsteuerung durch den Panel-Builder). */
     var current: Dialog? = null
+    var currentHash: String? = null
+    /** Vorgänger je Pop-up (aus einem anderen Pop-up geöffnet) für show_previous_button. */
+    private val popupPrev = HashMap<String, String>()
+    private var goingBack = false
 
-    fun closePopup() { current?.dismiss(); current = null }
+    /** Letzter Trigger-Wert je hash, über Neuaufbau der Ansicht hinweg (bubble-card recallTrigger). */
+    private val lastTrigger = HashMap<String, Boolean>()
+
+    /**
+     * bubble-card Pop-up-Trigger: trigger (Bedingungen wie visibility) öffnet beim Wechsel auf erfüllt, schließt mit
+     * trigger_close (Standard an) beim Wechsel auf nicht erfüllt; alt: trigger_entity + trigger_state (trigger_close Standard aus).
+     * Erste Auswertung nach Laden schließt nie.
+     */
+    private fun popupTrigger(card: JSONObject, p: Panel) {
+        val hash = card.optString("hash").ifEmpty { return }
+        val conds = when (val t = card.opt("trigger")) { is JSONArray -> t; is JSONObject -> JSONArray().put(t); else -> null }
+        val legEnt = card.optString("trigger_entity").ifEmpty { null }; val legState = card.optString("trigger_state").ifEmpty { null }
+        if (conds == null && (legEnt == null || legState == null)) return
+        val close = card.optBoolean("trigger_close", conds != null)
+        val ents = LinkedHashSet<String>()
+        fun collect(a: JSONArray) { for (i in 0 until a.length()) a.optJSONObject(i)?.let { c ->
+            c.optString("entity").ifEmpty { null }?.let { ents += it }; c.optJSONArray("conditions")?.let { collect(it) } } }
+        conds?.let { collect(it) }; legEnt?.let { ents += it }
+        var initial = !lastTrigger.containsKey(hash)
+        fun eval() {
+            val t = if (conds != null) conds.length() > 0 && Visibility.eval(conds, p, null) else p.state(legEnt!!)?.state == legState
+            if (lastTrigger[hash] == t) { initial = false; return }
+            lastTrigger[hash] = t
+            val first = initial; initial = false
+            p.act.window.decorView.post {
+                if (currentHash == hash) { if (!t && close && !first) closePopup() }
+                else if (t) openPopup(hash, p)
+            }
+        }
+        if (ents.isEmpty()) eval() else ents.forEach { e -> p.bind(e) { eval() } }
+    }
+
+    fun closePopup() { current?.dismiss(); current = null; currentHash = null }
 
     fun openPopup(hash: String, p: Panel): Boolean {
         val card = popups[hash] ?: return false
+        // Zurück (history.back in bubble-card) legt keinen neuen Vorgänger an
+        if (!goingBack) { val cur = currentHash; if (cur != null && cur != hash) popupPrev[hash] = cur else if (cur == null) popupPrev.remove(hash) }
         closePopup()
         val ctx = p.act
         val own = ArrayList<() -> Unit>()
@@ -716,11 +817,11 @@ object Bubble {
             col.removeCallbacks(closer)
             own.forEach { it() }
             p.afterAction = null
-            if (current === d) current = null
+            if (current === d) { current = null; currentHash = null }
             // close_action: Aktion beim Schließen
             card.optJSONObject("close_action")?.let { p.run(it, card.optString("entity").ifEmpty { null }, "none") }
         }
-        current = d
+        current = d; currentHash = hash
         d.show()
         return true
     }

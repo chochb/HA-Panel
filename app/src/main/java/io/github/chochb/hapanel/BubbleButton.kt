@@ -84,6 +84,8 @@ object BubbleButton {
         val pic = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; visibility = View.GONE }
         iconBox.addView(pic, FrameLayout.LayoutParams(MATCH, MATCH))
         val showIcon = card.optBoolean("show_icon", true)
+        // Pop-up-Kopf ohne entity und icon: bubble-card zeigt kein Symbol, der Platz bleibt
+        if (card.optBoolean("_popup_header") && id == null && card.optString("icon").isEmpty()) iconBox.visibility = View.INVISIBLE
         if (showIcon) row.addView(iconBox, LinearLayout.LayoutParams(ctx.dpi(iconSize), ctx.dpi(iconSize)).apply {
             if (large) { marginStart = ctx.dpi(8); setMargins(ctx.dpi(8), ctx.dpi(6), ctx.dpi(6), ctx.dpi(6)) } else setMargins(ctx.dpi(6), ctx.dpi(6), ctx.dpi(6), ctx.dpi(6))
         })

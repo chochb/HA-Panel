@@ -5,6 +5,34 @@
       "version": "1.46",
       "date": "2026-11-22",
       "kind": "card",
+      "type": "custom:bubble-card/separator",
+      "text": "neu nach bubble-card: Symbol, Name (fett), Linie (6, Deckkraft 0,6), Unterknöpfe, Höhe large/normal/rows"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:bubble-card/calendar",
+      "text": "tap/hold/double_tap_action am Datums-Chip"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:bubble-card/pop-up",
+      "text": "trigger (Bedingungen), trigger_entity/trigger_state, trigger_close; show_previous_button; buttons_position left; Kopf ohne Symbol, wenn weder entity noch icon"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:bubble-card/sub_button",
+      "text": "Auswahl (input_select/select implizit, sub_button_type select, select_attribute) in Haupt-Unterknöpfen: Liste beim Tippen, Pfeil chevron-down, keine Zustandsfläche"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
       "type": "updates",
       "text": "hide_empty; Symbol ohne Kreisfläche wie HA"
     },
