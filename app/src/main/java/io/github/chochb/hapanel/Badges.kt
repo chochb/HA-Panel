@@ -19,6 +19,7 @@ object Badges {
             } ?: continue
             // hui-state-label-badge: wie entity mit show_name (Standard an)
             if (card.optString("type") == "state-label") card = JSONObject().put("type", "entity").put("entity", card.optString("entity"))
+                .apply { card.optJSONArray("visibility")?.let { put("visibility", it) } }
                 .put("show_name", card.opt("show_name") ?: true).apply { card.optString("color").ifEmpty { null }?.let { put("color", it) } }
             // hui-entity-filter-badge: passende Entitäten als eigene Badges (Bedingungen wie entity-filter-Karte)
             if (card.optString("type") == "entity-filter") { filterBadges(card, p, flow); continue }
