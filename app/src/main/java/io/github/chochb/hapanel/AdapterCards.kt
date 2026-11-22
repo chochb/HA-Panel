@@ -70,6 +70,7 @@ object ThermostatCardType : CardType {
                 "entity",
                 "name",
                 "features",
+                "features_position",
                 "show_current_as_primary"
               ],
               "superfluous": []
@@ -104,6 +105,7 @@ object MarkdownCard : CardType {
                 "double_tap_action"
               ],
               "partial": {
+                "features_position": {"en": "inline is shown below the content", "de": "inline wird unter dem Inhalt gezeigt"},
                 "card_mod": {"en": "Custom styling (card_mod): the display takes over background, border: none and text/icon colours set via variables (also with Jinja) – other CSS (fonts, spacing, layout) stays default", "de": "Eigenes Styling (card_mod): Das Display übernimmt Hintergrund, „border: none“ und Text-/Symbolfarben über Variablen (auch mit Jinja) – übriges CSS (Schrift, Abstände, Aufbau) bleibt Standard"}
               },
               "superfluous": [
@@ -133,6 +135,7 @@ object MushroomTemplateCard : CardType {
                 "vertical",
                 "fill_container",
                 "multiline_secondary",
+                "area",
                 "badge_icon",
                 "badge_color",
                 "badge_text",
@@ -149,7 +152,7 @@ object MushroomTemplateCard : CardType {
                 "layout": {"allowed": ["default", "horizontal", "vertical"]}
               },
               "superfluous": [
-                "features_position"
+                "entity_id"
               ],
               "partial": {
                 "card_mod": {"en": "Custom styling (card_mod): the display takes over background, border: none and text/icon colours set via variables (also with Jinja) – other CSS (fonts, spacing, layout) stays default", "de": "Eigenes Styling (card_mod): Das Display übernimmt Hintergrund, „border: none“ und Text-/Symbolfarben über Variablen (auch mit Jinja) – übriges CSS (Schrift, Abstände, Aufbau) bleibt Standard"}

@@ -171,7 +171,7 @@ object Badges {
                     // wie hui-entity-badge: Name und Zustand → label = Name, Inhalt = Zustand (zwei Zeilen)
                     val name = if (showName) Ha.cardName(card, "name", st, id) else null
                     // state_content: eigene Zustandsangabe (Attribute, last_changed …) wie Kacheln
-                    val state = if (showState) (if (card.has("state_content")) Ha.stateContent(id, st, card.opt("state_content")) else Ha.stateText(id, st)) else null
+                    val state = if (showState) (if (card.has("state_content")) Ha.stateContent(id, st, card.opt("state_content")) else StdUtil.timestamp(st, card.optString("time_format").ifEmpty { null }) ?: Ha.stateText(id, st)) else null
                     lab.text = if (name != null && state != null) name else ""
                     lab.visibility = if (name != null && state != null) View.VISIBLE else View.GONE
                     val content = state ?: name

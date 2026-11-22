@@ -14,7 +14,7 @@ import kotlin.math.roundToInt
 
 /** Button und Shortcut. */
 object ButtonCard : CardType {
-    override val types = setOf("button", "shortcut")
+    override val types = setOf("button")
 
     /** Was die Prüfung der Integration zu diesem Typ wissen muss (Schlüssel, Werte, überflüssige Optionen). */
     override val specs = mapOf(
@@ -34,22 +34,7 @@ object ButtonCard : CardType {
               ]
             }
         """.trimIndent(),
-        "shortcut" to """
-            {
-              "keys": [
-                "entity",
-                "name",
-                "label",
-                "icon",
-                "show_icon",
-                "show_name",
-                "show_state",
-                "tap_action",
-                "hold_action",
-                "double_tap_action"
-              ]
-            }
-        """.trimIndent(),
+
     )
 
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(3, 0)

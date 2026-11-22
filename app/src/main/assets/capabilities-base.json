@@ -186,7 +186,8 @@
         "double_tap_action",
         "show_entity_picture",
         "display_type",
-        "state_content"
+        "state_content",
+        "time_format"
       ],
       "values": {
         "display_type": {
@@ -219,7 +220,12 @@
         "card_mod",
         "tap_action",
         "hold_action",
-        "double_tap_action"
+        "double_tap_action",
+        "visibility",
+        "area"
+      ],
+      "superfluous": [
+        "entity_id"
       ]
     },
     "state-label": {

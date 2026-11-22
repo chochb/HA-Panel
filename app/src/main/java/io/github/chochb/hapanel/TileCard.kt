@@ -20,6 +20,7 @@ object TileCard : CardType {
         "tile" to """
             {
               "keys": [
+                "time_format",
                 "entity",
                 "name",
                 "icon",
@@ -200,7 +201,9 @@ object TileCard : CardType {
             val b = TileBadge.of(id, st)
             if (b == null) badge.visibility = View.GONE
             else { badge.visibility = View.VISIBLE; badge.text = Mdi.glyph(b.first); badgeBg.setColor(b.second) }
-            if (!hideState) state.text = Ha.stateContent(id, st, card.opt("state_content"))
+            // time_format (state-display): Zeitstempel-Sensoren ohne state_content relativ/Datum/Zeit
+            if (!hideState) state.text = (if (!card.has("state_content")) StdUtil.timestamp(st, card.optString("time_format").ifEmpty { null }) else null)
+                ?: Ha.stateContent(id, st, card.opt("state_content"))
             if (showPic) {
                 val u = st?.attrs?.optString("entity_picture")?.takeIf { it.isNotEmpty() }
                 if (u == null) { pic.visibility = View.GONE; pic.tag = null }

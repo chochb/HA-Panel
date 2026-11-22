@@ -72,7 +72,7 @@ object TodoListCard : CardType {
                 "display_order": {"allowed": ["none", "alpha_asc", "alpha_desc", "duedate_asc", "duedate_desc"]},
                 "item_tap_action": {"allowed": ["edit", "toggle"]}
               },
-              "superfluous": []
+              "superfluous": ["sort"]
             }
         """.trimIndent(),
     )

@@ -227,7 +227,7 @@ object PictureGlanceCardType : CardType {
     override val types = setOf("picture-glance")
     override val specs = mapOf("picture-glance" to """
         {"keys": ["entities", "title", "image", "image_entity", "camera_image", "camera_view", "entity", "aspect_ratio",
-                  "fit_mode", "theme", "tap_action", "hold_action", "double_tap_action"],
+                  "fit_mode", "theme", "tap_action", "hold_action", "double_tap_action", "show_state", "attribute", "prefix", "suffix"],
          "superfluous": ["state_image", "state_filter"]}
     """.trimIndent())
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)

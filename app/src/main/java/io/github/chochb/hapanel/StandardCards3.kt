@@ -194,3 +194,34 @@ object DateCardType : CardType {
         return root
     }
 }
+
+/**
+ * shortcut wie hui-shortcut-card (HA 2026.11): Kachel (ha-tile-container) mit Symbol und Text, --tile-color aus color
+ * (Standard --primary-color); label/icon ohne Angabe aus der Aktion: navigate → Titel/Symbol der Ansicht bzw. des
+ * Dashboards, assist → „Assist“/mdi:microphone, perform-action → Dienst, url → Adresse/mdi:open-in-new, sonst mdi:link.
+ * description als zweite Zeile; vertical. Standard-Tippen: keine Aktion.
+ */
+object ShortcutCardType : CardType {
+    override val types = setOf("shortcut")
+    override val specs = mapOf("shortcut" to """{"keys": ["label", "description", "icon", "color", "vertical", "tap_action", "hold_action", "double_tap_action"]}""")
+    override fun defaultSize(card: JSONObject) = if (card.optBoolean("vertical")) SectionGrid.LP(6, 2) else SectionGrid.LP(6, 1)
+
+    override fun create(card: JSONObject, p: Panel): View? {
+        val t = MiniTile(p, card.optBoolean("vertical"), true)
+        t.iconFill = false
+        val ta = card.optJSONObject("tap_action")
+        val (defLabel, defIcon) = when (ta?.optString("action")) {
+            "navigate" -> NavInfo.of(ta.optString("navigation_path"), p.act.dashboardId(), p.act.dashboardConfig()) ?: ("" to "mdi:link")
+            "assist" -> "Assist" to "mdi:microphone"
+            "perform-action", "call-service" -> (ta.optString("perform_action").ifEmpty { ta.optString("service") }.let { s ->
+                s.substringAfter('.').replace('_', ' ').replaceFirstChar { it.uppercase() } }) to "mdi:gesture-tap-button"
+            "url" -> ta.optString("url_path") to "mdi:open-in-new"
+            else -> "" to "mdi:link"
+        }
+        val col = card.optString("color").ifEmpty { null }?.let { StateColor.named(it) } ?: Theme.color("primary-color", C.PRIMARY)
+        t.set(card.optString("icon").ifEmpty { null } ?: defIcon, col, card.optString("label").ifEmpty { defLabel },
+            card.optString("description").ifEmpty { null })
+        attachActions(t.root, p, card, null, "none", defHold = "none")
+        return t.root
+    }
+}

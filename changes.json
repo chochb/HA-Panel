@@ -5,6 +5,62 @@
       "version": "1.46",
       "date": "2026-11-22",
       "kind": "card",
+      "type": "shortcut",
+      "text": "neu nach hui-shortcut-card: Kachel mit label/description/icon/color/vertical, Vorgaben aus der Aktion (Ansicht, Assist, Dienst, URL); vorher als button"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "tile",
+      "text": "time_format; Zeitstempel-Sensoren relativ mit Zukunft („In 4 Stunden“) wie state-display"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "badge",
+      "type": "entity",
+      "text": "time_format"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "glance",
+      "text": "Zeitformate wie HA (Datum „22. November 2026“, Zeit „7:00“, relativ mit Zukunft)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "entities",
+      "text": "color je Zeile"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "todo-list",
+      "text": "sort (veraltet, in HA ohne Wirkung) als überflüssig"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:mushroom-template-card",
+      "text": "area, features_position (inline unten), entity_id überflüssig"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "badge",
+      "type": "custom:mushroom-template-badge",
+      "text": "visibility, area; entity_id überflüssig"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
       "type": "custom:bubble-card/pop-up",
       "text": "shadow_opacity, full_width_on_mobile, slide_to_close (am Kopf nach unten ziehen)"
     },

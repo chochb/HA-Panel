@@ -64,11 +64,28 @@ object StdUtil {
         if (st?.attrs?.optString("device_class") != "timestamp") return null
         val d = WeatherMoreInfo.parseIso(st.state) ?: return null
         val loc = java.util.Locale.getDefault()
+        // HA-Format (de): Datum „22. November 2026“, Zeit „7:00“, beides „22. November 2026 um 07:00“
+        val de = I18n.de
         return when (fmt) {
-            "date" -> java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM, loc).format(d)
-            "time" -> java.text.SimpleDateFormat("HH:mm", loc).format(d)
-            "datetime" -> java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM, loc).format(d) + ", " + java.text.SimpleDateFormat("HH:mm", loc).format(d)
-            else -> WeatherMoreInfo.relative(d.time / 1000.0)
+            "date" -> java.text.SimpleDateFormat(if (de) "d. MMMM yyyy" else "MMMM d, yyyy", I18n.locale).format(d)
+            "time" -> java.text.SimpleDateFormat(if (de) "H:mm" else "h:mm a", I18n.locale).format(d)
+            "datetime" -> java.text.SimpleDateFormat(if (de) "d. MMMM yyyy 'um' HH:mm" else "MMMM d, yyyy 'at' h:mm a", I18n.locale).format(d)
+            else -> relFuture(d.time / 1000.0)
+        }
+    }
+
+    /** ha-relative-time mit Zukunft: „In 4 Stunden“ bzw. Vergangenheit wie WeatherMoreInfo.relative. */
+    fun relFuture(epochSec: Double): String {
+        val s = (epochSec - System.currentTimeMillis() / 1000.0).toLong()
+        if (s <= 0) return WeatherMoreInfo.relative(epochSec)
+        val de = I18n.de
+        fun f(n: Long, one: String, many: String, oneE: String, manyE: String) = if (de) "In $n ${if (n == 1L) one else many}" else "In $n ${if (n == 1L) oneE else manyE}"
+        return when {
+            s < 60 -> f(s, "Sekunde", "Sekunden", "second", "seconds")
+            s < 3600 -> f(Math.round(s / 60.0), "Minute", "Minuten", "minute", "minutes")
+            s < 86400 -> f(Math.round(s / 3600.0), "Stunde", "Stunden", "hour", "hours")
+            s < 2 * 86400 -> if (de) "Morgen" else "Tomorrow"
+            else -> f(Math.round(s / 86400.0), "Tag", "Tagen", "day", "days")
         }
     }
 

@@ -34,7 +34,7 @@ object EntitiesCard : CardType {
     override val specs = mapOf(
         "entities" to """
             {
-              "keys": ["title", "entities", "state_color", "theme", "header", "footer", "icon"],
+              "keys": ["title", "entities", "state_color", "theme", "header", "footer", "icon", "color"],
               "superfluous": ["show_header_toggle"]
             }
         """.trimIndent(),
@@ -130,7 +130,7 @@ object EntitiesCard : CardType {
             line.addView(sel, LinearLayout.LayoutParams(0, ctx.dpi(56), 1f).apply { marginStart = ctx.dpi(16) })
             p.bind(id) {
                 val st = p.state(id)
-                icon.set(iconCfg ?: Icons.forEntity(id, st), iconColor(id, st, stateColor), false)
+                icon.set(iconCfg ?: Icons.forEntity(id, st), StdUtil.iconColor(id, st, stateColor || cfg.has("color"), cfg.optString("color").ifEmpty { null }), false)
                 val opts = st?.attrs?.optJSONArray("options").toList()
                 sel.set(Ha.cardName(cfg, "name", st, id) ?: id, st?.state, opts, { o -> Registry.translateState(id, o, "") ?: o }) { o ->
                     p.callEntity("$d.select_option", id, JSONObject().put("option", o))
@@ -180,7 +180,7 @@ object EntitiesCard : CardType {
         p.bind(id) {
             val st = p.state(id)
             name.text = Ha.cardName(cfg, "name", st, id) ?: id
-            icon.set(iconCfg ?: Icons.forEntity(id, st), iconColor(id, st, stateColor), false)
+            icon.set(iconCfg ?: Icons.forEntity(id, st), StdUtil.iconColor(id, st, stateColor || cfg.has("color"), cfg.optString("color").ifEmpty { null }), false)
             if (value == null) text.text = Ha.stateText(id, st)
         }
         attachActions(info, p, cfg, id, "more-info")
