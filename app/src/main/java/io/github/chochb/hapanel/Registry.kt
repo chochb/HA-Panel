@@ -223,6 +223,7 @@ object Registry {
     fun areaIdOf(id: String): String? = entityArea[id] ?: entityDevice[id]?.let { deviceArea[it] }
     fun areaName(areaId: String): String? = areaName[areaId]
     fun areaEntry(areaId: String): JSONObject? = areaInfo[areaId]
+    @Synchronized fun areaEntries(): List<JSONObject> = areaInfo.values.toList()
     fun isHidden(id: String) = id in hidden
     /** entity_category: null = keine (Steuer-/Messentität), sonst config/diagnostic. */
     fun categoryOf(id: String): Int? = category[id]

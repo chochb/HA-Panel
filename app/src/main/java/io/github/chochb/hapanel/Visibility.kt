@@ -91,6 +91,8 @@ object Visibility {
         when (o) {
             is JSONObject -> {
                 // Karte mit show_all/geo_location_sources: Personen, Tracker, Zonen bzw. geo_location aus dem Register
+                // home-summary: Bereichsentitäten der Zusammenfassung (Filter in HomeSummaryCardType)
+                if (o.optString("type") == "home-summary") out += HomeSummaryCardType.ids(o.optString("summary"))
                 if (o.optString("type") == "map") {
                     if (o.optBoolean("show_all")) { out += Registry.idsIn(setOf("person", "device_tracker", "zone")); out += "zone.home" }
                     if (o.has("geo_location_sources")) out += Registry.idsIn(setOf("geo_location"))

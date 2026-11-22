@@ -98,6 +98,9 @@ object Energy {
         return max(0.0, total) to (unit ?: "")
     }
 
+    /** formatNumber mit genau einer Nachkommastelle (min/max 1). */
+    fun fmt1(v: Double): String = NumberFormat.getNumberInstance(I18n.locale).apply { maximumFractionDigits = 1; minimumFractionDigits = 1 }.format(v)
+
     /** formatNumberWithUnit mit maximumFractionDigits. */
     fun fmt(v: Double, unit: String, maxFrac: Int): String {
         val nf = NumberFormat.getNumberInstance(I18n.locale).apply { maximumFractionDigits = maxFrac; minimumFractionDigits = 0 }

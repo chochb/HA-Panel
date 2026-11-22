@@ -5,6 +5,13 @@
       "version": "1.46",
       "date": "2026-11-22",
       "kind": "card",
+      "type": "home-summary",
+      "text": "Neu: Zusammenfassung wie HA (Beleuchtung, Raumklima, Sicherheit, Mediaplayer, Anwesenheit, Heutige Energie, Warnmeldungen); offen: Wartung ohne Status, Warnstufen"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
       "type": "energy-self-sufficiency-gauge",
       "text": "Neu: Energie-Gauge wie HA (Tageswerte aus recorder-Statistik, Rechenweg wie data/energy.ts); offen: collection_key, Info-Tooltip"
     },
