@@ -11,6 +11,7 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * hui-energy-grid-balance-card: Kopf wie Kachel (Symbol mdi:transmission-tower in --state-inactive-color, Titel,
@@ -302,6 +303,88 @@ object PowerSourcesGraphCardType : CardType {
             }
         }
         StatsUtil.every(root, 60 * 1000L) { load() }
+        EnergyData.onPeriod(root) { load() }
+        return root
+    }
+}
+
+/** hui-energy-compare-card: Hinweis nur bei aktivem Vergleich – die App vergleicht nicht, daher ausgeblendet (wie HA ohne Vergleich). */
+object EnergyCompareCardType : CardType {
+    override val types = setOf("energy-compare")
+    override val specs = mapOf("energy-compare" to """{"keys": ["collection_key"], "superfluous": ["collection_key"]}""")
+    override fun create(card: JSONObject, p: Panel): View? = View(p.act).apply { visibility = View.GONE }
+}
+
+/**
+ * hui-energy-devices-detail-graph-card: Verbrauch je Gerät und Stunde als gestapelte Balken (Farben --graph-color-n,
+ * nach Tagessumme sortiert, max_devices), dazu „nicht erfasst“ (Gesamtverbrauch − Geräte) in --history-unknown-color.
+ * Ohne hide_compound_stats werden enthaltene Geräte vom übergeordneten abgezogen. Offen: Vergleich, Legende ausklappen.
+ */
+object EnergyDevicesDetailGraphCardType : CardType {
+    override val types = setOf("energy-devices-detail-graph")
+    override val specs = mapOf("energy-devices-detail-graph" to """{"keys": ["title", "max_devices", "expand_legend", "hide_compound_stats"], "superfluous": ["collection_key"],
+        "partial": {"expand_legend": {"en": "Legend always fully shown", "de": "Legende immer vollständig"}}}""")
+    override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
+
+    override fun create(card: JSONObject, p: Panel): View? {
+        val ctx = p.act
+        val de = I18n.de
+        val chart = SeriesChart(ctx).apply { autoHeightDp = 250; unit = "kWh" }
+        val legend = StatsUtil.legend(ctx)
+        val root = StatsUtil.frame(ctx, card, chart, legend)
+        var tries = 0
+        fun load() {
+            EnergyData.load(p) { d ->
+                if (d == null) { if (++tries < 15) root.postDelayed({ load() }, 2000); return@load }
+                Energy.prefs(p) { prefs ->
+                    val c = p.client ?: return@prefs
+                    val devs = prefs?.optJSONArray("device_consumption")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } ?: emptyList()
+                    if (devs.isEmpty()) return@prefs
+                    val start = EnergyData.dayStart()
+                    c.request(JSONObject().put("type", "recorder/statistics_during_period").put("start_time", StatsUtil.iso(start))
+                        .put("end_time", StatsUtil.iso(start + 86_400_000)).put("statistic_ids", JSONArray(devs.map { it.optString("stat_consumption") }))
+                        .put("period", "hour").put("units", JSONObject().put("energy", "kWh")).put("types", JSONArray().put("change"))) { ok, msg ->
+                        val res = if (ok) msg.optJSONObject("result") ?: JSONObject() else JSONObject()
+                        val per = HashMap<String, HashMap<Long, Double>>()
+                        for (dv in devs) { val id = dv.optString("stat_consumption"); val a = res.optJSONArray(id) ?: continue
+                            val m = HashMap<Long, Double>(); for (i in 0 until a.length()) a.optJSONObject(i)?.let { o -> m[o.optLong("start")] = o.optDouble("change", 0.0).takeIf { !it.isNaN() } ?: 0.0 }
+                            per[id] = m }
+                        val hide = card.optBoolean("hide_compound_stats")
+                        val compound = devs.mapNotNull { it.optString("included_in_stat").ifEmpty { null } }.toSet()
+                        // übergeordnete Geräte ohne enthaltene (je Stunde)
+                        val eff = HashMap<String, Map<Long, Double>>()
+                        devs.forEach { dv -> val id = dv.optString("stat_consumption"); val m = per[id] ?: return@forEach
+                            if (hide && id in compound) return@forEach
+                            eff[id] = if (hide) m else m.mapValues { (t, v) -> v - min(v, devs.filter { it.optString("included_in_stat") == id }.sumOf { per[it.optString("stat_consumption")]?.get(t) ?: 0.0 }) } }
+                        val order = devs.filter { eff.containsKey(it.optString("stat_consumption")) }
+                            .sortedByDescending { eff[it.optString("stat_consumption")]!!.values.sum() }
+                        val max = card.optInt("max_devices", 0)
+                        val shown = if (max > 0) order.take(max) else order
+                        val list = ArrayList<SeriesChart.Series>(); val leg = ArrayList<Pair<String, Int>>()
+                        shown.forEach { dv -> val id = dv.optString("stat_consumption"); val i = devs.indexOf(dv)
+                            val col = StatsUtil.color(i)
+                            val name = dv.optString("name").ifEmpty { null } ?: p.state(id)?.let { Ha.friendly(it, id) } ?: Registry.registryName(id) ?: id
+                            list += SeriesChart.Series(id, name, col, eff[id]!!.toSortedMap().map { (t, v) -> doubleArrayOf(t.toDouble(), v) }, bar = true, barMs = 3_600_000L, stack = true)
+                            leg += name to col }
+                        // nicht erfasst = Gesamtverbrauch − alle Geräte (ohne enthaltene doppelt)
+                        val used = EnergyData.consumption(d).perT["used_total"] ?: emptyMap()
+                        // wie HA: positiver Teil = nicht erfasst, negativer Teil = von Geräten mehr gemeldet als verbraucht (nach unten)
+                        val untracked = d.timestamps.map { t -> doubleArrayOf(t.toDouble(), (used[t] ?: 0.0) - eff.values.sumOf { it[t] ?: 0.0 }) }
+                        val ucol = Theme.color("history-unknown-color", 0xFF606060.toInt())
+                        val un = if (de) "Nicht erfasster Verbrauch" else "Untracked consumption"
+                        list += SeriesChart.Series("untracked", un, ucol, untracked, bar = true, barMs = 3_600_000L, stack = true); leg += un to ucol
+                        chart.post {
+                            chart.t0 = start; chart.t1 = start + 86_400_000
+                            val zero = list.all { sr -> sr.pts.all { it[1] == 0.0 } }
+                            chart.minY = if (zero) 0.0 else null; chart.maxY = if (zero) 1.0 else null
+                            chart.series = list
+                            StatsUtil.setLegend(legend, leg)
+                        }
+                    }
+                }
+            }
+        }
+        StatsUtil.every(root, 5 * 60 * 1000L) { load() }
         EnergyData.onPeriod(root) { load() }
         return root
     }
