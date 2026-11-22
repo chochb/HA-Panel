@@ -5,6 +5,118 @@
       "version": "1.46",
       "date": "2026-11-22",
       "kind": "card",
+      "type": "custom:mushroom-entity-card",
+      "text": "neu nach Mushroom 5.3 (state-item, Steuerzeile, Regler, Tasten, layout default/horizontal/vertical, primary/secondary_info, icon_type): icon_color"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:mushroom-person-card",
+      "text": "neu nach Mushroom 5.3 (state-item, Steuerzeile, Regler, Tasten, layout default/horizontal/vertical, primary/secondary_info, icon_type): Zustands-Badge (zu Hause/abwesend/Zone)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:mushroom-light-card",
+      "text": "neu nach Mushroom 5.3 (state-item, Steuerzeile, Regler, Tasten, layout default/horizontal/vertical, primary/secondary_info, icon_type): Helligkeit, Farbtemperatur, Farbe (Umschalttasten), use_light_color, collapsible_controls"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:mushroom-fan-card",
+      "text": "neu nach Mushroom 5.3 (state-item, Steuerzeile, Regler, Tasten, layout default/horizontal/vertical, primary/secondary_info, icon_type): Prozentregler, Oszillation, Richtung"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:mushroom-cover-card",
+      "text": "neu nach Mushroom 5.3 (state-item, Steuerzeile, Regler, Tasten, layout default/horizontal/vertical, primary/secondary_info, icon_type): Tasten auf/stopp/ab, Position, Neigung"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:mushroom-climate-card",
+      "text": "neu nach Mushroom 5.3 (state-item, Steuerzeile, Regler, Tasten, layout default/horizontal/vertical, primary/secondary_info, icon_type): Temperatur −/+, hvac_modes, Badge nach hvac_action"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:mushroom-media-player-card",
+      "text": "neu nach Mushroom 5.3 (state-item, Steuerzeile, Regler, Tasten, layout default/horizontal/vertical, primary/secondary_info, icon_type): Medientasten nach Zustand/supported_features, Lautstärke, use_media_info"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:mushroom-lock-card",
+      "text": "neu nach Mushroom 5.3 (state-item, Steuerzeile, Regler, Tasten, layout default/horizontal/vertical, primary/secondary_info, icon_type): Ver-/Entriegeln, Öffnen"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:mushroom-alarm-control-panel-card",
+      "text": "neu nach Mushroom 5.3 (state-item, Steuerzeile, Regler, Tasten, layout default/horizontal/vertical, primary/secondary_info, icon_type): Scharf-/Unscharf-Tasten (states)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:mushroom-select-card",
+      "text": "neu nach Mushroom 5.3 (state-item, Steuerzeile, Regler, Tasten, layout default/horizontal/vertical, primary/secondary_info, icon_type): Auswahlliste"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:mushroom-number-card",
+      "text": "neu nach Mushroom 5.3 (state-item, Steuerzeile, Regler, Tasten, layout default/horizontal/vertical, primary/secondary_info, icon_type): Regler bzw. Tasten (display_mode)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:mushroom-humidifier-card",
+      "text": "neu nach Mushroom 5.3 (state-item, Steuerzeile, Regler, Tasten, layout default/horizontal/vertical, primary/secondary_info, icon_type): Ziel-Feuchte"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:mushroom-vacuum-card",
+      "text": "neu nach Mushroom 5.3 (state-item, Steuerzeile, Regler, Tasten, layout default/horizontal/vertical, primary/secondary_info, icon_type): commands"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:mushroom-update-card",
+      "text": "neu nach Mushroom 5.3 (state-item, Steuerzeile, Regler, Tasten, layout default/horizontal/vertical, primary/secondary_info, icon_type): Installieren/Überspringen"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:mushroom-title-card",
+      "text": "neu nach Mushroom 5.3 (state-item, Steuerzeile, Regler, Tasten, layout default/horizontal/vertical, primary/secondary_info, icon_type): Titel/Untertitel (Vorlagen), alignment"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:mushroom-legacy-template-card",
+      "text": "neu nach Mushroom 5.3 (state-item, Steuerzeile, Regler, Tasten, layout default/horizontal/vertical, primary/secondary_info, icon_type): wie Vorlagenkarte"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
       "type": "custom:bubble-card/separator",
       "text": "neu nach bubble-card: Symbol, Name (fett), Linie (6, Deckkraft 0,6), Unterknöpfe, Höhe large/normal/rows"
     },
