@@ -820,6 +820,7 @@
         "level": "hint"
       },
       "bubble-box-shadow": null,
+      "bar-box-shadow": null,
       "*box-shadow*": {
         "en": "Only the card shadow (ha-card-box-shadow) is drawn – this shadow is not",
         "de": "Nur der Kartenschatten (ha-card-box-shadow) wird gezeichnet – dieser Schatten nicht"

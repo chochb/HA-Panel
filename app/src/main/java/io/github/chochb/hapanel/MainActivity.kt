@@ -120,6 +120,9 @@ class MainActivity : Activity(), HaClient.Listener {
         intent.getStringExtra("join_media")?.let { id -> MediaExtras.group(panel, id); return }
         // Diagnose: Wischen mit dem Finger nachstellen, ohne Eingabe (--es swipe_test next|prev|back = halb ziehen, loslassen bzw. zurück)
         intent.getStringExtra("swipe_test")?.let { k -> swipeTest(k); return }
+        // Diagnose: Seite senkrecht scrollen ohne Eingabe (--ei scroll_test <dp>, 0 = nach oben)
+        if (intent.hasExtra("scroll_test")) { val y = intent.getIntExtra("scroll_test", 0)
+            firstScroll(window.decorView)?.smoothScrollTo(0, dpf(y.toFloat()).toInt()); return }
         // Diagnose: eigene Dialoge ansehen, ohne etwas auszuloesen (Rueckrufe leer)
         intent.getStringExtra("dialog_test")?.let { k ->
             when (k) {
@@ -572,9 +575,19 @@ class MainActivity : Activity(), HaClient.Listener {
             val hh = dpf(HeaderBar.heightDp()).toInt()
             page.setPadding(0, hh, 0, 0)
             // Titel wie hui-root: config.title, sonst Titel des Dashboards (Seitenleiste, get_panels)
-            frame.addView(HeaderBar(this, views, viewIndex, { viewVisible(it) }, cfg.optString("title").ifEmpty { null } ?: NavInfo.panelTitle(dashboardId()),
+            val hb = HeaderBar(this, views, viewIndex, { viewVisible(it) }, cfg.optString("title").ifEmpty { null } ?: NavInfo.panelTitle(dashboardId()),
                 onSelect = { i -> lastSwipeDir = 0; viewIndex = i; viewExplicit = true; navPending = true; render() },
-                onBack = { goBack(view) }), FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, hh, Gravity.TOP))
+                onBack = { goBack(view) })
+            // --bar-box-shadow bei gescrollter Seite (hui-root [scrolled]); Außenschatten als Ebene unter der Kopfzeile
+            hb.shadowLayer()?.let { frame.addView(it, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, hh + dpf(hb.shadowExtraDp()).toInt(), Gravity.TOP)) }
+            frame.addView(hb, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, hh, Gravity.TOP))
+            firstScroll(page)?.let { sv ->
+                val l = android.view.ViewTreeObserver.OnScrollChangedListener { hb.scrolled = sv.scrollY > 0 }
+                hb.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                    override fun onViewAttachedToWindow(v: View) { v.viewTreeObserver.addOnScrollChangedListener(l); hb.scrolled = sv.scrollY > 0 }
+                    override fun onViewDetachedFromWindow(v: View) { v.viewTreeObserver.removeOnScrollChangedListener(l) }
+                })
+            }
         } else page.setPadding(0, 0, 0, 0)
         addStatus(frame)
         Debug.attach(frame)
@@ -594,6 +607,13 @@ class MainActivity : Activity(), HaClient.Listener {
                 .start()
             lastSwipeDir = 0
         }
+    }
+
+    /** Erste ScrollView (senkrecht) in einer Seite. */
+    private fun firstScroll(v: View): android.widget.ScrollView? {
+        if (v is android.widget.ScrollView) return v
+        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) firstScroll(v.getChildAt(i))?.let { return it }
+        return null
     }
 
     /** Seite einer Ansicht aufbauen (sichtbare Ansicht und Vorschau nutzen denselben Code). */

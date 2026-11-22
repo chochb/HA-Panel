@@ -39,6 +39,8 @@ object Shadows {
                 when {
                     t == "inset" -> inset = true
                     Regex("^-?[0-9.]+(px)?$").matches(t) -> lens += t.removeSuffix("px").toFloat()
+                    // Bildschirmeinheiten (z. B. Liquid Glass: „inset 0 0 0 100vmax …“ als Tönung der ganzen Fläche)
+                    Regex("^-?[0-9.]+(vw|vh|vmin|vmax)$").matches(t) -> lens += viewport(t)
                     else -> color = Theme.parse(t) ?: color
                 }
             }
@@ -48,6 +50,15 @@ object Shadows {
         }
         synchronized(cache) { if (cache.size > 32) cache.clear(); cache[v] = out }
         return out
+    }
+
+    /** vw/vh/vmin/vmax in dp (Bildschirm in dp der Systemdichte; reicht für Füll-Tricks wie 100vmax). */
+    private fun viewport(t: String): Float {
+        val m = android.content.res.Resources.getSystem().displayMetrics
+        val w = m.widthPixels / m.density; val h = m.heightPixels / m.density
+        val unit = Regex("[a-z]+$").find(t)!!.value
+        val n = t.removeSuffix(unit).toFloat() / 100f
+        return n * when (unit) { "vw" -> w; "vh" -> h; "vmin" -> minOf(w, h); else -> maxOf(w, h) }
     }
 
     /** Schatten der Karten (ha-card-box-shadow). */

@@ -42,6 +42,36 @@ class HeaderBar(
     private val linePaint = Paint().apply { style = Paint.Style.FILL }
     private val lineW: Float
 
+    /** --bar-box-shadow (Grundtheme), wie hui-root nur bei gescrollter Seite (`:host([scrolled]) .header`). */
+    private val barShadow: List<Shadows.Shadow> = Theme.base { Shadows.parse(Theme.raw("bar-box-shadow")) }
+    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val shadowRect = android.graphics.RectF()
+    private val shadowPath = android.graphics.Path()
+
+    /** Seite gescrollt: Schatten/Tönung der Kopfzeile an. */
+    var scrolled = false
+        set(v) { if (field != v) { field = v; invalidate(); outerView?.invalidate() } }
+
+    /** Außenschatten unter der Kopfzeile (eigene Ebene darunter, weil Android außerhalb der View-Grenzen nicht zeichnet). */
+    private var outerView: View? = null
+
+    /** Ebene für den Außenschatten; vor der Kopfzeile in denselben Rahmen legen (Höhe: Kopfzeile + [shadowExtraDp]). */
+    fun shadowLayer(): View? {
+        if (barShadow.none { !it.inset }) return null
+        val d = resources.displayMetrics.density
+        return object : View(context) {
+            override fun onDraw(c: Canvas) {
+                if (!scrolled || this@HeaderBar.height <= 0) return
+                shadowRect.set(0f, 0f, width.toFloat(), this@HeaderBar.height.toFloat())
+                shadowPath.reset(); shadowPath.addRect(shadowRect, android.graphics.Path.Direction.CW)
+                Shadows.drawOuter(c, shadowRect, 0f, barShadow, d, shadowPaint, shadowPath)
+            }
+        }.also { outerView = it }
+    }
+
+    /** Raum unter der Kopfzeile für den Außenschatten (dp). */
+    fun shadowExtraDp(): Float = barShadow.filter { !it.inset }.maxOfOrNull { maxOf(it.y, 0f) + it.blur * 1.5f + maxOf(it.spread, 0f) + 1f } ?: 0f
+
     init {
         setWillNotDraw(false)
         setBackgroundColor(bg)
@@ -84,6 +114,11 @@ class HeaderBar(
 
     override fun onDraw(c: Canvas) {
         super.onDraw(c)
+        if (scrolled && barShadow.any { it.inset }) {
+            shadowRect.set(0f, 0f, width.toFloat(), height.toFloat())
+            shadowPath.reset(); shadowPath.addRect(shadowRect, android.graphics.Path.Direction.CW)
+            Shadows.drawInset(c, shadowRect, 0f, barShadow, resources.displayMetrics.density, shadowPaint, shadowPath)
+        }
         if (lineW > 0f) c.drawRect(0f, height - lineW, width.toFloat(), height.toFloat(), linePaint)
     }
 
