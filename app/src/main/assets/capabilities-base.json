@@ -698,7 +698,12 @@
         "card_type",
         "styles",
         "sub_button",
-        "rows"
+        "rows",
+        "footer_mode",
+        "footer_full_width",
+        "footer_width",
+        "footer_bottom_offset",
+        "hide_main_background"
       ]
     },
     "empty-column": {

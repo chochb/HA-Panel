@@ -5,6 +5,27 @@
       "version": "1.46",
       "date": "2026-11-22",
       "kind": "card",
+      "type": "custom:bubble-card/sub-buttons",
+      "text": "footer_mode (schwebend unten, footer_full_width, footer_width, footer_bottom_offset, Platz am Seitenende), hide_main_background"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:bubble-card/sub_button",
+      "text": "untere Gruppe: fill_width standardmäßig an (gleich breite Knöpfe wie bubble-card)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "app",
+      "type": "layout",
+      "text": "dp-Breite aus Pixeln und App-Dichte statt configuration.screenWidthDp (blieb bei der Systemdichte; X2: 480 statt 435) – betrifft Abschnittsbreiten, Sichtbarkeit „screen“, Pop-up Desktop/Dialog"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
       "type": "custom:mushroom-entity-card",
       "text": "Mushroom-Karten: fehlende Entität wie renderNotFound (mdi:help, Badge „!“, „Entität nicht gefunden“); Regler nicht verfügbarer Entitäten grau und ohne Bedienung"
     },

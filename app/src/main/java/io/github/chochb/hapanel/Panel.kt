@@ -9,7 +9,7 @@ import org.json.JSONObject
 class Panel(val act: MainActivity) {
     val client: HaClient? get() = act.client
     var userId: String? = null
-    val screenWidthDp: Int get() = act.resources.configuration.screenWidthDp
+    val screenWidthDp: Int get() = act.resources.displayMetrics.let { (it.widthPixels / it.density).toInt() }
     var unsupported = 0
 
     private val binders = HashMap<String, MutableList<() -> Unit>>()
@@ -24,6 +24,8 @@ class Panel(val act: MainActivity) {
     var scope: MutableList<() -> Unit>? = null
     /** Wird nach ausgefuehrten Aktionen aufgerufen (Pop-up mit close_on_click). */
     var afterAction: (() -> Unit)? = null
+    /** Aufbau einer Ansicht: nimmt schwebende Fußleisten (Bubble sub-buttons footer_mode) entgegen; null in Pop-ups. */
+    var footerHost: ((View, JSONObject) -> Unit)? = null
 
     fun state(id: String): EntityState? = client?.states?.get(id)
 

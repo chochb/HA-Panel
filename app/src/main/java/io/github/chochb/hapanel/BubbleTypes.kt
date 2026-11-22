@@ -256,6 +256,22 @@ object BubbleTypes {
         val sb = c.opt("sub_button")
         if (sb is JSONObject && !sb.has("bottom") && sb.has("main")) sb.put("bottom", sb.optJSONArray("main"))
         if (sb is org.json.JSONArray) c.put("sub_button", JSONObject().put("bottom", sb))
+        val host = p.footerHost
+        if (card.optBoolean("footer_mode") && host != null && p.scope == null) {
+            // footer_mode: schwebend am unteren Rand der Ansicht (fixed), Fläche wie .bubble-container mit Schatten
+            // (2 2 40 rgba(0,0,0,.4) → Höhe 12), Raster-Zelle ohne Platz
+            val ctx = p.act
+            val row = bottom(c, p) ?: return View(ctx)
+            val bg = Theme.color(arrayOf("bubble-sub-buttons-main-background-color", "bubble-main-background-color", "background-color-2", "secondary-background-color"), C.BTN)
+            val r = Theme.len("var(--bubble-sub-buttons-border-radius, var(--bubble-border-radius, 32px))") ?: 32f
+            val box = FrameLayout(ctx).apply {
+                if (!card.optBoolean("hide_main_background")) { background = Bubble.surface(ctx, bg, r); elevation = ctx.dpf(12f) }
+                setPadding(ctx.dpi(8), ctx.dpi(10), ctx.dpi(8), ctx.dpi(10))
+                addView(row, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, ctx.dpi(36)))
+            }
+            host(box, card)
+            return View(ctx).apply { visibility = View.GONE }
+        }
         return bottom(c, p) ?: View(p.act)
     }
 

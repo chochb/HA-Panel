@@ -437,7 +437,9 @@ object Bubble {
         if (list.length() == 0) return null
         val ctx = p.act
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL or Gravity.END }
-        fun one(b: JSONObject, into: LinearLayout) {
+        fun one(b0: JSONObject, into: LinearLayout) {
+            // untere Gruppe: fill_width Standard an (bubble-card sub-button/changes.js)
+            val b = if (b0.has("fill_width")) b0 else JSONObject(b0.toString()).put("fill_width", true)
             val id = b.optString("entity").ifEmpty { null }
             val iconCfg = b.optString("icon").ifEmpty { null }
             if (isSelect(b, id) && id != null) {
@@ -762,8 +764,8 @@ object Bubble {
         // Breite: Desktop (ab 768 dp wie Bubbles @media min-width: 768px) width_desktop, sonst wie bisher;
         // Muster „Pop-up von oben“ (styles: .bubble-pop-up { top: 0 }) volle Breite oben, Ecken aus border-radius, Einblenden von oben
         val screenW = ctx.resources.displayMetrics.widthPixels
-        val cfgW = ctx.resources.configuration.screenWidthDp
-        val cfgH = ctx.resources.configuration.screenHeightDp
+        val cfgW = ctx.resources.displayMetrics.let { (it.widthPixels / it.density).toInt() }
+        val cfgH = ctx.resources.displayMetrics.let { (it.heightPixels / it.density).toInt() }
         val desktop = cfgW >= 768
         val top = BubbleStyles.popupTop(card)
         // popup_mode (bubble-card 3.2): default = volle Höhe; fit-content = Blatt unten in Inhaltshöhe;

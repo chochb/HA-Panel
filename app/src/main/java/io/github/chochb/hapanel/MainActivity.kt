@@ -606,7 +606,8 @@ class MainActivity : Activity(), HaClient.Listener {
         val scroll = ScrollView(this).apply { isFillViewport = true; isVerticalScrollBarEnabled = false }
         // Breite wie hui-sections-view: Rand 32 (8 bis 600 dp), Abschnitte 320..500 dp, Abstand 32,
         // Anzahl begrenzt durch max_columns (Standard 4) und die Summe der column_span
-        val wDp = resources.configuration.screenWidthDp
+        // dp-Breite aus Pixeln und App-Dichte (configuration.screenWidthDp bleibt bei der Systemdichte)
+        val wDp = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt()
         // Theme: --ha-view-sections-column-gap (32), -narrow-column-gap (8, bis 600 dp), -column-min-width (320), -column-max-width (500)
         val colGap = (if (wDp <= 600) Theme.px("ha-view-sections-narrow-column-gap") ?: 8f else Theme.px("ha-view-sections-column-gap") ?: 32f).toInt()
         val colMin = (Theme.px("ha-view-sections-column-min-width") ?: 320f).toInt().coerceAtLeast(1)
@@ -639,6 +640,8 @@ class MainActivity : Activity(), HaClient.Listener {
             Theme.withVars(if (headCenter) mapOf("card-text-align" to "center") else mapOf("card-text-align" to "start")) { Cards.create(c, p) }?.let { addHead(it) } }
         if (!badgesTop) addBadges()
 
+        val footers = ArrayList<Pair<View, JSONObject>>()
+        p.footerHost = { v, c -> footers += v to c }
         secs?.let { a ->
             // zeilenweise wie das CSS-Grid in HA (align-items: flex-start), Breiten in Pixeln exakt
             val innerPx = resources.displayMetrics.widthPixels - 2 * dpi(side)
@@ -678,12 +681,27 @@ class MainActivity : Activity(), HaClient.Listener {
             add(g, 12)
         }
         val footer = view.optJSONObject("footer")?.optJSONObject("card")?.let { c -> Cards.create(c, p) }
+        p.footerHost = null
 
         col.setPadding(col.paddingLeft, 0, col.paddingRight, dpi(rowGap))
         scroll.addView(col)
         val holder = FrameLayout(this)
         holder.addView(scroll, FrameLayout.LayoutParams(MATCH, MATCH))
         page.addView(holder, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        // Bubble sub-buttons footer_mode: unten schwebend; Breite footer_full_width (Rand 8 schmal bzw. 4) oder footer_width
+        // (Standard 500, unter 600 dp ganze Breite), höchstens Breite − 16; bottom footer_bottom_offset (16).
+        // Platz am Ende der Seite wie applyFooterPadding (Höhe + Abstand).
+        for ((fv, fc) in footers) {
+            val narrow = wDp < 600
+            val maxW = wDp - 16
+            val wFoot = when {
+                fc.optBoolean("footer_full_width") -> if (narrow) maxW else wDp - 8
+                else -> minOf(fc.optInt("footer_width", if (narrow) wDp else 500), maxW)
+            }
+            val off = fc.optInt("footer_bottom_offset", 16)
+            holder.addView(fv, FrameLayout.LayoutParams(dpi(wFoot), WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dpi(off) })
+            fv.addOnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob -> if (b - t != ob - ot) col.setPadding(col.paddingLeft, col.paddingTop, col.paddingRight, dpi(rowGap) + (b - t) + dpi(off)) }
+        }
         footer?.let {
             // Fußzeile wie hui-view-footer: hoechstens max_width (Standard 600), mittig, Rand 8 oben/unten; „sticky“
             // (bottom: row-gap 8): steht im Fluss nach den Abschnitten und bleibt beim Scrollen am unteren Rand über dem Inhalt
