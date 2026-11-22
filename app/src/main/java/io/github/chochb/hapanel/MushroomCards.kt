@@ -115,10 +115,10 @@ object MushroomChipsCard : CardType {
             "template" -> {
                 var iconName = "mdi:information-outline"; var col = C.TEXT
                 icon.set(iconName, col, false); showText(null)
-                c.optString("icon").takeIf { it.isNotEmpty() }?.let { Templates.render(p, it) { r -> iconName = r.trim().ifEmpty { iconName }; icon.set(iconName, col, false) } }
-                c.optString("icon_color").takeIf { it.isNotEmpty() }?.let { Templates.render(p, it) { r -> col = Templates.parseColor(r.trim()) ?: C.TEXT; icon.set(iconName, col, false) } }
-                c.optString("content").takeIf { it.isNotEmpty() }?.let { Templates.render(p, it) { r -> showText(r.trim()) } }
-                c.optString("picture").takeIf { it.isNotEmpty() }?.let { Templates.render(p, it) { r ->
+                c.optString("icon").takeIf { it.isNotEmpty() }?.let { Templates.render(p, it, Templates.mushVars(c)) { r -> iconName = r.trim().ifEmpty { iconName }; icon.set(iconName, col, false) } }
+                c.optString("icon_color").takeIf { it.isNotEmpty() }?.let { Templates.render(p, it, Templates.mushVars(c)) { r -> col = Templates.parseColor(r.trim()) ?: C.TEXT; icon.set(iconName, col, false) } }
+                c.optString("content").takeIf { it.isNotEmpty() }?.let { Templates.render(p, it, Templates.mushVars(c)) { r -> showText(r.trim()) } }
+                c.optString("picture").takeIf { it.isNotEmpty() }?.let { Templates.render(p, it, Templates.mushVars(c)) { r ->
                     val u = r.trim(); if (u.isNotEmpty()) { pic.visibility = View.VISIBLE; icon.visibility = View.GONE; Images.load(u, pic, ctx.dpi(58)) } } }
                 attachActions(box, p, c, id, if (id != null) "more-info" else "none", defHold = if (id != null) "more-info" else "none")
             }

@@ -472,7 +472,8 @@
         "max_volume",
         "show_name",
         "show_icon",
-        "main_buttons_alignment"
+        "main_buttons_alignment",
+        "card_layout"
       ],
       "values": {
         "main_buttons_position": {

@@ -297,7 +297,9 @@ object Bubble {
         val name = TextView(ctx).apply { textSize = 12f; setTextColor(C.TEXT); typeface = Theme.typeface(600); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
         val sub = TextView(ctx).apply { textSize = 12f; setTextColor(C.TEXT); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
         val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; addView(name); addView(sub) }
-        top.addView(iconBox, LinearLayout.LayoutParams(ctx.dpi(42), ctx.dpi(42)).apply { setMargins(ctx.dpi(8), ctx.dpi(6), ctx.dpi(6), ctx.dpi(6)) })
+        // card_layout normal: Symbol 38 (Rand 6), Wiedergabe 36; large (Standard im Abschnittsraster): 42 (Rand 8 links), 42
+        val largeL = BubbleButton.layoutOf(card).startsWith("large")
+        top.addView(iconBox, LinearLayout.LayoutParams(ctx.dpi(if (largeL) 42 else 38), ctx.dpi(if (largeL) 42 else 38)).apply { setMargins(ctx.dpi(if (largeL) 8 else 6), ctx.dpi(6), ctx.dpi(6), ctx.dpi(6)) })
         top.addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(4); marginEnd = ctx.dpi(8) })
         subButtons(card, p)?.let { top.addView(it, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginEnd = ctx.dpi(8) }) }
         col.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
@@ -310,7 +312,7 @@ object Bubble {
         val btnRadius = Theme.px("bubble-media-player-buttons-border-radius") ?: Theme.px("bubble-border-radius") ?: 28f
         fun mb(kind: String, ic: String, fn: () -> Unit) {
             val play = kind == "play"
-            val sz = if (play && !bottom) 42 else 36
+            val sz = if (play && !bottom && largeL) 42 else 36
             val v = FrameLayout(ctx).apply {
                 background = roundBg(if (play) accent else btnBg, ctx.dpf(minOf(btnRadius, sz / 2f).let { if (bottom && full) btnRadius else it }))
                 addView(IconView(ctx, 20, false).apply { set(ic, if (play) playIconColor else C.TEXT, false); tag = "icon" }, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))

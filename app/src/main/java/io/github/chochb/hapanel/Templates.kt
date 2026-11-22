@@ -19,11 +19,18 @@ import org.json.JSONObject
 /** Jinja-Vorlagen (live von HA gerendert), Markdown-Darstellung, card_mod-Hintergrund. */
 object Templates {
     /** Liefert das Ergebnis sofort (ohne {{ }}/{% %}) oder per render_template-Abo bei jeder Aenderung. */
-    fun render(p: Panel, tpl: String, onResult: (String) -> Unit) {
+    fun render(p: Panel, tpl: String, onResult: (String) -> Unit) = render(p, tpl, null, onResult)
+
+    /** Variablen wie Mushroom (entity, config, area; user ohne Namen) für die Vorlage. */
+    fun mushVars(card: JSONObject, entity: String? = card.optString("entity").ifEmpty { null }): JSONObject = JSONObject().apply {
+        put("config", card); entity?.let { put("entity", it) }; card.optString("area").ifEmpty { null }?.let { put("area", it) }
+    }
+
+    fun render(p: Panel, tpl: String, vars: JSONObject?, onResult: (String) -> Unit) {
         if (!tpl.contains("{{") && !tpl.contains("{%")) { onResult(tpl); return }
         val sn = Theme.snapshot()
         p.subscription { c ->
-            c.subscribe(JSONObject().put("type", "render_template").put("template", tpl).put("strict", false)) { ev ->
+            c.subscribe(JSONObject().put("type", "render_template").put("template", tpl).put("strict", false).apply { vars?.let { put("variables", it) } }) { ev ->
                 if (ev.has("result")) Theme.withScopes(sn) { onResult(ev.opt("result")?.let { if (it == JSONObject.NULL) "" else it.toString() } ?: "") }
             }
         }
@@ -247,6 +254,8 @@ object Templates {
     fun mushroomTemplate(card: JSONObject, p: Panel): View {
         val ctx = p.act
         val id = card.optString("entity").ifEmpty { null }
+        val vars = mushVars(card, id)
+        fun rv(t: String, cb: (String) -> Unit) = render(p, t, vars, cb)
         // layout: vertical (alte Form) bzw. vertical: true (Mushroom 5) = Symbol oben, Text darunter zentriert
         val vertical = card.optBoolean("vertical") || card.optString("layout") == "vertical"
         val root = LinearLayout(ctx).apply {
@@ -285,16 +294,16 @@ object Templates {
         var color = C.DIM
         fun paintIcon() = icon.set(iconName, color)
         paintIcon()
-        card.optString("icon").takeIf { it.isNotEmpty() }?.let { render(p, it) { r -> iconName = r.trim(); paintIcon() } }
+        card.optString("icon").takeIf { it.isNotEmpty() }?.let { rv(it) { r -> iconName = r.trim(); paintIcon() } }
         // Mushroom 5: ohne icon und picture kein Symbol
         var hasIcon = card.optString("icon").isNotEmpty()
         if (!hasIcon && card.optString("picture").isEmpty()) iconBox.visibility = View.GONE
         // icon_color (alte Form) bzw. color (Mushroom 5), beide als Vorlage
-        (card.optString("icon_color").ifEmpty { card.optString("color") }).takeIf { it.isNotEmpty() }?.let { render(p, it) { r -> color = parseColor(r) ?: C.DIM; paintIcon() } }
+        (card.optString("icon_color").ifEmpty { card.optString("color") }).takeIf { it.isNotEmpty() }?.let { rv(it) { r -> color = parseColor(r) ?: C.DIM; paintIcon() } }
         fun textsVis() { texts.visibility = if (primary.visibility == View.GONE && secondary.visibility == View.GONE) View.GONE else View.VISIBLE }
         primary.visibility = View.GONE; secondary.visibility = View.GONE; textsVis()
-        render(p, card.optString("primary")) { r -> primary.text = r.trim(); primary.visibility = if (r.isBlank()) View.GONE else View.VISIBLE; textsVis() }
-        render(p, card.optString("secondary")) { r -> secondary.text = r.trim(); secondary.visibility = if (r.isBlank()) View.GONE else View.VISIBLE; textsVis() }
+        rv(card.optString("primary")) { r -> primary.text = r.trim(); primary.visibility = if (r.isBlank()) View.GONE else View.VISIBLE; textsVis() }
+        rv(card.optString("secondary")) { r -> secondary.text = r.trim(); secondary.visibility = if (r.isBlank()) View.GONE else View.VISIBLE; textsVis() }
         // badge_icon/badge_text/badge_color, picture (alle als Vorlage)
         var bIcon: String? = null; var bText: String? = null; var bColor: Int? = null
         fun paintBadge() {
@@ -303,10 +312,10 @@ object Templates {
             if (!bText.isNullOrBlank()) { badgeTxt.text = bText; badgeTxt.visibility = View.VISIBLE; badgeIco.visibility = View.GONE }
             else { badgeIco.set(bIcon, Color.WHITE, false); badgeIco.visibility = View.VISIBLE; badgeTxt.visibility = View.GONE }
         }
-        card.optString("badge_icon").takeIf { it.isNotEmpty() }?.let { render(p, it) { r -> bIcon = r.trim(); paintBadge() } }
-        card.optString("badge_text").takeIf { it.isNotEmpty() }?.let { render(p, it) { r -> bText = r.trim(); paintBadge() } }
-        card.optString("badge_color").takeIf { it.isNotEmpty() }?.let { render(p, it) { r -> bColor = parseColor(r); paintBadge() } }
-        card.optString("picture").takeIf { it.isNotEmpty() }?.let { render(p, it) { r -> val u = r.trim()
+        card.optString("badge_icon").takeIf { it.isNotEmpty() }?.let { rv(it) { r -> bIcon = r.trim(); paintBadge() } }
+        card.optString("badge_text").takeIf { it.isNotEmpty() }?.let { rv(it) { r -> bText = r.trim(); paintBadge() } }
+        card.optString("badge_color").takeIf { it.isNotEmpty() }?.let { rv(it) { r -> bColor = parseColor(r); paintBadge() } }
+        card.optString("picture").takeIf { it.isNotEmpty() }?.let { rv(it) { r -> val u = r.trim()
             if (u.isNotEmpty()) { iconBox.visibility = View.VISIBLE; pic.visibility = View.VISIBLE; icon.visibility = View.INVISIBLE; Images.load(u, pic, ctx.dpi(72)) }
             else { pic.visibility = View.GONE; icon.visibility = View.VISIBLE; if (!hasIcon) iconBox.visibility = View.GONE } } }
         CardMod.watch(card, p) { s ->

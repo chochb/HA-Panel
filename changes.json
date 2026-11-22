@@ -5,6 +5,34 @@
       "version": "1.46",
       "date": "2026-11-22",
       "kind": "card",
+      "type": "custom:mushroom-template-card",
+      "text": "Vorlagen mit Variablen entity, config, area (wie Mushroom)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "badge",
+      "type": "custom:mushroom-template-badge",
+      "text": "Vorlagen mit Variablen entity, config, area; Label wurde auf Breite des Inhalts abgeschnitten (behoben)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:mushroom-chips-card/template",
+      "text": "Vorlagen mit Variablen entity, config, area"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:bubble-card/media-player",
+      "text": "card_layout normal: Symbol 38, Wiedergabe 36"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
       "type": "custom:bubble-card/sub_button",
       "text": "content_layout (icon-top/-bottom/-right), Bild der Entität (20, rund) außer bei icon oder force_icon"
     },

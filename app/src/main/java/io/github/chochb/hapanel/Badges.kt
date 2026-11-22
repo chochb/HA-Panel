@@ -66,7 +66,9 @@ object Badges {
         val label = TextView(ctx).apply { haFont("var(--ha-badge-font-size, var(--ha-font-size-s))", 10f); setTextColor(C.DIM); visibility = View.GONE }
         // eigene Spalte mit Label (Jinja) statt der des Entity-Badges
         (text.parent as? android.view.ViewGroup)?.let { pill.removeView(it as View); it.removeView(text) }
-        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(label); addView(text) }
+        // Spalte nach dem breitesten Text (beide WRAP; MATCH_PARENT in einer WRAP-Spalte schnitt das Label ab)
+        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
+            addView(label, LinearLayout.LayoutParams(WRAP, WRAP)); addView(text, LinearLayout.LayoutParams(WRAP, WRAP)) }
         pill.addView(col, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.space(2) })
         val id = card.optString("entity").ifEmpty { null }
         var style: CardMod.Style? = CardMod.static(card)
@@ -81,10 +83,10 @@ object Badges {
             val name = iconName.ifEmpty { null } ?: id?.let { Icons.forEntity(it, p.state(it)) }
             if (name == null) icon.visibility = View.GONE else { icon.visibility = View.VISIBLE; icon.set(name, c, false) }
         }
-        Templates.render(p, card.optString("icon")) { iconName = it.trim(); apply() }
-        Templates.render(p, card.optString("color")) { colorName = it.trim(); apply() }
-        Templates.render(p, card.optString("content")) { r -> text.text = r.trim(); text.visibility = if (r.isBlank()) View.GONE else View.VISIBLE }
-        Templates.render(p, card.optString("label")) { r -> label.text = r.trim(); label.visibility = if (r.isBlank()) View.GONE else View.VISIBLE }
+        Templates.render(p, card.optString("icon"), Templates.mushVars(card)) { iconName = it.trim(); apply() }
+        Templates.render(p, card.optString("color"), Templates.mushVars(card)) { colorName = it.trim(); apply() }
+        Templates.render(p, card.optString("content"), Templates.mushVars(card)) { r -> text.text = r.trim(); text.visibility = if (r.isBlank()) View.GONE else View.VISIBLE }
+        Templates.render(p, card.optString("label"), Templates.mushVars(card)) { r -> label.text = r.trim(); label.visibility = if (r.isBlank()) View.GONE else View.VISIBLE }
         CardMod.watch(card, p) { style = it; apply() }
         if (id != null) p.bind(id) { apply() }
         apply()
