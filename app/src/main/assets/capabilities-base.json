@@ -388,7 +388,10 @@
         "trigger_state",
         "trigger_close",
         "show_previous_button",
-        "buttons_position"
+        "buttons_position",
+        "shadow_opacity",
+        "full_width_on_mobile",
+        "slide_to_close"
       ],
       "values": {
         "popup_mode": {
@@ -403,7 +406,13 @@
       "superfluous": [
         "background_update",
         "performance_mode"
-      ]
+      ],
+      "partial": {
+        "slide_to_close": {
+          "en": "Slide down works on the header only",
+          "de": "Nach unten ziehen nur am Kopf"
+        }
+      }
     },
     "sub_button": {
       "keys": [

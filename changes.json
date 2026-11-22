@@ -5,6 +5,20 @@
       "version": "1.46",
       "date": "2026-11-22",
       "kind": "card",
+      "type": "custom:bubble-card/pop-up",
+      "text": "shadow_opacity, full_width_on_mobile, slide_to_close (am Kopf nach unten ziehen)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "app",
+      "type": "sections",
+      "text": "Schutz gegen unplausible Kartenhöhen (> 100000 px) mit Protokoll – einmal beobachtet, Ursache offen"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
       "type": "custom:bubble-card/sub-buttons",
       "text": "footer_mode (schwebend unten, footer_full_width, footer_width, footer_bottom_offset, Platz am Seitenende), hide_main_background"
     },

@@ -781,6 +781,8 @@ object Bubble {
             desktop && card.optString("width_desktop").isNotEmpty() ->
                 Theme.len(card.optString("width_desktop"), cfgW.toFloat())?.let { ctx.dpf(it).toInt().coerceAtMost(screenW) }
             top || sheet -> screenW
+            // full_width_on_mobile: zentrierter Dialog auf Mobilgeräten über die ganze Breite
+            dialog && !desktop && card.optBoolean("full_width_on_mobile") -> screenW
             else -> null
         } ?: if (desktop) (screenW * 0.94).toInt() else screenW
         // Mobil wie bubble-card (unter 768 dp): volle Breite, von 56 dp (+ margin_top_mobile) unter dem oberen Rand bis unten,
@@ -810,6 +812,27 @@ object Bubble {
             d.window?.setWindowAnimations(0)
             col.alpha = 0f
             col.post { col.translationY = -col.height.toFloat(); col.alpha = 1f; col.animate().translationY(0f).setDuration(280).start() }
+        }
+        // shadow_opacity (0–100, Standard 0; Stil home-assistant 100): Schatten 0 0 50 rgba(0,0,0,o) – als Höhe angenähert
+        val shOp = card.optDouble("shadow_opacity", if (card.optString("popup_style") == "home-assistant") 100.0 else 0.0).coerceIn(0.0, 100.0)
+        if (shOp > 0) col.elevation = ctx.dpf((24 * shOp / 100).toFloat())
+        // slide_to_close (Standard an, „header“ nur am Kopf, false aus): nach unten ziehen schließt (hier am Kopf)
+        if (card.opt("slide_to_close") != false && card.optBoolean("show_header", true) && col.childCount > 1) {
+            val head = col.getChildAt(0)
+            var y0 = 0f; var dragging = false
+            head.setOnTouchListener { _, e ->
+                when (e.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> { y0 = e.rawY; dragging = false }
+                    android.view.MotionEvent.ACTION_MOVE -> { val dy = e.rawY - y0
+                        if (dy > ctx.dpf(8f)) dragging = true
+                        if (dragging && !top && !dialog) col.translationY = dy.coerceAtLeast(0f) }
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                        val dy = e.rawY - y0
+                        if (dragging && dy > ctx.dpf(80f)) d.dismiss() else col.animate().translationY(0f).setDuration(150).start()
+                    }
+                }
+                dragging
+            }
         }
         // Abdunklung wie .bubble-backdrop: Farbe --bubble-backdrop-background-color, Filter --bubble-backdrop-filter
         // bzw. blur(backdrop_blur) aus der Karte; gezeichnet über der Momentaufnahme der Seite (Backdrop.scrim)

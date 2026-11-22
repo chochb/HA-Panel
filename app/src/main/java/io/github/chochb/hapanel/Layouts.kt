@@ -82,7 +82,12 @@ class SectionGrid(ctx: Context, private val columns: Int = 12) : ViewGroup(ctx) 
             else MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
             c.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), hs)
         }
-        val tracks = trackSizes(occ.size, (0 until n).filter { pr[it] >= 0 }.map { Triple(pr[it], prs[it], getChildAt(it).measuredHeight) })
+        // Schutz: einmal (22.11.2026, X2) lieferte eine Karte im ersten Durchgang eine Höhe um 2^29 – Seite dann leer.
+        // Solche Werte als 0 werten und mit Klasse protokollieren (Ursache offen).
+        fun h(i: Int): Int { val v = getChildAt(i).measuredHeight
+            if (v > 100_000) { android.util.Log.w("HaPanelLog", "Kartenhöhe unplausibel: ${getChildAt(i).javaClass.simpleName} $v"); return 0 }
+            return v }
+        val tracks = trackSizes(occ.size, (0 until n).filter { pr[it] >= 0 }.map { Triple(pr[it], prs[it], h(it)) })
         val top = IntArray(tracks.size + 1)
         for (t in tracks.indices) top[t + 1] = top[t] + tracks[t] + rgap
         for (i in 0 until n) {
