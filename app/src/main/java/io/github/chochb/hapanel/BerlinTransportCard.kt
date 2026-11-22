@@ -234,7 +234,7 @@ object BerlinTransportCard : CardType {
                 val rel = if (ts == null) "NaN" else (Math.round((ts - now) / 60_000.0) - w).toString()
                 time.addView(text("$rel′ ", 14f, 28f, c(C.TEXT), bold = true, italic = true).apply { strike(cancelled) })
             }
-            if (showAbs) time.addView(text(if (d.isNull("time")) "" else d.optString("time"), 14f, 28f, c(C.TEXT), bold = true).apply { strike(cancelled) })
+            if (showAbs) time.addView(text(absTime(d), 14f, 28f, c(C.TEXT), bold = true).apply { strike(cancelled) })
             if (showDelay) {
                 // delay in s; null → leer; > 0 rot mit +, sonst grün („+0“ bei 0)
                 val delay = if (d.isNull("delay")) null else d.optDouble("delay") / 60.0
@@ -251,6 +251,15 @@ object BerlinTransportCard : CardType {
 
         /** Zahl wie JS (ganze Zahlen ohne Nachkommastellen). */
         private fun num(v: Double): String = if (v == Math.floor(v)) v.toLong().toString() else v.toString()
+
+        /** Abfahrtszeit: Attribut time (Karte v0.1.0), sonst HH:MM aus timestamp in Gerätezeit (v0.1.2). */
+        private fun absTime(d: JSONObject): String {
+            val t = if (d.isNull("time")) "" else d.optString("time")
+            if (t.isNotEmpty()) return t
+            val ts = parseTs(d.optString("timestamp")) ?: return ""
+            return java.time.Instant.ofEpochMilli(ts).atZone(java.time.ZoneId.systemDefault())
+                .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+        }
 
         private fun parseTs(s: String): Long? = try {
             java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli()
