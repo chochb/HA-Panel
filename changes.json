@@ -5,6 +5,34 @@
       "version": "1.46",
       "date": "2026-11-22",
       "kind": "card",
+      "type": "picture-elements",
+      "text": "dark_mode_image (war nur spezifiziert), dark_mode_filter (brightness/invert/grayscale/opacity), entity mit state_image"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "calendar",
+      "text": "show_add_event/add_event_* als teilweise (kein Knopf)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "history-graph",
+      "text": "label_position als teilweise"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "area",
+      "text": "camera_view als teilweise (Standbild)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
       "type": "shortcut",
       "text": "neu nach hui-shortcut-card: Kachel mit label/description/icon/color/vertical, Vorgaben aus der Aktion (Ansicht, Assist, Dienst, URL); vorher als button"
     },

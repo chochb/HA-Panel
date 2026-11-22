@@ -20,7 +20,10 @@ object CalendarCardType : CardType {
     override val types = setOf("calendar")
     override val specs = mapOf("calendar" to """
         {"keys": ["entities", "title", "initial_view", "theme"],
-         "values": {"initial_view": {"allowed": ["dayGridMonth", "dayGridDay", "listWeek"]}}}
+         "values": {"initial_view": {"allowed": ["dayGridMonth", "dayGridDay", "listWeek"]}},
+         "partial": {"show_add_event": {"en": "No 'add event' button", "de": "Ohne Knopf „Termin hinzufügen“"},
+                     "add_event_size": {"en": "No 'add event' button", "de": "Ohne Knopf „Termin hinzufügen“"},
+                     "add_event_style": {"en": "No 'add event' button", "de": "Ohne Knopf „Termin hinzufügen“"}}}
     """.trimIndent())
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(4, 4)

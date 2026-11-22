@@ -316,7 +316,8 @@ object HistoryGraphCard : CardType {
           "keys": ["entities", "title", "hours_to_show", "min_y_axis", "max_y_axis", "fit_y_data", "hide_legend"],
           "partial": {
             "logarithmic_scale": {"en": "Shown with a linear scale", "de": "Wird linear dargestellt"},
-            "split_device_classes": {"en": "Charts are split by unit only", "de": "Diagramme werden nur nach Einheit getrennt"}
+            "split_device_classes": {"en": "Charts are split by unit only", "de": "Diagramme werden nur nach Einheit getrennt"},
+            "label_position": {"en": "Labels always beside the chart", "de": "Beschriftung immer neben dem Diagramm"}
           },
           "superfluous": ["expand_legend", "show_names", "refresh_interval"]
         }
@@ -413,7 +414,7 @@ object StatisticCard : CardType {
           "keys": ["entity", "name", "icon", "unit", "stat_type", "period", "theme"],
           "values": {"stat_type": {"allowed": ["change", "max", "min", "mean"]}},
           "partial": {"energy_date_selection": {"en": "Ignored: the display has no energy date selection", "de": "Ohne Wirkung: Das Display hat keine Energie-Datumsauswahl"}},
-          "superfluous": ["footer", "collection_key"]
+          "superfluous": ["footer", "collection_key", "entities"]
         }
     """.trimIndent())
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(6, 2)

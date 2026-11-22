@@ -20,7 +20,7 @@ import kotlin.math.roundToInt
 object PictureElementsCardType : CardType {
     override val types = setOf("picture-elements")
     override val specs = mapOf("picture-elements" to """
-        {"keys": ["image", "image_entity", "camera_image", "camera_view", "elements", "title", "aspect_ratio", "theme", "state_filter", "dark_mode_image"],
+        {"keys": ["image", "image_entity", "camera_image", "camera_view", "elements", "title", "aspect_ratio", "theme", "state_filter", "dark_mode_image", "dark_mode_filter", "entity", "state_image"],
          "partial": {"elements": {"en": "Supported: state-icon, state-label, state-badge, icon, service-button, image, conditional; style: left, top, transform, color, font-size",
                                   "de": "Unterstützt: state-icon, state-label, state-badge, icon, service-button, image, conditional; style: left, top, transform, color, font-size"}}}
     """.trimIndent())
@@ -82,12 +82,22 @@ object PictureElementsCardType : CardType {
             val d = iv.drawable ?: return
             if (d.intrinsicWidth > 0) { ratio = d.intrinsicHeight.toFloat() / d.intrinsicWidth; stage.requestLayout() }
         }
-        val img = card.optString("image").ifEmpty { null }
+        // dark_mode_image im Dunkelmodus statt image; dark_mode_filter (brightness/invert/grayscale) als Farbmatrix
+        val dark = Theme.dark
+        val img = (if (dark) card.optString("dark_mode_image").ifEmpty { null } else null) ?: card.optString("image").ifEmpty { null }
+        if (dark) card.optString("dark_mode_filter").ifEmpty { null }?.let { f -> cssFilter(f)?.let { iv.colorFilter = it } }
         val imgEnt = card.optString("image_entity").ifEmpty { null } ?: card.optString("camera_image").ifEmpty { null }
+        // state_image: Bild je Zustand von entity (hui-image), sonst image
+        val stEnt = card.optString("entity").ifEmpty { null }
+        val stImg = card.optJSONObject("state_image")
         when {
             imgEnt != null -> p.bind(imgEnt) { Images.load(p.state(imgEnt)?.attrs?.optString("entity_picture")?.ifEmpty { null } ?: img, iv, size) { loaded(it) } }
+            stEnt != null && stImg != null -> { var last: String? = null
+                p.bind(stEnt) { val u = stImg.optString(p.state(stEnt)?.state ?: "").ifEmpty { null } ?: img
+                    if (u != last) { last = u; if (u != null) Images.load(u, iv, size) { loaded(it) } } } }
             img != null -> Images.load(img, iv, size) { loaded(it) }
         }
+        if (stEnt != null && card.has("tap_action")) attachActions(stage, p, card, stEnt, "more-info", defHold = "more-info")
         addElements(card.optJSONArray("elements") ?: JSONArray(), stage, p)
         // Rahmen mit Radius/Hintergrund wie ha-card; Höhe aus der Bühne
         val root = FrameLayout(ctx).apply {
@@ -207,4 +217,23 @@ object PictureElementsCardType : CardType {
             }
         }
     }
+}
+
+/** Einfache CSS-Filter (brightness, invert, grayscale, opacity) als Farbmatrix; sonst null. */
+internal fun cssFilter(f: String): android.graphics.ColorMatrixColorFilter? {
+    val m = android.graphics.ColorMatrix()
+    var any = false
+    Regex("(brightness|invert|grayscale|opacity)\\(([0-9.]+)(%?)\\)").findAll(f).forEach { r ->
+        val v = r.groupValues[2].toFloatOrNull() ?: return@forEach
+        val x = if (r.groupValues[3] == "%") v / 100f else v
+        val n = android.graphics.ColorMatrix()
+        when (r.groupValues[1]) {
+            "brightness" -> n.setScale(x, x, x, 1f)
+            "invert" -> n.set(floatArrayOf(1 - 2 * x, 0f, 0f, 0f, 255 * x, 0f, 1 - 2 * x, 0f, 0f, 255 * x, 0f, 0f, 1 - 2 * x, 0f, 255 * x, 0f, 0f, 0f, 1f, 0f))
+            "grayscale" -> n.setSaturation(1 - x)
+            "opacity" -> n.setScale(1f, 1f, 1f, x)
+        }
+        m.postConcat(n); any = true
+    }
+    return if (any) android.graphics.ColorMatrixColorFilter(m) else null
 }
