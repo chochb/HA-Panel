@@ -5,6 +5,13 @@
       "version": "1.46",
       "date": "2026-11-22",
       "kind": "card",
+      "type": "custom:bubble-card/pop-up",
+      "text": "popup_style classic/home-assistant: Kopf wie HA-Detaildialog (ohne Fläche, Name 20/500, Schalter, Aktionsknöpfe 36, Griff), Fläche home-assistant deckend ohne Unschärfe, Breite 580; offen: Farbe der Aktionsknöpfe, Blattgeometrie"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
       "type": "water-sankey",
       "text": "Neu: Wasserfluss des Tages (Quellen, Etagen/Bereiche, Geräte); ohne Daten Hinweis wie HA"
     },

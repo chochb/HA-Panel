@@ -47,7 +47,7 @@ object Bubble {
      */
     private fun popupSurface(card: JSONObject, radii: FloatArray): android.graphics.drawable.Drawable {
         val bd = card.optString("backdrop_blur").let { it.isNotEmpty() && it != "0" }
-        val blur = if (!card.optBoolean("hide_backdrop") && bd) 0f else card.optString("bg_blur").toFloatOrNull() ?: 10f
+        val blur = if (!card.optBoolean("hide_backdrop") && bd) 0f else card.optString("bg_blur").toFloatOrNull() ?: if (haStyle(card)) 0f else 10f
         val f = if (blur > 0f) Backdrop.filterOf("blur(${blur}px)") else null
         return Backdrop.dialogSurface(popupBg(card), radii, f, useDialogFilter = false)
     }
@@ -68,10 +68,16 @@ object Bubble {
         (Color.red(c) * light).toInt().coerceAtMost(255), (Color.green(c) * light).toInt().coerceAtMost(255), (Color.blue(c) * light).toInt().coerceAtMost(255))
 
     /** --bubble-pop-up-background-color wie bubble-card: bg_color (sonst Kartenfläche) mit bg_opacity (88) und Helligkeit 1,02. */
+    /** popup_style: bubble (Standard), classic (Kopf wie HA-Detaildialog), home-assistant (ganzer Dialog). */
+    internal fun popupStyle(card: JSONObject) = card.optString("popup_style").takeIf { it == "classic" || it == "home-assistant" } ?: "bubble"
+    internal fun haStyle(card: JSONObject) = popupStyle(card) == "home-assistant"
+
     private fun popupColor(card: JSONObject): Int? {
         val base = card.optString("bg_color").ifEmpty { null }?.let { Theme.parse(it) } ?: cardBase() ?: return null
-        val op = (card.optString("bg_opacity").toFloatOrNull() ?: 88f) / 100f
-        return rgba(base, op, 1.02f)
+        // popup_style home-assistant: deckend, ohne Aufhellung (HOME_ASSISTANT_STYLE_DEFAULTS)
+        val ha = haStyle(card)
+        val op = (card.optString("bg_opacity").toFloatOrNull() ?: if (ha) 100f else 88f) / 100f
+        return rgba(base, op, card.optString("bg_lightness").toFloatOrNull() ?: if (ha) 1f else 1.02f)
     }
 
     /**
@@ -688,6 +694,14 @@ object Bubble {
         if (!hc.has("name") && !hc.has("entity")) hc.put("name", "")
         if (!hc.has("card_layout")) hc.put("card_layout", "normal")
         hc.put("card_type", "button").put("_popup_header", true)
+        // classic/home-assistant: Kopf wie ha-more-info-dialog – Taste ohne Fläche, Name 20/500, Symbol ohne Kreis 36,
+        // als Schalter (effectiveButtonType), Aktionsknöpfe 36 mit Unterknopf-Fläche, Zeile mind. 56, padding 0 18 12
+        val classic = popupStyle(card) != "bubble"
+        if (classic) {
+            hc.put("button_type", "switch")
+            hc.put("styles", card.optString("styles") + "\n.bubble-button-card-container { background-color: transparent; }\n.bubble-background { display: none; }" +
+                "\n.bubble-name { font-size: 20px; font-weight: 500; }\n.bubble-icon-container { background-color: transparent; }")
+        }
         // Stil-Standard: .bubble-header (Fläche, Radius, opacity; color/Schrift für Name und Symbol) auf die Kopf-Taste übertragen
         val hp = BubbleStyles.props(card, "bubble-header").filterValues { !it.contains("\${") }
         if (hp.isNotEmpty()) {
@@ -703,20 +717,30 @@ object Bubble {
         val title = BubbleButton.create(hc, p, "button")
         // .bubble-header-actions: Zurück (show_previous_button) und Schließen (show_close_button), Abstand 14;
         // buttons_position: left stellt sie vor die Kopf-Taste (close-button-left)
-        val actBg = Theme.color(arrayOf("bubble-pop-up-main-background-color", "bubble-secondary-background-color", "background-color", "secondary-background-color"), C.BTN)
+        val actBg = if (classic) Theme.color(arrayOf("bubble-main-background-color", "background-color-2", "secondary-background-color"), C.BTN)
+            else Theme.color(arrayOf("bubble-pop-up-main-background-color", "bubble-secondary-background-color", "background-color", "secondary-background-color"), C.BTN)
+        val actSize = if (classic) 36 else 56; val actGap = if (classic) 8 else 14
         val acts = ArrayList<View>()
         if (card.optBoolean("show_previous_button", false)) acts += iconButton(ctx, "mdi:arrow-left") {
             val prev = popupPrev[card.optString("hash")]
             if (prev != null && popups.containsKey(prev)) p.act.window.decorView.post { goingBack = true; openPopup(prev, p); goingBack = false } else onClose()
-        }.apply { background = roundBg(actBg, ctx.dpf(25f)) }
-        if (card.optBoolean("show_close_button", true)) acts += iconButton(ctx, "mdi:close") { onClose() }.apply { background = roundBg(actBg, ctx.dpf(25f)) }
+        }.apply { background = roundBg(actBg, ctx.dpf(if (classic) 18f else 25f)) }
+        if (card.optBoolean("show_close_button", true)) acts += iconButton(ctx, "mdi:close") { onClose() }.apply { background = roundBg(actBg, ctx.dpf(if (classic) 18f else 25f)) }
+        // classic: Schließen-Symbol 20
+        if (classic) acts.forEach { (it as? android.widget.TextView)?.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 20f) }
         val left = card.optString("buttons_position") == "left"
-        fun addActs() = acts.forEachIndexed { i, a -> head.addView(a, LinearLayout.LayoutParams(ctx.dpi(56), ctx.dpi(56)).apply { if (i > 0) marginStart = ctx.dpi(14) }) }
+        fun addActs() = acts.forEachIndexed { i, a -> head.addView(a, LinearLayout.LayoutParams(ctx.dpi(actSize), ctx.dpi(actSize)).apply { if (i > 0) marginStart = ctx.dpi(actGap) }) }
         if (left) addActs()
-        head.addView(title, LinearLayout.LayoutParams(0, ctx.dpi(56), 1f).apply {
-            if (acts.isNotEmpty()) { if (left) marginStart = ctx.dpi(14) else marginEnd = ctx.dpi(14) } })
+        head.addView(title, LinearLayout.LayoutParams(0, ctx.dpi(if (classic) 48 else 56), 1f).apply {
+            if (acts.isNotEmpty()) { if (left) marginStart = ctx.dpi(actGap) else marginEnd = ctx.dpi(actGap) } })
+        if (classic) { head.minimumHeight = ctx.dpi(56); head.setPadding(ctx.dpi(4), 0, ctx.dpi(4), ctx.dpi(12) - ctx.dpi(12)) }
         if (!left) addActs()
         // show_header: false blendet die Kopfzeile samt Schließen aus (Schließen per Zurück bzw. außerhalb tippen)
+        // classic: Griff 40 × 4 (--divider-color) oben mittig, außer mittiger Dialog
+        if (classic) col.clipToPadding = false
+        if (classic && card.optString("popup_mode") != "centered") col.addView(View(ctx).apply {
+            background = roundBg(Theme.color("divider-color", HaUi.alpha(C.DIM, 0.3f)), ctx.dpf(2f)) },
+            LinearLayout.LayoutParams(ctx.dpi(40), ctx.dpi(4)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = -ctx.dpi(8); bottomMargin = ctx.dpi(4) })
         if (card.optBoolean("show_header", true)) col.addView(head)
         val grid = SectionGrid(ctx)
         val prev = p.scope
@@ -804,7 +828,7 @@ object Bubble {
         val radius = ctx.dpf(Theme.len("var(--bubble-pop-up-border-radius, var(--bubble-border-radius, 42px))") ?: 42f)
         val w = when {
             // Dialog: width calc(100vw - 32px), höchstens --desktop-width (width_desktop, sonst 540px)
-            dialog -> minOf(screenW - ctx.dpi(32), ctx.dpf(Theme.len(card.optString("width_desktop").ifEmpty { "540px" }, cfgW.toFloat()) ?: 540f).toInt())
+            dialog -> minOf(screenW - ctx.dpi(32), ctx.dpf(Theme.len(card.optString("width_desktop").ifEmpty { if (haStyle(card)) "var(--ha-dialog-width-md, 580px)" else "540px" }, cfgW.toFloat()) ?: 540f).toInt())
             desktop && card.optString("width_desktop").isNotEmpty() ->
                 Theme.len(card.optString("width_desktop"), cfgW.toFloat())?.let { ctx.dpf(it).toInt().coerceAtMost(screenW) }
             top || sheet -> screenW

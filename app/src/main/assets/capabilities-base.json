@@ -425,7 +425,8 @@
         "shadow_opacity",
         "full_width_on_mobile",
         "slide_to_close",
-        "margin"
+        "margin",
+        "popup_style"
       ],
       "values": {
         "popup_mode": {
@@ -451,8 +452,8 @@
           "de": "Höhe des Desktop-Pop-ups nicht verringert"
         },
         "popup_style": {
-          "en": "Always shown in Bubble style",
-          "de": "Immer im Bubble-Stil"
+          "en": "classic/home-assistant: header and surface like the HA dialog; sheet geometry of home-assistant not reproduced",
+          "de": "classic/home-assistant: Kopf und Fläche wie der HA-Dialog; Blattgeometrie von home-assistant nicht nachgebildet"
         }
       }
     },
