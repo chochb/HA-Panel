@@ -269,7 +269,7 @@ class MushNumber(ctx: Context, private val onChange: (Double) -> Unit) : LinearL
 
 object MushroomEntityCard : CardType {
     override val types = setOf("custom:mushroom-entity-card")
-    override val specs = mapOf("custom:mushroom-entity-card" to """{"keys": [${Mush.keys("icon_color")}]}""")
+    override val specs = mapOf("custom:mushroom-entity-card" to """{"keys": ["entity", "name", "icon", "icon_type", "layout", "fill_container", "primary_info", "secondary_info", "tap_action", "hold_action", "double_tap_action", "vertical", "hide_icon", "hide_name", "hide_state", "use_entity_picture", "icon_color"]}""")
     override fun defaultSize(card: JSONObject) = Mush.grid(card, false)
     override fun create(card: JSONObject, p: Panel): View? {
         val id = card.optString("entity").ifEmpty { return null }
@@ -287,7 +287,7 @@ object MushroomEntityCard : CardType {
 
 object MushroomPersonCard : CardType {
     override val types = setOf("custom:mushroom-person-card")
-    override val specs = mapOf("custom:mushroom-person-card" to """{"keys": [${Mush.keys()}]}""")
+    override val specs = mapOf("custom:mushroom-person-card" to """{"keys": ["entity", "name", "icon", "icon_type", "layout", "fill_container", "primary_info", "secondary_info", "tap_action", "hold_action", "double_tap_action", "vertical", "hide_icon", "hide_name", "hide_state", "use_entity_picture"]}""")
     override fun defaultSize(card: JSONObject) = Mush.grid(card, false)
     override fun create(card: JSONObject, p: Panel): View? {
         val id = card.optString("entity").ifEmpty { return null }
@@ -313,7 +313,7 @@ object MushroomPersonCard : CardType {
 
 object MushroomLightCard : CardType {
     override val types = setOf("custom:mushroom-light-card")
-    override val specs = mapOf("custom:mushroom-light-card" to """{"keys": [${Mush.keys("icon_color", "show_brightness_control", "show_color_temp_control", "show_color_control", "collapsible_controls", "use_light_color")}]}""")
+    override val specs = mapOf("custom:mushroom-light-card" to """{"keys": ["entity", "name", "icon", "icon_type", "layout", "fill_container", "primary_info", "secondary_info", "tap_action", "hold_action", "double_tap_action", "vertical", "hide_icon", "hide_name", "hide_state", "use_entity_picture", "icon_color", "show_brightness_control", "show_color_temp_control", "show_color_control", "collapsible_controls", "use_light_color"]}""")
     override fun defaultSize(card: JSONObject) = Mush.grid(card, card.optBoolean("show_brightness_control") || card.optBoolean("show_color_temp_control") || card.optBoolean("show_color_control"))
     override fun create(card: JSONObject, p: Panel): View? {
         val id = card.optString("entity").ifEmpty { return null }
@@ -372,7 +372,7 @@ object MushroomLightCard : CardType {
 
 object MushroomFanCard : CardType {
     override val types = setOf("custom:mushroom-fan-card")
-    override val specs = mapOf("custom:mushroom-fan-card" to """{"keys": [${Mush.keys("icon_animation", "show_percentage_control", "show_oscillate_control", "show_direction_control", "collapsible_controls")}],
+    override val specs = mapOf("custom:mushroom-fan-card" to """{"keys": ["entity", "name", "icon", "icon_type", "layout", "fill_container", "primary_info", "secondary_info", "tap_action", "hold_action", "double_tap_action", "vertical", "hide_icon", "hide_name", "hide_state", "use_entity_picture", "icon_animation", "show_percentage_control", "show_oscillate_control", "show_direction_control", "collapsible_controls"],
         "partial": {"icon_animation": {"en": "Icon does not spin", "de": "Symbol dreht sich nicht"}}}""")
     override fun defaultSize(card: JSONObject) = Mush.grid(card, card.optBoolean("show_percentage_control") || card.optBoolean("show_oscillate_control") || card.optBoolean("show_direction_control"))
     override fun create(card: JSONObject, p: Panel): View? {
@@ -402,7 +402,7 @@ object MushroomFanCard : CardType {
 
 object MushroomCoverCard : CardType {
     override val types = setOf("custom:mushroom-cover-card")
-    override val specs = mapOf("custom:mushroom-cover-card" to """{"keys": [${Mush.keys("show_buttons_control", "show_position_control", "show_tilt_position_control")}]}""")
+    override val specs = mapOf("custom:mushroom-cover-card" to """{"keys": ["entity", "name", "icon", "icon_type", "layout", "fill_container", "primary_info", "secondary_info", "tap_action", "hold_action", "double_tap_action", "vertical", "hide_icon", "hide_name", "hide_state", "use_entity_picture", "show_buttons_control", "show_position_control", "show_tilt_position_control"]}""")
     override fun defaultSize(card: JSONObject) = Mush.grid(card, card.optBoolean("show_buttons_control") || card.optBoolean("show_position_control") || card.optBoolean("show_tilt_position_control"))
     override fun create(card: JSONObject, p: Panel): View? {
         val id = card.optString("entity").ifEmpty { return null }
@@ -447,7 +447,7 @@ object MushroomCoverCard : CardType {
 
 object MushroomClimateCard : CardType {
     override val types = setOf("custom:mushroom-climate-card")
-    override val specs = mapOf("custom:mushroom-climate-card" to """{"keys": [${Mush.keys("show_temperature_control", "hvac_modes", "collapsible_controls")}]}""")
+    override val specs = mapOf("custom:mushroom-climate-card" to """{"keys": ["entity", "name", "icon", "icon_type", "layout", "fill_container", "primary_info", "secondary_info", "tap_action", "hold_action", "double_tap_action", "vertical", "hide_icon", "hide_name", "hide_state", "use_entity_picture", "show_temperature_control", "hvac_modes", "collapsible_controls"]}""")
     override fun defaultSize(card: JSONObject) = Mush.grid(card, card.optBoolean("show_temperature_control") || (card.optJSONArray("hvac_modes")?.length() ?: 0) > 0)
     private val MODE = mapOf("auto" to "green", "heat_cool" to "green", "idle" to "disabled", "heat" to "deep-orange", "cool" to "blue", "dry" to "orange", "fan_only" to "teal", "off" to "disabled")
     private val MODE_ICON = mapOf("auto" to "mdi:thermostat-auto", "heat_cool" to "mdi:sun-snowflake-variant", "heat" to "mdi:fire", "cool" to "mdi:snowflake",
@@ -501,7 +501,7 @@ object MushroomClimateCard : CardType {
 
 object MushroomMediaPlayerCard : CardType {
     override val types = setOf("custom:mushroom-media-player-card")
-    override val specs = mapOf("custom:mushroom-media-player-card" to """{"keys": [${Mush.keys("use_media_info", "use_media_artwork", "show_volume_level", "media_controls", "volume_controls", "collapsible_controls")}]}""")
+    override val specs = mapOf("custom:mushroom-media-player-card" to """{"keys": ["entity", "name", "icon", "icon_type", "layout", "fill_container", "primary_info", "secondary_info", "tap_action", "hold_action", "double_tap_action", "vertical", "hide_icon", "hide_name", "hide_state", "use_entity_picture", "use_media_info", "use_media_artwork", "show_volume_level", "media_controls", "volume_controls", "collapsible_controls"]}""")
     override fun defaultSize(card: JSONObject) = Mush.grid(card, (card.optJSONArray("media_controls")?.length() ?: 0) + (card.optJSONArray("volume_controls")?.length() ?: 0) > 0)
     override fun create(card: JSONObject, p: Panel): View? {
         val id = card.optString("entity").ifEmpty { return null }
@@ -574,7 +574,7 @@ object MushroomMediaPlayerCard : CardType {
 
 object MushroomLockCard : CardType {
     override val types = setOf("custom:mushroom-lock-card")
-    override val specs = mapOf("custom:mushroom-lock-card" to """{"keys": [${Mush.keys()}]}""")
+    override val specs = mapOf("custom:mushroom-lock-card" to """{"keys": ["entity", "name", "icon", "icon_type", "layout", "fill_container", "primary_info", "secondary_info", "tap_action", "hold_action", "double_tap_action", "vertical", "hide_icon", "hide_name", "hide_state", "use_entity_picture"]}""")
     override fun defaultSize(card: JSONObject) = Mush.grid(card, true)
     override fun create(card: JSONObject, p: Panel): View? {
         val id = card.optString("entity").ifEmpty { return null }
@@ -600,7 +600,7 @@ object MushroomLockCard : CardType {
 
 object MushroomAlarmCard : CardType {
     override val types = setOf("custom:mushroom-alarm-control-panel-card")
-    override val specs = mapOf("custom:mushroom-alarm-control-panel-card" to """{"keys": [${Mush.keys("states")}],
+    override val specs = mapOf("custom:mushroom-alarm-control-panel-card" to """{"keys": ["entity", "name", "icon", "icon_type", "layout", "fill_container", "primary_info", "secondary_info", "tap_action", "hold_action", "double_tap_action", "vertical", "hide_icon", "hide_name", "hide_state", "use_entity_picture", "states"],
         "partial": {"code": {"en": "Codes are entered in the more-info dialog", "de": "Code wird im Detaildialog eingegeben"}}}""")
     override fun defaultSize(card: JSONObject) = Mush.grid(card, true)
     private val SVC = mapOf("disarmed" to "alarm_disarm", "armed_away" to "alarm_arm_away", "armed_home" to "alarm_arm_home", "armed_night" to "alarm_arm_night",
@@ -631,7 +631,7 @@ object MushroomAlarmCard : CardType {
 
 object MushroomSelectCard : CardType {
     override val types = setOf("custom:mushroom-select-card")
-    override val specs = mapOf("custom:mushroom-select-card" to """{"keys": [${Mush.keys("icon_color")}]}""")
+    override val specs = mapOf("custom:mushroom-select-card" to """{"keys": ["entity", "name", "icon", "icon_type", "layout", "fill_container", "primary_info", "secondary_info", "tap_action", "hold_action", "double_tap_action", "vertical", "hide_icon", "hide_name", "hide_state", "use_entity_picture", "icon_color"]}""")
     override fun defaultSize(card: JSONObject) = Mush.grid(card, true)
     override fun create(card: JSONObject, p: Panel): View? {
         val id = card.optString("entity").ifEmpty { return null }
@@ -657,7 +657,7 @@ object MushroomSelectCard : CardType {
 
 object MushroomNumberCard : CardType {
     override val types = setOf("custom:mushroom-number-card")
-    override val specs = mapOf("custom:mushroom-number-card" to """{"keys": [${Mush.keys("icon_color", "display_mode")}],
+    override val specs = mapOf("custom:mushroom-number-card" to """{"keys": ["entity", "name", "icon", "icon_type", "layout", "fill_container", "primary_info", "secondary_info", "tap_action", "hold_action", "double_tap_action", "vertical", "hide_icon", "hide_name", "hide_state", "use_entity_picture", "icon_color", "display_mode"],
         "values": {"display_mode": {"allowed": ["slider", "buttons", "default"]}}}""")
     override fun defaultSize(card: JSONObject) = Mush.grid(card, true)
     override fun create(card: JSONObject, p: Panel): View? {
@@ -690,7 +690,7 @@ object MushroomNumberCard : CardType {
 
 object MushroomHumidifierCard : CardType {
     override val types = setOf("custom:mushroom-humidifier-card")
-    override val specs = mapOf("custom:mushroom-humidifier-card" to """{"keys": [${Mush.keys("show_target_humidity_control", "collapsible_controls")}]}""")
+    override val specs = mapOf("custom:mushroom-humidifier-card" to """{"keys": ["entity", "name", "icon", "icon_type", "layout", "fill_container", "primary_info", "secondary_info", "tap_action", "hold_action", "double_tap_action", "vertical", "hide_icon", "hide_name", "hide_state", "use_entity_picture", "show_target_humidity_control", "collapsible_controls"]}""")
     override fun defaultSize(card: JSONObject) = Mush.grid(card, card.optBoolean("show_target_humidity_control"))
     override fun create(card: JSONObject, p: Panel): View? {
         val id = card.optString("entity").ifEmpty { return null }
@@ -714,7 +714,7 @@ object MushroomHumidifierCard : CardType {
 
 object MushroomVacuumCard : CardType {
     override val types = setOf("custom:mushroom-vacuum-card")
-    override val specs = mapOf("custom:mushroom-vacuum-card" to """{"keys": [${Mush.keys("commands", "icon_animation")}],
+    override val specs = mapOf("custom:mushroom-vacuum-card" to """{"keys": ["entity", "name", "icon", "icon_type", "layout", "fill_container", "primary_info", "secondary_info", "tap_action", "hold_action", "double_tap_action", "vertical", "hide_icon", "hide_name", "hide_state", "use_entity_picture", "commands", "icon_animation"],
         "partial": {"icon_animation": {"en": "Icon is not animated", "de": "Symbol ohne Animation"}}}""")
     override fun defaultSize(card: JSONObject) = Mush.grid(card, (card.optJSONArray("commands")?.length() ?: 0) > 0)
     override fun create(card: JSONObject, p: Panel): View? {
@@ -746,7 +746,7 @@ object MushroomVacuumCard : CardType {
 
 object MushroomUpdateCard : CardType {
     override val types = setOf("custom:mushroom-update-card")
-    override val specs = mapOf("custom:mushroom-update-card" to """{"keys": [${Mush.keys("show_buttons_control", "collapsible_controls")}]}""")
+    override val specs = mapOf("custom:mushroom-update-card" to """{"keys": ["entity", "name", "icon", "icon_type", "layout", "fill_container", "primary_info", "secondary_info", "tap_action", "hold_action", "double_tap_action", "vertical", "hide_icon", "hide_name", "hide_state", "use_entity_picture", "show_buttons_control", "collapsible_controls"]}""")
     override fun defaultSize(card: JSONObject) = Mush.grid(card, card.optBoolean("show_buttons_control"))
     override fun create(card: JSONObject, p: Panel): View? {
         val id = card.optString("entity").ifEmpty { return null }

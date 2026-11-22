@@ -144,6 +144,8 @@ object BerlinTransportCard : CardType {
                 if (st == null) { box.addView(text("Entity $id not found.", 14f, 28f)); continue }
                 if (showStop) box.addView(text(st.attrs.optString("friendly_name", id), 14f, 28f, HaUi.alpha(C.TEXT, 0.6f)).apply {
                     setPadding(ctx.dpi(5), paddingTop + ctx.dpi(10), ctx.dpi(10), paddingBottom + ctx.dpi(10))
+                    // .stop: 48 hoch (HA-Messung 22.11.), ohne Rundungsverlust
+                    minHeight = Math.round(ctx.dpf(48f))
                 })
                 if (st.state == "unavailable") { box.addView(text("No results due to API error.", 14f, 28f)); continue }
                 val arr = st.attrs.optJSONArray("departures") ?: JSONArray()
@@ -195,6 +197,8 @@ object BerlinTransportCard : CardType {
             val row = LinearLayout(ctx).apply {
                 orientation = HORIZONTAL; gravity = Gravity.TOP; isBaselineAligned = false  // CSS-Flex: oben, nicht Grundlinie
                 setPadding(0, ctx.dpi(2), 0, ctx.dpi(10))
+                // .departure: 42 hoch (2 + 30 + 10), ohne Rundungsverlust
+                minimumHeight = Math.round(ctx.dpf(42f))
             }
             // Linie: Spalte min. 70 rechtsbündig, Pille
             val lineCol = LinearLayout(ctx).apply { orientation = HORIZONTAL; gravity = Gravity.END; minimumWidth = ctx.dpi(70) }
@@ -211,7 +215,7 @@ object BerlinTransportCard : CardType {
                 translationY = 0f
                 setPadding(ctx.dpi(10), ctx.dpi(1), ctx.dpi(10), 0)
             }
-            lineCol.addView(pill, LayoutParams(WRAP, ctx.dpi(29)))
+            lineCol.addView(pill, LayoutParams(WRAP, ctx.dpi(30)))
             row.addView(lineCol, LayoutParams(WRAP, WRAP))
 
             // Richtung + eigene Störungen

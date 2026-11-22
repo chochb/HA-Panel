@@ -10,6 +10,8 @@ import android.text.TextPaint
 import android.text.style.MetricAffectingSpan
 import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import org.json.JSONObject
@@ -263,7 +265,20 @@ object Templates {
             if (!card.optBoolean("multiline_secondary")) { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END } }
         val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(primary); addView(secondary)
             if (vertical) gravity = Gravity.CENTER_HORIZONTAL }
-        root.addView(icon, icon.lp())
+        // Symbol mit Abzeichen (ha-tile-badge 16, oben rechts +3) und Bild (picture)
+        val iconBox = FrameLayout(ctx).apply { clipChildren = false }
+        iconBox.addView(icon, icon.lp())
+        val pic = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; visibility = View.GONE; clipToOutline = true
+            outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: View, o: android.graphics.Outline) { o.setOval(0, 0, v.width, v.height) } } }
+        iconBox.addView(pic, FrameLayout.LayoutParams(icon.lp().width, icon.lp().height))
+        val badgeBg = android.graphics.drawable.GradientDrawable().apply { cornerRadius = ctx.dpf(8f) }
+        val badgeIco = HaUi.iconText(ctx, "mdi:circle", 12f, Color.WHITE).apply { gravity = Gravity.CENTER }
+        val badgeTxt = TextView(ctx).apply { textSize = 10f; typeface = Theme.typeface(700); setTextColor(Color.WHITE); gravity = Gravity.CENTER; includeFontPadding = false; maxLines = 1 }
+        val badge = FrameLayout(ctx).apply { background = badgeBg; visibility = View.GONE; translationX = ctx.dpf(3f); translationY = -ctx.dpf(3f)
+            addView(badgeIco, FrameLayout.LayoutParams(MATCH, MATCH)); addView(badgeTxt, FrameLayout.LayoutParams(MATCH, MATCH)) }
+        iconBox.addView(badge, FrameLayout.LayoutParams(ctx.dpi(16), ctx.dpi(16), Gravity.TOP or Gravity.END))
+        root.clipChildren = false
+        root.addView(iconBox, icon.lp())
         if (vertical) root.addView(texts, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(8) })
         else root.addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(10) })
         var iconName = "mdi:information-outline"
@@ -271,18 +286,46 @@ object Templates {
         fun paintIcon() = icon.set(iconName, color)
         paintIcon()
         card.optString("icon").takeIf { it.isNotEmpty() }?.let { render(p, it) { r -> iconName = r.trim(); paintIcon() } }
+        // Mushroom 5: ohne icon und picture kein Symbol
+        var hasIcon = card.optString("icon").isNotEmpty()
+        if (!hasIcon && card.optString("picture").isEmpty()) iconBox.visibility = View.GONE
         // icon_color (alte Form) bzw. color (Mushroom 5), beide als Vorlage
         (card.optString("icon_color").ifEmpty { card.optString("color") }).takeIf { it.isNotEmpty() }?.let { render(p, it) { r -> color = parseColor(r) ?: C.DIM; paintIcon() } }
         fun textsVis() { texts.visibility = if (primary.visibility == View.GONE && secondary.visibility == View.GONE) View.GONE else View.VISIBLE }
         primary.visibility = View.GONE; secondary.visibility = View.GONE; textsVis()
         render(p, card.optString("primary")) { r -> primary.text = r.trim(); primary.visibility = if (r.isBlank()) View.GONE else View.VISIBLE; textsVis() }
         render(p, card.optString("secondary")) { r -> secondary.text = r.trim(); secondary.visibility = if (r.isBlank()) View.GONE else View.VISIBLE; textsVis() }
+        // badge_icon/badge_text/badge_color, picture (alle als Vorlage)
+        var bIcon: String? = null; var bText: String? = null; var bColor: Int? = null
+        fun paintBadge() {
+            if (bIcon.isNullOrBlank() && bText.isNullOrBlank()) { badge.visibility = View.GONE; return }
+            badge.visibility = View.VISIBLE; badgeBg.setColor(bColor ?: C.DIM)
+            if (!bText.isNullOrBlank()) { badgeTxt.text = bText; badgeTxt.visibility = View.VISIBLE; badgeIco.visibility = View.GONE }
+            else { badgeIco.set(bIcon, Color.WHITE, false); badgeIco.visibility = View.VISIBLE; badgeTxt.visibility = View.GONE }
+        }
+        card.optString("badge_icon").takeIf { it.isNotEmpty() }?.let { render(p, it) { r -> bIcon = r.trim(); paintBadge() } }
+        card.optString("badge_text").takeIf { it.isNotEmpty() }?.let { render(p, it) { r -> bText = r.trim(); paintBadge() } }
+        card.optString("badge_color").takeIf { it.isNotEmpty() }?.let { render(p, it) { r -> bColor = parseColor(r); paintBadge() } }
+        card.optString("picture").takeIf { it.isNotEmpty() }?.let { render(p, it) { r -> val u = r.trim()
+            if (u.isNotEmpty()) { iconBox.visibility = View.VISIBLE; pic.visibility = View.VISIBLE; icon.visibility = View.INVISIBLE; Images.load(u, pic, ctx.dpi(72)) }
+            else { pic.visibility = View.GONE; icon.visibility = View.VISIBLE; if (!hasIcon) iconBox.visibility = View.GONE } } }
         CardMod.watch(card, p) { s ->
             root.background = cardBg(ctx, s.background ?: C.TILE, !s.noBorder, s.radius)
             s.text?.let { primary.setTextColor(it) }
             s.secondary?.let { secondary.setTextColor(it) }
         }
         attachActions(root, p, card, id, if (id != null) "more-info" else "none", defHold = if (id != null) "more-info" else "none")
-        return root
+        // icon_tap_action (Standard bei Entität: umschalten bzw. mehr Infos wie die Kachel)
+        if (card.has("icon_tap_action") || card.has("icon_hold_action") || card.has("icon_double_tap_action") || id != null)
+            attachActions(iconBox, p, card, id, if (id != null) (if (Ha.domain(id) in Ha.TOGGLEABLE) "toggle" else "more-info") else "none", prefix = "icon_", defHold = "none")
+        // features unter dem Inhalt (features_position bottom; inline wie bottom)
+        val feats = if (id != null) card.optJSONArray("features")?.let { a ->
+            (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { f -> Features.create(f, id, p, null, card.optString("color").ifEmpty { null }) } } } ?: emptyList() else emptyList()
+        if (feats.isEmpty()) return root
+        val outer = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; background = root.background }
+        root.background = null
+        outer.addView(root, LinearLayout.LayoutParams(MATCH, WRAP))
+        feats.forEach { f -> outer.addView(f, LinearLayout.LayoutParams(MATCH, ctx.dpi(42)).apply { setMargins(ctx.dpi(12), 0, ctx.dpi(12), ctx.dpi(12)) }) }
+        return outer
     }
 }

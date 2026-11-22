@@ -197,7 +197,8 @@ class HaClient(
                     predCalls.remove(id)?.let { revert(it) }
                     val err = msg.optJSONObject("error")?.optString("message") ?: "?"
                     Log.w(TAG, "Fehler: $err")
-                    listener.onError(err)
+                    // Abmelden eines serverseitig bereits beendeten Abos (z. B. render_template nach Neuaufbau) ist folgenlos: kein Hinweis
+                    if (msg.optJSONObject("error")?.optString("code") != "not_found" || !err.startsWith("Subscription not found")) listener.onError(err)
                 }
             }
         }

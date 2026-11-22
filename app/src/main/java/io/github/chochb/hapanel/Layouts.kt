@@ -13,6 +13,9 @@ class SectionGrid(ctx: Context, private val columns: Int = 12) : ViewGroup(ctx) 
     private val gap = ctx.dpf(Theme.len("var(--ha-section-grid-column-gap, 8px)") ?: 8f).toInt()
     private val rgap = ctx.dpf(Theme.len("var(--ha-section-grid-row-gap, 8px)") ?: 8f).toInt()
     private val rowH = ctx.dpf(Theme.len("var(--ha-section-grid-row-height, 56px)") ?: 56f).toInt()
+    // Höhe fester Zeilen ungerundet rechnen (n × 56 + (n − 1) × 8), sonst fehlen je Zeile Bruchteile (X2: 92,75 → 92)
+    private val rowHf = ctx.dpf(Theme.len("var(--ha-section-grid-row-height, 56px)") ?: 56f)
+    private val rgapf = ctx.dpf(Theme.len("var(--ha-section-grid-row-gap, 8px)") ?: 8f)
     private val xs = ArrayList<Int>()
     private val ys = ArrayList<Int>()
 
@@ -75,7 +78,7 @@ class SectionGrid(ctx: Context, private val columns: Int = 12) : ViewGroup(ctx) 
             pr[i] = r; pc[i] = col; ps[i] = span; prs[i] = rs
             cr = r; cc = col + span
             val cw = (colW * span + gap * (span - 1)).toInt()
-            val hs = if (lp.rows > 0) MeasureSpec.makeMeasureSpec(rowH * lp.rows + rgap * (lp.rows - 1), MeasureSpec.EXACTLY)
+            val hs = if (lp.rows > 0) MeasureSpec.makeMeasureSpec(Math.round(rowHf * lp.rows + rgapf * (lp.rows - 1)), MeasureSpec.EXACTLY)
             else MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
             c.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), hs)
         }

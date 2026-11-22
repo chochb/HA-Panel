@@ -5,6 +5,34 @@
       "version": "1.46",
       "date": "2026-11-22",
       "kind": "card",
+      "type": "custom:mushroom-template-card",
+      "text": "badge_icon/badge_text/badge_color, picture, icon_tap/hold/double_tap_action, features (unten); ohne icon kein Symbol (wie Mushroom 5)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:berlin-transport-card",
+      "text": "Kopf 48 und Zeilen 42 ohne Rundungsverlust, Linienpille 30"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "app",
+      "type": "sections",
+      "text": "feste Zeilenhöhen ungerundet (n × 56 + (n − 1) × 8), vorher bis ~1 dp je Zeile zu niedrig"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "app",
+      "type": "fehlermeldungen",
+      "text": "kein Hinweis „Subscription not found“ beim Abmelden bereits beendeter Abos"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
       "type": "custom:mushroom-entity-card",
       "text": "neu nach Mushroom 5.3 (state-item, Steuerzeile, Regler, Tasten, layout default/horizontal/vertical, primary/secondary_info, icon_type): icon_color"
     },
