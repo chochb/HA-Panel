@@ -5,6 +5,20 @@
       "version": "1.46",
       "date": "2026-11-22",
       "kind": "card",
+      "type": "energy-distribution",
+      "text": "Neu: Energieverteilung (Netz, PV, Home, Batterie mit Ladestand, Linien, Anteilsbögen); offen: CO₂-neutral-Kreis, Gas/Wasser, Flusspunkte, link_dashboard"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:bubble-card/pop-up",
+      "text": "margin (seitlicher Versatz)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
       "type": "custom:mushroom-template-card",
       "text": "features_position inline: erste Funktion neben dem Inhalt; Funktionsfarbe ohne color wie --state-inactive-color; Vorlagenzahlen wie HA (50.0 → 50)"
     },

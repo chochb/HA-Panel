@@ -424,7 +424,8 @@
         "buttons_position",
         "shadow_opacity",
         "full_width_on_mobile",
-        "slide_to_close"
+        "slide_to_close",
+        "margin"
       ],
       "values": {
         "popup_mode": {
@@ -444,10 +445,6 @@
         "slide_to_close": {
           "en": "Slide down works on the header only",
           "de": "Nach unten ziehen nur am Kopf"
-        },
-        "margin": {
-          "en": "Ignored (no side shift)",
-          "de": "Ohne Wirkung (keine seitliche Verschiebung)"
         },
         "margin_top_desktop": {
           "en": "Desktop pop-up height not reduced",

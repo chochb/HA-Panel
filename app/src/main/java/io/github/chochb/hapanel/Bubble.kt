@@ -833,6 +833,9 @@ object Bubble {
             col.setPadding(col.paddingLeft, col.paddingTop, col.paddingRight, ctx.dpi(98))
         if (dialog) { d.window?.setGravity(Gravity.CENTER) } else
         d.window?.setGravity(if (top) Gravity.TOP else Gravity.BOTTOM)
+        // margin (Standard 7px): .bubble-pop-up inset-inline-start 7px + margin-inline-start −margin → Versatz 7 − margin
+        if (!dialog && card.has("margin")) Theme.len(card.optString("margin"))?.let { m ->
+            d.window?.attributes = d.window?.attributes?.apply { x = ctx.dpf(7f - m).toInt() } }
         if (top) {
             BubbleStyles.radii(ctx, BubbleStyles.props(card, "bubble-pop-up")["border-radius"]
                 ?: BubbleStyles.props(card, "bubble-pop-up-background")["border-radius"])?.let { col.background = popupSurface(card, it) }
