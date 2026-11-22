@@ -5,6 +5,20 @@
       "version": "1.46",
       "date": "2026-11-22",
       "kind": "card",
+      "type": "energy-devices-graph",
+      "text": "Neu: Tagesverbrauch je Gerät als waagerechte Balken (max_devices, hide_compound_stats); offen: Kreisdiagramm, Legende, Vergleich"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "app",
+      "type": "graph-colors",
+      "text": "Diagrammfarben: Palette --color-1 … --color-54 wie HA (vorher 8 Farben, Farbe 2 abweichend)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
       "type": "energy-distribution",
       "text": "Neu: Energieverteilung (Netz, PV, Home, Batterie mit Ladestand, Linien, Anteilsbögen); offen: CO₂-neutral-Kreis, Gas/Wasser, Flusspunkte, link_dashboard"
     },

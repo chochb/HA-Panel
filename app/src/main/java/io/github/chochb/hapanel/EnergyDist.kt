@@ -16,6 +16,7 @@ import org.json.JSONObject
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.ceil
 
 /**
  * hui-energy-distribution-card (Tageswerte): Kreise 80 (Rand 2) für Solar (oben), Netz (links), Zuhause (rechts),
@@ -235,5 +236,123 @@ class DistView(ctx: Context) : FrameLayout(ctx) {
         if (g > 0) { arc.color = colGrid; c.drawArc(oval, 0f, g, false, arc) }
         if (bat > 0) { arc.color = colBatOut; c.drawArc(oval, 360f - so - bat, bat, false, arc) }
         if (so > 0) { arc.color = colSolar; c.drawArc(oval, 360f - so, so, false, arc) }
+    }
+}
+
+/**
+ * hui-energy-devices-graph-card (Balkenmodus): Tagesverbrauch je Gerät (device_consumption) als waagerechte Balken,
+ * absteigend, Farbe --graph-color-n (Fläche 50 %, Rand voll, Ecken rechts 4), Namen links (12, höchstens 100 breit),
+ * Achse kWh; Höhe Anzahl × 28 + 50. Ohne hide_compound_stats werden enthaltene Geräte vom übergeordneten abgezogen.
+ * Offen: Kreisdiagramm (modes pie), Umschaltknopf, Legende, Vergleich, Tippen für Details.
+ */
+object EnergyDevicesGraphCardType : CardType {
+    override val types = setOf("energy-devices-graph")
+    override val specs = mapOf("energy-devices-graph" to """{"keys": ["title", "max_devices", "hide_compound_stats", "modes", "expand_legend"],
+        "superfluous": ["collection_key"],
+        "partial": {"modes": {"en": "Bar chart only", "de": "Nur Balkendiagramm"}, "expand_legend": {"en": "No legend", "de": "Ohne Legende"}}}""")
+    override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
+
+    override fun create(card: JSONObject, p: Panel): View? {
+        val ctx = p.act
+        val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; background = cardBg(ctx) }
+        card.optString("title").ifEmpty { null }?.let { root.addView(cardHeader(ctx, it)) }
+        val bars = DeviceBars(ctx)
+        root.addView(bars, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(ctx.dpi(16), if (card.has("title")) -ctx.dpi(16) else ctx.dpi(16), ctx.dpi(16), ctx.dpi(16)) })
+        fun load() {
+            Energy.prefs(p) { prefs ->
+                val c = p.client?.takeIf { it.ready } ?: run { root.postDelayed({ load() }, 2000); return@prefs }
+                val devs = prefs?.optJSONArray("device_consumption") ?: return@prefs
+                val list = (0 until devs.length()).mapNotNull { devs.optJSONObject(it) }
+                if (list.isEmpty()) return@prefs
+                val ids = org.json.JSONArray(list.map { it.optString("stat_consumption") })
+                val cal = java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
+                var start = cal.timeInMillis
+                if (System.currentTimeMillis() < start + 3_600_000) start -= 86_400_000
+                c.request(JSONObject().put("type", "recorder/statistics_during_period").put("start_time", StatsUtil.iso(start))
+                    .put("end_time", StatsUtil.iso(start + 86_400_000)).put("statistic_ids", ids).put("period", "hour")
+                    .put("units", JSONObject().put("energy", "kWh")).put("types", org.json.JSONArray().put("change"))) { ok, msg ->
+                    if (!ok) return@request
+                    val res = msg.optJSONObject("result") ?: JSONObject()
+                    val tot = HashMap<String, Double>()
+                    for (d in list) {
+                        val id = d.optString("stat_consumption"); val a = res.optJSONArray(id)
+                        tot[id] = if (a == null) 0.0 else (0 until a.length()).sumOf { a.optJSONObject(it)?.optDouble("change", 0.0)?.takeIf { v -> !v.isNaN() } ?: 0.0 }
+                    }
+                    val hide = card.optBoolean("hide_compound_stats")
+                    val compound = list.mapNotNull { it.optString("included_in_stat").ifEmpty { null } }.toSet()
+                    val rows = ArrayList<DeviceBars.Row>()
+                    list.forEachIndexed { i, d ->
+                        val id = d.optString("stat_consumption")
+                        var v = tot[id] ?: 0.0
+                        if (!hide) { val child = list.filter { it.optString("included_in_stat") == id }.sumOf { tot[it.optString("stat_consumption")] ?: 0.0 }; v -= min(v, child) }
+                        else if (id in compound) return@forEachIndexed
+                        val name = d.optString("name").ifEmpty { null } ?: p.state(id)?.let { Ha.friendly(it, id) } ?: Registry.registryName(id) ?: id
+                        rows += DeviceBars.Row(name, v, StatsUtil.color(i))
+                    }
+                    rows.sortByDescending { it.value }
+                    val max = card.optInt("max_devices", 0)
+                    val shown = if (max > 0) rows.take(max) else rows
+                    bars.post { bars.set(shown) }
+                }
+            }
+        }
+        StatsUtil.every(root, 5 * 60 * 1000L) { load() }
+        return root
+    }
+}
+
+@SuppressLint("ViewConstructor")
+class DeviceBars(ctx: Context) : View(ctx) {
+    class Row(val name: String, val value: Double, val color: Int)
+    private var rows = listOf<Row>()
+    private val dp = ctx.resources.displayMetrics.density
+    private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 12 * dp }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = dp }
+    private val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = dp }
+
+    fun set(r: List<Row>) { rows = r; requestLayout(); invalidate() }
+
+    override fun onMeasure(w: Int, h: Int) {
+        setMeasuredDimension(MeasureSpec.getSize(w), ((max(100, rows.size * 28 + 30)) * dp).toInt())
+    }
+
+    override fun onDraw(c: Canvas) {
+        if (rows.isEmpty()) return
+        val maxV = rows.maxOf { it.value }.coerceAtLeast(0.001)
+        val step = ChartAxis.step(maxV)
+        val top = ceil(maxV / step) * step
+        txt.color = C.DIM
+        // HA-Vergleich X2 22.11.2026: Namen höchstens ~98 breit, Achse 0 … mit kWh rechts über den Zahlen
+        val labelW = min(98 * dp, rows.maxOf { txt.measureText(it.name) })
+        val left = labelW + 5 * dp; val right = width - 40 * dp
+        val y0 = 0f; val y1 = height - 22 * dp
+        val rowH = (y1 - y0) / rows.size
+        grid.color = Theme.color("divider-color", HaUi.alpha(C.DIM, 0.3f))
+        var v = 0.0
+        txt.textAlign = Paint.Align.CENTER
+        while (v <= top + step / 2) {
+            val x = left + (v / top * (right - left)).toFloat()
+            c.drawLine(x, y0, x, y1, grid)
+            c.drawText(Energy.fmt(v, "", 2), x, y1 + 18 * dp, txt)
+            v += step
+        }
+        txt.textAlign = Paint.Align.LEFT
+        c.drawText("kWh", right + 8 * dp, y1 + 2 * dp, txt)
+        rows.forEachIndexed { i, r ->
+            val cy = y0 + rowH * (i + 0.5f)
+            txt.textAlign = Paint.Align.RIGHT; txt.color = C.DIM
+            val name = TextUtils.ellipsize(r.name, android.text.TextPaint(txt), labelW, TextUtils.TruncateAt.END).toString()
+            c.drawText(name, left - 5 * dp, cy - (txt.descent() + txt.ascent()) / 2, txt)
+            val x1 = left + (r.value / top * (right - left)).toFloat()
+            val bh = min(rowH * 0.7f, 22 * dp)
+            if (x1 > left) {
+                val rect = RectF(left, cy - bh / 2, x1, cy + bh / 2)
+                val rad = min(4 * dp, (x1 - left) / 2)
+                val path = Path().apply { addRoundRect(rect, floatArrayOf(0f, 0f, rad, rad, rad, rad, 0f, 0f), Path.Direction.CW) }
+                fill.color = HaUi.alpha(r.color, 0.5f); c.drawPath(path, fill)
+                stroke.color = r.color; c.drawPath(path, stroke)
+            }
+        }
     }
 }

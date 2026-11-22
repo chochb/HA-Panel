@@ -170,11 +170,11 @@ class SeriesChart(ctx: Context) : View(ctx) {
 
 /** Gemeinsames für die Statistik-Karten. */
 object StatsUtil {
-    val PALETTE = intArrayOf(0xFF4269D0.toInt(), 0xFFEFB118.toInt(), 0xFFFF725C.toInt(), 0xFF6CC5B0.toInt(),
-        0xFF3CA951.toInt(), 0xFFFF8AB7.toInt(), 0xFFA463F2.toInt(), 0xFF97BBF5.toInt())
+    /** --color-1 … --color-54 (HA color.globals, 2026.11). */
+    val PALETTE = intArrayOf(0xFF4269D0.toInt(), 0xFFF4BD4A.toInt(), 0xFFFF725C.toInt(), 0xFF6CC5B0.toInt(), 0xFFA463F2.toInt(), 0xFFFF8AB7.toInt(), 0xFF9C6B4E.toInt(), 0xFF97BBF5.toInt(), 0xFF01AB63.toInt(), 0xFF094BAD.toInt(), 0xFFC99000.toInt(), 0xFFD84F3E.toInt(), 0xFF49A28F.toInt(), 0xFF048732.toInt(), 0xFFD96895.toInt(), 0xFF8043CE.toInt(), 0xFF7599D1.toInt(), 0xFF7A4C31.toInt(), 0xFF6989F4.toInt(), 0xFFFFD444.toInt(), 0xFFFF957C.toInt(), 0xFF8FE9D3.toInt(), 0xFF62CC71.toInt(), 0xFFFFADDA.toInt(), 0xFFC884FF.toInt(), 0xFFBADEFF.toInt(), 0xFFBF8B6D.toInt(), 0xFF927ACC.toInt(), 0xFF97EE3F.toInt(), 0xFFBF3947.toInt(), 0xFF9F5B00.toInt(), 0xFFF48758.toInt(), 0xFF8CAED6.toInt(), 0xFFF2B94F.toInt(), 0xFFEFF26E.toInt(), 0xFFE43872.toInt(), 0xFFD9B100.toInt(), 0xFF9D7A00.toInt(), 0xFF698CFF.toInt(), 0xFF00D27E.toInt(), 0xFFD06800.toInt(), 0xFF009F82.toInt(), 0xFFC49200.toInt(), 0xFFCBE8FF.toInt(), 0xFFFECDDF.toInt(), 0xFFC27EB6.toInt(), 0xFF8CD2CE.toInt(), 0xFFC4B8D9.toInt(), 0xFFF883B0.toInt(), 0xFFA49100.toInt(), 0xFFF48800.toInt(), 0xFF27D0DF.toInt(), 0xFFA04A9B.toInt())
 
     /** HA getGraphColorByIndex: --graph-color-<n>. */
-    fun color(i: Int): Int = Theme.color("graph-color-${i + 1}", PALETTE[i % PALETTE.size])
+    fun color(i: Int): Int = Theme.colorOrNull("graph-color-${i + 1}") ?: Theme.color("color-${i % 54 + 1}", PALETTE[i % PALETTE.size])
 
     fun iso(ms: Long): String = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(ms))
 
