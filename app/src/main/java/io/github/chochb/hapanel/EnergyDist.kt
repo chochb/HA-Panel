@@ -356,3 +356,132 @@ class DeviceBars(ctx: Context) : View(ctx) {
         }
     }
 }
+
+/**
+ * hui-energy-sources-table-card: Tabelle (Kopf 56, Zeilen 52, Schrift 14, Trennlinien --divider-color) mit Farbmarke
+ * 32 × 16, Quelle, Energie (kWh) und Kosten (wenn ein Netz Preis/Kosten hat). Reihenfolge Zuhause, Solar (+ Summe),
+ * Batterie Entladen/Laden (+ Summe), Netz Bezug/Einspeisung (+ Summe). Quellen ohne Daten heute entfallen; Summenzeilen
+ * fett mit Linie oben. Kosten aus stat_cost bzw. energy/info cost_sensors. Offen: Gas/Wasser, Vergleich, types-Auswahl
+ * nur grob, Tippen für Details.
+ */
+object EnergySourcesTableCardType : CardType {
+    override val types = setOf("energy-sources-table")
+    override val specs = mapOf("energy-sources-table" to """{"keys": ["title", "show_only_totals", "types"], "superfluous": ["collection_key"]}""")
+    override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
+
+    override fun create(card: JSONObject, p: Panel): View? {
+        val ctx = p.act
+        val de = I18n.de
+        val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; background = cardBg(ctx) }
+        card.optString("title").ifEmpty { null }?.let { root.addView(cardHeader(ctx, it).apply { setPadding(paddingLeft, paddingTop, paddingRight, 0) }) }
+        val table = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(table, LinearLayout.LayoutParams(MATCH, WRAP))
+        val types = card.optJSONArray("types")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: setOf("grid", "solar", "battery", "home")
+        val onlyTotals = card.optBoolean("show_only_totals")
+        val divider = Theme.color("divider-color", HaUi.alpha(C.DIM, 0.2f))
+        val nf = java.text.NumberFormat.getNumberInstance(I18n.locale).apply { maximumFractionDigits = 3 }
+        fun kwh(v: Double) = nf.format(v) + " kWh"
+        fun row(bullet: Int?, label: String, energy: String, cost: String?, showCost: Boolean, header: Boolean = false, total: Boolean = false, last: Boolean = false): View {
+            val r = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(if (header) 56 else 52) }
+            val cellBullet = FrameLayout(ctx).apply { setPadding(ctx.dpi(16), 0, 0, 0) }
+            if (bullet != null) cellBullet.addView(View(ctx).apply { background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(HaUi.alpha(bullet, 0.5f)); setStroke(ctx.dpi(1), bullet); cornerRadius = ctx.dpf(Theme.len("var(--ha-border-radius-sm)") ?: 4f) } },
+                FrameLayout.LayoutParams(ctx.dpi(32), ctx.dpi(16), Gravity.CENTER_VERTICAL))
+            r.addView(cellBullet, LinearLayout.LayoutParams(ctx.dpi(48), MATCH))
+            fun cell(t: String, end: Boolean) = TextView(ctx).apply { text = t; textSize = 14f; setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                letterSpacing = if (header) 0.0071f else 0.0179f; if (header || total) typeface = Theme.typeface(500)
+                gravity = (if (end) Gravity.END else Gravity.START) or Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(16), 0, ctx.dpi(16), 0) }
+            r.addView(cell(label, false), LinearLayout.LayoutParams(0, MATCH, 1f))
+            r.addView(cell(energy, true), LinearLayout.LayoutParams(WRAP, MATCH))
+            if (showCost) r.addView(cell(cost ?: "", true), LinearLayout.LayoutParams(WRAP, MATCH).apply { width = WRAP })
+            // Unterkante (letzte Zeile ohne), Summenzeile mit Linie oben
+            val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+            if (total) box.addView(View(ctx).apply { setBackgroundColor(divider) }, LinearLayout.LayoutParams(MATCH, ctx.dpi(1)))
+            box.addView(r, LinearLayout.LayoutParams(MATCH, WRAP))
+            if (!last) box.addView(View(ctx).apply { setBackgroundColor(divider) }, LinearLayout.LayoutParams(MATCH, ctx.dpi(1)))
+            return box
+        }
+        fun load() {
+            Energy.prefs(p) { prefs ->
+                val c = p.client?.takeIf { it.ready } ?: run { root.postDelayed({ load() }, 2000); return@prefs }
+                val src = Energy.sources(prefs ?: return@prefs)
+                c.request(JSONObject().put("type", "energy/info")) { _, infoMsg ->
+                    val costSensors = infoMsg.optJSONObject("result")?.optJSONObject("cost_sensors") ?: JSONObject()
+                    val ids = LinkedHashSet<String>()
+                    fun costOf(s: JSONObject, key: String, energyId: String): String? = s.optString(key).ifEmpty { null }?.takeIf { it != "null" } ?: costSensors.optString(energyId).ifEmpty { null }
+                    for (s in src) for (k in listOf("stat_energy_from", "stat_energy_to")) s.optString(k).ifEmpty { null }?.takeIf { it != "null" }?.let { ids += it }
+                    for (s in src) if (s.optString("type") == "grid") {
+                        s.optString("stat_energy_from").ifEmpty { null }?.let { e -> costOf(s, "stat_cost", e)?.let { ids += it } }
+                        s.optString("stat_energy_to").ifEmpty { null }?.let { e -> costOf(s, "stat_compensation", e)?.let { ids += it } }
+                    }
+                    val cal = java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
+                    var start = cal.timeInMillis
+                    if (System.currentTimeMillis() < start + 3_600_000) start -= 86_400_000
+                    c.request(JSONObject().put("type", "recorder/statistics_during_period").put("start_time", StatsUtil.iso(start))
+                        .put("end_time", StatsUtil.iso(start + 86_400_000)).put("statistic_ids", org.json.JSONArray(ids.toList())).put("period", "hour")
+                        .put("units", JSONObject().put("energy", "kWh")).put("types", org.json.JSONArray().put("change"))) { ok, msg ->
+                        val res = if (ok) msg.optJSONObject("result") ?: JSONObject() else JSONObject()
+                        fun has(id: String?) = id != null && (res.optJSONArray(id)?.length() ?: 0) > 0
+                        fun sum(id: String?): Double { val a = id?.let { res.optJSONArray(it) } ?: return 0.0
+                            return (0 until a.length()).sumOf { a.optJSONObject(it)?.optDouble("change", 0.0)?.takeIf { v -> !v.isNaN() } ?: 0.0 } }
+                        fun name(s: JSONObject, id: String) = s.optString("name").ifEmpty { null } ?: p.state(id)?.let { Ha.friendly(it, id) } ?: Registry.registryName(id) ?: id
+                        val grids = src.filter { it.optString("type") == "grid" }
+                        val showCost = grids.any { it.optString("stat_cost").let { v -> v.isNotEmpty() && v != "null" } || !it.isNull("entity_energy_price") && it.optString("entity_energy_price").isNotEmpty()
+                            || (it.has("number_energy_price") && !it.isNull("number_energy_price")) }
+                        val cur = try { java.text.NumberFormat.getCurrencyInstance(I18n.locale).apply { currency = java.util.Currency.getInstance("EUR") } } catch (e: Exception) { null }
+                        fun money(v: Double) = cur?.format(v) ?: String.format(I18n.locale, "%.2f", v)
+                        val rows = ArrayList<() -> View>()
+                        val items = ArrayList<Triple<Int?, String, Pair<String, String?>>>()
+                        val totals = ArrayList<Int>() // Indizes der Summenzeilen
+                        fun add(b: Int?, l: String, e: String, cst: String?, total: Boolean = false) { if (total) totals += items.size; items += Triple(b, l, e to cst) }
+                        val colSolar = Theme.color("energy-solar-color", 0xFFFF9800.toInt())
+                        val colBatOut = Theme.color("energy-battery-out-color", 0xFF4DB6AC.toInt())
+                        val colBatIn = Theme.color("energy-battery-in-color", 0xFFF06292.toInt())
+                        val colGrid = Theme.color("energy-grid-consumption-color", 0xFF488FC2.toInt())
+                        val colRet = Theme.color("energy-grid-return-color", if (Theme.dark) 0xFFA280DB.toInt() else 0xFF8353D1.toInt())
+                        if ("home" in types) src.filter { it.optString("type") == "home" }.forEach { s -> val id = s.optString("stat_energy_to")
+                            if (has(id)) add(C.PRIMARY, s.optString("name").ifEmpty { null } ?: name(s, id), kwh(sum(id)), null) }
+                        if ("solar" in types) src.filter { it.optString("type") == "solar" }.takeIf { it.isNotEmpty() }?.let { list ->
+                            var tot = 0.0
+                            list.forEach { s -> val id = s.optString("stat_energy_from"); if (!has(id)) return@forEach; tot += sum(id); if (!onlyTotals) add(colSolar, name(s, id), kwh(sum(id)), null) }
+                            add(if (onlyTotals) colSolar else null, if (de) "PV gesamt" else "Solar total", kwh(tot), null, true)
+                        }
+                        if ("battery" in types) src.filter { it.optString("type") == "battery" }.takeIf { it.isNotEmpty() }?.let { list ->
+                            var tot = 0.0
+                            list.forEach { s -> val f = s.optString("stat_energy_from"); val t = s.optString("stat_energy_to")
+                                if (!has(f) && !has(t)) return@forEach
+                                tot += sum(f) - sum(t)
+                                if (!onlyTotals) { add(colBatOut, name(s, f), kwh(sum(f)), null); add(colBatIn, name(s, t), kwh(-sum(t)), null) } }
+                            add(if (onlyTotals) colBatOut else null, if (de) "Batterie gesamt" else "Battery total", kwh(tot), null, true)
+                        }
+                        if ("grid" in types && grids.isNotEmpty()) {
+                            var tot = 0.0; var totCost = 0.0; var anyCost = false
+                            grids.forEach { s ->
+                                val f = s.optString("stat_energy_from").ifEmpty { null }
+                                if (f != null) { val cs = costOf(s, "stat_cost", f)
+                                    if (has(f) || (cs != null && sum(cs) != 0.0)) { tot += sum(f); val cv = cs?.let { sum(it) }
+                                        if (cv != null) { anyCost = true; totCost += cv }
+                                        if (!onlyTotals) add(colGrid, name(s, f), kwh(sum(f)), cv?.let { money(it) }) } }
+                                val t = s.optString("stat_energy_to").ifEmpty { null }
+                                if (t != null) { val cs = costOf(s, "stat_compensation", t)
+                                    if (has(t) || (cs != null && sum(cs) != 0.0)) { tot -= sum(t); val cv = cs?.let { sum(it) }
+                                        if (cv != null) { anyCost = true; totCost -= cv }
+                                        if (!onlyTotals) add(colRet, name(s, t), kwh(-sum(t)), cv?.let { money(-it) }) } }
+                            }
+                            add(if (onlyTotals) colGrid else null, if (de) "Netz gesamt" else "Grid total", kwh(tot), if (anyCost) money(totCost) else null, true)
+                        }
+                        root.post {
+                            table.removeAllViews()
+                            table.addView(row(null, if (de) "Quelle" else "Source", if (de) "Energie" else "Energy", if (de) "Kosten" else "Cost", showCost, header = true))
+                            items.forEachIndexed { i, (b, l, ec) ->
+                                table.addView(row(b, l, ec.first, ec.second, showCost, total = i in totals && !onlyTotals, last = i == items.size - 1))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        StatsUtil.every(root, 5 * 60 * 1000L) { load() }
+        return root
+    }
+}

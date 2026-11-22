@@ -5,6 +5,13 @@
       "version": "1.46",
       "date": "2026-11-22",
       "kind": "card",
+      "type": "energy-sources-table",
+      "text": "Neu: Quellentabelle (Zuhause, PV, Batterie, Netz mit Summen und Kosten, show_only_totals, types); offen: Gas/Wasser, Vergleich"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
       "type": "energy-solar-graph",
       "text": "Neu: Solarerzeugung je Stunde (Balken) und Prognose (energy/solar_forecast, gestrichelt); offen: Summen-Chip, Vergleich"
     },
