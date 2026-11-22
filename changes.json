@@ -5,6 +5,13 @@
       "version": "1.46",
       "date": "2026-11-22",
       "kind": "card",
+      "type": "energy-sankey",
+      "text": "Neu: Energiefluss (Quellen, Zuhause, Etagen, Bereiche, Geräte mit included_in_stat, Andere, nicht erfasst), senkrecht/waagerecht wie ha-sankey-chart; offen: show_values, Tippen, Feinheiten der Beschriftung"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
       "type": "energy-devices-detail-graph",
       "text": "Neu: Geräteverbrauch je Stunde gestapelt mit „nicht erfasst“ (auch negativ); offen: Legendenwerte, „Mehr“"
     },

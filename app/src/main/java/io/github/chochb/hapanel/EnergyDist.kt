@@ -426,7 +426,7 @@ object EnergySourcesTableCardType : CardType {
                         val grids = src.filter { it.optString("type") == "grid" }
                         val showCost = grids.any { it.optString("stat_cost").let { v -> v.isNotEmpty() && v != "null" } || !it.isNull("entity_energy_price") && it.optString("entity_energy_price").isNotEmpty()
                             || (it.has("number_energy_price") && !it.isNull("number_energy_price")) }
-                        val cur = try { java.text.NumberFormat.getCurrencyInstance(I18n.locale).apply { currency = java.util.Currency.getInstance("EUR") } } catch (e: Exception) { null }
+                        val cur = try { java.text.NumberFormat.getCurrencyInstance(I18n.locale).apply { currency = java.util.Currency.getInstance(Registry.currency ?: "EUR") } } catch (e: Exception) { null }
                         fun money(v: Double) = cur?.format(v) ?: String.format(I18n.locale, "%.2f", v)
                         val rows = ArrayList<() -> View>()
                         val items = ArrayList<Triple<Int?, String, Pair<String, String?>>>()

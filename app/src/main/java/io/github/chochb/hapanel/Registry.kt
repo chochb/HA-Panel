@@ -70,7 +70,8 @@ object Registry {
             snap.put("lang", v ?: JSONObject())
             c.request(JSONObject().put("type", "get_config")) { ok2, m2 ->
                 val cfg = if (ok2) m2.optJSONObject("result") else null
-                snap.put("config", JSONObject().put("time_zone", cfg?.optString("time_zone").orEmpty()).put("language", cfg?.optString("language").orEmpty()))
+                snap.put("config", JSONObject().put("time_zone", cfg?.optString("time_zone").orEmpty()).put("language", cfg?.optString("language").orEmpty())
+                    .put("location_name", cfg?.optString("location_name").orEmpty()).put("currency", cfg?.optString("currency").orEmpty()))
                 // Sprache sofort setzen: die Übersetzungen werden in dieser Sprache geholt
                 applyLanguage(snap)
                 loadAll(c, snap, done)
@@ -146,6 +147,7 @@ object Registry {
         I18n.timeFormat = v.optString("time_format").ifEmpty { "language" }
         I18n.timeZoneMode = v.optString("time_zone").ifEmpty { "local" }
         I18n.serverTimeZone = cfg.optString("time_zone").ifEmpty { null }
+        locationName = cfg.optString("location_name").ifEmpty { null }; currency = cfg.optString("currency").ifEmpty { null }
         I18n.setLanguage(v.optString("language").ifEmpty { cfg.optString("language") })
     }
 
@@ -224,6 +226,18 @@ object Registry {
     fun areaName(areaId: String): String? = areaName[areaId]
     fun areaEntry(areaId: String): JSONObject? = areaInfo[areaId]
     @Synchronized fun areaEntries(): List<JSONObject> = areaInfo.values.toList()
+    /** get_config: location_name und currency (für Energiekarten). */
+    @Volatile private var locationName: String? = null
+    @Volatile var currency: String? = null; private set
+    fun locationName(): String? = locationName
+    /** location_name nachladen, falls der Registerstand noch keinen hat (älterer gespeicherter Stand). */
+    fun ensureConfig(c: HaClient, done: () -> Unit) {
+        if (locationName != null) { done(); return }
+        c.request(JSONObject().put("type", "get_config")) { ok, m ->
+            if (ok) m.optJSONObject("result")?.let { locationName = it.optString("location_name").ifEmpty { null }; currency = it.optString("currency").ifEmpty { null } }
+            done()
+        }
+    }
     /** Name wie computeEntityName ohne Zustand: Gerät + Entitätsname (null = nur Gerät); unbekannt → null. */
     @Synchronized fun registryName(id: String): String? {
         if (!entityName.containsKey(id)) return null
