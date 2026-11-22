@@ -285,7 +285,7 @@ object EnergyDevicesGraphCardType : CardType {
                         var v = tot[id] ?: 0.0
                         if (!hide) { val child = list.filter { it.optString("included_in_stat") == id }.sumOf { tot[it.optString("stat_consumption")] ?: 0.0 }; v -= min(v, child) }
                         else if (id in compound) return@forEachIndexed
-                        val name = d.optString("name").ifEmpty { null } ?: p.state(id)?.let { Ha.friendly(it, id) } ?: Registry.registryName(id) ?: id
+                        val name = Energy.label(p, id, d.optString("name"))
                         rows += DeviceBars.Row(name, v, StatsUtil.color(i))
                     }
                     rows.sortByDescending { it.value }

@@ -98,6 +98,10 @@ object Energy {
         return max(0.0, total) to (unit ?: "")
     }
 
+    /** computeEnergyLabel: eigener Name, sonst Gerätename, sonst Name der Entität bzw. Statistik. */
+    fun label(p: Panel, id: String, custom: String?): String =
+        custom?.ifEmpty { null } ?: Registry.device(id) ?: p.state(id)?.let { Ha.friendly(it, id) } ?: Registry.registryName(id) ?: id
+
     /** formatNumber mit genau einer Nachkommastelle (min/max 1). */
     fun fmt1(v: Double): String = NumberFormat.getNumberInstance(I18n.locale).apply { maximumFractionDigits = 1; minimumFractionDigits = 1 }.format(v)
 

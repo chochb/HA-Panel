@@ -363,7 +363,7 @@ object EnergyDevicesDetailGraphCardType : CardType {
                         val list = ArrayList<SeriesChart.Series>(); val leg = ArrayList<Pair<String, Int>>()
                         shown.forEach { dv -> val id = dv.optString("stat_consumption"); val i = devs.indexOf(dv)
                             val col = StatsUtil.color(i)
-                            val name = dv.optString("name").ifEmpty { null } ?: p.state(id)?.let { Ha.friendly(it, id) } ?: Registry.registryName(id) ?: id
+                            val name = Energy.label(p, id, dv.optString("name"))
                             list += SeriesChart.Series(id, name, col, eff[id]!!.toSortedMap().map { (t, v) -> doubleArrayOf(t.toDouble(), v) }, bar = true, barMs = 3_600_000L, stack = true)
                             leg += name to col }
                         // nicht erfasst = Gesamtverbrauch − alle Geräte (ohne enthaltene doppelt)

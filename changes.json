@@ -5,6 +5,20 @@
       "version": "1.46",
       "date": "2026-11-22",
       "kind": "card",
+      "type": "water-sankey",
+      "text": "Neu: Wasserfluss des Tages (Quellen, Etagen/Bereiche, Geräte); ohne Daten Hinweis wie HA"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "water-flow-sankey",
+      "text": "Neu: aktueller Wasserdurchfluss (stat_rate); ohne Daten Hinweis wie HA"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
       "type": "power-sankey",
       "text": "Neu: Leistungsfluss live (stat_rate der Quellen und Geräte) wie energy-sankey"
     },

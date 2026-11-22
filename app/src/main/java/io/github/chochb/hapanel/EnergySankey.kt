@@ -58,14 +58,14 @@ object EnergySankeyCardType : CardType {
             val id = dvc.optString(statKey); val v = values[id] ?: 0.0
             val par = effParent(dvc.optString("included_in_stat").ifEmpty { null }?.let { inc -> devs0.firstOrNull { it.optString("stat_consumption") == inc }?.optString(statKey)?.ifEmpty { null } ?: inc })
             if (id !in rendered) { small.getOrPut(par ?: "home") { mutableListOf() } += id to i; return@forEachIndexed }
-            val name = dvc.optString("name").ifEmpty { null } ?: p.state(id)?.let { Ha.friendly(it, id) } ?: Registry.registryName(id) ?: id
+            val name = Energy.label(p, id, dvc.optString("name"))
             devNodes += SankeyView.Node(id, name, v, StatsUtil.color(i), 4)
             if (par != null) { parentOf[id] = par; links += SankeyView.Link(par, id, null) } else untracked -= v
         }
         small.forEach { (par, list) ->
             val tot = list.sumOf { values[it.first] ?: 0.0 }; if (tot <= 0) return@forEach
             if (list.size == 1) { val (id, i) = list[0]; val dvc = byStat[id]!!
-                val name = dvc.optString("name").ifEmpty { null } ?: p.state(id)?.let { Ha.friendly(it, id) } ?: Registry.registryName(id) ?: id
+                val name = Energy.label(p, id, dvc.optString("name"))
                 devNodes += SankeyView.Node(id, name, tot, StatsUtil.color(i), 4)
                 if (par != "home") { parentOf[id] = par; links += SankeyView.Link(par, id, null) } else untracked -= tot
             } else {
@@ -239,11 +239,21 @@ class SankeyView(ctx: Context, private val vertical: Boolean) : View(ctx) {
                     if (ps.isEmpty()) Int.MAX_VALUE else ps.average().toInt() }
             }
         }
+        message = if (f.isEmpty()) emptyText ?: (if (I18n.de) "Für diesen Zeitraum liegen keine Daten vor." else "There is no data for this period.") else null
         nodes = sections.flatten(); links = out; depthOf = idx.withIndex().associate { it.value to it.index }
         invalidate()
     }
 
+    /** Hinweis ohne Daten (no_data_period), 14 links oben wie Karteninhalt. */
+    var message: String? = null; set(v) { field = v; invalidate() }
+    /** eigener Hinweis ohne Daten (water-flow-sankey: no_data) */
+    var emptyText: String? = null
+
     override fun onDraw(c: Canvas) {
+        message?.let { m -> txt.color = C.TEXT; txt.textSize = 14 * dp
+            @Suppress("DEPRECATION")
+            val l = android.text.StaticLayout(m, txt, width.coerceAtLeast(1), android.text.Layout.Alignment.ALIGN_NORMAL, 1f, 22 * dp - txt.fontSpacing, false)
+            c.save(); c.translate(0f, 1 * dp); l.draw(c); c.restore(); return }
         if (nodes.isEmpty()) return
         val gap = 6 * dp; val thick = 15 * dp; val m = 5 * dp
         val depths = depthOf.size
@@ -390,6 +400,78 @@ object PowerSankeyCardType : CardType {
             }
         }
         load()
+        return root
+    }
+}
+
+/**
+ * hui-water-sankey-card (Tagesverbrauch aus Statistik) und hui-water-flow-sankey-card (aktueller Durchfluss, stat_rate):
+ * Wasserquellen → Zuhause (Wert = max(Quellen, Geräte)) → Etagen/Bereiche → device_consumption_water.
+ * Ohne Daten der Hinweis „keine Daten für diesen Zeitraum“. Hier ohne Wasserquellen geprüft (nur Hinweis).
+ */
+object WaterSankeyCardType : CardType {
+    override val types = setOf("water-sankey", "water-flow-sankey")
+    override val specs = mapOf("water-sankey" to """{"keys": ["title", "layout", "group_by_area", "group_by_floor", "max_devices", "show_values"], "superfluous": ["collection_key"], "partial": {"show_values": {"en": "No values", "de": "Ohne Werte"}}}""",
+        "water-flow-sankey" to """{"keys": ["title", "layout", "group_by_area", "group_by_floor", "max_devices", "show_values"], "superfluous": ["collection_key"], "partial": {"show_values": {"en": "No values", "de": "Ohne Werte"}}}""")
+    override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 6)
+    override fun minSize(card: JSONObject) = SectionGrid.LP(6, 2)
+
+    override fun create(card: JSONObject, p: Panel): View? {
+        val ctx = p.act
+        val de = I18n.de
+        val flow = card.optString("type") == "water-flow-sankey"
+        val wDp = ctx.resources.displayMetrics.let { it.widthPixels / it.density }
+        val vertical = card.optString("layout") == "vertical" || (card.optString("layout") != "horizontal" && wDp < 870)
+        val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; background = cardBg(ctx) }
+        val title = card.optString("title").ifEmpty { null }
+        title?.let { root.addView(cardHeader(ctx, it)) }
+        val chart = SankeyView(ctx, vertical)
+        if (flow) chart.emptyText = if (de) "Es sind keine Daten zum Anzeigen vorhanden. Es kann bis zu 2 Stunden dauern, bis neue Daten eintreffen, nachdem du dein Energie-Dashboard konfiguriert hast."
+            else "There is no data to show. It can take up to 2 hours for new data to arrive after you configure your energy dashboard."
+        chart.autoH = ctx.dpi((if (vertical) 500 else 400) - (if (title != null) 76 else 0) - (if (title != null) 16 else 32))
+        root.addView(chart, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply {
+            setMargins(ctx.dpi(16), if (title != null) -ctx.dpi(9) else ctx.dpi(16), ctx.dpi(16), ctx.dpi(16)) })
+        val primary = Theme.color(arrayOf("primary-color"), C.PRIMARY)
+        val unavailable = Theme.color("state-unavailable-color", 0xFF696969.toInt())
+        val water = Theme.color("energy-water-color", 0xFF00BCD4.toInt())
+        var floors: Map<String, JSONObject>? = null
+        fun build(prefs: JSONObject, values: Map<String, Double>) {
+            val srcs = Energy.sources(prefs).filter { it.optString("type") == "water" }
+            val devs = prefs.optJSONArray("device_consumption_water")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } ?: emptyList()
+            val key = if (flow) "stat_rate" else "stat_consumption"
+            val skey = if (flow) "stat_rate" else "stat_energy_from"
+            val supply = srcs.sumOf { values[it.optString(skey)] ?: 0.0 }
+            val down = devs.filter { it.optString("included_in_stat").isEmpty() }.sumOf { values[it.optString(key)] ?: 0.0 }
+            val home = max(down, supply)
+            val nodes = ArrayList<SankeyView.Node>(); val links = ArrayList<SankeyView.Link>()
+            nodes += SankeyView.Node("home", Registry.locationName() ?: "Home", home, primary, 1)
+            srcs.forEach { s -> val id = s.optString(skey); val v = values[id] ?: 0.0; if (v <= 0) return@forEach
+                nodes += SankeyView.Node("source-$id", Energy.label(p, id, s.optString("name")), v, water, 0); links += SankeyView.Link("source-$id", "home", v) }
+            EnergySankeyCardType.layoutDevices(p, card, nodes, links, devs, key, values, home, floors, primary, unavailable, de)
+            chart.post { chart.set(nodes, links) }
+        }
+        fun load() {
+            Energy.prefs(p) { prefs ->
+                val c = p.client ?: run { root.postDelayed({ load() }, 2000); return@prefs }
+                if (prefs == null) { root.postDelayed({ load() }, 2000); return@prefs }
+                if (floors == null) { c.request(JSONObject().put("type", "config/floor_registry/list")) { ok, m ->
+                    floors = if (ok) m.optJSONArray("result")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.associateBy { it.optString("floor_id") } } ?: emptyMap() else emptyMap()
+                    root.post { load() } }; return@prefs }
+                val srcIds = Energy.sources(prefs).filter { it.optString("type") == "water" }.mapNotNull { it.optString(if (flow) "stat_rate" else "stat_energy_from").ifEmpty { null } }
+                val devIds = prefs.optJSONArray("device_consumption_water")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString(if (flow) "stat_rate" else "stat_consumption")?.ifEmpty { null } } } ?: emptyList()
+                val ids = (srcIds + devIds).distinct()
+                if (ids.isEmpty()) { build(prefs, emptyMap()); return@prefs }
+                if (flow) { build(prefs, ids.associateWith { id -> max(0.0, p.state(id)?.state?.toDoubleOrNull() ?: 0.0) }); return@prefs }
+                val start = EnergyData.dayStart()
+                c.request(JSONObject().put("type", "recorder/statistics_during_period").put("start_time", StatsUtil.iso(start))
+                    .put("end_time", StatsUtil.iso(start + 86_400_000)).put("statistic_ids", JSONArray(ids)).put("period", "hour").put("types", JSONArray().put("change"))) { ok, msg ->
+                    val res = if (ok) msg.optJSONObject("result") ?: JSONObject() else JSONObject()
+                    build(prefs, ids.associateWith { id -> res.optJSONArray(id)?.let { a -> (0 until a.length()).sumOf { a.optJSONObject(it)?.optDouble("change", 0.0)?.takeIf { v -> !v.isNaN() } ?: 0.0 } } ?: 0.0 })
+                }
+            }
+        }
+        StatsUtil.every(root, if (flow) 10_000L else 5 * 60 * 1000L) { load() }
+        EnergyData.onPeriod(root) { load() }
         return root
     }
 }
