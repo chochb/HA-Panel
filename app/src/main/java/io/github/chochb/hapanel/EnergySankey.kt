@@ -32,6 +32,94 @@ object EnergySankeyCardType : CardType {
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 6)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 2)
 
+    /**
+     * Geräte-, Bereichs- und Etagenknoten (buildSankeyDeviceNodes + buildSankeyLayout). devs: device_consumption,
+     * statKey: stat_consumption bzw. stat_rate, values: Wert je Statistik/Entität, home: Wert des Wurzelknotens.
+     */
+    internal fun layoutDevices(p: Panel, card: JSONObject, nodes: ArrayList<SankeyView.Node>, links: ArrayList<SankeyView.Link>,
+                               devs0: List<JSONObject>, statKey: String, values0: Map<String, Double>, home: Double,
+                               floors: Map<String, JSONObject>?, primary: Int, unavailable: Int, de: Boolean) {
+        val devs = devs0.filter { it.optString(statKey).isNotEmpty() }
+        val values = devs.associate { it.optString(statKey) to (values0[it.optString(statKey)] ?: 0.0) }
+        // Geräte (buildSankeyDeviceNodes, vereinfacht)
+        val minT = home * 0.001
+        val byStat = devs.associateBy { it.optString(statKey) }
+        val rendered = values.filter { it.value >= minT }.keys.toMutableSet()
+        val maxDev = card.optInt("max_devices", 20)
+        // über der Grenze: kleinste zuerst zu „Andere“
+        if (rendered.size > maxDev) rendered.sortedBy { values[it] }.take(rendered.size - maxDev).forEach { rendered -= it }
+        fun effParent(inc: String?): String? { var cur = inc; var hops = 0
+            while (cur != null && hops++ < devs.size) { if (cur in rendered) return cur; cur = byStat[cur]?.optString("included_in_stat")?.ifEmpty { null }?.let { inc -> devs0.firstOrNull { it.optString("stat_consumption") == inc }?.optString(statKey)?.ifEmpty { null } ?: inc } }
+            return null }
+        val devNodes = ArrayList<SankeyView.Node>(); val parentOf = LinkedHashMap<String, String>()
+        var untracked = home
+        val small = LinkedHashMap<String, MutableList<Pair<String, Int>>>()
+        devs.forEachIndexed { i, dvc ->
+            val id = dvc.optString(statKey); val v = values[id] ?: 0.0
+            val par = effParent(dvc.optString("included_in_stat").ifEmpty { null }?.let { inc -> devs0.firstOrNull { it.optString("stat_consumption") == inc }?.optString(statKey)?.ifEmpty { null } ?: inc })
+            if (id !in rendered) { small.getOrPut(par ?: "home") { mutableListOf() } += id to i; return@forEachIndexed }
+            val name = dvc.optString("name").ifEmpty { null } ?: p.state(id)?.let { Ha.friendly(it, id) } ?: Registry.registryName(id) ?: id
+            devNodes += SankeyView.Node(id, name, v, StatsUtil.color(i), 4)
+            if (par != null) { parentOf[id] = par; links += SankeyView.Link(par, id, null) } else untracked -= v
+        }
+        small.forEach { (par, list) ->
+            val tot = list.sumOf { values[it.first] ?: 0.0 }; if (tot <= 0) return@forEach
+            if (list.size == 1) { val (id, i) = list[0]; val dvc = byStat[id]!!
+                val name = dvc.optString("name").ifEmpty { null } ?: p.state(id)?.let { Ha.friendly(it, id) } ?: Registry.registryName(id) ?: id
+                devNodes += SankeyView.Node(id, name, tot, StatsUtil.color(i), 4)
+                if (par != "home") { parentOf[id] = par; links += SankeyView.Link(par, id, null) } else untracked -= tot
+            } else {
+                val oid = "other_$par"
+                devNodes += SankeyView.Node(oid, if (de) "Andere" else "Other", tot, unavailable, 4)
+                if (par != "home") { parentOf[oid] = par; links += SankeyView.Link(par, oid, null) } else untracked -= tot
+            }
+        }
+        // nicht erfasst je Elterngerät
+        parentOf.values.toSet().forEach { pid -> val pn = devNodes.firstOrNull { it.id == pid } ?: return@forEach
+            val rest = pn.value - devNodes.filter { parentOf[it.id] == pid }.sumOf { it.value }
+            if (rest > 0) { val uid = "untracked_$pid"; devNodes += SankeyView.Node(uid, if (de) "Nicht erfasster Verbrauch" else "Untracked consumption", rest, unavailable, 4)
+                parentOf[uid] = pid; links += SankeyView.Link(pid, uid, rest) } }
+        // Bereiche (ohne Etagen): Reihenfolge wie HA (Bereiche ohne Etage vorn eingefügt)
+        val top = devNodes.filter { it.id !in parentOf }
+        val byArea = card.optBoolean("group_by_area", true); val byFloor = card.optBoolean("group_by_floor", true)
+        if (byArea || byFloor) {
+            val areaDevs = LinkedHashMap<String, MutableList<SankeyView.Node>>().apply { put("no_area", mutableListOf()) }
+            val floorAreas = LinkedHashMap<String, MutableList<String>>().apply { put("no_floor", mutableListOf("no_area")) }
+            val floorVal = HashMap<String, Double>()
+            top.forEach { n -> val aid = if (n.id.contains('.')) Registry.areaIdOf(n.id) else null
+                if (aid == null) { areaDevs["no_area"]!! += n; return@forEach }
+                areaDevs.getOrPut(aid) { mutableListOf() } += n
+                val fid = Registry.areaEntry(aid)?.optString("floor_id")?.takeIf { it.isNotEmpty() && it != "null" && floors?.containsKey(it) == true }
+                if (fid != null) { floorVal[fid] = (floorVal[fid] ?: 0.0) + n.value; val l = floorAreas.getOrPut(fid) { mutableListOf() }; if (aid !in l) l += aid }
+                else { val l = floorAreas["no_floor"]!!; if (aid !in l) l.add(0, aid) } }
+            floorAreas.keys.sortedByDescending { floors?.get(it)?.let { f -> if (f.isNull("level")) Int.MIN_VALUE else f.optInt("level") } ?: Int.MIN_VALUE }.forEach { fid ->
+                var fnode = "home"
+                if (fid != "no_floor" && byFloor) { fnode = "floor_$fid"
+                    nodes += SankeyView.Node(fnode, floors?.get(fid)?.optString("name") ?: fid, floorVal[fid] ?: 0.0, primary, 2)
+                    links += SankeyView.Link("home", fnode, null) }
+                floorAreas[fid]!!.forEach { aid -> val list = areaDevs[aid] ?: return@forEach
+                    var target = fnode
+                    if (aid != "no_area" && byArea) { target = "area_$aid"; val v = list.sumOf { it.value }
+                        nodes += SankeyView.Node(target, Registry.areaName(aid) ?: aid, v, primary, 3)
+                        links += SankeyView.Link(fnode, target, v) }
+                    list.forEach { links += SankeyView.Link(target, it.id, it.value) } }
+            }
+        } else top.forEach { links += SankeyView.Link("home", it.id, it.value) }
+        // Geräteebenen: Eltern zuerst (getSankeyDeviceSections)
+        var remaining = devNodes.toList(); var links2 = parentOf.toMap(); var level = 4
+        while (true) {
+            val parents = links2.values.toSet()
+            val parentSec = remaining.filter { it.id in parents && it.id !in links2 }
+            if (parentSec.isEmpty()) { remaining.forEach { nodes += it.copy(index = level) }; break }
+            parentSec.forEach { nodes += it.copy(index = level) }
+            level++
+            remaining = remaining.filter { it !in parentSec }
+            links2 = links2.filter { (_, par) -> parentSec.none { it.id == par } }
+        }
+        if (untracked > 0) { nodes += SankeyView.Node("untracked", if (de) "Nicht erfasster Verbrauch" else "Untracked consumption", untracked, unavailable, level)
+            links += SankeyView.Link("home", "untracked", untracked) }
+    }
+
     override fun create(card: JSONObject, p: Panel): View? {
         val ctx = p.act
         val de = I18n.de
@@ -45,7 +133,7 @@ object EnergySankeyCardType : CardType {
         val headerH = if (title != null) 76 else 0
         chart.autoH = ctx.dpi((if (vertical) 500 else 400) - headerH - (if (title != null) 16 else 32))
         root.addView(chart, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply {
-            setMargins(ctx.dpi(16), if (title != null) 0 else ctx.dpi(16), ctx.dpi(16), ctx.dpi(16)) })
+            setMargins(ctx.dpi(16), if (title != null) -ctx.dpi(9) else ctx.dpi(16), ctx.dpi(16), ctx.dpi(16)) })
         val primary = Theme.color(arrayOf("primary-color"), C.PRIMARY)
         val unavailable = Theme.color("state-unavailable-color", 0xFF696969.toInt())
         var tries = 0
@@ -97,84 +185,8 @@ object EnergySankeyCardType : CardType {
                             if (cons.getValue("battery_to_grid") > 0) links += SankeyView.Link("battery", "grid_return", cons.getValue("battery_to_grid"))
                             if (cons.getValue("solar_to_grid") > 0) links += SankeyView.Link("solar", "grid_return", cons.getValue("solar_to_grid"))
                         }
-                        // Geräte (buildSankeyDeviceNodes, vereinfacht)
-                        val minT = home * 0.001
-                        val byStat = devs.associateBy { it.optString("stat_consumption") }
-                        val values = devs.associate { it.optString("stat_consumption") to dv(it.optString("stat_consumption")) }
-                        val rendered = values.filter { it.value >= minT }.keys.toMutableSet()
-                        val maxDev = card.optInt("max_devices", 20)
-                        // über der Grenze: kleinste zuerst zu „Andere“
-                        if (rendered.size > maxDev) rendered.sortedBy { values[it] }.take(rendered.size - maxDev).forEach { rendered -= it }
-                        fun effParent(inc: String?): String? { var cur = inc; var hops = 0
-                            while (cur != null && hops++ < devs.size) { if (cur in rendered) return cur; cur = byStat[cur]?.optString("included_in_stat")?.ifEmpty { null } }
-                            return null }
-                        val devNodes = ArrayList<SankeyView.Node>(); val parentOf = LinkedHashMap<String, String>()
-                        var untracked = home
-                        val small = LinkedHashMap<String, MutableList<Pair<String, Int>>>()
-                        devs.forEachIndexed { i, dvc ->
-                            val id = dvc.optString("stat_consumption"); val v = values[id] ?: 0.0
-                            val par = effParent(dvc.optString("included_in_stat").ifEmpty { null })
-                            if (id !in rendered) { small.getOrPut(par ?: "home") { mutableListOf() } += id to i; return@forEachIndexed }
-                            val name = dvc.optString("name").ifEmpty { null } ?: p.state(id)?.let { Ha.friendly(it, id) } ?: Registry.registryName(id) ?: id
-                            devNodes += SankeyView.Node(id, name, v, StatsUtil.color(i), 4)
-                            if (par != null) { parentOf[id] = par; links += SankeyView.Link(par, id, null) } else untracked -= v
-                        }
-                        small.forEach { (par, list) ->
-                            val tot = list.sumOf { values[it.first] ?: 0.0 }; if (tot <= 0) return@forEach
-                            if (list.size == 1) { val (id, i) = list[0]; val dvc = byStat[id]!!
-                                val name = dvc.optString("name").ifEmpty { null } ?: p.state(id)?.let { Ha.friendly(it, id) } ?: Registry.registryName(id) ?: id
-                                devNodes += SankeyView.Node(id, name, tot, StatsUtil.color(i), 4)
-                                if (par != "home") { parentOf[id] = par; links += SankeyView.Link(par, id, null) } else untracked -= tot
-                            } else {
-                                val oid = "other_$par"
-                                devNodes += SankeyView.Node(oid, if (de) "Andere" else "Other", tot, unavailable, 4)
-                                if (par != "home") { parentOf[oid] = par; links += SankeyView.Link(par, oid, null) } else untracked -= tot
-                            }
-                        }
-                        // nicht erfasst je Elterngerät
-                        parentOf.values.toSet().forEach { pid -> val pn = devNodes.firstOrNull { it.id == pid } ?: return@forEach
-                            val rest = pn.value - devNodes.filter { parentOf[it.id] == pid }.sumOf { it.value }
-                            if (rest > 0) { val uid = "untracked_$pid"; devNodes += SankeyView.Node(uid, if (de) "Nicht erfasster Verbrauch" else "Untracked consumption", rest, unavailable, 4)
-                                parentOf[uid] = pid; links += SankeyView.Link(pid, uid, rest) } }
-                        // Bereiche (ohne Etagen): Reihenfolge wie HA (Bereiche ohne Etage vorn eingefügt)
-                        val top = devNodes.filter { it.id !in parentOf }
-                        val byArea = card.optBoolean("group_by_area", true); val byFloor = card.optBoolean("group_by_floor", true)
-                        if (byArea || byFloor) {
-                            val areaDevs = LinkedHashMap<String, MutableList<SankeyView.Node>>().apply { put("no_area", mutableListOf()) }
-                            val floorAreas = LinkedHashMap<String, MutableList<String>>().apply { put("no_floor", mutableListOf("no_area")) }
-                            val floorVal = HashMap<String, Double>()
-                            top.forEach { n -> val aid = if (n.id.contains('.')) Registry.areaIdOf(n.id) else null
-                                if (aid == null) { areaDevs["no_area"]!! += n; return@forEach }
-                                areaDevs.getOrPut(aid) { mutableListOf() } += n
-                                val fid = Registry.areaEntry(aid)?.optString("floor_id")?.takeIf { it.isNotEmpty() && it != "null" && floors?.containsKey(it) == true }
-                                if (fid != null) { floorVal[fid] = (floorVal[fid] ?: 0.0) + n.value; val l = floorAreas.getOrPut(fid) { mutableListOf() }; if (aid !in l) l += aid }
-                                else { val l = floorAreas["no_floor"]!!; if (aid !in l) l.add(0, aid) } }
-                            floorAreas.keys.sortedByDescending { floors?.get(it)?.let { f -> if (f.isNull("level")) Int.MIN_VALUE else f.optInt("level") } ?: Int.MIN_VALUE }.forEach { fid ->
-                                var fnode = "home"
-                                if (fid != "no_floor" && byFloor) { fnode = "floor_$fid"
-                                    nodes += SankeyView.Node(fnode, floors?.get(fid)?.optString("name") ?: fid, floorVal[fid] ?: 0.0, primary, 2)
-                                    links += SankeyView.Link("home", fnode, null) }
-                                floorAreas[fid]!!.forEach { aid -> val list = areaDevs[aid] ?: return@forEach
-                                    var target = fnode
-                                    if (aid != "no_area" && byArea) { target = "area_$aid"; val v = list.sumOf { it.value }
-                                        nodes += SankeyView.Node(target, Registry.areaName(aid) ?: aid, v, primary, 3)
-                                        links += SankeyView.Link(fnode, target, v) }
-                                    list.forEach { links += SankeyView.Link(target, it.id, it.value) } }
-                            }
-                        } else top.forEach { links += SankeyView.Link("home", it.id, it.value) }
-                        // Geräteebenen: Eltern zuerst (getSankeyDeviceSections)
-                        var remaining = devNodes.toList(); var links2 = parentOf.toMap(); var level = 4
-                        while (true) {
-                            val parents = links2.values.toSet()
-                            val parentSec = remaining.filter { it.id in parents && it.id !in links2 }
-                            if (parentSec.isEmpty()) { remaining.forEach { nodes += it.copy(index = level) }; break }
-                            parentSec.forEach { nodes += it.copy(index = level) }
-                            level++
-                            remaining = remaining.filter { it !in parentSec }
-                            links2 = links2.filter { (_, par) -> parentSec.none { it.id == par } }
-                        }
-                        if (untracked > 0) { nodes += SankeyView.Node("untracked", if (de) "Nicht erfasster Verbrauch" else "Untracked consumption", untracked, unavailable, level)
-                            links += SankeyView.Link("home", "untracked", untracked) }
+                        layoutDevices(p, card, nodes, links, devs, "stat_consumption", devs.associate { it.optString("stat_consumption") to dv(it.optString("stat_consumption")) },
+                            home, floors, primary, unavailable, de)
                         chart.post { chart.set(nodes, links) }
                     }
                 }
@@ -238,7 +250,8 @@ class SankeyView(ctx: Context, private val vertical: Boolean) : View(ctx) {
         val sectionW = width.toFloat() / depths
         val labelSpace = sectionW - 30 * dp - 5 * dp
         val breadth = if (vertical) width - 2 * m else height - 2 * m
-        val depthLen = if (vertical) height - 25 * dp else width - (labelSpace + 5 * dp)
+        // senkrecht: unten 25 für Beschriftungen + ~27 (HA-Messung X2 22.11.2026, Zeilenabstand der Knoten)
+        val depthLen = if (vertical) height - 52 * dp else width - (labelSpace + 5 * dp)
         val rows = nodes.groupBy { depthOf[it.index]!! }
         val ky = rows.values.minOf { r -> ((breadth - (r.size - 1) * gap) / r.sumOf { it.value }).toFloat() }
         val pos = HashMap<String, RectF>()
@@ -298,5 +311,85 @@ class SankeyView(ctx: Context, private val vertical: Boolean) : View(ctx) {
                 c.drawText(t, r.right + 5 * dp, r.centerY() - (txt.descent() + txt.ascent()) / 2, txt)
             }
         }
+    }
+}
+
+/**
+ * hui-power-sankey-card: wie energy-sankey mit aktueller Leistung (stat_rate der Quellen und Geräte, _computePowerData),
+ * live über eigene Abos (höchstens alle 2 s neu gezeichnet).
+ */
+object PowerSankeyCardType : CardType {
+    override val types = setOf("power-sankey")
+    override val specs = mapOf("power-sankey" to """{"keys": ["title", "layout", "group_by_area", "group_by_floor", "max_devices", "show_values"],
+        "superfluous": ["collection_key"], "partial": {"show_values": {"en": "No values", "de": "Ohne Werte"}}}""")
+    override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 6)
+    override fun minSize(card: JSONObject) = SectionGrid.LP(6, 2)
+
+    override fun create(card: JSONObject, p: Panel): View? {
+        val ctx = p.act
+        val de = I18n.de
+        val wDp = ctx.resources.displayMetrics.let { it.widthPixels / it.density }
+        val vertical = card.optString("layout") == "vertical" || (card.optString("layout") != "horizontal" && wDp < 870)
+        val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; background = cardBg(ctx) }
+        val title = card.optString("title").ifEmpty { null }
+        title?.let { root.addView(cardHeader(ctx, it)) }
+        val chart = SankeyView(ctx, vertical)
+        chart.autoH = ctx.dpi((if (vertical) 500 else 400) - (if (title != null) 76 else 0) - (if (title != null) 16 else 32))
+        root.addView(chart, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply {
+            setMargins(ctx.dpi(16), if (title != null) -ctx.dpi(9) else ctx.dpi(16), ctx.dpi(16), ctx.dpi(16)) })
+        val primary = Theme.color(arrayOf("primary-color"), C.PRIMARY)
+        val unavailable = Theme.color("state-unavailable-color", 0xFF696969.toInt())
+        var floors: Map<String, JSONObject>? = null
+        var bound = false
+        var pending = false
+        fun build(prefs: JSONObject) {
+            pending = false
+            val src = Energy.sources(prefs)
+            val devs = prefs.optJSONArray("device_consumption")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } ?: emptyList()
+            fun pw(id: String?) = id?.let { Energy.power(p, it) } ?: 0.0
+            val solar = src.filter { it.optString("type") == "solar" }.sumOf { max(0.0, pw(it.optString("stat_rate").ifEmpty { null })) }
+            var fromGrid = 0.0; var toGrid = 0.0
+            src.filter { it.optString("type") == "grid" }.forEach { val v = pw(it.optString("stat_rate").ifEmpty { null }); if (v > 0) fromGrid += v else if (v < 0) toGrid -= v }
+            val netBat = src.filter { it.optString("type") == "battery" }.sumOf { pw(it.optString("stat_rate").ifEmpty { null }) }
+            val fromBat = max(0.0, netBat); val toBat = max(0.0, -netBat)
+            val homeRate = src.firstOrNull { it.optString("type") == "home" && it.optString("stat_rate").isNotEmpty() }?.optString("stat_rate")
+            val r = EnergyData.single(fromGrid, toGrid, solar, toBat, fromBat)
+            val used = max(0.0, homeRate?.let { Energy.power(p, it) } ?: r.getValue("used_total"))
+            val nodes = ArrayList<SankeyView.Node>(); val links = ArrayList<SankeyView.Link>()
+            nodes += SankeyView.Node("home", src.firstOrNull { it.optString("type") == "home" }?.optString("name")?.ifEmpty { null } ?: Registry.locationName() ?: "Home", used, primary, 1)
+            nodes += SankeyView.Node("battery", if (de) "Batterie" else "Battery", fromBat, Theme.color("energy-battery-out-color", 0xFF4DB6AC.toInt()), 0)
+            links += SankeyView.Link("battery", "home", r.getValue("used_battery"))
+            nodes += SankeyView.Node("battery_in", if (de) "Batterie" else "Battery", toBat, Theme.color("energy-battery-in-color", 0xFFF06292.toInt()), 1)
+            links += SankeyView.Link("grid", "battery_in", r.getValue("grid_to_battery")); links += SankeyView.Link("solar", "battery_in", r.getValue("solar_to_battery"))
+            nodes += SankeyView.Node("grid", if (de) "Netz" else "Grid", fromGrid, Theme.color("energy-grid-consumption-color", 0xFF488FC2.toInt()), 0)
+            links += SankeyView.Link("grid", "home", r.getValue("used_grid"))
+            nodes += SankeyView.Node("solar", if (de) "PV" else "Solar", solar, Theme.color("energy-solar-color", 0xFFFF9800.toInt()), 0)
+            links += SankeyView.Link("solar", "home", r.getValue("used_solar"))
+            nodes += SankeyView.Node("grid_return", if (de) "Netz" else "Grid", toGrid, Theme.color("energy-grid-return-color", if (Theme.dark) 0xFFA280DB.toInt() else 0xFF8353D1.toInt()), 1)
+            links += SankeyView.Link("battery", "grid_return", r.getValue("battery_to_grid")); links += SankeyView.Link("solar", "grid_return", r.getValue("solar_to_grid"))
+            EnergySankeyCardType.layoutDevices(p, card, nodes, links, devs, "stat_rate",
+                devs.mapNotNull { it.optString("stat_rate").ifEmpty { null } }.associateWith { max(0.0, pw(it)) }, used, floors, primary, unavailable, de)
+            chart.set(nodes, links)
+        }
+        fun load() {
+            Energy.prefs(p) { prefs ->
+                val c = p.client ?: run { root.postDelayed({ load() }, 2000); return@prefs }
+                if (prefs == null) { root.postDelayed({ load() }, 2000); return@prefs }
+                if (floors == null) { c.request(JSONObject().put("type", "config/floor_registry/list")) { ok, m ->
+                    floors = if (ok) m.optJSONArray("result")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.associateBy { it.optString("floor_id") } } ?: emptyMap() else emptyMap()
+                    root.post { load() } }; return@prefs }
+                if (!bound) {
+                    bound = true
+                    val ids = (Energy.sources(prefs).mapNotNull { it.optString("stat_rate").ifEmpty { null } } +
+                        (prefs.optJSONArray("device_consumption")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("stat_rate")?.ifEmpty { null } } } ?: emptyList())).distinct()
+                    // Leistungsentitäten stehen nicht im Dashboard: eigene Abos; Neuzeichnen gebündelt
+                    ids.forEach { id -> if (p.state(id) == null) p.subscription { cl -> cl.watch(id) {} }
+                        p.bind(id) { if (!pending) { pending = true; root.postDelayed({ build(prefs) }, 2000) } } }
+                }
+                build(prefs)
+            }
+        }
+        load()
+        return root
     }
 }
