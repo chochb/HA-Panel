@@ -675,7 +675,9 @@ class MainActivity : Activity(), HaClient.Listener {
                 used += span
             }
         }
-        view.optJSONArray("cards")?.takeIf { it.length() > 0 }?.let { cards ->
+        // Panel-Ansicht mit Karte „map“: Karte füllt die Ansicht (hui-panel-view, Höhe 100 %), ohne Bildlauf
+        val panelCard = view.optJSONArray("cards")?.optJSONObject(0)?.takeIf { view.optString("type") == "panel" && it.optString("type") == "map" }
+        if (panelCard == null) view.optJSONArray("cards")?.takeIf { it.length() > 0 }?.let { cards ->
             val g = SectionGrid(this)
             Cards.addAll(g, cards, p, full = true)
             add(g, 12)
@@ -686,7 +688,13 @@ class MainActivity : Activity(), HaClient.Listener {
         col.setPadding(col.paddingLeft, 0, col.paddingRight, dpi(rowGap))
         scroll.addView(col)
         val holder = FrameLayout(this)
-        holder.addView(scroll, FrameLayout.LayoutParams(MATCH, MATCH))
+        // hui-panel-view: Karte randlos, ohne Rundung und Rahmen
+        val panelView = panelCard?.let { Cards.create(it, p) }?.also { v ->
+            v.background = null
+            (v as? android.view.ViewGroup)?.let { g -> for (i in 0 until g.childCount) (g.getChildAt(i) as? MapCardView)?.clipToOutline = false }
+        }
+        if (panelView != null) holder.addView(panelView, FrameLayout.LayoutParams(MATCH, MATCH))
+        else holder.addView(scroll, FrameLayout.LayoutParams(MATCH, MATCH))
         page.addView(holder, LinearLayout.LayoutParams(MATCH, 0, 1f))
         // Bubble sub-buttons footer_mode: unten schwebend; Breite footer_full_width (Rand 8 schmal bzw. 4) oder footer_width
         // (Standard 500, unter 600 dp ganze Breite), höchstens Breite − 16; bottom footer_bottom_offset (16).

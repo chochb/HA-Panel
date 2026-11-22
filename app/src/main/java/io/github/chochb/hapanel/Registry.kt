@@ -213,6 +213,8 @@ object Registry {
     /** Anzeigegenauigkeit aus dem Entitätsregister (Nutzer- oder vorgeschlagene), sonst null. */
     fun precision(id: String): Int? = precision[id]
     fun platformOf(id: String): String? = platform[id]
+    /** Alle Register-Entitäten dieser Bereiche (Karte show_all/geo_location_sources); ohne YAML-Entitäten wie zone.home. */
+    @Synchronized fun idsIn(domains: Set<String>): List<String> = entityName.keys.filter { it.substringBefore('.') in domains }
 
     fun device(id: String) = entityDevice[id]?.let { deviceName[it] }
     fun area(id: String) = areaIdOf(id)?.let { areaName[it] }

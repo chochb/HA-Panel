@@ -219,19 +219,34 @@ object PictureElementsCardType : CardType {
     }
 }
 
-/** Einfache CSS-Filter (brightness, invert, grayscale, opacity) als Farbmatrix; sonst null. */
+/** CSS-Filter (brightness, invert, grayscale, opacity, contrast, saturate, sepia, hue-rotate; Matrizen nach W3C Filter Effects) als Farbmatrix; sonst null. */
 internal fun cssFilter(f: String): android.graphics.ColorMatrixColorFilter? {
     val m = android.graphics.ColorMatrix()
     var any = false
-    Regex("(brightness|invert|grayscale|opacity)\\(([0-9.]+)(%?)\\)").findAll(f).forEach { r ->
+    Regex("(brightness|invert|grayscale|opacity|contrast|saturate|sepia|hue-rotate)\\((-?[0-9.]+)(%|deg|turn|rad)?\\)").findAll(f).forEach { r ->
         val v = r.groupValues[2].toFloatOrNull() ?: return@forEach
-        val x = if (r.groupValues[3] == "%") v / 100f else v
+        val x = if (r.groupValues[3] == "%") v / 100f else v  // hue-rotate nutzt v mit Einheit
         val n = android.graphics.ColorMatrix()
         when (r.groupValues[1]) {
             "brightness" -> n.setScale(x, x, x, 1f)
             "invert" -> n.set(floatArrayOf(1 - 2 * x, 0f, 0f, 0f, 255 * x, 0f, 1 - 2 * x, 0f, 0f, 255 * x, 0f, 0f, 1 - 2 * x, 0f, 255 * x, 0f, 0f, 0f, 1f, 0f))
             "grayscale" -> n.setSaturation(1 - x)
             "opacity" -> n.setScale(1f, 1f, 1f, x)
+            "contrast" -> { val o = 255 * (0.5f - 0.5f * x); n.set(floatArrayOf(x, 0f, 0f, 0f, o, 0f, x, 0f, 0f, o, 0f, 0f, x, 0f, o, 0f, 0f, 0f, 1f, 0f)) }
+            "saturate" -> n.setSaturation(x)
+            "sepia" -> { val k = 1 - x.coerceIn(0f, 1f); n.set(floatArrayOf(
+                0.393f + 0.607f * k, 0.769f - 0.769f * k, 0.189f - 0.189f * k, 0f, 0f,
+                0.349f - 0.349f * k, 0.686f + 0.314f * k, 0.168f - 0.168f * k, 0f, 0f,
+                0.272f - 0.272f * k, 0.534f - 0.534f * k, 0.131f + 0.869f * k, 0f, 0f, 0f, 0f, 0f, 1f, 0f)) }
+            "hue-rotate" -> {
+                val deg = when (r.groupValues[3]) { "turn" -> v * 360f; "rad" -> Math.toDegrees(v.toDouble()).toFloat(); else -> v }
+                val a = Math.toRadians(deg.toDouble()); val c = Math.cos(a).toFloat(); val sn = Math.sin(a).toFloat()
+                n.set(floatArrayOf(
+                    0.213f + c * 0.787f - sn * 0.213f, 0.715f - c * 0.715f - sn * 0.715f, 0.072f - c * 0.072f + sn * 0.928f, 0f, 0f,
+                    0.213f - c * 0.213f + sn * 0.143f, 0.715f + c * 0.285f + sn * 0.140f, 0.072f - c * 0.072f - sn * 0.283f, 0f, 0f,
+                    0.213f - c * 0.213f - sn * 0.787f, 0.715f - c * 0.715f + sn * 0.715f, 0.072f + c * 0.928f + sn * 0.072f, 0f, 0f,
+                    0f, 0f, 0f, 1f, 0f))
+            }
         }
         m.postConcat(n); any = true
     }

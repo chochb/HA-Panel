@@ -89,7 +89,13 @@ object Visibility {
     /** Alle Entitaeten einer Konfiguration (rekursiv), fuer das Abo. */
     fun collectEntities(o: Any?, out: MutableSet<String>) {
         when (o) {
-            is JSONObject -> for (k in o.keys()) {
+            is JSONObject -> {
+                // Karte mit show_all/geo_location_sources: Personen, Tracker, Zonen bzw. geo_location aus dem Register
+                if (o.optString("type") == "map") {
+                    if (o.optBoolean("show_all")) { out += Registry.idsIn(setOf("person", "device_tracker", "zone")); out += "zone.home" }
+                    if (o.has("geo_location_sources")) out += Registry.idsIn(setOf("geo_location"))
+                }
+                for (k in o.keys()) {
                 val v = o.opt(k)
                 if ((k == "entity" || k == "entity_id" || k == "image_entity" || k == "source_player" || k == "trigger_entity") && v is String && v.contains('.')) out += v
                 else if ((k == "entity_id" || k == "entities") && v is JSONArray) {
@@ -98,6 +104,7 @@ object Visibility {
                         if (e is String && e.contains('.')) out += e else collectEntities(e, out)
                     }
                 } else collectEntities(v, out)
+                }
             }
             is JSONArray -> for (i in 0 until o.length()) collectEntities(o.opt(i), out)
         }

@@ -5,6 +5,20 @@
       "version": "1.46",
       "date": "2026-11-22",
       "kind": "card",
+      "type": "map",
+      "text": "Neu: Kartenkarte ohne WebView – OSM-Rasterkacheln über den HA-Proxy (map_tiles), Zonen mit Radius, schwebende Marker, auto_fit/fit_zones/default_zoom, theme_mode, Zoom/Verschieben; Panel-Ansicht randlos. Offen: Verläufe, Cluster, Übersichtsliste, Vektorstil"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "app",
+      "type": "css-filter",
+      "text": "CSS-Filter zusätzlich contrast, saturate, sepia, hue-rotate (W3C-Matrizen)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
       "type": "todo-list",
       "text": "Eingabefeld gefüllt wie ha-textfield (56 hoch, Hilfszeile), Schrift 14 wie HA, Abstände Kopf/Trenner/Kästchen angeglichen"
     },
