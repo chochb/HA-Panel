@@ -697,6 +697,9 @@ object Bubble {
         // classic/home-assistant: Kopf wie ha-more-info-dialog – Taste ohne Fläche, Name 20/500, Symbol ohne Kreis 36,
         // als Schalter (effectiveButtonType), Aktionsknöpfe 36 mit Unterknopf-Fläche, Zeile mind. 56, padding 0 18 12
         val classic = popupStyle(card) != "bubble"
+        val haSt = haStyle(card)
+        // home-assistant: kein Symbol im Kopf (--bubble-pop-up-home-assistant-icon-display, Standard none)
+        if (haSt && Theme.colorOrNull("bubble-pop-up-home-assistant-icon-display") == null) hc.put("show_icon", false)
         if (classic) {
             hc.put("button_type", "switch")
             hc.put("styles", card.optString("styles") + "\n.bubble-button-card-container { background-color: transparent; }\n.bubble-background { display: none; }" +
@@ -719,7 +722,8 @@ object Bubble {
         // buttons_position: left stellt sie vor die Kopf-Taste (close-button-left)
         val actBg = if (classic) Theme.color(arrayOf("bubble-main-background-color", "background-color-2", "secondary-background-color"), C.BTN)
             else Theme.color(arrayOf("bubble-pop-up-main-background-color", "bubble-secondary-background-color", "background-color", "secondary-background-color"), C.BTN)
-        val actSize = if (classic) 36 else 56; val actGap = if (classic) 8 else 14
+        // home-assistant: ha-icon-button 48, ohne Fläche, Abstand 0
+        val actSize = if (haSt) 48 else if (classic) 36 else 56; val actGap = if (haSt) 0 else if (classic) 8 else 14
         val acts = ArrayList<View>()
         if (card.optBoolean("show_previous_button", false)) acts += iconButton(ctx, "mdi:arrow-left") {
             val prev = popupPrev[card.optString("hash")]
@@ -727,8 +731,10 @@ object Bubble {
         }.apply { background = roundBg(actBg, ctx.dpf(if (classic) 18f else 25f)) }
         if (card.optBoolean("show_close_button", true)) acts += iconButton(ctx, "mdi:close") { onClose() }.apply { background = roundBg(actBg, ctx.dpf(if (classic) 18f else 25f)) }
         // classic: Schließen-Symbol 20
-        if (classic) acts.forEach { (it as? android.widget.TextView)?.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 20f) }
-        val left = card.optString("buttons_position") == "left"
+        if (classic) acts.forEach { (it as? android.widget.TextView)?.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, if (haSt) 24f else 20f) }
+        if (haSt) acts.forEach { it.background = null }
+        // home-assistant erzwingt Schließen links (close-button-left)
+        val left = card.optString("buttons_position") == "left" || haStyle(card)
         fun addActs() = acts.forEachIndexed { i, a -> head.addView(a, LinearLayout.LayoutParams(ctx.dpi(actSize), ctx.dpi(actSize)).apply { if (i > 0) marginStart = ctx.dpi(actGap) }) }
         if (left) addActs()
         head.addView(title, LinearLayout.LayoutParams(0, ctx.dpi(if (classic) 48 else 56), 1f).apply {
@@ -753,7 +759,9 @@ object Bubble {
         // Außenschatten der Karten zeichnet wie auf der Ansichtsseite eine ShadowHost-Spalte unter ihnen
         val host = ShadowHost(ctx).apply { orientation = LinearLayout.VERTICAL; addView(grid, LinearLayout.LayoutParams(MATCH, WRAP)) }
         val scroll = ScrollView(ctx).apply { addView(host) }
-        col.addView(scroll, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(12) })
+        // home-assistant: Inhalt seitlich 24 (Spalte 14 + 10), oben ohne Abstand
+        col.addView(scroll, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = if (haStyle(card)) 0 else ctx.dpi(12)
+            if (haStyle(card)) { marginStart = ctx.dpi(10); marginEnd = ctx.dpi(10) } })
         return col
     }
 
@@ -893,7 +901,7 @@ object Bubble {
         d.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         val bb = card.optDouble("backdrop_blur", 0.0)
         // hide_backdrop: keine Abdunklung (bubble-card blendet .bubble-backdrop aus)
-        if (!card.optBoolean("hide_backdrop")) own += Backdrop.scrim(ctx, backdropColor(),
+        if (!card.optBoolean("hide_backdrop")) own += Backdrop.scrim(ctx, if (haStyle(card)) (Theme.colorOrNull("bubble-backdrop-background-color") ?: Color.argb(64, 0, 0, 0)) else backdropColor(),
             "var(--bubble-backdrop-filter, ${if (bb > 0) "blur(${bb}px)" else "none"})")
         // close_by_clicking_outside (Standard an): Tippen neben das Pop-up schließt
         d.setCanceledOnTouchOutside(card.optBoolean("close_by_clicking_outside", true))

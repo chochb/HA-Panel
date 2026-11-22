@@ -6,6 +6,13 @@
       "date": "2026-11-22",
       "kind": "card",
       "type": "custom:bubble-card/pop-up",
+      "text": "popup_style home-assistant: Schließen links ohne Fläche (48), ohne Kopfsymbol, Inhalt seitlich 24, Abdunklung 0,25 schwarz"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:bubble-card/pop-up",
       "text": "popup_style classic/home-assistant: Kopf wie HA-Detaildialog (ohne Fläche, Name 20/500, Schalter, Aktionsknöpfe 36, Griff), Fläche home-assistant deckend ohne Unschärfe, Breite 580; offen: Farbe der Aktionsknöpfe, Blattgeometrie"
     },
     {
