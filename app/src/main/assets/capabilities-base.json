@@ -431,7 +431,9 @@
         "hide_when_parent_unavailable",
         "width",
         "show_arrow",
-        "select_attribute"
+        "select_attribute",
+        "content_layout",
+        "force_icon"
       ],
       "areas": [
         "main",

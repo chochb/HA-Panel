@@ -540,8 +540,18 @@ object Bubble {
         val ic = IconView(ctx, 20, false)
         val tv = TextView(ctx).apply { textSize = 12f; setTextColor(C.TEXT); maxLines = 1 }
         val showIcon = b.optBoolean("show_icon", true)
-        if (showIcon) v.addView(ic)
-        v.addView(tv, LinearLayout.LayoutParams(WRAP, WRAP).apply { if (showIcon) marginStart = ctx.dpi(4) })
+        // Bild der Entität (20, rund) statt Symbol, außer icon gesetzt oder force_icon (getSubButtonImage)
+        val img = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; visibility = View.GONE; clipToOutline = true
+            outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(vv: View, o: android.graphics.Outline) { o.setOval(0, 0, vv.width, vv.height) } } }
+        // content_layout: icon-top/-bottom (senkrecht), icon-right (Symbol rechts), sonst Symbol links
+        val cl = b.optString("content_layout")
+        if (cl == "icon-top" || cl == "icon-bottom") v.orientation = LinearLayout.VERTICAL
+        val iconFirst = cl != "icon-bottom" && cl != "icon-right"
+        fun addIcon() { if (showIcon) { v.addView(ic); v.addView(img, LinearLayout.LayoutParams(ctx.dpi(20), ctx.dpi(20))) } }
+        if (iconFirst) addIcon()
+        v.addView(tv, LinearLayout.LayoutParams(WRAP, WRAP).apply {
+            if (showIcon && v.orientation == LinearLayout.HORIZONTAL) { if (iconFirst) marginStart = ctx.dpi(4) else marginEnd = ctx.dpi(4) } })
+        if (!iconFirst) addIcon()
         val showName = b.optBoolean("show_name", false)
         val content = content(b, "sub_button", id)
         val showBg = b.optBoolean("show_background", true)
@@ -563,6 +573,9 @@ object Bubble {
             val bgF = sBg ?: bg
             v.background = pressBg(ctx, bgF, over(if (bgF == Color.TRANSPARENT) C.BTN else bgF, C.TEXT, 0.12f), radius)
             val fg = sFg ?: if (showBg && on && stateBg) (Theme.parse("var(--bubble-sub-button-light-text-color)") ?: C.TEXT) else C.TEXT
+            val picUrl = if (iconCfg == null && !b.optBoolean("force_icon")) st?.attrs?.optString("entity_picture")?.takeIf { it.isNotEmpty() && it != "null" } else null
+            if (picUrl != null && showIcon) { img.visibility = View.VISIBLE; ic.visibility = View.GONE; Images.load(picUrl, img, ctx.dpi(40)) }
+            else { img.visibility = View.GONE; if (showIcon) ic.visibility = View.VISIBLE }
             ic.set(iconCfg ?: id?.let { Icons.forEntity(it, st) } ?: "mdi:circle", if (sFg == null && on && !(showBg && stateBg)) Ha.activeColor(Ha.domain(id!!), st) else fg, false)
             if (styled) {
                 BubbleStyles.value(card!!, sCls, "opacity", st, p)?.let { BubbleStyles.alpha(it) }?.let { v.alpha = it }
