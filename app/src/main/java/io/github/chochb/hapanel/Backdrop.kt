@@ -155,6 +155,8 @@ object Backdrop {
     fun prepare(ctx: Context, spec: Spec) {
         val url = spec.url
         if (url == null) { bitmap = null; blurred = null; loadedUrl = null; loading = null; return }
+        // relative Adresse (/local/…) erst nach dem Verbinden laden (vorher keine HA-Adresse; nächster Aufbau holt es nach)
+        if (!url.startsWith("http") && Images.baseUrl.isEmpty()) return
         val dm = ctx.resources.displayMetrics
         if (url != loadedUrl) {
             synchronized(images) { images[url] }?.let { cached ->

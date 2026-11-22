@@ -10,6 +10,7 @@ import android.widget.ImageView
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.OkHttpClient
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
@@ -25,6 +26,10 @@ object Images {
     var token = ""
 
     fun abs(url: String): String = if (url.startsWith("http")) url else baseUrl.trimEnd('/') + url
+
+    /** Gültige http(s)-Adresse? Relative Adresse vor dem Verbinden (baseUrl leer) ist es nicht – okhttp würfe sonst
+     *  IllegalArgumentException (Absturz beim Kaltstart mit Theme-Hintergrund „/local/…“, 22.11.2026). */
+    fun valid(full: String): Boolean = full.toHttpUrlOrNull() != null
 
     fun load(url: String?, into: ImageView, sizePx: Int, onDone: ((Boolean) -> Unit)? = null) {
         // "null": JSONObject.optString liefert für JSON-null den Text "null" (Absturz „Invalid URL port: 8123null“, 21.11.2026)
@@ -60,6 +65,7 @@ object Images {
     /** Rohdaten laden (Hintergrundthread, Rückruf ebenda); HA-Adressen mit Token. */
     fun fetch(url: String, cb: (ByteArray?) -> Unit) {
         val full = abs(url)
+        if (!valid(full)) { cb(null); return }
         val req = Request.Builder().url(full).apply { if (full.startsWith(baseUrl) && baseUrl.isNotEmpty()) header("Authorization", "Bearer $token") }.build()
         http.newCall(req).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) { cb(null) }
