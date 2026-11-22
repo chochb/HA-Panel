@@ -4,6 +4,27 @@
     {
       "version": "1.46",
       "date": "2026-11-22",
+      "kind": "card",
+      "type": "energy-self-sufficiency-gauge",
+      "text": "Neu: Energie-Gauge wie HA (Tageswerte aus recorder-Statistik, Rechenweg wie data/energy.ts); offen: collection_key, Info-Tooltip"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "energy-solar-consumed-gauge",
+      "text": "Neu: Energie-Gauge wie HA (Tageswerte aus recorder-Statistik, Rechenweg wie data/energy.ts); offen: collection_key, Info-Tooltip"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "energy-grid-neutrality-gauge",
+      "text": "Neu: Energie-Gauge wie HA (Tageswerte aus recorder-Statistik, Rechenweg wie data/energy.ts); offen: collection_key, Info-Tooltip"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
       "kind": "badge",
       "type": "power-total",
       "text": "Neu: Badge wie HA (Energie-Einstellungen per energy/get_prefs, Werte aus stat_rate-Quellen, eigene Abos)"
