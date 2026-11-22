@@ -17,6 +17,14 @@ import android.widget.TextView
 import org.json.JSONObject
 
 /** Jinja-Vorlagen (live von HA gerendert), Markdown-Darstellung, card_mod-Hintergrund. */
+/** Ergebnis von render_template wie JavaScript-String(): ganze Zahlen ohne „.0“ (50.0 → „50“), null → „“. */
+internal fun jsText(v: Any?): String = when (v) {
+    null, JSONObject.NULL -> ""
+    is Double -> if (v.isFinite() && v == Math.floor(v) && Math.abs(v) < 1e15) v.toLong().toString() else v.toString()
+    is Float -> if (v.isFinite() && v == Math.floor(v.toDouble()).toFloat()) v.toLong().toString() else v.toString()
+    else -> v.toString()
+}
+
 object Templates {
     /** Liefert das Ergebnis sofort (ohne {{ }}/{% %}) oder per render_template-Abo bei jeder Aenderung. */
     fun render(p: Panel, tpl: String, onResult: (String) -> Unit) = render(p, tpl, null, onResult)
@@ -31,7 +39,7 @@ object Templates {
         val sn = Theme.snapshot()
         p.subscription { c ->
             c.subscribe(JSONObject().put("type", "render_template").put("template", tpl).put("strict", false).apply { vars?.let { put("variables", it) } }) { ev ->
-                if (ev.has("result")) Theme.withScopes(sn) { onResult(ev.opt("result")?.let { if (it == JSONObject.NULL) "" else it.toString() } ?: "") }
+                if (ev.has("result")) Theme.withScopes(sn) { onResult(ev.opt("result")?.let { jsText(it) } ?: "") }
             }
         }
     }
@@ -329,12 +337,21 @@ object Templates {
             attachActions(iconBox, p, card, id, if (id != null) (if (Ha.domain(id) in Ha.TOGGLEABLE) "toggle" else "more-info") else "none", prefix = "icon_", defHold = "none")
         // features unter dem Inhalt (features_position bottom; inline wie bottom)
         val feats = if (id != null) card.optJSONArray("features")?.let { a ->
-            (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { f -> Features.create(f, id, p, null, card.optString("color").ifEmpty { null }) } } } ?: emptyList() else emptyList()
+            (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { f -> Features.create(f, id, p, null, card.optString("color").ifEmpty { "_inactive" }) } } } ?: emptyList() else emptyList()
         if (feats.isEmpty()) return root
         val outer = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; background = root.background }
         root.background = null
-        outer.addView(root, LinearLayout.LayoutParams(MATCH, WRAP))
-        feats.forEach { f -> outer.addView(f, LinearLayout.LayoutParams(MATCH, ctx.dpi(42)).apply { setMargins(ctx.dpi(12), 0, ctx.dpi(12), ctx.dpi(12)) }) }
+        // features_position inline (nicht senkrecht): erste Funktion rechts neben dem Inhalt, gleiche Breite (Mushroom 5)
+        val inline = card.optString("features_position") == "inline" && !card.optBoolean("vertical") && card.optString("layout") != "vertical"
+        if (inline) {
+            val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+            row.addView(root, LinearLayout.LayoutParams(0, WRAP, 1f))
+            row.addView(feats[0], LinearLayout.LayoutParams(0, ctx.dpi(42), 1f).apply { marginEnd = ctx.dpi(12) })
+            outer.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
+        } else outer.addView(root, LinearLayout.LayoutParams(MATCH, WRAP))
+        (if (inline) feats.drop(1) else feats).forEach { f -> outer.addView(f, LinearLayout.LayoutParams(MATCH, ctx.dpi(42)).apply { setMargins(ctx.dpi(12), 0, ctx.dpi(12), ctx.dpi(12)) }) }
+        // card_mod-Hintergrund gilt der äußeren Fläche
+        CardMod.watch(card, p) { st -> outer.background = cardBg(ctx, st.background ?: C.TILE, !st.noBorder, st.radius); root.background = null }
         return outer
     }
 }

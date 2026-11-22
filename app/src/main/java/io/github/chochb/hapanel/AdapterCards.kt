@@ -105,7 +105,6 @@ object MarkdownCard : CardType {
                 "double_tap_action"
               ],
               "partial": {
-                "features_position": {"en": "inline is shown below the content", "de": "inline wird unter dem Inhalt gezeigt"},
                 "card_mod": {"en": "Custom styling (card_mod): the display takes over background, border: none and text/icon colours set via variables (also with Jinja) – other CSS (fonts, spacing, layout) stays default", "de": "Eigenes Styling (card_mod): Das Display übernimmt Hintergrund, „border: none“ und Text-/Symbolfarben über Variablen (auch mit Jinja) – übriges CSS (Schrift, Abstände, Aufbau) bleibt Standard"}
               },
               "superfluous": [
@@ -141,6 +140,7 @@ object MushroomTemplateCard : CardType {
                 "badge_text",
                 "picture",
                 "features",
+                "features_position",
                 "icon_tap_action",
                 "icon_hold_action",
                 "icon_double_tap_action",
@@ -155,6 +155,7 @@ object MushroomTemplateCard : CardType {
                 "entity_id"
               ],
               "partial": {
+                "features_position": {"en": "inline: only the first feature sits next to the content", "de": "inline: nur die erste Funktion steht neben dem Inhalt"},
                 "card_mod": {"en": "Custom styling (card_mod): the display takes over background, border: none and text/icon colours set via variables (also with Jinja) – other CSS (fonts, spacing, layout) stays default", "de": "Eigenes Styling (card_mod): Das Display übernimmt Hintergrund, „border: none“ und Text-/Symbolfarben über Variablen (auch mit Jinja) – übriges CSS (Schrift, Abstände, Aufbau) bleibt Standard"}
               }
             }

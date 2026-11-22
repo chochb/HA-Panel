@@ -132,6 +132,8 @@ object StateColor {
     /** Farbe einer Kachel (hui-tile-card _computeStateColor + Fallbacks). */
     fun tileColor(id: String, st: EntityState?, cfgColor: String?): Int {
         val active = isActive(id, st)
+        // Mushroom-Vorlage ohne color: --tile-color = --state-inactive-color (template-card :host)
+        if (cfgColor == "_inactive") return INACTIVE
         if (!cfgColor.isNullOrEmpty()) return if (active) named(cfgColor) ?: ICON else if (st?.state == "unavailable") UNAVAILABLE else INACTIVE
         val d = Ha.domain(id)
         if (d != "person" && d != "device_tracker") {

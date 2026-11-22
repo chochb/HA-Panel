@@ -5,6 +5,13 @@
       "version": "1.46",
       "date": "2026-11-22",
       "kind": "card",
+      "type": "custom:mushroom-template-card",
+      "text": "features_position inline: erste Funktion neben dem Inhalt; Funktionsfarbe ohne color wie --state-inactive-color; Vorlagenzahlen wie HA (50.0 → 50)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
       "type": "custom:bubble-card/sub_button",
       "text": "Regler-Unterknopf mit always_visible in der Zeile (96 breit bzw. width, Wert rechts 12 px, Füllung --bubble-default-color), show_button_info (Symbol, Name bei show_name)"
     },
