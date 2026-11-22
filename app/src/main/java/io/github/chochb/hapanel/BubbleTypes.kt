@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import org.json.JSONObject
@@ -109,6 +110,27 @@ object BubbleTypes {
      * mit − Wert +; bei heat_cool Tief/Hoch (hide_target_temp_low/high), hide_temperature; Schritt step bzw.
      * target_temp_step (Standard 0,5 °C / 1 °F); Senden nach 1 s Ruhe wie bubble-card.
      */
+    /** bubble-card getClimateColor (Thermostat): hvac_action heizt/kühlt immer, sonst nur mit state_color. */
+    fun climateColor(card: JSONObject, st: EntityState?): Int? {
+        st ?: return null
+        val sc = card.optBoolean("state_color")
+        val action = st.attrs.optString("hvac_action"); val s = st.state
+        fun v(n: String, def: Int) = Theme.color(arrayOf("bubble-state-climate-$n-color", "state-climate-$n-color", "state-climate-active-color", "state-active-color"), def)
+        val heating = action == "heating" || (s == "heat" && sc)
+        val cooling = action == "cooling" || (s == "cool" && sc)
+        val isOn = s != "off" && s != "unknown"
+        return when {
+            s == "fan_only" -> v("fan-only", 0xFF00BCD4.toInt())
+            s == "dry" -> v("dry", 0xFFEFBD07.toInt())
+            cooling -> v("cool", 0xFF2B9AF9.toInt())
+            heating -> v("heat", 0xFFFF8100.toInt())
+            isOn && sc && s == "auto" -> v("auto", 0xFF4CAF50.toInt())
+            isOn && sc && s == "heat_cool" -> v("heat-cool", 0xFFFFA000.toInt())
+            isOn && sc -> Theme.color(arrayOf("bubble-climate-accent-color", "bubble-accent-color", "accent-color"), C.PRIMARY)
+            else -> null
+        }
+    }
+
     fun climate(card: JSONObject, p: Panel): View {
         val id = card.optString("entity").ifEmpty { null }
         val ctx = p.act
@@ -118,7 +140,8 @@ object BubbleTypes {
         fun st() = id?.let { p.state(it) }
         fun step(): Double = card.optDouble("step", st()?.attrs?.optDouble("target_temp_step", Double.NaN) ?: Double.NaN).takeIf { !it.isNaN() && it > 0 }
             ?: if (st()?.attrs?.optString("temperature_unit") == "°F") 1.0 else 0.5
-        fun fmt(v: Double) = if (v.isNaN()) "–" else Ha.fmtNum(String.format(java.util.Locale.US, if (step() < 1) "%.1f" else "%.0f", v)) + "°"
+        // formatTemperature: Zahl mit Einheit (°C/°F) und Leerzeichen
+        fun fmt(v: Double) = if (v.isNaN()) "–" else Ha.fmtNum(String.format(java.util.Locale.US, if (step() < 1) "%.1f" else "%.0f", v)) + " " + (st()?.attrs?.optString("temperature_unit")?.ifEmpty { null } ?: "°C")
         fun send(pl: Pill) {
             val s = st() ?: return
             val data = JSONObject()
@@ -141,6 +164,7 @@ object BubbleTypes {
             pl.pending = Runnable { pl.pending = null; send(pl) }.also { main.postDelayed(it, 1000) }
         }
         val v = BubbleButton.create(card, p, "climate", main = { box ->
+            val split = card.optString("main_buttons_position") == "bottom" && card.optBoolean("main_buttons_full_width", true)
             for (pl in pills) {
                 pl.view = LinearLayout(ctx).apply {
                     orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -155,12 +179,26 @@ object BubbleTypes {
                     setOnClickListener { change(pl, dir) }
                 }
                 pl.label = TextView(ctx).apply { textSize = 12f; setTextColor(C.TEXT); setPadding(ctx.dpi(4), 0, ctx.dpi(4), 0) }
+                if (split) {
+                    // volle Breite unten: −, Wert, + als drei gleich breite Flächen (Abstand 8), Behälter ohne Fläche
+                    val bgCol = (pl.view.background as GradientDrawable)
+                    pl.view.background = null
+                    fun part(v: View) = FrameLayout(ctx).apply {
+                        background = GradientDrawable().apply { setColor(Theme.color(arrayOf("bubble-climate-button-background-color", "bubble-secondary-background-color", "card-background-color", "ha-card-background"), C.BTN)); cornerRadius = bgCol.cornerRadius }
+                        addView(v, FrameLayout.LayoutParams(MATCH, MATCH))
+                    }
+                    pl.label.gravity = Gravity.CENTER
+                    pl.view.addView(part(btn("mdi:minus", -1)), LinearLayout.LayoutParams(0, MATCH, 1f))
+                    pl.view.addView(part(pl.label), LinearLayout.LayoutParams(0, MATCH, 1f).apply { marginStart = ctx.dpi(8) })
+                    pl.view.addView(part(btn("mdi:plus", 1)), LinearLayout.LayoutParams(0, MATCH, 1f).apply { marginStart = ctx.dpi(8) })
+                } else {
                 pl.view.addView(btn("mdi:minus", -1), LinearLayout.LayoutParams(ctx.dpi(34), ctx.dpi(34)).apply { setMargins(ctx.dpi(2), ctx.dpi(1), ctx.dpi(2), ctx.dpi(1)) })
                 pl.view.addView(pl.label)
                 pl.view.addView(btn("mdi:plus", 1), LinearLayout.LayoutParams(ctx.dpi(34), ctx.dpi(34)).apply { setMargins(ctx.dpi(2), ctx.dpi(1), ctx.dpi(2), ctx.dpi(1)) })
+                }
                 box.addView(pl.view, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ctx.dpi(36)).apply { if (box.childCount > 0) marginStart = ctx.dpi(8) })
             }
-        }, defTapOverride = if (id != null) "more-info" else "none")
+        }, defTapOverride = if (id != null) "more-info" else "none", colorFor = { climateColor(card, it) })
         p.bind(id) {
             val s = st()
             val a = s?.attrs ?: JSONObject()

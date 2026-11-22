@@ -11,6 +11,8 @@ import org.json.JSONObject
 /** Kachelform (ha-tile-container) für Karten ohne eigene Entität: Symbolkreis 36, Haupt- und Nebentext. */
 class MiniTile(p: Panel, vertical: Boolean, withBg: Boolean) {
     val ctx = p.act
+    /** ha-tile-icon ohne Fläche (repairs/updates in HA ohne Kreis hinter dem Symbol) */
+    var iconFill = true
     val iconBg = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL }
     val icon = IconView(ctx, 36, false).apply { setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 24f); background = iconBg }
     val primary = TextView(ctx).apply {
@@ -40,7 +42,7 @@ class MiniTile(p: Panel, vertical: Boolean, withBg: Boolean) {
     }
 
     fun set(iconName: String, color: Int, prim: String, sec: String?) {
-        icon.set(iconName, color, false); iconBg.setColor(HaUi.alpha(color, 0.2f))
+        icon.set(iconName, color, false); iconBg.setColor(if (iconFill) HaUi.alpha(color, 0.2f) else android.graphics.Color.TRANSPARENT)
         primary.text = prim; secondary.text = sec.orEmpty(); secondary.visibility = if (sec.isNullOrEmpty()) View.GONE else View.VISIBLE
     }
 }
@@ -86,14 +88,16 @@ object ToggleGroupCardType : CardType {
 /** updates wie hui-updates-card: Anzahl verfügbarer Updates (update-Entitäten an). */
 object UpdatesCardType : CardType {
     override val types = setOf("updates")
-    override val specs = mapOf("updates" to """{"keys": ["vertical", "tap_action", "hold_action", "double_tap_action"]}""")
+    override val specs = mapOf("updates" to """{"keys": ["vertical", "hide_empty", "tap_action", "hold_action", "double_tap_action"]}""")
     override fun defaultSize(card: JSONObject) = tileGrid(card)
 
     override fun create(card: JSONObject, p: Panel): View? {
         val t = MiniTile(p, card.optBoolean("vertical"), true)
         val col = Theme.color("info-color", 0xFF039BE5.toInt())
+        t.iconFill = false
         // update-Entitäten gehören nicht zu den abonnierten Dashboard-Entitäten: Zustände über get_states zählen (alle 10 min)
-        fun show(n: Int) = t.set("mdi:package-up", col, de("Updates", "Updates"),
+        val hideEmpty = card.optBoolean("hide_empty")
+        fun show(n: Int) = t.also { it.root.visibility = if (hideEmpty && n == 0) View.GONE else View.VISIBLE }.set("mdi:package-up", col, de("Updates", "Updates"),
             if (n > 0) (if (n == 1) de("1 Update verfügbar", "1 update available") else de("$n Updates verfügbar", "$n updates available")) else de("Keine Updates", "No updates"))
         show(0)
         fun load() {
@@ -119,19 +123,21 @@ object UpdatesCardType : CardType {
 /** repairs wie hui-repairs-card: Anzahl offener Reparaturen (nur für Administratoren, sonst ausgeblendet). */
 object RepairsCardType : CardType {
     override val types = setOf("repairs")
-    override val specs = mapOf("repairs" to """{"keys": ["vertical", "tap_action", "hold_action", "double_tap_action"]}""")
+    override val specs = mapOf("repairs" to """{"keys": ["vertical", "hide_empty", "tap_action", "hold_action", "double_tap_action"]}""")
     override fun defaultSize(card: JSONObject) = tileGrid(card)
 
     override fun create(card: JSONObject, p: Panel): View? {
         val t = MiniTile(p, card.optBoolean("vertical"), true)
         val col = Theme.color("warning-color", 0xFFFFA600.toInt())
+        t.iconFill = false
         t.set("mdi:wrench", col, de("Reparaturen", "Repairs"), "…")
         p.subscription { c ->
             c.request(JSONObject().put("type", "repairs/list_issues")) { ok, msg ->
                 val list = msg.optJSONObject("result")?.optJSONArray("issues")
                 val n = list?.let { a -> (0 until a.length()).count { a.optJSONObject(it)?.optBoolean("ignored") != true } } ?: 0
                 t.root.post {
-                    if (!ok) { t.root.visibility = View.GONE; return@post }
+                    if (!ok || (n == 0 && card.optBoolean("hide_empty"))) { t.root.visibility = View.GONE; return@post }
+                    t.root.visibility = View.VISIBLE
                     t.set("mdi:wrench", col, de("Reparaturen", "Repairs"), if (n > 0) (if (n == 1) de("1 Problem", "1 issue") else de("$n Probleme", "$n issues")) else de("Keine Probleme", "No issues"))
                 }
             }

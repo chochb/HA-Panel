@@ -59,6 +59,19 @@ object StdUtil {
     }
 
     /** ha-relative-time format short: „vor 37 Sek.“, „vor 5 Min.“, „vor 2 Std.“, „vor 3 Tg.“ */
+    /** hui-timestamp-display: time_format relative|date|time|datetime für Zeitstempel-Sensoren (Standard relative). */
+    fun timestamp(st: EntityState?, fmt: String?): String? {
+        if (st?.attrs?.optString("device_class") != "timestamp") return null
+        val d = WeatherMoreInfo.parseIso(st.state) ?: return null
+        val loc = java.util.Locale.getDefault()
+        return when (fmt) {
+            "date" -> java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM, loc).format(d)
+            "time" -> java.text.SimpleDateFormat("HH:mm", loc).format(d)
+            "datetime" -> java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM, loc).format(d) + ", " + java.text.SimpleDateFormat("HH:mm", loc).format(d)
+            else -> WeatherMoreInfo.relative(d.time / 1000.0)
+        }
+    }
+
     fun relShort(epochSec: Double): String {
         val s = ((System.currentTimeMillis() / 1000.0) - epochSec).toLong().coerceAtLeast(0)
         val (n, de, en) = when {
@@ -177,7 +190,7 @@ object SensorCardType : CardType {
     override val types = setOf("sensor")
     override val specs = mapOf("sensor" to """
         {
-          "keys": ["entity", "name", "icon", "graph", "unit", "hours_to_show", "detail", "limits", "theme",
+          "keys": ["entity", "name", "icon", "graph", "unit", "hours_to_show", "detail", "limits", "theme", "color",
                    "tap_action", "hold_action", "double_tap_action"],
           "values": {"graph": {"allowed": ["line", "none"]}}
         }
@@ -200,7 +213,8 @@ object GlanceCardType : CardType {
     override val types = setOf("glance")
     override val specs = mapOf("glance" to """
         {
-          "keys": ["entities", "title", "show_name", "show_icon", "show_state", "columns", "state_color", "theme"]
+          "keys": ["entities", "title", "show_name", "show_icon", "show_state", "columns", "state_color", "theme",
+                   "color", "show_last_changed", "image", "time_format", "tap_action", "hold_action", "double_tap_action"]
         }
     """.trimIndent())
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
@@ -238,7 +252,10 @@ object GlanceCardType : CardType {
                 val st = p.state(id)
                 name.text = Ha.cardName(e, "name", st, id) ?: id
                 icon.set(cfgIcon ?: Icons.forEntity(id, st), StdUtil.iconColor(id, st, stateColor, e.optString("color").ifEmpty { null }), false)
-                state.text = Ha.stateText(id, st)
+                state.text = when {
+                    e.optBoolean("show_last_changed") && st != null && st.lc > 0 -> WeatherMoreInfo.relative(st.lc)
+                    else -> StdUtil.timestamp(st, e.optString("time_format").ifEmpty { null }) ?: Ha.stateText(id, st)
+                }
             }
             attachActions(cell, p, e, id, "more-info")
         }

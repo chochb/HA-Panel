@@ -228,6 +228,14 @@
         "color",
         "show_name",
         "visibility"
+      ],
+      "superfluous": [
+        "double_tap_action",
+        "hold_action",
+        "icon",
+        "image",
+        "name",
+        "tap_action"
       ]
     },
     "entity-filter": {
@@ -451,7 +459,8 @@
         "min_volume",
         "max_volume",
         "show_name",
-        "show_icon"
+        "show_icon",
+        "main_buttons_alignment"
       ],
       "values": {
         "main_buttons_position": {
@@ -589,7 +598,10 @@
         "stop_service",
         "tilt_buttons",
         "open_tilt_service",
-        "close_tilt_service"
+        "close_tilt_service",
+        "main_buttons_position",
+        "main_buttons_full_width",
+        "main_buttons_alignment"
       ],
       "values": {
         "tilt_buttons": {
@@ -632,7 +644,10 @@
         "hide_target_temp_low",
         "hide_target_temp_high",
         "min_temp",
-        "max_temp"
+        "max_temp",
+        "main_buttons_position",
+        "main_buttons_full_width",
+        "main_buttons_alignment"
       ]
     },
     "select": {

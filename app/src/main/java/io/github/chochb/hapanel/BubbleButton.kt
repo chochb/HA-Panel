@@ -41,7 +41,8 @@ object BubbleButton {
      * (.bubble-buttons-container, Abstand 8, Rand rechts 8); iconFor: Symbol je Zustand; defTap: Standard-Tippaktion.
      */
     fun create(card: JSONObject, p: Panel, kind: String = "button", main: ((LinearLayout) -> Unit)? = null,
-               iconFor: ((EntityState?) -> String?)? = null, defTapOverride: String? = null): View {
+               iconFor: ((EntityState?) -> String?)? = null, defTapOverride: String? = null,
+               colorFor: ((EntityState?) -> Int?)? = null): View {
         val ctx = p.act
         val id = card.optString("entity").ifEmpty { null }
         val type = if (kind == "button") card.optString("button_type", if (id == null) "name" else "switch") else "state-$kind"
@@ -126,7 +127,20 @@ object BubbleButton {
                     box.background = GradientDrawable().apply { setColor(c); cornerRadius = ctx.dpf(bp["border-radius"]?.let { BubbleStyles.firstLen(it) } ?: 0f) } }
                 bp["opacity"]?.let { BubbleStyles.alpha(it) }?.let { box.alpha = it }
             }
-            row.addView(box, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginEnd = ctx.dpi(8) })
+            if (card.optString("main_buttons_position") == "bottom") {
+                // .bubble-buttons-container.bottom-fixed: absolut unten (8), Rand 0 8, full_width Standard an, Ausrichtung end
+                val full = card.optBoolean("main_buttons_full_width", true)
+                val align = card.optString("main_buttons_alignment", "end")
+                val kids = (0 until box.childCount).map { box.getChildAt(it) }
+                if (full) kids.forEachIndexed { i, c -> (c.layoutParams as? LinearLayout.LayoutParams)?.let { lp -> lp.width = 0; lp.weight = 1f; lp.marginStart = if (i > 0) ctx.dpi(4) else 0 } }
+                else if (align == "space-between" && kids.size > 1) {
+                    box.removeAllViews()
+                    kids.forEachIndexed { i, c -> if (i > 0) box.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f)); (c.layoutParams as? LinearLayout.LayoutParams)?.marginStart = 0; box.addView(c) }
+                } else box.gravity = Gravity.CENTER_VERTICAL or when (align) { "start" -> Gravity.START; "center" -> Gravity.CENTER_HORIZONTAL; else -> Gravity.END }
+                root.addView(box, FrameLayout.LayoutParams(MATCH, ctx.dpi(36), Gravity.BOTTOM).apply { setMargins(ctx.dpi(8), 0, ctx.dpi(8), ctx.dpi(8)) })
+                (row.layoutParams as FrameLayout.LayoutParams).apply { height = ctx.dpi(56); gravity = Gravity.TOP }
+                root.minimumHeight = ctx.dpi(100)
+            } else row.addView(box, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginEnd = ctx.dpi(8) })
         }
 
         val styled = BubbleStyles.has(card)
@@ -140,8 +154,12 @@ object BubbleButton {
             val on = id != null && Ha.isActive(st)
             val unavailable = id != null && (st == null || st.state == "unavailable")
             root.alpha = if (unavailable) 0.5f else 1f
+            // climate (getClimateColor): Symbol und Hintergrund nur mit Überlagerungsfarbe, sonst Textfarbe
+            val overlay = colorFor?.invoke(st)
             val activeColor = (if (styled) BubbleStyles.colorOf(card, ICON, listOf("color"), st, p) else null)
-                ?: if (on && type != "name") Ha.activeColor(Ha.domain(id!!), st) else C.TEXT
+                ?: if (colorFor != null) (overlay ?: C.TEXT) else if (on && type != "name") Ha.activeColor(Ha.domain(id!!), st) else C.TEXT
+            // Deckkraft 0,6: Angleich an gemessene HA-Darstellung (Liquid Glass, 22.11.); Ursache der Abdunklung in HA offen
+            if (colorFor != null) { tint.setBackgroundColor(overlay ?: Color.TRANSPARENT); tint.alpha = if (overlay != null) 0.6f else 0f }
             icon.set(iconFor?.invoke(st) ?: iconCfg ?: id?.let { Icons.forEntity(it, st) } ?: "mdi:gesture-tap", activeColor, false)
             icon.alpha = if (id != null && !on) 0.6f else 1f
             // Bild der Entität (entity_picture), außer force_icon

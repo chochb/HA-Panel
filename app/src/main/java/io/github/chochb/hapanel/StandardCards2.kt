@@ -180,7 +180,7 @@ object PictureEntityCardType : CardType {
     override val types = setOf("picture-entity")
     override val specs = mapOf("picture-entity" to """
         {"keys": ["entity", "name", "image", "camera_image", "camera_view", "show_name", "show_state", "aspect_ratio",
-                  "fit_mode", "theme", "tap_action", "hold_action", "double_tap_action"],
+                  "fit_mode", "theme", "tap_action", "hold_action", "double_tap_action", "show_entity_picture"],
          "superfluous": ["state_image", "state_filter"]}
     """.trimIndent())
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(6, 0)
@@ -192,7 +192,8 @@ object PictureEntityCardType : CardType {
         val iv = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         frame.addView(iv, FrameLayout.LayoutParams(MATCH, MATCH))
         val cam = card.optString("camera_image").ifEmpty { null }
-        PicUtil.load(card, cam ?: id, p, iv)
+        // show_entity_picture: entity_picture der Entität statt image
+        PicUtil.load(if (card.optBoolean("show_entity_picture")) JSONObject(card.toString()).apply { remove("image") } else card, cam ?: id, p, iv)
         val showName = card.optBoolean("show_name", true); val showState = card.optBoolean("show_state", true)
         if (showName || showState) {
             val bar = LinearLayout(ctx).apply {
@@ -257,14 +258,22 @@ object PictureGlanceCardType : CardType {
             val id = o.optString("entity")
             val toggle = Ha.domain(id) in Ha.TOGGLEABLE
             val ic = IconView(ctx, 24, false)
-            (if (toggle) toggleRow else dialogRow).addView(ic, LinearLayout.LayoutParams(ctx.dpi(40), ctx.dpi(40)))
+            // show_state je Entität: Zustand (12 px) unter dem Symbol, attribute/prefix/suffix wie HA
+            val stTv = if (o.optBoolean("show_state")) StdUtil.text(ctx, 12f, white).apply { gravity = Gravity.CENTER; maxLines = 1; includeFontPadding = false } else null
+            val cell = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+                addView(ic, LinearLayout.LayoutParams(ctx.dpi(40), ctx.dpi(40)))
+                stTv?.let { addView(it, LinearLayout.LayoutParams(WRAP, ctx.dpi(12))) } }
+            (if (toggle) toggleRow else dialogRow).addView(cell, LinearLayout.LayoutParams(WRAP, WRAP))
             p.bind(id) {
                 val st = p.state(id)
                 ic.set(o.optString("icon").ifEmpty { null } ?: Icons.forEntity(id, st), if (StateColor.isActive(id, st)) on else off, false)
+                // prefix/suffix nur mit attribute (hui-picture-glance-card)
+                stTv?.text = o.optString("attribute").ifEmpty { null }?.let { a -> o.optString("prefix") + (st?.attrs?.opt(a)?.toString() ?: "") + o.optString("suffix") } ?: Ha.stateText(id, st)
             }
-            attachActions(ic, p, o, id, if (toggle) "toggle" else "more-info")
+            attachActions(cell, p, o, id, if (toggle) "toggle" else "more-info")
         }
-        frame.addView(box, FrameLayout.LayoutParams(MATCH, ctx.dpi(48), Gravity.BOTTOM))
+        box.minimumHeight = ctx.dpi(48)
+        frame.addView(box, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
         attachActions(frame, p, card, ent, if (ent != null) "more-info" else "none")
         return frame
     }

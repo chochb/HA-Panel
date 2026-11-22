@@ -2,6 +2,76 @@
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
     {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "updates",
+      "text": "hide_empty; Symbol ohne Kreisfläche wie HA"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "repairs",
+      "text": "hide_empty; Symbol ohne Kreisfläche wie HA"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "glance",
+      "text": "show_last_changed, time_format (Zeitstempel), color/Aktionen je Eintrag"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "sensor",
+      "text": "color (Symbolfarbe)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "picture-entity",
+      "text": "show_entity_picture"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "picture-glance",
+      "text": "show_state je Entität (Zustand unter dem Symbol, attribute mit prefix/suffix)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "logbook",
+      "text": "state_filter, name_detail (auto: eine Entität ohne Namen, Meldung links)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:bubble-card/climate",
+      "text": "state_color/hvac_action färben Karte und Symbol (getClimateColor); main_buttons_position bottom (volle Breite: −/Wert/+ getrennt), alignment; Anzeige „18,0 °C“"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:bubble-card/cover",
+      "text": "main_buttons_position bottom, full_width (Standard an), alignment"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:bubble-card/media-player",
+      "text": "main_buttons_alignment; full_width bei bottom standardmäßig an"
+    },
+    {
       "version": "1.45",
       "date": "2026-11-22",
       "kind": "card",

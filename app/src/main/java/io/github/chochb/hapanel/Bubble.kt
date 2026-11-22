@@ -232,7 +232,8 @@ object Bubble {
         val id = card.optString("entity").ifEmpty { null }
         val hide = card.optJSONObject("hide") ?: JSONObject()
         val bottom = card.optString("main_buttons_position") == "bottom"
-        val full = card.optBoolean("main_buttons_full_width")
+        // bubble-card setLayout: full_width Standard an bei Position bottom
+        val full = card.optBoolean("main_buttons_full_width", card.optString("main_buttons_position") == "bottom")
         val radius = Theme.px("bubble-media-player-border-radius") ?: Theme.px("bubble-border-radius") ?: 28f
         val bg = Theme.color(arrayOf("bubble-media-player-main-background-color", "bubble-main-background-color", "background-color-2", "secondary-background-color"), C.BTN)
         val btnBg = Theme.colorOrNull("bubble-media-player-button-background-color")
@@ -282,7 +283,8 @@ object Bubble {
         col.addView(top, LinearLayout.LayoutParams(MATCH, WRAP))
 
         // Haupttasten
-        val btnRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL or if (bottom && !full) Gravity.END else Gravity.START }
+        val btnRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL or if (bottom && !full) when (card.optString("main_buttons_alignment", "end")) { "start" -> Gravity.START; "center" -> Gravity.CENTER_HORIZONTAL; else -> Gravity.END } else Gravity.START }
         val volRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE }
         val btns = ArrayList<Pair<String, View>>()
         val btnRadius = Theme.px("bubble-media-player-buttons-border-radius") ?: Theme.px("bubble-border-radius") ?: 28f

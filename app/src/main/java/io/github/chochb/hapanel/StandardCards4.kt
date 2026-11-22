@@ -94,7 +94,7 @@ object PlantStatusCardType : CardType {
 object LogbookCardType : CardType {
     override val types = setOf("logbook")
     override val specs = mapOf("logbook" to """
-        {"keys": ["entities", "target", "title", "hours_to_show", "theme"]}
+        {"keys": ["entities", "target", "title", "hours_to_show", "theme", "state_filter", "name_detail"]}
     """.trimIndent())
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 5)
 
@@ -140,6 +140,7 @@ object LogbookCardType : CardType {
         root.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
         val empty = TextView(ctx).apply { text = if (I18n.de) "Keine Einträge" else "No entries"; setTextColor(C.DIM); gravity = Gravity.CENTER; setPadding(0, ctx.dpi(16), 0, ctx.dpi(16)) }
         val events = ArrayList<JSONObject>()
+        val nameDetail = card.optString("name_detail", "auto").let { if (it == "auto") (if (ents.size <= 1) "none" else "area") else it }
         fun render() {
             list.removeAllViews()
             if (events.isEmpty()) { list.addView(empty, LinearLayout.LayoutParams(MATCH, WRAP)); return }
@@ -182,14 +183,18 @@ object LogbookCardType : CardType {
                 row.clipChildren = false
                 val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
                 val name = ev.optString("name").ifEmpty { p.state(id)?.let { Ha.friendly(it, id) } ?: id }
-                texts.addView(StdUtil.text(ctx, 16f, C.TEXT, 500).apply { text = name })
-                Registry.area(id)?.let { a -> texts.addView(StdUtil.text(ctx, 14f, C.DIM).apply { text = a; setPadding(0, ctx.dpi(8), 0, 0) }) }
+                val stTxt = ev.optString("message").ifEmpty { null } ?: Ha.stateText(id, st)
+                // name_detail (auto: eine Entität → none, sonst Name; area zusätzlich Bereich)
+                if (nameDetail == "none") texts.addView(StdUtil.text(ctx, 16f, C.TEXT).apply { text = stTxt })
+                else {
+                    texts.addView(StdUtil.text(ctx, 16f, C.TEXT, 500).apply { text = name })
+                    if (nameDetail == "area") Registry.area(id)?.let { a -> texts.addView(StdUtil.text(ctx, 14f, C.DIM).apply { text = a; setPadding(0, ctx.dpi(8), 0, 0) }) }
+                }
                 row.addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = ctx.dpi(20) })
                 val right = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
-                val stTxt = ev.optString("message").ifEmpty { null } ?: Ha.stateText(id, st)
-                right.addView(StdUtil.text(ctx, 16f, C.TEXT).apply { text = stTxt; gravity = Gravity.END })
+                if (nameDetail != "none") right.addView(StdUtil.text(ctx, 16f, C.TEXT).apply { text = stTxt; gravity = Gravity.END })
                 right.addView(StdUtil.text(ctx, 14f, C.DIM).apply {
-                    text = java.text.SimpleDateFormat("HH:mm:ss", I18n.locale).format(java.util.Date(whenMs)); gravity = Gravity.END; setPadding(0, ctx.dpi(8), 0, 0) })
+                    text = java.text.SimpleDateFormat("HH:mm:ss", I18n.locale).format(java.util.Date(whenMs)); gravity = Gravity.END; if (nameDetail != "none") setPadding(0, ctx.dpi(8), 0, 0) })
                 row.addView(right, LinearLayout.LayoutParams(WRAP, WRAP))
                 row.addView(IconView(ctx, 24, false).apply { set("mdi:chevron-right", C.TEXT, false) }, LinearLayout.LayoutParams(ctx.dpi(32), ctx.dpi(40)).apply { leftMargin = ctx.dpi(8); gravity = Gravity.CENTER_VERTICAL })
                 row.setPadding(ctx.dpi(16), ctx.dpi(10), ctx.dpi(12), ctx.dpi(10))
@@ -207,7 +212,9 @@ object LogbookCardType : CardType {
             events.clear()
             c.subscribe(JSONObject().put("type", "logbook/event_stream").put("start_time", start).put("entity_ids", JSONArray(ents))) { msg ->
                 val evs = msg.optJSONArray("events") ?: return@subscribe
-                for (i in 0 until evs.length()) evs.optJSONObject(i)?.let { events += it }
+                // state_filter: nur Ereignisse mit diesen Zuständen (hui-logbook-card)
+                val sf = card.optJSONArray("state_filter")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() }
+                for (i in 0 until evs.length()) evs.optJSONObject(i)?.let { if (sf == null || it.optString("state") in sf) events += it }
                 root.post { render() }
             }
         }
