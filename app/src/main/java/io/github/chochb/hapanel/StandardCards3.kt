@@ -131,7 +131,8 @@ object RepairsCardType : CardType {
         val col = Theme.color("warning-color", 0xFFFFA600.toInt())
         t.iconFill = false
         t.set("mdi:wrench", col, de("Reparaturen", "Repairs"), "…")
-        p.subscription { c ->
+        // wie subscribeRepairsIssueRegistry im Frontend: Liste laden, bei repairs_issue_registry_updated neu laden (ab 1.50)
+        fun load(c: HaClient) {
             c.request(JSONObject().put("type", "repairs/list_issues")) { ok, msg ->
                 val list = msg.optJSONObject("result")?.optJSONArray("issues")
                 val n = list?.let { a -> (0 until a.length()).count { a.optJSONObject(it)?.optBoolean("ignored") != true } } ?: 0
@@ -141,7 +142,14 @@ object RepairsCardType : CardType {
                     t.set("mdi:wrench", col, de("Reparaturen", "Repairs"), if (n > 0) (if (n == 1) de("1 Problem", "1 issue") else de("$n Probleme", "$n issues")) else de("Keine Probleme", "No issues"))
                 }
             }
-            -1
+        }
+        val reload = Runnable { p.client?.takeIf { it.ready }?.let { load(it) } }
+        p.subscription { c ->
+            load(c)
+            c.subscribe(JSONObject().put("type", "subscribe_events").put("event_type", "repairs_issue_registry_updated")) {
+                // mehrere Änderungen kurz hintereinander zusammenfassen
+                t.root.removeCallbacks(reload); t.root.postDelayed(reload, 500)
+            }
         }
         attachActions(t.root, p, card, null, "none", defHold = "none")
         return t.root

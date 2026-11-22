@@ -65,6 +65,26 @@ object Stats {
         return o
     }
 
+    const val ELEVATE_PACKAGE = "me.rapierxbox.shellyelevatev2"
+
+    /**
+     * Gerät und Betriebsart (ab 1.50, HP-035): ob ShellyElevate installiert ist und welche Funktionen HA Panel selbst
+     * bereitstellen kann (unabhängig davon, ob sie gerade eingeschaltet sind – das meldet takes_over).
+     */
+    fun hardware(ctx: android.content.Context): org.json.JSONObject {
+        val elevate = org.json.JSONObject()
+        try {
+            val pi = ctx.packageManager.getPackageInfo(ELEVATE_PACKAGE, 0)
+            elevate.put("installed", pi.applicationInfo?.enabled != false).put("version", pi.versionName ?: "")
+        } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
+            elevate.put("installed", false)
+        }
+        val sm = ctx.getSystemService(android.content.Context.SENSOR_SERVICE) as? android.hardware.SensorManager
+        val light = sm?.getDefaultSensor(android.hardware.Sensor.TYPE_LIGHT) != null
+        val provides = listOfNotNull("start", if (Screen.available) "screen" else null, if (Screen.available && light) "brightness" else null)
+        return org.json.JSONObject().put("elevate", elevate).put("provides", org.json.JSONArray(provides))
+    }
+
     /** Funktionen, die HA Panel selbst übernimmt (die Integration prüft danach ShellyElevate). */
     fun takesOver(ctx: android.content.Context): List<String> = listOfNotNull(if (Screen.enabled) "screen" else null,
         if (Screen.enabled && Screen.autoBrightness) "brightness" else null,

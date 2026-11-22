@@ -81,6 +81,10 @@ class MainActivity : Activity(), HaClient.Listener {
         Debug.onResult = { r -> AppLog.add("Debug Vorladen: $r") }
         // Display an: aktuelle und benachbarte Seiten samt Detail-Daten auffrischen
         registerReceiver(screenOn, android.content.IntentFilter(Intent.ACTION_SCREEN_ON))
+        // ShellyElevate installiert/entfernt -> Integration sofort informieren (HP-036)
+        registerReceiver(packageChange, android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REMOVED); addAction(Intent.ACTION_PACKAGE_CHANGED); addDataScheme("package")
+        })
         readConfig(intent)
         loadCache()
         Mdi.init(this)  // wartet nur, falls Warmup noch lädt
@@ -157,6 +161,7 @@ class MainActivity : Activity(), HaClient.Listener {
         handler.removeCallbacks(statsTick)
         Screen.detach()
         try { unregisterReceiver(screenOn) } catch (e: Exception) {}
+        try { unregisterReceiver(packageChange) } catch (e: Exception) {}
         super.onDestroy()
     }
 
@@ -791,7 +796,10 @@ class MainActivity : Activity(), HaClient.Listener {
     }
 
     /** Stufen bei Ablehnung (invalid_format) durch ältere Integration: 4 = alles, 3 = ohne Zugangsart, 2 = ohne Schlüssel, 1 = ohne Netz/Übernahmen, 0 = ohne Fähigkeiten. */
-    private fun registerDevice(c: HaClient, withCaps: Boolean = true, level: Int = if (withCaps) 4 else 0) {
+    /** Integration nimmt „hardware“ an (ab 0.26.0); sonst bleibt es aus der Zustandsmeldung draußen. */
+    private var hardwareOk = false
+
+    private fun registerDevice(c: HaClient, withCaps: Boolean = true, level: Int = if (withCaps) 5 else 0) {
         val dm = resources.displayMetrics
         val id = android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: "unbekannt"
         val name = prefs.getString("name", "")?.ifEmpty { null } ?: "${android.os.Build.MODEL} · $dashboard"
@@ -801,6 +809,8 @@ class MainActivity : Activity(), HaClient.Listener {
         deviceId = id
         if (withCaps) payload.put("theme", Theme.stateJson())   // ab Integration 0.7.0; aeltere lehnt ab -> ohne erneut
         if (level >= 2) payload.put("network", Stats.network()).put("takes_over", org.json.JSONArray(Stats.takesOver(this)))   // ab Integration 0.9.0
+        if (level >= 5) payload.put("hardware", Stats.hardware(this))   // ab Integration 0.26.0 (ältere lehnt ab -> Stufe tiefer)
+        hardwareOk = false
         // ab Integration 0.15.0: Schlüssel des Displays ("" = noch keiner; die Integration gibt ihn bei Freigabe aus)
         if (level >= 3) payload.put("key", prefs.getString(PANEL_KEY, "") ?: "")
         // ab Integration 0.18: Zugangsart, damit die Integration einen Refresh-Token ausstellt bzw. prüft
@@ -810,7 +820,7 @@ class MainActivity : Activity(), HaClient.Listener {
         c.subscribe(payload, onResult = { ok, msg ->
             // aeltere Integration kennt "capabilities" nicht: ohne erneut anmelden
             if (!ok && withCaps && msg.optJSONObject("error")?.optString("code") == "invalid_format") {
-                AppLog.add(when { level >= 4 -> "Integration kennt Zugangsart nicht - Anmeldung ohne"; level >= 3 -> "Integration kennt Schluessel nicht - Anmeldung ohne"; level >= 2 -> "Integration kennt Netz/Uebernahmen nicht - Anmeldung ohne"; else -> "Integration kennt Faehigkeiten nicht - Anmeldung ohne" })
+                AppLog.add(when { level >= 5 -> "Integration kennt Geraeteangaben nicht - Anmeldung ohne"; level >= 4 -> "Integration kennt Zugangsart nicht - Anmeldung ohne"; level >= 3 -> "Integration kennt Schluessel nicht - Anmeldung ohne"; level >= 2 -> "Integration kennt Netz/Uebernahmen nicht - Anmeldung ohne"; else -> "Integration kennt Faehigkeiten nicht - Anmeldung ohne" })
                 handler.post { if (client === c && connected) { if (level >= 2) registerDevice(c, true, level - 1) else registerDevice(c, false) } }
                 return@subscribe
             }
@@ -824,6 +834,7 @@ class MainActivity : Activity(), HaClient.Listener {
                 runOnUiThread { notify(text, 120_000, error = false) }
                 return@subscribe
             }
+            if (ok && level >= 5) hardwareOk = true
             AppLog.add(if (ok) "bei der Integration angemeldet" else "Integration nicht verfuegbar: ${msg.optJSONObject("error")?.optString("message")}")
             if (ok) loadCustomIcons(c)
             // Hell/Dunkel je Display (ab Integration 0.18)
@@ -870,12 +881,19 @@ class MainActivity : Activity(), HaClient.Listener {
 
     private val reportLater = Runnable { reportTheme() }
 
+    private val packageChange = object : android.content.BroadcastReceiver() {
+        override fun onReceive(ctx: android.content.Context, i: Intent) {
+            if (i.data?.schemeSpecificPart != Stats.ELEVATE_PACKAGE) return
+            handler.removeCallbacks(reportScreen); handler.postDelayed(reportScreen, 1000)
+        }
+    }
+
     /** Bildschirm-Zustand und Übernahmen an die Integration (Entitäten „Bildschirm“ …, ShellyElevate-Prüfung). */
     private val reportScreen = Runnable {
         val c = client ?: return@Runnable
         if (deviceId.isEmpty()) return@Runnable
         c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("screen", Screen.state())
-            .put("takes_over", org.json.JSONArray(Stats.takesOver(this)))) { _, _ -> }
+            .put("takes_over", org.json.JSONArray(Stats.takesOver(this))).also { if (hardwareOk) it.put("hardware", Stats.hardware(this)) }) { _, _ -> }
     }
 
     /** Messwerte alle 60 s an die Integration (ältere Integration lehnt „stats“ ab – Antwort wird ignoriert). */
