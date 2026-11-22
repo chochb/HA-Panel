@@ -53,6 +53,7 @@ class MainActivity : Activity(), HaClient.Listener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         handler.postDelayed(statsTick, 15_000)
+        AdbCtl.schedule(this)
         Screen.attach(this)
         Screen.onDensity = { handler.post { recreate() } }
         Screen.onChange = { handler.removeCallbacks(reportScreen); handler.postDelayed(reportScreen, 300) }
@@ -871,6 +872,13 @@ class MainActivity : Activity(), HaClient.Listener {
                 "set_dashboard" -> setDashboard(ev)
                 "set_night" -> setNight(ev)
                 "icons_updated" -> loadCustomIcons(c)
+                // ab 1.54 (HP-047): adb ein/aus auf Auftrag der Integration, danach Zustand melden
+                "set_adb" -> {
+                    val ok = AdbCtl.set(this, ev.optBoolean("enabled"))
+                    AppLog.add("adb " + (if (ev.optBoolean("enabled")) "ein" else "aus") + (if (ok) "" else " – nicht erlaubt"))
+                    ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", ok)) { _, _ -> } }
+                    handler.postDelayed({ reportAdb() }, 500)
+                }
                 "set_screen" -> runOnUiThread {
                     Screen.configure(ev)
                     ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", true)) { _, _ -> } }
@@ -904,8 +912,16 @@ class MainActivity : Activity(), HaClient.Listener {
                 val s = Stats.collect(applicationContext)
                 handler.post { if (deviceId.isNotEmpty()) client?.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("stats", s)) { _, _ -> } }
             }.start()
+            if (client != null && connected && deviceId.isNotEmpty()) { AdbCtl.markSeen(applicationContext); reportAdb() }
             handler.postDelayed(this, 60_000)
         }
+    }
+
+    /** adb-Zustand an die Integration (eigene Meldung: ältere Integration lehnt „adb“ ab, ohne andere Werte zu verlieren). */
+    private fun reportAdb() {
+        val c = client ?: return
+        if (deviceId.isEmpty()) return
+        c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("adb", AdbCtl.state(this))) { _, _ -> }
     }
 
     /** Theme-Stand an die Integration melden (Seite „Wanddisplays“); aeltere Integration kennt den Befehl nicht. */
@@ -1019,6 +1035,7 @@ class MainActivity : Activity(), HaClient.Listener {
             wasConnected = true
         } else if (connected) {
             notify("Verbindung zu HA getrennt")
+            AppLog.add("Grund: $text")  // ab 1.54: Ursache (z. B. Ping ohne Antwort, Zeitüberschreitung) im Protokoll
         } else if (text != I18n.s(R.string.connecting)) AppLog.add(text)
         connected = ok
         dot?.visibility = if (ok) View.GONE else View.VISIBLE

@@ -88,6 +88,7 @@ object Autostart {
 class AutostartReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         AppLog.init(ctx)
+        AdbCtl.schedule(ctx)  // Rückfall adb nach Neustart/Update neu planen (auch ohne Autostart)
         if (!Autostart.enabled(ctx)) return
         when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED, "android.intent.action.QUICKBOOT_POWERON", Intent.ACTION_MY_PACKAGE_REPLACED -> {

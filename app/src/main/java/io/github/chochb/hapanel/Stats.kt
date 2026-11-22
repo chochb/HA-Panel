@@ -89,5 +89,7 @@ object Stats {
     fun takesOver(ctx: android.content.Context): List<String> = listOfNotNull(if (Screen.enabled) "screen" else null,
         if (Screen.enabled && Screen.autoBrightness) "brightness" else null,
         // ab 1.39: Start nach dem Neustart des Displays (Autostart.ready) – ShellyElevate kann dann in den Lite-Modus
-        if (Autostart.ready(ctx)) "start" else null)
+        if (Autostart.ready(ctx)) "start" else null,
+        // ab 1.54: HA Panel schaltet adb (ShellyElevate „ADB über WLAN“ dann aus)
+        if (AdbCtl.control(ctx)) "adb" else null)
 }
