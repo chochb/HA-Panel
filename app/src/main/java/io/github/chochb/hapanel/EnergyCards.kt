@@ -158,9 +158,10 @@ object EnergyData {
  */
 object EnergyGaugeCardType : CardType {
     override val types = setOf("energy-self-sufficiency-gauge", "energy-solar-consumed-gauge", "energy-grid-neutrality-gauge")
-    private const val SPEC = """{"keys": ["title"], "superfluous": ["collection_key"],
-        "partial": {"title": {"en": "Not shown (as in HA)", "de": "Nicht angezeigt (wie in HA)"}}}"""
-    override val specs = types.associateWith { SPEC }
+    override val specs = mapOf(
+        "energy-self-sufficiency-gauge" to """{"keys": ["title"], "superfluous": ["collection_key"], "partial": {"title": {"en": "Not shown (as in HA)", "de": "Nicht angezeigt (wie in HA)"}}}""",
+        "energy-solar-consumed-gauge" to """{"keys": ["title"], "superfluous": ["collection_key"], "partial": {"title": {"en": "Not shown (as in HA)", "de": "Nicht angezeigt (wie in HA)"}}}""",
+        "energy-grid-neutrality-gauge" to """{"keys": ["title"], "superfluous": ["collection_key"], "partial": {"title": {"en": "Not shown (as in HA)", "de": "Nicht angezeigt (wie in HA)"}}}""")
 
     override fun create(card: JSONObject, p: Panel): View? {
         val ctx = p.act
