@@ -5,6 +5,13 @@
       "version": "1.46",
       "date": "2026-11-22",
       "kind": "card",
+      "type": "custom:mushroom-entity-card",
+      "text": "Mushroom-Karten: fehlende Entität wie renderNotFound (mdi:help, Badge „!“, „Entität nicht gefunden“); Regler nicht verfügbarer Entitäten grau und ohne Bedienung"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
       "type": "distribution",
       "text": "neu: Verteilung (Balken nach Wert mit SI-Präfix, Legende zum Ausblenden, Tippen auf Segment → Details, Hinweis ohne Daten)"
     },

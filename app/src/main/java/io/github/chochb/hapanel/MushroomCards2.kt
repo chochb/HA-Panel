@@ -150,6 +150,15 @@ class MushCard(val p: Panel, val card: JSONObject, val id: String?) {
 
     /** Name/Zustand und Bild nach appearance; unavailable → Badge. */
     fun bindInfo(st: EntityState?, name: String, stateTxt: String) {
+        // Entität fehlt (renderNotFound): Symbol mdi:help (inaktiv), Badge „!“ in Gefahrfarbe, Zustand „Entität nicht gefunden“
+        if (st == null && id != null && p.client?.ready == true) {
+            paintIcon("mdi:help", false, null)
+            primary.text = id; primary.visibility = View.VISIBLE
+            secondary.text = if (I18n.de) "Entität nicht gefunden" else "Entity not found"; secondary.visibility = View.VISIBLE
+            setBadge("mdi:exclamation-thick", Theme.parse("rgb(var(--mush-rgb-danger))") ?: Mush.color("red")!!); unavailBadge = true
+            pic.visibility = View.GONE; icon.visibility = View.VISIBLE
+            return
+        }
         val pr = Mush.info(ap.primary, name, stateTxt, st); val se = Mush.info(ap.secondary, name, stateTxt, st)
         primary.text = pr ?: ""; primary.visibility = if (pr == null) View.GONE else View.VISIBLE
         secondary.text = se ?: ""; secondary.visibility = if (se == null) View.GONE else View.VISIBLE
@@ -203,6 +212,8 @@ class MushSlider(ctx: Context, private val onCommit: (Float) -> Unit) : View(ctx
     var showActive = true
     var inactive = false; set(v) { field = v; invalidate() }
     var onMove: ((Float) -> Unit)? = null
+    /** disabled (nicht verfügbar): grau und ohne Bedienung */
+    var disabled = false; set(v) { field = v; invalidate() }
     private var frac = 0f
     private var drag = false
     private val pnt = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -211,14 +222,15 @@ class MushSlider(ctx: Context, private val onCommit: (Float) -> Unit) : View(ctx
     override fun onDraw(c: Canvas) {
         val w = width.toFloat(); val h = height.toFloat(); val r = context.dpf(12f)
         path.reset(); rect.set(0f, 0f, w, h); path.addRoundRect(rect, r, r, Path.Direction.CW)
-        val mc = if (inactive) Mush.disabled else main
+        val off = inactive || disabled
+        val mc = if (off) Mush.disabled else main
         c.save(); c.clipPath(path)
         val g = gradient
-        if (g != null && !inactive) { pnt.shader = LinearGradient(0f, 0f, w, 0f, g, null, Shader.TileMode.CLAMP); c.drawRect(rect, pnt); pnt.shader = null }
+        if (g != null && !off) { pnt.shader = LinearGradient(0f, 0f, w, 0f, g, null, Shader.TileMode.CLAMP); c.drawRect(rect, pnt); pnt.shader = null }
         else { pnt.color = Mush.a(mc, 0.2f); c.drawRect(rect, pnt) }
-        if (showActive && (g == null || inactive)) { pnt.color = mc; c.drawRect(0f, 0f, w * frac, h, pnt) }
+        if (showActive && (g == null || off)) { pnt.color = mc; c.drawRect(0f, 0f, w * frac, h, pnt) }
         c.restore()
-        if (inactive) return
+        if (off) return
         val iw = context.dpf(10f); val x = frac * (w - iw)
         pnt.color = Color.WHITE; rect.set(x, 0f, x + iw, h); c.drawRoundRect(rect, context.dpf(3f), context.dpf(3f), pnt)
         pnt.color = if (g != null) Mush.a(Color.BLACK, 0.4f) else mc
@@ -227,6 +239,7 @@ class MushSlider(ctx: Context, private val onCommit: (Float) -> Unit) : View(ctx
         c.drawRoundRect(rect, context.dpf(1f), context.dpf(1f), pnt)
     }
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (disabled) return false
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { drag = true; parent?.requestDisallowInterceptTouchEvent(true); move(e.x) }
             MotionEvent.ACTION_MOVE -> move(e.x)
@@ -390,6 +403,7 @@ object MushroomFanCard : CardType {
             val st = p.state(id); val on = Ha.isActive(st)
             m.paintIcon(card.optString("icon").ifEmpty { null } ?: Icons.forEntity(id, st), on, col)
             val pc = st?.attrs?.optDouble("percentage", Double.NaN) ?: Double.NaN
+            pct.disabled = st == null || st.state == "unavailable"
             pct.inactive = !on; pct.set(if (pc.isNaN() || !on) 0f else (pc / 100).toFloat())
             osc.tint(if (st?.attrs?.optBoolean("oscillating") == true) col else null)
             dir.setIcon(if (st?.attrs?.optString("direction") == "reverse") "mdi:rotate-left" else "mdi:rotate-right")
@@ -435,6 +449,7 @@ object MushroomCoverCard : CardType {
             val on = s in setOf("open", "opening", "closing")
             m.paintIcon(card.optString("icon").ifEmpty { null } ?: Icons.forEntity(id, st), on, col)
             val cp = st?.attrs?.optDouble("current_position", Double.NaN) ?: Double.NaN
+            pos.disabled = s == "unavailable"; tilt.disabled = pos.disabled
             if (!cp.isNaN()) pos.set((cp / 100).toFloat())
             st?.attrs?.optDouble("current_tilt_position", Double.NaN)?.takeIf { !it.isNaN() }?.let { tilt.set((it / 100).toFloat()) }
             btnOpen.setEnabledLook(s != "open" && s != "opening" && s != "unavailable" || cp < 100)
@@ -679,6 +694,7 @@ object MushroomNumberCard : CardType {
             lo = a.optDouble("min", 0.0); hi = a.optDouble("max", 100.0); step = a.optDouble("step", 1.0).takeIf { it > 0 } ?: 1.0
             num.min = lo; num.max = hi; num.step = step
             val v = st?.state?.toDoubleOrNull() ?: Double.NaN
+            slider.disabled = st == null || st.state == "unavailable"
             num.show(v); if (!v.isNaN() && hi > lo) slider.set(((v - lo) / (hi - lo)).toFloat())
             m.paintIcon(card.optString("icon").ifEmpty { null } ?: Icons.forEntity(id, st), st != null && st.state != "unavailable", col)
             moving = null
