@@ -87,6 +87,7 @@ object EnergyDistributionCardType : CardType {
             }
         }
         StatsUtil.every(root, 5 * 60 * 1000L) { load() }
+        EnergyData.onPeriod(root) { load() }
         return root
     }
 }
@@ -265,9 +266,7 @@ object EnergyDevicesGraphCardType : CardType {
                 val list = (0 until devs.length()).mapNotNull { devs.optJSONObject(it) }
                 if (list.isEmpty()) return@prefs
                 val ids = org.json.JSONArray(list.map { it.optString("stat_consumption") })
-                val cal = java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
-                var start = cal.timeInMillis
-                if (System.currentTimeMillis() < start + 3_600_000) start -= 86_400_000
+                val start = EnergyData.dayStart()
                 c.request(JSONObject().put("type", "recorder/statistics_during_period").put("start_time", StatsUtil.iso(start))
                     .put("end_time", StatsUtil.iso(start + 86_400_000)).put("statistic_ids", ids).put("period", "hour")
                     .put("units", JSONObject().put("energy", "kWh")).put("types", org.json.JSONArray().put("change"))) { ok, msg ->
@@ -297,6 +296,7 @@ object EnergyDevicesGraphCardType : CardType {
             }
         }
         StatsUtil.every(root, 5 * 60 * 1000L) { load() }
+        EnergyData.onPeriod(root) { load() }
         return root
     }
 }
@@ -414,9 +414,7 @@ object EnergySourcesTableCardType : CardType {
                         s.optString("stat_energy_from").ifEmpty { null }?.let { e -> costOf(s, "stat_cost", e)?.let { ids += it } }
                         s.optString("stat_energy_to").ifEmpty { null }?.let { e -> costOf(s, "stat_compensation", e)?.let { ids += it } }
                     }
-                    val cal = java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
-                    var start = cal.timeInMillis
-                    if (System.currentTimeMillis() < start + 3_600_000) start -= 86_400_000
+                    val start = EnergyData.dayStart()
                     c.request(JSONObject().put("type", "recorder/statistics_during_period").put("start_time", StatsUtil.iso(start))
                         .put("end_time", StatsUtil.iso(start + 86_400_000)).put("statistic_ids", org.json.JSONArray(ids.toList())).put("period", "hour")
                         .put("units", JSONObject().put("energy", "kWh")).put("types", org.json.JSONArray().put("change"))) { ok, msg ->
@@ -482,6 +480,7 @@ object EnergySourcesTableCardType : CardType {
             }
         }
         StatsUtil.every(root, 5 * 60 * 1000L) { load() }
+        EnergyData.onPeriod(root) { load() }
         return root
     }
 }

@@ -1,0 +1,234 @@
+package io.github.chochb.hapanel
+
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import kotlin.math.abs
+import kotlin.math.max
+
+/**
+ * hui-energy-grid-balance-card: Kopf wie Kachel (Symbol mdi:transmission-tower in --state-inactive-color, Titel,
+ * Gleichung Bezug − Einspeisung = Saldo in Netzfarben) und Balken 42 hoch (links Einspeisung, rechts Bezug, Füllung 0,3,
+ * Saldo deckend, Mittellinie 2 breit, 6 über und unter dem Balken). Offen: Tooltips.
+ */
+object EnergyGridBalanceCardType : CardType {
+    override val types = setOf("energy-grid-balance")
+    override val specs = mapOf("energy-grid-balance" to """{"keys": ["title"], "superfluous": ["collection_key"]}""")
+    override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
+
+    override fun create(card: JSONObject, p: Panel): View? {
+        val ctx = p.act
+        val de = I18n.de
+        val colIn = Theme.color("energy-grid-consumption-color", 0xFF488FC2.toInt())
+        val colOut = Theme.color("energy-grid-return-color", if (Theme.dark) 0xFFA280DB.toInt() else 0xFF8353D1.toInt())
+        val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; background = cardBg(ctx) }
+        val (tile, sec) = HomeSummaryCardType.tileShell(ctx, JSONObject(), "mdi:transmission-tower", StateColor.INACTIVE,
+            card.optString("title").ifEmpty { null } ?: if (de) "Netzenergiebilanz" else "Grid energy balance")
+        tile.background = null
+        root.addView(tile, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        val bar = FrameLayout(ctx).apply { clipChildren = false; clipToPadding = false }
+        val halves = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        val r = ctx.dpf(Theme.len("var(--ha-border-radius-lg)") ?: 12f)
+        fun half(col: Int, left: Boolean): Pair<FrameLayout, Pair<View, View>> {
+            val f = FrameLayout(ctx).apply {
+                background = GradientDrawable().apply { setStroke(ctx.dpi(1), HaUi.alpha(col, 0.3f))
+                    cornerRadii = if (left) floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r) else floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f) }
+                clipToOutline = true
+                outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: View, o: android.graphics.Outline) {
+                    val path = android.graphics.Path().apply { addRoundRect(android.graphics.RectF(0f, 0f, v.width.toFloat(), v.height.toFloat()),
+                        if (left) floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r) else floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f), android.graphics.Path.Direction.CW) }
+                    @Suppress("DEPRECATION") o.setConvexPath(path) } }
+            }
+            val fill = View(ctx).apply { setBackgroundColor(HaUi.alpha(col, 0.3f)) }
+            val net = View(ctx).apply { setBackgroundColor(col) }
+            val g = if (left) Gravity.END else Gravity.START
+            f.addView(fill, FrameLayout.LayoutParams(0, FrameLayout.LayoutParams.MATCH_PARENT, g))
+            f.addView(net, FrameLayout.LayoutParams(0, FrameLayout.LayoutParams.MATCH_PARENT, g))
+            return f to (fill to net)
+        }
+        val (lh, lv) = half(colOut, true); val (rh, rv) = half(colIn, false)
+        halves.addView(lh, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+        halves.addView(rh, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+        bar.addView(halves, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, ctx.dpi(42), Gravity.CENTER_VERTICAL))
+        bar.addView(View(ctx).apply { setBackgroundColor(C.TEXT) }, FrameLayout.LayoutParams(ctx.dpi(2), ctx.dpi(54), Gravity.CENTER))
+        root.addView(bar, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ctx.dpi(54)).apply {
+            setMargins(ctx.dpi(12), -ctx.dpi(6), ctx.dpi(12), ctx.dpi(16) - ctx.dpi(6)) })
+        fun fmtE(v: Double): String {
+            val nf = java.text.NumberFormat.getNumberInstance(I18n.locale)
+            if (abs(v) < 0.01 && v != 0.0) { val bd = java.math.BigDecimal(v).round(java.math.MathContext(2)); return "${nf.apply { maximumFractionDigits = 10 }.format(bd.toDouble())} kWh" }
+            nf.maximumFractionDigits = 2; return "${nf.format(v)} kWh"
+        }
+        var tries = 0
+        fun load() {
+            EnergyData.load(p) { d ->
+                if (d == null) { if (++tries < 15) root.postDelayed({ load() }, 2000); return@load }
+                val imp = Math.round((d.total["from_grid"] ?: 0.0) * 1000) / 1000.0
+                val exp = Math.round((d.total["to_grid"] ?: 0.0) * 1000) / 1000.0
+                val net = imp - exp
+                val cons = net >= 0
+                val m = max(imp, exp)
+                val dim = C.DIM
+                sec.text = android.text.SpannableStringBuilder().apply {
+                    fun add(t: String, c: Int) { val st = length; append(t); setSpan(android.text.style.ForegroundColorSpan(c), st, length, 0) }
+                    add(fmtE(imp), colIn); add(" - ", dim); add(fmtE(exp), colOut); add(" = ", dim); add(fmtE(net), if (cons) colIn else colOut)
+                }
+                sec.visibility = View.VISIBLE
+                bar.post {
+                    val w = lh.width
+                    fun setW(v: View, frac: Double) { v.layoutParams = v.layoutParams.apply { width = (w * frac).toInt() } }
+                    setW(lv.first, if (m > 0) exp / m else 0.0); setW(rv.first, if (m > 0) imp / m else 0.0)
+                    setW(lv.second, if (!cons && m > 0) abs(net) / m else 0.0); setW(rv.second, if (cons && m > 0) abs(net) / m else 0.0)
+                }
+            }
+        }
+        StatsUtil.every(root, 5 * 60 * 1000L) { load() }
+        EnergyData.onPeriod(root) { load() }
+        return root
+    }
+}
+
+/**
+ * hui-energy-date-selection-card: Zeile mit Kalendersymbol und Datum, vor/zurück und Menü (Heute); stellt den Tag aller
+ * Energiekarten der App um (EnergyData.offsetDays). Offen: Woche/Monat/Jahr, Datumsauswahl, Vergleich.
+ */
+object EnergyDateSelectionCardType : CardType {
+    override val types = setOf("energy-date-selection")
+    override val specs = mapOf("energy-date-selection" to """{"keys": ["disable_compare", "opening_direction", "vertical_opening_direction"],
+        "superfluous": ["collection_key"],
+        "partial": {"opening_direction": {"en": "Day steps only", "de": "Nur tageweise"}}}""")
+    override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 1)
+
+    override fun create(card: JSONObject, p: Panel): View? {
+        val ctx = p.act
+        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = cardBg(ctx)
+            setPadding(ctx.dpi(16), 0, ctx.dpi(8), 0); minimumHeight = ctx.dpi(56) }
+        val ic = IconView(ctx, 24, false).apply { set("mdi:calendar", C.TEXT, false) }
+        val label = TextView(ctx).apply { textSize = 14f; setTextColor(C.TEXT); typeface = Theme.typeface(500); maxLines = 1 }
+        row.addView(ic, LinearLayout.LayoutParams(ctx.dpi(24), ctx.dpi(24)))
+        row.addView(label, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = ctx.dpi(8) })
+        fun btn(icon: String, f: () -> Unit) = IconView(ctx, 24, false).apply { set(icon, C.TEXT, false); isClickable = true
+            background = pressBg(ctx, android.graphics.Color.TRANSPARENT, HaUi.alpha(C.TEXT, 0.12f), 24f); setOnClickListener { f() } }
+        fun show() { label.text = SimpleDateFormat(if (I18n.de) "d. MMM" else "MMM d", I18n.locale).format(java.util.Date(EnergyData.dayStart())) }
+        row.addView(btn("mdi:chevron-left") { EnergyData.offsetDays = EnergyData.offsetDays.let { if (it == 0 && EnergyData.dayStart() < System.currentTimeMillis() - 86_400_000) -2 else it - 1 } }, LinearLayout.LayoutParams(ctx.dpi(48), ctx.dpi(48)))
+        row.addView(btn("mdi:chevron-right") { EnergyData.offsetDays += 1 }, LinearLayout.LayoutParams(ctx.dpi(48), ctx.dpi(48)))
+        row.addView(btn("mdi:dots-vertical") { EnergyData.offsetDays = 0 }, LinearLayout.LayoutParams(ctx.dpi(48), ctx.dpi(48)))
+        show()
+        EnergyData.onPeriod(row) { show() }
+        return row
+    }
+}
+
+/**
+ * hui-energy-carbon-consumed-gauge-card: braucht eine CO₂-Signal-Entität (Integration co2signal). Ohne sie wie HA der
+ * Hinweis „konnte nicht berechnet werden“; mit ihr Anteil CO₂-neutral = 100 − Mittel(Fossilanteil) über den Netzbezug
+ * (stündlich gewichtet). Offen: Tooltip.
+ */
+object EnergyCarbonGaugeCardType : CardType {
+    override val types = setOf("energy-carbon-consumed-gauge")
+    override val specs = mapOf("energy-carbon-consumed-gauge" to """{"keys": ["title"], "superfluous": ["collection_key"]}""")
+
+    override fun create(card: JSONObject, p: Panel): View? {
+        val ctx = p.act
+        val de = I18n.de
+        val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; background = cardBg(ctx)
+            setPadding(ctx.dpi(16), ctx.dpi(16), ctx.dpi(16), ctx.dpi(16)) }
+        val msg = TextView(ctx).apply { textSize = 14f; setTextColor(C.TEXT); includeFontPadding = false
+            setLineSpacing(ctx.dpf(22f) - (paint.fontMetrics.descent - paint.fontMetrics.ascent), 1f); setPadding(0, ctx.dpi(4), 0, ctx.dpi(4)) }
+        val gauge = GaugeView(ctx, JSONObject().put("min", 0).put("max", 100).put("segments", JSONArray()
+            .put(JSONObject().put("from", 0).put("color", "var(--energy-non-fossil-color, #0f9d58)"))))
+        val name = StdUtil.text(ctx, 14f, C.TEXT).apply { gravity = Gravity.CENTER; text = if (de) "CO₂-neutraler Strom verbraucht" else "Non-fossil energy consumed" }
+        root.addView(msg, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        root.addView(gauge, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        root.addView(name, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = ctx.dpi(8) })
+        gauge.visibility = View.GONE; name.visibility = View.GONE
+        msg.text = if (de) "Wird geladen…" else "Loading..."
+        fun fail() { msg.text = if (de) "Verbrauch von CO₂-neutralem Strom konnte nicht berechnet werden" else "Non-fossil energy consumed couldn't be calculated"; msg.visibility = View.VISIBLE }
+        var tries = 0
+        fun load() {
+            EnergyData.load(p) { d ->
+                if (d == null) { if (++tries < 15) root.postDelayed({ load() }, 2000); return@load }
+                val co2 = Registry.idsIn(setOf("sensor")).firstOrNull { Registry.platformOf(it) == "co2signal" && (p.state(it)?.attrs?.optString("unit_of_measurement") == "%") }
+                    ?: Registry.idsIn(setOf("sensor")).firstOrNull { Registry.platformOf(it) == "co2signal" }
+                val c = p.client
+                if (co2 == null || c == null) { root.post { fail() }; return@load }
+                val start = EnergyData.dayStart()
+                c.request(JSONObject().put("type", "recorder/statistics_during_period").put("start_time", StatsUtil.iso(start))
+                    .put("end_time", StatsUtil.iso(start + 86_400_000)).put("statistic_ids", JSONArray().put(co2)).put("period", "hour")
+                    .put("types", JSONArray().put("mean"))) { ok, m ->
+                    val a = if (ok) m.optJSONObject("result")?.optJSONArray(co2) else null
+                    val grid = d.series["from_grid"] ?: emptyMap()
+                    var fossil = 0.0
+                    if (a != null) for (i in 0 until a.length()) { val o = a.optJSONObject(i) ?: continue
+                        fossil += (grid[o.optLong("start")] ?: 0.0) * o.optDouble("mean", 0.0) / 100 }
+                    val total = EnergyData.consumption(d).total.getValue("used_total")
+                    root.post {
+                        if (a == null || total <= 0) { fail(); return@post }
+                        val v = (100 * (1 - fossil / total)).coerceIn(0.0, 100.0)
+                        msg.visibility = View.GONE; gauge.visibility = View.VISIBLE; name.visibility = View.VISIBLE
+                        gauge.set(v, Energy.fmt(v, "", 0), "%")
+                    }
+                }
+            }
+        }
+        StatsUtil.every(root, 5 * 60 * 1000L) { load() }
+        EnergyData.onPeriod(root) { load() }
+        return root
+    }
+}
+
+/**
+ * hui-energy-gas-graph-card / hui-energy-water-graph-card: Verbrauch je Quelle und Stunde als gestapelte Balken
+ * (--energy-gas-color bzw. --energy-water-color), Einheit der Statistik. Ohne Quellen leeres Diagramm.
+ */
+object EnergyFlowGraphCardType : CardType {
+    override val types = setOf("energy-gas-graph", "energy-water-graph")
+    override val specs = mapOf(
+        "energy-gas-graph" to """{"keys": ["title"], "superfluous": ["collection_key"]}""",
+        "energy-water-graph" to """{"keys": ["title"], "superfluous": ["collection_key"]}""")
+    override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
+
+    override fun create(card: JSONObject, p: Panel): View? {
+        val ctx = p.act
+        val gas = card.optString("type") == "energy-gas-graph"
+        val chart = SeriesChart(ctx).apply { autoHeightDp = 190; unit = if (gas) "m³" else "L" }
+        val legend = StatsUtil.legend(ctx).apply { visibility = View.GONE }
+        val root = StatsUtil.frame(ctx, card, chart, legend)
+        val col = if (gas) Theme.color("energy-gas-color", 0xFF8E021B.toInt()) else Theme.color("energy-water-color", 0xFF00BCD4.toInt())
+        fun load() {
+            Energy.prefs(p) { prefs ->
+                val c = p.client?.takeIf { it.ready } ?: run { root.postDelayed({ load() }, 2000); return@prefs }
+                val srcs = Energy.sources(prefs ?: return@prefs).filter { it.optString("type") == (if (gas) "gas" else "water") }
+                val start = EnergyData.dayStart()
+                fun show(list: List<SeriesChart.Series>, unit: String?) = chart.post {
+                    chart.t0 = start; chart.t1 = start + 86_400_000
+                    unit?.let { chart.unit = it }
+                    chart.minY = if (list.all { s -> s.pts.all { it[1] == 0.0 } }) 0.0 else null
+                    chart.maxY = if (chart.minY != null) 1.0 else null
+                    chart.series = list
+                }
+                if (srcs.isEmpty()) { show(emptyList(), null); return@prefs }
+                val ids = JSONArray(srcs.map { it.optString("stat_energy_from") })
+                c.request(JSONObject().put("type", "recorder/get_statistics_metadata").put("statistic_ids", ids)) { _, mm ->
+                    val unit = mm.optJSONArray("result")?.optJSONObject(0)?.optString("statistics_unit_of_measurement")?.ifEmpty { null }
+                    c.request(JSONObject().put("type", "recorder/statistics_during_period").put("start_time", StatsUtil.iso(start))
+                        .put("end_time", StatsUtil.iso(start + 86_400_000)).put("statistic_ids", ids).put("period", "hour").put("types", JSONArray().put("change"))) { ok, msg ->
+                        val res = if (ok) msg.optJSONObject("result") ?: JSONObject() else JSONObject()
+                        show(srcs.map { s -> val id = s.optString("stat_energy_from"); val a = res.optJSONArray(id)
+                            SeriesChart.Series(id, s.optString("name").ifEmpty { id }, col,
+                                if (a == null) emptyList() else (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { o -> doubleArrayOf(o.optDouble("start"), o.optDouble("change", 0.0)) } },
+                                bar = true, barMs = 3_600_000L, stack = true) }, unit)
+                    }
+                }
+            }
+        }
+        StatsUtil.every(root, 5 * 60 * 1000L) { load() }
+        EnergyData.onPeriod(root) { load() }
+        return root
+    }
+}

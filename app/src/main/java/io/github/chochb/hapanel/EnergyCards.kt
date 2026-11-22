@@ -31,10 +31,24 @@ object EnergyData {
     private var loadAt = 0L
     private val waiting = ArrayList<(Sum?) -> Unit>()
 
-    private fun dayStart(): Long {
+    /** Tagesversatz der Auswahl (energy-date-selection): 0 = heute, −1 = gestern … */
+    var offsetDays = 0
+        set(v) { if (field != v) { field = v; cache = null; listeners.toList().forEach { it() } } }
+    private val listeners = ArrayList<() -> Unit>()
+    /** Bei Zeitraumwechsel neu laden (solange die View angehängt ist). */
+    fun onPeriod(v: View, f: () -> Unit) {
+        v.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(x: View) { listeners += f }
+            override fun onViewDetachedFromWindow(x: View) { listeners -= f }
+        })
+        if (v.isAttachedToWindow) listeners += f
+    }
+
+    fun dayStart(): Long {
         val c = Calendar.getInstance()
         val today = c.apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
-        // getEnergyFirstStatisticAt: bis 01:00 gilt gestern
+        // getEnergyFirstStatisticAt: bis 01:00 gilt gestern (nur ohne eigene Auswahl)
+        if (offsetDays != 0) return Calendar.getInstance().apply { timeInMillis = today; add(Calendar.DAY_OF_MONTH, offsetDays) }.timeInMillis
         return if (System.currentTimeMillis() < today + 3_600_000) today - 86_400_000 else today
     }
 
@@ -233,6 +247,7 @@ object EnergyGaugeCardType : CardType {
         }
         load()
         // Aktualisierung wie die Sammlung (hier alle 5 min, solange sichtbar)
+        EnergyData.onPeriod(root) { load() }
         val tick = object : Runnable { override fun run() { load(); root.postDelayed(this, 5 * 60 * 1000L) } }
         root.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) { root.postDelayed(tick, 5 * 60 * 1000L) }
@@ -291,8 +306,7 @@ object EnergyUsageGraphCardType : CardType {
                 if (d.series.containsKey("solar")) add("used_solar", if (de) "PV" else "Solar", solar, c.perT["used_solar"])
                 if (d.series.containsKey("from_battery")) add("used_battery", statName("battery", "stat_energy_from", if (de) "Batterie" else "Battery"), batOut, c.perT["used_battery"])
                 if (d.series.containsKey("from_grid")) add("from_grid", if (de) "Netz" else "Grid", gridIn, if (hasBat) c.perT["used_grid"] else d.series["from_grid"])
-                val start = d.timestamps.firstOrNull() ?: System.currentTimeMillis()
-                val day0 = java.util.Calendar.getInstance().apply { timeInMillis = start; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis
+                val day0 = EnergyData.dayStart()
                 chart.t0 = day0; chart.t1 = day0 + 86_400_000L
                 // no-data nur ohne Datenpunkte; nur Nullwerte: Achse 0–1 wie ECharts
                 chart.message = if (d.timestamps.isEmpty()) (if (de) "Es gibt keine Daten zum Anzeigen." else "There is no data to show.") else null
@@ -303,6 +317,7 @@ object EnergyUsageGraphCardType : CardType {
             }
         }
         StatsUtil.every(root, 5 * 60 * 1000L) { load() }
+        EnergyData.onPeriod(root) { load() }
         return root
     }
 }
@@ -330,9 +345,7 @@ object EnergySolarGraphCardType : CardType {
                 val c = p.client?.takeIf { it.ready } ?: run { root.postDelayed({ load() }, 2000); return@prefs }
                 val srcs = Energy.sources(prefs ?: return@prefs).filter { it.optString("type") == "solar" }
                 if (srcs.isEmpty()) return@prefs
-                val cal = java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
-                var start = cal.timeInMillis
-                if (System.currentTimeMillis() < start + 3_600_000) start -= 86_400_000
+                val start = EnergyData.dayStart()
                 val end = start + 86_400_000
                 val ids = JSONArray(srcs.map { it.optString("stat_energy_from") })
                 c.request(JSONObject().put("type", "recorder/statistics_during_period").put("start_time", StatsUtil.iso(start))
@@ -387,6 +400,7 @@ object EnergySolarGraphCardType : CardType {
             }
         }
         StatsUtil.every(root, 5 * 60 * 1000L) { load() }
+        EnergyData.onPeriod(root) { load() }
         return root
     }
 }

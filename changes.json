@@ -4,6 +4,41 @@
     {
       "version": "1.46",
       "date": "2026-11-22",
+      "kind": "card",
+      "type": "energy-grid-balance",
+      "text": "Neu: Netzenergiebilanz (Gleichung, Balken Einspeisung/Bezug mit Saldo)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "energy-date-selection",
+      "text": "Neu: Tagesauswahl (vor/zurück, Menü = heute) für alle Energiekarten der App; offen: Woche/Monat/Jahr, Kalender, Vergleich"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "energy-carbon-consumed-gauge",
+      "text": "Neu: CO₂-neutraler Anteil (mit co2signal-Sensor), sonst Hinweis wie HA"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "energy-gas-graph",
+      "text": "Neu: Gasverbrauch je Stunde (Balken); ohne Quellen leer"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "energy-water-graph",
+      "text": "Neu: Wasserverbrauch je Stunde (Balken); ohne Quellen leer"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
       "kind": "badge",
       "type": "state-label",
       "text": "visibility wirkt (ging bei der Umwandlung in entity verloren)"
