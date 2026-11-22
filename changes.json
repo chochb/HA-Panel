@@ -5,6 +5,27 @@
       "version": "1.46",
       "date": "2026-11-22",
       "kind": "card",
+      "type": "custom:mushroom-chips-card/menu",
+      "text": "Chip mit Symbol mdi:menu (ohne Seitenleiste am Display)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:mushroom-chips-card/quickbar",
+      "text": "Chip mit Symbol mdi:magnify (ohne Schnellsuche am Display)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:mushroom-legacy-template-card",
+      "text": "Badge und Bild (über die Vorlagenkarte)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
       "type": "picture-elements",
       "text": "dark_mode_image (war nur spezifiziert), dark_mode_filter (brightness/invert/grayscale/opacity), entity mit state_image"
     },

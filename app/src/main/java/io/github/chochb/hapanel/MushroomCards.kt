@@ -45,10 +45,12 @@ object MushroomChipsCard : CardType {
                   "back": {"keys": ["icon", "icon_color", $ACT]},
                   "entity": {"keys": ["entity", "name", "icon", "icon_color", "content_info", "use_entity_picture", $ACT]},
                   "light": {"keys": ["entity", "name", "icon", "content_info", "use_light_color", $ACT]},
-                  "alarm-control-panel": {"keys": ["entity", "name", "icon", "content_info", $ACT]},
+                  "alarm-control-panel": {"keys": ["entity", "name", "icon", "icon_color", "content_info", $ACT]},
                   "template": {"keys": ["entity", "icon", "icon_color", "content", "picture", "entity_id", $ACT]},
                   "weather": {"keys": ["entity", "show_conditions", "show_temperature", $ACT]},
                   "spacer": {"keys": []},
+                  "menu": {"keys": ["icon"], "partial": {"tap": {"en": "No sidebar on the display", "de": "Keine Seitenleiste am Display"}}},
+                  "quickbar": {"keys": ["icon"], "superfluous": ["mode"], "partial": {"tap": {"en": "No quick bar on the display", "de": "Keine Schnellsuche am Display"}}},
                   "conditional": {"keys": ["chip", "conditions"]}
                 }
               }
@@ -106,6 +108,11 @@ object MushroomChipsCard : CardType {
         fun showText(s: String?) { text.text = s ?: ""; text.visibility = if (s.isNullOrEmpty()) View.GONE else View.VISIBLE }
         val named = { n: String? -> n?.ifEmpty { null }?.let { Templates.parseColor(it) } }
         when (type) {
+            // menu/quickbar: Symbol wie Mushroom (mdi:menu, mdi:magnify); Seitenleiste/Schnellsuche gibt es am Display nicht
+            "menu", "quickbar" -> {
+                icon.set(c.optString("icon").ifEmpty { if (type == "menu") "mdi:menu" else "mdi:magnify" }, C.TEXT, false)
+                showText(null)
+            }
             "action", "back" -> {
                 icon.set(c.optString("icon").ifEmpty { if (type == "back") "mdi:arrow-left" else "mdi:flash" }, named(c.optString("icon_color")) ?: C.TEXT, false)
                 showText(null)

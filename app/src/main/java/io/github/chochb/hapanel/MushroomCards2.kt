@@ -813,8 +813,9 @@ object MushroomTitleCard : CardType {
 object MushroomLegacyTemplateCard : CardType {
     override val types = setOf("custom:mushroom-legacy-template-card")
     override val specs = mapOf("custom:mushroom-legacy-template-card" to """{"keys": ["entity", "icon", "icon_color", "primary", "secondary", "layout", "fill_container",
-        "multiline_secondary", "tap_action", "hold_action", "double_tap_action", "vertical"],
-        "partial": {"badge_icon": {"en": "Badge is not shown", "de": "Badge wird nicht gezeigt"}, "picture": {"en": "Picture is not shown", "de": "Bild wird nicht gezeigt"}}}""")
+        "multiline_secondary", "tap_action", "hold_action", "double_tap_action", "vertical", "badge_icon", "badge_color", "picture"],
+        "superfluous": ["entity_id"],
+        "partial": {"icon_type": {"en": "Ignored", "de": "Ohne Wirkung"}, "primary_info": {"en": "Ignored", "de": "Ohne Wirkung"}, "secondary_info": {"en": "Ignored", "de": "Ohne Wirkung"}}}""")
     override fun defaultSize(card: JSONObject): SectionGrid.LP = if (card.optString("layout") == "horizontal") SectionGrid.LP(12, 1) else SectionGrid.LP(6, 0)
     override fun create(card: JSONObject, p: Panel): View? = Templates.mushroomTemplate(card, p)
 }

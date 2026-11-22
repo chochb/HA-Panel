@@ -417,6 +417,18 @@
         "slide_to_close": {
           "en": "Slide down works on the header only",
           "de": "Nach unten ziehen nur am Kopf"
+        },
+        "margin": {
+          "en": "Ignored (no side shift)",
+          "de": "Ohne Wirkung (keine seitliche Verschiebung)"
+        },
+        "margin_top_desktop": {
+          "en": "Desktop pop-up height not reduced",
+          "de": "Höhe des Desktop-Pop-ups nicht verringert"
+        },
+        "popup_style": {
+          "en": "Always shown in Bubble style",
+          "de": "Immer im Bubble-Stil"
         }
       }
     },
@@ -462,7 +474,17 @@
       "superfluous": [
         "scrolling_effect",
         "css_class"
-      ]
+      ],
+      "partial": {
+        "always_visible": {
+          "en": "Slider sub-buttons are not supported",
+          "de": "Regler-Unterknöpfe nicht unterstützt"
+        },
+        "show_button_info": {
+          "en": "Ignored",
+          "de": "Ohne Wirkung"
+        }
+      }
     },
     "media-player": {
       "keys": [
@@ -594,7 +616,13 @@
       ],
       "superfluous": [
         "text_scrolling"
-      ]
+      ],
+      "partial": {
+        "scrolling_effect": {
+          "en": "Long names are cut off",
+          "de": "Lange Namen werden abgeschnitten"
+        }
+      }
     },
     "cover": {
       "keys": [
@@ -719,6 +747,9 @@
         "footer_width",
         "footer_bottom_offset",
         "hide_main_background"
+      ],
+      "superfluous": [
+        "card_layout"
       ]
     },
     "empty-column": {
