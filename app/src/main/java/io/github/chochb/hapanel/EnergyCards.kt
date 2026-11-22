@@ -240,3 +240,68 @@ object EnergyGaugeCardType : CardType {
         return root
     }
 }
+
+/**
+ * hui-energy-usage-graph-card: Tagesverbrauch je Stunde als gestapelte Balken (ECharts stack „usage“) – nach oben
+ * Solar (genutzt), Batterie (genutzt), Netz; nach unten Batterie-Ladung und Einspeisung; Farben --energy-*-color
+ * (Fläche 50 %, Rand voll); Kopfzeile title. Je Kategorie eine Reihe (HA: je Statistik; bei einer Quelle je
+ * Kategorie gleich). Offen: Summen-Chip, Tooltips, Vergleich, used_home, mehrere Quellen je Kategorie.
+ */
+private fun prefsOf(p: Panel): JSONObject? { var r: JSONObject? = null; Energy.prefs(p) { r = it }; return r }
+
+object EnergyUsageGraphCardType : CardType {
+    override val types = setOf("energy-usage-graph")
+    override val specs = mapOf("energy-usage-graph" to """{"keys": ["title", "expand_legend", "show_legend"], "superfluous": ["collection_key"],
+        "partial": {"title": {"en": "No total chip", "de": "Ohne Summen-Chip"}}}""")
+    override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
+
+    private fun col(name: String, def: Int): Int = Theme.color(name, def)
+
+    override fun create(card: JSONObject, p: Panel): View? {
+        val ctx = p.act
+        val de = I18n.de
+        val chart = SeriesChart(ctx).apply { autoHeightDp = 250; unit = "kWh" }
+        val legend = StatsUtil.legend(ctx)
+        val root = StatsUtil.frame(ctx, card, chart, legend)
+        val showLegend = card.optBoolean("show_legend", true)
+        var tries = 0
+        fun load() {
+            EnergyData.load(p) { d ->
+                if (d == null) { if (++tries < 15) root.postDelayed({ load() }, 2000); return@load }
+                val c = EnergyData.consumption(d)
+                val hasBat = d.series.containsKey("to_battery") || d.series.containsKey("from_battery")
+                val solar = col("energy-solar-color", 0xFFFF9800.toInt())
+                val gridIn = col("energy-grid-consumption-color", 0xFF488FC2.toInt())
+                val gridOut = col("energy-grid-return-color", if (Theme.dark) 0xFFA280DB.toInt() else 0xFF8353D1.toInt())
+                val batOut = col("energy-battery-out-color", 0xFF4DB6AC.toInt())
+                val batIn = col("energy-battery-in-color", 0xFFF06292.toInt())
+                fun pts(m: Map<Long, Double>?, neg: Boolean = false) = d.timestamps.map { t -> doubleArrayOf(t.toDouble(), (m?.get(t) ?: 0.0).let { if (neg) -it else it }) }
+                val list = ArrayList<SeriesChart.Series>(); val leg = ArrayList<Pair<String, Int>>()
+                fun add(key: String, name: String, color: Int, m: Map<Long, Double>?, neg: Boolean = false) {
+                    list += SeriesChart.Series(key, name, color, pts(m, neg), bar = true, barMs = 3_600_000L, stack = true)
+                    leg += name to color
+                }
+                // stackOrder: to_battery, to_grid, used_solar, Batterie, Netz
+                // Batterie-Reihen tragen in HA den Statistiknamen (statLabels/getStatisticLabel)
+                fun statName(type: String, key: String, def: String): String = Energy.sources(prefsOf(p) ?: JSONObject()).firstOrNull { it.optString("type") == type }
+                    ?.optString(key)?.let { id -> p.state(id)?.let { Ha.friendly(it, id) } ?: Registry.registryName(id) } ?: def
+                if (d.series.containsKey("to_battery")) add("to_battery", statName("battery", "stat_energy_to", if (de) "Batterie geladen" else "Battery charged"), batIn, d.series["to_battery"], true)
+                if (d.series.containsKey("to_grid")) add("to_grid", if (de) "Ins Netz eingespeist" else "Exported to grid", gridOut, d.series["to_grid"], true)
+                if (d.series.containsKey("solar")) add("used_solar", if (de) "PV" else "Solar", solar, c.perT["used_solar"])
+                if (d.series.containsKey("from_battery")) add("used_battery", statName("battery", "stat_energy_from", if (de) "Batterie" else "Battery"), batOut, c.perT["used_battery"])
+                if (d.series.containsKey("from_grid")) add("from_grid", if (de) "Netz" else "Grid", gridIn, if (hasBat) c.perT["used_grid"] else d.series["from_grid"])
+                val start = d.timestamps.firstOrNull() ?: System.currentTimeMillis()
+                val day0 = java.util.Calendar.getInstance().apply { timeInMillis = start; set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis
+                chart.t0 = day0; chart.t1 = day0 + 86_400_000L
+                // no-data nur ohne Datenpunkte; nur Nullwerte: Achse 0–1 wie ECharts
+                chart.message = if (d.timestamps.isEmpty()) (if (de) "Es gibt keine Daten zum Anzeigen." else "There is no data to show.") else null
+                val allZero = list.all { s -> s.pts.all { it[1] == 0.0 } }
+                chart.minY = if (allZero) 0.0 else null; chart.maxY = if (allZero) 1.0 else null
+                chart.series = list
+                if (showLegend) StatsUtil.setLegend(legend, leg) else legend.visibility = View.GONE
+            }
+        }
+        StatsUtil.every(root, 5 * 60 * 1000L) { load() }
+        return root
+    }
+}

@@ -224,6 +224,12 @@ object Registry {
     fun areaName(areaId: String): String? = areaName[areaId]
     fun areaEntry(areaId: String): JSONObject? = areaInfo[areaId]
     @Synchronized fun areaEntries(): List<JSONObject> = areaInfo.values.toList()
+    /** Name wie computeEntityName ohne Zustand: Gerät + Entitätsname (null = nur Gerät); unbekannt → null. */
+    @Synchronized fun registryName(id: String): String? {
+        if (!entityName.containsKey(id)) return null
+        val dev = device(id); val en = entityName[id]
+        return listOfNotNull(dev, en?.takeIf { dev == null || !it.startsWith(dev) }).joinToString(" ").ifEmpty { null }
+    }
     fun isHidden(id: String) = id in hidden
     /** entity_category: null = keine (Steuer-/Messentität), sonst config/diagnostic. */
     fun categoryOf(id: String): Int? = category[id]

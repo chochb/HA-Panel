@@ -5,6 +5,13 @@
       "version": "1.46",
       "date": "2026-11-22",
       "kind": "card",
+      "type": "energy-usage-graph",
+      "text": "Neu: Tagesverbrauch je Stunde als gestapelte Balken (Solar, Batterie, Netz; Ladung/Einspeisung nach unten); offen: Summen-Chip, Tooltips, Vergleich, Legendenauswahl wie HA"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
       "type": "home-summary",
       "text": "Neu: Zusammenfassung wie HA (Beleuchtung, Raumklima, Sicherheit, Mediaplayer, Anwesenheit, Heutige Energie, Warnmeldungen); offen: Wartung ohne Status, Warnstufen"
     },

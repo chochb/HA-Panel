@@ -37,6 +37,8 @@ class SeriesChart(ctx: Context) : View(ctx) {
         val pts: List<DoubleArray>,                 // [t ms, wert]
         val lo: List<DoubleArray>? = null, val hi: List<DoubleArray>? = null,   // Band
         val step: Boolean = false, val bar: Boolean = false, val barMs: Long = 0, val toNow: Boolean = false,
+        // gestapelte Balken (ECharts stack): positive nach oben, negative nach unten, in Reihenfolge der Liste
+        val stack: Boolean = false,
     )
 
     var series: List<Series> = emptyList(); set(v) { field = v; invalidate() }
@@ -81,6 +83,13 @@ class SeriesChart(ctx: Context) : View(ctx) {
             s.lo?.forEach { lo = min(lo, it[1]) }; s.hi?.forEach { hi = max(hi, it[1]) }
             if (s.bar) { lo = min(lo, 0.0); hi = max(hi, 0.0) }
         }
+        // Stapel: Summen je Zeitpunkt
+        val stacked = series.filter { it.bar && it.stack }
+        if (stacked.isNotEmpty()) {
+            val pos = HashMap<Double, Double>(); val neg = HashMap<Double, Double>()
+            for (s in stacked) for (q in s.pts) { if (q[1] >= 0) pos[q[0]] = (pos[q[0]] ?: 0.0) + q[1] else neg[q[0]] = (neg[q[0]] ?: 0.0) + q[1] }
+            pos.values.maxOrNull()?.let { hi = max(hi, it) }; neg.values.minOrNull()?.let { lo = min(lo, it) }
+        }
         if (lo == Double.MAX_VALUE) return
         minY?.let { lo = if (fitY) min(lo, it) else it }
         maxY?.let { hi = if (fitY) max(hi, it) else it }
@@ -108,7 +117,18 @@ class SeriesChart(ctx: Context) : View(ctx) {
         if (unit.isNotEmpty()) { text.textAlign = Paint.Align.LEFT; c.drawText(unit, 2 * dp, 11 * dp, text) }
         xAxis(c, left, right, height - 6 * dp)
         c.save(); c.clipRect(left, 0f, right, height.toFloat())
-        val bars = series.filter { it.bar }
+        // gestapelte Balken: eine Spalte je Zeitraum (80 %), Teile übereinander
+        val posAcc = HashMap<Double, Double>(); val negAcc = HashMap<Double, Double>()
+        for (s in stacked) for (q in s.pts) {
+            if (q[1] == 0.0) continue
+            val acc = if (q[1] >= 0) posAcc else negAcc
+            val base = acc[q[0]] ?: 0.0; val top2 = base + q[1]; acc[q[0]] = top2
+            val x0 = X(q[0] + s.barMs * 0.1); val x1 = X(q[0] + s.barMs * 0.9)
+            val y0 = Y(base.coerceIn(yMin, yMax)); val y1 = Y(top2.coerceIn(yMin, yMax))
+            fill.color = HaUi.alpha(s.color, 0.5f); c.drawRect(x0, min(y0, y1), x1, max(y0, y1), fill)
+            line.color = s.color; c.drawRect(x0, min(y0, y1), x1, max(y0, y1), line)
+        }
+        val bars = series.filter { it.bar && !it.stack }
         bars.forEachIndexed { bi, s ->
             val slot = s.barMs * 0.8 / bars.size
             for (q in s.pts) {
