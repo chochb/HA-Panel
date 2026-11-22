@@ -232,3 +232,77 @@ object EnergyFlowGraphCardType : CardType {
         return root
     }
 }
+
+/**
+ * hui-power-sources-graph-card: Leistung des Tages (5-Minuten-Mittel der stat_rate-Quellen in kW) für Solar, Netz,
+ * Batterie als Linien mit Fläche bis null, dazu Verbrauch (home-Quelle bzw. Summe) gestrichelt in Textfarbe; heute mit
+ * dem aktuellen Wert am Ende. Offen: echte Stapelung, Glättung (smooth 0,4), Legendenwerte.
+ */
+object PowerSourcesGraphCardType : CardType {
+    override val types = setOf("power-sources-graph")
+    override val specs = mapOf("power-sources-graph" to """{"keys": ["title", "show_legend", "expand_legend"], "superfluous": ["collection_key"],
+        "partial": {"show_legend": {"en": "Legend without current values", "de": "Legende ohne aktuelle Werte"}}}""")
+    override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
+
+    override fun create(card: JSONObject, p: Panel): View? {
+        val ctx = p.act
+        val de = I18n.de
+        val chart = SeriesChart(ctx).apply { autoHeightDp = 250; unit = "kW" }
+        val legend = StatsUtil.legend(ctx)
+        val root = StatsUtil.frame(ctx, card, chart, legend)
+        fun load() {
+            Energy.prefs(p) { prefs ->
+                val c = p.client?.takeIf { it.ready } ?: run { root.postDelayed({ load() }, 2000); return@prefs }
+                val src = Energy.sources(prefs ?: return@prefs)
+                val groups = linkedMapOf(
+                    "solar" to Triple(if (de) "PV" else "Solar", Theme.color("energy-solar-color", 0xFFFF9800.toInt()), src.filter { it.optString("type") == "solar" }.mapNotNull { it.optString("stat_rate").ifEmpty { null } }),
+                    "grid" to Triple(if (de) "Netz" else "Grid", Theme.color("energy-grid-consumption-color", 0xFF488FC2.toInt()), src.filter { it.optString("type") == "grid" }.mapNotNull { it.optString("stat_rate").ifEmpty { null } }),
+                    "battery" to Triple(if (de) "Batterie" else "Battery", Theme.color("energy-battery-out-color", 0xFF4DB6AC.toInt()), src.filter { it.optString("type") == "battery" }.mapNotNull { it.optString("stat_rate").ifEmpty { null } }))
+                val home = src.firstOrNull { it.optString("type") == "home" }?.optString("stat_rate")?.ifEmpty { null }
+                val ids = (groups.values.flatMap { it.third } + listOfNotNull(home)).distinct()
+                if (ids.isEmpty()) return@prefs
+                val start = EnergyData.dayStart(); val end = start + 86_400_000
+                c.request(JSONObject().put("type", "recorder/statistics_during_period").put("start_time", StatsUtil.iso(start))
+                    .put("end_time", StatsUtil.iso(end)).put("statistic_ids", JSONArray(ids)).put("period", "5minute")
+                    .put("units", JSONObject().put("power", "kW")).put("types", JSONArray().put("mean"))) { ok, msg ->
+                    val res = if (ok) msg.optJSONObject("result") ?: JSONObject() else JSONObject()
+                    val today = System.currentTimeMillis() in start until end
+                    fun series(id: String): List<DoubleArray> {
+                        val a = res.optJSONArray(id)
+                        val pts = ArrayList<DoubleArray>()
+                        if (a != null) for (i in 0 until a.length()) { val o = a.optJSONObject(i) ?: continue
+                            val m = o.optDouble("mean", Double.NaN); if (!m.isNaN()) pts += doubleArrayOf((o.optDouble("start") + o.optDouble("end")) / 2, m) }
+                        if (today) Energy.power(p, id)?.let { pts += doubleArrayOf(System.currentTimeMillis().toDouble(), it / 1000) }
+                        return pts
+                    }
+                    fun sum(lists: List<List<DoubleArray>>): List<DoubleArray> {
+                        val m = java.util.TreeMap<Double, Double>()
+                        lists.forEach { l -> l.forEach { m[it[0]] = (m[it[0]] ?: 0.0) + it[1] } }
+                        return m.map { (t, v) -> doubleArrayOf(t, v) }
+                    }
+                    val list = ArrayList<SeriesChart.Series>(); val leg = ArrayList<Pair<String, Int>>()
+                    val sums = ArrayList<List<DoubleArray>>()
+                    for ((k, g) in groups) {
+                        if (g.third.isEmpty()) continue
+                        val pts = sum(g.third.map { series(it) }); sums += pts
+                        list += SeriesChart.Series(k, g.first, g.second, pts, width = 1f, area = true); leg += g.first to g.second
+                    }
+                    val usage = if (home != null) series(home).map { doubleArrayOf(it[0], max(0.0, it[1])) } else sum(sums).map { doubleArrayOf(it[0], max(0.0, it[1])) }
+                    val un = if (de) "Verbrauch" else "Consumption"
+                    list += SeriesChart.Series("usage", un, C.TEXT, usage, dash = true); leg += un to C.TEXT
+                    chart.post {
+                        chart.t0 = start; chart.t1 = end
+                        // nur Nullwerte: Achse 0 … 1 wie ECharts
+                        val zero = list.all { sr -> sr.pts.all { it[1] == 0.0 } }
+                        chart.minY = if (zero) 0.0 else null; chart.maxY = if (zero) 1.0 else null
+                        chart.series = list
+                        if (card.optBoolean("show_legend", true)) StatsUtil.setLegend(legend, leg) else legend.visibility = View.GONE
+                    }
+                }
+            }
+        }
+        StatsUtil.every(root, 60 * 1000L) { load() }
+        EnergyData.onPeriod(root) { load() }
+        return root
+    }
+}

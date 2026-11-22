@@ -5,6 +5,13 @@
       "version": "1.46",
       "date": "2026-11-22",
       "kind": "card",
+      "type": "power-sources-graph",
+      "text": "Neu: Leistung des Tages (5-Minuten-Mittel) für PV, Netz, Batterie mit Fläche, Verbrauch gestrichelt; offen: Stapelung, Glättung, Legendenwerte"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
       "type": "energy-grid-balance",
       "text": "Neu: Netzenergiebilanz (Gleichung, Balken Einspeisung/Bezug mit Saldo)"
     },

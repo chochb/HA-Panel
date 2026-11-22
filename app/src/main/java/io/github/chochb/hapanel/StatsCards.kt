@@ -19,6 +19,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.log10
@@ -41,6 +42,8 @@ class SeriesChart(ctx: Context) : View(ctx) {
         val stack: Boolean = false,
         // gestrichelte Linie (ECharts lineStyle.type [7, 5]), Strichstärke in dp
         val dash: Boolean = false, val width: Float = 1.5f,
+        // Fläche bis zur Nulllinie (Verlauf 0,75 → 0,25 wie power-sources-graph)
+        val area: Boolean = false,
     )
 
     var series: List<Series> = emptyList(); set(v) { field = v; invalidate() }
@@ -156,6 +159,13 @@ class SeriesChart(ctx: Context) : View(ctx) {
                 py = y
             }
             if (s.toNow) path.lineTo(X(t1.toDouble()), py)
+            if (s.area && s.pts.size > 1) {
+                val y0 = Y(0.0.coerceIn(yMin, yMax))
+                val ap = Path(path).apply { lineTo(X(s.pts.last()[0]), y0); lineTo(X(s.pts.first()[0]), y0); close() }
+                val peak = s.pts.maxOf { abs(it[1]) }.let { v -> if (s.pts.any { it[1] < 0 } && s.pts.none { it[1] > 0 }) Y(-v) else Y(v) }
+                fill.shader = android.graphics.LinearGradient(0f, peak, 0f, y0, HaUi.alpha(s.color, 0.75f), HaUi.alpha(s.color, 0.25f), android.graphics.Shader.TileMode.CLAMP)
+                c.drawPath(ap, fill); fill.shader = null
+            }
             line.color = s.color; line.strokeWidth = s.width * dp
             line.pathEffect = if (s.dash) android.graphics.DashPathEffect(floatArrayOf(7 * dp, 5 * dp), 0f) else null
             c.drawPath(path, line)
