@@ -5,6 +5,13 @@
       "version": "1.46",
       "date": "2026-11-22",
       "kind": "card",
+      "type": "todo-list",
+      "text": "Eingabefeld gefüllt wie ha-textfield (56 hoch, Hilfszeile), Schrift 14 wie HA, Abstände Kopf/Trenner/Kästchen angeglichen"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
       "type": "custom:mushroom-chips-card/menu",
       "text": "Chip mit Symbol mdi:menu (ohne Seitenleiste am Display)"
     },

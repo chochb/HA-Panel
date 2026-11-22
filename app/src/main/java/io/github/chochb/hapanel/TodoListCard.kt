@@ -372,17 +372,24 @@ object TodoListCard : CardType {
         private fun unavailable(): Boolean = p.state(eid)?.state.let { it == null || it == "unavailable" || it == "unknown" }
 
         private fun buildAddRow() {
-            addRow.setPadding(ctx.dpi(16), ctx.dpi(16), ctx.dpi(16), 0)
+            // unten 18: Hilfszeile von ha-textfield (HA-Messung 22.11.2026)
+            addRow.setPadding(ctx.dpi(16), ctx.dpi(16), ctx.dpi(16), ctx.dpi(18))
             val field = LinearLayout(ctx).apply {
                 orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    cornerRadius = ctx.dpf(8f); setColor(HaUi.alpha(C.TEXT, 0.04f)); setStroke(ctx.dpi(1), HaUi.alpha(C.DIM, 0.6f))
-                }
-                setPadding(ctx.dpi(12), 0, ctx.dpi(4), 0)
+                // ha-input (HA 2026.11, gefüllt): Fläche --ha-color-form-background, oben gerundet (4), unten Linie
+                // --input-idle-line-color (1), Höhe 56, Text ab 16
+                val fill = Theme.color(arrayOf("ha-color-form-background", "input-fill-color"), HaUi.alpha(C.TEXT, 0.04f))
+                val line = Theme.color(arrayOf("input-idle-line-color", "secondary-text-color"), C.DIM)
+                val r = ctx.dpf(4f)
+                val body = android.graphics.drawable.GradientDrawable().apply { setColor(fill); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f) }
+                val under = android.graphics.drawable.GradientDrawable().apply { setColor(line) }
+                background = android.graphics.drawable.LayerDrawable(arrayOf(body, under)).apply { setLayerInset(1, 0, ctx.dpi(55), 0, 0) }
+                setPadding(ctx.dpi(16), 0, ctx.dpi(4), 0)
             }
             input.apply {
                 hint = I18n.s(R.string.todo_add_item); setHintTextColor(C.DIM); setTextColor(C.TEXT)
-                haFont("l", 16f); background = null; isSingleLine = true
+                // HA-Messung 22.11.2026: Eingabe und Einträge 14 px
+                haFont("m", 14f); background = null; isSingleLine = true
                 imeOptions = EditorInfo.IME_ACTION_DONE; setPadding(0, 0, 0, 0)
                 // Fertig-Taste der Bildschirmtastatur oder Enter (wie HA: keydown Enter)
                 setOnEditorActionListener { _, a, e ->
@@ -391,7 +398,7 @@ object TodoListCard : CardType {
                     else enter  // Enter-Loslassen verbrauchen
                 }
             }
-            field.addView(input, LayoutParams(0, ctx.dpi(48), 1f))
+            field.addView(input, LayoutParams(0, ctx.dpi(56), 1f))
             val plus = IconView(ctx, 24, false).apply {
                 set("mdi:plus", C.TEXT, false); isClickable = true
                 background = pressBg(ctx, Color.TRANSPARENT, HaUi.alpha(C.TEXT, 0.12f), 16f)
@@ -490,7 +497,7 @@ object TodoListCard : CardType {
                 noStatus.forEach { list.addView(row(it, off)) }
             }
             if (!cfg.optBoolean("hide_completed") && checked.isNotEmpty()) {
-                list.addView(divider())
+                list.addView(divider(!hideHeaders))
                 if (!hideHeaders) list.addView(header(I18n.s(R.string.todo_checked), if (has(F_DELETE)) { anchor -> clearMenu(anchor, all) } else null))
                 checked.forEach { list.addView(row(it, off)) }
             }
@@ -577,15 +584,16 @@ object TodoListCard : CardType {
             }
         }
 
-        private fun divider() = View(ctx).apply {
+        private fun divider(hdr: Boolean = true) = View(ctx).apply {
             setBackgroundColor(HaUi.alpha(C.DIM, 0.25f))
-            layoutParams = LayoutParams(MATCH, ctx.dpi(1)).apply { topMargin = ctx.dpi(10); bottomMargin = ctx.dpi(10) }
+            // unten 6 statt 10: Abstand zum folgenden Kopf (margin-top 8) per Vergleich X2 22.11.2026 eingestellt
+            layoutParams = LayoutParams(MATCH, ctx.dpi(1)).apply { topMargin = ctx.dpi(10); bottomMargin = ctx.dpi(if (hdr) 6 else 10) }
         }
 
         private fun header(text: String, menu: ((View) -> Unit)?): View {
             val h = LinearLayout(ctx).apply {
                 orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                setPadding(ctx.space(4), 0, if (menu != null) ctx.dpi(4) else ctx.space(4), 0); minimumHeight = ctx.dpi(40)
+                setPadding(ctx.space(4), 0, if (menu != null) ctx.dpi(4) else ctx.space(4), 0); minimumHeight = ctx.dpi(48)
             }
             h.addView(TextView(ctx).apply {
                 this.text = text; setTextColor(C.TEXT); haFont("m", 14f)
@@ -641,13 +649,13 @@ object TodoListCard : CardType {
                 onTap = { setStatus(p, eid, item, this@TodoListView) }
             }
             // Kästchen 20 dp sichtbar, Trefferfläche 40 dp (wie ha-checkbox :before)
-            r.addView(check, LayoutParams(ctx.dpi(40), ctx.dpi(40)).apply { marginStart = -ctx.dpi(10); marginEnd = ctx.dpi(16 - 10) })
+            r.addView(check, LayoutParams(ctx.dpi(40), ctx.dpi(40)).apply { marginStart = -ctx.dpi(10); marginEnd = 0 })
             val col = LinearLayout(ctx).apply {
                 orientation = VERTICAL
                 if (multi) setPadding(0, ctx.space(2), 0, ctx.space(2))
             }
             col.addView(TextView(ctx).apply {
-                text = str(item, "summary"); setTextColor(C.TEXT); haFont("l", 16f)
+                text = str(item, "summary"); setTextColor(C.TEXT); haFont("m", 14f)
                 if (done) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
             })
             if (desc.isNotEmpty()) col.addView(TextView(ctx).apply {
