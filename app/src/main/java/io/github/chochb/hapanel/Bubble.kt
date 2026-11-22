@@ -305,13 +305,16 @@ object Bubble {
             mb("next", "mdi:skip-next") { p.callEntity("media_player.media_next_track", id) }
             mb("vol", "mdi:volume-high") { btnRow.visibility = View.GONE; volRow.visibility = View.VISIBLE }
             mb("play", "mdi:play") { p.callEntity("media_player.media_play_pause", id) }
-            val slider = HaSlider(ctx) { fr -> p.callEntity("media_player.volume_set", id, JSONObject().put("volume_level", fr.toDouble())) }
+            // min_volume/max_volume (0–100): Reglerbereich der Lautstärke
+            val vMin = card.optDouble("min_volume", 0.0).coerceIn(0.0, 100.0) / 100.0
+            val vMax = card.optDouble("max_volume", 100.0).coerceIn(0.0, 100.0) / 100.0
+            val slider = HaSlider(ctx) { fr -> p.callEntity("media_player.volume_set", id, JSONObject().put("volume_level", vMin + fr * (vMax - vMin))) }
             volRow.addView(slider, LinearLayout.LayoutParams(0, ctx.dpi(36), 1f))
             volRow.addView(FrameLayout(ctx).apply { background = roundBg(btnBg, ctx.dpf(18f))
                 addView(IconView(ctx, 20, false).apply { set("mdi:close", C.TEXT, false) }, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
                 setOnClickListener { volRow.visibility = View.GONE; btnRow.visibility = View.VISIBLE } },
                 LinearLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)).apply { marginStart = ctx.dpi(8) })
-            p.bind(id) { val st = p.state(id); slider.color = StateColor.tileColor(id, st, null); slider.set(st?.attrs?.optDouble("volume_level", 0.0)?.toFloat() ?: 0f) }
+            p.bind(id) { val st = p.state(id); slider.color = StateColor.tileColor(id, st, null); slider.set((((st?.attrs?.optDouble("volume_level", 0.0) ?: 0.0) - vMin) / (vMax - vMin).coerceAtLeast(0.01)).toFloat().coerceIn(0f, 1f)) }
         }
         val ctrl = FrameLayout(ctx).apply {
             addView(btnRow, FrameLayout.LayoutParams(if (bottom) MATCH else WRAP, WRAP, Gravity.CENTER_VERTICAL))
@@ -357,6 +360,9 @@ object Bubble {
             val artist = a.optString("media_artist").ifEmpty { null }
             val playing = s in setOf("playing", "paused") && title != null
             name.text = if (playing) title else card.optString("name").ifEmpty { null } ?: id?.let { Ha.friendly(st, it) } ?: ""
+            // show_name: false blendet die Namenszeile aus (ohne laufenden Titel), show_icon: false das Symbol
+            if (!card.optBoolean("show_name", true) && !playing) name.visibility = View.GONE else name.visibility = View.VISIBLE
+            if (!card.optBoolean("show_icon", true)) iconBox.visibility = View.GONE
             sub.text = if (playing) (artist ?: "") else if (mediaContent != null && id != null) contentText(id, st, mediaContent) else if (showState && id != null) Ha.stateText(id, st) else ""
             sub.visibility = if (sub.text.isNullOrEmpty()) View.GONE else View.VISIBLE
             val active = id != null && Ha.isActive(st)
@@ -419,7 +425,8 @@ object Bubble {
                 val tv = TextView(ctx).apply { textSize = 12f; setTextColor(C.TEXT); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
                 pill.addView(ic, LinearLayout.LayoutParams(ctx.dpi(20), ctx.dpi(20)))
                 pill.addView(tv, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(6) })
-                pill.addView(IconView(ctx, 20, false).apply { set("mdi:menu-down", C.DIM, false) })
+                // show_arrow: false blendet den Pfeil aus
+                if (b.optBoolean("show_arrow", true)) pill.addView(IconView(ctx, 20, false).apply { set("mdi:menu-down", C.DIM, false) })
                 // Text nur mit show_state (Zustand) bzw. show_name (Name), sonst nur Symbol und Pfeil (bubble-card)
                 val showSt = b.optBoolean("show_state", false); val showNm = b.optBoolean("show_name", false)
                 if (!showSt && !showNm) tv.text = ""
@@ -520,8 +527,19 @@ object Bubble {
         val defTap = if (id != null && Ha.domain(id) in Ha.TOGGLEABLE) "toggle" else if (id != null) "more-info" else "none"
         attachActions(v, p, b, id, defTap, defHold = if (id != null) "more-info" else "none")
         p.visibility(v, b.optJSONArray("visibility"), id)
+        // hide_when_parent_unavailable: ausblenden, solange die Entität der Karte nicht verfügbar ist
+        if (b.optBoolean("hide_when_parent_unavailable") && parentId != null) p.bind(parentId) {
+            if (p.state(parentId)?.state == "unavailable") v.visibility = View.GONE
+            else if (b.optJSONArray("visibility") == null) v.visibility = View.VISIBLE
+        }
         v.tag = if (b.optBoolean("fill_width")) "fill" else null
-        v.layoutParams = LinearLayout.LayoutParams(if (b.optBoolean("fill_width")) 0 else WRAP, ctx.dpf(h).toInt(), if (b.optBoolean("fill_width")) 1f else 0f)
+        // width: feste Breite in % der Zeile (bubble-card: width-Option) – hier als Gewicht; fill_width füllt
+        val wPct = b.optString("width").removeSuffix("%").toFloatOrNull()
+        v.layoutParams = when {
+            b.optBoolean("fill_width") -> LinearLayout.LayoutParams(0, ctx.dpf(h).toInt(), 1f)
+            wPct != null && wPct > 0 -> LinearLayout.LayoutParams(0, ctx.dpf(h).toInt(), wPct / 100f).also { v.tag = "fill" }
+            else -> LinearLayout.LayoutParams(WRAP, ctx.dpf(h).toInt(), 0f)
+        }
         return v
     }
 
@@ -583,11 +601,11 @@ object Bubble {
             hc.put("styles", card.optString("styles") + extra)
         }
         val title = BubbleButton.create(hc, p, "button")
-        head.addView(title, LinearLayout.LayoutParams(0, ctx.dpi(50), 1f).apply { marginEnd = ctx.dpi(14) })
+        head.addView(title, LinearLayout.LayoutParams(0, ctx.dpi(56), 1f).apply { marginEnd = ctx.dpi(14) })
         if (card.optBoolean("show_close_button", true)) {
             val actBg = Theme.color(arrayOf("bubble-pop-up-main-background-color", "bubble-secondary-background-color", "background-color", "secondary-background-color"), C.BTN)
             val close = iconButton(ctx, "mdi:close") { onClose() }.apply { background = roundBg(actBg, ctx.dpf(25f)) }
-            head.addView(close, LinearLayout.LayoutParams(ctx.dpi(50), ctx.dpi(50)))
+            head.addView(close, LinearLayout.LayoutParams(ctx.dpi(56), ctx.dpi(56)))
         }
         // show_header: false blendet die Kopfzeile samt Schließen aus (Schließen per Zurück bzw. außerhalb tippen)
         if (card.optBoolean("show_header", true)) col.addView(head)
@@ -662,7 +680,8 @@ object Bubble {
         }
         // with_bottom_offset nur als Blatt unten (mobil), im Dialog gilt der normale Abstand (18); nach dem Setzen der Fläche
         if (sheet && card.optBoolean("with_bottom_offset"))
-            col.setPadding(col.paddingLeft, col.paddingTop, col.paddingRight, ctx.dpi(84))
+            // HA-Messung 22.11.2026 (X2, #radio): letzte Karte bis Blattende 98 px
+            col.setPadding(col.paddingLeft, col.paddingTop, col.paddingRight, ctx.dpi(98))
         if (dialog) { d.window?.setGravity(Gravity.CENTER) } else
         d.window?.setGravity(if (top) Gravity.TOP else Gravity.BOTTOM)
         if (top) {
@@ -679,12 +698,25 @@ object Bubble {
         // hide_backdrop: keine Abdunklung (bubble-card blendet .bubble-backdrop aus)
         if (!card.optBoolean("hide_backdrop")) own += Backdrop.scrim(ctx, backdropColor(),
             "var(--bubble-backdrop-filter, ${if (bb > 0) "blur(${bb}px)" else "none"})")
-        d.setCanceledOnTouchOutside(true)
-        d.setOnShowListener { if (closeOnClick) p.afterAction = { d.dismiss() } }
+        // close_by_clicking_outside (Standard an): Tippen neben das Pop-up schließt
+        d.setCanceledOnTouchOutside(card.optBoolean("close_by_clicking_outside", true))
+        // auto_close: nach so vielen ms ohne Berührung schließen (bubble-card: Zeit läuft bei jeder Berührung neu)
+        val autoClose = card.optString("auto_close").toLongOrNull()?.takeIf { it > 0 }
+        val closer = Runnable { if (d.isShowing) d.dismiss() }
+        if (autoClose != null) col.setOnTouchListener { v, _ -> v.removeCallbacks(closer); v.postDelayed(closer, autoClose); false }
+        d.setOnShowListener {
+            if (closeOnClick) p.afterAction = { d.dismiss() }
+            if (autoClose != null) col.postDelayed(closer, autoClose)
+            // open_action: Aktion beim Öffnen
+            card.optJSONObject("open_action")?.let { p.run(it, card.optString("entity").ifEmpty { null }, "none") }
+        }
         d.setOnDismissListener {
+            col.removeCallbacks(closer)
             own.forEach { it() }
             p.afterAction = null
             if (current === d) current = null
+            // close_action: Aktion beim Schließen
+            card.optJSONObject("close_action")?.let { p.run(it, card.optString("entity").ifEmpty { null }, "none") }
         }
         current = d
         d.show()

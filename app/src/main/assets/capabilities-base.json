@@ -367,7 +367,11 @@
         "double_tap_action",
         "hold_action",
         "button_action",
-        "card_layout"
+        "card_layout",
+        "close_by_clicking_outside",
+        "auto_close",
+        "open_action",
+        "close_action"
       ],
       "values": {
         "popup_mode": {
@@ -378,7 +382,11 @@
             "adaptive-dialog"
           ]
         }
-      }
+      },
+      "superfluous": [
+        "background_update",
+        "performance_mode"
+      ]
     },
     "sub_button": {
       "keys": [
@@ -402,7 +410,10 @@
         "show_attribute",
         "attribute",
         "show_last_changed",
-        "show_last_updated"
+        "show_last_updated",
+        "hide_when_parent_unavailable",
+        "width",
+        "show_arrow"
       ],
       "areas": [
         "main",
@@ -412,6 +423,10 @@
         "group",
         "name",
         "justify_content"
+      ],
+      "superfluous": [
+        "scrolling_effect",
+        "css_class"
       ]
     },
     "media-player": {
@@ -432,7 +447,11 @@
         "main_buttons_position",
         "main_buttons_full_width",
         "cover_background",
-        "rows"
+        "rows",
+        "min_volume",
+        "max_volume",
+        "show_name",
+        "show_icon"
       ],
       "values": {
         "main_buttons_position": {
@@ -441,7 +460,11 @@
             "bottom"
           ]
         }
-      }
+      },
+      "superfluous": [
+        "scrolling_effect",
+        "force_icon"
+      ]
     },
     "horizontal-buttons-stack": {
       "keys": [
@@ -607,7 +630,9 @@
         "step",
         "hide_temperature",
         "hide_target_temp_low",
-        "hide_target_temp_high"
+        "hide_target_temp_high",
+        "min_temp",
+        "max_temp"
       ]
     },
     "select": {

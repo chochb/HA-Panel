@@ -71,7 +71,17 @@ object BubbleCalendar {
         val chipRadius = Theme.len("var(--bubble-button-icon-border-radius, var(--bubble-icon-border-radius, var(--bubble-border-radius, 50%)))", 42f) ?: 21f
         val list = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(ctx).apply { isVerticalScrollBarEnabled = false; addView(list) }
-        val root = android.widget.FrameLayout(ctx).apply {
+        // HA-Messung 22.11.2026 (grid_options.rows 8, card_layout normal): Karte 8 × 56 = 448 hoch, ohne Zwischenräume
+        val gridRows = (card.optJSONObject("grid_options")?.opt("rows") as? Number)?.toInt()
+        val root = object : android.widget.FrameLayout(ctx) {
+            override fun onMeasure(w: Int, h: Int) {
+                if (gridRows != null && gridRows > 0) {
+                    val cap = ctx.dpi(56 * gridRows)
+                    val hh = if (MeasureSpec.getMode(h) == MeasureSpec.UNSPECIFIED) cap else minOf(cap, MeasureSpec.getSize(h))
+                    super.onMeasure(w, MeasureSpec.makeMeasureSpec(hh, MeasureSpec.EXACTLY))
+                } else super.onMeasure(w, h)
+            }
+        }.apply {
             background = Bubble.surface(ctx, bg, radius)
             // Höhe wie bubble-card: --row-size = rows bzw. grid_options.rows; card_layout large* (Standard in Abschnitten, und
             // wenn rows gesetzt ist) → Zeilenhöhe 56 × Zeilen + 8 je Zwischenraum; normal → --bubble-calendar-height (56)

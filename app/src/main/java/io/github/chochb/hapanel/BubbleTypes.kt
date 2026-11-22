@@ -132,7 +132,8 @@ object BubbleTypes {
         }
         fun change(pl: Pill, dir: Int) {
             val s = st() ?: return
-            val lo = s.attrs.optDouble("min_temp", 7.0); val hi = s.attrs.optDouble("max_temp", 35.0)
+            // bubble-card: min_temp/max_temp der Karte vor den Entitätsgrenzen
+            val lo = card.optDouble("min_temp", s.attrs.optDouble("min_temp", 7.0)); val hi = card.optDouble("max_temp", s.attrs.optDouble("max_temp", 35.0))
             if (pl.value.isNaN()) pl.value = s.attrs.optDouble(pl.attr, lo)
             pl.value = (Math.round((pl.value + dir * step()) / step()) * step()).coerceIn(lo, hi)
             pl.label.text = fmt(pl.value)
