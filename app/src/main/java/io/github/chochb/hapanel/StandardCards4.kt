@@ -221,3 +221,107 @@ object LogbookCardType : CardType {
         return root
     }
 }
+
+/** Zeilenumbruch links bündig mit Abständen (Legenden). */
+class WrapRow(ctx: android.content.Context, private val hGap: Int, private val vGap: Int) : android.view.ViewGroup(ctx) {
+    override fun onMeasure(ws: Int, hs: Int) {
+        val w = MeasureSpec.getSize(ws); var x = 0; var y = 0; var rowH = 0
+        for (i in 0 until childCount) {
+            val c = getChildAt(i); if (c.visibility == View.GONE) continue
+            c.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            if (x > 0 && x + c.measuredWidth > w) { x = 0; y += rowH + vGap; rowH = 0 }
+            x += c.measuredWidth + hGap; rowH = maxOf(rowH, c.measuredHeight)
+        }
+        setMeasuredDimension(w, if (childCount == 0) 0 else y + rowH)
+    }
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val w = r - l; var x = 0; var y = 0; var rowH = 0
+        for (i in 0 until childCount) {
+            val c = getChildAt(i); if (c.visibility == View.GONE) continue
+            if (x > 0 && x + c.measuredWidth > w) { x = 0; y += rowH + vGap; rowH = 0 }
+            c.layout(x, y, x + c.measuredWidth, y + c.measuredHeight)
+            x += c.measuredWidth + hGap; rowH = maxOf(rowH, c.measuredHeight)
+        }
+    }
+}
+
+/**
+ * distribution wie hui-distribution-card (HA 2026.11, Messung 22.11.2026): Balken 12 hoch (Rand 2 oben/unten, Radius 4,
+ * Fläche --secondary-background-color), Segmente nach Wert (SI-Präfix normiert), Farbe color bzw. --graph-color-n;
+ * Legende darunter (Abstand 12, Umbruch, Lücke 12): Punkt 12, Name 12 px, Wert sekundär (Rand 4). Tippen auf die Legende
+ * blendet aus, auf den Balken öffnet Details. Ohne „mehr anzeigen“ (alle Einträge sichtbar).
+ */
+object DistributionCardType : CardType {
+    override val types = setOf("distribution")
+    override val specs = mapOf("distribution" to """{"keys": ["title", "entities", "theme"],
+        "partial": {"entities": {"en": "All legend entries are shown (no 'show more')", "de": "Legende zeigt alle Einträge (ohne „mehr anzeigen“)"}}}""")
+    override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
+
+    private fun si(v: Double, unit: String): Double = when {
+        unit.length > 1 && unit[0] == 'k' -> v * 1e3
+        unit.length > 1 && unit[0] == 'M' -> v * 1e6
+        unit.length > 1 && unit[0] == 'G' -> v * 1e9
+        unit.length > 1 && unit[0] == 'm' && unit != "min" -> v / 1e3
+        else -> v
+    }
+
+    override fun create(card: JSONObject, p: Panel): View? {
+        val ctx = p.act
+        val arr = card.optJSONArray("entities") ?: return null
+        val ents = (0 until arr.length()).mapNotNull { i -> arr.opt(i).let { if (it is String) JSONObject().put("entity", it) else it as? JSONObject } }
+        val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; background = cardBg(ctx) }
+        val title = card.optString("title").ifEmpty { null }
+        if (title != null) root.addView(cardHeader(ctx, title))
+        // .card-content: gemessen 8 (Theme), mit Titel −8 oben
+        val pad = ctx.dpi(8)
+        val content = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad, pad, pad) }
+        root.addView(content, LinearLayout.LayoutParams(MATCH, WRAP).apply { if (title != null) topMargin = -ctx.dpi(8) })
+        val barBg = Theme.color(arrayOf("secondary-background-color"), C.BTN)
+        val bar = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; clipToOutline = true
+            background = GradientDrawable().apply { setColor(barBg); cornerRadius = ctx.dpf(4f) } }
+        content.addView(bar, LinearLayout.LayoutParams(MATCH, ctx.dpi(12)).apply { topMargin = ctx.dpi(2); bottomMargin = ctx.dpi(2) })
+        // keine Segmente: Hinweis statt Balken (empty-state)
+        val empty = StdUtil.text(ctx, 16f, C.TEXT).apply { gravity = Gravity.CENTER; visibility = View.GONE; setPadding(ctx.dpi(16), ctx.dpi(16), ctx.dpi(16), ctx.dpi(16))
+            text = if (I18n.de) "Keine Daten zum Anzeigen. Alle Entitäten sind versteckt oder haben den Wert Null." else "No data to show. All entities are hidden or have a value of zero." }
+        content.addView(empty, LinearLayout.LayoutParams(MATCH, WRAP))
+        val legend = WrapRow(ctx, ctx.dpi(12), ctx.dpi(12))
+        content.addView(legend, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(12) })
+        val hidden = HashSet<String>()
+        val segs = ents.map { View(ctx) }
+        val items = ents.mapIndexed { i, e ->
+            val col = e.optString("color").ifEmpty { null }?.let { StateColor.named(it) } ?: StatsUtil.color(i)
+            val dot = View(ctx).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(col) } }
+            val name = StdUtil.text(ctx, 12f, C.TEXT); val value = StdUtil.text(ctx, 12f, C.DIM)
+            segs[i].setBackgroundColor(col)
+            val id = e.optString("entity")
+            segs[i].setOnClickListener { MoreInfo.show(p, id) }
+            LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                addView(dot, LinearLayout.LayoutParams(ctx.dpi(12), ctx.dpi(12)))
+                addView(name, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(4) })
+                addView(value, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(8) })
+                minimumHeight = Math.round(ctx.dpf(19.2f))
+            }.also { legend.addView(it) } to (name to value)
+        }
+        fun refresh() {
+            bar.removeAllViews()
+            bar.post { val none = bar.childCount == 0; bar.visibility = if (none) View.GONE else View.VISIBLE; empty.visibility = if (none) View.VISIBLE else View.GONE }
+            ents.forEachIndexed { i, e ->
+                val id = e.optString("entity"); val st = p.state(id)
+                val raw = st?.state?.toDoubleOrNull() ?: Double.NaN
+                val (row, tv) = items[i]
+                tv.first.text = Ha.cardName(e, "name", st, id) ?: id
+                tv.second.text = st?.let { Ha.stateText(id, it) } ?: ""
+                val disabled = raw.isNaN() || raw <= 0
+                row.alpha = if (disabled || id in hidden) 0.5f else 1f
+                tv.first.paintFlags = if (id in hidden) tv.first.paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG else tv.first.paintFlags and android.graphics.Paint.STRIKE_THRU_TEXT_FLAG.inv()
+                if (!disabled && id !in hidden) bar.addView(segs[i], LinearLayout.LayoutParams(0, MATCH, si(raw, st?.attrs?.optString("unit_of_measurement").orEmpty()).toFloat()))
+            }
+        }
+        ents.forEachIndexed { i, e ->
+            val id = e.optString("entity")
+            items[i].first.setOnClickListener { if (id in hidden) hidden.remove(id) else hidden.add(id); refresh() }
+            p.bind(id) { refresh() }
+        }
+        return root
+    }
+}

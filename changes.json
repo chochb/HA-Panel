@@ -5,6 +5,13 @@
       "version": "1.46",
       "date": "2026-11-22",
       "kind": "card",
+      "type": "distribution",
+      "text": "neu: Verteilung (Balken nach Wert mit SI-Präfix, Legende zum Ausblenden, Tippen auf Segment → Details, Hinweis ohne Daten)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
       "type": "custom:mushroom-template-card",
       "text": "Vorlagen mit Variablen entity, config, area (wie Mushroom)"
     },
