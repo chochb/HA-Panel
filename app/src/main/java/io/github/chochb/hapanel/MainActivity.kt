@@ -649,7 +649,9 @@ class MainActivity : Activity(), HaClient.Listener {
             for (i in 0 until a.length()) {
                 val s = a.optJSONObject(i) ?: continue
                 // Option `theme` am Abschnitt (hui-section wendet sie wie an Karten an)
-                val g = Theme.withVars(Theme.themeVars(s.optString("theme"))) { SectionGrid(this).also { Cards.addAll(it, s.optJSONArray("cards"), p) } }
+                // HA hui-grid-section: --grid-column-count = 12 × column_span (begrenzt auf die Spalten der Ansicht)
+                val gridCols = 12 * s.optInt("column_span", 1).coerceIn(1, colCount)
+                val g = Theme.withVars(Theme.themeVars(s.optString("theme"))) { SectionGrid(this, gridCols).also { Cards.addAll(it, s.optJSONArray("cards"), p) } }
                 p.visibility(g, s.optJSONArray("visibility"), null)
                 // wie hui-section: Abschnitt ausblenden, wenn alle Karten ausgeblendet sind (oder keine darstellbar ist).
                 // Ausnahme: Abschnitt mit Bubble-Pop-ups ohne andere Karten – in HA bleibt er mit Höhe 0 stehen (Pop-up-Karten

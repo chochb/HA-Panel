@@ -1,0 +1,210 @@
+package io.github.chochb.hapanel
+
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.roundToInt
+
+/**
+ * picture-elements wie hui-picture-elements-card: Hintergrundbild (image/image_entity/camera_image) in voller Breite,
+ * Elemente absolut nach style (left/top in %, Standard transform translate(-50%,-50%)).
+ * Elemente: state-icon, state-label, state-badge, icon, service-button/action-button, image, conditional.
+ */
+object PictureElementsCardType : CardType {
+    override val types = setOf("picture-elements")
+    override val specs = mapOf("picture-elements" to """
+        {"keys": ["image", "image_entity", "camera_image", "camera_view", "elements", "title", "aspect_ratio", "theme", "state_filter", "dark_mode_image"],
+         "partial": {"elements": {"en": "Supported: state-icon, state-label, state-badge, icon, service-button, image, conditional; style: left, top, transform, color, font-size",
+                                  "de": "Unterstützt: state-icon, state-label, state-badge, icon, service-button, image, conditional; style: left, top, transform, color, font-size"}}}
+    """.trimIndent())
+    override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
+
+    /** Behälter, der Kinder nach Prozent-Position (Mittelpunkt bzw. transform) legt; Höhe aus dem Bild. */
+    private class Stage(ctx: android.content.Context, val ratio: () -> Float) : FrameLayout(ctx) {
+        override fun onMeasure(w: Int, h: Int) {
+            val width = MeasureSpec.getSize(w)
+            val hh = if (MeasureSpec.getMode(h) == MeasureSpec.EXACTLY) MeasureSpec.getSize(h) else (width * ratio()).roundToInt()
+            super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(hh, MeasureSpec.EXACTLY))
+        }
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            val w = r - l; val h = b - t
+            for (i in 0 until childCount) {
+                val c = getChildAt(i)
+                val pos = c.tag as? Pos
+                if (pos == null) { c.layout(0, 0, w, h); continue }
+                val cw = c.measuredWidth; val ch = c.measuredHeight
+                val x = (pos.left * w - pos.tx * cw).roundToInt(); val y = (pos.top * h - pos.ty * ch).roundToInt()
+                c.layout(x, y, x + cw, y + ch)
+            }
+        }
+    }
+
+    private class Pos(val left: Float, val top: Float, val tx: Float, val ty: Float)
+
+    private fun pct(v: String?, def: Float): Float = v?.trim()?.removeSuffix("%")?.toFloatOrNull()?.div(100f) ?: def
+
+    private fun pos(style: JSONObject?): Pos {
+        val tr = style?.optString("transform").orEmpty()
+        // translate(-50%,-50%) Standard; translate(0,0) / none → linke obere Ecke
+        val m = Regex("translate\\(\\s*(-?[\\d.]+)%?\\s*,\\s*(-?[\\d.]+)%?\\s*\\)").find(tr)
+        val tx = if (tr == "none") 0f else m?.groupValues?.get(1)?.toFloatOrNull()?.let { -it / 100f } ?: 0.5f
+        val ty = if (tr == "none") 0f else m?.groupValues?.get(2)?.toFloatOrNull()?.let { -it / 100f } ?: 0.5f
+        return Pos(pct(style?.optString("left")?.ifEmpty { null }, 0.5f), pct(style?.optString("top")?.ifEmpty { null }, 0.5f), tx, ty)
+    }
+
+    private fun applyStyle(v: View, style: JSONObject?) {
+        style ?: return
+        val tv = v as? TextView
+        style.optString("color").ifEmpty { null }?.let { c -> (StateColor.named(c) ?: Theme.parse(c))?.let { tv?.setTextColor(it) } }
+        style.optString("font-size").ifEmpty { null }?.let { fs -> Theme.len(fs)?.let { tv?.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, it) } }
+        style.optString("opacity").toFloatOrNull()?.let { v.alpha = it }
+        (style.optString("background-color").ifEmpty { null } ?: style.optString("background").ifEmpty { null })?.let { b -> Theme.parse(b)?.let { v.setBackgroundColor(it) } }
+    }
+
+    override fun create(card: JSONObject, p: Panel): View? {
+        val ctx = p.act
+        var ratio = PicUtil.ratio(card, 0.5625f)
+        val explicitRatio = card.has("aspect_ratio")
+        lateinit var stage: Stage
+        stage = Stage(ctx) { ratio }
+        val iv = ImageView(ctx).apply { scaleType = ImageView.ScaleType.FIT_XY }
+        stage.addView(iv, FrameLayout.LayoutParams(MATCH, MATCH))
+        val size = ctx.resources.displayMetrics.widthPixels
+        fun loaded(ok: Boolean) {
+            if (!ok || explicitRatio) return
+            val d = iv.drawable ?: return
+            if (d.intrinsicWidth > 0) { ratio = d.intrinsicHeight.toFloat() / d.intrinsicWidth; stage.requestLayout() }
+        }
+        val img = card.optString("image").ifEmpty { null }
+        val imgEnt = card.optString("image_entity").ifEmpty { null } ?: card.optString("camera_image").ifEmpty { null }
+        when {
+            imgEnt != null -> p.bind(imgEnt) { Images.load(p.state(imgEnt)?.attrs?.optString("entity_picture")?.ifEmpty { null } ?: img, iv, size) { loaded(it) } }
+            img != null -> Images.load(img, iv, size) { loaded(it) }
+        }
+        addElements(card.optJSONArray("elements") ?: JSONArray(), stage, p)
+        // Rahmen mit Radius/Hintergrund wie ha-card; Höhe aus der Bühne
+        val root = FrameLayout(ctx).apply {
+            background = cardShape(ctx); clipToOutline = true
+            val radius = ctx.dpf(Theme.cardRadius())
+            outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, radius) } }
+        }
+        val title = card.optString("title").ifEmpty { null }
+        if (title != null) {
+            val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+            col.addView(cardHeader(ctx, title)); col.addView(stage, LinearLayout.LayoutParams(MATCH, WRAP))
+            root.addView(col, FrameLayout.LayoutParams(MATCH, WRAP))
+        } else root.addView(stage, FrameLayout.LayoutParams(MATCH, WRAP))
+        return root
+    }
+
+    private fun addElements(els: JSONArray, stage: ViewGroup, p: Panel) {
+        val ctx = p.act
+        for (i in 0 until els.length()) {
+            val e = els.optJSONObject(i) ?: continue
+            val style = e.optJSONObject("style")
+            val id = e.optString("entity").ifEmpty { null }
+            val v: View? = when (e.optString("type")) {
+                "state-icon" -> IconView(ctx, 24, false).apply {
+                    val ic = e.optString("icon").ifEmpty { null }
+                    if (id != null) p.bind(id) { val st = p.state(id); set(ic ?: Icons.forEntity(id, st), StdUtil.iconColor(id, st, e.optBoolean("state_color", true)), false) }
+                    attachActions(this, p, e, id, if (id != null && Ha.domain(id) in Ha.TOGGLEABLE) "more-info" else "more-info")
+                    layoutParams = FrameLayout.LayoutParams(ctx.dpi(40), ctx.dpi(40))
+                }
+                "icon" -> IconView(ctx, 24, false).apply {
+                    set(e.optString("icon").ifEmpty { "mdi:help" }, C.TEXT, false)
+                    attachActions(this, p, e, id, "none", defHold = "none")
+                    layoutParams = FrameLayout.LayoutParams(ctx.dpi(40), ctx.dpi(40))
+                }
+                "state-label" -> TextView(ctx).apply {
+                    setTextColor(C.TEXT); textSize = 14f; setPadding(ctx.dpi(8), ctx.dpi(8), ctx.dpi(8), ctx.dpi(8))
+                    if (id != null) p.bind(id) {
+                        val st = p.state(id)
+                        val attr = e.optString("attribute").ifEmpty { null }
+                        val value = if (attr != null) st?.attrs?.opt(attr)?.toString() ?: "" else Ha.stateText(id, st)
+                        text = e.optString("prefix") + value + e.optString("suffix")
+                    }
+                    attachActions(this, p, e, id, "more-info")
+                    layoutParams = FrameLayout.LayoutParams(WRAP, WRAP)
+                }
+                "state-badge" -> LinearLayout(ctx).apply {
+                    // ha-state-label-badge: Kreis (Rand 0,1em in --ha-label-badge-color), Wert bzw. Symbol, Einheit als Pille unten
+                    // über dem Rand, Name darunter (bis 3 Zeilen, 9em breit)
+                    orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+                    val ring = Theme.color("ha-label-badge-color", C.PRIMARY)
+                    val box = FrameLayout(ctx).apply { clipChildren = false }
+                    val circle = TextView(ctx).apply {
+                        gravity = Gravity.CENTER; setTextColor(C.TEXT); textSize = 16f; maxLines = 1; includeFontPadding = false
+                        background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setStroke(ctx.dpi(3), ring); setColor(Theme.color("ha-label-badge-background-color", C.TILE)) }
+                    }
+                    val pill = TextView(ctx).apply {
+                        textSize = 9f; setTextColor(Theme.color("ha-label-badge-label-color", android.graphics.Color.WHITE)); gravity = Gravity.CENTER
+                        setPadding(ctx.dpi(6), 0, ctx.dpi(6), 0); includeFontPadding = false
+                        background = GradientDrawable().apply { cornerRadius = ctx.dpf(8f); setColor(ring) }
+                    }
+                    box.addView(circle, FrameLayout.LayoutParams(ctx.dpi(56), ctx.dpi(56)))
+                    box.addView(pill, FrameLayout.LayoutParams(WRAP, ctx.dpi(16), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = -ctx.dpi(6) })
+                    val lab = TextView(ctx).apply { textSize = 12f; setTextColor(C.TEXT); gravity = Gravity.CENTER; maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END }
+                    addView(box, LinearLayout.LayoutParams(ctx.dpi(56), ctx.dpi(56)))
+                    addView(lab, LinearLayout.LayoutParams(ctx.dpi(84), WRAP).apply { topMargin = ctx.dpi(8) })
+                    if (id != null) p.bind(id) {
+                        val st = p.state(id)
+                        val (val0, unit) = StdUtil.valueUnit(id, st, JSONObject())
+                        if (st?.state?.toDoubleOrNull() != null) { circle.typeface = android.graphics.Typeface.DEFAULT; circle.text = Ha.fmtNum(st.state).substringBefore(',') }
+                        else { circle.typeface = Mdi.typeface; circle.textSize = 24f; circle.text = Mdi.glyph(Icons.forEntity(id, st)) ?: val0 }
+                        pill.text = unit; pill.visibility = if (unit.isEmpty()) View.GONE else View.VISIBLE
+                        lab.text = Ha.cardName(e, "title", st, id) ?: ""
+                    }
+                    attachActions(this, p, e, id, "more-info")
+                    layoutParams = FrameLayout.LayoutParams(WRAP, WRAP)
+                }
+                "service-button", "action-button" -> TextView(ctx).apply {
+                    text = e.optString("title"); setTextColor(C.PRIMARY); textSize = 14f
+                    typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                    setPadding(ctx.dpi(8), ctx.dpi(8), ctx.dpi(8), ctx.dpi(8))
+                    setOnClickListener {
+                        val svc = e.optString("action").ifEmpty { e.optString("service") }
+                        val data = e.optJSONObject("data") ?: e.optJSONObject("service_data") ?: JSONObject()
+                        val target = e.optJSONObject("target") ?: (data.opt("entity_id")?.let { JSONObject().put("entity_id", it) })
+                        p.call(svc, target, data)
+                    }
+                    layoutParams = FrameLayout.LayoutParams(WRAP, WRAP)
+                }
+                "image" -> ImageView(ctx).apply {
+                    scaleType = ImageView.ScaleType.FIT_CENTER; adjustViewBounds = true
+                    PicUtil.load(e, e.optString("camera_image").ifEmpty { null } ?: id, p, this)
+                    attachActions(this, p, e, id, if (id != null) "more-info" else "none", defHold = "none")
+                    val w = style?.optString("width")?.let { pct(it, 0f) }?.takeIf { it > 0f }
+                    layoutParams = FrameLayout.LayoutParams(if (w != null) (ctx.resources.displayMetrics.widthPixels * w).roundToInt() else WRAP, WRAP)
+                }
+                "conditional" -> {
+                    // Unterelemente nur bei erfüllten Bedingungen (ältere Form: entity/state/state_not)
+                    val sub = e.optJSONArray("elements") ?: JSONArray()
+                    val conds = e.optJSONArray("conditions") ?: JSONArray()
+                    val start = stage.childCount
+                    addElements(sub, stage, p)
+                    val added = (start until stage.childCount).map { stage.getChildAt(it) }
+                    val normConds = JSONArray().apply { for (k in 0 until conds.length()) conds.optJSONObject(k)?.let { c ->
+                        put(JSONObject(c.toString()).apply { if (!has("condition")) put("condition", if (has("state_not") || has("state")) "state" else "state") }) } }
+                    fun apply() { val ok = Visibility.eval(normConds, p, null); added.forEach { it.visibility = if (ok) View.VISIBLE else View.GONE } }
+                    for (k in 0 until conds.length()) conds.optJSONObject(k)?.optString("entity")?.ifEmpty { null }?.let { ce -> p.bind(ce) { apply() } }
+                    apply()
+                    null
+                }
+                else -> null
+            }
+            if (v != null) {
+                applyStyle(v, style)
+                v.tag = pos(style)
+                stage.addView(v)
+                p.visibility(v, e.optJSONArray("visibility"), id)
+            }
+        }
+    }
+}

@@ -16,12 +16,13 @@ object Cards {
     fun lp(card: JSONObject): SectionGrid.LP {
         val def = CardRegistry.of(card.optString("type"))?.defaultSize(card) ?: SectionGrid.LP(12, 0)
         val go = card.optJSONObject("grid_options")
-        val cols = when (val c = go?.opt("columns")) { is Number -> c.toInt(); "full" -> 12; else -> def.cols }
+        // „full“ = ganze Breite des Abschnitts (bei column_span 2: 24 Spalten); SectionGrid begrenzt auf seine Spaltenzahl
+        val cols = when (val c = go?.opt("columns")) { is Number -> c.toInt(); "full" -> 1000; else -> def.cols }
         val rows0 = when (val r = go?.opt("rows")) { is Number -> r.toInt(); "auto" -> 0; else -> def.rows }
         // wie HA: Zahlenwerte auf min_rows/min_columns der Karte anheben, „auto“ (0) bleibt
         val min = CardRegistry.of(card.optString("type"))?.minSize(card)
         val rows = if (rows0 > 0 && min != null) maxOf(rows0, min.rows) else rows0
-        return SectionGrid.LP(if (min != null) maxOf(cols, min.cols).coerceAtMost(12) else cols, rows)
+        return SectionGrid.LP(if (min != null) maxOf(cols, min.cols) else cols, rows)
     }
 
     /** Kartentypen, deren HA-Element die Option `theme` anwendet (applyThemesOnElement, HA-Frontend 2026.11). */

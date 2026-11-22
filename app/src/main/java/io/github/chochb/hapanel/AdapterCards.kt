@@ -80,6 +80,13 @@ object ThermostatCardType : CardType {
     override fun create(card: JSONObject, p: Panel): View? = Thermostat.card(card, p)
 }
 
+/** humidifier wie hui-humidifier-card: Rundregler Ziel-Feuchte (ha-state-control-humidifier-humidity), Titel, Funktionen. */
+object HumidifierCardType : CardType {
+    override val types = setOf("humidifier")
+    override val specs = mapOf("humidifier" to """{"keys": ["entity", "name", "theme", "features", "show_current_as_primary"]}""")
+    override fun create(card: JSONObject, p: Panel): View = ThermostatCard(p, card, humid = true)
+}
+
 object MarkdownCard : CardType {
     override val types = setOf("markdown")
 

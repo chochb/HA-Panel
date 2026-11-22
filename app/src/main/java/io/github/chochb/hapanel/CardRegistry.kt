@@ -47,6 +47,7 @@ object CardRegistry {
         EntityCardType, SensorCardType, GlanceCardType, GaugeCardType, LightCardType, PictureEntityCardType,
         PictureGlanceCardType, AlarmPanelCardType, EntityFilterCardType, MediaControlCardType, ToggleGroupCardType,
         UpdatesCardType, RepairsCardType, DateCardType, AlertCardType, PlantStatusCardType, LogbookCardType, CalendarCardType,
+        HumidifierCardType, PictureElementsCardType,
     )
 
     private val byType: Map<String, CardType> = buildMap {

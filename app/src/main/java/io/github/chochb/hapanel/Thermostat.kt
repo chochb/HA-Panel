@@ -51,7 +51,7 @@ object Thermostat {
 }
 
 @SuppressLint("ViewConstructor")
-class ThermostatCard(private val p: Panel, card: JSONObject, private val bare: Boolean = false) : ViewGroup(p.act) {
+class ThermostatCard(private val p: Panel, card: JSONObject, private val bare: Boolean = false, private val humid: Boolean = false) : ViewGroup(p.act) {
     private val id = card.optString("entity")
     private val title = TextView(context).apply {
         haFont("l", 16f); setTextColor(C.TEXT); gravity = Gravity.CENTER
@@ -61,7 +61,7 @@ class ThermostatCard(private val p: Panel, card: JSONObject, private val bare: B
         setPadding(context.dpi(30), context.dpi(8), context.dpi(30), context.dpi(8))
         minHeight = context.dpi(48)
     }
-    private val gauge = ThermostatGauge(context) { v -> send(v) }.apply { currentPrimary = card.optBoolean("show_current_as_primary") }
+    private val gauge = ThermostatGauge(context) { v -> send(v) }.apply { currentPrimary = card.optBoolean("show_current_as_primary"); humidifier = humid }
     private val minus = roundButton("mdi:minus") { step(-1) }
     private val plus = roundButton("mdi:plus") { step(1) }
     private val more = iconButton(context, "mdi:dots-vertical") { MoreInfo.show(p, id) }.apply {
@@ -90,6 +90,7 @@ class ThermostatCard(private val p: Panel, card: JSONObject, private val bare: B
             val st = p.state(id)
             // name als Text oder Objekt ({type: entity|device|area|text}) wie die übrigen Karten
             title.text = Ha.cardName(card, "name", st, id) ?: id
+            gauge.devClass = st?.attrs?.optString("device_class").orEmpty()
             gauge.update(st)
             val on = gauge.enabled
             minus.isEnabled = on; plus.isEnabled = on
@@ -114,7 +115,8 @@ class ThermostatCard(private val p: Panel, card: JSONObject, private val bare: B
 
     private fun send(v: Double) {
         handler.removeCallbacks(flush)
-        p.callEntity("climate.set_temperature", id, JSONObject().put("temperature", v))
+        if (humid) p.callEntity("humidifier.set_humidity", id, JSONObject().put("humidity", v.roundToInt()))
+        else p.callEntity("climate.set_temperature", id, JSONObject().put("temperature", v))
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -196,8 +198,24 @@ class ThermostatGauge(ctx: Context, private val onSet: (Double) -> Unit) : View(
 
     fun setPending(v: Double) { pending = v; invalidate() }
 
+    /** humidifier: Ziel-Feuchte (humidity), Ist (current_humidity), 0–100 %, Schritt 1, Farbe nach Gerätetyp. */
+    var humidifier = false
+
     fun update(st: EntityState?) {
         val a = st?.attrs ?: JSONObject()
+        if (humidifier) {
+            mode = st?.state ?: "unavailable"
+            action = a.optString("action").ifEmpty { null }
+            modes = emptyList()
+            min = a.optDouble("min_humidity", 0.0); max = a.optDouble("max_humidity", 100.0)
+            unit = "%"; step = 1.0
+            target = a.optDouble("humidity", Double.NaN).takeIf { !it.isNaN() }
+            current = a.optDouble("current_humidity", Double.NaN).takeIf { !it.isNaN() }
+            enabled = mode == "on" && target != null
+            if (!dragging && pending != null && target != null && Math.abs(pending!! - target!!) < 1e-6) pending = null
+            label = action?.let { Registry.translateAttr("humidifier.x", "action", it) } ?: Ha.stateText("humidifier.x", st)
+            invalidate(); return
+        }
         mode = st?.state ?: "unavailable"
         action = a.optString("hvac_action").ifEmpty { null }
         modes = a.optJSONArray("hvac_modes")?.let { m -> (0 until m.length()).map { m.optString(it) } } ?: emptyList()
@@ -218,16 +236,20 @@ class ThermostatGauge(ctx: Context, private val onSet: (Double) -> Unit) : View(
     }
 
     /** HA: --state-color = Farbe des aktuellen Zustands (auto = gruen). */
-    private fun modeColor(): Int = Thermostat.MODE_COLOR[mode] ?: DISABLED_COLOR
+    private fun modeColor(): Int = if (humidifier) (if (mode == "on") Theme.color(if (devClass == "dehumidifier") "state-humidifier-dehumidifier-on-color" else "state-humidifier-on-color",
+        if (devClass == "dehumidifier") 0xFFFF9800.toInt() else 0xFF2196F3.toInt()) else DISABLED_COLOR) else Thermostat.MODE_COLOR[mode] ?: DISABLED_COLOR
+    var devClass = ""
 
     /** HA: hat das Geraet genau einen von heat/cool/heat_cool, gilt in off/auto dessen Bogenmodus. */
     private fun arcMode(): String {
+        if (humidifier) return if (devClass == "dehumidifier") "end" else "start"
         val real = modes.filter { it == "heat" || it == "cool" || it == "heat_cool" }
         val m = if (real.size == 1 && (mode == "off" || mode == "auto")) real[0] else mode
         return MODE_ARC[m] ?: "full"
     }
 
     private fun actionColor(): Int? {
+        if (humidifier) return if (action == "humidifying" || action == "drying") modeColor() else null
         val m = when (action) { null, "idle", "off" -> null; else -> ACTION_MODE(action!!) }
         return m?.let { Thermostat.MODE_COLOR[it] }
     }

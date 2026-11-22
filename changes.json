@@ -2,6 +2,97 @@
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
     {
+      "version": "1.44",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "humidifier",
+      "text": "neu: Luftbefeuchter (Rundregler Ziel-Feuchte, Farbe nach Gerätetyp)"
+    },
+    {
+      "version": "1.44",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "picture-elements",
+      "text": "neu: Bild mit Elementen (state-icon, state-label, state-badge, icon, service-button, image, conditional; Position/Farbe/Schriftgröße aus style)"
+    },
+    {
+      "version": "1.44",
+      "date": "2026-11-22",
+      "kind": "feature",
+      "type": "light-color",
+      "text": "controls (hue, saturation, hue_saturation)"
+    },
+    {
+      "version": "1.44",
+      "date": "2026-11-22",
+      "kind": "feature",
+      "type": "timer-actions",
+      "text": "actions (Auswahl/Reihenfolge)"
+    },
+    {
+      "version": "1.44",
+      "date": "2026-11-22",
+      "kind": "feature",
+      "type": "update-actions",
+      "text": "backup (yes/no/ask)"
+    },
+    {
+      "version": "1.44",
+      "date": "2026-11-22",
+      "kind": "feature",
+      "type": "media-player-volume-buttons",
+      "text": "Stumm-Knopf (show_mute_button)"
+    },
+    {
+      "version": "1.44",
+      "date": "2026-11-22",
+      "kind": "feature",
+      "type": "target-temperature",
+      "text": "style: slider"
+    },
+    {
+      "version": "1.44",
+      "date": "2026-11-22",
+      "kind": "feature",
+      "type": "target-humidity",
+      "text": "style: slider"
+    },
+    {
+      "version": "1.44",
+      "date": "2026-11-22",
+      "kind": "feature",
+      "type": "button",
+      "text": "data"
+    },
+    {
+      "version": "1.44",
+      "date": "2026-11-22",
+      "kind": "badge",
+      "type": "alert",
+      "text": "neu: Melder-Badge (Alarmfarbe, pulse)"
+    },
+    {
+      "version": "1.44",
+      "date": "2026-11-22",
+      "kind": "badge",
+      "type": "state-label",
+      "text": "neu: ältere Form wie entity mit Name"
+    },
+    {
+      "version": "1.44",
+      "date": "2026-11-22",
+      "kind": "badge",
+      "type": "entity-filter",
+      "text": "neu: Entitäten nach Bedingung als Badges"
+    },
+    {
+      "version": "1.44",
+      "date": "2026-11-22",
+      "kind": "app",
+      "type": "layout",
+      "text": "Abschnitte mit column_span: Raster 12 × Spannweite (wie HA), grid_options columns „full“ = ganze Abschnittsbreite (XL Wohnzimmer 10,1 → 2,8 %)"
+    },
+    {
       "version": "1.43",
       "date": "2026-11-22",
       "kind": "card",
