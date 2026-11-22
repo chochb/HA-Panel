@@ -28,6 +28,13 @@ import java.util.Locale
  * Optionen: show_end, show_progress, show_place, show_started_events, event_action (Standard more-info), rows, card_layout.
  */
 object BubbleCalendar {
+    /** scrolling_effect (Standard an): zu lange Namen/Orte laufen durch (applyScrollingEffect), sonst „…“. */
+    private var scrollCfg = true
+    private fun scroll(tv: TextView) {
+        if (scrollCfg) { tv.ellipsize = TextUtils.TruncateAt.MARQUEE; tv.marqueeRepeatLimit = -1; tv.isSelected = true; tv.setHorizontallyScrolling(true) }
+        else tv.ellipsize = TextUtils.TruncateAt.END
+    }
+
     private class Ev(val entity: String, val color: Int?, val summary: String, val start: Date, val end: Date,
                      val allDay: Boolean, val location: String?, val multi: Boolean, val first: Boolean, val last: Boolean) {
         val dayKey: String get() = DAY.format(start)
@@ -189,15 +196,16 @@ object BubbleCalendar {
                         text = t; setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 12f); includeFontPadding = false
                         setTextColor(HaUi.alpha(C.TEXT, 0.7f)); maxLines = 1
                     }, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginEnd = ctx.dpi(8) })
+                    scrollCfg = card.optBoolean("scrolling_effect", true)
                     val nameBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
                     nameBox.addView(TextView(ctx).apply {
                         text = e?.summary ?: strings.third
                         setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 13f); typeface = Theme.typeface(600); includeFontPadding = false
-                        setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                        setTextColor(C.TEXT); maxLines = 1; scroll(this)
                     })
                     if (e?.location != null && card.optBoolean("show_place")) nameBox.addView(TextView(ctx).apply {
                         text = e.location; setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 12f); includeFontPadding = false
-                        setTextColor(HaUi.alpha(C.TEXT, 0.6f)); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                        setTextColor(HaUi.alpha(C.TEXT, 0.6f)); maxLines = 1; scroll(this)
                     }, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = ctx.dpi(2) })
                     row.addView(nameBox, LinearLayout.LayoutParams(0, WRAP, 1f))
                     // Fortschritt laufender Termine (show_progress): Akzentfarbe bis zum Anteil der verstrichenen Zeit

@@ -230,6 +230,10 @@ object BubbleButton {
 @SuppressLint("ViewConstructor")
 class BubbleRange(ctx: Context, private val cfg: JSONObject, private val id: String, private val p: Panel) : View(ctx) {
     var onTap: (() -> Unit)? = null
+    /** Wert dauerhaft zeigen (Regler-Unterknopf mit always_visible). */
+    var showValue = false
+    /** Füllfarbe des Unterknopf-Reglers: .bubble-range-fill ohne slider-use-accent-color (--bubble-accent-color). */
+    var subSlider = false
     private val dom = Ha.domain(id)
     private val lightType = cfg.optString("light_slider_type", "brightness")
     private val orient = cfg.optString("slider_fill_orientation").takeIf { it in setOf("left", "right", "top", "bottom") } ?: "left"
@@ -375,10 +379,23 @@ class BubbleRange(ctx: Context, private val cfg: JSONObject, private val id: Str
         return true
     }
 
+    /** Wert mit so vielen Nachkommastellen wie die Schrittweite (step 1 → „50“, 0,5 → „50,5“). */
+    private fun stepFmt(v: Double): String {
+        val step = cfg.optDouble("step", a().optDouble("step", if (dom == "climate") a().optDouble("target_temp_step", 0.5) else 1.0))
+        val dec = step.toBigDecimal().stripTrailingZeros().scale().coerceIn(0, 3)
+        return String.format(I18n.locale, "%.${dec}f", v)
+    }
+
     override fun onDraw(c: Canvas) {
         val st = st()
         val light = dom == "light" && lightType == "brightness" && Ha.isActive(st) && !cfg.optBoolean("use_accent_color") && st?.attrs?.optJSONArray("rgb_color") != null
-        val col = Theme.parse("var(--bubble-slider-fill-color)") ?: if (light) Ha.activeColor("light", st) else BubbleButton.accentColor()
+        val col = Theme.parse("var(--bubble-slider-fill-color)") ?: if (light) Ha.activeColor("light", st)
+            else if (subSlider && !cfg.optBoolean("use_accent_color")) (Theme.colorOrNull("bubble-accent-color") ?: Theme.colorOrNull("bubble-default-color") ?: run {
+                // --bubble-default-color: 0,7 × rgb(0,145,255) + 0,3 × --primary-background-color (HA-Messung 22.11.2026: rgb(5,107,184))
+                val pb = Theme.colorOrNull("primary-background-color") ?: if (Theme.dark) Color.rgb(17, 17, 17) else Color.WHITE
+                Color.rgb((0.3 * Color.red(pb)).roundToInt(), (0.7 * 145 + 0.3 * Color.green(pb)).roundToInt(), (0.7 * 255 + 0.3 * Color.blue(pb)).roundToInt().coerceAtMost(255))
+            })
+            else BubbleButton.accentColor()
         paint.color = col; paint.alpha = if (light) (255 * 0.7f).toInt() else 255
         val w = width.toFloat(); val h = height.toFloat(); val f = pct / 100f
         val r = when (orient) {
@@ -389,15 +406,16 @@ class BubbleRange(ctx: Context, private val cfg: JSONObject, private val id: Str
         }
         c.drawRect(r, paint)
         // Wert beim Ziehen (bubble-range-value, value-position right/left/center, hidden)
-        if (dragging && valuePos != "hidden") {
+        if ((dragging || showValue) && valuePos != "hidden") {
             val q = if (invert) 100 - pct else pct
             val label = when {
                 dom == "light" && lightType == "white_temp" -> "${(a().optDouble("max_color_temp_kelvin", 6500.0) - q / 100.0 * (a().optDouble("max_color_temp_kelvin", 6500.0) - a().optDouble("min_color_temp_kelvin", 2000.0))).roundToInt()} K"
                 dom == "light" && lightType == "hue" -> "${(q * 3.6f).roundToInt()}°"
-                dom in setOf("input_number", "number", "climate") || hasMinMax() -> Ha.fmtNum(fromPct(q).toString()) + (a().optString("unit_of_measurement").let { if (it.isEmpty()) if (dom == "climate") "°" else "" else " $it" })
+                dom in setOf("input_number", "number", "climate") || hasMinMax() -> stepFmt(fromPct(q)) + (a().optString("unit_of_measurement").let { if (it.isEmpty()) if (dom == "climate") "°" else "" else " $it" })
                 else -> "${q.roundToInt()} %"
             }
-            text.color = C.TEXT
+            text.color = if (subSlider) HaUi.alpha(C.TEXT, 0.8f) else C.TEXT
+            if (subSlider) text.textSize = context.dpf(12f)
             val tw = text.measureText(label); val pad = context.dpf(20f)
             val x = when (valuePos) { "left", "inline-start" -> pad; "center" -> (w - tw) / 2; else -> w - tw - pad }
             c.drawText(label, x, h / 2 - (text.descent() + text.ascent()) / 2, text)

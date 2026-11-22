@@ -537,6 +537,33 @@ object Bubble {
         val sCls = listOf("bubble-sub-button-$index", "bubble-sub-button")
         val radius = ((if (styled) sCls.firstNotNullOfOrNull { BubbleStyles.props(card!!, it)["border-radius"]?.let { r -> BubbleStyles.firstLen(r) } } else null)
             ?: Theme.len("var(--bubble-sub-button-border-radius, var(--bubble-border-radius, 18px))", h) ?: 18f).coerceAtMost(h / 2)
+        // sub_button_type slider mit always_visible: Schieber direkt in der Zeile (.bubble-sub-slider-wrapper.inline),
+        // Höhe --bubble-sub-slider-height (36), mindestens 96 breit, Ecken wie Unterknöpfe
+        if (b.optString("sub_button_type") == "slider" && b.optBoolean("always_visible") && id != null) {
+            val box = android.widget.FrameLayout(ctx).apply {
+                minimumWidth = ctx.dpi(96); clipToOutline = true
+                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = ctx.dpf(radius)
+                    setColor(BG_SUB) }
+            }
+            val range = BubbleRange(ctx, b, id, p).apply { showValue = true; subSlider = true }
+            box.addView(range, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
+            p.bind(id) { range.refresh() }
+            // show_button_info: Symbol und Name links im Schieber
+            if (b.optBoolean("show_button_info")) {
+                val info = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(8), 0, 0, 0)
+                    isClickable = false; isFocusable = false }
+                val ic2 = IconView(ctx, 20, false).apply { visibility = if (b.optBoolean("show_icon", true)) View.VISIBLE else View.GONE }; val tv2 = TextView(ctx).apply { textSize = 12f; setTextColor(C.TEXT); maxLines = 1 }
+                info.addView(ic2); info.addView(tv2, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(4) })
+                box.addView(info, android.widget.FrameLayout.LayoutParams(WRAP, MATCH, Gravity.START))
+                p.bind(id) { val st = p.state(id)
+                    ic2.set(b.optString("icon").ifEmpty { null } ?: Icons.forEntity(id, st), StateColor.tileColor(id, st, null), false)
+                    tv2.text = b.optString("name").ifEmpty { null } ?: Ha.friendly(st, id)
+                    tv2.visibility = if (b.optBoolean("show_name")) View.VISIBLE else View.GONE }
+            }
+            val w = b.optDouble("width", Double.NaN).takeIf { !it.isNaN() }
+            box.layoutParams = LinearLayout.LayoutParams(w?.let { ctx.dpi(it.toFloat().toInt()) } ?: ctx.dpi(96), ctx.dpi(h.toInt()))
+            return box
+        }
         val v = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
             minimumWidth = ctx.dpi(36); setPadding(ctx.dpi(8), 0, ctx.dpi(8), 0)

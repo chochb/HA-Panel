@@ -54,12 +54,10 @@ object HomeSummaryCardType : CardType {
 
     private fun alertActive(st: EntityState?): Boolean = st != null && st.state in setOf("on", "open", "unlocked", "triggered", "jammed", "problem", "opening")
 
-    override fun create(card: JSONObject, p: Panel): View? {
-        val ctx = p.act
-        val summary = card.optString("summary").ifEmpty { return null }
+
+    /** Kachel wie ha-tile-container/-icon/-info (ohne Funktionen): Wurzel und Zeile für den Zustand. */
+    internal fun tileShell(ctx: MainActivity, card: JSONObject, iconName: String, col: Int, label: String): Pair<LinearLayout, TextView> {
         val vertical = card.optBoolean("vertical")
-        val de = I18n.de
-        val col = StateColor.named(COLOR[summary] ?: "grey") ?: C.DIM
         val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; background = cardBg(ctx) }
         val content = LinearLayout(ctx).apply {
             orientation = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
@@ -70,14 +68,14 @@ object HomeSummaryCardType : CardType {
         val icon = IconView(ctx, 36, false).apply {
             setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 24f)
             // ohne Fläche (ha-tile-icon ohne Aktion; HA-Vergleich)
-            set(ICON[summary] ?: "mdi:home", col, false)
+            set(iconName, col, false)
         }
         val name = TextView(ctx).apply {
             haFont("var(--ha-tile-info-primary-font-size, var(--ha-font-size-m))", 14f); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             typeface = Theme.typeface(Theme.fw("var(--ha-tile-info-primary-font-weight, var(--ha-font-weight-medium))", 500)); letterSpacing = 0.1f / 14f
             includeFontPadding = false; haLine("var(--ha-tile-info-primary-line-height, var(--ha-line-height-normal))")
             gravity = if (vertical) Gravity.CENTER else Gravity.START or Gravity.CENTER_VERTICAL
-            text = label(summary)
+            text = label
         }
         val sec = TextView(ctx).apply {
             haFont("var(--ha-tile-info-secondary-font-size, var(--ha-font-size-s))", 12f, "var(--ha-tile-info-secondary-font-weight, var(--ha-font-weight-normal))")
@@ -95,6 +93,16 @@ object HomeSummaryCardType : CardType {
         else content.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = ctx.dpi(10) })
         root.addView(content, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
 
+        return root to sec
+    }
+
+    override fun create(card: JSONObject, p: Panel): View? {
+        val ctx = p.act
+        val summary = card.optString("summary").ifEmpty { return null }
+        val vertical = card.optBoolean("vertical")
+        val de = I18n.de
+        val col = StateColor.named(COLOR[summary] ?: "grey") ?: C.DIM
+        val (root, sec) = tileShell(ctx, card, ICON[summary] ?: "mdi:home", col, label(summary))
         fun set(t: String) { sec.text = t; sec.visibility = if (t.isEmpty()) View.GONE else View.VISIBLE }
         fun count(n: Int, one: String, other: String = one) = "$n ${if (n == 1) one else other}"
         val alertIds = card.optJSONArray("alert_entities")?.let { a -> (0 until a.length()).mapNotNull { i -> a.opt(i).let { o -> if (o is JSONObject) o.optString("entity") else o?.toString() }?.ifEmpty { null } } }.orEmpty()
@@ -153,6 +161,58 @@ object HomeSummaryCardType : CardType {
                 }
             }
             load()
+        }
+        attachActions(root, p, card, null, "none", defHold = "none")
+        return root
+    }
+}
+
+/**
+ * hui-discovered-devices-card: nur für Administratoren sichtbar (sonst ausgeblendet); Anzahl der Integrationsflüsse aus
+ * Erkennungsquellen (config_entries/flow/subscribe), Farbe --info-color, Symbol mdi:devices; hide_empty.
+ * Tippen ohne tap_action öffnet in HA den Dialog „Integration hinzufügen“ – hier ohne Wirkung.
+ */
+object DiscoveredDevicesCardType : CardType {
+    override val types = setOf("discovered-devices")
+    override val specs = mapOf("discovered-devices" to """{"keys": ["vertical", "hide_empty", "tap_action", "hold_action", "double_tap_action"],
+        "partial": {"tap_action": {"en": "Without tap_action no 'add integration' dialog", "de": "Ohne tap_action kein Dialog „Integration hinzufügen“"}}}""")
+    override fun defaultSize(card: JSONObject) = SectionGrid.LP(6, if (card.optBoolean("vertical")) 2 else 1)
+    override fun minSize(card: JSONObject) = SectionGrid.LP(if (card.optBoolean("vertical")) 3 else 6, if (card.optBoolean("vertical")) 2 else 1)
+    private val SOURCES = setOf("bluetooth", "dhcp", "discovery", "esphome", "hardware", "hassio", "homekit", "integration_discovery",
+        "mqtt", "ssdp", "unignore", "usb", "zeroconf")
+
+    override fun create(card: JSONObject, p: Panel): View? {
+        val ctx = p.act
+        val de = I18n.de
+        val (root, sec) = HomeSummaryCardType.tileShell(ctx, card, "mdi:devices", Theme.color("info-color", 0xFF039BE5.toInt()),
+            if (de) "Erkannte Geräte" else "Devices discovered")
+        root.visibility = View.GONE
+        val flows = LinkedHashMap<String, Boolean>()
+        fun show() {
+            val n = flows.values.count { it }
+            sec.text = if (n > 0) (if (de) "$n ${if (n == 1) "Gerät" else "Geräte"} hinzuzufügen" else "$n ${if (n == 1) "device" else "devices"} to add")
+                else if (de) "Keine Geräte hinzuzufügen" else "No devices to add"
+            root.visibility = if (card.optBoolean("hide_empty") && n == 0) View.GONE else View.VISIBLE
+        }
+        p.client?.request(JSONObject().put("type", "auth/current_user")) { ok, msg ->
+            val admin = ok && msg.optJSONObject("result")?.optBoolean("is_admin") == true
+            if (!admin) return@request
+            root.post {
+                p.subscription { c -> c.subscribe(JSONObject().put("type", "config_entries/flow/subscribe")) { ev ->
+                    val arr = ev.optJSONArray("list") ?: return@subscribe
+                    root.post {
+                        for (i in 0 until arr.length()) {
+                            val m = arr.optJSONObject(i) ?: continue
+                            val type = if (m.isNull("type")) null else m.optString("type")
+                            if (type == null && i == 0) flows.clear()
+                            if (type == "removed") { flows.remove(m.optString("flow_id")); continue }
+                            val f = m.optJSONObject("flow") ?: continue
+                            flows[f.optString("flow_id")] = f.optJSONObject("context")?.optString("source") in SOURCES
+                        }
+                        show()
+                    }
+                } }
+            }
         }
         attachActions(root, p, card, null, "none", defHold = "none")
         return root

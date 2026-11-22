@@ -487,7 +487,9 @@
         "show_arrow",
         "select_attribute",
         "content_layout",
-        "force_icon"
+        "force_icon",
+        "always_visible",
+        "show_button_info"
       ],
       "areas": [
         "main",
@@ -504,12 +506,8 @@
       ],
       "partial": {
         "always_visible": {
-          "en": "Slider sub-buttons are not supported",
-          "de": "Regler-Unterknöpfe nicht unterstützt"
-        },
-        "show_button_info": {
-          "en": "Ignored",
-          "de": "Ohne Wirkung"
+          "en": "Only always_visible sliders (inline); slider sub-buttons without it behave like buttons",
+          "de": "Nur Regler mit always_visible (in der Zeile); Regler ohne always_visible wirken wie Knöpfe"
         }
       }
     },
@@ -639,17 +637,12 @@
         "sub_button",
         "tap_action",
         "hold_action",
-        "double_tap_action"
+        "double_tap_action",
+        "scrolling_effect"
       ],
       "superfluous": [
         "text_scrolling"
-      ],
-      "partial": {
-        "scrolling_effect": {
-          "en": "Long names are cut off",
-          "de": "Lange Namen werden abgeschnitten"
-        }
-      }
+      ]
     },
     "cover": {
       "keys": [

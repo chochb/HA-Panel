@@ -171,7 +171,8 @@ class HaClient(
             }
             "event" -> {
                 val id = msg.optInt("id", -1)
-                val ev = msg.optJSONObject("event") ?: return
+                // Ereignis als Liste (z. B. config_entries/flow/subscribe): als {"list": [...]} weitergeben
+                val ev = msg.optJSONObject("event") ?: msg.optJSONArray("event")?.let { JSONObject().put("list", it) } ?: return
                 eventHandlers[id]?.let { it(ev); return }
                 when (id) {
                     entitySubId -> applyEvent(ev)

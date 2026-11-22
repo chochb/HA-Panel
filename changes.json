@@ -5,6 +5,27 @@
       "version": "1.46",
       "date": "2026-11-22",
       "kind": "card",
+      "type": "custom:bubble-card/sub_button",
+      "text": "Regler-Unterknopf mit always_visible in der Zeile (96 breit bzw. width, Wert rechts 12 px, Füllung --bubble-default-color), show_button_info (Symbol, Name bei show_name)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "custom:bubble-card/calendar",
+      "text": "scrolling_effect: lange Namen/Orte als Laufschrift (Standard an)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
+      "type": "discovered-devices",
+      "text": "Neu: Kachel „Entdeckte Geräte“ (nur für Administratoren, config_entries/flow/subscribe, hide_empty)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
       "type": "energy-usage-graph",
       "text": "Neu: Tagesverbrauch je Stunde als gestapelte Balken (Solar, Batterie, Netz; Ladung/Einspeisung nach unten); offen: Summen-Chip, Tooltips, Vergleich, Legendenauswahl wie HA"
     },
