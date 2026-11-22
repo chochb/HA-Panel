@@ -209,6 +209,49 @@ object Badges {
                 }
                 attachActions(pill, p, card, id, "more-info")
             }
+            // hui-power-total-badge / hui-gas-total-badge / hui-water-total-badge: Bezeichnung (title oder Standard) über
+            // dem Wert; Leistung aus den stat_rate-Quellen der Energie-Einstellungen, Durchfluss in der Einheit der ersten Quelle
+            "power-total", "gas-total", "water-total" -> {
+                val type = card.optString("type")
+                val (ic, col) = when (type) {
+                    "power-total" -> "mdi:home-lightning-bolt" to C.PRIMARY
+                    "gas-total" -> "mdi:fire" to Theme.color("energy-gas-color", 0xFF8E021B.toInt())
+                    else -> "mdi:water" to Theme.color("energy-water-color", 0xFF00BCD4.toInt())
+                }
+                icon.set(ic, col, false)
+                lab.text = card.optString("title").ifEmpty {
+                    when (type) {
+                        "power-total" -> if (I18n.de) "Stromverbrauch" else "Power usage"
+                        "gas-total" -> if (I18n.de) "Gasdurchfluss" else "Gas flow rate"
+                        else -> if (I18n.de) "Wasserdurchfluss" else "Water flow rate"
+                    }
+                }
+                lab.visibility = View.VISIBLE
+                // render() ohne Daten: nichts
+                pill.visibility = View.GONE
+                var watched = false; var tries = 0
+                fun update(prefs: JSONObject) {
+                    text.text = if (type == "power-total") {
+                        val w = Energy.totalPower(p, prefs)
+                        if (w >= 1000) Energy.fmt(w / 1000, "kW", 2) else Energy.fmt(w, "W", 0)
+                    } else Energy.totalFlow(p, prefs, type.removeSuffix("-total")).let { (v, u) -> Energy.fmt(v, u, 1) }
+                }
+                fun load() {
+                    Energy.prefs(p) { prefs ->
+                        if (prefs == null) { if (++tries < 15) pill.postDelayed({ load() }, 2000); return@prefs }
+                        pill.visibility = View.VISIBLE
+                        if (!watched) {
+                            watched = true
+                            val ids = if (type == "power-total") Energy.rateIds(prefs, setOf("solar", "home", "grid", "battery"))
+                                else Energy.rateIds(prefs, setOf(type.removeSuffix("-total")))
+                            // stat_rate-Entitäten stehen nicht in der Konfiguration: eigenes Abo
+                            ids.forEach { id -> if (p.state(id) == null) p.subscription { c -> c.watch(id) { update(prefs) } }; p.bind(id) { update(prefs) } }
+                        }
+                        update(prefs)
+                    }
+                }
+                load()
+            }
             else -> return null
         }
         return pill

@@ -4,6 +4,27 @@
     {
       "version": "1.46",
       "date": "2026-11-22",
+      "kind": "badge",
+      "type": "power-total",
+      "text": "Neu: Badge wie HA (Energie-Einstellungen per energy/get_prefs, Werte aus stat_rate-Quellen, eigene Abos)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "badge",
+      "type": "gas-total",
+      "text": "Neu: Badge wie HA (Energie-Einstellungen per energy/get_prefs, Werte aus stat_rate-Quellen, eigene Abos)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "badge",
+      "type": "water-total",
+      "text": "Neu: Badge wie HA (Energie-Einstellungen per energy/get_prefs, Werte aus stat_rate-Quellen, eigene Abos)"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
       "kind": "card",
       "type": "map",
       "text": "Neu: Kartenkarte ohne WebView – OSM-Rasterkacheln über den HA-Proxy (map_tiles), Zonen mit Radius, schwebende Marker, auto_fit/fit_zones/default_zoom, theme_mode, Zoom/Verschieben; Panel-Ansicht randlos. Offen: Verläufe, Cluster, Übersichtsliste, Vektorstil"
