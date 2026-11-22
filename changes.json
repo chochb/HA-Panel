@@ -5,6 +5,13 @@
       "version": "1.46",
       "date": "2026-11-22",
       "kind": "card",
+      "type": "energy-solar-graph",
+      "text": "Neu: Solarerzeugung je Stunde (Balken) und Prognose (energy/solar_forecast, gestrichelt); offen: Summen-Chip, Vergleich"
+    },
+    {
+      "version": "1.46",
+      "date": "2026-11-22",
+      "kind": "card",
       "type": "energy-devices-graph",
       "text": "Neu: Tagesverbrauch je Gerät als waagerechte Balken (max_devices, hide_compound_stats); offen: Kreisdiagramm, Legende, Vergleich"
     },

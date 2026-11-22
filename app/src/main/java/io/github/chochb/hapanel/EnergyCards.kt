@@ -305,3 +305,87 @@ object EnergyUsageGraphCardType : CardType {
         return root
     }
 }
+
+/**
+ * hui-energy-solar-graph-card: Erzeugung je Solarquelle und Stunde als Balken (--energy-solar-color), Prognose
+ * (energy/solar_forecast, wh_hours in kWh, Stundenmitte) als gestrichelte Linie; Kopfzeile title.
+ * Offen: Summen-Chip, Vergleich, Farbstufen bei mehreren Quellen.
+ */
+object EnergySolarGraphCardType : CardType {
+    override val types = setOf("energy-solar-graph")
+    override val specs = mapOf("energy-solar-graph" to """{"keys": ["title"], "superfluous": ["collection_key"],
+        "partial": {"title": {"en": "No total chip", "de": "Ohne Summen-Chip"}}}""")
+    override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
+
+    override fun create(card: JSONObject, p: Panel): View? {
+        val ctx = p.act
+        val de = I18n.de
+        val chart = SeriesChart(ctx).apply { autoHeightDp = 190; unit = "kWh" }
+        val legend = StatsUtil.legend(ctx)
+        val root = StatsUtil.frame(ctx, card, chart, legend)
+        val solar = Theme.color("energy-solar-color", 0xFFFF9800.toInt())
+        fun load() {
+            Energy.prefs(p) { prefs ->
+                val c = p.client?.takeIf { it.ready } ?: run { root.postDelayed({ load() }, 2000); return@prefs }
+                val srcs = Energy.sources(prefs ?: return@prefs).filter { it.optString("type") == "solar" }
+                if (srcs.isEmpty()) return@prefs
+                val cal = java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
+                var start = cal.timeInMillis
+                if (System.currentTimeMillis() < start + 3_600_000) start -= 86_400_000
+                val end = start + 86_400_000
+                val ids = JSONArray(srcs.map { it.optString("stat_energy_from") })
+                c.request(JSONObject().put("type", "recorder/statistics_during_period").put("start_time", StatsUtil.iso(start))
+                    .put("end_time", StatsUtil.iso(end)).put("statistic_ids", ids).put("period", "hour")
+                    .put("units", JSONObject().put("energy", "kWh")).put("types", JSONArray().put("change"))) { ok, msg ->
+                    val res = if (ok) msg.optJSONObject("result") ?: JSONObject() else JSONObject()
+                    val hasForecast = srcs.any { (it.optJSONArray("config_entry_solar_forecast")?.length() ?: 0) > 0 }
+                    fun build(fc: JSONObject?) {
+                        val list = ArrayList<SeriesChart.Series>(); val leg = ArrayList<Pair<String, Int>>()
+                        for (s in srcs) {
+                            val id = s.optString("stat_energy_from")
+                            val name = s.optString("name").ifEmpty { null } ?: p.state(id)?.let { Ha.friendly(it, id) } ?: Registry.registryName(id) ?: id
+                            val a = res.optJSONArray(id)
+                            val pts = if (a == null) emptyList() else (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { o ->
+                                o.optDouble("change", Double.NaN).takeIf { !it.isNaN() }?.let { doubleArrayOf(o.optDouble("start"), it) } } }
+                            val pn = if (de) "Erzeugung $name" else "Production $name"
+                            list += SeriesChart.Series(id, pn, solar, pts, bar = true, barMs = 3_600_000L, stack = true)
+                            leg += pn to solar
+                            // Prognose je Konfigurationseintrag, stündlich aufsummiert
+                            val entries = s.optJSONArray("config_entry_solar_forecast")
+                            if (fc != null && entries != null) {
+                                val sum = java.util.TreeMap<Long, Double>()
+                                val iso = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", java.util.Locale.US)
+                                for (i in 0 until entries.length()) {
+                                    val wh = fc.optJSONObject(entries.optString(i))?.optJSONObject("wh_hours") ?: continue
+                                    for (k in wh.keys()) {
+                                        val t = try { iso.parse(k)?.time } catch (e: Exception) { null } ?: continue
+                                        if (t < start || t > end) continue
+                                        val h = t - t % 3_600_000
+                                        sum[h] = (sum[h] ?: 0.0) + wh.optDouble(k)
+                                    }
+                                }
+                                if (sum.isNotEmpty()) {
+                                    val fn = if (de) "Prognose $name" else "Forecast $name"
+                                    list += SeriesChart.Series("forecast-$id", fn, C.TEXT, sum.map { (t, v) -> doubleArrayOf((t + 1_800_000).toDouble(), v / 1000) }, dash = true)
+                                    leg += fn to C.TEXT
+                                }
+                            }
+                        }
+                        chart.post {
+                            chart.t0 = start; chart.t1 = end
+                            val allZero = list.all { s -> s.pts.all { it[1] == 0.0 } }
+                            chart.minY = if (allZero) 0.0 else null; chart.maxY = if (allZero) 1.0 else null
+                            chart.series = list
+                            // HA-Vergleich X2 22.11.2026: ohne Legende
+                            legend.visibility = View.GONE
+                        }
+                    }
+                    if (hasForecast) c.request(JSONObject().put("type", "energy/solar_forecast")) { ok2, m2 -> build(if (ok2) m2.optJSONObject("result") else null) }
+                    else build(null)
+                }
+            }
+        }
+        StatsUtil.every(root, 5 * 60 * 1000L) { load() }
+        return root
+    }
+}

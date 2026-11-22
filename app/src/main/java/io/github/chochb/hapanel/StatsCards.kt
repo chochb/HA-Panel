@@ -39,6 +39,8 @@ class SeriesChart(ctx: Context) : View(ctx) {
         val step: Boolean = false, val bar: Boolean = false, val barMs: Long = 0, val toNow: Boolean = false,
         // gestapelte Balken (ECharts stack): positive nach oben, negative nach unten, in Reihenfolge der Liste
         val stack: Boolean = false,
+        // gestrichelte Linie (ECharts lineStyle.type [7, 5]), Strichstärke in dp
+        val dash: Boolean = false, val width: Float = 1.5f,
     )
 
     var series: List<Series> = emptyList(); set(v) { field = v; invalidate() }
@@ -154,7 +156,10 @@ class SeriesChart(ctx: Context) : View(ctx) {
                 py = y
             }
             if (s.toNow) path.lineTo(X(t1.toDouble()), py)
-            line.color = s.color; c.drawPath(path, line)
+            line.color = s.color; line.strokeWidth = s.width * dp
+            line.pathEffect = if (s.dash) android.graphics.DashPathEffect(floatArrayOf(7 * dp, 5 * dp), 0f) else null
+            c.drawPath(path, line)
+            line.pathEffect = null; line.strokeWidth = 1.5f * dp
         }
         c.restore()
     }
