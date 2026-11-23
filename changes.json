@@ -5,6 +5,13 @@
       "version": "1.55",
       "date": "2026-11-23",
       "kind": "card",
+      "type": "custom:button-card",
+      "text": "Neu (Nachtlauf, Teilnachbau): button-card v7.0.1 – alle Layouts, color_type (icon/card/label-card/blank-card), color inkl. auto, size, aspect_ratio, section_mode, show_*, state[] mit Operatoren, Vorlagen (template, button_card_templates), Aktionen inkl. icon_*, confirmation, hidden, rotate, update_timer; JS-Vorlagen [[[ ]]] nur einfache Ausdrücke, styles nur Auswahl. Ohne custom_fields, lock, protect, tooltip, spinner, live_stream."
+    },
+    {
+      "version": "1.55",
+      "date": "2026-11-23",
+      "kind": "card",
       "type": "custom:clock-weather-card",
       "text": "Neu (Nachtlauf): clock-weather-card v3.1.0 nativ – Kopf mit Meteocons-Symbol und Zeilen aus Segmenten (time, date, weather, entity, badge, icon, weather_icon, text, template, spacer), stündlicher Streifen mit Sonnenauf-/-untergang und Attribut, Tagesliste mit Temperaturbalken (Farbverlauf, Punkt für jetzt). Symbole statisch (animated_icons ohne Animation), über den neuen SVG-Zeichner SvgLite."
     },

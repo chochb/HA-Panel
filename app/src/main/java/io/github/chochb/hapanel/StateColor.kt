@@ -76,7 +76,7 @@ object StateColor {
         "--state-weather-windy-color" to GREEN, "--state-weather-windy_variant-color" to GREEN
     )
 
-    private val COLORED = setOf("alarm_control_panel", "alert", "automation", "binary_sensor", "calendar", "camera",
+    val COLORED = setOf("alarm_control_panel", "alert", "automation", "binary_sensor", "calendar", "camera",
         "climate", "cover", "device_tracker", "fan", "group", "humidifier", "input_boolean", "lawn_mower", "light", "lock",
         "media_player", "person", "plant", "remote", "schedule", "script", "siren", "sun", "switch", "timer", "update",
         "vacuum", "valve", "water_heater", "weather")
