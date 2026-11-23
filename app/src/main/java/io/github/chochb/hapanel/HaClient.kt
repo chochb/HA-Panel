@@ -301,6 +301,14 @@ class HaClient(
             .put("entity_ids", JSONArray(ids)).toString())
     }
 
+    /** Entitäten-Abo beenden (Bildschirm aus, HP-048): Verbindung bleibt, es kommen keine Zustände mehr. */
+    fun dropEntities() {
+        if (entitySubId < 0) return
+        ws?.takeIf { authOk }?.send(JSONObject().put("id", nextId++).put("type", "unsubscribe_events")
+            .put("subscription", entitySubId).toString())
+        entitySubId = -1
+    }
+
     /** Zusätzliches Abo für eine Entität außerhalb des Dashboards (z. B. Detail-Dialog); onFirst nach der ersten Meldung. */
     fun watch(id: String, onFirst: () -> Unit): Int {
         var first = true

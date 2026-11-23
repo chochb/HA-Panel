@@ -163,6 +163,9 @@ class MainActivity : Activity(), HaClient.Listener {
         Screen.detach()
         try { unregisterReceiver(screenOn) } catch (e: Exception) {}
         try { unregisterReceiver(packageChange) } catch (e: Exception) {}
+        // seit HP-048 trennt onStop nicht mehr: hier beenden (auch bei recreate())
+        stopClient()
+        holdLocks(false)
         super.onDestroy()
     }
 
@@ -175,15 +178,63 @@ class MainActivity : Activity(), HaClient.Listener {
 
     override fun onStart() {
         super.onStart()
+        leaveBackground()
         startClient()
         handler.post(ticker)
     }
 
     override fun onStop() {
         handler.removeCallbacks(ticker)
-        stopClient()
-        subscribedIds = emptySet()
+        enterBackground()
         super.onStop()
+    }
+
+    // --- Hintergrund (HP-048) ---
+    // Bis 1.55 trennte onStop die Verbindung. ShellyElevate „Bildschirm in Ruhezustand“ schickt Android schlafen
+    // (goToSleep) → onStop → Display in HA „nicht verbunden“, Aufträge (set_adb, set_dashboard) kamen nicht an und
+    // der adb-Rückfall lief los. Jetzt bleibt die Verbindung; Entitäten- und Karten-Abos ruhen, eine Wecksperre
+    // (CPU + WLAN) hält sie im Schlaf. Last dann: Ping alle 20 s, Messwerte alle 60 s.
+
+    /** Oberfläche nicht sichtbar: Verbindung halten, Abos ruhen. */
+    private var background = false
+    /** Dashboard hat sich im Hintergrund geändert: beim Zurückkommen neu laden. */
+    private var layoutStale = false
+    private var wakeLock: android.os.PowerManager.WakeLock? = null
+    private var wifiLock: android.net.wifi.WifiManager.WifiLock? = null
+
+    private fun enterBackground() {
+        if (background) return
+        background = true
+        subscribedIds = emptySet()
+        client?.let { c -> c.dropEntities(); panels().forEach { it.pause() } }
+        holdLocks(true)
+        AppLog.add("Hintergrund: Verbindung bleibt")
+    }
+
+    private fun leaveBackground() {
+        if (!background) return
+        background = false
+        holdLocks(false)
+        val c = client ?: return
+        if (!c.ready) return  // onReady abonniert nach dem Verbinden ohnehin alles
+        if (config != null) subscribeEntities()
+        panels().forEach { it.pause(); it.resubscribe() }  // pause: im Hintergrund neu entstandene Abos nicht doppeln
+        if (layoutStale) { layoutStale = false; c.fetchLayout(dashboard) }
+    }
+
+    private fun holdLocks(on: Boolean) {
+        try {
+            if (on) {
+                if (wakeLock == null) wakeLock = (getSystemService(POWER_SERVICE) as android.os.PowerManager)
+                    .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "hapanel:verbindung").apply { setReferenceCounted(false) }
+                @Suppress("DEPRECATION")
+                if (wifiLock == null) wifiLock = (applicationContext.getSystemService(WIFI_SERVICE) as android.net.wifi.WifiManager)
+                    .createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "hapanel:verbindung").apply { setReferenceCounted(false) }
+                wakeLock?.acquire(); wifiLock?.acquire()
+            } else {
+                wakeLock?.takeIf { it.isHeld }?.release(); wifiLock?.takeIf { it.isHeld }?.release()
+            }
+        } catch (e: Exception) { AppLog.add("Wecksperre: ${e.message}") }
     }
 
     @Deprecated("Deprecated in Java")
@@ -1057,9 +1108,11 @@ class MainActivity : Activity(), HaClient.Listener {
         }
         Registry.load(c) { changed -> if (changed && config != null) requestRender("registry") }
         subscribedIds = emptySet()
-        if (config != null) subscribeEntities()
-        c.fetchLayout(dashboard)
-        panels().forEach { it.resubscribe() }
+        if (background) layoutStale = true else {
+            if (config != null) subscribeEntities()
+            c.fetchLayout(dashboard)
+            panels().forEach { it.resubscribe() }
+        }
         Prefetch.reset()
         warmedAfterConnect = false
         registerDevice(c)
@@ -1090,7 +1143,8 @@ class MainActivity : Activity(), HaClient.Listener {
     }
 
     override fun onLayoutChanged(urlPath: String) {
-        if (urlPath == dashboard) client?.fetchLayout(dashboard)
+        if (urlPath != dashboard) return
+        if (background) layoutStale = true else client?.fetchLayout(dashboard)
     }
 
     /** Erste Zustände nach dem Verbinden: dann erst lohnt Vorladen (vorher sind keine Entitäten bekannt). */

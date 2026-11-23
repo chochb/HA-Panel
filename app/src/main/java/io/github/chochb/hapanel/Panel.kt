@@ -79,6 +79,12 @@ class Panel(val act: MainActivity) {
         for (m in subMakers) start(c, m, 0)
     }
 
+    /** Abos ruhen lassen (Bildschirm aus, HP-048); [resubscribe] legt sie wieder an. */
+    fun pause() {
+        client?.let { c -> subIds.forEach { c.unsubscribe(it) } }
+        subIds.clear(); subOrigin.clear()
+    }
+
     /**
      * HA hat ein Abo abgelehnt. Typisch direkt nach einem HA-Neustart, wenn die Integration der Entität
      * (z. B. Wetter) noch lädt: still bis zu 6-mal alle 10 s wiederholen, erst dann als Fehler melden.
