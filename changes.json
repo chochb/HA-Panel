@@ -2,6 +2,20 @@
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
     {
+      "version": "1.55",
+      "date": "2026-11-23",
+      "kind": "card",
+      "type": "custom:clock-weather-card",
+      "text": "Neu (Nachtlauf): clock-weather-card v3.1.0 nativ – Kopf mit Meteocons-Symbol und Zeilen aus Segmenten (time, date, weather, entity, badge, icon, weather_icon, text, template, spacer), stündlicher Streifen mit Sonnenauf-/-untergang und Attribut, Tagesliste mit Temperaturbalken (Farbverlauf, Punkt für jetzt). Symbole statisch (animated_icons ohne Animation), über den neuen SVG-Zeichner SvgLite."
+    },
+    {
+      "version": "1.55",
+      "date": "2026-11-23",
+      "kind": "card",
+      "type": "custom:vacuum-card",
+      "text": "Neu (Nachtlauf): vacuum-card v2.12.0 nativ – Kopf mit Lüfterstufe (Auswahl als Dialog) und Akku, Standardbild mit Bewegung beim Reinigen/Zurückfahren, Kamera-Karte (map/map_refresh), Name/Status, Statistik (stats inkl. value_template), Werkzeugleiste je Zustand mit actions und shortcuts; Texte aus den Übersetzungen der Karte."
+    },
+    {
       "version": "1.54",
       "date": "2026-11-22",
       "kind": "app",
