@@ -57,6 +57,10 @@ class MainActivity : Activity(), HaClient.Listener {
         Screen.attach(this)
         Screen.onDensity = { handler.post { recreate() } }
         Screen.onChange = { handler.removeCallbacks(reportScreen); handler.postDelayed(reportScreen, 300) }
+        // ab 1.57 (HP-039/HP-040): Sensoren, Relais, Tasten/Eingang ohne ShellyElevate
+        Hardware.onChange = { handler.removeCallbacks(reportHw); handler.postDelayed(reportHw, 300) }
+        Hardware.onEvent = { src, press -> handler.post { sendHwEvent(src, press) } }
+        Hardware.start(applicationContext)
         Warmup.start(this)  // Symbolschrift und ICU im Hintergrund
         I18n.init(this)
         // Register (Namen, Bereiche, Übersetzungen) aus dem Zwischenspeicher, damit der erste Aufbau vollständig ist
@@ -160,6 +164,7 @@ class MainActivity : Activity(), HaClient.Listener {
 
     override fun onDestroy() {
         handler.removeCallbacks(statsTick)
+        Hardware.onChange = null; Hardware.onEvent = null; Hardware.stop()
         Screen.detach()
         try { unregisterReceiver(screenOn) } catch (e: Exception) {}
         try { unregisterReceiver(packageChange) } catch (e: Exception) {}
@@ -886,7 +891,7 @@ class MainActivity : Activity(), HaClient.Listener {
                 runOnUiThread { notify(text, 120_000, error = false) }
                 return@subscribe
             }
-            if (ok && level >= 5) hardwareOk = true
+            if (ok && level >= 5) { hardwareOk = true; handler.postDelayed(reportHw, 1000) }
             AppLog.add(if (ok) "bei der Integration angemeldet" else "Integration nicht verfuegbar: ${msg.optJSONObject("error")?.optString("message")}")
             if (ok) loadCustomIcons(c)
             // Hell/Dunkel je Display (ab Integration 0.18)
@@ -930,6 +935,11 @@ class MainActivity : Activity(), HaClient.Listener {
                     ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", ok)) { _, _ -> } }
                     handler.postDelayed({ reportAdb() }, 500)
                 }
+                // ab 1.57 (HP-040): Relais schalten (relay ab 0), danach Zustand melden
+                "set_relay" -> {
+                    val ok = Hardware.setRelay(ev.optInt("relay", -1), ev.optBoolean("on"))
+                    ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", ok)) { _, _ -> } }
+                }
                 "set_screen" -> runOnUiThread {
                     Screen.configure(ev)
                     ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", true)) { _, _ -> } }
@@ -955,6 +965,24 @@ class MainActivity : Activity(), HaClient.Listener {
             .put("takes_over", org.json.JSONArray(Stats.takesOver(this))).also { if (hardwareOk) it.put("hardware", Stats.hardware(this)) }) { _, _ -> }
     }
 
+    /** Hardware-Zustand (HP-039/HP-040) als eigene Meldung: ältere Integration lehnt „hw“ ab, ohne andere Werte zu verlieren. */
+    private var lastProvides = ""
+    private val reportHw = Runnable {
+        val c = client ?: return@Runnable
+        if (deviceId.isEmpty() || !hardwareOk) return@Runnable
+        c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("hw", Hardware.state())) { _, _ -> }
+        // Fähigkeit neu erkannt (z. B. Näherung über gpio erst beim ersten Ereignis): Geräteangaben nachmelden
+        val p = Hardware.provides().joinToString(",")
+        if (p != lastProvides) { if (lastProvides.isNotEmpty()) { handler.removeCallbacks(reportScreen); handler.postDelayed(reportScreen, 300) }; lastProvides = p }
+    }
+
+    /** Tastendruck an die Integration (Ereignis-Entitäten); ältere Integration kennt den Befehl nicht. */
+    private fun sendHwEvent(source: String, press: String) {
+        val c = client ?: return
+        if (deviceId.isEmpty()) return
+        c.request(JSONObject().put("type", "hapanel/device/event").put("device_id", deviceId).put("source", source).put("press", press)) { _, _ -> }
+    }
+
     /** Messwerte alle 60 s an die Integration (ältere Integration lehnt „stats“ ab – Antwort wird ignoriert). */
     private val statsTick = object : Runnable {
         override fun run() {
@@ -963,7 +991,7 @@ class MainActivity : Activity(), HaClient.Listener {
                 val s = Stats.collect(applicationContext)
                 handler.post { if (deviceId.isNotEmpty()) client?.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("stats", s)) { _, _ -> } }
             }.start()
-            if (client != null && connected && deviceId.isNotEmpty()) { AdbCtl.markSeen(applicationContext); reportAdb() }
+            if (client != null && connected && deviceId.isNotEmpty()) { AdbCtl.markSeen(applicationContext); reportAdb(); Hardware.poll(); reportHw.run() }
             handler.postDelayed(this, 60_000)
         }
     }

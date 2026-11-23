@@ -1,0 +1,307 @@
+package io.github.chochb.hapanel
+
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.DataInputStream
+import java.io.File
+import java.io.FileInputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+/**
+ * Hardware des Displays ohne ShellyElevate (ab 1.57, HP-039/HP-040): Sensoren, Relais, Tasten und Eingang.
+ *
+ * Nachbau der Zugriffe von ShellyElevate (DeviceModel, DeviceHelper, ButtonHandler, SwInputHandler), ohne root:
+ * - Lux und Näherung über Android-Sensoren (`TYPE_LIGHT`, `TYPE_PROXIMITY`), am X2i zusätzlich gpio-Tasten F5/F6.
+ * - Temperatur/Feuchte aus `/sys/devices/platform/sht3x-user/sht3x_access` („Feuchte:Temperatur“ in Rohwerten) mit
+ *   Versatz je Modell; den Sensor gibt es nur am X2 (Pegasus).
+ * - Relais über sysfs (X2: `leds/red_enable|green_enable`, sonst `strelay/relay1|2`), Invertierung am XL (Blake).
+ *   Die Init-Skripte (`ctl.start`) brauchen Systemrechte; ShellyElevate fällt dort selbst auf sysfs zurück.
+ * - Tasten und Eingang direkt aus `/dev/input/eventN` (für alle lesbar, Befund 22.11.2026): F1–F4 = Tasten 1–4,
+ *   F10 = Ein/Aus-Taste, F11/F12 = Eingang schließt/öffnet (Flanke), KEY_1 = Eingang geschlossen (Pegel).
+ *   Druckarten wie ShellyElevate: lang ab 1 s, sonst einfach/doppelt/dreifach nach 400 ms Pause.
+ * Zustand an die Integration per device/state „hw“, Druck per device/event (MainActivity).
+ */
+object Hardware : SensorEventListener {
+    /** Modell wie ShellyElevate `DeviceModel` (Codename bzw. SKU in Build.MODEL/DEVICE/PRODUCT). */
+    data class Model(val name: String, val sku: String, val tempOffset: Double, val humOffset: Double,
+                     val buttons: Int, val inputs: Int, val relays: Int, val invertRelay: Boolean = false,
+                     val power: Boolean = false, val invertProximity: Boolean = false)
+
+    private val MODELS = listOf(
+        Model("Stargate", "SAWD-0A1XX10EU1", -2.7, 7.0, 0, 1, 1),
+        Model("Atlantis", "SAWD-1A1XX10EU1", -1.1, 3.0, 0, 1, 1),
+        Model("Pegasus", "SAWD-2A1XX10EU1", -2.6, 8.0, 0, 1, 2),
+        Model("Blake", "SAWD-3A1XE10EU2", -1.2, 7.0, 4, 1, 2, invertRelay = true, power = true),
+        Model("Maverick", "SAWD-4A1XE10US0", 0.0, 0.0, 0, 1, 1, power = true),
+        Model("Jenna", "SAWD-5A1XX10EU0", 0.0, 0.0, 0, 1, 2, power = true, invertProximity = true),
+        Model("Cally", "SAWD-6A1XX10EU0", 0.0, 0.0, 4, 1, 2, power = true),
+        Model("Dayna", "SAWD-6A0XX0EU0", 0.0, 0.0, 0, 0, 0, power = true),
+    )
+
+    val model: Model? by lazy {
+        val f = listOf(Build.MODEL, Build.DEVICE, Build.PRODUCT).map { (it ?: "").trim().lowercase() }
+        MODELS.firstOrNull { m -> m.name.lowercase() == f[0] || f.any { it.isNotEmpty() && it == m.sku.lowercase() } }
+    }
+
+    private const val SHT3X = "/sys/devices/platform/sht3x-user/sht3x_access"
+    private val RELAY_FILES = listOf(
+        listOf("/sys/devices/platform/leds/red_enable", "/sys/class/strelay/relay1"),
+        listOf("/sys/devices/platform/leds/green_enable", "/sys/class/strelay/relay2"),
+    )
+
+    // Linux-Tastencodes (input-event-codes.h), wie ShellyElevate
+    private const val KEY_1 = 2; private const val KEY_F1 = 59; private const val KEY_F5 = 63; private const val KEY_F6 = 64
+    private const val KEY_F10 = 68; private const val KEY_F11 = 87; private const val KEY_F12 = 88
+    private const val LONG_MS = 1000L; private const val MULTI_MS = 400L
+
+    /** Zustand geändert (aus beliebigem Thread). */
+    @Volatile var onChange: (() -> Unit)? = null
+    /** Druck: Quelle (button_1…button_4, power, input_1) und Art (short, double, triple, long). */
+    @Volatile var onEvent: ((String, String) -> Unit)? = null
+
+    private val main = Handler(Looper.getMainLooper())
+    private var sm: SensorManager? = null
+    private var started = false
+    private val readers = mutableListOf<Thread>()
+    @Volatile private var running = false
+
+    @Volatile private var lux: Float = -1f
+    private var luxSent: Float = -1f
+    private var luxSentAt = 0L
+    @Volatile private var near: Boolean? = null
+    private var hasLight = false
+    private var hasProxSensor = false
+    @Volatile private var gpioProximity = false
+    @Volatile private var keyNodes = 0
+    @Volatile private var temperature: Double? = null
+    @Volatile private var humidity: Double? = null
+    @Volatile private var inputLevel: Boolean? = null
+
+    fun start(ctx: Context) {
+        if (started) return
+        started = true
+        val s = ctx.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        sm = s
+        s?.getDefaultSensor(Sensor.TYPE_LIGHT)?.let { hasLight = s.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
+        s?.getDefaultSensor(Sensor.TYPE_PROXIMITY)?.let { hasProxSensor = s.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
+        readClimate()
+        startInput()
+        AppLog.add("Hardware: Modell ${model?.name ?: "unbekannt (${Build.MODEL})"}, Lux ${hasLight}, Naeherung ${hasProxSensor}, " +
+            "Klima ${temperature != null}, Relais ${relayCount()}, Eingabeknoten $keyNodes")
+    }
+
+    fun stop() {
+        if (!started) return
+        started = false
+        try { sm?.unregisterListener(this) } catch (_: Exception) {}
+        running = false
+        readers.forEach { it.interrupt() }
+        readers.clear()
+    }
+
+    // --- Sensoren (HP-039) ---
+
+    override fun onSensorChanged(e: SensorEvent) {
+        when (e.sensor.type) {
+            Sensor.TYPE_LIGHT -> {
+                lux = e.values[0].coerceAtLeast(0f)
+                // melden ab 10 % bzw. 5 lx Abweichung, höchstens alle 5 s (sonst minütlich mit den Messwerten)
+                val now = SystemClock.elapsedRealtime()
+                val diff = Math.abs(lux - luxSent)
+                if (luxSent < 0 || (now - luxSentAt >= 5000 && diff >= 5f && diff >= luxSent * 0.1f)) changed()
+            }
+            Sensor.TYPE_PROXIMITY -> {
+                val v = e.values[0]
+                val n = if (model?.invertProximity == true) v > 0f else v < e.sensor.maximumRange
+                setNear(n)
+            }
+        }
+    }
+
+    override fun onAccuracyChanged(s: Sensor?, a: Int) {}
+
+    private fun setNear(n: Boolean) { if (near != n) { near = n; changed() } }
+
+    /** Temperatur/Feuchte (sht3x) wie ShellyElevate: T = raw·175/65535 − 45 + Versatz, F = raw·100/65535 + Versatz. */
+    private fun readClimate() {
+        try {
+            val f = File(SHT3X)
+            if (!f.exists()) return
+            val p = f.readText().trim().split(":")
+            if (p.size < 2) return
+            val m = model
+            val t = p[1].trim().toDouble() * 175.0 / 65535.0 - 45.0 + (m?.tempOffset ?: 0.0)
+            val h = p[0].trim().toDouble() * 100.0 / 65535.0 + (m?.humOffset ?: 0.0)
+            temperature = Math.round(t * 10.0) / 10.0
+            humidity = Math.round(h.coerceIn(0.0, 100.0)).toDouble()
+        } catch (_: Exception) {}
+    }
+
+    /** Minütlich (Messwerte): Klima und Relais neu lesen. */
+    fun poll() { readClimate() }
+
+    // --- Relais (HP-040) ---
+
+    private fun relayFile(i: Int): File? {
+        val max = model?.relays ?: RELAY_FILES.size
+        if (i < 0 || i >= max || i >= RELAY_FILES.size) return null
+        return RELAY_FILES[i].map { File(it) }.firstOrNull { it.exists() }
+    }
+
+    fun relayCount(): Int = (0 until RELAY_FILES.size).count { relayFile(it)?.canWrite() == true }
+
+    fun relay(i: Int): Boolean? = relayFile(i)?.let { f ->
+        try { f.readText().contains("1") xor (model?.invertRelay == true) } catch (_: Exception) { null }
+    }
+
+    fun setRelay(i: Int, on: Boolean): Boolean {
+        val f = relayFile(i) ?: return false
+        return try {
+            f.writeText(if (on xor (model?.invertRelay == true)) "1" else "0")
+            AppLog.add("Relais ${i + 1} ${if (on) "ein" else "aus"}")
+            changed(); true
+        } catch (e: Exception) { AppLog.add("Relais ${i + 1}: ${e.message}"); false }
+    }
+
+    // --- Tasten und Eingang (HP-040) ---
+
+    /** Eingabeknoten mit Tasten und ohne Achsen (kein Touchscreen, kein Sensor), über sysfs erkannt. */
+    private fun inputNodes(): List<String> {
+        val dir = File("/sys/class/input")
+        return (dir.list() ?: emptyArray()).filter { it.startsWith("event") }.sorted().filter { n ->
+            val caps = File(dir, "$n/device/capabilities")
+            val key = try { File(caps, "key").readText().trim() } catch (_: Exception) { "0" }
+            val abs = try { File(caps, "abs").readText().trim() } catch (_: Exception) { "0" }
+            key.replace(" ", "").trimStart('0').isNotEmpty() && abs.replace(" ", "").trimStart('0').isEmpty()
+        }.map { "/dev/input/$it" }.filter { File(it).canRead() }
+    }
+
+    private fun startInput() {
+        val nodes = try { inputNodes() } catch (_: Exception) { emptyList() }
+        keyNodes = nodes.size
+        if (nodes.isEmpty()) return
+        running = true
+        // struct input_event: timeval (2× long) + u16 type + u16 code + s32 value
+        val size = if (android.os.Process.is64Bit()) 24 else 16
+        for (path in nodes) {
+            val t = Thread({
+                try {
+                    DataInputStream(FileInputStream(path)).use { inp ->
+                        val buf = ByteArray(size)
+                        val bb = ByteBuffer.wrap(buf).order(ByteOrder.LITTLE_ENDIAN)
+                        while (running) {
+                            inp.readFully(buf)
+                            val type = bb.getShort(size - 8).toInt() and 0xffff
+                            val code = bb.getShort(size - 6).toInt() and 0xffff
+                            val value = bb.getInt(size - 4)
+                            if (type == 1) main.post { onKey(code, value) }   // EV_KEY
+                        }
+                    }
+                } catch (e: Exception) {
+                    if (running) AppLog.add("Eingabe $path beendet: ${e.message}")
+                }
+            }, "hw-input").apply { isDaemon = true; start() }
+            readers.add(t)
+        }
+    }
+
+    private val buttonIds: List<String> get() {
+        val m = model ?: return emptyList()
+        return (1..m.buttons).map { "button_$it" } + (if (m.power) listOf("power") else emptyList()) +
+            (1..m.inputs).map { "input_$it" }
+    }
+
+    /** Auf dem Hauptthread: value 1 = gedrückt, 0 = losgelassen, 2 = Wiederholung. */
+    private fun onKey(code: Int, value: Int) {
+        val m = model
+        when {
+            code in KEY_F1 until KEY_F1 + 4 -> { val n = code - KEY_F1 + 1; if (m == null || n <= m.buttons) edge("button_$n", value) }
+            code == KEY_F10 -> if (m?.power != false) edge("power", value)
+            code == KEY_F11 && value == 1 -> setInput(true)
+            code == KEY_F12 && value == 1 -> setInput(false)
+            code == KEY_1 && value != 2 -> setInput(value == 1)
+            code == KEY_F5 && value == 1 -> { gpioProximity = true; setNear(true) }
+            code == KEY_F6 && value == 1 -> { gpioProximity = true; setNear(false) }
+        }
+    }
+
+    private fun setInput(closed: Boolean) {
+        if (model?.inputs == 0) return
+        if (inputLevel == closed) return
+        inputLevel = closed
+        changed()
+        edge("input_1", if (closed) 1 else 0)
+    }
+
+    private class Press { var downAt = 0L; var clicks = 0; var down = false; var timer: Runnable? = null }
+    private val presses = HashMap<String, Press>()
+
+    private fun edge(src: String, value: Int) {
+        if (value == 2) return
+        val p = presses.getOrPut(src) { Press() }
+        val now = SystemClock.elapsedRealtime()
+        if (value == 1) {
+            if (p.down) return
+            p.down = true; p.downAt = now
+            p.timer?.let { main.removeCallbacks(it) }
+            return
+        }
+        if (!p.down) return
+        p.down = false
+        if (now - p.downAt >= LONG_MS) { p.clicks = 0; fire(src, "long"); return }
+        p.clicks++
+        val r = Runnable {
+            val type = when (p.clicks) { 1 -> "short"; 2 -> "double"; else -> "triple" }
+            p.clicks = 0; p.timer = null
+            fire(src, type)
+        }
+        p.timer = r
+        main.postDelayed(r, MULTI_MS)
+    }
+
+    private fun fire(src: String, type: String) {
+        AppLog.add("Taste $src: $type")
+        onEvent?.invoke(src, type)
+    }
+
+    // --- Meldungen an die Integration ---
+
+    private fun changed() { onChange?.invoke() }
+
+    /** Funktionen, die die App auf diesem Display bereitstellen kann (für Stats.hardware „provides“). */
+    fun provides(): List<String> = listOfNotNull(
+        if (hasLight) "lux" else null,
+        if (hasProxSensor || gpioProximity) "proximity" else null,
+        if (temperature != null) "temperature" else null,
+        if (humidity != null) "humidity" else null,
+        if (relayCount() > 0) "relay" else null,
+        if (keyNodes > 0 && buttonIds.isNotEmpty()) "input" else null,
+    )
+
+    /** Ausstattung für die Integration (Anzahl Relais, Tasten/Eingänge als Ereignisquellen). */
+    fun info(): JSONObject = JSONObject().put("model", model?.name ?: "").put("relays", relayCount())
+        .put("buttons", JSONArray(if (keyNodes > 0) buttonIds else emptyList<String>()))
+
+    /** Aktueller Zustand („hw“ in device/state). */
+    fun state(): JSONObject {
+        val o = JSONObject()
+        if (lux >= 0) { o.put("lux", Math.round(lux * 10) / 10.0); luxSent = lux; luxSentAt = SystemClock.elapsedRealtime() }
+        near?.let { o.put("proximity", it) }
+        temperature?.let { o.put("temperature", it) }
+        humidity?.let { o.put("humidity", it) }
+        val n = relayCount()
+        if (n > 0) o.put("relays", JSONArray((0 until n).map { relay(it) ?: JSONObject.NULL }))
+        if ((model?.inputs ?: 0) > 0) o.put("inputs", JSONArray(listOf(inputLevel ?: JSONObject.NULL)))
+        return o
+    }
+}
