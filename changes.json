@@ -2,6 +2,13 @@
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
     {
+      "version": "1.58",
+      "date": "2026-11-24",
+      "kind": "app",
+      "type": "hardware",
+      "text": "Stand-alone (Entscheidung 24.11.2026): keine Abfrage von ShellyElevate mehr (hardware ohne „elevate“, kein Paket-Empfänger, keine <queries>); passend zu Integration 0.38.0."
+    },
+    {
       "version": "1.57",
       "date": "2026-11-23",
       "kind": "app",

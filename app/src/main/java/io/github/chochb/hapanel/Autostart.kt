@@ -15,7 +15,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 
 /**
- * Eigener Start unabhängig von ShellyElevate (ab 1.38; ShellyElevate kann im Lite-Modus laufen):
+ * Eigener Start (ab 1.38):
  * - [AutostartReceiver]: nach dem Neustart des Displays (und nach einem Update der App) Dienst und Oberfläche starten.
  * - [AutostartService]: Vordergrunddienst mit Wächter – ist HA Panel bei eingeschaltetem Bildschirm länger als
  *   [GRACE_MS] nicht vorn (Absturz, Launcher, andere App), holt er es zurück.
@@ -42,8 +42,7 @@ object Autostart {
 
     /**
      * Startet sich HA Panel nachweislich selbst? An, Recht „Über anderen Apps einblenden“ (ab Android 10 nötig) und
-     * Startmeldung in diesem Systemstart erhalten. Nur dann meldet die App „start“ an die Integration (takes_over) –
-     * dann darf ShellyElevate in den Lite-Modus; sonst bleibt der Start bei ShellyElevate.
+     * Startmeldung in diesem Systemstart erhalten. Nur dann meldet die App „start“ an die Integration (takes_over).
      */
     fun ready(ctx: Context): Boolean {
         if (!enabled(ctx)) return false

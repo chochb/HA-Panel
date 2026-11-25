@@ -9,7 +9,7 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 /**
- * Zugang zu HA. Ab Integration 0.18: Refresh-Token je Display (wie ShellyElevate ha_login) – die App holt sich damit
+ * Zugang zu HA. Ab Integration 0.18: Refresh-Token je Display – die App holt sich damit
  * kurzlebige Zugangstoken über /auth/token. Rückfall: Langzeit-Token (bisherige Einrichtung).
  * Tokens nie ins Log.
  */

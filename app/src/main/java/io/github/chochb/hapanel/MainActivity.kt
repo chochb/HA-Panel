@@ -57,7 +57,7 @@ class MainActivity : Activity(), HaClient.Listener {
         Screen.attach(this)
         Screen.onDensity = { handler.post { recreate() } }
         Screen.onChange = { handler.removeCallbacks(reportScreen); handler.postDelayed(reportScreen, 300) }
-        // ab 1.57 (HP-039/HP-040): Sensoren, Relais, Tasten/Eingang ohne ShellyElevate
+        // ab 1.57 (HP-039/HP-040): Sensoren, Relais, Tasten/Eingang
         Hardware.onChange = { handler.removeCallbacks(reportHw); handler.postDelayed(reportHw, 300) }
         Hardware.onEvent = { src, press -> handler.post { sendHwEvent(src, press) } }
         Hardware.start(applicationContext)
@@ -86,10 +86,6 @@ class MainActivity : Activity(), HaClient.Listener {
         Debug.onResult = { r -> AppLog.add("Debug Vorladen: $r") }
         // Display an: aktuelle und benachbarte Seiten samt Detail-Daten auffrischen
         registerReceiver(screenOn, android.content.IntentFilter(Intent.ACTION_SCREEN_ON))
-        // ShellyElevate installiert/entfernt -> Integration sofort informieren (HP-036)
-        registerReceiver(packageChange, android.content.IntentFilter().apply {
-            addAction(Intent.ACTION_PACKAGE_ADDED); addAction(Intent.ACTION_PACKAGE_REMOVED); addAction(Intent.ACTION_PACKAGE_CHANGED); addDataScheme("package")
-        })
         readConfig(intent)
         loadCache()
         Mdi.init(this)  // wartet nur, falls Warmup noch lädt
@@ -167,7 +163,6 @@ class MainActivity : Activity(), HaClient.Listener {
         Hardware.onChange = null; Hardware.onEvent = null; Hardware.stop()
         Screen.detach()
         try { unregisterReceiver(screenOn) } catch (e: Exception) {}
-        try { unregisterReceiver(packageChange) } catch (e: Exception) {}
         // seit HP-048 trennt onStop nicht mehr: hier beenden (auch bei recreate())
         stopClient()
         holdLocks(false)
@@ -195,7 +190,7 @@ class MainActivity : Activity(), HaClient.Listener {
     }
 
     // --- Hintergrund (HP-048) ---
-    // Bis 1.55 trennte onStop die Verbindung. ShellyElevate „Bildschirm in Ruhezustand“ schickt Android schlafen
+    // Bis 1.55 trennte onStop die Verbindung. Schickt etwas Android schlafen
     // (goToSleep) → onStop → Display in HA „nicht verbunden“, Aufträge (set_adb, set_dashboard) kamen nicht an und
     // der adb-Rückfall lief los. Jetzt bleibt die Verbindung; Entitäten- und Karten-Abos ruhen, eine Wecksperre
     // (CPU + WLAN) hält sie im Schlaf. Last dann: Ping alle 20 s, Messwerte alle 60 s.
@@ -950,14 +945,7 @@ class MainActivity : Activity(), HaClient.Listener {
 
     private val reportLater = Runnable { reportTheme() }
 
-    private val packageChange = object : android.content.BroadcastReceiver() {
-        override fun onReceive(ctx: android.content.Context, i: Intent) {
-            if (i.data?.schemeSpecificPart != Stats.ELEVATE_PACKAGE) return
-            handler.removeCallbacks(reportScreen); handler.postDelayed(reportScreen, 1000)
-        }
-    }
-
-    /** Bildschirm-Zustand und Übernahmen an die Integration (Entitäten „Bildschirm“ …, ShellyElevate-Prüfung). */
+    /** Bildschirm-Zustand und Übernahmen an die Integration (Entitäten „Bildschirm“ …). */
     private val reportScreen = Runnable {
         val c = client ?: return@Runnable
         if (deviceId.isEmpty()) return@Runnable

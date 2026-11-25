@@ -52,7 +52,7 @@ object Stats {
         return o
     }
 
-    /** IP und MAC der aktiven Schnittstelle (für die Zuordnung zum ShellyElevate-Gerät in der Integration). */
+    /** IP und MAC der aktiven Schnittstelle (für adb und die Zuordnung zum Kandidaten in der Integration). */
     fun network(): JSONObject {
         val o = JSONObject()
         runCatching {
@@ -65,35 +65,26 @@ object Stats {
         return o
     }
 
-    const val ELEVATE_PACKAGE = "me.rapierxbox.shellyelevatev2"
-
     /**
-     * Gerät und Betriebsart (ab 1.50, HP-035): ob ShellyElevate installiert ist und welche Funktionen HA Panel selbst
-     * bereitstellen kann (unabhängig davon, ob sie gerade eingeschaltet sind – das meldet takes_over).
+     * Gerät (ab 1.50, HP-035): welche Funktionen HA Panel bereitstellen kann (unabhängig davon, ob sie gerade
+     * eingeschaltet sind – das meldet takes_over). Ab 1.58 stand-alone, ohne Abfrage von ShellyElevate.
      */
     fun hardware(ctx: android.content.Context): org.json.JSONObject {
-        val elevate = org.json.JSONObject()
-        try {
-            val pi = ctx.packageManager.getPackageInfo(ELEVATE_PACKAGE, 0)
-            elevate.put("installed", pi.applicationInfo?.enabled != false).put("version", pi.versionName ?: "")
-        } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
-            elevate.put("installed", false)
-        }
         val sm = ctx.getSystemService(android.content.Context.SENSOR_SERVICE) as? android.hardware.SensorManager
         val light = sm?.getDefaultSensor(android.hardware.Sensor.TYPE_LIGHT) != null
         // ab 1.57 (HP-039/HP-040): Sensoren, Relais, Tasten/Eingang aus Hardware; dazu Ausstattung (Relais, Ereignisquellen)
         val provides = listOfNotNull("start", if (Screen.available) "screen" else null, if (Screen.available && light) "brightness" else null) +
             Hardware.provides()
         val hw = Hardware.info()
-        return org.json.JSONObject().put("elevate", elevate).put("provides", org.json.JSONArray(provides))
+        return org.json.JSONObject().put("provides", org.json.JSONArray(provides))
             .put("model", hw.optString("model")).put("relays", hw.optInt("relays")).put("buttons", hw.optJSONArray("buttons"))
     }
 
-    /** Funktionen, die HA Panel selbst übernimmt (die Integration prüft danach ShellyElevate). */
+    /** Funktionen, die HA Panel gerade selbst übernimmt. */
     fun takesOver(ctx: android.content.Context): List<String> = listOfNotNull(if (Screen.enabled) "screen" else null,
         if (Screen.enabled && Screen.autoBrightness) "brightness" else null,
-        // ab 1.39: Start nach dem Neustart des Displays (Autostart.ready) – ShellyElevate kann dann in den Lite-Modus
+        // ab 1.39: Start nach dem Neustart des Displays (Autostart.ready)
         if (Autostart.ready(ctx)) "start" else null,
-        // ab 1.54: HA Panel schaltet adb (ShellyElevate „ADB über WLAN“ dann aus)
+        // ab 1.54: HA Panel schaltet adb
         if (AdbCtl.control(ctx)) "adb" else null)
 }

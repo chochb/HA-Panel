@@ -14,7 +14,7 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Bildschirmschoner nach dem Muster von ShellyElevate (Übernahme „screen“), solange beide Apps auf dem Display laufen:
+ * Bildschirmschoner (Funktion „screen“):
  * - aus = Hintergrundbeleuchtung 0 über die sysfs-Datei (X2: für Apps beschreibbar); Android bleibt wach (KEEP_SCREEN_ON)
  * - an = gemerkte Helligkeit zurückschreiben
  * - nach [delay] s ohne Berührung aus; Aufwecken durch Berührung (erste Geste wird verschluckt) und bei Annäherung
@@ -22,7 +22,7 @@ import java.io.File
  * Aus, bis die Integration es einschaltet (Einstellung gemerkt). X2i/XL (sysfs gesperrt) später über Settings.System.
  *
  * Automatische Helligkeit (Übernahme „brightness“, nur zusammen mit „screen“): Android-Lichtsensor, linear von
- * [minBrightness] bei ≤ [luxDark] bis 255 bei ≥ [luxBright]; wie ShellyElevate 3 s Wartezeit gegen Flackern,
+ * [minBrightness] bei ≤ [luxDark] bis 255 bei ≥ [luxBright]; 3 s Wartezeit gegen Flackern,
  * Änderung erst ab 3 Stufen, 1 s Übergang. Eckwerte einstellbar, weil der X2-Sensor hinter dem Glas nur wenig misst.
  * Eine Helligkeit von Hand (Licht „Bildschirm“) schaltet die Automatik aus.
  */
@@ -84,7 +84,7 @@ object Screen : SensorEventListener {
         val now = read()
         current = now ?: -1
         brightness = p.getInt("brightness", now?.takeIf { it > 0 } ?: 200)
-        // tatsächlicher Stand (ShellyElevate kann den Bildschirm bereits abgeschaltet haben)
+        // tatsächlicher Stand (Bildschirm kann bereits abgeschaltet sein)
         if (now != null) on = now > 0
         apply()
     }
@@ -170,7 +170,7 @@ object Screen : SensorEventListener {
         return (minBrightness + (255 - minBrightness) * (lux - luxDark) / (luxBright - luxDark)).toInt().coerceIn(minBrightness, 255)
     }
 
-    /** Über 1 s zum Zielwert überblenden (wie ShellyElevate); danach Zustand melden. */
+    /** Über 1 s zum Zielwert überblenden; danach Zustand melden. */
     private fun fadeTo(target: Int) {
         if (!on || target < 0 || file == null) return
         anim?.cancel()
@@ -220,7 +220,7 @@ object Screen : SensorEventListener {
     override fun onAccuracyChanged(s: Sensor?, a: Int) {}
 
     fun state(): JSONObject {
-        // ohne eigenen Bildschirmschoner steuert ShellyElevate: Stand aus der Datei lesen
+        // ohne eigenen Bildschirmschoner: Stand aus der Datei lesen
         if (!enabled) read()?.let { on = it > 0 }
         return stateJson()
     }

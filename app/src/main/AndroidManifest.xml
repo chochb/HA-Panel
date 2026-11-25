@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- eigener Start ohne ShellyElevate (Autostart.kt) -->
+    <!-- eigener Start (Autostart.kt) -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
@@ -10,10 +10,6 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- ab 1.54 (HP-047): adb schalten; Vergabe per „pm grant“ durch die Integration -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
-    <!-- Android 11+: ShellyElevate sichtbar machen (Stats.hardware) -->
-    <queries>
-        <package android:name="me.rapierxbox.shellyelevatev2" />
-    </queries>
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"

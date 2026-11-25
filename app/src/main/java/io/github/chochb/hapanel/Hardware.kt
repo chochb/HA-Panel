@@ -18,7 +18,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * Hardware des Displays ohne ShellyElevate (ab 1.57, HP-039/HP-040): Sensoren, Relais, Tasten und Eingang.
+ * Hardware des Displays (ab 1.57, HP-039/HP-040): Sensoren, Relais, Tasten und Eingang.
  *
  * Nachbau der Zugriffe von ShellyElevate (DeviceModel, DeviceHelper, ButtonHandler, SwInputHandler), ohne root:
  * - Lux und Näherung über Android-Sensoren (`TYPE_LIGHT`, `TYPE_PROXIMITY`), am X2i zusätzlich gpio-Tasten F5/F6.
