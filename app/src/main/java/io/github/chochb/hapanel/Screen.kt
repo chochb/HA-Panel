@@ -19,7 +19,9 @@ import java.io.File
  * - an = gemerkte Helligkeit zurückschreiben
  * - nach [delay] s ohne Berührung aus; Aufwecken durch Berührung (erste Geste wird verschluckt) und bei Annäherung
  *   (Android-Näherungssensor), danach [keepAwake] s wach.
- * Aus, bis die Integration es einschaltet (Einstellung gemerkt). X2i/XL (sysfs gesperrt) später über Settings.System.
+ * Aus, bis die Integration es einschaltet (Einstellung gemerkt).
+ * Ab 1.59: Ist die sysfs-Datei vorhanden, aber nicht beschreibbar (X2i: 0644 system), steuert HA Panel die Helligkeit
+ * über das eigene Fenster (screenBrightness); „aus“ = minimale Helligkeit plus schwarze Abdeckung über der Ansicht.
  *
  * Automatische Helligkeit (Übernahme „brightness“, nur zusammen mit „screen“): Android-Lichtsensor, linear von
  * [minBrightness] bei ≤ [luxDark] bis 255 bei ≥ [luxBright]; 3 s Wartezeit gegen Flackern,
@@ -42,6 +44,9 @@ object Screen : SensorEventListener {
     private val handler = Handler(Looper.getMainLooper())
     private var act: Activity? = null
     private val file: File? by lazy { FILES.map { File(it) }.firstOrNull { it.exists() && it.canWrite() } }
+    /** ab 1.59: Backlight vorhanden, aber für Apps gesperrt → Helligkeit über das Fenster */
+    private val windowMode: Boolean by lazy { file == null && FILES.any { File(it).exists() } }
+    private var cover: android.view.View? = null
 
     var enabled = false; private set
     var delay = 15; private set
@@ -70,7 +75,7 @@ object Screen : SensorEventListener {
     private var swallow = false
     private val sleepLater = Runnable { if (enabled) setOn(false) }
 
-    val available get() = file != null
+    val available get() = file != null || windowMode
 
     fun attach(a: Activity) {
         act = a
@@ -87,12 +92,33 @@ object Screen : SensorEventListener {
         // tatsächlicher Stand (Bildschirm kann bereits abgeschaltet sein)
         if (now != null) on = now > 0
         apply()
+        // ab 1.59: Fenster-Helligkeit gilt nur für dieses Fenster → nach jedem Aufbau neu setzen
+        if (windowMode) write(if (on) level() else 0)
     }
 
-    fun detach() { handler.removeCallbacks(sleepLater); handler.removeCallbacks(applyAuto); anim?.cancel(); sensors(false); act = null }
+    fun detach() { handler.removeCallbacks(sleepLater); handler.removeCallbacks(applyAuto); anim?.cancel(); sensors(false); cover = null; act = null }
 
     private fun read(): Int? = runCatching { file?.readText()?.trim()?.toInt() }.getOrNull()
-    private fun write(v: Int) { current = v.coerceIn(0, 255); runCatching { file?.writeText(v.coerceIn(0, 255).toString()) }.onFailure { AppLog.add("Helligkeit nicht schreibbar: ${it.message}") } }
+    private fun write(v: Int) {
+        current = v.coerceIn(0, 255)
+        if (file == null) { if (windowMode) writeWindow(current); return }
+        runCatching { file?.writeText(current.toString()) }.onFailure { AppLog.add("Helligkeit nicht schreibbar: ${it.message}") }
+    }
+
+    /** Fenster-Helligkeit (ab 1.59, X2i): 0 = minimale Helligkeit und schwarze Abdeckung. */
+    private fun writeWindow(v: Int) {
+        val a = act ?: return
+        a.runOnUiThread {
+            val lp = a.window.attributes
+            lp.screenBrightness = if (v <= 0) 0f else (v / 255f).coerceIn(0.004f, 1f)
+            a.window.attributes = lp
+            val root = a.window.decorView as? android.view.ViewGroup ?: return@runOnUiThread
+            if (v <= 0) {
+                if (cover == null) cover = android.view.View(a).apply { setBackgroundColor(android.graphics.Color.BLACK); isClickable = false; isFocusable = false }
+                if (cover?.parent == null) root.addView(cover, android.view.ViewGroup.LayoutParams(-1, -1))
+            } else cover?.let { root.removeView(it) }
+        }
+    }
 
     private fun save() {
         act?.getSharedPreferences("screen", Context.MODE_PRIVATE)?.edit()
@@ -140,7 +166,7 @@ object Screen : SensorEventListener {
     }
 
     fun setOn(v: Boolean) {
-        if (file == null) return
+        if (!available) return
         if (v == on) { if (v) rearm(); return }
         on = v
         anim?.cancel(); handler.removeCallbacks(applyAuto)
@@ -172,7 +198,7 @@ object Screen : SensorEventListener {
 
     /** Über 1 s zum Zielwert überblenden; danach Zustand melden. */
     private fun fadeTo(target: Int) {
-        if (!on || target < 0 || file == null) return
+        if (!on || target < 0 || !available) return
         anim?.cancel()
         val from = if (current >= 0) current else target
         if (from == target) return
