@@ -47,6 +47,10 @@ object Screen : SensorEventListener {
     /** ab 1.59: Backlight vorhanden, aber für Apps gesperrt → Helligkeit über das Fenster */
     private val windowMode: Boolean by lazy { file == null && FILES.any { File(it).exists() } }
     private var cover: android.view.View? = null
+    /** ab 1.60: Display per System-Timeout abschalten (X2i) */
+    private const val OFF_TIMEOUT = 1000
+    /** ab 1.62: Zeitpunkt von „aus“; ACTION_SCREEN_ON kurz danach ignorieren (kommt am X2i direkt nach dem Abschalten) */
+    private var offAt = 0L
 
     var enabled = false; private set
     var delay = 15; private set
@@ -93,7 +97,7 @@ object Screen : SensorEventListener {
         if (now != null) on = now > 0
         apply()
         // ab 1.59: Fenster-Helligkeit gilt nur für dieses Fenster → nach jedem Aufbau neu setzen
-        if (windowMode) write(if (on) level() else 0)
+        if (windowMode) { if (on) restoreTimeout(a); write(if (on) level() else 0) }
     }
 
     fun detach() { handler.removeCallbacks(sleepLater); handler.removeCallbacks(applyAuto); anim?.cancel(); sensors(false); cover = null; act = null }
@@ -101,23 +105,98 @@ object Screen : SensorEventListener {
     private fun read(): Int? = runCatching { file?.readText()?.trim()?.toInt() }.getOrNull()
     private fun write(v: Int) {
         current = v.coerceIn(0, 255)
-        if (file == null) { if (windowMode) writeWindow(current); return }
+        if (file == null) { if (windowMode) { writeWindow(current); displayPower(current > 0) }; return }
         runCatching { file?.writeText(current.toString()) }.onFailure { AppLog.add("Helligkeit nicht schreibbar: ${it.message}") }
     }
 
-    /** Fenster-Helligkeit (ab 1.59, X2i): 0 = minimale Helligkeit und schwarze Abdeckung. */
+    /**
+     * X2i-Helligkeit (ab 1.62, wie im früheren Eigenbau, Wiki „X2i: Helligkeit und Sleep“): Systemhelligkeit
+     * (Settings.System.SCREEN_BRIGHTNESS, WRITE_SETTINGS) statt Fenster-Override – den ignoriert das X2i.
+     * 0 = schwarze Abdeckung, das Abschalten macht [displayPower].
+     */
     private fun writeWindow(v: Int) {
         val a = act ?: return
+        if (v > 0 && android.provider.Settings.System.canWrite(a)) runCatching {
+            val cr = a.contentResolver
+            android.provider.Settings.System.putInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE, android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
+            android.provider.Settings.System.putInt(cr, android.provider.Settings.System.SCREEN_BRIGHTNESS, v)
+        }.onFailure { AppLog.add("Helligkeit (System): ${it.message}") }
         a.runOnUiThread {
             val lp = a.window.attributes
-            lp.screenBrightness = if (v <= 0) 0f else (v / 255f).coerceIn(0.004f, 1f)
-            a.window.attributes = lp
+            if (lp.screenBrightness != WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE) {
+                lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                a.window.attributes = lp
+            }
             val root = a.window.decorView as? android.view.ViewGroup ?: return@runOnUiThread
             if (v <= 0) {
                 if (cover == null) cover = android.view.View(a).apply { setBackgroundColor(android.graphics.Color.BLACK); isClickable = false; isFocusable = false }
                 if (cover?.parent == null) root.addView(cover, android.view.ViewGroup.LayoutParams(-1, -1))
             } else cover?.let { root.removeView(it) }
         }
+    }
+
+    /** PowerManager.goToSleep/wakeUp per Reflection (versteckte API, wirkt am X2i laut Eigenbau trotz DEVICE_POWER „nicht gewährt“). */
+    private fun powerCall(pm: android.os.PowerManager, name: String): Boolean = runCatching {
+        pm.javaClass.getMethod(name, java.lang.Long.TYPE).invoke(pm, android.os.SystemClock.uptimeMillis()); true
+    }.getOrElse { AppLog.add("$name: ${(it.cause ?: it).javaClass.simpleName} ${(it.cause ?: it).message}"); false }
+
+    /** ab 1.60 (X2i): Display wirklich ab-/einschalten über System-Timeout bzw. Wecksperre. */
+    private fun displayPower(wantOn: Boolean) {
+        val a = act ?: return
+        val p = a.getSharedPreferences("screen", Context.MODE_PRIVATE)
+        val cr = a.contentResolver
+        val canWrite = android.provider.Settings.System.canWrite(a)
+        if (!wantOn) {
+            a.runOnUiThread { a.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+            // ab 1.62: zuerst goToSleep (Backlight wirklich 0); Rückfall: Timeout + „wach beim Laden“ (1.60/1.61)
+            val pm = a.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+            if (powerCall(pm, "goToSleep")) { AppLog.add("Bildschirm aus: goToSleep"); return }
+            if (!canWrite) { AppLog.add("Bildschirm aus: WRITE_SETTINGS fehlt"); return }
+            runCatching {
+                val cur = android.provider.Settings.System.getInt(cr, android.provider.Settings.System.SCREEN_OFF_TIMEOUT, 60000)
+                if (cur != OFF_TIMEOUT && !p.contains("sys_timeout")) p.edit().putInt("sys_timeout", cur).apply()
+                android.provider.Settings.System.putInt(cr, android.provider.Settings.System.SCREEN_OFF_TIMEOUT, OFF_TIMEOUT)
+            }.onFailure { AppLog.add("Bildschirm aus: ${it.message}") }
+            // ab 1.61: Shelly setzt „wach beim Laden“ (7) → Timeout wirkt erst mit 0 (WRITE_SECURE_SETTINGS)
+            runCatching {
+                val stay = android.provider.Settings.Global.getInt(cr, android.provider.Settings.Global.STAY_ON_WHILE_PLUGGED_IN, 0)
+                if (stay != 0) {
+                    if (!p.contains("sys_stay_on")) p.edit().putInt("sys_stay_on", stay).apply()
+                    android.provider.Settings.Global.putInt(cr, android.provider.Settings.Global.STAY_ON_WHILE_PLUGGED_IN, 0)
+                }
+            }.onFailure { AppLog.add("Bildschirm aus (wach beim Laden): ${it.message}") }
+        } else {
+            restoreTimeout(a)
+            a.runOnUiThread { if (enabled) a.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+            val pm = a.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+            if (!pm.isInteractive && powerCall(pm, "wakeUp")) return
+            if (!pm.isInteractive) runCatching {
+                @Suppress("DEPRECATION")
+                pm.newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP or
+                    android.os.PowerManager.ON_AFTER_RELEASE, "hapanel:wecken").acquire(3000)
+            }.onFailure { AppLog.add("Wecken: ${it.message}") }
+        }
+    }
+
+    private fun restoreTimeout(a: Activity) {
+        val p = a.getSharedPreferences("screen", Context.MODE_PRIVATE)
+        if (p.contains("sys_stay_on")) runCatching {
+            android.provider.Settings.Global.putInt(a.contentResolver, android.provider.Settings.Global.STAY_ON_WHILE_PLUGGED_IN, p.getInt("sys_stay_on", 7))
+            p.edit().remove("sys_stay_on").apply()
+        }.onFailure { AppLog.add("Wach beim Laden zurück: ${it.message}") }
+        if (!p.contains("sys_timeout")) return
+        runCatching {
+            android.provider.Settings.System.putInt(a.contentResolver, android.provider.Settings.System.SCREEN_OFF_TIMEOUT, p.getInt("sys_timeout", 60000))
+            p.edit().remove("sys_timeout").apply()
+        }.onFailure { AppLog.add("Timeout zurück: ${it.message}") }
+    }
+
+    /** Aus MainActivity (ACTION_SCREEN_ON): Display wurde von außen eingeschaltet → Zustand „an“. */
+    fun screenTurnedOn() {
+        if (!windowMode || on) return
+        if (android.os.SystemClock.elapsedRealtime() - offAt < 5000) { AppLog.add("Bildschirm an kurz nach aus: ignoriert"); return }
+        AppLog.add("Bildschirm von außen eingeschaltet")
+        setOn(true)
     }
 
     private fun save() {
@@ -148,13 +227,14 @@ object Screen : SensorEventListener {
         save(); apply()
         if (densityChanged) { AppLog.add("Anzeigedichte: ${if (density > 0) "$density dpi" else "System"}"); onDensity?.invoke() }
         if (c.has("on")) setOn(c.optBoolean("on"))
-        else if (on && (c.has("brightness") || c.has("auto_brightness") || c.has("min_brightness") || c.has("lux_dark") || c.has("lux_bright"))) fadeTo(level())
+        // ab 1.63: Helligkeit auch dann übernehmen, wenn „on“ mitkommt (Licht „Bildschirm“ sendet immer on=true)
+        if (on && (c.has("brightness") || c.has("auto_brightness") || c.has("min_brightness") || c.has("lux_dark") || c.has("lux_bright"))) fadeTo(level())
         onChange?.invoke()
     }
 
     private fun apply() {
         val a = act ?: return
-        if (enabled) a.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else a.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (enabled && (on || !windowMode)) a.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else a.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         sensors(enabled && wakeProximity, enabled && autoBrightness)
         if (!enabled && !on) setOn(true)
         rearm()
@@ -169,6 +249,7 @@ object Screen : SensorEventListener {
         if (!available) return
         if (v == on) { if (v) rearm(); return }
         on = v
+        if (!v) offAt = android.os.SystemClock.elapsedRealtime()
         anim?.cancel(); handler.removeCallbacks(applyAuto)
         write(if (v) level() else 0)
         AppLog.add(if (v) "Bildschirm an" else "Bildschirm aus")

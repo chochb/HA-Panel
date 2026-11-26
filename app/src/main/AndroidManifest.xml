@@ -8,6 +8,8 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- ab 1.56 (HP-048): Verbindung zu HA bei ausgeschaltetem Bildschirm halten -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- ab 1.60: Display-Aus am X2i über SCREEN_OFF_TIMEOUT -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <!-- ab 1.54 (HP-047): adb schalten; Vergabe per „pm grant“ durch die Integration -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
     <application

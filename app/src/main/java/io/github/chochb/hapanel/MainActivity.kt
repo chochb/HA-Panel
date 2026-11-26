@@ -155,7 +155,7 @@ class MainActivity : Activity(), HaClient.Listener {
     }
 
     private val screenOn = object : android.content.BroadcastReceiver() {
-        override fun onReceive(c: android.content.Context?, i: Intent?) { handler.postDelayed({ warmUp() }, 800) }
+        override fun onReceive(c: android.content.Context?, i: Intent?) { Screen.screenTurnedOn(); handler.postDelayed({ warmUp() }, 800) }
     }
 
     override fun onDestroy() {
