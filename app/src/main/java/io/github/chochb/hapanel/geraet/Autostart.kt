@@ -117,6 +117,7 @@ class AutostartService : Service() {
     override fun onCreate() {
         super.onCreate()
         AppLog.init(this)
+        CrashRestart.install(this)
         startForeground(4711, Autostart.notification(this))
         handler.postDelayed(check, Autostart.CHECK_MS)
     }

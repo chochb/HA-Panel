@@ -52,6 +52,7 @@ class MainActivity : Activity(), HaClient.Listener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashRestart.install(this)  // ab 1.66 (HP-060): nach Absturz selbst neu starten
         handler.postDelayed(statsTick, 15_000)
         AdbCtl.schedule(this)
         Screen.attach(this)
