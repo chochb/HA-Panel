@@ -24,10 +24,12 @@ import org.json.JSONObject
 /** Nächste Hauptansicht in Richtung dir (1 = rechts daneben, -1 = links), sonst null. */
 internal fun MainActivity.swipeTarget(dir: Int): Int? {
     val views = config?.optJSONArray("views") ?: return null
+    // Einstellungsseite (ab 1.72) steht immer links der ersten sichtbaren Hauptansicht
+    if (viewIndex == SETTINGS_INDEX) return if (dir > 0) firstMain() else null
     val main = (0 until views.length()).filter { views.optJSONObject(it)?.optBoolean("subview") != true && viewVisible(views.optJSONObject(it)) }
     val pos = main.indexOf(viewIndex)
     if (pos < 0) return null
-    return main.getOrNull(pos + dir)
+    return main.getOrNull(pos + dir) ?: if (pos == 0 && dir < 0) SETTINGS_INDEX else null
 }
 
 internal fun MainActivity.swipe(dir: Int) {

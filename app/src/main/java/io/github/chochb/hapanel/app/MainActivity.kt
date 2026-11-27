@@ -33,6 +33,8 @@ class MainActivity : Activity(), HaClient.Listener {
     internal var status: TextView? = null
     internal var dot: View? = null
     internal var connected = false
+    /** Bei der Integration angemeldet und freigegeben (Einstellungen vom Display senden, ab 1.72). */
+    internal var registered = false
     private var wasConnected = false
     internal var lastSwipeDir = 0
     private val hideStatus = Runnable { status?.visibility = View.GONE }
@@ -48,7 +50,7 @@ class MainActivity : Activity(), HaClient.Listener {
     private val url: String get() = prefs.getString("url", "") ?: ""
     internal val dashboard: String get() = prefs.getString("dashboard", "") ?: ""
     internal val auth by lazy { Auth(prefs) }
-    private val configured: Boolean get() = url.isNotBlank() && auth.hasAccess && dashboard.isNotBlank()
+    internal val configured: Boolean get() = url.isNotBlank() && auth.hasAccess && dashboard.isNotBlank()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -57,7 +59,7 @@ class MainActivity : Activity(), HaClient.Listener {
         AdbCtl.schedule(this)
         Screen.attach(this)
         Screen.onDensity = { handler.post { recreate() } }
-        Screen.onChange = { handler.removeCallbacks(reportScreen); handler.postDelayed(reportScreen, 300) }
+        Screen.onChange = { handler.removeCallbacks(reportScreen); handler.postDelayed(reportScreen, 300); handler.post { SettingsUi.update() } }
         // ab 1.57 (HP-039/HP-040): Sensoren, Relais, Tasten/Eingang
         Hardware.onChange = { handler.removeCallbacks(reportHw); handler.postDelayed(reportHw, 300) }
         Hardware.onEvent = { src, press -> handler.post { sendHwEvent(src, press) } }
@@ -101,7 +103,14 @@ class MainActivity : Activity(), HaClient.Listener {
     }
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
-        if (Screen.onTouch(ev)) return true
+        when (Screen.onTouch(ev)) {
+            Screen.TOUCH_SWALLOW -> return true
+            // Tippen, das den Bildschirm geweckt hat: als Abbruch weitergeben (keine Aktion, Ansicht setzt Druckzustand zurück)
+            Screen.TOUCH_CANCEL -> {
+                val c = android.view.MotionEvent.obtain(ev).apply { action = android.view.MotionEvent.ACTION_CANCEL }
+                super.dispatchTouchEvent(c); c.recycle(); return true
+            }
+        }
         return super.dispatchTouchEvent(ev)
     }
 
@@ -334,8 +343,10 @@ class MainActivity : Activity(), HaClient.Listener {
         if (parts.firstOrNull() != dashboard) return
         // wie HA/bubble-card: ein Pfad ohne #hash schließt ein offenes Pop-up
         Bubble.closePopup()
-        val views = config?.optJSONArray("views") ?: return
         val key = parts.getOrNull(1)
+        // ab 1.75: Einstellungsseite gezielt öffnen (hapanel-dev, Intent --es nav /<dashboard>/__settings)
+        if (key == "__settings") { lastSwipeDir = 0; viewIndex = SETTINGS_INDEX; navPending = true; render(); return }
+        val views = config?.optJSONArray("views") ?: return
         val idx = when {
             key == null -> (0 until views.length()).firstOrNull { viewVisible(views.optJSONObject(it)) } ?: 0
             key.toIntOrNull() != null -> key.toInt()
@@ -393,7 +404,7 @@ class MainActivity : Activity(), HaClient.Listener {
         val p = Panel(this).apply { userId = panel.userId }
         val t0 = android.os.SystemClock.uptimeMillis()
         try {
-            val page = buildPage(view, p)
+            val page = if (index == SETTINGS_INDEX) buildSettingsPage() else buildPage(view, p)
             // Leistungsmessung (hapanel-dev perf): Aufbauzeit je Ansicht im Hauptthread
             Perf.log("build", "view=$index ms=${android.os.SystemClock.uptimeMillis() - t0}")
             return Built(p, page, HashMap(Bubble.popups))
@@ -408,12 +419,20 @@ class MainActivity : Activity(), HaClient.Listener {
 
     private fun neighboursOf(index: Int): List<Int> {
         val views = config?.optJSONArray("views") ?: return emptyList()
+        // Einstellungsseite: links der ersten sichtbaren Hauptansicht
+        if (index == SETTINGS_INDEX) return listOfNotNull(firstMain())
         if (views.optJSONObject(index)?.optBoolean("subview") == true)
             return if (lastMain != index) listOf(lastMain) + neighboursOf(lastMain).filter { it != index } else emptyList()
         val main = (0 until views.length()).filter { views.optJSONObject(it)?.optBoolean("subview") != true && viewVisible(views.optJSONObject(it)) }
         val pos = main.indexOf(index)
         if (pos < 0) return emptyList()
-        return listOfNotNull(main.getOrNull(pos - 1), main.getOrNull(pos + 1))
+        return listOfNotNull(main.getOrNull(pos - 1) ?: SETTINGS_INDEX, main.getOrNull(pos + 1))
+    }
+
+    /** Erste sichtbare Hauptansicht (Startseite), rechts der Einstellungsseite. */
+    internal fun firstMain(): Int? {
+        val views = config?.optJSONArray("views") ?: return null
+        return (0 until views.length()).firstOrNull { views.optJSONObject(it)?.optBoolean("subview") != true && viewVisible(views.optJSONObject(it)) }
     }
 
     /** Nachbarseiten nacheinander vorbauen (je eine pro Durchlauf, damit die Anzeige flüssig bleibt) und Daten vorladen. */
@@ -421,7 +440,7 @@ class MainActivity : Activity(), HaClient.Listener {
         override fun run() {
             val views = config?.optJSONArray("views") ?: return
             val todo = neighbours().firstOrNull { it !in pages } ?: run { runDebugCheck(); return }
-            val v = views.optJSONObject(todo) ?: return
+            val v = (if (todo == SETTINGS_INDEX) JSONObject() else views.optJSONObject(todo)) ?: return
             pages[todo] = buildFor(todo, v)
             Prefetch.view(pages[todo]!!.panel, v)
             handler.postDelayed(this, 250)
@@ -471,6 +490,20 @@ class MainActivity : Activity(), HaClient.Listener {
         val root = FrameLayout(this).apply { setBackgroundColor(C.BG) }
         val cfg = config
         if (!configured || cfg == null) {
+            // ohne Dashboard (nicht eingerichtet, HA nie erreicht): Einstellungen links daneben, auch per Knopf
+            if (viewIndex == SETTINGS_INDEX) {
+                val frame = SwipeFrame(this) { d -> if (d > 0) { viewIndex = 0; render() } }
+                frame.setBackgroundColor(C.BG)
+                frame.addView(buildSettingsPage())
+                addStatus(frame)
+                setContentView(frame)
+                return
+            }
+            val frame = SwipeFrame(this) { d -> if (d < 0) { viewIndex = SETTINGS_INDEX; render() } }
+            frame.setBackgroundColor(C.BG)
+            frame.addView(root)
+            root.addView(makeButton(this, "Einstellungen") { viewIndex = SETTINGS_INDEX; render() },
+                FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply { setMargins(dpi(24), 0, 0, dpi(24)) })
             root.addView(TextView(this).apply {
                 setTextColor(C.TEXT); textSize = 18f
                 setPadding(dpi(24), dpi(24), dpi(24), dpi(24))
@@ -479,14 +512,15 @@ class MainActivity : Activity(), HaClient.Listener {
                 else "Lade Dashboard „$dashboard“ …"
             })
             addStatus(root)
-            setContentView(root)
+            setContentView(frame)
             return
         }
         val views = cfg.optJSONArray("views") ?: JSONArray()
-        if (viewIndex >= views.length()) viewIndex = 0
+        if (viewIndex >= views.length() || viewIndex < SETTINGS_INDEX) viewIndex = 0
+        val settings = viewIndex == SETTINGS_INDEX
         // Startansicht: erste für diesen Benutzer sichtbare (HA view.visible); gezielt aufgerufene Ansichten zeigt HA trotzdem
-        if (!viewExplicit && !viewVisible(views.optJSONObject(viewIndex))) (0 until views.length()).firstOrNull { viewVisible(views.optJSONObject(it)) }?.let { viewIndex = it }
-        val view = views.optJSONObject(viewIndex) ?: JSONObject()
+        if (!settings && !viewExplicit && !viewVisible(views.optJSONObject(viewIndex))) (0 until views.length()).firstOrNull { viewVisible(views.optJSONObject(it)) }?.let { viewIndex = it }
+        val view = (if (settings) null else views.optJSONObject(viewIndex)) ?: JSONObject()
 
         // Hintergrund im Theme der Ansicht (Option `theme`): lovelace-background, primary-background-color
         val bgSpec = Theme.withVars(Theme.themeVars(view.optString("theme"))) { Backdrop.spec(view.opt("background") ?: cfg.opt("background")) }
@@ -496,7 +530,7 @@ class MainActivity : Activity(), HaClient.Listener {
         frame.swipeEnabled = view.optBoolean("subview") != true
         // vorgebaute Seite nehmen, sonst jetzt bauen; Seiten außerhalb von aktuell ± 1 freigeben
         if (navPending) { navPending = false; Debug.page(view.optString("path").ifEmpty { viewIndex.toString() }, pages[viewIndex] != null) }
-        if (!view.optBoolean("subview")) lastMain = viewIndex
+        if (!settings && !view.optBoolean("subview")) lastMain = viewIndex
         val built = pages[viewIndex] ?: buildFor(viewIndex, view).also { pages[viewIndex] = it }
         panel = built.panel
         Bubble.popups.putAll(built.popups)
@@ -617,7 +651,9 @@ class MainActivity : Activity(), HaClient.Listener {
             AppLog.add("Grund: $text")  // ab 1.54: Ursache (z. B. Ping ohne Antwort, Zeitüberschreitung) im Protokoll
         } else if (text != I18n.s(R.string.connecting)) AppLog.add(text)
         connected = ok
+        if (!ok) registered = false
         dot?.visibility = if (ok) View.GONE else View.VISIBLE
+        SettingsUi.update()
     }
 
     override fun onError(text: String) = notify(text)
@@ -667,7 +703,7 @@ class MainActivity : Activity(), HaClient.Listener {
     /** Client gewollt beenden (Dashboard-/Konfigurationswechsel): kein „Verbindung getrennt“ beim Neuaufbau. */
     internal fun stopClient() {
         client?.stop(); client = null
-        connected = false; wasConnected = false
+        connected = false; wasConnected = false; registered = false
     }
 
     override fun onLayoutChanged(urlPath: String) {

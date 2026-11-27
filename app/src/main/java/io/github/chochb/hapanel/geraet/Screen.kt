@@ -257,16 +257,41 @@ object Screen : SensorEventListener {
         onChange?.invoke()
     }
 
-    /** Aus MainActivity.dispatchTouchEvent: true = Geste verschlucken (Aufwecken). */
-    fun onTouch(e: MotionEvent): Boolean {
+    const val TOUCH_PASS = 0
+    const val TOUCH_SWALLOW = 1
+    const val TOUCH_CANCEL = 2
+    private var wakeX = 0f
+    private var wakeY = 0f
+    private var wakeMoved = false
+
+    /**
+     * Aus MainActivity.dispatchTouchEvent. Ab 1.73: Die Geste, die den Bildschirm weckt, geht weiter an die Ansicht,
+     * damit z. B. Wischen gleich wirkt. Nur ein Tippen ohne Bewegung wird beim Loslassen abgebrochen (TOUCH_CANCEL),
+     * damit man im Dunkeln nichts aus Versehen schaltet. Ohne „Durch Berührung aufwecken“ bleibt die Geste verschluckt.
+     */
+    fun onTouch(e: MotionEvent): Int {
         if (e.actionMasked == MotionEvent.ACTION_DOWN) {
-            swallow = !on
-            if (swallow) { if (wakeTouch) setOn(true) else return true }
+            swallow = false; wakeMoved = false
+            if (!on) {
+                swallow = true; wakeX = e.rawX; wakeY = e.rawY
+                if (!wakeTouch) return TOUCH_SWALLOW
+                setOn(true)
+            }
         }
-        if (swallow) { if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) { swallow = false; rearm() }; return true }
+        if (swallow) {
+            if (!on && !wakeTouch) { if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) swallow = false; return TOUCH_SWALLOW }
+            // Weckgeste: durchreichen; als Wischen zählt sie ab der Berührungsschwelle des Systems
+            val slop = act?.let { android.view.ViewConfiguration.get(it).scaledTouchSlop } ?: 16
+            if (e.actionMasked == MotionEvent.ACTION_MOVE && (Math.abs(e.rawX - wakeX) > slop || Math.abs(e.rawY - wakeY) > slop)) wakeMoved = true
+            if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) {
+                swallow = false; rearm()
+                return if (wakeMoved || e.actionMasked == MotionEvent.ACTION_CANCEL) TOUCH_PASS else TOUCH_CANCEL
+            }
+            return TOUCH_PASS
+        }
         if (e.actionMasked == MotionEvent.ACTION_UP) rearm()
         else handler.removeCallbacks(sleepLater)
-        return false
+        return TOUCH_PASS
     }
 
     /** Helligkeit für „an“: Automatik (Lichtsensor) oder fester Wert. */

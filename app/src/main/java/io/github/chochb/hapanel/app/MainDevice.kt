@@ -46,7 +46,8 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
             handler.post { if (client === c && connected) { if (level >= 2) registerDevice(c, true, level - 1) else registerDevice(c, false) } }
             return@subscribe
         }
-        val result = msg.optJSONObject("result")
+        // ab 1.72: vorgemerkte Änderungen der Einstellungsseite gelten vor den gespeicherten Werten der Integration
+        val result = overlayPending(msg.optJSONObject("result"))
         // Schlüssel beim Übergang eines bekannten Displays (Integration 0.15.0)
         result?.optString("key")?.ifEmpty { null }?.let { k -> prefs.edit().putString(PANEL_KEY, k).commit(); AppLog.add("Schluessel von der Integration erhalten") }
         // noch nicht freigegeben: kein Gerät, keine Aufträge – auf das Ereignis „approved“ warten
@@ -57,6 +58,7 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
             return@subscribe
         }
         if (ok && level >= 5) { hardwareOk = true; handler.postDelayed(reportHw, 1000) }
+        if (ok) handler.post { if (client === c) { registered = true; sendPendingSettings() } }
         AppLog.add(if (ok) "bei der Integration angemeldet" else "Integration nicht verfuegbar: ${msg.optJSONObject("error")?.optString("message")}")
         if (ok) loadCustomIcons(c)
         // Hell/Dunkel je Display (ab Integration 0.18)
@@ -66,9 +68,9 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
         // Titelleiste je Display (ab Integration 0.22)
         result?.takeIf { it.has("header") }?.let { r -> applyHeader(r.optBoolean("header", true)) }
         // Schalter „Dunkelmodus“ der Integration (ab 0.8.2) steht in der Anmeldeantwort
-        msg.optJSONObject("result")?.takeIf { it.has("night") }?.let { applyNight(c, it.optBoolean("night"), null) }
+        result?.takeIf { it.has("night") }?.let { applyNight(c, it.optBoolean("night"), null) }
         // Bildschirm: gespeicherte Einstellungen der Integration übernehmen, dann Zustand melden (ab Integration 0.10)
-        msg.optJSONObject("result")?.takeIf { it.has("screen") }?.let { r -> runOnUiThread { Screen.configure(r.optJSONObject("screen") ?: JSONObject()) } }
+        result?.takeIf { it.has("screen") }?.let { r -> runOnUiThread { Screen.configure(r.optJSONObject("screen") ?: JSONObject()) } }
         // HA laedt eigene Integrationen nach dem Start verzoegert: spaeter erneut versuchen
         if (!ok) handler.postDelayed({ if (client === c && connected) registerDevice(c) }, 30_000)
     }) { ev ->
