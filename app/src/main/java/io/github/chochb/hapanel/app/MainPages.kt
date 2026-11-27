@@ -1,0 +1,187 @@
+package io.github.chochb.hapanel
+
+import android.graphics.Color
+import android.app.Activity
+import android.content.Intent
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.view.Gravity
+import android.view.View
+import android.view.ViewConfiguration
+import kotlin.math.abs
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import org.json.JSONArray
+import org.json.JSONObject
+
+// Seitenaufbau einer Ansicht und Statuszeile, aus MainActivity ausgelagert (HP-061).
+
+/** Erste ScrollView (senkrecht) in einer Seite. */
+internal fun MainActivity.firstScroll(v: View): android.widget.ScrollView? {
+    if (v is android.widget.ScrollView) return v
+    if (v is android.view.ViewGroup) for (i in 0 until v.childCount) firstScroll(v.getChildAt(i))?.let { return it }
+    return null
+}
+
+internal fun MainActivity.buildPageInner(view: JSONObject, p: Panel): LinearLayout {
+    val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    val scroll = ScrollView(this).apply { isFillViewport = true; isVerticalScrollBarEnabled = false }
+    // Breite wie hui-sections-view: Rand 32 (8 bis 600 dp), Abschnitte 320..500 dp, Abstand 32,
+    // Anzahl begrenzt durch max_columns (Standard 4) und die Summe der column_span
+    // dp-Breite aus Pixeln und App-Dichte (configuration.screenWidthDp bleibt bei der Systemdichte)
+    val wDp = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt()
+    // Theme: --ha-view-sections-column-gap (32), -narrow-column-gap (8, bis 600 dp), -column-min-width (320), -column-max-width (500)
+    val colGap = (if (wDp <= 600) Theme.px("ha-view-sections-narrow-column-gap") ?: 8f else Theme.px("ha-view-sections-column-gap") ?: 32f).toInt()
+    val colMin = (Theme.px("ha-view-sections-column-min-width") ?: 320f).toInt().coerceAtLeast(1)
+    val colMax = (Theme.px("ha-view-sections-column-max-width") ?: 500f).toInt().coerceAtLeast(colMin)
+    val secs = view.optJSONArray("sections")
+    val spanSum = secs?.let { a -> (0 until a.length()).sumOf { i -> a.optJSONObject(i)?.optInt("column_span", 1)?.coerceAtLeast(1) ?: 0 } } ?: 0
+    val fit = ((wDp + colGap) / (colMin + colGap)).coerceIn(1, view.optInt("max_columns", 4).coerceAtLeast(1))
+    val colCount = if (spanSum > 0) minOf(fit, spanSum) else 1
+    val contentW = minOf(wDp - 2 * colGap, colCount * colMax + (colCount - 1) * colGap)
+    val side = if (secs == null) 12 else ((wDp - contentW) / 2).coerceAtLeast(colGap)
+    val col = ShadowHost(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dpi(side), 0, dpi(side), 0)
+    }
+    fun add(v: View, top: Int = 8) = col.addView(v, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dpi(top) })
+    // Abstände wie hui-sections-view: Kopf mit padding-top row-gap, Raster mit padding row-gap oben/unten
+    // und row-gap zwischen den Abschnitten (--ha-view-sections-row-gap, Standard 24px)
+    val rowGap = (Theme.px("ha-view-sections-row-gap") ?: 24f).toInt()
+    var headerFirst = true
+    fun addHead(v: View) { add(v, if (headerFirst) rowGap else 8); headerFirst = false }
+
+    val header = view.optJSONObject("header")
+    val badges = view.optJSONArray("badges")
+    val badgesTop = header?.optString("badges_position") == "top"
+    fun addBadges() { if (badges != null && badges.length() > 0) addHead(Badges.row(badges, p)) }
+    if (badgesTop) addBadges()
+    // header.layout (Standard center, hui-view-header): Kopfkarte mit --card-text-align: center
+    val headCenter = (header?.optString("layout")?.ifEmpty { null } ?: "center") == "center"
+    header?.optJSONObject("card")?.let { c ->
+        Theme.withVars(if (headCenter) mapOf("card-text-align" to "center") else mapOf("card-text-align" to "start")) { Cards.create(c, p) }?.let { addHead(it) } }
+    if (!badgesTop) addBadges()
+
+    val footers = ArrayList<Pair<View, JSONObject>>()
+    p.footerHost = { v, c -> footers += v to c }
+    secs?.let { a ->
+        // zeilenweise wie das CSS-Grid in HA (align-items: flex-start), Breiten in Pixeln exakt
+        val innerPx = resources.displayMetrics.widthPixels - 2 * dpi(side)
+        val gapPx = dpi(colGap)
+        val colPx = (innerPx - (colCount - 1) * gapPx) / colCount.toFloat()
+        var row: LinearLayout? = null
+        var used = 0
+        for (i in 0 until a.length()) {
+            val s = a.optJSONObject(i) ?: continue
+            // Option `theme` am Abschnitt (hui-section wendet sie wie an Karten an)
+            // HA hui-grid-section: --grid-column-count = 12 × column_span (begrenzt auf die Spalten der Ansicht)
+            val gridCols = 12 * s.optInt("column_span", 1).coerceIn(1, colCount)
+            val g = Theme.withVars(Theme.themeVars(s.optString("theme"))) { SectionGrid(this, gridCols).also { Cards.addAll(it, s.optJSONArray("cards"), p) } }
+            p.visibility(g, s.optJSONArray("visibility"), null)
+            // wie hui-section: Abschnitt ausblenden, wenn alle Karten ausgeblendet sind (oder keine darstellbar ist).
+            // Ausnahme: Abschnitt mit Bubble-Pop-ups ohne andere Karten – in HA bleibt er mit Höhe 0 stehen (Pop-up-Karten
+            // sind nicht „hidden“), sein Abstand zählt mit (HA-Messung 21.11.2026: +24 px)
+            val cs = s.optJSONArray("cards")
+            val onlyPopups = cs != null && cs.length() > 0 && g.childCount == 0 &&
+                (0 until cs.length()).all { cs.optJSONObject(it)?.optString("card_type") == "pop-up" }
+            g.hideWhenEmpty = !onlyPopups
+            if (colCount == 1) { add(g, rowGap); continue }
+            val span = s.optInt("column_span", 1).coerceIn(1, colCount)
+            var r = row
+            if (r == null || used + span > colCount) {
+                r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
+                add(r, rowGap); row = r; used = 0
+            }
+            val wPx = (colPx * span + gapPx * (span - 1)).toInt()
+            r.addView(g, LinearLayout.LayoutParams(wPx, WRAP).apply { if (used > 0) marginStart = gapPx })
+            used += span
+        }
+    }
+    // Panel-Ansicht mit Karte „map“: Karte füllt die Ansicht (hui-panel-view, Höhe 100 %), ohne Bildlauf
+    val panelCard = view.optJSONArray("cards")?.optJSONObject(0)?.takeIf { view.optString("type") == "panel" && it.optString("type") == "map" }
+    if (panelCard == null) view.optJSONArray("cards")?.takeIf { it.length() > 0 }?.let { cards ->
+        val g = SectionGrid(this)
+        Cards.addAll(g, cards, p, full = true)
+        add(g, 12)
+    }
+    val footer = view.optJSONObject("footer")?.optJSONObject("card")?.let { c -> Cards.create(c, p) }
+    p.footerHost = null
+
+    col.setPadding(col.paddingLeft, 0, col.paddingRight, dpi(rowGap))
+    scroll.addView(col)
+    val holder = FrameLayout(this)
+    // hui-panel-view: Karte randlos, ohne Rundung und Rahmen
+    val panelView = panelCard?.let { Cards.create(it, p) }?.also { v ->
+        v.background = null
+        (v as? android.view.ViewGroup)?.let { g -> for (i in 0 until g.childCount) (g.getChildAt(i) as? MapCardView)?.clipToOutline = false }
+    }
+    if (panelView != null) holder.addView(panelView, FrameLayout.LayoutParams(MATCH, MATCH))
+    else holder.addView(scroll, FrameLayout.LayoutParams(MATCH, MATCH))
+    page.addView(holder, LinearLayout.LayoutParams(MATCH, 0, 1f))
+    // Bubble sub-buttons footer_mode: unten schwebend; Breite footer_full_width (Rand 8 schmal bzw. 4) oder footer_width
+    // (Standard 500, unter 600 dp ganze Breite), höchstens Breite − 16; bottom footer_bottom_offset (16).
+    // Platz am Ende der Seite wie applyFooterPadding (Höhe + Abstand).
+    for ((fv, fc) in footers) {
+        val narrow = wDp < 600
+        val maxW = wDp - 16
+        val wFoot = when {
+            fc.optBoolean("footer_full_width") -> if (narrow) maxW else wDp - 8
+            else -> minOf(fc.optInt("footer_width", if (narrow) wDp else 500), maxW)
+        }
+        val off = fc.optInt("footer_bottom_offset", 16)
+        holder.addView(fv, FrameLayout.LayoutParams(dpi(wFoot), WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dpi(off) })
+        fv.addOnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob -> if (b - t != ob - ot) col.setPadding(col.paddingLeft, col.paddingTop, col.paddingRight, dpi(rowGap) + (b - t) + dpi(off)) }
+    }
+    footer?.let {
+        // Fußzeile wie hui-view-footer: hoechstens max_width (Standard 600), mittig, Rand 8 oben/unten; „sticky“
+        // (bottom: row-gap 8): steht im Fluss nach den Abschnitten und bleibt beim Scrollen am unteren Rand über dem Inhalt
+        val fW = minOf(view.optJSONObject("footer")?.optInt("max_width", 600) ?: 600, wDp - 2 * colGap)
+        val fSide = ((wDp - fW) / 2).coerceAtLeast(colGap)
+        val box = FrameLayout(this).apply { setPadding(dpi(fSide), dpi(8), dpi(fSide), dpi(8)) }
+        box.addView(it, FrameLayout.LayoutParams(MATCH, WRAP))
+        holder.addView(box, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP))
+        // wie hui-sections-view: Seite mindestens so hoch wie der Bildschirm, Fußzeile am Ende (Füller dazwischen)
+        col.addView(View(this), LinearLayout.LayoutParams(MATCH, 0, 1f))
+        val spacer = View(this)
+        col.addView(spacer, LinearLayout.LayoutParams(MATCH, 0))
+        col.setPadding(col.paddingLeft, col.paddingTop, col.paddingRight, 0)
+        // sticky bottom: var(--row-gap), in hui-sections-view = --ha-view-sections-row-gap (24)
+        val bottomGap = dpi(rowGap)
+        fun place() {
+            if (spacer.layoutParams.height != box.height) { spacer.layoutParams = spacer.layoutParams.apply { height = box.height }; return }
+            val flow = col.top + spacer.top - scroll.scrollY
+            val stuck = holder.height - box.height - bottomGap
+            box.translationY = minOf(flow, stuck).toFloat()
+        }
+        scroll.setOnScrollChangeListener { _, _, _, _, _ -> place() }
+        box.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> place() }
+        holder.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> place() }
+        col.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> place() }
+    }
+    return page
+}
+
+internal fun MainActivity.addStatus(root: FrameLayout) {
+    val st = TextView(this).apply {
+        textSize = 13f; setTextColor(Color.WHITE)
+        background = roundBg(0xE6303540.toInt(), dpf(10f))   // Toast wie HA: unabhängig vom Theme
+        setPadding(dpi(14), dpi(8), dpi(14), dpi(8))
+        visibility = View.GONE
+    }
+    root.addView(st, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+        bottomMargin = dpi(80); marginStart = dpi(16); marginEnd = dpi(16)
+    })
+    status = st
+    val d = View(this).apply {
+        background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0xFFE53935.toInt()) }
+        visibility = if (connected) View.GONE else View.VISIBLE
+        setOnLongClickListener { showLog(); true }
+    }
+    root.addView(d, FrameLayout.LayoutParams(dpi(12), dpi(12), Gravity.TOP or Gravity.END).apply { topMargin = dpi(6); marginEnd = dpi(6) })
+    dot = d
+}
