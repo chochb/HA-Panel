@@ -204,6 +204,8 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
         { "${it.toInt()} dp" }) { Notifications.setOffsetDp(it.toInt()) }
     selectRow(mBox, "mdi:gesture-swipe-vertical", "Wegschieben", { Notifications.SWIPES }, { Notifications.swipeLabel(it) },
         { Notifications.swipeSetting() }) { Notifications.setSwipe(it) }
+    selectRow(mBox, "mdi:gesture-swipe-horizontal", "Zur Seite wegschieben", { Notifications.SIDES }, { Notifications.sideLabel(it) },
+        { Notifications.sideSetting() }) { Notifications.setSide(it) }
 
     // --- Wiederherstellung ---
     val (recCard, rBox) = card("Wiederherstellung", "mdi:lifebuoy")

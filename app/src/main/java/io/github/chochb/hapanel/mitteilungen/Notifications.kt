@@ -57,6 +57,13 @@ object Notifications {
     fun swipeLabel(s: String) = when (s) { "up" -> "Nach oben"; "down" -> "Nach unten"; else -> "Zum nächsten Rand" }
     fun swipeSetting(): String = host?.prefs?.getString("notif_swipe", "auto")?.takeIf { it in SWIPES } ?: "auto"
     fun setSwipe(v: String) { host?.prefs?.edit()?.putString("notif_swipe", v)?.apply(); applyLayout(); refresh() }
+    val SIDES = listOf("both", "left", "right", "off")
+    fun sideLabel(s: String) = when (s) { "left" -> "Nach links"; "right" -> "Nach rechts"; "off" -> "Aus"; else -> "Links und rechts" }
+    fun sideSetting(): String = host?.prefs?.getString("notif_side", "both")?.takeIf { it in SIDES } ?: "both"
+    fun setSide(v: String) { host?.prefs?.edit()?.putString("notif_side", v)?.apply() }
+    /** Seitliches Wegschieben in Richtung dx erlaubt? */
+    fun sideAllowed(dx: Float): Boolean = when (sideSetting()) { "off" -> false; "left" -> dx < 0; "right" -> dx > 0; else -> true }
+
     /** Wegschieben: -1 nach oben, +1 nach unten; „auto“ zum Rand, an dem die Mitteilungen stehen. */
     fun swipeDir(): Int = when (swipeSetting()) { "up" -> -1; "down" -> 1; else -> if (position() == "bottom") 1 else -1 }
 
@@ -520,12 +527,12 @@ object Notifications {
                     vt?.addMovement(MotionEvent.obtain(e).apply { setLocation(e.rawX, e.rawY) })
                     val dx = e.rawX - x0; val dy = e.rawY - y0
                     if (axis == 0) {
-                        axis = when { abs(dy) > slop && abs(dy) >= abs(dx) * 0.7f -> 1; abs(dx) > slop * 1.5f -> 2; else -> 0 }
+                        axis = when { abs(dy) > slop && abs(dy) >= abs(dx) * 0.7f -> 1; abs(dx) > slop * 1.5f && sideSetting() != "off" -> 2; else -> 0 }
                         if (axis != 0) { view.isPressed = false; view.cancelLongPress(); view.parent?.requestDisallowInterceptTouchEvent(true) }
                     }
                     when (axis) {
                         1 -> { val t = if (dy * dir() > 0) dy else dy * 0.25f; v.translationY = t; v.alpha = 1f - minOf(0.7f, abs(t) / maxOf(1, v.height) * 0.7f) }
-                        2 -> { v.translationX = dx; v.alpha = 1f - minOf(1f, abs(dx) / maxOf(1, v.width)) }
+                        2 -> { val t = if (sideAllowed(dx)) dx else dx * 0.25f; v.translationX = t; v.alpha = 1f - minOf(1f, abs(t) / maxOf(1, v.width)) }
                     }
                     return axis != 0
                 }
@@ -541,7 +548,7 @@ object Notifications {
                     val up = e.actionMasked == MotionEvent.ACTION_UP
                     if (axis == 1 && up && (dy * dir() > ctx.dpf(20f) || vy * dir() > fling)) {
                         v.animate().translationY(dir() * (v.height + ctx.dpf(64f))).alpha(0f).setDuration(160).withEndAction { along() }.start()
-                    } else if (axis == 2 && up && (abs(dx) > v.width / 4f || abs(vx) > fling * 2)) {
+                    } else if (axis == 2 && up && sideAllowed(dx) && (abs(dx) > v.width / 4f || (abs(vx) > fling * 2 && vx * dx > 0))) {
                         v.animate().translationX(if (dx < 0) -v.width.toFloat() else v.width.toFloat()).alpha(0f).setDuration(160).withEndAction { side() }.start()
                     } else v.animate().translationX(0f).translationY(0f).alpha(1f).setDuration(150).start()
                     axis = 0
