@@ -197,6 +197,13 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     // ab 1.78: Leuchtbalken für eingeklappte Live-Aktivitäten
     selectRow(mBox, "mdi:led-strip-variant", "Live-Balken", { Notifications.GLOW_STYLES }, { Notifications.glowLabel(it) },
         { Notifications.glowStyle() }) { Notifications.setGlowStyle(it) }
+    // ab 1.80: Lage und Wischrichtung der Mitteilungen
+    selectRow(mBox, "mdi:dock-top", "Position", { Notifications.POSITIONS }, { Notifications.posLabel(it) },
+        { Notifications.position() }) { Notifications.setPosition(it) }
+    sliderRow(mBox, "mdi:arrow-expand-vertical", "Abstand zum Rand", 0.0, 400.0, 8.0, { Notifications.offsetDp().toDouble() },
+        { "${it.toInt()} dp" }) { Notifications.setOffsetDp(it.toInt()) }
+    selectRow(mBox, "mdi:gesture-swipe-vertical", "Wegschieben", { Notifications.SWIPES }, { Notifications.swipeLabel(it) },
+        { Notifications.swipeSetting() }) { Notifications.setSwipe(it) }
 
     // --- Wiederherstellung ---
     val (recCard, rBox) = card("Wiederherstellung", "mdi:lifebuoy")

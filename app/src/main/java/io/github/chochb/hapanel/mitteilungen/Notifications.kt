@@ -44,6 +44,39 @@ object Notifications {
     fun glowStyle(): String = host?.prefs?.getString("live_glow", "pulse")?.takeIf { it in GLOW_STYLES } ?: "pulse"
     fun setGlowStyle(v: String) { host?.prefs?.edit()?.putString("live_glow", v)?.apply(); refresh() }
     private var bannerBox: FrameLayout? = null
+    private var col: LinearLayout? = null
+
+    // --- Lage und Wischrichtung (ab 1.80, Einstellungsseite) ---
+    val POSITIONS = listOf("top", "center", "bottom")
+    fun posLabel(s: String) = when (s) { "center" -> "Mitte"; "bottom" -> "Unten"; else -> "Oben" }
+    fun position(): String = host?.prefs?.getString("notif_pos", "top")?.takeIf { it in POSITIONS } ?: "top"
+    fun setPosition(v: String) { host?.prefs?.edit()?.putString("notif_pos", v)?.apply(); applyLayout(); refresh() }
+    fun offsetDp(): Int = host?.prefs?.getInt("notif_offset", 0) ?: 0
+    fun setOffsetDp(v: Int) { host?.prefs?.edit()?.putInt("notif_offset", v)?.apply(); applyLayout() }
+    val SWIPES = listOf("auto", "up", "down")
+    fun swipeLabel(s: String) = when (s) { "up" -> "Nach oben"; "down" -> "Nach unten"; else -> "Zum nächsten Rand" }
+    fun swipeSetting(): String = host?.prefs?.getString("notif_swipe", "auto")?.takeIf { it in SWIPES } ?: "auto"
+    fun setSwipe(v: String) { host?.prefs?.edit()?.putString("notif_swipe", v)?.apply(); applyLayout(); refresh() }
+    /** Wegschieben: -1 nach oben, +1 nach unten; „auto“ zum Rand, an dem die Mitteilungen stehen. */
+    fun swipeDir(): Int = when (swipeSetting()) { "up" -> -1; "down" -> 1; else -> if (position() == "bottom") 1 else -1 }
+
+    private fun applyLayout() {
+        val a = host ?: return
+        col?.let { c ->
+            val lp = (c.layoutParams as? FrameLayout.LayoutParams) ?: return@let
+            val off = a.dpi(offsetDp())
+            lp.gravity = when (position()) { "center" -> Gravity.CENTER_VERTICAL; "bottom" -> Gravity.BOTTOM; else -> Gravity.TOP }
+            lp.topMargin = if (position() == "bottom") 0 else off
+            lp.bottomMargin = if (position() == "bottom") off + a.dpi(12) else 0
+            c.layoutParams = lp
+        }
+        glow?.let { g ->
+            val lp = (g.layoutParams as? FrameLayout.LayoutParams) ?: return@let
+            g.atBottom = swipeDir() > 0
+            lp.gravity = if (g.atBottom) Gravity.BOTTOM else Gravity.TOP
+            g.layoutParams = lp; g.invalidate()
+        }
+    }
     private var bannerTag: String? = null
 
     /** Offene Mitteilungen in Eingangsreihenfolge (älteste zuerst). */
@@ -61,6 +94,7 @@ object Notifications {
         layer?.let { (it.parent as? ViewGroup)?.removeView(it) }
         val l = FrameLayout(a).apply { isClickable = false; isFocusable = false; elevation = a.dpf(12f) }
         val col = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        this.col = col
         bannerBox = FrameLayout(a)
         liveBox = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
         col.addView(bannerBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -74,10 +108,11 @@ object Notifications {
         decor.addView(l, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         layer = l
         bannerTag = null
+        applyLayout()
         refresh()
     }
 
-    fun detach(a: MainActivity) { if (host === a) { glow?.stop(); host = null; layer = null; liveBox = null; bannerBox = null; glow = null } }
+    fun detach(a: MainActivity) { if (host === a) { glow?.stop(); host = null; layer = null; liveBox = null; bannerBox = null; glow = null; col = null } }
 
     /** Live-Aktivität nach oben wegwischen: läuft weiter, Leuchtbalken zeigt sie an. */
     fun collapse(tag: String) { collapsed.add(tag); refresh() }
@@ -212,6 +247,8 @@ object Notifications {
         return Color.rgb(mix(Color.red(top), Color.red(base)), mix(Color.green(top), Color.green(base)), mix(Color.blue(top), Color.blue(base)))
     }
 
+    private fun a0dp(v: View, dp: Float) = v.context.dpf(dp)
+
     private fun accent(d: JSONObject): Int =
         d.optString("color").ifEmpty { null }?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: C.PRIMARY
 
@@ -227,7 +264,7 @@ object Notifications {
         val b = bannerBox ?: return
         val v = b.getChildAt(0) ?: return
         v.animate().cancel()
-        v.animate().translationY(-v.height.toFloat()).alpha(0f).setDuration(180).withEndAction { b.removeView(v) }.start()
+        v.animate().translationY(swipeDir() * (v.height + a0dp(v, 64f))).alpha(0f).setDuration(180).withEndAction { b.removeView(v) }.start()
     }
 
     private fun showBanner(n: JSONObject) {
@@ -240,7 +277,7 @@ object Notifications {
         val v = bannerView(a, n)
         val w = minOf(a.resources.displayMetrics.widthPixels - a.dpi(24), a.dpi(560))
         b.addView(v, FrameLayout.LayoutParams(w, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL).apply { topMargin = a.dpi(12) })
-        if (!reuse) { v.translationY = -a.dpf(80f); v.alpha = 0f; v.animate().translationY(0f).alpha(1f).setDuration(200).start() }
+        if (!reuse) { v.translationY = swipeDir() * a.dpf(80f); v.alpha = 0f; v.animate().translationY(0f).alpha(1f).setDuration(200).start() }
         val d = data(n)
         if (!isSticky(n)) {
             val t = d.optDouble("timeout", 0.0)
@@ -299,7 +336,7 @@ object Notifications {
         card.setOnClickListener { if (runAction(n, false)) hideBanner() else if (!isSticky(n)) hideBanner() }
         card.setOnLongClickListener { if (runAction(n, true)) { hideBanner(); true } else false }
         // nach oben wischen: Banner ausblenden (bleibt in der Liste), zur Seite: wegwischen
-        card.setOnTouchListener(SwipeAway(card, { hideBanner() }, { dismiss(n.optString("tag")) }))
+        card.setOnTouchListener(SwipeAway(card, { swipeDir() }, { hideBanner() }, { dismiss(n.optString("tag")) }))
         return card
     }
 
@@ -365,7 +402,7 @@ object Notifications {
                 else { g.visibility = View.VISIBLE; g.show(hidden.map { accent(data(it)) }.distinct().takeLast(3), glowStyle()) }
             }
             val header = if (a.prefs.getBoolean("header", true)) a.dpf(HeaderBar.heightDp()).toInt() else 0
-            (box.layoutParams as? LinearLayout.LayoutParams)?.let { it.topMargin = if (bannerTag == null) header else 0; box.layoutParams = it }
+            (box.layoutParams as? LinearLayout.LayoutParams)?.let { it.topMargin = if (bannerTag == null && position() == "top") header else 0; box.layoutParams = it }
             for (n in live) box.addView(liveRow(a, n), LinearLayout.LayoutParams(minOf(a.resources.displayMetrics.widthPixels - a.dpi(24), a.dpi(480)),
                 ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = a.dpi(8) })
         }
@@ -398,7 +435,7 @@ object Notifications {
         row.setOnClickListener { if (!runAction(n, false)) showBanner(n) }
         row.setOnLongClickListener { runAction(n, true) || run { showBanner(n); true } }
         // nach oben (oder zur Seite) wischen: einklappen, läuft als Leuchtbalken weiter
-        row.setOnTouchListener(SwipeAway(row, { collapse(n.optString("tag")) }, { collapse(n.optString("tag")) }))
+        row.setOnTouchListener(SwipeAway(row, { swipeDir() }, { collapse(n.optString("tag")) }, { collapse(n.optString("tag")) }))
         return row
     }
 
@@ -413,6 +450,8 @@ object Notifications {
         private var anim: android.animation.ValueAnimator? = null
         private var level = 1f
         private var y0 = 0f; private var fired = false
+        /** Balken am unteren Rand (Wegschieben nach unten): gespiegelt, Öffnen durch Wischen nach oben. */
+        var atBottom = false
 
         fun show(cols: List<Int>, st: String) {
             colors = (if (cols.isEmpty()) listOf(C.PRIMARY) else cols).toIntArray()
@@ -432,6 +471,10 @@ object Notifications {
 
         override fun onDraw(c: android.graphics.Canvas) {
             if (style == "off") return
+            if (atBottom) { c.save(); c.scale(1f, -1f, width / 2f, height / 2f); draw0(c); c.restore() } else draw0(c)
+        }
+
+        private fun draw0(c: android.graphics.Canvas) {
             val w = width.toFloat()
             val line = context.dpf(3f)
             val horiz = if (colors.size > 1) android.graphics.LinearGradient(0f, 0f, w, 0f, colors, null, android.graphics.Shader.TileMode.CLAMP) else null
@@ -449,34 +492,59 @@ object Notifications {
         override fun onTouchEvent(e: MotionEvent): Boolean {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { y0 = e.rawY; fired = false }
-                MotionEvent.ACTION_MOVE -> if (!fired && e.rawY - y0 > context.dpf(24f)) { fired = true; onOpen() }
+                MotionEvent.ACTION_MOVE -> if (!fired && (e.rawY - y0) * (if (atBottom) -1 else 1) > context.dpf(16f)) { fired = true; onOpen() }
                 MotionEvent.ACTION_UP -> if (!fired) onOpen()
             }
             return true
         }
     }
 
-    /** Wischen am Banner: nach oben ausblenden, zur Seite wegwischen; kurzes Tippen bleibt ein Klick. */
-    private class SwipeAway(val v: View, val up: () -> Unit, val side: () -> Unit) : View.OnTouchListener {
-        private var x0 = 0f; private var y0 = 0f; private var moving = false
+    /**
+     * Wischen an Banner und Live-Leiste (ab 1.80 robuster): Richtung wird nach wenigen dp festgelegt, kurzer Weg oder
+     * schneller Schwung in Wegschieberichtung (dir: -1 oben, +1 unten) reicht; Gegenrichtung federt. Zur Seite: `side`.
+     * Kurzes Tippen und Halten bleiben Klick bzw. Long-Click.
+     */
+    private class SwipeAway(val v: View, val dir: () -> Int, val along: () -> Unit, val side: () -> Unit) : View.OnTouchListener {
+        private var x0 = 0f; private var y0 = 0f; private var axis = 0
+        private var vt: android.view.VelocityTracker? = null
         override fun onTouch(view: View, e: MotionEvent): Boolean {
-            val slop = view.context.dpf(12f)
+            val ctx = view.context
+            val slop = ctx.dpf(8f)
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; moving = false }
+                MotionEvent.ACTION_DOWN -> {
+                    x0 = e.rawX; y0 = e.rawY; axis = 0
+                    vt?.recycle(); vt = android.view.VelocityTracker.obtain()
+                    vt?.addMovement(MotionEvent.obtain(e).apply { setLocation(e.rawX, e.rawY) })
+                }
                 MotionEvent.ACTION_MOVE -> {
+                    vt?.addMovement(MotionEvent.obtain(e).apply { setLocation(e.rawX, e.rawY) })
                     val dx = e.rawX - x0; val dy = e.rawY - y0
-                    if (!moving && (abs(dx) > slop || dy < -slop)) { moving = true; view.isPressed = false; view.parent?.requestDisallowInterceptTouchEvent(true) }
-                    if (moving) { if (abs(dx) > abs(dy)) { v.translationX = dx; v.alpha = 1f - minOf(1f, abs(dx) / v.width) } else if (dy < 0) v.translationY = dy }
-                    return moving
+                    if (axis == 0) {
+                        axis = when { abs(dy) > slop && abs(dy) >= abs(dx) * 0.7f -> 1; abs(dx) > slop * 1.5f -> 2; else -> 0 }
+                        if (axis != 0) { view.isPressed = false; view.cancelLongPress(); view.parent?.requestDisallowInterceptTouchEvent(true) }
+                    }
+                    when (axis) {
+                        1 -> { val t = if (dy * dir() > 0) dy else dy * 0.25f; v.translationY = t; v.alpha = 1f - minOf(0.7f, abs(t) / maxOf(1, v.height) * 0.7f) }
+                        2 -> { v.translationX = dx; v.alpha = 1f - minOf(1f, abs(dx) / maxOf(1, v.width)) }
+                    }
+                    return axis != 0
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    if (!moving) return false
+                    val t = vt; vt = null
+                    if (axis == 0) { t?.recycle(); return false }
+                    t?.addMovement(MotionEvent.obtain(e).apply { setLocation(e.rawX, e.rawY) })
+                    t?.computeCurrentVelocity(1000)
+                    val vx = t?.xVelocity ?: 0f; val vy = t?.yVelocity ?: 0f
+                    t?.recycle()
                     val dx = e.rawX - x0; val dy = e.rawY - y0
-                    when {
-                        abs(dx) > v.width / 3f -> side()
-                        dy < -view.context.dpf(40f) -> up()
-                        else -> v.animate().translationX(0f).translationY(0f).alpha(1f).setDuration(150).start()
-                    }
+                    val fling = ctx.dpf(400f)
+                    val up = e.actionMasked == MotionEvent.ACTION_UP
+                    if (axis == 1 && up && (dy * dir() > ctx.dpf(20f) || vy * dir() > fling)) {
+                        v.animate().translationY(dir() * (v.height + ctx.dpf(64f))).alpha(0f).setDuration(160).withEndAction { along() }.start()
+                    } else if (axis == 2 && up && (abs(dx) > v.width / 4f || abs(vx) > fling * 2)) {
+                        v.animate().translationX(if (dx < 0) -v.width.toFloat() else v.width.toFloat()).alpha(0f).setDuration(160).withEndAction { side() }.start()
+                    } else v.animate().translationX(0f).translationY(0f).alpha(1f).setDuration(150).start()
+                    axis = 0
                     return true
                 }
             }
