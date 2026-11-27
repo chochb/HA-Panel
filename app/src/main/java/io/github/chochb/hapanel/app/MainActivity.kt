@@ -103,7 +103,14 @@ class MainActivity : Activity(), HaClient.Listener {
     }
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
-        if (Screen.onTouch(ev)) return true
+        when (Screen.onTouch(ev)) {
+            Screen.TOUCH_SWALLOW -> return true
+            // Tippen, das den Bildschirm geweckt hat: als Abbruch weitergeben (keine Aktion, Ansicht setzt Druckzustand zurück)
+            Screen.TOUCH_CANCEL -> {
+                val c = android.view.MotionEvent.obtain(ev).apply { action = android.view.MotionEvent.ACTION_CANCEL }
+                super.dispatchTouchEvent(c); c.recycle(); return true
+            }
+        }
         return super.dispatchTouchEvent(ev)
     }
 
