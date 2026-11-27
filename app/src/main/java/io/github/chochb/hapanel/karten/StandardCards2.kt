@@ -193,7 +193,9 @@ object PictureEntityCardType : CardType {
         frame.addView(iv, FrameLayout.LayoutParams(MATCH, MATCH))
         val cam = card.optString("camera_image").ifEmpty { null }
         // show_entity_picture: entity_picture der Entität statt image
-        PicUtil.load(if (card.optBoolean("show_entity_picture")) JSONObject(card.toString()).apply { remove("image") } else card, cam ?: id, p, iv)
+        val camera = if (card.optString("image").isEmpty() || cam != null) CameraImage.cameraOf(card, id) else null
+        if (camera != null) CameraImage.attach(card, camera, p, frame, iv)
+        else PicUtil.load(if (card.optBoolean("show_entity_picture")) JSONObject(card.toString()).apply { remove("image") } else card, cam ?: id, p, iv)
         val showName = card.optBoolean("show_name", true); val showState = card.optBoolean("show_state", true)
         if (showName || showState) {
             val bar = LinearLayout(ctx).apply {
@@ -238,7 +240,10 @@ object PictureGlanceCardType : CardType {
         val iv = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         frame.addView(iv, FrameLayout.LayoutParams(MATCH, MATCH))
         val ent = card.optString("entity").ifEmpty { null }
-        PicUtil.load(card, card.optString("camera_image").ifEmpty { null } ?: ent, p, iv)
+        // Kamera nur über camera_image (picture-glance: entity ist die Zustandsentität, kein Bild)
+        val camera = card.optString("camera_image").ifEmpty { null }?.let { CameraImage.cameraOf(card, null) }
+        if (camera != null && card.optString("image").isEmpty() && card.optString("image_entity").isEmpty()) CameraImage.attach(card, camera, p, frame, iv)
+        else PicUtil.load(card, card.optString("camera_image").ifEmpty { null } ?: ent, p, iv)
         val box = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(Theme.parse("var(--ha-picture-card-background-color, rgba(0, 0, 0, 0.3))") ?: 0x4D000000)
