@@ -165,7 +165,7 @@ class MainActivity : Activity(), HaClient.Listener {
         try { unregisterReceiver(screenOn) } catch (e: Exception) {}
         // seit HP-048 trennt onStop nicht mehr: hier beenden (auch bei recreate())
         stopClient()
-        holdLocks(false)
+        holdLocks(false); holdWifi(false)
         super.onDestroy()
     }
 
@@ -178,6 +178,7 @@ class MainActivity : Activity(), HaClient.Listener {
 
     override fun onStart() {
         super.onStart()
+        holdWifi(true)
         leaveBackground()
         startClient()
         handler.post(ticker)
@@ -193,7 +194,7 @@ class MainActivity : Activity(), HaClient.Listener {
     // Bis 1.55 trennte onStop die Verbindung. Schickt etwas Android schlafen
     // (goToSleep) → onStop → Display in HA „nicht verbunden“, Aufträge (set_adb, set_dashboard) kamen nicht an und
     // der adb-Rückfall lief los. Jetzt bleibt die Verbindung; Entitäten- und Karten-Abos ruhen, eine Wecksperre
-    // (CPU + WLAN) hält sie im Schlaf. Last dann: Ping alle 20 s, Messwerte alle 60 s.
+    // (CPU) hält sie im Schlaf, die WLAN-Sperre gilt immer ([holdWifi]). Last dann: Ping alle 20 s, Messwerte alle 60 s.
 
     /** Oberfläche nicht sichtbar: Verbindung halten, Abos ruhen. */
     private var background = false
@@ -227,14 +228,27 @@ class MainActivity : Activity(), HaClient.Listener {
             if (on) {
                 if (wakeLock == null) wakeLock = (getSystemService(POWER_SERVICE) as android.os.PowerManager)
                     .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "hapanel:verbindung").apply { setReferenceCounted(false) }
+                wakeLock?.acquire()
+            } else {
+                wakeLock?.takeIf { it.isHeld }?.release()
+            }
+        } catch (e: Exception) { AppLog.add("Wecksperre: ${e.message}") }
+    }
+
+    /**
+     * WLAN-Sperre (Hochleistung) ab 1.64 dauerhaft, solange die Oberfläche lebt – bis 1.63 nur im Hintergrund.
+     * Am X2i fiel nach „Bildschirm an“ (Sperre frei → WLAN-Stromsparen) der Empfang auf ~6 Mbit/s, Pongs und
+     * Bilder hingen; Displays hängen am Netzteil, Stromsparen bringt nichts.
+     */
+    private fun holdWifi(on: Boolean) {
+        try {
+            if (on) {
                 @Suppress("DEPRECATION")
                 if (wifiLock == null) wifiLock = (applicationContext.getSystemService(WIFI_SERVICE) as android.net.wifi.WifiManager)
                     .createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "hapanel:verbindung").apply { setReferenceCounted(false) }
-                wakeLock?.acquire(); wifiLock?.acquire()
-            } else {
-                wakeLock?.takeIf { it.isHeld }?.release(); wifiLock?.takeIf { it.isHeld }?.release()
-            }
-        } catch (e: Exception) { AppLog.add("Wecksperre: ${e.message}") }
+                wifiLock?.takeIf { !it.isHeld }?.acquire()
+            } else wifiLock?.takeIf { it.isHeld }?.release()
+        } catch (e: Exception) { AppLog.add("WLAN-Sperre: ${e.message}") }
     }
 
     @Deprecated("Deprecated in Java")

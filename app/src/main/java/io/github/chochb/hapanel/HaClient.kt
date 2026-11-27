@@ -45,10 +45,29 @@ class HaClient(
     val states = HashMap<String, EntityState>()
     private val main = Handler(Looper.getMainLooper())
     private val http = OkHttpClient.Builder()
-        .pingInterval(20, TimeUnit.SECONDS)
+        // ab 1.64 (HP-048): kein OkHttp-Ping mehr. Der trennte, wenn das Pong länger als 20 s brauchte – am X2i
+        // nach dem Aufwecken regelmäßig, weil das Pong hinter großen Antworten (Register, Übersetzungen, Bilder) in
+        // der Leitung wartet; nach dem Neuaufbau wurde alles erneut geladen → Schleife über 2–3 min. Jetzt [watchdog]:
+        // tot erst, wenn [SILENT_MS] lang gar nichts ankommt (jede Nachricht zählt).
         .connectTimeout(10, TimeUnit.SECONDS)
         .build()
     private var ws: WebSocket? = null
+    /** Letzte empfangene Nachricht (Empfangs-Thread), für [watchdog]. */
+    @Volatile private var lastRx = 0L
+    private val watchdog = object : Runnable {
+        override fun run() {
+            val s = ws ?: return
+            val silent = SystemClock.elapsedRealtime() - lastRx
+            if (silent > SILENT_MS) {
+                ws = null; s.cancel()
+                dropped("keine Daten seit ${silent / 1000} s")
+                return
+            }
+            // HA-Ping (Antwort „pong“ zählt als Lebenszeichen, wenn sonst nichts kommt)
+            if (authOk) s.send(JSONObject().put("id", nextId++).put("type", "ping").toString())
+            main.postDelayed(this, PING_MS)
+        }
+    }
     private var nextId = 1
     private var backoffMs = 1000L
     private var stopped = false
@@ -98,8 +117,11 @@ class HaClient(
     private fun open() {
         val url = baseUrl.trimEnd('/').replaceFirst("http", "ws") + "/api/websocket"
         val req = Request.Builder().url(url).build()
+        lastRx = SystemClock.elapsedRealtime()
+        main.removeCallbacks(watchdog); main.postDelayed(watchdog, PING_MS)
         ws = http.newWebSocket(req, object : WebSocketListener() {
             override fun onMessage(webSocket: WebSocket, text: String) {
+                lastRx = SystemClock.elapsedRealtime()
                 // JSON im Empfangs-Thread lesen (große Antworten wie Registry/Übersetzungen blockierten sonst
                 // den Hauptthread mehrere Sekunden); verarbeitet wird weiter im Hauptthread.
                 val msgs = parse(text)
@@ -118,6 +140,7 @@ class HaClient(
 
     private fun dropped(why: String) {
         ws = null
+        main.removeCallbacks(watchdog)
         if (stopped) return
         listener.onConnection("$why – neu in ${backoffMs / 1000} s", false)
         main.postDelayed({ connect() }, backoffMs)
@@ -399,5 +422,8 @@ class HaClient(
 
     companion object {
         const val TAG = "HaPanel"
+        /** HA-Ping alle 20 s; als getrennt gilt die Verbindung erst nach 75 s ohne jede Nachricht. */
+        const val PING_MS = 20_000L
+        const val SILENT_MS = 75_000L
     }
 }
