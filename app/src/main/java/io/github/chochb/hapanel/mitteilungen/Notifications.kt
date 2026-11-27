@@ -139,7 +139,7 @@ object Notifications {
         AppLog.add("Mitteilung" + (if (live) " (live)" else "") + ": ${n.optString("title").ifEmpty { n.optString("message") }.take(60)}")
         // Live-Aktivitäten aktualisieren still; nur das erste Mal (bzw. ohne alert_once) melden
         val alert = !live || (known < 0 && !truthy(d.opt("alert_once")))
-        if (alert && seen.add(tag + ":" + n.optLong("created"))) {
+        if (alert && seen.add(tag + ":" + n.optLong("created")) && !muted(tag)) {
             if (!quiet(d)) Screen.setOn(true)
             if (loud(d)) playSound()
             if (!live) showBanner(n)
@@ -159,10 +159,79 @@ object Notifications {
         for (i in 0 until (list?.length() ?: 0)) list?.optJSONObject(i)?.let { items.add(it) }
         // nach dem Verbinden: neue (verpasste) Mitteilungen einmal zeigen, bekannte still übernehmen
         items.lastOrNull { it.optString("tag") !in before && !isLive(it) }?.let { n ->
-            if (seen.add(n.optString("tag") + ":" + n.optLong("created"))) { if (!quiet(data(n))) Screen.setOn(true); showBanner(n) }
+            if (seen.add(n.optString("tag") + ":" + n.optLong("created")) && !muted(n.optString("tag"))) { if (!quiet(data(n))) Screen.setOn(true); showBanner(n) }
         }
         if (bannerTag != null && items.none { it.optString("tag") == bannerTag }) hideBanner()
         refresh()
+    }
+
+    // --- Stumm (ab 1.81): Halten ohne hold_action ---------------------------------------------------------------
+
+    /** Stummgeschaltete Mitteilungen (tag): Aktualisierungen ohne Banner, Ton und Wecken. */
+    private val mutedTags = HashSet<String>()
+
+    /** Alle Mitteilungen stumm bis (ms, Prefs „notif_mute_until“). */
+    private fun mutedUntil(): Long = host?.prefs?.getLong("notif_mute_until", 0L) ?: 0L
+
+    fun muted(tag: String): Boolean = tag in mutedTags || mutedUntil() > System.currentTimeMillis()
+
+    /** Text für die Einstellungsseite. */
+    fun muteText(): String {
+        val until = mutedUntil()
+        val parts = ArrayList<String>()
+        if (until > System.currentTimeMillis()) parts += "Alle bis " + android.text.format.DateFormat.format("HH:mm", until)
+        if (mutedTags.isNotEmpty()) parts += "${mutedTags.size} einzeln"
+        return parts.joinToString(", ").ifEmpty { "Aus" }
+    }
+
+    fun unmuteAll() { mutedTags.clear(); host?.prefs?.edit()?.remove("notif_mute_until")?.apply(); AppLog.add("Mitteilungen: Stumm aufgehoben"); refresh() }
+
+    private fun muteFor(ms: Long) {
+        host?.prefs?.edit()?.putLong("notif_mute_until", System.currentTimeMillis() + ms)?.apply()
+        AppLog.add("Mitteilungen stumm für ${ms / 60000} min"); refresh()
+    }
+
+    /** Bis morgen früh (7 Uhr). */
+    private fun untilMorning(): Long {
+        val c = java.util.Calendar.getInstance()
+        c.add(java.util.Calendar.DAY_OF_YEAR, if (c.get(java.util.Calendar.HOUR_OF_DAY) < 7) 0 else 1)
+        c.set(java.util.Calendar.HOUR_OF_DAY, 7); c.set(java.util.Calendar.MINUTE, 0); c.set(java.util.Calendar.SECOND, 0)
+        return c.timeInMillis - System.currentTimeMillis()
+    }
+
+    /** Auswahl „Stumm“: diese Mitteilung, alle laufenden (bei mehreren), alle für eine Zeit; Aufheben, wenn stumm. */
+    private fun muteMenu(n: JSONObject) {
+        val a = host ?: return
+        val tag = n.optString("tag")
+        val dlg = HaDialog(a, "Stumm", n.optString("title").ifEmpty { n.optString("message") }.take(60))
+        dlg.content.setPadding(a.space(6), a.space(4), a.space(6), a.space(2))
+        fun entry(icon: String, text: String, f: () -> Unit) {
+            val r = LinearLayout(a).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = a.dpi(48)
+                background = HaUi.pressable(a, C.TEXT, 0f); isClickable = true
+                setOnClickListener { f(); dlg.dismiss() }
+            }
+            r.addView(IconView(a, 24, false).apply { set(icon, StateColor.ICON, false) }, LinearLayout.LayoutParams(a.dpi(24), a.dpi(24)))
+            r.addView(TextView(a).apply { this.text = text; haFont("m", 14f); setTextColor(C.TEXT) },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = a.dpi(16) })
+            dlg.content.addView(r, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        if (tag in mutedTags) entry("mdi:bell-ring-outline", "Diese Mitteilung wieder melden") { mutedTags.remove(tag); refresh() }
+        else entry("mdi:bell-off-outline", "Diese Mitteilung stummschalten") { mutedTags.add(tag); if (bannerTag == tag) hideBanner(); refresh() }
+        if (items.size > 1) entry("mdi:bell-off", "Alle laufenden Mitteilungen stummschalten (${items.size})") {
+            mutedTags.addAll(items.map { it.optString("tag") }); hideBanner(); refresh()
+        }
+        dlg.content.addView(TextView(a).apply { text = "Alle Mitteilungen stummschalten für"; haFont("s", 12f); setTextColor(C.DIM); setPadding(0, a.dpi(12), 0, a.dpi(4)) })
+        val chips = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
+        for ((label, ms) in listOf("15 Min" to 15 * 60_000L, "1 Std" to 3_600_000L, "4 Std" to 4 * 3_600_000L, "Bis 7 Uhr" to -1L)) {
+            chips.addView(dlg.button(label, false) { muteFor(if (ms < 0) untilMorning() else ms); hideBanner(); dlg.dismiss() },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = a.dpi(6) })
+        }
+        dlg.content.addView(chips, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        if (mutedUntil() > System.currentTimeMillis() || mutedTags.isNotEmpty())
+            entry("mdi:bell-ring", "Stummschaltung aufheben (${muteText()})") { unmuteAll() }
+        dlg.footerAction("Abbrechen", false) { dlg.dismiss() }
+        dlg.show()
     }
 
     // --- Rückmeldungen an die Integration ---------------------------------------------------------------------
@@ -341,7 +410,7 @@ object Notifications {
         }
         // Tippen/Halten (ab 1.79): tap_action/hold_action wie im Dashboard, sonst clickAction/longClickAction
         card.setOnClickListener { if (runAction(n, false)) hideBanner() else if (!isSticky(n)) hideBanner() }
-        card.setOnLongClickListener { if (runAction(n, true)) { hideBanner(); true } else false }
+        card.setOnLongClickListener { if (runAction(n, true)) hideBanner() else muteMenu(n); true }
         // nach oben wischen: Banner ausblenden (bleibt in der Liste), zur Seite: wegwischen
         card.setOnTouchListener(SwipeAway(card, { swipeDir() }, { hideBanner() }, { dismiss(n.optString("tag")) }))
         return card
@@ -397,6 +466,7 @@ object Notifications {
         // abgelaufene (timeout) entfernen; die Integration meldet sie ebenfalls
         val now = System.currentTimeMillis()
         items.removeAll { it.has("expires") && it.optLong("expires") <= now }
+        mutedTags.retainAll(items.map { it.optString("tag") }.toSet())
         if (a != null && box != null) {
             clocks.clear()
             box.removeAllViews()
@@ -440,7 +510,7 @@ object Notifications {
         row.background = cardBg(a, surface(), radiusDp = 24f)
         // Tippen: ganze Mitteilung (Tasten, Bild) als Banner
         row.setOnClickListener { if (!runAction(n, false)) showBanner(n) }
-        row.setOnLongClickListener { runAction(n, true) || run { showBanner(n); true } }
+        row.setOnLongClickListener { if (!runAction(n, true)) muteMenu(n); true }
         // nach oben (oder zur Seite) wischen: einklappen, läuft als Leuchtbalken weiter
         row.setOnTouchListener(SwipeAway(row, { swipeDir() }, { collapse(n.optString("tag")) }, { collapse(n.optString("tag")) }))
         return row
