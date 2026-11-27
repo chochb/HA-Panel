@@ -43,7 +43,7 @@ object CameraImage {
         fun stillUrl(): String? = p.state(cam)?.attrs?.optString("entity_picture")?.ifEmpty { null }
         fun loadStill() {
             val u = stillUrl() ?: return
-            Images.load(u + (if (u.contains('?')) "&" else "?") + "_t=" + System.currentTimeMillis(), iv, size, cache = false)
+            Images.load(u + (if (u.contains('?')) "&" else "?") + "_t=" + System.currentTimeMillis(), iv, size, useCache = false)
         }
         p.bind(cam) { stillUrl()?.let { Images.load(it, iv, size) } }
         val refresh = object : Runnable {

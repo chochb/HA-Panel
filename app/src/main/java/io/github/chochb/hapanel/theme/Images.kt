@@ -31,13 +31,13 @@ object Images {
      *  IllegalArgumentException (Absturz beim Kaltstart mit Theme-Hintergrund „/local/…“, 22.11.2026). */
     fun valid(full: String): Boolean = full.toHttpUrlOrNull() != null
 
-    fun load(url: String?, into: ImageView, sizePx: Int, onDone: ((Boolean) -> Unit)? = null, cache: Boolean = true) {
+    fun load(url: String?, into: ImageView, sizePx: Int, useCache: Boolean = true, onDone: ((Boolean) -> Unit)? = null) {
         // "null": JSONObject.optString liefert für JSON-null den Text "null" (Absturz „Invalid URL port: 8123null“, 21.11.2026)
         if (url.isNullOrEmpty() || url == "null") { into.setImageDrawable(null); into.tag = null; onDone?.invoke(false); return }
         val full = abs(url)
         if (into.tag == full && into.drawable != null) { onDone?.invoke(true); return }
         into.tag = full
-        if (cache) this.cache.get(full)?.let { into.setImageBitmap(it); onDone?.invoke(true); return }
+        if (useCache) cache.get(full)?.let { into.setImageBitmap(it); onDone?.invoke(true); return }
         val req = try {
             Request.Builder().url(full).apply { if (!url.contains("token=") && !url.contains("authSig=")) header("Authorization", "Bearer $token") }.build()
         } catch (e: IllegalArgumentException) {
@@ -52,7 +52,7 @@ object Images {
                 val bytes = response.use { if (it.isSuccessful) it.body.bytes() else null }
                 val bmp = bytes?.let { decode(it, sizePx) }
                 main.post {
-                    if (bmp != null && cache) this.cache.put(full, bmp)
+                    if (bmp != null && useCache) cache.put(full, bmp)
                     if (into.tag == full) {
                         if (bmp != null) into.setImageBitmap(bmp)
                         onDone?.invoke(bmp != null)
