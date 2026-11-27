@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import android.util.Log
+import kotlin.system.exitProcess
 
 /**
  * Selbstneustart nach einem Absturz (HP-060, Variante „nur Selbstneustart“): Ein unerwarteter Fehler plant über den
@@ -25,14 +26,21 @@ object CrashRestart {
         val app = ctx.applicationContext
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
-            try { onCrash(app, e) } catch (_: Throwable) {}
+            val handled = try { onCrash(app, e) } catch (_: Throwable) { false }
+            if (handled) {
+                // ab 1.67: Prozess selbst beenden statt Standard-Handler, sonst bleibt der System-Dialog
+                // „HA Panel wurde beendet“ über dem neu gestarteten Dashboard stehen (Test HP-060, 27.11.2026)
+                android.os.Process.killProcess(android.os.Process.myPid())
+                exitProcess(10)
+            }
             previous?.uncaughtException(t, e)
         }
     }
 
-    private fun onCrash(ctx: Context, e: Throwable) {
+    /** true, wenn der Absturz übernommen ist (Autostart an): dann ohne System-Dialog beenden. */
+    private fun onCrash(ctx: Context, e: Throwable): Boolean {
         Log.e("HaPanelLog", "Absturz", e)
-        if (!Autostart.enabled(ctx)) return
+        if (!Autostart.enabled(ctx)) return false
         val prefs = ctx.getSharedPreferences("cfg", Context.MODE_PRIVATE)
         val now = SystemClock.elapsedRealtime()
         val recent = prefs.getString("crash_times", "").orEmpty().split(',').mapNotNull { it.toLongOrNull() }
@@ -41,11 +49,12 @@ object CrashRestart {
         // commit(): der Prozess endet gleich danach
         prefs.edit().putString("crash_times", CrashBudget.remember(recent, now, MAX, WINDOW_MS).joinToString(",")).commit()
         AppLog.add("Absturz: ${e.javaClass.simpleName}: ${e.message} – ${if (ok) "Neustart in ${DELAY_MS / 1000} s" else "kein Neustart ($MAX in 5 min)"}")
-        if (!ok) return
+        if (!ok) return true  // Wächter des Autostart-Dienstes übernimmt
         val pi = PendingIntent.getActivity(ctx, 4712,
             Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
             PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         am.set(AlarmManager.ELAPSED_REALTIME, now + DELAY_MS, pi)
+        return true
     }
 }

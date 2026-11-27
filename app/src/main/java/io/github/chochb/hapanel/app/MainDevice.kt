@@ -1,0 +1,229 @@
+package io.github.chochb.hapanel
+
+import android.graphics.Color
+import android.app.Activity
+import android.content.Intent
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.view.Gravity
+import android.view.View
+import android.view.ViewConfiguration
+import kotlin.math.abs
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+import org.json.JSONArray
+import org.json.JSONObject
+
+// Anmeldung bei der Integration und Aufträge von dort (Theme, Kopfzeile, Modus, Nacht, Dashboard, Hardware-Ereignisse), aus MainActivity ausgelagert (HP-061).
+
+internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, level: Int = if (withCaps) 5 else 0) {
+    val dm = resources.displayMetrics
+    val id = android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: "unbekannt"
+    val name = prefs.getString("name", "")?.ifEmpty { null } ?: "${android.os.Build.MODEL} · $dashboard"
+    val payload = JSONObject().put("type", "hapanel/device/subscribe").put("device_id", id).put("name", name)
+        .put("model", android.os.Build.MODEL).put("width", dm.widthPixels).put("height", dm.heightPixels)
+        .put("density", dm.density.toDouble()).put("app_version", BuildConfigLite.VERSION).put("dashboard", dashboard)
+    deviceId = id
+    if (withCaps) payload.put("theme", Theme.stateJson())   // ab Integration 0.7.0; aeltere lehnt ab -> ohne erneut
+    if (level >= 2) payload.put("network", Stats.network()).put("takes_over", org.json.JSONArray(Stats.takesOver(this)))   // ab Integration 0.9.0
+    if (level >= 5) payload.put("hardware", Stats.hardware(this))   // ab Integration 0.26.0 (ältere lehnt ab -> Stufe tiefer)
+    hardwareOk = false
+    // ab Integration 0.15.0: Schlüssel des Displays ("" = noch keiner; die Integration gibt ihn bei Freigabe aus)
+    if (level >= 3) payload.put("key", prefs.getString(PANEL_KEY, "") ?: "")
+    // ab Integration 0.18: Zugangsart, damit die Integration einen Refresh-Token ausstellt bzw. prüft
+    if (level >= 4) payload.put("login", JSONObject().put("type", when { !auth.usesRefresh -> "token"; auth.broken -> "broken"; else -> "refresh" })
+        .put("client_id", auth.clientId).put("hash", auth.refreshHash()))
+    if (withCaps) try { payload.put("capabilities", Capabilities.build(this)) } catch (e: Exception) { AppLog.add("Faehigkeiten nicht lesbar: ${e.message}") }
+    c.subscribe(payload, onResult = { ok, msg ->
+        // aeltere Integration kennt "capabilities" nicht: ohne erneut anmelden
+        if (!ok && withCaps && msg.optJSONObject("error")?.optString("code") == "invalid_format") {
+            AppLog.add(when { level >= 5 -> "Integration kennt Geraeteangaben nicht - Anmeldung ohne"; level >= 4 -> "Integration kennt Zugangsart nicht - Anmeldung ohne"; level >= 3 -> "Integration kennt Schluessel nicht - Anmeldung ohne"; level >= 2 -> "Integration kennt Netz/Uebernahmen nicht - Anmeldung ohne"; else -> "Integration kennt Faehigkeiten nicht - Anmeldung ohne" })
+            handler.post { if (client === c && connected) { if (level >= 2) registerDevice(c, true, level - 1) else registerDevice(c, false) } }
+            return@subscribe
+        }
+        val result = msg.optJSONObject("result")
+        // Schlüssel beim Übergang eines bekannten Displays (Integration 0.15.0)
+        result?.optString("key")?.ifEmpty { null }?.let { k -> prefs.edit().putString(PANEL_KEY, k).commit(); AppLog.add("Schluessel von der Integration erhalten") }
+        // noch nicht freigegeben: kein Gerät, keine Aufträge – auf das Ereignis „approved“ warten
+        if (ok && result?.optBoolean("pending") == true) {
+            val text = if (result.optString("reason") == "key") "Anmeldung ohne gültigen Schlüssel – in Home Assistant unter Einstellungen → Reparaturen freigeben"
+                else "Wartet auf Freigabe in Home Assistant (Einstellungen → Reparaturen)"
+            runOnUiThread { notify(text, 120_000, error = false) }
+            return@subscribe
+        }
+        if (ok && level >= 5) { hardwareOk = true; handler.postDelayed(reportHw, 1000) }
+        AppLog.add(if (ok) "bei der Integration angemeldet" else "Integration nicht verfuegbar: ${msg.optJSONObject("error")?.optString("message")}")
+        if (ok) loadCustomIcons(c)
+        // Hell/Dunkel je Display (ab Integration 0.18)
+        result?.optString("mode")?.ifEmpty { null }?.let { m -> applyMode(m) }
+        // Grundtheme je Display (ab Integration 0.23)
+        result?.takeIf { it.has("theme") }?.let { r -> applyProfileTheme(r.optString("theme")) }
+        // Titelleiste je Display (ab Integration 0.22)
+        result?.takeIf { it.has("header") }?.let { r -> applyHeader(r.optBoolean("header", true)) }
+        // Schalter „Dunkelmodus“ der Integration (ab 0.8.2) steht in der Anmeldeantwort
+        msg.optJSONObject("result")?.takeIf { it.has("night") }?.let { applyNight(c, it.optBoolean("night"), null) }
+        // Bildschirm: gespeicherte Einstellungen der Integration übernehmen, dann Zustand melden (ab Integration 0.10)
+        msg.optJSONObject("result")?.takeIf { it.has("screen") }?.let { r -> runOnUiThread { Screen.configure(r.optJSONObject("screen") ?: JSONObject()) } }
+        // HA laedt eigene Integrationen nach dem Start verzoegert: spaeter erneut versuchen
+        if (!ok) handler.postDelayed({ if (client === c && connected) registerDevice(c) }, 30_000)
+    }) { ev ->
+        when (ev.optString("type")) {
+            // Freigabe in HA: Schlüssel speichern und damit neu anmelden
+            "approved" -> {
+                prefs.edit().putString(PANEL_KEY, ev.optString("key")).commit()
+                AppLog.add("In Home Assistant freigegeben")
+                handler.post { if (client === c && connected) { runOnUiThread { notify("In Home Assistant freigegeben", 4000, error = false) }; registerDevice(c) } }
+            }
+            "rejected" -> runOnUiThread { notify("In Home Assistant abgelehnt") }
+            "set_mode" -> applyMode(ev.optString("mode"))
+            "set_header" -> applyHeader(ev.optBoolean("show", true))
+            "set_theme" -> applyProfileTheme(ev.optString("theme"))
+            // neuer Zugang (Refresh-Token) von der Integration; die laufende Verbindung bleibt, die nächste nutzt ihn
+            "set_login" -> {
+                val rt = ev.optString("refresh_token"); val cid = ev.optString("client_id")
+                val ok = rt.isNotEmpty() && cid.isNotEmpty()
+                if (ok) { auth.setLogin(rt, cid); AppLog.add("Neuer Zugang von der Integration") }
+                ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", ok)) { _, _ -> } }
+            }
+            "set_dashboard" -> setDashboard(ev)
+            "set_night" -> setNight(ev)
+            "icons_updated" -> loadCustomIcons(c)
+            // ab 1.54 (HP-047): adb ein/aus auf Auftrag der Integration, danach Zustand melden
+            "set_adb" -> {
+                val ok = AdbCtl.set(this, ev.optBoolean("enabled"))
+                AppLog.add("adb " + (if (ev.optBoolean("enabled")) "ein" else "aus") + (if (ok) "" else " – nicht erlaubt"))
+                ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", ok)) { _, _ -> } }
+                handler.postDelayed({ reportAdb() }, 500)
+            }
+            // ab 1.57 (HP-040): Relais schalten (relay ab 0), danach Zustand melden
+            "set_relay" -> {
+                val ok = Hardware.setRelay(ev.optInt("relay", -1), ev.optBoolean("on"))
+                ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", ok)) { _, _ -> } }
+            }
+            "set_screen" -> runOnUiThread {
+                Screen.configure(ev)
+                ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", true)) { _, _ -> } }
+            }
+        }
+    }
+}
+
+/** Tastendruck an die Integration (Ereignis-Entitäten); ältere Integration kennt den Befehl nicht. */
+internal fun MainActivity.sendHwEvent(source: String, press: String) {
+    val c = client ?: return
+    if (deviceId.isEmpty()) return
+    c.request(JSONObject().put("type", "hapanel/device/event").put("device_id", deviceId).put("source", source).put("press", press)) { _, _ -> }
+}
+
+/** adb-Zustand an die Integration (eigene Meldung: ältere Integration lehnt „adb“ ab, ohne andere Werte zu verlieren). */
+internal fun MainActivity.reportAdb() {
+    val c = client ?: return
+    if (deviceId.isEmpty()) return
+    c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("adb", AdbCtl.state(this))) { _, _ -> }
+}
+
+internal fun MainActivity.reportTheme() {
+    val c = client ?: return
+    if (deviceId.isEmpty()) return
+    val st = Theme.stateJson()
+    if (st.toString() == lastThemeState) return
+    lastThemeState = st.toString()
+    c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("theme", st)) { _, _ -> }
+}
+
+/** Zurück aus einer Unteransicht: back_path, sonst die zuletzt besuchte Hauptansicht. */
+internal fun MainActivity.goBack(view: JSONObject) {
+    val bp = view.optString("back_path").ifEmpty { null }
+    if (bp != null) { navigate(bp); return }
+    lastSwipeDir = 0; viewIndex = lastMain; viewExplicit = false; navPending = true; render()
+}
+
+/** Auswahl „Theme“ je Display aus der Integration (ab 0.23): Grundtheme wie das Profil-Theme im Browser. */
+internal fun MainActivity.applyProfileTheme(name: String) {
+    val n = name.ifEmpty { null }
+    prefs.edit().putString("profile_theme", n).apply()
+    runOnUiThread { if (Theme.setProfileTheme(n)) { AppLog.add("Theme von der Integration: ${n ?: "Profil"}"); reportTheme(); requestRender("grundtheme") } }
+}
+
+/** Schalter „Titelleiste“ je Display aus der Integration (ab Integration 0.22). */
+internal fun MainActivity.applyHeader(show: Boolean) {
+    if (prefs.getBoolean("header", true) == show && prefs.contains("header")) return
+    prefs.edit().putBoolean("header", show).apply()
+    AppLog.add("Titelleiste von der Integration: ${if (show) "an" else "aus"}")
+    requestRender("titelleiste", rebuild = false)
+}
+
+/** Hell/Dunkel/Automatisch je Display aus der Integration (ab 0.18). */
+internal fun MainActivity.applyMode(mode: String) {
+    // speichern: beim nächsten Start gleich im richtigen Modus bauen (sonst Neuaufbau nach dem Anmelden)
+    prefs.edit().putString("mode", mode).apply()
+    runOnUiThread {
+        if (Theme.setMode(mode)) { AppLog.add("Modus von der Integration: $mode"); reportTheme(); requestRender("modus") }
+    }
+}
+
+/** Auftrag: Schalter „Dunkelmodus“ der Integration (gilt bei Theme-Modus Automatisch). */
+internal fun MainActivity.setNight(ev: JSONObject) {
+    val c = client ?: return
+    applyNight(c, ev.optBoolean("dark"), ev.optString("request_id"))
+}
+
+internal fun MainActivity.applyNight(c: HaClient, dark: Boolean, requestId: String?) {
+    prefs.edit().putBoolean("night", dark).apply()
+    val visual = Theme.setNight(dark)
+    if (visual) AppLog.add("Dunkelmodus von der Integration: ${if (dark) "an" else "aus"}")
+    if (requestId != null) c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", requestId).put("ok", true)) { _, _ -> }
+    reportTheme()
+    if (visual) requestRender("nacht")
+}
+
+/** Fremdsymbole aus der Integration holen; bei Aenderung zwischenspeichern und neu aufbauen. */
+internal fun MainActivity.loadCustomIcons(c: HaClient) {
+    CustomIcons.load(c) { changed, json ->
+        if (!changed) return@load
+        prefs.edit().putString("custom_icons", json).apply()
+        requestRender("fremdsymbole")
+    }
+}
+
+/** Fehlerantwort: englischer Text (aeltere Integration zeigt ihn roh), dazu error_key und ggf. error_detail. */
+internal fun MainActivity.errorReply(key: String, text: String, detail: String? = null): JSONObject =
+    JSONObject().put("error", text).put("error_key", key).apply { if (!detail.isNullOrEmpty()) put("error_detail", detail) }
+
+/** render_result schicken; lehnt eine aeltere Integration error_key/error_detail ab (invalid_format), ohne sie erneut. */
+internal fun MainActivity.sendResult(c: HaClient, res: JSONObject) {
+    c.request(res) { ok, msg ->
+        if (!ok && res.has("error_key") && msg.optJSONObject("error")?.optString("code") == "invalid_format") {
+            res.remove("error_key"); res.remove("error_detail"); res.remove("id")
+            c.request(res) { _, _ -> }
+        }
+    }
+}
+
+/** Auftrag der Integration (Auswahl „Dashboard“): anderes Dashboard anzeigen (wie per adb --es dashboard). */
+internal fun MainActivity.setDashboard(ev: JSONObject) {
+    val c = client ?: return
+    val path = ev.optString("url_path").trim()
+    val res = JSONObject().put("type", "hapanel/device/render_result").put("request_id", ev.optString("request_id"))
+    if (path.isEmpty()) {
+        val e = errorReply("url_path_missing", "Dashboard path is missing")
+        for (k in e.keys()) res.put(k, e.get(k))
+        sendResult(c, res); return
+    }
+    c.request(res.put("ok", true).put("dashboard", path)) { _, _ -> }
+    AppLog.add("Dashboard von der Integration: $path")
+    handler.postDelayed({
+        prefs.edit().putString("dashboard", path).remove("layout").apply()
+        stopClient()
+        subscribedIds = emptySet()
+        viewIndex = 0; viewExplicit = false
+        loadCache()
+        render(true)
+        startClient()
+    }, 300)
+}

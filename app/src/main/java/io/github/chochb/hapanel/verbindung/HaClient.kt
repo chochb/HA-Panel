@@ -285,28 +285,18 @@ class HaClient(
     /** Komprimiertes subscribe_entities-Format: a = add, c = change (+/-), r = remove. */
     private fun applyEvent(ev: JSONObject) {
         val changed = HashSet<String>()
-        ev.optJSONObject("a")?.let { a ->
-            for (id in a.keys()) {
-                val o = a.getJSONObject(id)
-                val ns = EntityState.fromCompressed(o)
-                if (preds.containsKey(id)) { real[id] = ns; settle(id) } else states[id] = ns
-                changed += id
-            }
+        val e = EntityEvent.parse(ev)
+        for ((id, ns) in e.adds) {
+            if (preds.containsKey(id)) { real[id] = ns; settle(id) } else states[id] = ns
+            changed += id
         }
-        ev.optJSONObject("c")?.let { c ->
-            for (id in c.keys()) {
-                val diff = c.getJSONObject(id)
-                val st = real[id] ?: states[id] ?: continue
-                st.applyDiff(diff)
-                settle(id)
-                changed += id
-            }
+        for ((id, diff) in e.changes) {
+            val st = real[id] ?: states[id] ?: continue
+            st.applyDiff(diff)
+            settle(id)
+            changed += id
         }
-        ev.optJSONArray("r")?.let { r ->
-            for (i in 0 until r.length()) {
-                states.remove(r.getString(i)); real.remove(r.getString(i)); preds.remove(r.getString(i)); changed += r.getString(i)
-            }
-        }
+        for (id in e.removes) { states.remove(id); real.remove(id); preds.remove(id); changed += id }
         if (changed.isEmpty()) return
         val now = SystemClock.uptimeMillis()
         for (id in changed) pending.remove(id)?.let { listener.onLatency(id, now - it) }
