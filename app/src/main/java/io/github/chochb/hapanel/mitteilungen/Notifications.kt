@@ -157,6 +157,14 @@ object Notifications {
         runCatching { RingtoneManager.getRingtone(a, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))?.play() }
     }
 
+    /** Fläche deckend: Dialogfarbe des Themes über dem Seitenhintergrund (Glas-Themes haben halbtransparente Karten). */
+    private fun surface(): Int {
+        val top = C.DIALOG; val base = C.BG or 0xFF000000.toInt()
+        val a = Color.alpha(top) / 255f
+        fun mix(t: Int, b: Int) = (t * a + b * (1 - a)).toInt().coerceIn(0, 255)
+        return Color.rgb(mix(Color.red(top), Color.red(base)), mix(Color.green(top), Color.green(base)), mix(Color.blue(top), Color.blue(base)))
+    }
+
     private fun accent(d: JSONObject): Int =
         d.optString("color").ifEmpty { null }?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: C.PRIMARY
 
@@ -199,7 +207,7 @@ object Notifications {
         val col = accent(d)
         val card = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
-            background = cardBg(a, C.DIALOG)
+            background = cardBg(a, surface())
             elevation = a.dpf(8f)
             setPadding(a.dpi(16), a.dpi(12), a.dpi(8), a.dpi(12))
         }
@@ -318,7 +326,7 @@ object Notifications {
         val col = accent(d)
         val row = LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = cardBg(a, C.DIALOG, radiusDp = 24f); elevation = a.dpf(6f)
+            background = cardBg(a, surface(), radiusDp = 24f); elevation = a.dpf(6f)
             setPadding(a.dpi(8), a.dpi(4), a.dpi(16), a.dpi(4)); minimumHeight = a.dpi(48)
         }
         row.addView(IconView(a, 32, true).apply { set(icon(d), col) }, LinearLayout.LayoutParams(a.dpi(32), a.dpi(32)))
@@ -330,7 +338,7 @@ object Notifications {
         texts.addView(liveExtras(a, n, col))
         row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = a.dpi(12) })
         row.isClickable = true
-        row.background = cardBg(a, C.DIALOG, radiusDp = 24f)
+        row.background = cardBg(a, surface(), radiusDp = 24f)
         // Tippen: ganze Mitteilung (Tasten, Bild) als Banner
         row.setOnClickListener {
             val click = d.optString("clickAction").ifEmpty { d.optString("url") }

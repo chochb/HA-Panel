@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "1.77", "date": "2026-11-27", "kind": "app", "type": "mitteilungen", "text": "Banner und Live-Leiste deckend (Glas-Themes ließen die Seite durchscheinen)."},
     {"version": "1.76", "date": "2026-11-27", "kind": "app", "type": "mitteilungen", "text": "Mitteilungen aus notify.hapanel_<display> (Integration 0.41.0, Companion-Format): Banner oben im Theme mit Symbol, Farbe, Bild und Tasten; Live-Aktivitäten (live_update) als Leiste mit Fortschritt und Countdown; Liste auf der Einstellungsseite (HP-074/HP-075)."},
     {"version": "1.75", "date": "2026-11-27", "kind": "app", "type": "einstellungen", "text": "Einstellungsseite per Pfad /<dashboard>/__settings aufrufbar (Intent nav, für HA Panel Dev)."},
     {"version": "1.74", "date": "2026-11-27", "kind": "app", "type": "einstellungen", "text": "Einstellungsseite: Symbole vor den Kartentiteln mittig zur Titelzeile und bündig mit den Zeilensymbolen (waren nach unten/links versetzt)."},
