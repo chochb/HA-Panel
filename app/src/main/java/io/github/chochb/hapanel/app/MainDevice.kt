@@ -107,6 +107,10 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
                 val ok = Hardware.setRelay(ev.optInt("relay", -1), ev.optBoolean("on"))
                 ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", ok)) { _, _ -> } }
             }
+            // ab 1.76 (HP-074/HP-075): Mitteilungen und Live-Aktivitäten (Integration ab 0.41.0)
+            "notify" -> runOnUiThread { Notifications.add(ev.optJSONObject("notification")) }
+            "notify_clear" -> runOnUiThread { Notifications.clear(ev.optString("tag")) }
+            "notify_sync" -> runOnUiThread { Notifications.sync(ev.optJSONArray("notifications")) }
             "set_screen" -> runOnUiThread {
                 Screen.configure(ev)
                 ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", true)) { _, _ -> } }

@@ -1,0 +1,369 @@
+package io.github.chochb.hapanel
+
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.media.RingtoneManager
+import android.os.Handler
+import android.os.Looper
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.abs
+
+/**
+ * Mitteilungen und Live-Aktivitäten (ab 1.76, HP-074/HP-075) aus dem Dienst notify.hapanel_<display> der Integration
+ * (ab 0.41.0), Datenformat der Companion App. Anzeige als Ebene über der Activity (DecorView), damit sie einen
+ * Neuaufbau der Seite übersteht:
+ *  - Banner oben (Titel, Text, Symbol, Farbe, Bild, Tasten), verschwindet nach einer Weile, außer `sticky`;
+ *  - Live-Aktivitäten (`live_update`) als schmale Leiste unter der Kopfzeile, aktualisiert per gleichem `tag`,
+ *    mit Fortschritt (`progress`/`progress_max`) und laufender Uhr (`chronometer` + `when`).
+ * Die Integration hält die Liste; beim Verbinden kommt sie vollständig (notify_sync).
+ */
+object Notifications {
+    private val handler = Handler(Looper.getMainLooper())
+    private var host: MainActivity? = null
+    private var layer: FrameLayout? = null
+    private var liveBox: LinearLayout? = null
+    private var bannerBox: FrameLayout? = null
+    private var bannerTag: String? = null
+
+    /** Offene Mitteilungen in Eingangsreihenfolge (älteste zuerst). */
+    val items = ArrayList<JSONObject>()
+    private val seen = HashSet<String>()
+
+    /** Liste geändert (Einstellungsseite). */
+    var onChange: (() -> Unit)? = null
+
+    private const val BANNER_MS = 10_000L
+
+    fun attach(a: MainActivity) {
+        host = a
+        val decor = a.window.decorView as? ViewGroup ?: return
+        layer?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        val l = FrameLayout(a).apply { isClickable = false; isFocusable = false; elevation = a.dpf(12f) }
+        val col = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        bannerBox = FrameLayout(a)
+        liveBox = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        col.addView(bannerBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        col.addView(liveBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        l.addView(col, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+        decor.addView(l, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        layer = l
+        bannerTag = null
+        refresh()
+    }
+
+    fun detach(a: MainActivity) { if (host === a) { host = null; layer = null; liveBox = null; bannerBox = null } }
+
+    // --- Aufträge der Integration -----------------------------------------------------------------------------
+
+    fun add(n: JSONObject?) {
+        n ?: return
+        val tag = n.optString("tag").ifEmpty { return }
+        val known = items.indexOfFirst { it.optString("tag") == tag }
+        if (known >= 0) items[known] = n else items.add(n)
+        val d = data(n)
+        val live = isLive(n)
+        AppLog.add("Mitteilung" + (if (live) " (live)" else "") + ": ${n.optString("title").ifEmpty { n.optString("message") }.take(60)}")
+        // Live-Aktivitäten aktualisieren still; nur das erste Mal (bzw. ohne alert_once) melden
+        val alert = !live || (known < 0 && !truthy(d.opt("alert_once")))
+        if (alert && seen.add(tag + ":" + n.optLong("created"))) {
+            if (!quiet(d)) Screen.setOn(true)
+            if (loud(d)) playSound()
+            if (!live) showBanner(n)
+        }
+        if (bannerTag == tag && !live) showBanner(n)
+        refresh()
+    }
+
+    fun clear(tag: String) {
+        if (items.removeAll { it.optString("tag") == tag }) refresh()
+        if (bannerTag == tag) hideBanner()
+    }
+
+    fun sync(list: JSONArray?) {
+        val before = items.map { it.optString("tag") }.toSet()
+        items.clear()
+        for (i in 0 until (list?.length() ?: 0)) list?.optJSONObject(i)?.let { items.add(it) }
+        // nach dem Verbinden: neue (verpasste) Mitteilungen einmal zeigen, bekannte still übernehmen
+        items.lastOrNull { it.optString("tag") !in before && !isLive(it) }?.let { n ->
+            if (seen.add(n.optString("tag") + ":" + n.optLong("created"))) { if (!quiet(data(n))) Screen.setOn(true); showBanner(n) }
+        }
+        if (bannerTag != null && items.none { it.optString("tag") == bannerTag }) hideBanner()
+        refresh()
+    }
+
+    // --- Rückmeldungen an die Integration ---------------------------------------------------------------------
+
+    /** Weggewischt/geschlossen: entfernen und melden (mobile_app_notification_cleared). */
+    fun dismiss(tag: String) {
+        clear(tag)
+        send(JSONObject().put("op", "dismiss").put("tag", tag))
+    }
+
+    fun dismissAll() { for (t in items.map { it.optString("tag") }) dismiss(t) }
+
+    private fun action(n: JSONObject, a: JSONObject) {
+        val key = a.optString("action")
+        val tag = n.optString("tag")
+        if (key == "URI") { open(a.optString("uri")); if (!isSticky(n)) { hideBanner() }; return }
+        send(JSONObject().put("op", "action").put("tag", tag).put("action", key))
+        // wie Companion: Taste schließt die Mitteilung, außer sticky/live (die Integration entfernt sie ebenso)
+        if (!isSticky(n) && !isLive(n)) clear(tag) else if (bannerTag == tag) hideBanner()
+        a.optString("uri").ifEmpty { null }?.let { open(it) }
+    }
+
+    private fun send(msg: JSONObject) {
+        val a = host ?: return
+        val c = a.client ?: return
+        if (a.deviceId.isEmpty()) return
+        c.request(msg.put("type", "hapanel/device/notification").put("device_id", a.deviceId)) { _, _ -> }
+    }
+
+    /** clickAction/uri: Pfad im Dashboard, entityId:<id> (Mehr-Infos) oder #pop-up. */
+    private fun open(uri: String) {
+        val a = host ?: return
+        val u = uri.trim()
+        when {
+            u.isEmpty() || u == "noAction" -> {}
+            u.startsWith("entityId:") -> runCatching { MoreInfo.show(a.panel, u.removePrefix("entityId:")) }
+            u.startsWith("/") || u.startsWith("#") -> a.navigate(u)
+            else -> AppLog.add("Mitteilung: Ziel nicht unterstützt ($u)")
+        }
+    }
+
+    // --- Anzeige ----------------------------------------------------------------------------------------------
+
+    private fun data(n: JSONObject): JSONObject = n.optJSONObject("data") ?: JSONObject()
+    private fun truthy(v: Any?): Boolean = v == true || v == "true" || v == "True" || v == 1 || v == "1"
+    fun isLive(n: JSONObject) = truthy(data(n).opt("live_update"))
+    private fun isSticky(n: JSONObject) = truthy(data(n).opt("sticky"))
+    private fun quiet(d: JSONObject) = d.optString("importance") in setOf("low", "min") || d.optString("priority") in setOf("low", "min")
+    private fun loud(d: JSONObject) = d.optString("importance") in setOf("high", "max") || d.optString("priority") == "high" ||
+        d.optString("channel") == "alarm_stream" || d.optString("ttl") == "0"
+
+    private fun playSound() {
+        val a = host ?: return
+        runCatching { RingtoneManager.getRingtone(a, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))?.play() }
+    }
+
+    private fun accent(d: JSONObject): Int =
+        d.optString("color").ifEmpty { null }?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: C.PRIMARY
+
+    private fun icon(d: JSONObject): String =
+        (d.optString("notification_icon").ifEmpty { null } ?: d.optString("icon").takeIf { it.startsWith("mdi:") })
+            ?: "mdi:bell-outline"
+
+    private val hideLater = Runnable { hideBanner() }
+
+    private fun hideBanner() {
+        handler.removeCallbacks(hideLater)
+        bannerTag = null
+        val b = bannerBox ?: return
+        val v = b.getChildAt(0) ?: return
+        v.animate().cancel()
+        v.animate().translationY(-v.height.toFloat()).alpha(0f).setDuration(180).withEndAction { b.removeView(v) }.start()
+    }
+
+    private fun showBanner(n: JSONObject) {
+        val a = host ?: return
+        val b = bannerBox ?: return
+        handler.removeCallbacks(hideLater)
+        val reuse = bannerTag != null
+        b.removeAllViews()
+        bannerTag = n.optString("tag")
+        val v = bannerView(a, n)
+        val w = minOf(a.resources.displayMetrics.widthPixels - a.dpi(24), a.dpi(560))
+        b.addView(v, FrameLayout.LayoutParams(w, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL).apply { topMargin = a.dpi(12) })
+        if (!reuse) { v.translationY = -a.dpf(80f); v.alpha = 0f; v.animate().translationY(0f).alpha(1f).setDuration(200).start() }
+        val d = data(n)
+        if (!isSticky(n)) {
+            val t = d.optDouble("timeout", 0.0)
+            val ms = if (t > 0) minOf(BANNER_MS, (t * 1000).toLong()) else BANNER_MS
+            handler.postDelayed(hideLater, if (d.optJSONArray("actions") != null) ms * 2 else ms)
+        }
+    }
+
+    private fun bannerView(a: MainActivity, n: JSONObject): View {
+        val d = data(n)
+        val col = accent(d)
+        val card = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            background = cardBg(a, C.DIALOG)
+            elevation = a.dpf(8f)
+            setPadding(a.dpi(16), a.dpi(12), a.dpi(8), a.dpi(12))
+        }
+        val head = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        head.addView(IconView(a, 40, true).apply { set(icon(d), col) }, LinearLayout.LayoutParams(a.dpi(40), a.dpi(40)))
+        val texts = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+        n.optString("title").ifEmpty { null }?.let { t ->
+            texts.addView(TextView(a).apply { text = t; haFont("l", 16f, "medium", 500); setTextColor(C.TEXT); maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
+        }
+        val body = d.optString("subject").ifEmpty { null } ?: n.optString("message")
+        texts.addView(TextView(a).apply { text = body; haFont("m", 14f); setTextColor(if (n.optString("title").isEmpty()) C.TEXT else C.DIM); maxLines = 6; ellipsize = TextUtils.TruncateAt.END })
+        head.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = a.dpi(12) })
+        val close = IconView(a, 40, false).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20f); set("mdi:close", C.DIM, false)
+            background = HaUi.pressable(a, C.TEXT, 0f); isClickable = true
+            setOnClickListener { dismiss(n.optString("tag")) }
+        }
+        head.addView(close, LinearLayout.LayoutParams(a.dpi(40), a.dpi(40)).apply { marginStart = a.dpi(4) })
+        card.addView(head)
+        val img = d.optString("image").ifEmpty { null } ?: d.optString("icon_url").takeIf { it.isNotEmpty() && !it.startsWith("mdi:") }
+        if (img != null) {
+            val iv = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; clipToOutline = true; background = cardBg(a, C.TILE, false) }
+            card.addView(iv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dpi(180)).apply { topMargin = a.dpi(12); marginEnd = a.dpi(8) })
+            Images.load(img, iv, a.dpi(560), useCache = false)
+        }
+        if (isLive(n)) card.addView(liveExtras(a, n, col), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = a.dpi(8); marginEnd = a.dpi(8) })
+        d.optJSONArray("actions")?.takeIf { it.length() > 0 }?.let { acts ->
+            val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END }
+            for (i in 0 until minOf(3, acts.length())) {
+                val act = acts.optJSONObject(i) ?: continue
+                row.addView(TextView(a).apply {
+                    text = act.optString("title").ifEmpty { act.optString("action") }
+                    haFont("m", 14f, "medium", 500); setTextColor(col); gravity = Gravity.CENTER
+                    minHeight = a.dpi(36); minWidth = a.dpi(64); setPadding(a.dpi(12), 0, a.dpi(12), 0)
+                    background = HaUi.pressable(a, col, 0f); isClickable = true
+                    setOnClickListener { action(n, act) }
+                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = a.dpi(4) })
+            }
+            card.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = a.dpi(8) })
+        }
+        val click = d.optString("clickAction").ifEmpty { d.optString("url") }
+        card.setOnClickListener { if (click.isNotEmpty()) { open(click); hideBanner() } else if (!isSticky(n)) hideBanner() }
+        // nach oben wischen: Banner ausblenden (bleibt in der Liste), zur Seite: wegwischen
+        card.setOnTouchListener(SwipeAway(card, { hideBanner() }, { dismiss(n.optString("tag")) }))
+        return card
+    }
+
+    /** Fortschritt und Uhr einer Live-Aktivität. */
+    private fun liveExtras(a: MainActivity, n: JSONObject, col: Int): View {
+        val d = data(n)
+        val box = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val max = d.optInt("progress_max", 0)
+        val prog = d.optInt("progress", if (d.has("progress")) 0 else Int.MIN_VALUE)
+        if (prog != Int.MIN_VALUE && (max > 0 || prog == -1)) {
+            val pb = ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal).apply {
+                isIndeterminate = prog == -1 || truthy(d.opt("progress_indeterminate"))
+                if (!isIndeterminate) { this.max = max; progress = prog.coerceIn(0, max) }
+                progressTintList = ColorStateList.valueOf(col); indeterminateTintList = ColorStateList.valueOf(col)
+                progressBackgroundTintList = ColorStateList.valueOf(C.DISABLED)
+            }
+            box.addView(pb, LinearLayout.LayoutParams(0, a.dpi(8), 1f))
+            if (!pb.isIndeterminate) box.addView(TextView(a).apply { text = "${prog * 100 / maxOf(1, max)} %"; haFont("s", 12f); setTextColor(C.DIM) },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = a.dpi(8) })
+        }
+        if (truthy(d.opt("chronometer")) && n.has("when_ms")) {
+            val tv = TextView(a).apply { haFont("m", 14f, "medium", 500); setTextColor(C.TEXT); tag = n.optLong("when_ms") }
+            tv.text = clock(n.optLong("when_ms"))
+            box.addView(tv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = a.dpi(8) })
+            clocks.add(tv); startTick()
+        }
+        return box
+    }
+
+    /** Laufende Uhren (Countdown bis `when`, danach Zeit seitdem). */
+    private val clocks = ArrayList<TextView>()
+    private val tick = object : Runnable {
+        override fun run() {
+            clocks.removeAll { !it.isAttachedToWindow && it.parent == null }
+            for (c in clocks) (c.tag as? Long)?.let { c.text = clock(it) }
+            if (clocks.isNotEmpty()) handler.postDelayed(this, 1000)
+        }
+    }
+    private fun startTick() { handler.removeCallbacks(tick); handler.postDelayed(tick, 1000) }
+
+    internal fun clock(whenMs: Long, now: Long = System.currentTimeMillis()): String {
+        val s = abs(whenMs - now) / 1000
+        val h = s / 3600; val m = (s % 3600) / 60; val sec = s % 60
+        return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
+    }
+
+    /** Live-Leiste neu aufbauen und Einstellungsseite benachrichtigen. */
+    private fun refresh() {
+        val a = host
+        val box = liveBox
+        // abgelaufene (timeout) entfernen; die Integration meldet sie ebenfalls
+        val now = System.currentTimeMillis()
+        items.removeAll { it.has("expires") && it.optLong("expires") <= now }
+        if (a != null && box != null) {
+            clocks.clear()
+            box.removeAllViews()
+            val live = items.filter { isLive(it) }.takeLast(3)
+            val header = if (a.prefs.getBoolean("header", true)) a.dpf(HeaderBar.heightDp()).toInt() else 0
+            (box.layoutParams as? LinearLayout.LayoutParams)?.let { it.topMargin = if (bannerTag == null) header else 0; box.layoutParams = it }
+            for (n in live) box.addView(liveRow(a, n), LinearLayout.LayoutParams(minOf(a.resources.displayMetrics.widthPixels - a.dpi(24), a.dpi(480)),
+                ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = a.dpi(8) })
+        }
+        handler.removeCallbacks(expire)
+        items.mapNotNull { if (it.has("expires")) it.optLong("expires") else null }.minOrNull()?.let { handler.postDelayed(expire, maxOf(500L, it - now)) }
+        onChange?.invoke()
+        SettingsUi.update()
+    }
+    private val expire = Runnable { val t = bannerTag; refresh(); if (t != null && items.none { it.optString("tag") == t }) hideBanner() }
+
+    private fun liveRow(a: MainActivity, n: JSONObject): View {
+        val d = data(n)
+        val col = accent(d)
+        val row = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            background = cardBg(a, C.DIALOG, radiusDp = 24f); elevation = a.dpf(6f)
+            setPadding(a.dpi(8), a.dpi(4), a.dpi(16), a.dpi(4)); minimumHeight = a.dpi(48)
+        }
+        row.addView(IconView(a, 32, true).apply { set(icon(d), col) }, LinearLayout.LayoutParams(a.dpi(32), a.dpi(32)))
+        val texts = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+        val title = n.optString("title").ifEmpty { n.optString("message") }
+        texts.addView(TextView(a).apply { text = title; haFont("m", 14f, "medium", 500); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        if (n.optString("title").isNotEmpty() && n.optString("message").isNotEmpty())
+            texts.addView(TextView(a).apply { text = n.optString("message"); haFont("s", 12f); setTextColor(C.DIM); maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        texts.addView(liveExtras(a, n, col))
+        row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = a.dpi(12) })
+        row.isClickable = true
+        row.background = cardBg(a, C.DIALOG, radiusDp = 24f)
+        // Tippen: ganze Mitteilung (Tasten, Bild) als Banner
+        row.setOnClickListener {
+            val click = d.optString("clickAction").ifEmpty { d.optString("url") }
+            if (d.optJSONArray("actions") == null && click.isNotEmpty()) open(click) else showBanner(n)
+        }
+        return row
+    }
+
+    /** Wischen am Banner: nach oben ausblenden, zur Seite wegwischen; kurzes Tippen bleibt ein Klick. */
+    private class SwipeAway(val v: View, val up: () -> Unit, val side: () -> Unit) : View.OnTouchListener {
+        private var x0 = 0f; private var y0 = 0f; private var moving = false
+        override fun onTouch(view: View, e: MotionEvent): Boolean {
+            val slop = view.context.dpf(12f)
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; moving = false }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = e.rawX - x0; val dy = e.rawY - y0
+                    if (!moving && (abs(dx) > slop || dy < -slop)) { moving = true; view.isPressed = false; view.parent?.requestDisallowInterceptTouchEvent(true) }
+                    if (moving) { if (abs(dx) > abs(dy)) { v.translationX = dx; v.alpha = 1f - minOf(1f, abs(dx) / v.width) } else if (dy < 0) v.translationY = dy }
+                    return moving
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (!moving) return false
+                    val dx = e.rawX - x0; val dy = e.rawY - y0
+                    when {
+                        abs(dx) > v.width / 3f -> side()
+                        dy < -view.context.dpf(40f) -> up()
+                        else -> v.animate().translationX(0f).translationY(0f).alpha(1f).setDuration(150).start()
+                    }
+                    return true
+                }
+            }
+            return false
+        }
+    }
+}

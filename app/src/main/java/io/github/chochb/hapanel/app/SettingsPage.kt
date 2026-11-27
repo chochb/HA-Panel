@@ -164,6 +164,37 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     infoRow(cBox, "mdi:ip-network-outline", "IP-Adresse", { Stats.network().optString("ip").ifEmpty { "–" } })
     infoRow(cBox, "mdi:information-outline", "Version", { "HA Panel ${BuildConfigLite.VERSION} · ${android.os.Build.MODEL}" })
 
+    // --- Mitteilungen (ab 1.76, HP-074): offene aus notify.hapanel_<display>, wegwischen = löschen ---
+    val (msgCard, mBox) = card("Mitteilungen", "mdi:message-badge-outline")
+    val mList = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+    mBox.addRow(mList)
+    var mShown = ""
+    refreshers += {
+        val sig = Notifications.items.joinToString("|") { it.optString("tag") + it.optLong("created") + it.optString("message") }
+        if (sig != mShown) {
+            mShown = sig
+            mList.removeAllViews()
+            if (Notifications.items.isEmpty()) {
+                val (l, _) = line("mdi:check-circle-outline", "Keine offenen Mitteilungen")
+                mList.addView(l)
+            }
+            for (n in Notifications.items.asReversed()) {
+                val d = n.optJSONObject("data") ?: JSONObject()
+                val ic = d.optString("notification_icon").ifEmpty { if (Notifications.isLive(n)) "mdi:progress-clock" else "mdi:bell-outline" }
+                val (l, name) = line(ic, n.optString("title").ifEmpty { n.optString("message") })
+                if (n.optString("title").isNotEmpty()) name.text = n.optString("title") + "\n" + n.optString("message")
+                val x = IconView(ctx, 40, false).apply {
+                    setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20f); set("mdi:close", C.DIM, false)
+                    background = HaUi.pressable(ctx, C.TEXT, 0f); isClickable = true
+                    val tag = n.optString("tag"); setOnClickListener { Notifications.dismiss(tag) }
+                }
+                l.addView(x, LinearLayout.LayoutParams(dpi(40), dpi(40)).apply { marginStart = dpi(8) })
+                mList.addView(l, LinearLayout.LayoutParams(MATCH, WRAP).apply { if (mList.childCount > 0) topMargin = dpi(8) })
+            }
+        }
+    }
+    actionRow(mBox, "mdi:notification-clear-all", "Alle Mitteilungen", "Löschen") { Notifications.dismissAll() }
+
     // --- Wiederherstellung ---
     val (recCard, rBox) = card("Wiederherstellung", "mdi:lifebuoy")
     actionRow(rBox, "mdi:connection", "Neu verbinden", "Verbinden") { reconnect() }
@@ -181,7 +212,7 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     actionRow(rBox, "mdi:text-box-search-outline", "Protokoll", "Anzeigen") { showLog() }
 
     // Karten wie Abschnitte nebeneinander (zeilenweise, oben bündig)
-    val cards = listOf(screenCard, lookCard, connCard, recCard)
+    val cards = listOf(screenCard, lookCard, msgCard, connCard, recCard)
     val gapPx = dpi(colGap)
     val colPx = (resources.displayMetrics.widthPixels - 2 * dpi(side) - (cols - 1) * gapPx) / cols
     var row: LinearLayout? = null
