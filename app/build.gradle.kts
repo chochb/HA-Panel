@@ -26,6 +26,8 @@ android {
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("panel") }
     }
+    // Unit-Tests (app/src/test) laufen auf der JVM: android.jar nur als Attrappe, org.json echt (siehe dependencies)
+    testOptions { unitTests.isReturnDefaultValues = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -41,4 +43,7 @@ kotlin {
 dependencies {
     implementation(platform(libs.okhttpbom))
     implementation(libs.okhttp)
+    testImplementation(libs.junit)
+    // Android liefert org.json nur als Attrappe ohne Funktion; für Tests die echte Bibliothek
+    testImplementation(libs.orgjson)
 }

@@ -13,8 +13,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
-class EntityState(var state: String, var attrs: JSONObject, var lc: Double = 0.0)
-
 /** Minimaler HA-WebSocket-Client: auth, subscribe_entities (nur gewaehlte IDs), call_service. */
 class HaClient(
     private val baseUrl: String,
@@ -241,7 +239,7 @@ class HaClient(
         if (ids.isNotEmpty()) listener.onChanged(ids)
     }
 
-    private fun copy(s: EntityState) = EntityState(s.state, JSONObject(s.attrs.toString()), s.lc)
+    private fun copy(s: EntityState) = s.copy()
 
     private fun overlay(r: EntityState, p: Predict.Pred): EntityState {
         val o = copy(r)
@@ -278,7 +276,7 @@ class HaClient(
         ev.optJSONObject("a")?.let { a ->
             for (id in a.keys()) {
                 val o = a.getJSONObject(id)
-                val ns = EntityState(o.optString("s"), o.optJSONObject("a") ?: JSONObject(), o.optDouble("lc", 0.0))
+                val ns = EntityState.fromCompressed(o)
                 if (preds.containsKey(id)) { real[id] = ns; settle(id) } else states[id] = ns
                 changed += id
             }
@@ -287,14 +285,7 @@ class HaClient(
             for (id in c.keys()) {
                 val diff = c.getJSONObject(id)
                 val st = real[id] ?: states[id] ?: continue
-                diff.optJSONObject("+")?.let { plus ->
-                    if (plus.has("s")) st.state = plus.getString("s")
-                    if (plus.has("lc")) st.lc = plus.optDouble("lc", st.lc)
-                    plus.optJSONObject("a")?.let { pa -> for (k in pa.keys()) st.attrs.put(k, pa.get(k)) }
-                }
-                diff.optJSONObject("-")?.optJSONArray("a")?.let { ra ->
-                    for (i in 0 until ra.length()) st.attrs.remove(ra.getString(i))
-                }
+                st.applyDiff(diff)
                 settle(id)
                 changed += id
             }

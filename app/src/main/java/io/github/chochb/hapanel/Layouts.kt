@@ -3,7 +3,6 @@ package io.github.chochb.hapanel
 import android.content.Context
 import android.view.View
 import android.view.ViewGroup
-import kotlin.math.max
 
 /**
  * 12-Spalten-Raster wie hui-section: Zeile --ha-section-grid-row-height (56), Abstände --ha-section-grid-column-gap
@@ -54,29 +53,17 @@ class SectionGrid(ctx: Context, private val columns: Int = 12) : ViewGroup(ctx) 
         val colW = (w - (columns - 1) * gap) / columns.toFloat()
         xs.clear(); ys.clear()
         val n = childCount
-        val pr = IntArray(n) { -1 }; val pc = IntArray(n); val ps = IntArray(n); val prs = IntArray(n)
-        val occ = ArrayList<BooleanArray>()
-        fun row(r: Int): BooleanArray { while (occ.size <= r) occ += BooleanArray(columns); return occ[r] }
-        fun free(r: Int, c: Int, cs: Int, rs: Int): Boolean {
-            for (rr in r until r + rs) { val o = row(rr); for (cc in c until c + cs) if (o[cc]) return false }
-            return true
-        }
-        var cr = 0; var cc = 0
+        val place = GridMath.place(columns, (0 until n).map { i ->
+            val c = getChildAt(i)
+            if (c.visibility == View.GONE) null else (c.layoutParams as? LP ?: LP(columns, 0)).let { it.cols to it.rows }
+        })
+        val pr = IntArray(n) { place.cells[it]?.row ?: -1 }; val pc = IntArray(n) { place.cells[it]?.col ?: 0 }
+        val prs = IntArray(n) { place.cells[it]?.rows ?: 0 }
         for (i in 0 until n) {
             val c = getChildAt(i)
-            if (c.visibility == View.GONE) continue
+            val cell = place.cells[i] ?: continue
             val lp = c.layoutParams as? LP ?: LP(columns, 0)
-            val span = lp.cols.coerceIn(1, columns)
-            val rs = if (lp.rows > 0) lp.rows else 1
-            var r = cr; var col = cc
-            while (true) {
-                if (col + span > columns) { r++; col = 0; continue }
-                if (free(r, col, span, rs)) break
-                col++
-            }
-            for (rr in r until r + rs) { val o = row(rr); for (k in col until col + span) o[k] = true }
-            pr[i] = r; pc[i] = col; ps[i] = span; prs[i] = rs
-            cr = r; cc = col + span
+            val span = cell.span
             val cw = (colW * span + gap * (span - 1)).toInt()
             val hs = if (lp.rows > 0) MeasureSpec.makeMeasureSpec(Math.round(rowHf * lp.rows + rgapf * (lp.rows - 1)), MeasureSpec.EXACTLY)
             else MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
@@ -87,7 +74,7 @@ class SectionGrid(ctx: Context, private val columns: Int = 12) : ViewGroup(ctx) 
         fun h(i: Int): Int { val v = getChildAt(i).measuredHeight
             if (v > 100_000) { android.util.Log.w("HaPanelLog", "Kartenhöhe unplausibel: ${getChildAt(i).javaClass.simpleName} $v"); return 0 }
             return v }
-        val tracks = trackSizes(occ.size, (0 until n).filter { pr[it] >= 0 }.map { Triple(pr[it], prs[it], h(it)) })
+        val tracks = GridMath.trackSizes(place.rowCount, rgap, (0 until n).filter { pr[it] >= 0 }.map { Triple(pr[it], prs[it], h(it)) })
         val top = IntArray(tracks.size + 1)
         for (t in tracks.indices) top[t + 1] = top[t] + tracks[t] + rgap
         for (i in 0 until n) {
@@ -101,63 +88,6 @@ class SectionGrid(ctx: Context, private val columns: Int = 12) : ViewGroup(ctx) 
         }
         val any = tracks.isNotEmpty()
         setMeasuredDimension(w, if (any) top[tracks.size] - rgap else 0)
-    }
-
-    /**
-     * Zeilenspuren „auto“ wie CSS Grid Level 1, 12.5 „Resolve Intrinsic Track Sizes“ (Container-Höhe unbestimmt):
-     * 1. Karten über eine Spur setzen Grundgröße und Wachstumsgrenze ihrer Spur.
-     * 2. Mehrzeilige Karten, nach Spannweite aufsteigend: fehlende Höhe zuerst auf die Grundgrößen bis zu den
-     *    Wachstumsgrenzen (Spuren ohne eigene Karte sind unbegrenzt), Rest gleichmäßig; danach die Wachstumsgrenzen,
-     *    bevorzugt Spuren mit unbegrenzter Grenze. Erhöhungen einer Spannweite gelten als Maximum je Spur.
-     * 3. „Maximize tracks“ bei unbestimmter Höhe: jede Spur wächst bis zu ihrer Wachstumsgrenze.
-     * items: (erste Spur, Spannweite, Höhe).
-     */
-    private fun trackSizes(count: Int, items: List<Triple<Int, Int, Int>>): IntArray {
-        val inf = Int.MAX_VALUE
-        val base = IntArray(count); val limit = IntArray(count) { inf }
-        for ((r, rs, h) in items) if (rs == 1) { base[r] = max(base[r], h); limit[r] = if (limit[r] == inf) h else max(limit[r], h) }
-        for (span in items.filter { it.second > 1 }.map { it.second }.distinct().sorted()) {
-            val group = items.filter { it.second == span }
-            val plan = IntArray(count)
-            for ((r0, rs, h) in group) {
-                val ts = (r0 until r0 + rs).toList()
-                val extra = h - ts.sumOf { base[it] } - rgap * (rs - 1)
-                if (extra > 0) distribute(extra, ts, base, limit).forEachIndexed { k, v -> plan[ts[k]] = max(plan[ts[k]], v) }
-            }
-            for (t in 0 until count) { base[t] += plan[t]; if (limit[t] != inf && limit[t] < base[t]) limit[t] = base[t] }
-            val planL = IntArray(count); val grow = BooleanArray(count)
-            for ((r0, rs, h) in group) {
-                val ts = (r0 until r0 + rs).toList()
-                val eff = ts.map { if (limit[it] == inf) base[it] else limit[it] }
-                var extra = h - eff.sum() - rgap * (rs - 1)
-                if (extra <= 0) continue
-                // zuerst Spuren mit unbegrenzter Wachstumsgrenze, sonst alle
-                val to = ts.filter { limit[it] == inf }.ifEmpty { ts }
-                to.forEachIndexed { k, t -> val add = extra / (to.size - k); extra -= add; planL[t] = max(planL[t], add); grow[t] = true }
-            }
-            for (t in 0 until count) if (grow[t]) limit[t] = (if (limit[t] == inf) base[t] else limit[t]) + planL[t]
-        }
-        return IntArray(count) { t -> if (limit[t] == inf) base[t] else max(base[t], limit[t]) }
-    }
-
-    /** Zusätzlichen Platz gleichmäßig auf die Spuren verteilen, je Spur bis zur Wachstumsgrenze; Rest danach gleichmäßig auf alle. */
-    private fun distribute(extra0: Int, ts: List<Int>, base: IntArray, limit: IntArray): IntArray {
-        val inc = IntArray(ts.size)
-        var extra = extra0
-        val open = ts.indices.filter { limit[ts[it]] == Int.MAX_VALUE || base[ts[it]] < limit[ts[it]] }.toMutableList()
-        while (extra > 0 && open.isNotEmpty()) {
-            val share = max(1, extra / open.size)
-            val it2 = open.iterator()
-            while (it2.hasNext() && extra > 0) {
-                val k = it2.next(); val t = ts[k]
-                val room = if (limit[t] == Int.MAX_VALUE) Int.MAX_VALUE else limit[t] - base[t] - inc[k]
-                val add = minOf(share, room, extra)
-                inc[k] += add; extra -= add
-                if (add < share || (limit[t] != Int.MAX_VALUE && base[t] + inc[k] >= limit[t])) it2.remove()
-            }
-        }
-        if (extra > 0) ts.indices.forEach { k -> val add = extra / (ts.size - k); inc[k] += add; extra -= add }
-        return inc
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
