@@ -17,7 +17,7 @@ NAMED = ["primary", "accent", "disabled", "red", "pink", "purple", "deep-purple"
          "dark-grey", "blue-grey", "black", "white"]
 
 names = set()
-for f in glob.glob(os.path.join(SRC, "*.kt")):
+for f in glob.glob(os.path.join(SRC, "**", "*.kt"), recursive=True):
     s = open(f, encoding="utf-8").read()
     for m in re.finditer(r'"(?:--)?([a-z][a-z0-9_]*(?:-[a-z0-9_]+)+)"', s):
         names.add(m.group(1))
