@@ -33,7 +33,7 @@ import java.nio.ByteOrder
  *
  * Startwert (ab 1.69, HP-070): Lux und Näherung sind Änderungssensoren; die Treiber (X2 LTR/PB4023, X2i) melden nach
  * dem Anmelden oft erst bei einer Änderung. Ohne Wert nach [FIRST_MS] meldet sich HA Panel einmal neu an (manche
- * HALs liefern dann sofort einen Wert), nach [FALLBACK_MS] gilt der zuletzt gemessene Wert (gemerkt minütlich),
+ * HALs liefern dann sofort einen Wert), nach [FALLBACK_MS] gilt der zuletzt gemessene Wert (gemerkt minütlich, sonst 0 lx ab 1.71),
  * Näherung sonst „frei“. Der nächste echte Messwert ersetzt ihn.
  */
 object Hardware : SensorEventListener {
@@ -132,9 +132,10 @@ object Hardware : SensorEventListener {
         val p = prefs()
         var any = false
         if (hasLight && !luxMeasured && lux < 0) {
+            // ab 1.71: ohne gemerkten Wert 0 lx – ein Lichtsensor, der nie meldet, steht im Dunkeln (konstant 0)
             val last = p?.getFloat("lux", -1f) ?: -1f
-            if (last >= 0) { lux = last; any = true }
-            AppLog.add("Hardware: kein Lux-Messwert seit Start, ${if (last >= 0) "letzter Wert $last lx" else "kein gemerkter Wert"}")
+            lux = if (last >= 0) last else 0f; any = true
+            AppLog.add("Hardware: kein Lux-Messwert seit Start, ${if (last >= 0) "letzter Wert $last lx" else "kein gemerkter Wert, 0 lx"}")
         }
         if (hasProxSensor && !nearMeasured && near == null) {
             near = p?.takeIf { it.contains("near") }?.getBoolean("near", false) ?: false
