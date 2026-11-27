@@ -111,6 +111,8 @@ object Theme {
     fun setMode(mode: String?): Boolean { val m = mode?.takeIf { it in setOf("auto", "light", "dark") }; if (m == modeOverride) return false; modeOverride = m; return rebuild() }
 
     fun themesJson(): String? = themes?.toString()
+    /** Namen der Themes aus HA (zwischengespeichert, auch ohne Verbindung), sortiert. */
+    fun names(): List<String> = themes?.optJSONObject("themes")?.keys()?.asSequence()?.toList()?.sortedBy { it.lowercase() } ?: emptyList()
     fun selectionJson(): String? = selection?.toString()
 
     /** Auswahl wie HA `_applyTheme`. */

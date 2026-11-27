@@ -1,0 +1,350 @@
+package io.github.chochb.hapanel
+
+import android.content.Context
+import android.text.InputType
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import org.json.JSONObject
+
+/**
+ * Einstellungsseite (ab 1.72): feste Seite links der ersten Ansicht, im Aussehen einer Abschnittsansicht mit
+ * Entitäten-Karten und im eingestellten Theme. Läuft ganz lokal, also auch ohne Home Assistant oder vor der Einrichtung.
+ * Änderungen wirken sofort und gehen an die Integration (ab 0.40.0 „hapanel/device/settings“), damit die Entitäten
+ * denselben Stand zeigen; ohne Verbindung bleiben sie vorgemerkt (Prefs „settings_pending“) und gelten bei der
+ * nächsten Anmeldung vor den gespeicherten Werten der Integration.
+ */
+internal const val SETTINGS_INDEX = -1
+
+/** Werte der sichtbaren Einstellungsseite neu anzeigen (Bildschirm, Verbindung). */
+internal object SettingsUi {
+    var refresh: (() -> Unit)? = null
+    fun update() { refresh?.invoke() }
+}
+
+private val ZOOM_WIDTHS = intArrayOf(360, 384, 411, 435, 480, 540, 600, 720, 800, 960, 1024, 1138, 1280)
+
+internal fun MainActivity.buildSettingsPage(): LinearLayout {
+    val ctx: Context = this
+    val refreshers = ArrayList<() -> Unit>()
+    val page = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+    val scroll = ScrollView(ctx).apply { isFillViewport = true; isVerticalScrollBarEnabled = false }
+    // Breite wie buildPageInner (hui-sections-view): Spalten 320..500 dp, Abstand 8 bzw. 32
+    val wDp = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt()
+    val colGap = (if (wDp <= 600) Theme.px("ha-view-sections-narrow-column-gap") ?: 8f else Theme.px("ha-view-sections-column-gap") ?: 32f).toInt()
+    val colMin = (Theme.px("ha-view-sections-column-min-width") ?: 320f).toInt().coerceAtLeast(1)
+    val colMax = (Theme.px("ha-view-sections-column-max-width") ?: 500f).toInt().coerceAtLeast(colMin)
+    val rowGap = (Theme.px("ha-view-sections-row-gap") ?: 24f).toInt()
+    val cols = ((wDp + colGap) / (colMin + colGap)).coerceIn(1, 4)
+    val contentW = minOf(wDp - 2 * colGap, cols * colMax + (cols - 1) * colGap)
+    val side = ((wDp - contentW) / 2).coerceAtLeast(colGap)
+    val col = ShadowHost(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dpi(side), 0, dpi(side), dpi(rowGap)) }
+
+    // --- Bausteine wie hui-entities-card ---
+    fun card(title: String, icon: String): Pair<LinearLayout, LinearLayout> {
+        val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; background = cardBg(ctx) }
+        val h = cardHeader(ctx, title)
+        val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        head.addView(IconView(ctx, 24, false).apply { set(icon, StateColor.ICON, false) },
+            LinearLayout.LayoutParams(dpi(24), dpi(24)).apply { leftMargin = dpi(16); topMargin = dpi(8) })
+        head.addView(h, LinearLayout.LayoutParams(0, WRAP, 1f)); h.setPadding(dpi(8), h.paddingTop, h.paddingRight, h.paddingBottom)
+        root.addView(head, LinearLayout.LayoutParams(MATCH, WRAP))
+        val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(space(4), 0, space(4), space(4)) }
+        root.addView(box, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = -space(2) })
+        return root to box
+    }
+    fun LinearLayout.addRow(v: View) = addView(v, LinearLayout.LayoutParams(MATCH, WRAP).apply { if (childCount > 0) topMargin = dpi(8) })
+    fun line(icon: String, name: String): Pair<LinearLayout, TextView> {
+        val l = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = dpi(40) }
+        l.addView(IconView(ctx, 40, false).apply { setTextSize(TypedValue.COMPLEX_UNIT_DIP, 24f); gravity = Gravity.CENTER; set(icon, StateColor.ICON, false) },
+            LinearLayout.LayoutParams(dpi(40), dpi(40)))
+        val n = TextView(ctx).apply { text = name; haFont("m", 14f); setTextColor(C.TEXT); maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
+        l.addView(n, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = dpi(16) })
+        return l to n
+    }
+    fun switchRow(box: LinearLayout, icon: String, name: String, get: () -> Boolean, set: (Boolean) -> Unit) {
+        val (l, _) = line(icon, name)
+        val sw = RowSwitch(ctx) {}
+        sw.setOnClickListener { val v = !get(); sw.checked = v; set(v) }
+        l.addView(sw, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dpi(8) })
+        l.setOnClickListener { sw.performClick() }
+        refreshers += { sw.checked = get() }
+        box.addRow(l)
+    }
+    fun sliderRow(box: LinearLayout, icon: String, name: String, min: Double, max: Double, step: Double,
+                  get: () -> Double, text: (Double) -> String, set: (Double) -> Unit) {
+        val (l, _) = line(icon, name)
+        val value = TextView(ctx).apply { haFont("m", 14f); setTextColor(C.TEXT); gravity = Gravity.END or Gravity.CENTER_VERTICAL; maxLines = 1 }
+        val slider = RowSlider(ctx) { v -> value.text = text(v); set(v) }
+        slider.range(min, max, step)
+        l.addView(slider, LinearLayout.LayoutParams(dpi(140), dpi(40)))
+        l.addView(value, LinearLayout.LayoutParams(dpi(56), WRAP).apply { marginStart = dpi(8) })
+        refreshers += { val v = get(); slider.set(v); value.text = text(v) }
+        box.addRow(l)
+    }
+    fun selectRow(box: LinearLayout, icon: String, name: String, options: () -> List<String>, labelOf: (String) -> String,
+                  get: () -> String, set: (String) -> Unit) {
+        val l = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        l.addView(IconView(ctx, 40, false).apply { setTextSize(TypedValue.COMPLEX_UNIT_DIP, 24f); gravity = Gravity.CENTER; set(icon, StateColor.ICON, false) },
+            LinearLayout.LayoutParams(dpi(40), dpi(40)))
+        val sel = RowSelect(ctx)
+        l.addView(sel, LinearLayout.LayoutParams(0, dpi(56), 1f).apply { marginStart = dpi(16) })
+        refreshers += { sel.set(name, get(), options(), labelOf) { o -> set(o); refreshers.forEach { it() } } }
+        box.addRow(l)
+    }
+    fun infoRow(box: LinearLayout, icon: String, name: String, get: () -> String, onClick: (() -> Unit)? = null) {
+        val (l, _) = line(icon, name)
+        val value = TextView(ctx).apply {
+            haFont("m", 14f); setTextColor(if (onClick != null) C.PRIMARY else C.TEXT); gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            maxLines = 1; ellipsize = TextUtils.TruncateAt.MIDDLE
+        }
+        l.addView(value, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = dpi(8) })
+        if (onClick != null) { l.isClickable = true; l.background = HaUi.pressable(ctx, C.TEXT, 0f); l.setOnClickListener { onClick() } }
+        refreshers += { value.text = get() }
+        box.addRow(l)
+    }
+    fun actionRow(box: LinearLayout, icon: String, name: String, action: String, onClick: () -> Unit) {
+        val (l, _) = line(icon, name)
+        val b = TextView(ctx).apply {
+            text = action; haFont("m", 14f); setTextColor(C.PRIMARY)
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL); gravity = Gravity.CENTER
+            minHeight = dpi(36); minWidth = dpi(64); setPadding(dpi(8), 0, dpi(8), 0)
+            background = HaUi.pressable(ctx, C.PRIMARY, 0f); isClickable = true
+            setOnClickListener { onClick() }
+        }
+        l.addView(b, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dpi(8) })
+        box.addRow(l)
+    }
+    fun pct(v: Double) = "${Math.round(v / 255.0 * 100)} %"
+
+    // --- Bildschirm ---
+    val (screenCard, sBox) = card("Bildschirm", "mdi:tablet-dashboard")
+    sliderRow(sBox, "mdi:brightness-6", "Helligkeit", 1.0, 255.0, 1.0, { Screen.brightness.toDouble() }, ::pct) { v ->
+        // Helligkeit von Hand schaltet die Automatik aus (wie Licht „Bildschirm“ der Integration)
+        localSettings(JSONObject().put("screen", JSONObject().put("brightness", v.toInt()).put("auto_brightness", false).put("on", true)))
+    }
+    switchRow(sBox, "mdi:brightness-auto", "Automatische Helligkeit", { Screen.autoBrightness }) { localScreen("auto_brightness", it) }
+    sliderRow(sBox, "mdi:brightness-4", "Minimale Helligkeit", 1.0, 255.0, 1.0, { Screen.minBrightness.toDouble() }, ::pct) { localScreen("min_brightness", it.toInt()) }
+    switchRow(sBox, "mdi:monitor-shimmer", "Bildschirmschoner", { Screen.enabled }) { localScreen("enabled", it) }
+    sliderRow(sBox, "mdi:timer-outline", "Bildschirmschoner nach", 5.0, 600.0, 5.0, { Screen.delay.toDouble() },
+        { v -> if (v >= 60) "${(v / 60).toInt()}:${"%02d".format((v % 60).toInt())} min" else "${v.toInt()} s" }) { localScreen("delay", it.toInt()) }
+    switchRow(sBox, "mdi:motion-sensor", "Bei Annäherung aufwecken", { Screen.wakeProximity }) { localScreen("wake_proximity", it) }
+    switchRow(sBox, "mdi:gesture-tap", "Durch Berührung aufwecken", { Screen.wakeTouch }) { localScreen("wake_touch", it) }
+    actionRow(sBox, "mdi:power-sleep", "Bildschirm ausschalten", "Aus") { Screen.setOn(false) }
+
+    // --- Darstellung ---
+    val (lookCard, lBox) = card("Darstellung", "mdi:palette-outline")
+    selectRow(lBox, "mdi:theme-light-dark", "Modus", { listOf("auto", "light", "dark") },
+        { when (it) { "light" -> "Hell"; "dark" -> "Dunkel"; else -> "Automatisch" } },
+        { prefs.getString("mode", null) ?: "auto" }) { localSettings(JSONObject().put("mode", it)) }
+    selectRow(lBox, "mdi:palette", "Theme", { listOf("") + Theme.names() }, { it.ifEmpty { "Wie Profil" } },
+        { prefs.getString("profile_theme", null).orEmpty() }) { localSettings(JSONObject().put("theme", it)) }
+    switchRow(lBox, "mdi:weather-night", "Dunkelmodus (bei Automatisch)", { prefs.getBoolean("night", false) }) { localSettings(JSONObject().put("night", it)) }
+    val px = resources.displayMetrics.widthPixels
+    selectRow(lBox, "mdi:magnify-plus-outline", "Zoom",
+        { listOf("system") + ZOOM_WIDTHS.filter { it <= px && Math.round(px * 160f / it) in 80..640 }.map { "$it px" } },
+        { if (it == "system") "System" else it },
+        { if (Screen.density > 0) "${Math.round(px * 160f / Screen.density)} px" else "system" }) { o ->
+        val d = if (o == "system") 0 else Math.round(px * 160f / (o.substringBefore(' ').toIntOrNull() ?: return@selectRow))
+        localScreen("density", d)
+    }
+    switchRow(lBox, "mdi:page-layout-header", "Titelleiste", { prefs.getBoolean("header", true) }) { localSettings(JSONObject().put("header", it)) }
+
+    // --- Verbindung ---
+    val (connCard, cBox) = card("Verbindung", "mdi:home-assistant")
+    infoRow(cBox, "mdi:lan-connect", "Status", { if (!configured) "Nicht eingerichtet" else if (connected) "Verbunden" else "Getrennt" })
+    infoRow(cBox, "mdi:web", "Home Assistant", { prefs.getString("url", "").orEmpty().ifEmpty { "–" } }) { editUrl() }
+    infoRow(cBox, "mdi:view-dashboard-outline", "Dashboard", { dashboard.ifEmpty { "–" } })
+    infoRow(cBox, "mdi:ip-network-outline", "IP-Adresse", { Stats.network().optString("ip").ifEmpty { "–" } })
+    infoRow(cBox, "mdi:information-outline", "Version", { "HA Panel ${BuildConfigLite.VERSION} · ${android.os.Build.MODEL}" })
+
+    // --- Wiederherstellung ---
+    val (recCard, rBox) = card("Wiederherstellung", "mdi:lifebuoy")
+    actionRow(rBox, "mdi:connection", "Neu verbinden", "Verbinden") { reconnect() }
+    actionRow(rBox, "mdi:restart", "App neu starten", "Neustart") { restartApp() }
+    actionRow(rBox, "mdi:database-refresh-outline", "Zwischenspeicher leeren (Dashboard, Register, Symbole)", "Leeren") { clearCaches() }
+    actionRow(rBox, "mdi:magnify-remove-outline", "Zoom und Theme zurücksetzen", "Zurücksetzen") {
+        localSettings(JSONObject().put("mode", "auto").put("theme", "").put("header", true).put("screen", JSONObject().put("density", 0)))
+    }
+    switchRow(rBox, "mdi:android-debug-bridge", "adb (Netzwerk)", { AdbCtl.enabled(ctx) }) { on ->
+        val ok = AdbCtl.set(ctx, on)
+        AppLog.add("adb " + (if (on) "ein" else "aus") + " (Einstellungen)" + (if (ok) "" else " – nicht erlaubt"))
+        if (!ok) notify("adb lässt sich nicht schalten (Berechtigung fehlt)")
+        handler.postDelayed({ reportAdb(); SettingsUi.update() }, 500)
+    }
+    actionRow(rBox, "mdi:text-box-search-outline", "Protokoll", "Anzeigen") { showLog() }
+
+    // Karten wie Abschnitte nebeneinander (zeilenweise, oben bündig)
+    val cards = listOf(screenCard, lookCard, connCard, recCard)
+    val gapPx = dpi(colGap)
+    val colPx = (resources.displayMetrics.widthPixels - 2 * dpi(side) - (cols - 1) * gapPx) / cols
+    var row: LinearLayout? = null
+    for ((i, c) in cards.withIndex()) {
+        if (i % cols == 0) {
+            row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
+            col.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dpi(rowGap) })
+        }
+        row!!.addView(c, LinearLayout.LayoutParams(if (cols == 1) MATCH else colPx, WRAP).apply { if (i % cols > 0) marginStart = gapPx })
+    }
+    scroll.addView(col)
+    val holder = FrameLayout(ctx)
+    holder.addView(scroll, FrameLayout.LayoutParams(MATCH, MATCH))
+    page.addView(holder, LinearLayout.LayoutParams(MATCH, 0, 1f))
+    val all = { refreshers.forEach { it() } }
+    all()
+    page.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(v: View) { SettingsUi.refresh = all; all() }
+        override fun onViewDetachedFromWindow(v: View) { if (SettingsUi.refresh === all) SettingsUi.refresh = null }
+    })
+    return page
+}
+
+/** Eine Bildschirm-Einstellung lokal setzen und melden. */
+internal fun MainActivity.localScreen(key: String, value: Any) = localSettings(JSONObject().put("screen", JSONObject().put(key, value)))
+
+/**
+ * Einstellungen von der Einstellungsseite: sofort anwenden, vormerken und an die Integration senden.
+ * Schlüssel: screen {…}, mode (auto/light/dark), theme ("" = Profil), header, night.
+ */
+internal fun MainActivity.localSettings(s: JSONObject) {
+    applySettings(s, "Einstellungen")
+    // vormerken (Bildschirm zusammenführen, „on“ ist Zustand und wird nicht gemerkt)
+    val pend = pendingSettings()
+    for (k in s.keys()) {
+        if (k == "screen") {
+            val sc = pend.optJSONObject("screen") ?: JSONObject()
+            val src = s.getJSONObject("screen")
+            for (sk in src.keys()) if (sk != "on") sc.put(sk, src.get(sk))
+            if (sc.length() > 0) pend.put("screen", sc)
+        } else pend.put(k, s.get(k))
+    }
+    prefs.edit().putString("settings_pending", pend.toString()).apply()
+    sendPendingSettings()
+    SettingsUi.update()
+}
+
+internal fun MainActivity.pendingSettings(): JSONObject =
+    prefs.getString("settings_pending", null)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: JSONObject()
+
+/** Einstellungen anwenden (von der Seite oder vorgemerkt bei der Anmeldung). */
+internal fun MainActivity.applySettings(s: JSONObject, source: String) {
+    s.optJSONObject("screen")?.let { Screen.configure(it) }
+    if (s.has("mode")) {
+        val m = s.optString("mode")
+        prefs.edit().putString("mode", m).apply()
+        if (Theme.setMode(m)) { AppLog.add("Modus ($source): $m"); reportTheme(); requestRender("modus") }
+    }
+    if (s.has("theme")) {
+        val t = s.optString("theme").ifEmpty { null }
+        prefs.edit().putString("profile_theme", t).apply()
+        if (Theme.setProfileTheme(t)) { AppLog.add("Theme ($source): ${t ?: "Profil"}"); reportTheme(); requestRender("grundtheme") }
+    }
+    if (s.has("header")) {
+        val show = s.optBoolean("header", true)
+        if (prefs.getBoolean("header", true) != show || !prefs.contains("header")) {
+            prefs.edit().putBoolean("header", show).apply()
+            AppLog.add("Titelleiste ($source): ${if (show) "an" else "aus"}")
+            requestRender("titelleiste", rebuild = false)
+        }
+    }
+    if (s.has("night")) {
+        val dark = s.optBoolean("night")
+        prefs.edit().putBoolean("night", dark).apply()
+        if (Theme.setNight(dark)) { AppLog.add("Dunkelmodus ($source): ${if (dark) "an" else "aus"}"); reportTheme(); requestRender("nacht") }
+    }
+}
+
+/**
+ * Anmeldeantwort der Integration mit vorgemerkten lokalen Einstellungen überschreiben (die lokale Änderung ist neuer).
+ * Ältere Integration ohne „hapanel/device/settings“ verwirft sie danach – dann gilt wieder HA.
+ */
+internal fun MainActivity.overlayPending(result: JSONObject?): JSONObject? {
+    val pend = pendingSettings()
+    if (result == null || pend.length() == 0) return result
+    val r = JSONObject(result.toString())
+    pend.optJSONObject("screen")?.let { ps ->
+        val sc = r.optJSONObject("screen") ?: JSONObject()
+        for (k in ps.keys()) sc.put(k, ps.get(k))
+        r.put("screen", sc)
+    }
+    if (pend.has("mode")) r.put("mode", pend.optString("mode"))
+    if (pend.has("theme")) r.put("theme", pend.optString("theme"))
+    if (pend.has("header")) r.put("header", pend.optBoolean("header", true))
+    if (pend.has("night")) r.put("night", pend.optBoolean("night"))
+    return r
+}
+
+/** Vorgemerkte Einstellungen an die Integration (nur verbunden und angemeldet). */
+internal fun MainActivity.sendPendingSettings() {
+    val c = client ?: return
+    if (!connected || deviceId.isEmpty() || !registered) return
+    val pend = pendingSettings()
+    if (pend.length() == 0) return
+    val sent = pend.toString()
+    val req = JSONObject(sent).put("type", "hapanel/device/settings").put("device_id", deviceId)
+    c.request(req) { ok, msg ->
+        val code = msg.optJSONObject("error")?.optString("code")
+        if (ok || code == "unknown_command" || code == "invalid_format") {
+            if (!ok) AppLog.add("Integration kennt Einstellungen vom Display nicht (ab 0.40.0) – nur lokal")
+            handler.post { if (prefs.getString("settings_pending", null) == sent) prefs.edit().remove("settings_pending").apply() }
+        } else AppLog.add("Einstellungen nicht übernommen: ${msg.optJSONObject("error")?.optString("message")}")
+    }
+}
+
+/** Verbindung neu aufbauen (Wiederherstellung). */
+internal fun MainActivity.reconnect() {
+    AppLog.add("Neu verbinden (Einstellungen)")
+    stopClient(); registered = false
+    SettingsUi.update()
+    startClient()
+}
+
+/** App neu starten (Wiederherstellung): Prozess beenden, Autostart/Wächter bzw. Alarm startet neu. */
+internal fun MainActivity.restartApp() {
+    AppLog.add("Neustart (Einstellungen)")
+    val i = packageManager.getLaunchIntentForPackage(packageName)?.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+    if (i != null) {
+        val pi = android.app.PendingIntent.getActivity(this, 1, i, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_CANCEL_CURRENT)
+        (getSystemService(ALARM_SERVICE) as android.app.AlarmManager).set(android.app.AlarmManager.RTC, System.currentTimeMillis() + 1500, pi)
+    }
+    finishAffinity()
+    handler.postDelayed({ android.os.Process.killProcess(android.os.Process.myPid()) }, 300)
+}
+
+/** Zwischenspeicher leeren (Dashboard, Register, Fremdsymbole) und neu laden. */
+internal fun MainActivity.clearCaches() {
+    AppLog.add("Zwischenspeicher geleert (Einstellungen)")
+    prefs.edit().remove("layout").remove("custom_icons").remove("panels").apply()
+    runCatching { java.io.File(filesDir, "registry.json").delete() }
+    config = null
+    viewIndex = SETTINGS_INDEX
+    reconnect()
+    render(rebuild = true)
+}
+
+/** Adresse von Home Assistant ändern (z. B. neue IP), danach neu verbinden. */
+internal fun MainActivity.editUrl() {
+    val d = HaDialog(this, "Home Assistant-Adresse")
+    val e = HaDialog.fieldOf(this).apply {
+        isSingleLine = true; haFont("m", 14f); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+        setText(prefs.getString("url", "").orEmpty().ifEmpty { "http://" }); setSelection(text.length)
+    }
+    d.content.addView(e, LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(dpi(24), dpi(8), dpi(24), dpi(8)) })
+    d.footerAction(I18n.s(R.string.cancel), false) { d.dismiss() }
+    d.footerAction(I18n.s(R.string.ok), true) {
+        val u = e.text.toString().trim().trimEnd('/')
+        if (!u.startsWith("http://") && !u.startsWith("https://")) { notify("Adresse muss mit http:// oder https:// beginnen"); return@footerAction }
+        d.dismiss()
+        if (u != prefs.getString("url", "")) {
+            prefs.edit().putString("url", u).commit()
+            AppLog.add("Adresse geändert (Einstellungen): $u")
+            reconnect()
+        }
+    }
+    d.show()
+}

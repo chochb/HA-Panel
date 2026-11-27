@@ -95,6 +95,10 @@ class HeaderBar(
             sub -> row.addView(title(ctx, cur.optString("title")), LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = ctx.dpi(8) })
             tabViews.size > 1 -> {
                 val tabs = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+                // ab 1.72: Reiter der Einstellungsseite (Zahnrad) vor der ersten Ansicht, wie ihre Lage beim Wischen
+                val onSettings = current == SETTINGS_INDEX
+                tabs.addView(tab(ctx, JSONObject().put("icon", "mdi:cog").put("title", "Einstellungen"), onSettings) { if (!onSettings) onSelect(SETTINGS_INDEX) },
+                    LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
                 for (i in 0 until views.length()) {
                     val v = views.optJSONObject(i) ?: continue
                     val isCur = i == current
@@ -107,8 +111,13 @@ class HeaderBar(
                 scroll.post { (0 until tabs.childCount).map { tabs.getChildAt(it) }.firstOrNull { it.tag == "active" }?.let { a ->
                     if (a.right > scroll.width) scroll.scrollTo(a.right - scroll.width, 0) } }
             }
-            else -> row.addView(title(ctx, views.optJSONObject(0)?.optString("title")?.ifEmpty { null } ?: dashboardTitle ?: "Home Assistant"),
-                LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = ctx.dpi(8) })
+            else -> {
+                val onSettings = current == SETTINGS_INDEX
+                row.addView(title(ctx, if (onSettings) "Einstellungen" else views.optJSONObject(0)?.optString("title")?.ifEmpty { null } ?: dashboardTitle ?: "Home Assistant"),
+                    LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = ctx.dpi(8) })
+                row.addView(button(ctx, if (onSettings) "mdi:view-dashboard" else "mdi:cog") { onSelect(if (onSettings) 0 else SETTINGS_INDEX) },
+                    LinearLayout.LayoutParams(ctx.dpi(48), ctx.dpi(48)))
+            }
         }
     }
 
