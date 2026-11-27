@@ -29,6 +29,9 @@ class Panel(val act: MainActivity) : StateSource {
 
     override fun state(id: String): EntityState? = client?.states?.get(id)
 
+    /** Diagnose (HP-059): angemeldete Rückrufe; wächst die Zahl bei gleicher Ansicht, wird nicht abgemeldet. */
+    val binderCount: Int get() = binders.values.sumOf { it.size }
+
     /** Bindet f an die Entitaet (sofort + bei jeder Aenderung). own sammelt Abmeldungen (Dialoge). */
     fun bind(id: String?, own: MutableList<() -> Unit>? = null, f: () -> Unit) {
         f()

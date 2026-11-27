@@ -393,6 +393,8 @@ class MainActivity : Activity(), HaClient.Listener {
                 val ids = LinkedHashSet<String>(); Visibility.collectEntities(views.optJSONObject(i), ids)
                 for (id in ids) keys += Prefetch.keys(p, id)
             }
+            val (ex, exUsers) = client?.extraStats ?: (0 to 0)
+            Log.i("HaPanelLog", "Abos: Rückrufe ${panels().sumOf { it.binderCount }} in ${panels().size} Panels, Zusatz-Entitäten $ex ($exUsers Nutzer)")
             Debug.check(nb.map { name(it) }, pages.keys.map { name(it) }.toSet(), keys.distinct())
         }
     }

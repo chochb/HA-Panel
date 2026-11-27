@@ -81,6 +81,16 @@ class HaClient(
     private val callbacks = HashMap<Int, (Boolean, JSONObject) -> Unit>()
     private val eventHandlers = HashMap<Int, (JSONObject) -> Unit>()
 
+    // Zusatz-Abos (HP-059): alle watch()-Entitäten teilen ein gemeinsames subscribe_entities mit Referenzzählung,
+    // statt eines eigenen Abos je Entität. watch() gibt eine Marke zurück, unsubscribe(Marke) gibt frei.
+    private val extra = EntityRefs()
+    private var extraSubId = -1
+    private val watchTokens = HashMap<Int, String>()
+    private val firstWaiters = HashMap<String, MutableList<() -> Unit>>()
+    private val syncExtras = Runnable { resubscribeExtras() }
+    /** Diagnose: (Zusatz-Entitäten, Nutzer gesamt). */
+    val extraStats: Pair<Int, Int> get() = extra.size to extra.total
+
     fun start() {
         stopped = false
         connect()
@@ -167,6 +177,8 @@ class HaClient(
                 backoffMs = 1000L
                 entitySubId = -1
                 callbacks.clear(); eventHandlers.clear(); layoutReqs.clear()
+                // Zusatz-Abos legen die Panels nach dem Verbinden neu an (resubscribe), alte Marken gelten nicht mehr
+                extraSubId = -1; extra.clear(); watchTokens.clear(); firstWaiters.clear(); main.removeCallbacks(syncExtras)
                 listener.onConnection("verbunden", true)
                 lovelaceSubId = nextId++
                 socket.send(
@@ -196,7 +208,7 @@ class HaClient(
                 val ev = msg.optJSONObject("event") ?: msg.optJSONArray("event")?.let { JSONObject().put("list", it) } ?: return
                 eventHandlers[id]?.let { it(ev); return }
                 when (id) {
-                    entitySubId -> applyEvent(ev)
+                    entitySubId, extraSubId -> applyEvent(ev)
                     lovelaceSubId -> ev.optJSONObject("data")?.optString("url_path")?.let { listener.onLayoutChanged(it) }
                 }
             }
@@ -299,6 +311,7 @@ class HaClient(
         val now = SystemClock.uptimeMillis()
         for (id in changed) pending.remove(id)?.let { listener.onLatency(id, now - it) }
         listener.onChanged(changed)
+        if (firstWaiters.isNotEmpty()) for (id in changed) firstWaiters.remove(id)?.forEach { it() }
     }
 
     /** Abo auf genau diese Entitaeten (ersetzt ein vorheriges). */
@@ -313,6 +326,8 @@ class HaClient(
         entitySubId = nextId++
         s.send(JSONObject().put("id", entitySubId).put("type", "subscribe_entities")
             .put("entity_ids", JSONArray(ids)).toString())
+        // states wurde geleert: Zusatz-Entitäten neu anfordern (HA schickt dann wieder den vollen Zustand)
+        if (extra.size > 0) resubscribeExtras()
     }
 
     /** Entitäten-Abo beenden (Bildschirm aus, HP-048): Verbindung bleibt, es kommen keine Zustände mehr. */
@@ -323,13 +338,34 @@ class HaClient(
         entitySubId = -1
     }
 
-    /** Zusätzliches Abo für eine Entität außerhalb des Dashboards (z. B. Detail-Dialog); onFirst nach der ersten Meldung. */
+    /**
+     * Zusätzliches Abo für eine Entität außerhalb des Dashboards (z. B. Detail-Dialog); onFirst nach der ersten
+     * Meldung, wenn der Zustand noch fehlt. Rückgabe: Marke für [unsubscribe] (-1 = nicht verbunden).
+     */
     fun watch(id: String, onFirst: () -> Unit): Int {
-        var first = true
-        return subscribe(JSONObject().put("type", "subscribe_entities").put("entity_ids", JSONArray().put(id))) { ev ->
-            applyEvent(ev)
-            if (first) { first = false; onFirst() }
-        }
+        if (ws == null || !authOk) return -1
+        val token = nextId++
+        watchTokens[token] = id
+        if (states[id] == null) firstWaiters.getOrPut(id) { mutableListOf() } += onFirst
+        if (extra.acquire(id)) scheduleExtras()
+        return token
+    }
+
+    private fun scheduleExtras() {
+        // mehrere watch()/unsubscribe() beim Aufbau einer Ansicht zu einem Abo-Wechsel bündeln
+        main.removeCallbacks(syncExtras); main.postDelayed(syncExtras, 50)
+    }
+
+    private fun resubscribeExtras() {
+        main.removeCallbacks(syncExtras)
+        val s = ws ?: return
+        if (!authOk) return
+        if (extraSubId >= 0) s.send(JSONObject().put("id", nextId++).put("type", "unsubscribe_events").put("subscription", extraSubId).toString())
+        extraSubId = -1
+        val ids = extra.ids()
+        if (ids.isEmpty()) return
+        extraSubId = nextId++
+        s.send(JSONObject().put("id", extraSubId).put("type", "subscribe_entities").put("entity_ids", JSONArray(ids)).toString())
     }
 
     /** Einzelne Anfrage, cb(ok, ganze Antwort). */
@@ -357,6 +393,10 @@ class HaClient(
     }
 
     fun unsubscribe(subId: Int) {
+        watchTokens.remove(subId)?.let { id ->
+            if (extra.release(id)) { firstWaiters.remove(id); scheduleExtras() }
+            return
+        }
         if (eventHandlers.remove(subId) == null) return
         ws?.send(JSONObject().put("id", nextId++).put("type", "unsubscribe_events").put("subscription", subId).toString())
     }
