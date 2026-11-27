@@ -30,6 +30,11 @@ import java.nio.ByteOrder
  *   F10 = Ein/Aus-Taste, F11/F12 = Eingang schließt/öffnet (Flanke), KEY_1 = Eingang geschlossen (Pegel).
  *   Druckarten wie ShellyElevate: lang ab 1 s, sonst einfach/doppelt/dreifach nach 400 ms Pause.
  * Zustand an die Integration per device/state „hw“, Druck per device/event (MainActivity).
+ *
+ * Startwert (ab 1.69, HP-070): Lux und Näherung sind Änderungssensoren; die Treiber (X2 LTR/PB4023, X2i) melden nach
+ * dem Anmelden oft erst bei einer Änderung. Ohne Wert nach [FIRST_MS] meldet sich HA Panel einmal neu an (manche
+ * HALs liefern dann sofort einen Wert), nach [FALLBACK_MS] gilt der zuletzt gemessene Wert (gemerkt minütlich),
+ * Näherung sonst „frei“. Der nächste echte Messwert ersetzt ihn.
  */
 object Hardware : SensorEventListener {
     /** Modell wie ShellyElevate `DeviceModel` (Codename bzw. SKU in Build.MODEL/DEVICE/PRODUCT). */
@@ -63,6 +68,7 @@ object Hardware : SensorEventListener {
     private const val KEY_1 = 2; private const val KEY_F1 = 59; private const val KEY_F5 = 63; private const val KEY_F6 = 64
     private const val KEY_F10 = 68; private const val KEY_F11 = 87; private const val KEY_F12 = 88
     private const val LONG_MS = 1000L; private const val MULTI_MS = 400L
+    private const val FIRST_MS = 2000L; private const val FALLBACK_MS = 6000L
 
     /** Zustand geändert (aus beliebigem Thread). */
     @Volatile var onChange: (() -> Unit)? = null
@@ -71,6 +77,10 @@ object Hardware : SensorEventListener {
 
     private val main = Handler(Looper.getMainLooper())
     private var sm: SensorManager? = null
+    private var app: Context? = null
+    /** echter Messwert seit dem Start (sonst Startwert aus [FALLBACK_MS]) */
+    private var luxMeasured = false
+    private var nearMeasured = false
     private var started = false
     private val readers = mutableListOf<Thread>()
     @Volatile private var running = false
@@ -90,6 +100,7 @@ object Hardware : SensorEventListener {
     fun start(ctx: Context) {
         if (started) return
         started = true
+        app = ctx.applicationContext
         val s = ctx.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         sm = s
         s?.getDefaultSensor(Sensor.TYPE_LIGHT)?.let { hasLight = s.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
@@ -98,11 +109,54 @@ object Hardware : SensorEventListener {
         startInput()
         AppLog.add("Hardware: Modell ${model?.name ?: "unbekannt (${Build.MODEL})"}, Lux ${hasLight}, Naeherung ${hasProxSensor}, " +
             "Klima ${temperature != null}, Relais ${relayCount()}, Eingabeknoten $keyNodes")
+        main.postDelayed(reRegister, FIRST_MS)
+        main.postDelayed(fallback, FALLBACK_MS)
+    }
+
+    private fun prefs() = app?.getSharedPreferences("hw", Context.MODE_PRIVATE)
+
+    /** HP-070: noch kein Lux-Wert → Lichtsensor einmal ab- und wieder anmelden. */
+    private val reRegister = Runnable {
+        val s = sm ?: return@Runnable
+        if (!started || !hasLight || luxMeasured) return@Runnable
+        s.getDefaultSensor(Sensor.TYPE_LIGHT)?.let {
+            try { s.unregisterListener(this, it) } catch (_: Exception) {}
+            hasLight = s.registerListener(this, it, SensorManager.SENSOR_DELAY_FASTEST)
+        }
+        AppLog.add("Hardware: kein Lux-Wert nach ${FIRST_MS / 1000} s, Lichtsensor neu angemeldet")
+    }
+
+    /** HP-070: weiter ohne Messwert → letzter gemerkter Wert (Lux) bzw. „frei“ (Näherung). */
+    private val fallback = Runnable {
+        if (!started) return@Runnable
+        val p = prefs()
+        var any = false
+        if (hasLight && !luxMeasured && lux < 0) {
+            val last = p?.getFloat("lux", -1f) ?: -1f
+            if (last >= 0) { lux = last; any = true }
+            AppLog.add("Hardware: kein Lux-Messwert seit Start, ${if (last >= 0) "letzter Wert $last lx" else "kein gemerkter Wert"}")
+        }
+        if (hasProxSensor && !nearMeasured && near == null) {
+            near = p?.takeIf { it.contains("near") }?.getBoolean("near", false) ?: false
+            any = true
+            AppLog.add("Hardware: kein Näherungs-Messwert seit Start, Startwert ${if (near == true) "nah" else "frei"}")
+        }
+        if (any) changed()
+    }
+
+    /** Messwerte merken (minütlich), damit nach einem Neustart ein Startwert da ist. */
+    private fun remember() {
+        val e = prefs()?.edit() ?: return
+        if (luxMeasured && lux >= 0) e.putFloat("lux", lux)
+        if (nearMeasured) near?.let { e.putBoolean("near", it) }
+        e.apply()
     }
 
     fun stop() {
         if (!started) return
         started = false
+        main.removeCallbacks(reRegister); main.removeCallbacks(fallback)
+        remember()
         try { sm?.unregisterListener(this) } catch (_: Exception) {}
         running = false
         readers.forEach { it.interrupt() }
@@ -114,7 +168,10 @@ object Hardware : SensorEventListener {
     override fun onSensorChanged(e: SensorEvent) {
         when (e.sensor.type) {
             Sensor.TYPE_LIGHT -> {
+                val first = !luxMeasured
+                luxMeasured = true
                 lux = e.values[0].coerceAtLeast(0f)
+                if (first) { AppLog.add("Hardware: erster Lux-Wert $lux"); changed(); return }
                 // melden ab 10 % bzw. 5 lx Abweichung, höchstens alle 5 s (sonst minütlich mit den Messwerten)
                 val now = SystemClock.elapsedRealtime()
                 val diff = Math.abs(lux - luxSent)
@@ -123,6 +180,7 @@ object Hardware : SensorEventListener {
             Sensor.TYPE_PROXIMITY -> {
                 val v = e.values[0]
                 val n = if (model?.invertProximity == true) v > 0f else v < e.sensor.maximumRange
+                nearMeasured = true
                 setNear(n)
             }
         }
@@ -148,7 +206,7 @@ object Hardware : SensorEventListener {
     }
 
     /** Minütlich (Messwerte): Klima und Relais neu lesen. */
-    fun poll() { readClimate() }
+    fun poll() { readClimate(); remember() }
 
     // --- Relais (HP-040) ---
 
@@ -230,8 +288,8 @@ object Hardware : SensorEventListener {
             code == KEY_F11 && value == 1 -> setInput(true)
             code == KEY_F12 && value == 1 -> setInput(false)
             code == KEY_1 && value != 2 -> setInput(value == 1)
-            code == KEY_F5 && value == 1 -> { gpioProximity = true; setNear(true) }
-            code == KEY_F6 && value == 1 -> { gpioProximity = true; setNear(false) }
+            code == KEY_F5 && value == 1 -> { gpioProximity = true; nearMeasured = true; setNear(true) }
+            code == KEY_F6 && value == 1 -> { gpioProximity = true; nearMeasured = true; setNear(false) }
         }
     }
 
