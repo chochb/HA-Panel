@@ -343,8 +343,10 @@ class MainActivity : Activity(), HaClient.Listener {
         if (parts.firstOrNull() != dashboard) return
         // wie HA/bubble-card: ein Pfad ohne #hash schließt ein offenes Pop-up
         Bubble.closePopup()
-        val views = config?.optJSONArray("views") ?: return
         val key = parts.getOrNull(1)
+        // ab 1.75: Einstellungsseite gezielt öffnen (hapanel-dev, Intent --es nav /<dashboard>/__settings)
+        if (key == "__settings") { lastSwipeDir = 0; viewIndex = SETTINGS_INDEX; navPending = true; render(); return }
+        val views = config?.optJSONArray("views") ?: return
         val idx = when {
             key == null -> (0 until views.length()).firstOrNull { viewVisible(views.optJSONObject(it)) } ?: 0
             key.toIntOrNull() != null -> key.toInt()
