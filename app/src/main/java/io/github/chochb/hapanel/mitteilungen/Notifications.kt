@@ -34,6 +34,15 @@ object Notifications {
     private var host: MainActivity? = null
     private var layer: FrameLayout? = null
     private var liveBox: LinearLayout? = null
+    private var glow: GlowBar? = null
+    /** Nach oben weggewischte Live-Aktivitäten (tag): laufen weiter, sichtbar nur als Leuchtbalken am oberen Rand. */
+    private val collapsed = HashSet<String>()
+
+    /** Darstellung des Leuchtbalkens (Einstellungsseite, Prefs „live_glow“). */
+    val GLOW_STYLES = listOf("pulse", "glow", "line", "off")
+    fun glowLabel(s: String) = when (s) { "pulse" -> "Pulsieren"; "glow" -> "Leuchten"; "line" -> "Linie"; else -> "Aus" }
+    fun glowStyle(): String = host?.prefs?.getString("live_glow", "pulse")?.takeIf { it in GLOW_STYLES } ?: "pulse"
+    fun setGlowStyle(v: String) { host?.prefs?.edit()?.putString("live_glow", v)?.apply(); refresh() }
     private var bannerBox: FrameLayout? = null
     private var bannerTag: String? = null
 
@@ -57,13 +66,24 @@ object Notifications {
         col.addView(bannerBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         col.addView(liveBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         l.addView(col, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
+        // Leuchtbalken oben (ab 1.78): Tippen oder nach unten wischen zeigt alle laufenden Aktivitäten
+        glow = GlowBar(a) { expandAll() }.also { g ->
+            g.visibility = View.GONE
+            l.addView(g, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dpi(28), Gravity.TOP))
+        }
         decor.addView(l, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         layer = l
         bannerTag = null
         refresh()
     }
 
-    fun detach(a: MainActivity) { if (host === a) { host = null; layer = null; liveBox = null; bannerBox = null } }
+    fun detach(a: MainActivity) { if (host === a) { glow?.stop(); host = null; layer = null; liveBox = null; bannerBox = null; glow = null } }
+
+    /** Live-Aktivität nach oben wegwischen: läuft weiter, Leuchtbalken zeigt sie an. */
+    fun collapse(tag: String) { collapsed.add(tag); refresh() }
+
+    /** Nach unten wischen am oberen Rand: alle laufenden Aktivitäten wieder zeigen. */
+    fun expandAll() { if (collapsed.isEmpty()) return; collapsed.clear(); refresh() }
 
     // --- Aufträge der Integration -----------------------------------------------------------------------------
 
@@ -308,7 +328,14 @@ object Notifications {
         if (a != null && box != null) {
             clocks.clear()
             box.removeAllViews()
-            val live = items.filter { isLive(it) }.takeLast(3)
+            val running = items.filter { isLive(it) }
+            collapsed.retainAll(running.map { it.optString("tag") }.toSet())
+            val live = running.filter { it.optString("tag") !in collapsed }.takeLast(5)
+            val hidden = running.filter { it.optString("tag") in collapsed }
+            glow?.let { g ->
+                if (hidden.isEmpty()) { g.stop(); g.visibility = View.GONE }
+                else { g.visibility = View.VISIBLE; g.show(hidden.map { accent(data(it)) }.distinct().takeLast(3), glowStyle()) }
+            }
             val header = if (a.prefs.getBoolean("header", true)) a.dpf(HeaderBar.heightDp()).toInt() else 0
             (box.layoutParams as? LinearLayout.LayoutParams)?.let { it.topMargin = if (bannerTag == null) header else 0; box.layoutParams = it }
             for (n in live) box.addView(liveRow(a, n), LinearLayout.LayoutParams(minOf(a.resources.displayMetrics.widthPixels - a.dpi(24), a.dpi(480)),
@@ -344,7 +371,63 @@ object Notifications {
             val click = d.optString("clickAction").ifEmpty { d.optString("url") }
             if (d.optJSONArray("actions") == null && click.isNotEmpty()) open(click) else showBanner(n)
         }
+        // nach oben (oder zur Seite) wischen: einklappen, läuft als Leuchtbalken weiter
+        row.setOnTouchListener(SwipeAway(row, { collapse(n.optString("tag")) }, { collapse(n.optString("tag")) }))
         return row
+    }
+
+    /**
+     * Leuchtbalken am oberen Displayrand für eingeklappte Live-Aktivitäten: Farbe der Mitteilung (`color`), sonst
+     * primary-color; mehrere Farben als Verlauf. Stile: pulse (pulsiert), glow (leuchtet), line (schmale Linie), off.
+     */
+    private class GlowBar(ctx: android.content.Context, val onOpen: () -> Unit) : View(ctx) {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        private var colors = intArrayOf(C.PRIMARY)
+        private var style = "pulse"
+        private var anim: android.animation.ValueAnimator? = null
+        private var level = 1f
+        private var y0 = 0f; private var fired = false
+
+        fun show(cols: List<Int>, st: String) {
+            colors = (if (cols.isEmpty()) listOf(C.PRIMARY) else cols).toIntArray()
+            if (st != style || (st == "pulse" && anim == null)) {
+                style = st; stop()
+                if (st == "pulse") anim = android.animation.ValueAnimator.ofFloat(0.25f, 1f).apply {
+                    duration = 1400; repeatMode = android.animation.ValueAnimator.REVERSE; repeatCount = android.animation.ValueAnimator.INFINITE
+                    addUpdateListener { level = it.animatedValue as Float; invalidate() }; start()
+                } else level = 1f
+            }
+            invalidate()
+        }
+
+        fun stop() { anim?.cancel(); anim = null; level = 1f }
+
+        private fun withAlpha(c: Int, a: Float) = (c and 0x00FFFFFF) or ((a.coerceIn(0f, 1f) * 255).toInt() shl 24)
+
+        override fun onDraw(c: android.graphics.Canvas) {
+            if (style == "off") return
+            val w = width.toFloat()
+            val line = context.dpf(3f)
+            val horiz = if (colors.size > 1) android.graphics.LinearGradient(0f, 0f, w, 0f, colors, null, android.graphics.Shader.TileMode.CLAMP) else null
+            // Linie am Rand
+            paint.shader = horiz; paint.color = colors[0]; paint.alpha = (255 * level).toInt()
+            c.drawRect(0f, 0f, w, line, paint)
+            if (style == "line") return
+            // Schein nach unten auslaufend
+            val h = height.toFloat()
+            paint.shader = android.graphics.LinearGradient(0f, 0f, 0f, h, withAlpha(colors[0], 0.55f * level), withAlpha(colors[0], 0f), android.graphics.Shader.TileMode.CLAMP)
+            paint.alpha = 255
+            c.drawRect(0f, 0f, w, h, paint)
+        }
+
+        override fun onTouchEvent(e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { y0 = e.rawY; fired = false }
+                MotionEvent.ACTION_MOVE -> if (!fired && e.rawY - y0 > context.dpf(24f)) { fired = true; onOpen() }
+                MotionEvent.ACTION_UP -> if (!fired) onOpen()
+            }
+            return true
+        }
     }
 
     /** Wischen am Banner: nach oben ausblenden, zur Seite wegwischen; kurzes Tippen bleibt ein Klick. */

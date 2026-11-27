@@ -194,6 +194,9 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
         }
     }
     actionRow(mBox, "mdi:notification-clear-all", "Alle Mitteilungen", "Löschen") { Notifications.dismissAll() }
+    // ab 1.78: Leuchtbalken für eingeklappte Live-Aktivitäten
+    selectRow(mBox, "mdi:led-strip-variant", "Live-Balken", { Notifications.GLOW_STYLES }, { Notifications.glowLabel(it) },
+        { Notifications.glowStyle() }) { Notifications.setGlowStyle(it) }
 
     // --- Wiederherstellung ---
     val (recCard, rBox) = card("Wiederherstellung", "mdi:lifebuoy")
