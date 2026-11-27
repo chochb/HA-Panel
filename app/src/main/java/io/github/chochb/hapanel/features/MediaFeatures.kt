@@ -29,6 +29,12 @@ internal fun setDisabled(b: View, disabled: Boolean) {
 }
 
 object MediaPlayerPlaybackFeature : FeatureType {
+    /** Dienstnamen aus dem HA-Editor → interne Schlüssel */
+    private val CONTROL_ALIASES = mapOf(
+        "media_previous_track" to "previous", "media_next_track" to "next", "media_play_pause" to "play_pause",
+        "media_play" to "play", "media_pause" to "pause", "media_stop" to "stop",
+        "volume_up" to "volume_up", "volume_down" to "volume_down", "turn_on" to "turn_on", "turn_off" to "turn_off",
+    )
     override val types = setOf("media-player-playback")
     override val specs = mapOf(
         "media-player-playback" to """["controls", "hide_disabled_controls"]""",
@@ -39,7 +45,9 @@ object MediaPlayerPlaybackFeature : FeatureType {
             val hide = f.optBoolean("hide_disabled_controls")
             val views = ArrayList<View>()
             val group = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-            for (k in ctrls) {
+            for (raw in ctrls) {
+                // ab 1.69: HA speichert die Tasten als Dienstnamen (media_previous_track, media_play_pause …)
+                val k = CONTROL_ALIASES[raw] ?: raw
                 val (icon, svc) = when (k) {
                     "previous" -> "mdi:skip-previous" to "media_previous_track"; "next" -> "mdi:skip-next" to "media_next_track"
                     "play_pause" -> "mdi:play-pause" to "media_play_pause"; "play" -> "mdi:play" to "media_play"
@@ -108,11 +116,15 @@ object MediaPlayerVolumeButtonsFeature : FeatureType {
                 nb.value.text = if (v.isNaN()) "–" else "${(v * 100).roundToInt()} %"
             }
             // Stummschalten daneben wie HA: nur mit VOLUME_MUTE (8) und show_mute_button nicht false
-            if (!f.optBoolean("show_mute_button", true) || (a().optInt("supported_features") and 8) == 0) return@with nb
+            // ab 1.69: Merkmale erst beim Zustand prüfen (beim Aufbau fehlt der Zustand oft noch)
+            if (!f.optBoolean("show_mute_button", true)) return@with nb
             val mute = HaUi.button(ctx, "mdi:volume-high") {
                 call("media_player.volume_mute", JSONObject().put("is_volume_muted", !a().optBoolean("is_volume_muted")))
             }
-            p.bind(id, own) { mute.text = Mdi.glyph(if (a().optBoolean("is_volume_muted")) "mdi:volume-off" else "mdi:volume-high") }
+            p.bind(id, own) {
+                mute.text = Mdi.glyph(if (a().optBoolean("is_volume_muted")) "mdi:volume-off" else "mdi:volume-high")
+                mute.visibility = if ((a().optInt("supported_features") and 8) != 0) View.VISIBLE else View.GONE
+            }
             LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 addView(nb, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
@@ -135,13 +147,15 @@ object MediaPlayerVolumeSliderFeature : FeatureType {
                 call("media_player.volume_set", JSONObject().put("volume_level", fr.toDouble()))
             }
             // Stummschalten daneben wie HA (renderMuteButton): nur mit VOLUME_MUTE (8) und show_mute_button nicht false
-            if (!f.optBoolean("show_mute_button", true) || (a().optInt("supported_features") and 8) == 0) return@with sl
+            // ab 1.69: Merkmale erst beim Zustand prüfen (beim Aufbau fehlt der Zustand oft noch)
+            if (!f.optBoolean("show_mute_button", true)) return@with sl
             val mute = HaUi.button(ctx, "mdi:volume-high") {
                 call("media_player.volume_mute", JSONObject().put("is_volume_muted", !a().optBoolean("is_volume_muted")))
             }
             p.bind(id, own) {
                 mute.text = Mdi.glyph(if (a().optBoolean("is_volume_muted")) "mdi:volume-off" else "mdi:volume-high")
                 setDisabled(mute, st()?.state == "unavailable")
+                mute.visibility = if ((a().optInt("supported_features") and 8) != 0) View.VISIBLE else View.GONE
             }
             LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
