@@ -17,25 +17,15 @@ import android.widget.TextView
 import org.json.JSONObject
 
 /** Jinja-Vorlagen (live von HA gerendert), Markdown-Darstellung, card_mod-Hintergrund. */
-/** Ergebnis von render_template wie JavaScript-String(): ganze Zahlen ohne „.0“ (50.0 → „50“), null → „“. */
-internal fun jsText(v: Any?): String = when (v) {
-    null, JSONObject.NULL -> ""
-    is Double -> if (v.isFinite() && v == Math.floor(v) && Math.abs(v) < 1e15) v.toLong().toString() else v.toString()
-    is Float -> if (v.isFinite() && v == Math.floor(v.toDouble()).toFloat()) v.toLong().toString() else v.toString()
-    else -> v.toString()
-}
-
 object Templates {
     /** Liefert das Ergebnis sofort (ohne {{ }}/{% %}) oder per render_template-Abo bei jeder Aenderung. */
     fun render(p: Panel, tpl: String, onResult: (String) -> Unit) = render(p, tpl, null, onResult)
 
     /** Variablen wie Mushroom (entity, config, area; user ohne Namen) für die Vorlage. */
-    fun mushVars(card: JSONObject, entity: String? = card.optString("entity").ifEmpty { null }): JSONObject = JSONObject().apply {
-        put("config", card); entity?.let { put("entity", it) }; card.optString("area").ifEmpty { null }?.let { put("area", it) }
-    }
+    fun mushVars(card: JSONObject, entity: String? = card.optString("entity").ifEmpty { null }): JSONObject = TemplateText.mushVars(card, entity)
 
     fun render(p: Panel, tpl: String, vars: JSONObject?, onResult: (String) -> Unit) {
-        if (!tpl.contains("{{") && !tpl.contains("{%")) { onResult(tpl); return }
+        if (!TemplateText.isTemplate(tpl)) { onResult(tpl); return }
         val sn = Theme.snapshot()
         p.subscription { c ->
             c.subscribe(JSONObject().put("type", "render_template").put("template", tpl).put("strict", false).apply { vars?.let { put("variables", it) } }) { ev ->
