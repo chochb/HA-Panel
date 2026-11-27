@@ -50,8 +50,9 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
         val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; background = cardBg(ctx) }
         val h = cardHeader(ctx, title)
         val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        // Symbol mittig zur Titelzeile (Kopf hat oben space-5, unten space-6) und bündig mit den Zeilensymbolen darunter
         head.addView(IconView(ctx, 24, false).apply { set(icon, StateColor.ICON, false) },
-            LinearLayout.LayoutParams(dpi(24), dpi(24)).apply { leftMargin = dpi(16); topMargin = dpi(8) })
+            LinearLayout.LayoutParams(dpi(24), dpi(24)).apply { leftMargin = space(4) + dpi(8); bottomMargin = space(6) - space(5) })
         head.addView(h, LinearLayout.LayoutParams(0, WRAP, 1f)); h.setPadding(dpi(8), h.paddingTop, h.paddingRight, h.paddingBottom)
         root.addView(head, LinearLayout.LayoutParams(MATCH, WRAP))
         val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(space(4), 0, space(4), space(4)) }
