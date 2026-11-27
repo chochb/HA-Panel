@@ -6,11 +6,11 @@ import java.util.Calendar
 
 /** Sichtbarkeitsbedingungen von Karten/Badges (Dashboard-Form). Unbekannte Bedingungen gelten als erfuellt. */
 object Visibility {
-    fun eval(conds: JSONArray?, p: Panel, defEntity: String?): Boolean {
+    fun eval(conds: JSONArray?, p: StateSource, defEntity: String?, now: Calendar = Calendar.getInstance()): Boolean {
         if (conds == null) return true
         for (i in 0 until conds.length()) {
             val c = conds.optJSONObject(i) ?: continue
-            if (!one(c, p, defEntity)) return false
+            if (!one(c, p, defEntity, now)) return false
         }
         return true
     }
@@ -24,7 +24,7 @@ object Visibility {
         else -> spec.toString() == v
     }
 
-    private fun one(c: JSONObject, p: Panel, def: String?): Boolean = when (
+    private fun one(c: JSONObject, p: StateSource, def: String?, now: Calendar): Boolean = when (
         c.optString("condition").ifEmpty { if (c.has("entity") || c.has("entity_id")) "state" else "" }
     ) {
         "state" -> {
@@ -46,10 +46,10 @@ object Visibility {
                 (!c.has("above") || n > c.optDouble("above")) &&
                 (!c.has("below") || n < c.optDouble("below"))
         }
-        "or" -> c.optJSONArray("conditions")?.let { a -> (0 until a.length()).any { a.optJSONObject(it)?.let { o -> one(o, p, def) } == true } } ?: true
-        "and" -> eval(c.optJSONArray("conditions"), p, def)
-        "not" -> c.optJSONArray("conditions")?.let { a -> (0 until a.length()).none { a.optJSONObject(it)?.let { o -> one(o, p, def) } == true } } ?: true
-        "time" -> time(c)
+        "or" -> c.optJSONArray("conditions")?.let { a -> (0 until a.length()).any { a.optJSONObject(it)?.let { o -> one(o, p, def, now) } == true } } ?: true
+        "and" -> eval(c.optJSONArray("conditions"), p, def, now)
+        "not" -> c.optJSONArray("conditions")?.let { a -> (0 until a.length()).none { a.optJSONObject(it)?.let { o -> one(o, p, def, now) } == true } } ?: true
+        "time" -> time(c, now)
         "screen" -> screen(c.optString("media_query"), p.screenWidthDp)
         "user" -> p.userId?.let { uid -> c.optJSONArray("users")?.let { u -> (0 until u.length()).any { u.optString(it) == uid } } ?: true } ?: true
         else -> true
@@ -62,8 +62,7 @@ object Visibility {
 
     private val WD = listOf("sun", "mon", "tue", "wed", "thu", "fri", "sat")
 
-    private fun time(c: JSONObject): Boolean {
-        val cal = Calendar.getInstance()
+    private fun time(c: JSONObject, cal: Calendar): Boolean {
         val now = cal.get(Calendar.HOUR_OF_DAY) * 3600 + cal.get(Calendar.MINUTE) * 60 + cal.get(Calendar.SECOND)
         c.optJSONArray("weekdays")?.let { w ->
             val today = WD[cal.get(Calendar.DAY_OF_WEEK) - 1]

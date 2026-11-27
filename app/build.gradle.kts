@@ -10,8 +10,8 @@ android {
         applicationId = "io.github.chochb.hapanel"
         minSdk = 24
         targetSdk = 36
-        versionCode = 165
-        versionName = "1.64"
+        versionCode = 167
+        versionName = "1.66"
     }
     // Fester Signierschlüssel (= bisheriger Debug-Schlüssel von Jarvis, SHA-256 B9:2C:23:54…B7:74, gültig bis 2056).
     // Ein anderer Schlüssel verhindert Updates und ändert die Gerätekennung (ANDROID_ID). Sicherung: /mnt/user/backup/hapanel/
@@ -26,6 +26,8 @@ android {
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("panel") }
     }
+    // Unit-Tests (app/src/test) laufen auf der JVM: android.jar nur als Attrappe, org.json echt (siehe dependencies)
+    testOptions { unitTests.isReturnDefaultValues = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -41,4 +43,7 @@ kotlin {
 dependencies {
     implementation(platform(libs.okhttpbom))
     implementation(libs.okhttp)
+    testImplementation(libs.junit)
+    // Android liefert org.json nur als Attrappe ohne Funktion; für Tests die echte Bibliothek
+    testImplementation(libs.orgjson)
 }

@@ -13,14 +13,14 @@ object JsLite {
     private val ENT = Regex("^(?:entity\\.)?(state|attributes\\.(\\w+))$")
 
     /** Text mit `${…}` → ausgewertet; null, wenn eine Vorlage nicht unterstützt ist. */
-    fun fill(raw: String, st: EntityState?, p: Panel): String? {
+    fun fill(raw: String, st: EntityState?, p: StateSource): String? {
         if (!raw.contains("\${")) return raw
         var ok = true
         val out = TPL.replace(raw) { m -> eval(m.groupValues[1], st, p) ?: run { ok = false; "" } }
         return if (ok && !out.contains("\${")) out else null
     }
 
-    fun eval(expr: String, st: EntityState?, p: Panel): String? {
+    fun eval(expr: String, st: EntityState?, p: StateSource): String? {
         val m = TERN.find(expr.trim()) ?: return null
         val (l, op, r, a, b) = m.destructured
         val lv = operand(l, st, p) ?: return null
@@ -29,7 +29,7 @@ object JsLite {
         return lit(if (res) a else b)
     }
 
-    private fun operand(t: String, st: EntityState?, p: Panel): String? {
+    private fun operand(t: String, st: EntityState?, p: StateSource): String? {
         HASS.find(t.trim())?.let { m ->
             val s = p.state(m.groupValues[1]) ?: return ""
             return if (m.groupValues[2] == "state") s.state else s.attrs.opt(m.groupValues[3])?.toString() ?: ""

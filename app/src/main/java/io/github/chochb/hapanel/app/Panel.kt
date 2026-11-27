@@ -6,10 +6,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Laufzeit-Kontext einer gerenderten Ansicht: Zustaende, Bindungen, Sichtbarkeit, Aktionen. */
-class Panel(val act: MainActivity) {
+class Panel(val act: MainActivity) : StateSource {
     val client: HaClient? get() = act.client
-    var userId: String? = null
-    val screenWidthDp: Int get() = act.resources.displayMetrics.let { (it.widthPixels / it.density).toInt() }
+    override var userId: String? = null
+    override val screenWidthDp: Int get() = act.resources.displayMetrics.let { (it.widthPixels / it.density).toInt() }
     var unsupported = 0
 
     private val binders = HashMap<String, MutableList<() -> Unit>>()
@@ -27,7 +27,10 @@ class Panel(val act: MainActivity) {
     /** Aufbau einer Ansicht: nimmt schwebende Fußleisten (Bubble sub-buttons footer_mode) entgegen; null in Pop-ups. */
     var footerHost: ((View, JSONObject) -> Unit)? = null
 
-    fun state(id: String): EntityState? = client?.states?.get(id)
+    override fun state(id: String): EntityState? = client?.states?.get(id)
+
+    /** Diagnose (HP-059): angemeldete Rückrufe; wächst die Zahl bei gleicher Ansicht, wird nicht abgemeldet. */
+    val binderCount: Int get() = binders.values.sumOf { it.size }
 
     /** Bindet f an die Entitaet (sofort + bei jeder Aenderung). own sammelt Abmeldungen (Dialoge). */
     fun bind(id: String?, own: MutableList<() -> Unit>? = null, f: () -> Unit) {
