@@ -150,6 +150,33 @@ object Notifications {
         c.request(msg.put("type", "hapanel/device/notification").put("device_id", a.deviceId)) { _, _ -> }
     }
 
+    /**
+     * Tippen (hold=false) bzw. Halten (hold=true) an einer Mitteilung ausführen (ab 1.79). Reihenfolge:
+     * `tap_action`/`hold_action` als Aktion wie im Dashboard (navigate, more-info, toggle, perform-action, url …),
+     * sonst als Text bzw. `clickAction`/`url` (Tippen) und `longClickAction` (Halten). Bezugs-Entität: `entity_id`.
+     * false = nichts festgelegt.
+     */
+    private fun runAction(n: JSONObject, hold: Boolean): Boolean {
+        val a = host ?: return false
+        val d = data(n)
+        val ent = d.optString("entity_id").ifEmpty { d.optString("entity") }.ifEmpty { null }
+        val key = if (hold) "hold_action" else "tap_action"
+        d.optJSONObject(key)?.let { act ->
+            val kind = act.optString("action")
+            if (kind == "none" || kind.isEmpty()) return false
+            if (kind == "url") { open(act.optString("url_path")); return true }
+            runCatching { a.panel.run(act, ent, "none") }.onFailure { AppLog.add("Mitteilung: Aktion nicht ausführbar (${it.message})") }
+            return true
+        }
+        val s = d.optString(key).ifEmpty { if (hold) d.optString("longClickAction") else d.optString("clickAction").ifEmpty { d.optString("url") } }
+        if (s.isEmpty()) {
+            // nur Entität angegeben: Tippen öffnet Mehr-Infos
+            if (!hold && ent != null) { open("entityId:$ent"); return true }
+            return false
+        }
+        open(s); return true
+    }
+
     /** clickAction/uri: Pfad im Dashboard, entityId:<id> (Mehr-Infos) oder #pop-up. */
     private fun open(uri: String) {
         val a = host ?: return
@@ -268,8 +295,9 @@ object Notifications {
             }
             card.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = a.dpi(8) })
         }
-        val click = d.optString("clickAction").ifEmpty { d.optString("url") }
-        card.setOnClickListener { if (click.isNotEmpty()) { open(click); hideBanner() } else if (!isSticky(n)) hideBanner() }
+        // Tippen/Halten (ab 1.79): tap_action/hold_action wie im Dashboard, sonst clickAction/longClickAction
+        card.setOnClickListener { if (runAction(n, false)) hideBanner() else if (!isSticky(n)) hideBanner() }
+        card.setOnLongClickListener { if (runAction(n, true)) { hideBanner(); true } else false }
         // nach oben wischen: Banner ausblenden (bleibt in der Liste), zur Seite: wegwischen
         card.setOnTouchListener(SwipeAway(card, { hideBanner() }, { dismiss(n.optString("tag")) }))
         return card
@@ -367,10 +395,8 @@ object Notifications {
         row.isClickable = true
         row.background = cardBg(a, surface(), radiusDp = 24f)
         // Tippen: ganze Mitteilung (Tasten, Bild) als Banner
-        row.setOnClickListener {
-            val click = d.optString("clickAction").ifEmpty { d.optString("url") }
-            if (d.optJSONArray("actions") == null && click.isNotEmpty()) open(click) else showBanner(n)
-        }
+        row.setOnClickListener { if (!runAction(n, false)) showBanner(n) }
+        row.setOnLongClickListener { runAction(n, true) || run { showBanner(n); true } }
         // nach oben (oder zur Seite) wischen: einklappen, läuft als Leuchtbalken weiter
         row.setOnTouchListener(SwipeAway(row, { collapse(n.optString("tag")) }, { collapse(n.optString("tag")) }))
         return row
