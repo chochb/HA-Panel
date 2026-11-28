@@ -42,12 +42,12 @@ object BarGaugeFeature : FeatureType {
 @SuppressLint("ViewConstructor")
 class BarGauge(ctx: Context) : View(ctx) {
     var frac = 0f; var color = C.PRIMARY
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG); private val clip = Path(); private val r = RectF()
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG); private val r = RectF()
+    init { HaUi.clipRound(this) { context.dpf(HaUi.RADIUS) } }
     override fun onDraw(c: Canvas) {
         if (frac < 0) return
         r.set(0f, 0f, width.toFloat(), height.toFloat())
-        clip.reset(); val rad = context.dpf(HaUi.RADIUS); clip.addRoundRect(r, rad, rad, Path.Direction.CW)
-        c.save(); c.clipPath(clip)
+        c.save()
         paint.color = color; paint.alpha = 51; c.drawRect(r, paint)
         paint.alpha = 255; c.drawRect(0f, 0f, width * frac, height.toFloat(), paint)
         c.restore()
