@@ -58,6 +58,7 @@ class MainActivity : Activity(), HaClient.Listener {
         handler.postDelayed(statsTick, 15_000)
         AdbCtl.schedule(this)
         Screen.attach(this)
+        Notifications.attach(this)  // ab 1.76 (HP-074): Ebene für Mitteilungen über dem Inhalt
         Screen.onDensity = { handler.post { recreate() } }
         Screen.onChange = { handler.removeCallbacks(reportScreen); handler.postDelayed(reportScreen, 300); handler.post { SettingsUi.update() } }
         // ab 1.57 (HP-039/HP-040): Sensoren, Relais, Tasten/Eingang
@@ -125,7 +126,7 @@ class MainActivity : Activity(), HaClient.Listener {
         intent.getStringExtra("nav")?.let { navigate(it); return }
         // Diagnose Bildschirmschoner: --es screen on|off|state oder JSON wie von der Integration
         intent.getStringExtra("screen")?.let { v ->
-            when (v) { "on" -> Screen.setOn(true); "off" -> Screen.setOn(false); "state" -> {}; else -> runCatching { Screen.configure(JSONObject(v)) } }
+            when (v) { "on" -> Screen.setOn(true, "Befehl"); "off" -> Screen.setOn(false, "Befehl"); "state" -> {}; else -> runCatching { Screen.configure(JSONObject(v)) } }
             AppLog.add("Bildschirm: ${Screen.state()}"); return
         }
         // Diagnose: Detail-Dialog einer Entität öffnen (adb … --es more_info light.x)
@@ -172,6 +173,7 @@ class MainActivity : Activity(), HaClient.Listener {
         handler.removeCallbacks(statsTick)
         Hardware.onChange = null; Hardware.onEvent = null; Hardware.stop()
         Screen.detach()
+        Notifications.detach(this)
         try { unregisterReceiver(screenOn) } catch (e: Exception) {}
         // seit HP-048 trennt onStop nicht mehr: hier beenden (auch bei recreate())
         stopClient()

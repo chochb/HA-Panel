@@ -77,7 +77,7 @@ object Screen : SensorEventListener {
     var onChange: (() -> Unit)? = null
 
     private var swallow = false
-    private val sleepLater = Runnable { if (enabled) setOn(false) }
+    private val sleepLater = Runnable { if (enabled) setOn(false, "Bildschirmschoner") }
 
     val available get() = file != null || windowMode
 
@@ -195,8 +195,7 @@ object Screen : SensorEventListener {
     fun screenTurnedOn() {
         if (!windowMode || on) return
         if (android.os.SystemClock.elapsedRealtime() - offAt < 5000) { AppLog.add("Bildschirm an kurz nach aus: ignoriert"); return }
-        AppLog.add("Bildschirm von außen eingeschaltet")
-        setOn(true)
+        setOn(true, "von außen")
     }
 
     private fun save() {
@@ -209,6 +208,7 @@ object Screen : SensorEventListener {
 
     /** Einstellungen aus der Integration (Teilmenge genügt). */
     fun configure(c: JSONObject) {
+        val wasEnabled = enabled
         if (c.has("enabled")) enabled = c.optBoolean("enabled")
         if (c.has("delay")) delay = c.optInt("delay").coerceIn(5, 3600)
         if (c.has("wake_proximity")) wakeProximity = c.optBoolean("wake_proximity")
@@ -224,19 +224,23 @@ object Screen : SensorEventListener {
             val d = c.optInt("density").let { if (it in 80..640) it else 0 }
             if (d != density) { density = d; densityChanged = true }
         }
-        save(); apply()
+        save(); apply(wasEnabled && !enabled)
         if (densityChanged) { AppLog.add("Anzeigedichte: ${if (density > 0) "$density dpi" else "System"}"); onDensity?.invoke() }
-        if (c.has("on")) setOn(c.optBoolean("on"))
+        if (c.has("on")) setOn(c.optBoolean("on"), "Integration")
         // ab 1.63: Helligkeit auch dann übernehmen, wenn „on“ mitkommt (Licht „Bildschirm“ sendet immer on=true)
         if (on && (c.has("brightness") || c.has("auto_brightness") || c.has("min_brightness") || c.has("lux_dark") || c.has("lux_bright"))) fadeTo(level())
         onChange?.invoke()
     }
 
-    private fun apply() {
+    /**
+     * ab 1.82: Ohne Bildschirmschoner nur beim Abschalten des Schoners (bzw. beim Start) einschalten, nicht bei jeder
+     * Konfiguration: sonst weckte jedes Neuverbinden und jede Ruhezustand-Taste das Display (kurzes An/Aus nachts).
+     */
+    private fun apply(forceOn: Boolean = true) {
         val a = act ?: return
         if (enabled && (on || !windowMode)) a.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else a.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         sensors(enabled && wakeProximity, enabled && autoBrightness)
-        if (!enabled && !on) setOn(true)
+        if (forceOn && !enabled && !on) setOn(true, "Bildschirmschoner aus")
         rearm()
     }
 
@@ -245,14 +249,14 @@ object Screen : SensorEventListener {
         if (enabled && on) handler.postDelayed(sleepLater, (maxOf(delay, extra)) * 1000L)
     }
 
-    fun setOn(v: Boolean) {
+    fun setOn(v: Boolean, why: String? = null) {
         if (!available) return
         if (v == on) { if (v) rearm(); return }
         on = v
         if (!v) offAt = android.os.SystemClock.elapsedRealtime()
         anim?.cancel(); handler.removeCallbacks(applyAuto)
         write(if (v) level() else 0)
-        AppLog.add(if (v) "Bildschirm an" else "Bildschirm aus")
+        AppLog.add((if (v) "Bildschirm an" else "Bildschirm aus") + (why?.let { " ($it)" } ?: ""))
         if (v) rearm() else handler.removeCallbacks(sleepLater)
         onChange?.invoke()
     }
@@ -275,7 +279,7 @@ object Screen : SensorEventListener {
             if (!on) {
                 swallow = true; wakeX = e.rawX; wakeY = e.rawY
                 if (!wakeTouch) return TOUCH_SWALLOW
-                setOn(true)
+                setOn(true, "Berührung")
             }
         }
         if (swallow) {
@@ -332,7 +336,7 @@ object Screen : SensorEventListener {
         when (e.sensor.type) {
             Sensor.TYPE_PROXIMITY -> {
                 val near = e.values[0] < e.sensor.maximumRange
-                if (near && enabled && wakeProximity) { if (!on) setOn(true); rearm(keepAwake) }
+                if (near && enabled && wakeProximity) { if (!on) setOn(true, "Annäherung"); rearm(keepAwake) }
             }
             Sensor.TYPE_LIGHT -> {
                 val first = lux < 0
