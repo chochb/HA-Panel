@@ -370,6 +370,30 @@ class MainActivity : Activity(), HaClient.Listener {
         if (idx in 0 until views.length()) { lastSwipeDir = 0; viewIndex = idx; viewExplicit = key != null; navPending = true; render() }
     }
 
+    /**
+     * ab 2.05 (HP-089): Entität aus einer Mitteilung öffnen. Steht sie nativ auf einer Ansicht des Dashboards,
+     * wird zuerst dorthin gewechselt (aktuelle Ansicht hat Vorrang, sonst die erste sichtbare), dann Mehr-Infos;
+     * sonst Mehr-Infos als Pop-up über der aktuellen Seite.
+     */
+    fun openEntity(id: String) {
+        val idx = viewOfEntity(id)
+        if (idx != null && idx != viewIndex) {
+            Bubble.closePopup()
+            lastSwipeDir = 0; viewIndex = idx; viewExplicit = true; navPending = true; render()
+            AppLog.add("Mitteilung: $id auf Ansicht $idx")
+            handler.postDelayed({ MoreInfo.show(panel, id) }, 250)
+        } else MoreInfo.show(panel, id)
+    }
+
+    /** Index der Ansicht, auf der die Entität vorkommt (aktuelle zuerst), null = auf keiner. */
+    internal fun viewOfEntity(id: String): Int? {
+        val views = config?.optJSONArray("views") ?: return null
+        fun has(i: Int): Boolean = HashSet<String>().also { Visibility.collectEntities(views.optJSONObject(i), it) }.contains(id)
+        if (viewIndex in 0 until views.length() && has(viewIndex)) return viewIndex
+        return (0 until views.length()).firstOrNull { viewVisible(views.optJSONObject(it)) && has(it) }
+            ?: (0 until views.length()).firstOrNull { has(it) }
+    }
+
     /** Ansicht wurde gezielt (Pfad/Index) aufgerufen – dann auch zeigen, wenn sie für diesen Benutzer ausgeblendet ist (wie HA). */
     internal var viewExplicit = false
 

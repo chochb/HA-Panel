@@ -307,13 +307,13 @@ object Notifications {
         open(s); return true
     }
 
-    /** clickAction/uri: Pfad im Dashboard, entityId:<id> (Mehr-Infos) oder #pop-up. */
+    /** clickAction/uri: Pfad im Dashboard, entityId:<id> (ab 2.05: Ansicht mit der Entität + Mehr-Infos, sonst Pop-up) oder #pop-up. */
     private fun open(uri: String) {
         val a = host ?: return
         val u = uri.trim()
         when {
             u.isEmpty() || u == "noAction" -> {}
-            u.startsWith("entityId:") -> runCatching { MoreInfo.show(a.panel, u.removePrefix("entityId:")) }
+            u.startsWith("entityId:") -> runCatching { a.openEntity(u.removePrefix("entityId:").trim()) }.onFailure { AppLog.add("Mitteilung: Entität nicht zu öffnen (${it.message})") }
             u.startsWith("/") || u.startsWith("#") -> a.navigate(u)
             else -> AppLog.add("Mitteilung: Ziel nicht unterstützt ($u)")
         }
