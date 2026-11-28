@@ -106,7 +106,7 @@ internal fun MainActivity.showThermostat(auto: Boolean = false) {
     val card = JSONObject().put("type", "thermostat").put("entity", LocalThermostat.LOCAL_ID)
         .put("features", JSONArray()
             .put(JSONObject().put("type", "climate-hvac-modes").put("hvac_modes", JSONArray(listOf("heat", "off"))))
-            .put(JSONObject().put("type", "climate-preset-modes").put("style", "icons").put("preset_modes", JSONArray(listOf("schedule") + LocalThermostat.PRESETS))))
+            .put(JSONObject().put("type", "climate-preset-modes").put("style", "icons").put("preset_modes", JSONArray(LocalThermostat.MODES))))
     d.content.setPadding(dpi(16), dpi(8), dpi(16), dpi(16))
     d.content.addView(ThermostatCard(p, card, bare = true), LinearLayout.LayoutParams(MATCH, WRAP))
     val info = TextView(this).apply { haFont("m", 14f); setTextColor(C.DIM); setPadding(0, dpi(12), 0, 0) }
@@ -139,7 +139,7 @@ internal fun MainActivity.showScheduleEditor() {
     val cfg = LocalThermostat.config()
     val editable = LocalThermostat.scheduleEditable
     val sched = JSONObject((cfg.optJSONObject("schedule") ?: JSONObject()).toString())
-    val presets = JSONObject((cfg.optJSONObject("presets") ?: JSONObject().put("comfort", 22.0).put("eco", 19.0).put("sleep", 18.0)).toString())
+    val presets = JSONObject((cfg.optJSONObject("presets") ?: JSONObject().put("comfort", 22.0).put("eco", 19.0).put("sleep", 18.0).put("away", 16.0)).toString())
     var default = cfg.optString("default", "sleep")
     val dayNames = listOf("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")
     var day = LocalThermostat.DAYS[(java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7]
@@ -160,8 +160,8 @@ internal fun MainActivity.showScheduleEditor() {
     fun build() {
         body.removeAllViews()
         // Voreinstellungen
-        for (p in LocalThermostat.PRESETS) {
-            val v = presets.optDouble(p, 20.0)
+        for (p in LocalThermostat.TEMPS) {
+            val v = presets.optDouble(p, if (p == LocalThermostat.AWAY) 16.0 else 20.0)
             val value = TextView(this).apply { text = "%.1f °C".format(v); haFont("l", 16f); setTextColor(C.TEXT); gravity = Gravity.CENTER }
             body.addView(row(TextView(this).apply { text = preset(p); haFont("m", 14f); setTextColor(C.TEXT) },
                 textButton("−") { presets.put(p, (v - 0.5).coerceAtLeast(5.0)); build() }, value,

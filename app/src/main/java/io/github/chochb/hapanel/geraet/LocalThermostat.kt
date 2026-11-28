@@ -24,6 +24,10 @@ import java.util.Calendar
 object LocalThermostat {
     const val LOCAL_ID = "climate.hapanel_thermostat"
     val PRESETS = listOf("comfort", "eco", "sleep")
+    /** ab 1.97: „away“ (Abwesend) mit eigener Temperatur; gilt bis zur Aufhebung, nicht in Zeitplan-Blöcken. */
+    const val AWAY = "away"
+    val TEMPS = PRESETS + AWAY
+    val MODES = listOf("schedule") + TEMPS
     val DAYS = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
     private const val STALE_MS = 15 * 60_000L
     private const val TICK_MS = 30_000L
@@ -124,7 +128,7 @@ object LocalThermostat {
     }
 
     private fun presetTemp(p: String): Double =
-        cfg.optJSONObject("presets")?.optDouble(p, Double.NaN)?.takeIf { !it.isNaN() } ?: when (p) { "comfort" -> 22.0; "eco" -> 19.0; else -> 18.0 }
+        cfg.optJSONObject("presets")?.optDouble(p, Double.NaN)?.takeIf { !it.isNaN() } ?: when (p) { "comfort" -> 22.0; "eco" -> 19.0; AWAY -> 16.0; else -> 18.0 }
 
     private fun minutes(s: String): Int = s.split(":").let { (it.getOrNull(0)?.toIntOrNull() ?: 0) * 60 + (it.getOrNull(1)?.toIntOrNull() ?: 0) }
 
@@ -204,7 +208,7 @@ object LocalThermostat {
     fun set(newMode: String?, newPreset: String?, newTarget: Double?): Boolean {
         if (!enabled) return false
         if (newMode == "heat" || newMode == "off") mode = newMode
-        if (newPreset != null && (newPreset == "schedule" || newPreset in PRESETS)) { preset = newPreset; manualTarget = null }
+        if (newPreset != null && (newPreset == "schedule" || newPreset in TEMPS)) { preset = newPreset; manualTarget = null }
         if (newTarget != null) {
             val min = cfg.optDouble("min_temp", 5.0); val max = cfg.optDouble("max_temp", 30.0)
             manualTarget = newTarget.coerceIn(min, max)
@@ -257,7 +261,7 @@ object LocalThermostat {
         val cur = current()
         val a = JSONObject()
             .put("hvac_modes", JSONArray(listOf("heat", "off")))
-            .put("preset_modes", JSONArray(listOf("schedule") + PRESETS))
+            .put("preset_modes", JSONArray(MODES))
             .put("preset_mode", effectivePreset())
             .put("hvac_action", action())
             .put("min_temp", cfg.optDouble("min_temp", 5.0)).put("max_temp", cfg.optDouble("max_temp", 30.0))

@@ -622,7 +622,7 @@ class MainActivity : Activity(), HaClient.Listener {
     internal val reportHw = Runnable {
         val c = client ?: return@Runnable
         if (deviceId.isEmpty() || !hardwareOk) return@Runnable
-        c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("hw", Hardware.state())) { _, _ -> }
+        c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("hw", Hardware.state().also { h -> lastDrop?.let { h.put("last_drop", it) } })) { _, _ -> }
         // Fähigkeit neu erkannt (z. B. Näherung über gpio erst beim ersten Ereignis): Geräteangaben nachmelden
         val p = Hardware.provides().joinToString(",")
         if (p != lastProvides) { if (lastProvides.isNotEmpty()) { handler.removeCallbacks(reportScreen); handler.postDelayed(reportScreen, 300) }; lastProvides = p }
@@ -646,7 +646,18 @@ class MainActivity : Activity(), HaClient.Listener {
 
     // --- HaClient.Listener ---
 
+    /** ab 1.97: letzte Trennung von HA {at, reason, offline_s}; geht mit dem Hardware-Zustand an die Integration. */
+    internal var lastDrop: JSONObject? = null
+    private var dropAt = 0L
+    private var dropReason = ""
+
     override fun onConnection(text: String, ok: Boolean) {
+        if (!ok && connected) { dropAt = System.currentTimeMillis(); dropReason = text.substringBefore(" – neu in") }
+        if (ok && dropAt > 0) {
+            lastDrop = JSONObject().put("at", java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", java.util.Locale.ROOT).format(java.util.Date(dropAt)))
+                .put("reason", dropReason).put("offline_s", (System.currentTimeMillis() - dropAt) / 1000)
+            dropAt = 0L
+        }
         if (ok) {
             if (wasConnected && !connected) notify("Wieder verbunden", 3000, false) else AppLog.add("verbunden")
             wasConnected = true
