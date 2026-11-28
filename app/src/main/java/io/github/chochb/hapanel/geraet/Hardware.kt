@@ -21,7 +21,10 @@ import java.nio.ByteOrder
  * Hardware des Displays (ab 1.57, HP-039/HP-040): Sensoren, Relais, Tasten und Eingang.
  *
  * Nachbau der Zugriffe von ShellyElevate (DeviceModel, DeviceHelper, ButtonHandler, SwInputHandler), ohne root:
- * - Lux und Näherung über Android-Sensoren (`TYPE_LIGHT`, `TYPE_PROXIMITY`), am X2i zusätzlich gpio-Tasten F5/F6.
+ * - Lux und Näherung über Android-Sensoren (`TYPE_LIGHT`, `TYPE_PROXIMITY`), am X2i/XL zusätzlich gpio-Tasten F5/F6.
+ *   Ab 2.07: Das XL (Blake) meldet Näherung nur über gpio_keys F5/F6 (der HAL-Näherungssensor ist ein Platzhalter ohne
+ *   Werte). Ein Eingabeknoten mit F5/F6 in den Fähigkeiten gilt von Anfang an als Näherungssensor, nicht erst nach dem
+ *   ersten Ereignis; sonst meldete die App nach jedem Start keine Näherung und die Integration entfernte die Entität.
  * - Temperatur/Feuchte aus `/sys/devices/platform/sht3x-user/sht3x_access` („Feuchte:Temperatur“ in Rohwerten) mit
  *   Versatz je Modell; den Sensor gibt es nur am X2 (Pegasus).
  * - Relais über sysfs (X2: `leds/red_enable|green_enable`, sonst `strelay/relay1|2`), Invertierung am XL (Blake).
@@ -123,7 +126,7 @@ object Hardware : SensorEventListener {
         off = prefs()?.getStringSet("off", null)?.toSet() ?: emptySet()
         // ab 1.89 (HP-082): der Eingang meldet nur Flanken; Startwert = zuletzt gemerkter Pegel, sonst offen
         if (keyNodes > 0 && (model?.inputs ?: 0) > 0 && inputLevel == null) inputLevel = prefs()?.getBoolean("input", false) ?: false
-        AppLog.add("Hardware: Modell ${model?.name ?: "unbekannt (${Build.MODEL})"}, Lux ${hasLight}, Naeherung ${hasProxSensor}, " +
+        AppLog.add("Hardware: Modell ${model?.name ?: "unbekannt (${Build.MODEL})"}, Lux ${hasLight}, Naeherung ${hasProxSensor}/gpio ${gpioProximity}, " +
             "Klima ${temperature != null}, Relais ${relayCount()}, Eingabeknoten $keyNodes")
         main.postDelayed(reRegister, FIRST_MS)
         main.postDelayed(fallback, FALLBACK_MS)
@@ -153,7 +156,7 @@ object Hardware : SensorEventListener {
             lux = if (last >= 0) last else 0f; any = true
             AppLog.add("Hardware: kein Lux-Messwert seit Start, ${if (last >= 0) "letzter Wert $last lx" else "kein gemerkter Wert, 0 lx"}")
         }
-        if (hasProxSensor && !nearMeasured && near == null) {
+        if ((hasProxSensor || gpioProximity) && !nearMeasured && near == null) {
             near = p?.takeIf { it.contains("near") }?.getBoolean("near", false) ?: false
             any = true
             AppLog.add("Hardware: kein Näherungs-Messwert seit Start, Startwert ${if (near == true) "nah" else "frei"}")
@@ -206,6 +209,12 @@ object Hardware : SensorEventListener {
     override fun onAccuracyChanged(s: Sensor?, a: Int) {}
 
     private fun setNear(n: Boolean) { if (near != n) { near = n; changed() } }
+
+    /** ab 2.07: Näherung über gpio (XL/X2i) weckt den Bildschirm; Android-Sensoren hört Screen selbst ab. */
+    private fun gpioNear(n: Boolean) {
+        gpioProximity = true; nearMeasured = true; setNear(n)
+        if (n) Screen.onNear()
+    }
 
     /** Temperatur/Feuchte (sht3x) wie ShellyElevate: T = raw·175/65535 − 45 + Versatz, F = raw·100/65535 + Versatz. */
     private fun readClimate() {
@@ -275,9 +284,19 @@ object Hardware : SensorEventListener {
         }.map { "/dev/input/$it" }.filter { File(it).canRead() }
     }
 
+    /** Eingabeknoten mit gpio-Näherung (F5 = nah, F6 = frei), über sysfs erkannt. */
+    private fun gpioProximityNode(): Boolean {
+        val dir = File("/sys/class/input")
+        return (dir.list() ?: emptyArray()).filter { it.startsWith("event") }.any { n ->
+            val key = try { File(dir, "$n/device/capabilities/key").readText() } catch (_: Exception) { "" }
+            KeyMask.has(key, KEY_F5) && KeyMask.has(key, KEY_F6) && File("/dev/input/$n").canRead()
+        }
+    }
+
     private fun startInput() {
         val nodes = try { inputNodes() } catch (_: Exception) { emptyList() }
         keyNodes = nodes.size
+        if (try { gpioProximityNode() } catch (_: Exception) { false }) gpioProximity = true
         if (nodes.isEmpty()) return
         running = true
         // struct input_event: timeval (2× long) + u16 type + u16 code + s32 value
@@ -319,8 +338,8 @@ object Hardware : SensorEventListener {
             code == KEY_F11 && value == 1 -> setInput(true)
             code == KEY_F12 && value == 1 -> setInput(false)
             code == KEY_1 && value != 2 -> setInput(value == 1)
-            code == KEY_F5 && value == 1 -> { gpioProximity = true; nearMeasured = true; setNear(true) }
-            code == KEY_F6 && value == 1 -> { gpioProximity = true; nearMeasured = true; setNear(false) }
+            code == KEY_F5 && value == 1 -> gpioNear(true)
+            code == KEY_F6 && value == 1 -> gpioNear(false)
         }
     }
 

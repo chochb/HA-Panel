@@ -22,6 +22,8 @@ object Images {
     private val cache = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
+    /** ab 2.06 (HP-049): bei Speichermangel leeren. */
+    fun trim() = cache.evictAll()
     var baseUrl = ""
     var token = ""
 

@@ -345,11 +345,16 @@ object Screen : SensorEventListener {
         else if (!light && lightRegistered) { sm.getDefaultSensor(Sensor.TYPE_LIGHT)?.let { sm.unregisterListener(this, it) }; lightRegistered = false; lux = -1f }
     }
 
+    /** Annäherung erkannt: Bildschirm wecken (Android-Sensor hier, gpio F5 am XL/X2i über Hardware, ab 2.07). */
+    fun onNear() {
+        handler.post { if (act != null && enabled && wakeProximity) { if (!on) setOn(true, "Annäherung"); rearm(keepAwake) } }
+    }
+
     override fun onSensorChanged(e: SensorEvent) {
         when (e.sensor.type) {
             Sensor.TYPE_PROXIMITY -> {
                 val near = e.values[0] < e.sensor.maximumRange
-                if (near && enabled && wakeProximity) { if (!on) setOn(true, "Annäherung"); rearm(keepAwake) }
+                if (near) onNear()
             }
             Sensor.TYPE_LIGHT -> {
                 val first = lux < 0

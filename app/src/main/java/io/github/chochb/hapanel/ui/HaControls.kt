@@ -7,7 +7,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -46,6 +45,20 @@ object HaUi {
     /** ha-control-select: --control-select-background mit --control-select-background-opacity. */
     val SELECT: Int get() = Theme.color("control-select-background", DISABLED)
     val SELECT_A: Float get() = Theme.raw("control-select-background-opacity")?.let { Theme.expand(it, 0).trim().toFloatOrNull() } ?: 0.2f
+
+    /**
+     * Abgerundeter Zuschnitt über die View-Outline statt Canvas.clipPath (2.10): clipPath mit Pillenform
+     * (Radius >= halbe Höhe, z. B. Theme visionos) lässt auf Android 8.1 (X2, Stencil-Clip) mittig eine
+     * 1-px-Zeile frei → waagerechter Strich durch den Regler. Radius auf halbe Kante begrenzt.
+     */
+    fun clipRound(v: View, radiusPx: () -> Float) {
+        v.clipToOutline = true
+        v.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(view: View, o: android.graphics.Outline) {
+                o.setRoundRect(0, 0, view.width, view.height, minOf(radiusPx(), minOf(view.width, view.height) / 2f))
+            }
+        }
+    }
 
     fun rounded(ctx: Context, color: Int, r: Float = RADIUS) = GradientDrawable().apply {
         setColor(color); cornerRadius = ctx.dpf(r)
@@ -253,9 +266,11 @@ class HaSlider(ctx: Context, private val onCommit: (Float) -> Unit) : View(ctx) 
     private var dragging = false
     private var downX = 0f; private var downY = 0f
     private val slop = ViewConfiguration.get(ctx).scaledTouchSlop
-    private val rect = RectF(); private val clip = Path()
+    private val rect = RectF()
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private var shader: Shader? = null
+
+    init { HaUi.clipRound(this) { context.dpf(if (vertical) radiusDp else HaUi.RADIUS) } }
 
     fun set(f: Float) { if (dragging) return; frac = f.coerceIn(0f, 1f); invalidate() }
 
@@ -263,8 +278,7 @@ class HaSlider(ctx: Context, private val onCommit: (Float) -> Unit) : View(ctx) 
         if (vertical) return drawVertical(c)
         val rad = context.dpf(HaUi.RADIUS)
         rect.set(0f, 0f, width.toFloat(), height.toFloat())
-        clip.reset(); clip.addRoundRect(rect, rad, rad, Path.Direction.CW)
-        c.save(); c.clipPath(clip)
+        c.save()
         val g = gradient
         if (g != null) {
             if (shader == null) shader = LinearGradient(0f, 0f, width.toFloat(), 0f, g, null, Shader.TileMode.CLAMP)
@@ -290,8 +304,7 @@ class HaSlider(ctx: Context, private val onCommit: (Float) -> Unit) : View(ctx) 
     private fun drawVertical(c: Canvas) {
         val rad = context.dpf(radiusDp)
         rect.set(0f, 0f, width.toFloat(), height.toFloat())
-        clip.reset(); clip.addRoundRect(rect, rad, rad, Path.Direction.CW)
-        c.save(); c.clipPath(clip)
+        c.save()
         val g = gradient
         val top = height * (1 - frac)
         if (g != null) {

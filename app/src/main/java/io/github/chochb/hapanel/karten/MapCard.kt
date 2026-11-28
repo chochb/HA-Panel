@@ -55,6 +55,8 @@ object MapTiles {
     private val cache = object : LruCache<String, Bitmap>(16 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
+    /** ab 2.06 (HP-049): bei Speichermangel leeren. */
+    fun trim() = cache.evictAll()
     private val pending = HashSet<String>()
     private val failed = HashMap<String, Long>()
     private var token: String? = null

@@ -169,7 +169,7 @@ object Notifications {
         items.lastOrNull { it.optString("tag") !in before && !isLive(it) }?.let { n ->
             if (seen.add(n.optString("tag") + ":" + n.optLong("created")) && !muted(n.optString("tag"))) { if (!quiet(data(n))) Screen.setOn(true, "Mitteilung"); showBanner(n) }
         }
-        if (bannerTag != null && items.none { it.optString("tag") == bannerTag }) hideBanner()
+        if (bannerTag != null && bannerTag != LIST && items.none { it.optString("tag") == bannerTag }) hideBanner()
         refresh()
     }
 
@@ -307,13 +307,13 @@ object Notifications {
         open(s); return true
     }
 
-    /** clickAction/uri: Pfad im Dashboard, entityId:<id> (Mehr-Infos) oder #pop-up. */
+    /** clickAction/uri: Pfad im Dashboard, entityId:<id> (ab 2.05: Ansicht mit der Entität + Mehr-Infos, sonst Pop-up) oder #pop-up. */
     private fun open(uri: String) {
         val a = host ?: return
         val u = uri.trim()
         when {
             u.isEmpty() || u == "noAction" -> {}
-            u.startsWith("entityId:") -> runCatching { MoreInfo.show(a.panel, u.removePrefix("entityId:")) }
+            u.startsWith("entityId:") -> runCatching { a.openEntity(u.removePrefix("entityId:").trim()) }.onFailure { AppLog.add("Mitteilung: Entität nicht zu öffnen (${it.message})") }
             u.startsWith("/") || u.startsWith("#") -> a.navigate(u)
             else -> AppLog.add("Mitteilung: Ziel nicht unterstützt ($u)")
         }
@@ -393,6 +393,7 @@ object Notifications {
     private fun hideBanner() {
         handler.removeCallbacks(hideLater)
         bannerTag = null
+        listTags = emptyList()
         glow?.touchable = true
         val b = bannerBox ?: return
         val v = b.getChildAt(0) ?: return
@@ -400,16 +401,110 @@ object Notifications {
         v.animate().translationY(swipeDir() * (v.height + a0dp(v, 64f))).alpha(0f).setDuration(180).withEndAction { b.removeView(v) }.start()
     }
 
+    // --- Stapel (ab 2.08): mehrere Mitteilungen wie iOS gestapelt, erstes Tippen klappt sie untereinander auf ---------
+
+    /** bannerTag, solange der Stapel aufgeklappt ist. */
+    private const val LIST = "\u0000list"
+    private var listTags: List<String> = emptyList()
+    private const val PEEK_DP = 8
+
+    /** Mitteilungen für Stapel/Liste: offen, nicht live, nicht stumm; neueste zuerst. */
+    private fun stackItems(): List<JSONObject> = items.filter { !isLive(it) && !muted(it.optString("tag")) }.asReversed()
+
+    private fun bannerWidth(a: MainActivity) = minOf(a.resources.displayMetrics.widthPixels - a.dpi(24), a.dpi(560))
+
+    /** Neueste vorn, dahinter bis zu zwei Kartenränder; Tippen klappt auf. */
+    private fun stackView(a: MainActivity, n: JSONObject, more: Int): View {
+        val peek = a.dpi(PEEK_DP)
+        val layers = minOf(2, more)
+        val down = swipeDir() < 0   // Mitteilungen oben: Ränder schauen unten heraus
+        val box = StackBox(a, peek, layers, down)
+        for (i in layers downTo 1) box.addView(View(a).apply {
+            background = cardBg(a, surface())  // ohne elevation: sonst läge der Rand über der vordersten Karte (Z vor Reihenfolge)
+            scaleX = 1f - 0.05f * i; alpha = 1f - 0.25f * i
+        })
+        box.addView(bannerView(a, n, tap = { expandStack() }))
+        return box
+    }
+
+    /**
+     * Stapel: letztes Kind = vorderste Karte (Höhe nach Inhalt), davor die Ränder in derselben Höhe, je peek versetzt.
+     * 2.08 nahm MATCH_PARENT – die Ränder reichten bis zum unteren Bildrand.
+     */
+    private class StackBox(ctx: android.content.Context, val peek: Int, val layers: Int, val down: Boolean) : FrameLayout(ctx) {
+        init { clipChildren = false; clipToPadding = false }
+        override fun onMeasure(ws: Int, hs: Int) {
+            val w = View.MeasureSpec.getSize(ws)
+            val front = getChildAt(childCount - 1) ?: return super.onMeasure(ws, hs)
+            front.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            val fh = front.measuredHeight
+            for (i in 0 until childCount - 1) getChildAt(i).measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(fh, View.MeasureSpec.EXACTLY))
+            setMeasuredDimension(w, fh + peek * layers)
+        }
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            val w = r - l
+            for (i in 0 until childCount) {
+                val c = getChildAt(i)
+                // Kind i (0 = hinterster Rand) liegt layers - i Stufen hinter der vordersten Karte
+                val depth = if (i == childCount - 1) 0 else layers - i
+                val top = if (down) peek * depth else peek * (layers - depth)
+                c.layout(0, top, w, top + c.measuredHeight)
+            }
+        }
+    }
+
+    /** Stapel aufklappen (auch vom Leuchtbalken): alle offenen Mitteilungen untereinander. */
+    private fun expandStack() { if (stackItems().size > 1) showList() else stackItems().firstOrNull()?.let { showBanner(it) } }
+
+    private fun showList() {
+        val a = host ?: return
+        val b = bannerBox ?: return
+        val list = stackItems()
+        if (list.isEmpty()) { hideBanner(); return }
+        handler.removeCallbacks(hideLater)
+        val reuse = bannerTag != null
+        b.removeAllViews()
+        bannerTag = LIST
+        listTags = list.map { it.optString("tag") }
+        glow?.touchable = false
+        val dm = a.resources.displayMetrics
+        val inner = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; clipChildren = false; clipToPadding = false; setPadding(0, 0, 0, a.dpi(8)) }
+        // Kopf wie iOS: Anzahl, Weniger anzeigen, Alle löschen
+        val head = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(a.dpi(8), 0, 0, 0) }
+        head.addView(TextView(a).apply { text = "${list.size} Mitteilungen"; haFont("l", 16f, "medium", 500); setTextColor(C.TEXT); setShadowLayer(a.dpf(4f), 0f, 0f, 0x99000000.toInt()) },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        fun pill(label: String, f: () -> Unit) = head.addView(TextView(a).apply {
+            text = label; haFont("m", 14f, "medium", 500); setTextColor(C.TEXT); gravity = Gravity.CENTER
+            minHeight = a.dpi(32); setPadding(a.dpi(14), 0, a.dpi(14), 0)
+            background = cardBg(a, surface(), false, 16f); isClickable = true; setOnClickListener { f() }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = a.dpi(8) })
+        pill("Weniger") { hideBanner() }
+        pill("Alle löschen") { dismissAll() }
+        inner.addView(head, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = a.dpi(4) })
+        for (n in list) inner.addView(bannerView(a, n, inList = true), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = a.dpi(8) })
+        val maxH = (dm.heightPixels * 0.8f).toInt()
+        val sv = object : android.widget.ScrollView(a) {
+            override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, View.MeasureSpec.makeMeasureSpec(maxH, View.MeasureSpec.AT_MOST))
+        }.apply { isVerticalScrollBarEnabled = false; clipToPadding = false; overScrollMode = View.OVER_SCROLL_NEVER; addView(inner) }
+        b.addView(sv, FrameLayout.LayoutParams(bannerWidth(a), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL).apply { topMargin = a.dpi(12) })
+        if (!reuse) { sv.translationY = swipeDir() * a.dpf(80f); sv.alpha = 0f; sv.animate().translationY(0f).alpha(1f).setDuration(200).start() }
+        // aufgeklappt länger stehen lassen
+        handler.postDelayed(hideLater, maxOf(30_000L, bannerSeconds() * 3000L))
+    }
+
     private fun showBanner(n: JSONObject) {
         val a = host ?: return
         val b = bannerBox ?: return
+        // aufgeklappter Stapel bleibt offen, neue Mitteilung kommt oben dazu
+        if (bannerTag == LIST) { showList(); return }
         handler.removeCallbacks(hideLater)
         val reuse = bannerTag != null
         b.removeAllViews()
         bannerTag = n.optString("tag")
         glow?.touchable = false
-        val v = bannerView(a, n)
-        val w = minOf(a.resources.displayMetrics.widthPixels - a.dpi(24), a.dpi(560))
+        val more = if (isLive(n)) 0 else stackItems().count { it.optString("tag") != n.optString("tag") }
+        val v = if (more > 0) stackView(a, n, more) else bannerView(a, n)
+        val w = bannerWidth(a)
         b.addView(v, FrameLayout.LayoutParams(w, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL).apply { topMargin = a.dpi(12) })
         if (!reuse) { v.translationY = swipeDir() * a.dpf(80f); v.alpha = 0f; v.animate().translationY(0f).alpha(1f).setDuration(200).start() }
         val d = data(n)
@@ -421,7 +516,8 @@ object Notifications {
         }
     }
 
-    private fun bannerView(a: MainActivity, n: JSONObject): View {
+    /** tap: ab 2.08 eigenes Tippen (Stapel aufklappen) statt der Aktion der Mitteilung. */
+    private fun bannerView(a: MainActivity, n: JSONObject, tap: (() -> Unit)? = null, inList: Boolean = false): View {
         val d = data(n)
         val col = accent(d)
         val live = isLive(n)
@@ -488,9 +584,10 @@ object Notifications {
             // nach oben wischen: einklappen, läuft als Leuchtbalken weiter
             outer.swipe = SwipeAway(card, under, a.dpf(REVEAL_DP), { swipeDir() }, { collapse(tag) }, { collapse(tag) }, { dismiss(tag) })
         } else {
-            card.setOnClickListener { if (runAction(n, false)) hideBanner() else if (!isSticky(n)) hideBanner() }
+            card.setOnClickListener { if (tap != null) tap() else if (runAction(n, false)) hideBanner() else if (!isSticky(n)) hideBanner() }
             // ab 1.85: nach oben/unten bzw. rechts nur ausblenden (Balken/Randwischen zeigt sie wieder), ganz links löscht
-            outer.swipe = SwipeAway(card, under, a.dpf(REVEAL_DP), { swipeDir() }, { hideBanner() }, { hideBanner() }, { dismiss(tag) })
+            outer.swipe = if (inList) SwipeAway(card, under, a.dpf(REVEAL_DP), { swipeDir() }, {}, { dismiss(tag) }, { dismiss(tag) }).apply { vertical = false }
+                else SwipeAway(card, under, a.dpf(REVEAL_DP), { swipeDir() }, { hideBanner() }, { hideBanner() }, { dismiss(tag) })
         }
         return outer
     }
@@ -618,10 +715,15 @@ object Notifications {
         handler.removeCallbacks(expire)
         (items.mapNotNull { if (it.has("expires")) it.optLong("expires") else null } + listOf(mutedUntil()).filter { it > now })
             .minOrNull()?.let { handler.postDelayed(expire, maxOf(500L, it - now)) }
+        // ab 2.08: aufgeklappter Stapel folgt der Liste (nur bei geänderten Mitteilungen neu aufbauen)
+        if (bannerTag == LIST) {
+            val now2 = stackItems()
+            if (now2.isEmpty()) hideBanner() else if (now2.map { it.optString("tag") } != listTags) showList()
+        }
         onChange?.invoke()
         SettingsUi.update()
     }
-    private val expire = Runnable { val t = bannerTag; refresh(); if (t != null && items.none { it.optString("tag") == t }) hideBanner() }
+    private val expire = Runnable { val t = bannerTag; refresh(); if (t != null && t != LIST && items.none { it.optString("tag") == t }) hideBanner() }
 
     /**
      * Leuchtbalken am oberen Displayrand für eingeklappte Live-Aktivitäten: Farbe der Mitteilung (`color`), sonst
@@ -715,6 +817,8 @@ object Notifications {
      * Tippen bei offenen Tasten schließt sie. Kurzes Tippen und Halten bleiben Klick bzw. Long-Click.
      */
     private class SwipeAway(val v: View, val under: View, val reveal: Float, val dir: () -> Int, val along: () -> Unit, val right: () -> Unit, val side: () -> Unit) {
+        /** ab 2.08: im aufgeklappten Stapel (Liste mit Rollen) kein Wegschieben nach oben/unten. */
+        var vertical = true
         private var x0 = 0f; private var y0 = 0f; private var axis = 0
         private var base = 0f
         private var onButtons = false
@@ -743,7 +847,7 @@ object Notifications {
                     vt?.addMovement(MotionEvent.obtain(e).apply { setLocation(e.rawX, e.rawY) })
                     val dx = e.rawX - x0; val dy = e.rawY - y0
                     if (axis == 0) {
-                        axis = when { base == 0f && abs(dy) > slop && abs(dy) >= abs(dx) * 0.7f -> 1; abs(dx) > slop * 1.5f -> 2; else -> 0 }
+                        axis = when { vertical && base == 0f && abs(dy) > slop && abs(dy) >= abs(dx) * 0.7f -> 1; abs(dx) > slop * 1.5f -> 2; else -> 0 }
                         if (axis != 0) { view.parent?.requestDisallowInterceptTouchEvent(true) }
                     }
                     when (axis) {
