@@ -8,7 +8,7 @@ import org.junit.Test
 class ZoomTest {
     @Test fun x2Range() {
         val p = zoomPercents(720, 280)
-        assertEquals(60, p.first()); assertEquals(125, p.last()); assertEquals(true, 100 in p)
+        assertEquals(60, p.first()); assertEquals(170, p.last()); assertEquals(true, 100 in p)
     }
 
     @Test fun xlRange() {
