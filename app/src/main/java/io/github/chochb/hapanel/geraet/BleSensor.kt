@@ -59,8 +59,11 @@ object BleSensor {
         if (m.isNotEmpty()) start()
     }
 
-    /** Erneut versuchen (z. B. nach Vergabe des Rechts). */
-    fun retry() { if (mac.isNotEmpty() && callback == null) start() }
+    /**
+     * Erneut versuchen, nur wenn die Suche nicht starten konnte (z. B. nach Vergabe des Rechts).
+     * Bis 1.95 startete der 30-s-Takt des Thermostats hier auch in der Pause neu: Suche 20 von 30 s statt 20 von 120 s.
+     */
+    fun retry() { if (mac.isNotEmpty() && callback == null && problem != null) start() }
 
     @SuppressLint("MissingPermission")
     private fun start() {
