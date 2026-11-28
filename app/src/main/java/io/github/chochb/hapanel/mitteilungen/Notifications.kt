@@ -129,7 +129,7 @@ object Notifications {
 
     /** Leuchtbalken (ab 1.83): eingeklappte Aktivitäten zeigen, sonst die neueste Mitteilung als Banner. */
     private fun openAll() {
-        if (collapsed.isNotEmpty()) { expandAll(); return }
+        expandAll()
         if (bannerTag == null) items.lastOrNull { !isLive(it) }?.let { showBanner(it) }
     }
 
@@ -356,7 +356,7 @@ object Notifications {
     private fun hideBanner() {
         handler.removeCallbacks(hideLater)
         bannerTag = null
-        glow?.touchable = liveBox?.childCount == 0
+        glow?.touchable = true
         val b = bannerBox ?: return
         val v = b.getChildAt(0) ?: return
         v.animate().cancel()
@@ -442,11 +442,11 @@ object Notifications {
             // Live-Aktivität (ab 1.83) in voller Größe in der Live-Leiste; Tippen ohne Aktion: nichts
             card.setOnClickListener { runAction(n, false) }
             // nach oben wischen: einklappen, läuft als Leuchtbalken weiter
-            outer.swipe = SwipeAway(card, under, a.dpf(REVEAL_DP), { swipeDir() }, { collapse(tag) }, { dismiss(tag) })
+            outer.swipe = SwipeAway(card, under, a.dpf(REVEAL_DP), { swipeDir() }, { collapse(tag) }, { collapse(tag) }, { dismiss(tag) })
         } else {
             card.setOnClickListener { if (runAction(n, false)) hideBanner() else if (!isSticky(n)) hideBanner() }
-            // nach oben/unten bzw. ganz zur Seite wischen entfernt die Mitteilung
-            outer.swipe = SwipeAway(card, under, a.dpf(REVEAL_DP), { swipeDir() }, { dismiss(tag) }, { dismiss(tag) })
+            // ab 1.85: nach oben/unten bzw. rechts nur ausblenden (Balken/Randwischen zeigt sie wieder), ganz links löscht
+            outer.swipe = SwipeAway(card, under, a.dpf(REVEAL_DP), { swipeDir() }, { hideBanner() }, { hideBanner() }, { dismiss(tag) })
         }
         return outer
     }
@@ -536,7 +536,7 @@ object Notifications {
                 else {
                     g.visibility = View.VISIBLE; g.show(glowing.map { accent(data(it)) }.distinct().takeLast(3), glowStyle())
                     // nur antippbar, wenn darunter nichts liegt (sonst fängt er das Wischen am Banner ab)
-                    g.touchable = live.isEmpty() && bannerTag == null
+                    g.touchable = bannerTag == null
                 }
             }
             val header = if (a.prefs.getBoolean("header", true)) a.dpf(HeaderBar.heightDp()).toInt() else 0
@@ -640,10 +640,10 @@ object Notifications {
     /**
      * Wischen an Banner und Live-Leiste (ab 1.80 robuster, ab 1.84 wie iOS): Richtung nach wenigen dp festgelegt.
      * Hoch/runter (dir: -1 oben, +1 unten): kurzer Weg oder Schwung → `along`. Nach links: halb → Tasten `under`
-     * (Stumm/Löschen) bleiben offen, ganz/schnell → `side` (löschen). Nach rechts (falls erlaubt): ganz → `side`.
+     * (Stumm/Löschen) bleiben offen, ganz/schnell → `side` (löschen). Nach rechts (falls erlaubt): ganz → `right` (ausblenden).
      * Tippen bei offenen Tasten schließt sie. Kurzes Tippen und Halten bleiben Klick bzw. Long-Click.
      */
-    private class SwipeAway(val v: View, val under: View, val reveal: Float, val dir: () -> Int, val along: () -> Unit, val side: () -> Unit) {
+    private class SwipeAway(val v: View, val under: View, val reveal: Float, val dir: () -> Int, val along: () -> Unit, val right: () -> Unit, val side: () -> Unit) {
         private var x0 = 0f; private var y0 = 0f; private var axis = 0
         private var base = 0f
         private var vt: android.view.VelocityTracker? = null
@@ -704,7 +704,7 @@ object Notifications {
                     } else if (up && (pos < -w * 0.6f || (vx < -fling * 3 && pos < -reveal))) {
                         v.animate().translationX(-w).setDuration(160).setUpdateListener { setX(v.translationX) }.withEndAction { side() }.start()
                     } else if (up && pos > 0 && sideAllowed(1f) && (pos > w / 4f || vx > fling * 2)) {
-                        v.animate().translationX(w).alpha(0f).setDuration(160).withEndAction { side() }.start()
+                        v.animate().translationX(w).alpha(0f).setDuration(160).withEndAction { right() }.start()
                     } else if (up && (pos < -reveal / 2 || vx < -fling)) {
                         base = -reveal
                         v.animate().translationX(-reveal).setDuration(150).setUpdateListener { setX(v.translationX) }.start()
