@@ -165,7 +165,7 @@ object LocalThermostat {
     // --- Regelung ---
 
     fun regulate(reason: String?) {
-        if (!enabled) { if (heating) { heating = false }; notifyAll(); return }
+        if (!enabled) { if (heating) { heating = false }; fireChanged(); return }
         val cur = current()
         val tgt = target()
         val hyst = cfg.optDouble("hysteresis", 0.3).coerceIn(0.05, 3.0)
@@ -185,10 +185,10 @@ object LocalThermostat {
         } else if (want == heating && Hardware.relay(relay) != heating) {
             Hardware.setRelayInternal(relay, heating)  // Relais von außen verstellt (z. B. nach Neustart)
         }
-        notifyAll()
+        fireChanged()
     }
 
-    private fun notifyAll() {
+    private fun fireChanged() {
         Hardware.notifyChanged()
         listeners.toList().forEach { it() }
     }
