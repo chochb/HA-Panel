@@ -388,7 +388,7 @@ object Notifications {
         val col = accent(d)
         val live = isLive(n)
         val tag = n.optString("tag")
-        val card = SwipeCard(a).apply {
+        val card = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
             background = cardBg(a, surface())
             elevation = a.dpf(8f)
@@ -403,12 +403,6 @@ object Notifications {
         val body = d.optString("subject").ifEmpty { null } ?: n.optString("message")
         texts.addView(TextView(a).apply { text = body; haFont("m", 14f); setTextColor(if (n.optString("title").isEmpty()) C.TEXT else C.DIM); maxLines = 6; ellipsize = TextUtils.TruncateAt.END })
         head.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = a.dpi(12) })
-        val close = IconView(a, 40, false).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20f); set("mdi:close", C.DIM, false)
-            background = HaUi.pressable(a, C.TEXT, 0f); isClickable = true
-            setOnClickListener { dismiss(n.optString("tag")) }
-        }
-        head.addView(close, LinearLayout.LayoutParams(a.dpi(40), a.dpi(40)).apply { marginStart = a.dpi(4) })
         card.addView(head)
         val img = d.optString("image").ifEmpty { null } ?: d.optString("icon_url").takeIf { it.isNotEmpty() && !it.startsWith("mdi:") }
         if (img != null) {
@@ -417,8 +411,11 @@ object Notifications {
             Images.load(img, iv, a.dpi(560), useCache = false)
         }
         if (live) card.addView(liveExtras(a, n, col), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = a.dpi(8); marginEnd = a.dpi(8) })
+        // ab 1.84: Tasten wie iOS erst beim Halten
+        var actRow: View? = null
         d.optJSONArray("actions")?.takeIf { it.length() > 0 }?.let { acts ->
-            val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END }
+            val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END; visibility = View.GONE }
+            actRow = row
             for (i in 0 until minOf(3, acts.length())) {
                 val act = acts.optJSONObject(i) ?: continue
                 row.addView(TextView(a).apply {
@@ -431,20 +428,48 @@ object Notifications {
             }
             card.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = a.dpi(8) })
         }
-        // Tippen/Halten (ab 1.79): tap_action/hold_action wie im Dashboard, sonst clickAction/longClickAction
-        // ab 1.83: Live-Aktivität in voller Größe in der Live-Leiste (kein zweites Banner); Tippen ohne Aktion: nichts
+        // Tippen/Halten (ab 1.79): tap_action/hold_action wie im Dashboard, sonst clickAction/longClickAction.
+        // ab 1.84 (iOS): Halten zeigt die Tasten; Löschen/Stumm durch halbes Wischen nach links (kein X, kein Stumm-Menü beim Halten)
+        val outer = SwipeCard(a)
+        val under = revealButtons(a, n) { outer.swipe?.close() }
+        outer.addView(under, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        outer.addView(card, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        card.setOnLongClickListener {
+            if (!runAction(n, true)) actRow?.let { r -> r.visibility = if (r.visibility == View.VISIBLE) View.GONE else View.VISIBLE; if (!live) handler.removeCallbacks(hideLater) }
+            true
+        }
         if (live) {
+            // Live-Aktivität (ab 1.83) in voller Größe in der Live-Leiste; Tippen ohne Aktion: nichts
             card.setOnClickListener { runAction(n, false) }
-            card.setOnLongClickListener { if (!runAction(n, true)) muteMenu(n); true }
-            // wegwischen (oben/Seite): einklappen, läuft als Leuchtbalken weiter
-            card.swipe = SwipeAway(card, { swipeDir() }, { collapse(tag) }, { collapse(tag) })
+            // nach oben wischen: einklappen, läuft als Leuchtbalken weiter
+            outer.swipe = SwipeAway(card, under, a.dpf(REVEAL_DP), { swipeDir() }, { collapse(tag) }, { dismiss(tag) })
         } else {
             card.setOnClickListener { if (runAction(n, false)) hideBanner() else if (!isSticky(n)) hideBanner() }
-            card.setOnLongClickListener { if (runAction(n, true)) hideBanner() else muteMenu(n); true }
-            // ab 1.83: wegwischen in jede Richtung entfernt die Mitteilung (wie am Handy)
-            card.swipe = SwipeAway(card, { swipeDir() }, { dismiss(tag) }, { dismiss(tag) })
+            // nach oben/unten bzw. ganz zur Seite wischen entfernt die Mitteilung
+            outer.swipe = SwipeAway(card, under, a.dpf(REVEAL_DP), { swipeDir() }, { dismiss(tag) }, { dismiss(tag) })
         }
-        return card
+        return outer
+    }
+
+    private const val REVEAL_DP = 176f
+
+    /** Hinter der Karte (ab 1.84): „Stumm“ (Auswahl) und „Löschen“, sichtbar beim halben Wischen nach links. */
+    private fun revealButtons(a: MainActivity, n: JSONObject, close: () -> Unit): View {
+        val box = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END or Gravity.CENTER_VERTICAL; visibility = View.INVISIBLE }
+        fun btn(icon: String, label: String, fill: Int, f: () -> Unit) {
+            val b = LinearLayout(a).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                background = cardBg(a, fill, false, 20f); isClickable = true
+                setOnClickListener { f() }
+            }
+            b.addView(IconView(a, 24, false).apply { set(icon, Color.WHITE, false) }, LinearLayout.LayoutParams(a.dpi(24), a.dpi(24)))
+            b.addView(TextView(a).apply { text = label; haFont("s", 12f, "medium", 500); setTextColor(Color.WHITE); gravity = Gravity.CENTER })
+            box.addView(b, LinearLayout.LayoutParams(a.dpi(80), ViewGroup.LayoutParams.MATCH_PARENT).apply { marginStart = a.dpi(8); topMargin = a.dpi(4); bottomMargin = a.dpi(4) })
+        }
+        val tag = n.optString("tag")
+        btn(if (tag in mutedTags) "mdi:bell-ring-outline" else "mdi:bell-off-outline", "Stumm", 0xFF6E6E73.toInt()) { close(); muteMenu(n) }
+        btn("mdi:trash-can-outline", "Löschen", 0xFFE5484D.toInt()) { dismiss(tag) }
+        return box
     }
 
     /** Fortschritt und Uhr einer Live-Aktivität. */
@@ -594,7 +619,7 @@ object Notifications {
      * Karte, die das Wischen vor ihren Kindern auswertet (ab 1.83): Wischen auf Tasten, Bild oder X wirkt ebenso; sobald
      * ein Wischen erkannt ist, bekommen die Kinder ein CANCEL. Tippen/Halten bleiben unverändert.
      */
-    private class SwipeCard(ctx: android.content.Context) : LinearLayout(ctx) {
+    private class SwipeCard(ctx: android.content.Context) : FrameLayout(ctx) {
         var swipe: SwipeAway? = null
         private var stolen = false
         override fun dispatchTouchEvent(e: MotionEvent): Boolean {
@@ -613,50 +638,77 @@ object Notifications {
     }
 
     /**
-     * Wischen an Banner und Live-Leiste (ab 1.80 robuster): Richtung wird nach wenigen dp festgelegt, kurzer Weg oder
-     * schneller Schwung in Wegschieberichtung (dir: -1 oben, +1 unten) reicht; Gegenrichtung federt. Zur Seite: `side`.
-     * Kurzes Tippen und Halten bleiben Klick bzw. Long-Click.
+     * Wischen an Banner und Live-Leiste (ab 1.80 robuster, ab 1.84 wie iOS): Richtung nach wenigen dp festgelegt.
+     * Hoch/runter (dir: -1 oben, +1 unten): kurzer Weg oder Schwung → `along`. Nach links: halb → Tasten `under`
+     * (Stumm/Löschen) bleiben offen, ganz/schnell → `side` (löschen). Nach rechts (falls erlaubt): ganz → `side`.
+     * Tippen bei offenen Tasten schließt sie. Kurzes Tippen und Halten bleiben Klick bzw. Long-Click.
      */
-    private class SwipeAway(val v: View, val dir: () -> Int, val along: () -> Unit, val side: () -> Unit) : View.OnTouchListener {
+    private class SwipeAway(val v: View, val under: View, val reveal: Float, val dir: () -> Int, val along: () -> Unit, val side: () -> Unit) {
         private var x0 = 0f; private var y0 = 0f; private var axis = 0
+        private var base = 0f
         private var vt: android.view.VelocityTracker? = null
-        override fun onTouch(view: View, e: MotionEvent): Boolean {
+
+        private fun setX(t: Float) { v.translationX = t; under.visibility = if (t < -1f) View.VISIBLE else View.INVISIBLE }
+
+        fun close() {
+            base = 0f
+            v.animate().translationX(0f).setDuration(150).setUpdateListener { setX(v.translationX) }.withEndAction { setX(0f) }.start()
+        }
+
+        fun onTouch(view: View, e: MotionEvent): Boolean {
             val ctx = view.context
             val slop = ctx.dpf(8f)
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     x0 = e.rawX; y0 = e.rawY; axis = 0
+                    v.animate().cancel()
                     vt?.recycle(); vt = android.view.VelocityTracker.obtain()
                     vt?.addMovement(MotionEvent.obtain(e).apply { setLocation(e.rawX, e.rawY) })
+                    // Tasten offen: Tipp auf die Tasten selbst durchlassen
+                    if (base != 0f && e.rawX > v.let { val l = IntArray(2); it.getLocationOnScreen(l); l[0] + it.width }) return false
                 }
                 MotionEvent.ACTION_MOVE -> {
                     vt?.addMovement(MotionEvent.obtain(e).apply { setLocation(e.rawX, e.rawY) })
                     val dx = e.rawX - x0; val dy = e.rawY - y0
                     if (axis == 0) {
-                        axis = when { abs(dy) > slop && abs(dy) >= abs(dx) * 0.7f -> 1; abs(dx) > slop * 1.5f && sideSetting() != "off" -> 2; else -> 0 }
-                        if (axis != 0) { view.isPressed = false; view.cancelLongPress(); view.parent?.requestDisallowInterceptTouchEvent(true) }
+                        axis = when { base == 0f && abs(dy) > slop && abs(dy) >= abs(dx) * 0.7f -> 1; abs(dx) > slop * 1.5f -> 2; else -> 0 }
+                        if (axis != 0) { view.parent?.requestDisallowInterceptTouchEvent(true) }
                     }
                     when (axis) {
                         1 -> { val t = if (dy * dir() > 0) dy else dy * 0.25f; v.translationY = t; v.alpha = 1f - minOf(0.7f, abs(t) / maxOf(1, v.height) * 0.7f) }
-                        2 -> { val t = if (sideAllowed(dx)) dx else dx * 0.25f; v.translationX = t; v.alpha = 1f - minOf(1f, abs(t) / maxOf(1, v.width)) }
+                        2 -> { val p = base + dx; setX(if (p > 0 && !sideAllowed(1f)) p * 0.25f else p) }
                     }
                     return axis != 0
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     val t = vt; vt = null
-                    if (axis == 0) { t?.recycle(); return false }
+                    val up = e.actionMasked == MotionEvent.ACTION_UP
+                    if (axis == 0) {
+                        t?.recycle()
+                        // Tipp auf die Karte bei offenen Tasten: nur schließen
+                        if (up && base != 0f) { close(); return true }
+                        return false
+                    }
                     t?.addMovement(MotionEvent.obtain(e).apply { setLocation(e.rawX, e.rawY) })
                     t?.computeCurrentVelocity(1000)
                     val vx = t?.xVelocity ?: 0f; val vy = t?.yVelocity ?: 0f
                     t?.recycle()
-                    val dx = e.rawX - x0; val dy = e.rawY - y0
+                    val dy = e.rawY - y0
+                    val pos = v.translationX
                     val fling = ctx.dpf(400f)
-                    val up = e.actionMasked == MotionEvent.ACTION_UP
+                    val w = v.width.toFloat()
                     if (axis == 1 && up && (dy * dir() > ctx.dpf(20f) || vy * dir() > fling)) {
                         v.animate().translationY(dir() * (v.height + ctx.dpf(64f))).alpha(0f).setDuration(160).withEndAction { along() }.start()
-                    } else if (axis == 2 && up && sideAllowed(dx) && (abs(dx) > v.width / 4f || (abs(vx) > fling * 2 && vx * dx > 0))) {
-                        v.animate().translationX(if (dx < 0) -v.width.toFloat() else v.width.toFloat()).alpha(0f).setDuration(160).withEndAction { side() }.start()
-                    } else v.animate().translationX(0f).translationY(0f).alpha(1f).setDuration(150).start()
+                    } else if (axis == 1) {
+                        v.animate().translationY(0f).alpha(1f).setDuration(150).start()
+                    } else if (up && (pos < -w * 0.6f || (vx < -fling * 3 && pos < -reveal))) {
+                        v.animate().translationX(-w).setDuration(160).setUpdateListener { setX(v.translationX) }.withEndAction { side() }.start()
+                    } else if (up && pos > 0 && sideAllowed(1f) && (pos > w / 4f || vx > fling * 2)) {
+                        v.animate().translationX(w).alpha(0f).setDuration(160).withEndAction { side() }.start()
+                    } else if (up && (pos < -reveal / 2 || vx < -fling)) {
+                        base = -reveal
+                        v.animate().translationX(-reveal).setDuration(150).setUpdateListener { setX(v.translationX) }.start()
+                    } else close()
                     axis = 0
                     return true
                 }
