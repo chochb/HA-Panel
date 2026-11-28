@@ -355,8 +355,8 @@ internal fun MainActivity.reconnect() {
 }
 
 /** App neu starten (Wiederherstellung): Prozess beenden, Autostart/Wächter bzw. Alarm startet neu. */
-internal fun MainActivity.restartApp() {
-    AppLog.add("Neustart (Einstellungen)")
+internal fun MainActivity.restartApp(log: Boolean = true) {
+    if (log) AppLog.add("Neustart (Einstellungen)")
     val i = packageManager.getLaunchIntentForPackage(packageName)?.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
     if (i != null) {
         val pi = android.app.PendingIntent.getActivity(this, 1, i, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_CANCEL_CURRENT)

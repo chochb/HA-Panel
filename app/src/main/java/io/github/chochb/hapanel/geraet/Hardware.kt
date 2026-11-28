@@ -48,7 +48,7 @@ object Hardware : SensorEventListener {
         Model("Pegasus", "SAWD-2A1XX10EU1", -2.6, 8.0, 0, 1, 2),
         Model("Blake", "SAWD-3A1XE10EU2", -1.2, 7.0, 4, 1, 2, invertRelay = true, power = true),
         Model("Maverick", "SAWD-4A1XE10US0", 0.0, 0.0, 0, 1, 1, power = true),
-        Model("Jenna", "SAWD-5A1XX10EU0", 0.0, 0.0, 0, 1, 2, power = true, invertProximity = true),
+        Model("Jenna", "SAWD-5A1XX10EU0", 0.0, 0.0, 0, 1, 2, invertProximity = true),  // X2i ohne Ein/Aus-Taste (HP-082)
         Model("Cally", "SAWD-6A1XX10EU0", 0.0, 0.0, 4, 1, 2, power = true),
         Model("Dayna", "SAWD-6A0XX0EU0", 0.0, 0.0, 0, 0, 0, power = true),
     )
@@ -107,6 +107,8 @@ object Hardware : SensorEventListener {
         s?.getDefaultSensor(Sensor.TYPE_PROXIMITY)?.let { hasProxSensor = s.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
         readClimate()
         startInput()
+        // ab 1.89 (HP-082): der Eingang meldet nur Flanken; Startwert = zuletzt gemerkter Pegel, sonst offen
+        if (keyNodes > 0 && (model?.inputs ?: 0) > 0 && inputLevel == null) inputLevel = prefs()?.getBoolean("input", false) ?: false
         AppLog.add("Hardware: Modell ${model?.name ?: "unbekannt (${Build.MODEL})"}, Lux ${hasLight}, Naeherung ${hasProxSensor}, " +
             "Klima ${temperature != null}, Relais ${relayCount()}, Eingabeknoten $keyNodes")
         main.postDelayed(reRegister, FIRST_MS)
@@ -298,6 +300,7 @@ object Hardware : SensorEventListener {
         if (model?.inputs == 0) return
         if (inputLevel == closed) return
         inputLevel = closed
+        prefs()?.edit()?.putBoolean("input", closed)?.apply()
         changed()
         edge("input_1", if (closed) 1 else 0)
     }
