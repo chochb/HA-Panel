@@ -420,7 +420,7 @@ object Notifications {
         val down = swipeDir() < 0   // Mitteilungen oben: Ränder schauen unten heraus
         val box = StackBox(a, peek, layers, down)
         for (i in layers downTo 1) box.addView(View(a).apply {
-            background = cardBg(a, surface()); elevation = a.dpf(8f - 2f * i)
+            background = cardBg(a, surface())  // ohne elevation: sonst läge der Rand über der vordersten Karte (Z vor Reihenfolge)
             scaleX = 1f - 0.05f * i; alpha = 1f - 0.25f * i
         })
         box.addView(bannerView(a, n, tap = { expandStack() }))
