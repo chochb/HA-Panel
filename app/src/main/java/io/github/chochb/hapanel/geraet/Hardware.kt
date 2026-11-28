@@ -96,6 +96,19 @@ object Hardware : SensorEventListener {
     @Volatile private var temperature: Double? = null
     @Volatile private var humidity: Double? = null
     @Volatile private var inputLevel: Boolean? = null
+    /** In HA abgewählte Funktionen (ab 1.93, HP-086): relay_1…, input_1, buttons, lux, proximity, temperature, humidity. */
+    @Volatile var off: Set<String> = emptySet()
+        private set
+
+    /** Abgewählte Funktionen setzen (Auftrag set_features); gemerkt in Prefs „hw“, gilt auch ohne HA. */
+    fun setOff(list: Collection<String>) {
+        val n = list.toSet()
+        if (n == off) return
+        off = n
+        prefs()?.edit()?.putStringSet("off", n)?.apply()
+        AppLog.add("Funktionen aus: ${if (n.isEmpty()) "keine" else n.sorted().joinToString()}")
+        changed()
+    }
 
     fun start(ctx: Context) {
         if (started) return
@@ -107,6 +120,7 @@ object Hardware : SensorEventListener {
         s?.getDefaultSensor(Sensor.TYPE_PROXIMITY)?.let { hasProxSensor = s.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
         readClimate()
         startInput()
+        off = prefs()?.getStringSet("off", null)?.toSet() ?: emptySet()
         // ab 1.89 (HP-082): der Eingang meldet nur Flanken; Startwert = zuletzt gemerkter Pegel, sonst offen
         if (keyNodes > 0 && (model?.inputs ?: 0) > 0 && inputLevel == null) inputLevel = prefs()?.getBoolean("input", false) ?: false
         AppLog.add("Hardware: Modell ${model?.name ?: "unbekannt (${Build.MODEL})"}, Lux ${hasLight}, Naeherung ${hasProxSensor}, " +
@@ -226,6 +240,20 @@ object Hardware : SensorEventListener {
     }
 
     fun setRelay(i: Int, on: Boolean): Boolean {
+        if ("relay_${i + 1}" in off) { AppLog.add("Relais ${i + 1} abgewählt"); return false }
+        if (LocalThermostat.ownsRelay(i)) { AppLog.add("Relais ${i + 1} gehört dem Thermostat"); return false }
+        return writeRelay(i, on)
+    }
+
+    /** Relais fürs Thermostat (ab 1.93, HP-083): ohne Prüfung auf Abwahl/Besitz; nur bei Änderung schreiben. */
+    fun setRelayInternal(i: Int, on: Boolean): Boolean = if (relay(i) == on) true else writeRelay(i, on)
+
+    /** Temperatur/Feuchte des eingebauten Sensors (X2), null ohne Sensor. */
+    fun displayTemperature(): Double? = temperature
+    fun displayHumidity(): Double? = humidity
+    fun notifyChanged() = changed()
+
+    private fun writeRelay(i: Int, on: Boolean): Boolean {
         val f = relayFile(i) ?: return false
         return try {
             f.writeText(if (on xor (model?.invertRelay == true)) "1" else "0")
@@ -332,6 +360,7 @@ object Hardware : SensorEventListener {
     }
 
     private fun fire(src: String, type: String) {
+        if ((if (src.startsWith("input_")) src else "buttons") in off) return
         AppLog.add("Taste $src: $type")
         onEvent?.invoke(src, type)
     }
@@ -357,13 +386,15 @@ object Hardware : SensorEventListener {
     /** Aktueller Zustand („hw“ in device/state). */
     fun state(): JSONObject {
         val o = JSONObject()
-        if (lux >= 0) { o.put("lux", Math.round(lux * 10) / 10.0); luxSent = lux; luxSentAt = SystemClock.elapsedRealtime() }
-        near?.let { o.put("proximity", it) }
-        temperature?.let { o.put("temperature", it) }
-        humidity?.let { o.put("humidity", it) }
+        val off = off
+        if (lux >= 0 && "lux" !in off) { o.put("lux", Math.round(lux * 10) / 10.0); luxSent = lux; luxSentAt = SystemClock.elapsedRealtime() }
+        if ("proximity" !in off) near?.let { o.put("proximity", it) }
+        if ("temperature" !in off) temperature?.let { o.put("temperature", it) }
+        if ("humidity" !in off) humidity?.let { o.put("humidity", it) }
         val n = relayCount()
-        if (n > 0) o.put("relays", JSONArray((0 until n).map { relay(it) ?: JSONObject.NULL }))
-        if ((model?.inputs ?: 0) > 0) o.put("inputs", JSONArray(listOf(inputLevel ?: JSONObject.NULL)))
+        if (n > 0) o.put("relays", JSONArray((0 until n).map { if ("relay_${it + 1}" in off) JSONObject.NULL else relay(it) ?: JSONObject.NULL }))
+        if ((model?.inputs ?: 0) > 0) o.put("inputs", JSONArray(listOf(if ("input_1" in off) JSONObject.NULL else inputLevel ?: JSONObject.NULL)))
+        LocalThermostat.state()?.let { o.put("thermo", it) }
         return o
     }
 }

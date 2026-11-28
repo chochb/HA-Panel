@@ -65,6 +65,7 @@ class MainActivity : Activity(), HaClient.Listener {
         Hardware.onChange = { handler.removeCallbacks(reportHw); handler.postDelayed(reportHw, 300) }
         Hardware.onEvent = { src, press -> handler.post { sendHwEvent(src, press) } }
         Hardware.start(applicationContext)
+        setupThermostat()  // ab 1.93 (HP-083): Thermostat auf dem Display
         Warmup.start(this)  // Symbolschrift und ICU im Hintergrund
         I18n.init(this)
         // Register (Namen, Bereiche, Übersetzungen) aus dem Zwischenspeicher, damit der erste Aufbau vollständig ist
@@ -656,6 +657,7 @@ class MainActivity : Activity(), HaClient.Listener {
         if (!ok) registered = false
         dot?.visibility = if (ok) View.GONE else View.VISIBLE
         SettingsUi.update()
+        thermoConnection(ok)
     }
 
     override fun onError(text: String) = notify(text)

@@ -222,6 +222,30 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
         { Notifications.swipeSetting() }) { Notifications.setSwipe(it) }
     selectRow(mBox, "mdi:gesture-swipe-horizontal", "Zur Seite wegschieben", { Notifications.SIDES }, { Notifications.sideLabel(it) },
         { Notifications.sideSetting() }) { Notifications.setSide(it) }
+    // ab 1.93 (HP-077): Wecken und Anzeigedauer
+    selectRow(mBox, "mdi:monitor-eye", "Bildschirm wecken", { Notifications.WAKES }, { Notifications.wakeLabel(it) },
+        { Notifications.wakeSetting() }) { Notifications.setWake(it) }
+    sliderRow(mBox, "mdi:timer-outline", "Anzeigedauer Banner", 2.0, 60.0, 1.0, { Notifications.bannerSeconds().toDouble() },
+        { "${it.toInt()} s" }) { Notifications.setBannerSeconds(it.toInt()) }
+
+    // --- Update (ab 1.93, HP-077): bereitgestellte Version aus HA, Installation über den Update-Eintrag ---
+    val (updCard, uBox) = card("Update", "mdi:package-up")
+    infoRow(uBox, "mdi:cellphone-check", "Installiert", { BuildConfigLite.VERSION })
+    infoRow(uBox, "mdi:package-variant", "Bereitgestellt", { UpdateInfo.latestText() })
+    val notes = TextView(ctx).apply { haFont("m", 14f); setTextColor(C.DIM); maxLines = 12; ellipsize = TextUtils.TruncateAt.END; setPadding(dpi(56), 0, 0, 0) }
+    uBox.addRow(notes)
+    refreshers += { notes.text = UpdateInfo.notes(); notes.visibility = if (notes.text.isEmpty()) View.GONE else View.VISIBLE }
+    actionRow(uBox, "mdi:refresh", "Nach Update suchen", "Prüfen") { checkUpdate(false) }
+    actionRow(uBox, "mdi:download", "Update installieren (App startet neu)", "Installieren") { checkUpdate(true) }
+
+    // --- Thermostat (ab 1.93, HP-083): nur wenn in HA eingeschaltet ---
+    val (thermoCard, tBox) = card("Thermostat", "mdi:thermostat")
+    infoRow(tBox, "mdi:thermometer", "Jetzt", { LocalThermostat.current()?.let { "%.1f °C".format(it.value) } ?: "–" })
+    infoRow(tBox, "mdi:target", "Soll", { if (LocalThermostat.mode == "off") "Aus" else LocalThermostat.target()?.let { "%.1f °C".format(it) } ?: "–" })
+    infoRow(tBox, "mdi:fire", "Heizung", { when (LocalThermostat.action()) { "heating" -> "heizt"; "idle" -> "aus (Soll erreicht)"; else -> "aus" } })
+    actionRow(tBox, "mdi:tune-variant", "Thermostat", "Öffnen") { showThermostat() }
+    actionRow(tBox, "mdi:calendar-clock", "Zeitplan und Voreinstellungen", "Bearbeiten") { showScheduleEditor() }
+    refreshers += { thermoCard.visibility = if (LocalThermostat.enabled) View.VISIBLE else View.GONE }
 
     // --- Wiederherstellung ---
     val (recCard, rBox) = card("Wiederherstellung", "mdi:lifebuoy")
@@ -240,7 +264,7 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     actionRow(rBox, "mdi:text-box-search-outline", "Protokoll", "Anzeigen") { showLog() }
 
     // Karten wie Abschnitte nebeneinander (zeilenweise, oben bündig)
-    val cards = listOf(screenCard, lookCard, msgCard, connCard, recCard)
+    val cards = listOf(thermoCard, screenCard, lookCard, msgCard, updCard, connCard, recCard)
     val gapPx = dpi(colGap)
     val colPx = (resources.displayMetrics.widthPixels - 2 * dpi(side) - (cols - 1) * gapPx) / cols
     var row: LinearLayout? = null
@@ -407,4 +431,42 @@ internal fun MainActivity.editUrl() {
         }
     }
     d.show()
+}
+
+
+/** Stand der bereitgestellten App-Version (ab 1.93, HP-077; Integration ab 0.45.0 „hapanel/device/update“). */
+internal object UpdateInfo {
+    var latest: String? = null
+    var summary: String = ""
+    var error: String? = null
+    var checked = false
+    fun latestText(): String = when {
+        error != null -> error!!
+        !checked -> "–"
+        latest == null -> "keine bereitgestellt"
+        latest == BuildConfigLite.VERSION -> "$latest (aktuell)"
+        else -> "$latest verfügbar"
+    }
+    fun notes(): String = if (latest != null && latest != BuildConfigLite.VERSION) summary else ""
+}
+
+internal fun MainActivity.checkUpdate(install: Boolean) {
+    val c = client
+    if (c == null || !registered || deviceId.isEmpty()) { notify("Keine Verbindung zu Home Assistant"); return }
+    c.request(JSONObject().put("type", "hapanel/device/update").put("device_id", deviceId).put("install", install)) { ok, msg ->
+        runOnUiThread {
+            val r = msg.optJSONObject("result")
+            if (ok && r != null) {
+                UpdateInfo.checked = true; UpdateInfo.error = null
+                UpdateInfo.latest = r.optString("latest").ifEmpty { null }
+                UpdateInfo.summary = r.optString("notes").ifEmpty { r.optString("summary") }
+                if (install) { AppLog.add("Update ${UpdateInfo.latest} aus den Einstellungen gestartet"); notify("Update ${UpdateInfo.latest} wird installiert – die App startet gleich neu", 8000, error = false) }
+            } else {
+                val m = msg.optJSONObject("error")?.optString("message").orEmpty()
+                if (install) notify(if (m.isNotEmpty()) "Update: $m" else "Update nicht möglich")
+                else UpdateInfo.error = if (msg.optJSONObject("error")?.optString("code") == "unknown_command") "Integration zu alt (ab 0.45.0)" else m.ifEmpty { "nicht abrufbar" }
+            }
+            SettingsUi.update()
+        }
+    }
 }

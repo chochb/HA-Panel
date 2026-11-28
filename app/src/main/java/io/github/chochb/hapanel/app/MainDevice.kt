@@ -58,7 +58,7 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
             return@subscribe
         }
         if (ok && level >= 5) { hardwareOk = true; handler.postDelayed(reportHw, 1000) }
-        if (ok) handler.post { if (client === c) { registered = true; sendPendingSettings() } }
+        if (ok) handler.post { if (client === c) { registered = true; sendPendingSettings(); sendThermoPending(); thermoWatchSensor(); checkUpdate(false) } }
         AppLog.add(if (ok) "bei der Integration angemeldet" else "Integration nicht verfuegbar: ${msg.optJSONObject("error")?.optString("message")}")
         if (ok) loadCustomIcons(c)
         // Hell/Dunkel je Display (ab Integration 0.18)
@@ -113,6 +113,15 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
                 val ok = Hardware.setRelay(ev.optInt("relay", -1), ev.optBoolean("on"))
                 ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", ok)) { _, _ -> } }
             }
+            // ab 1.93 (HP-083): Thermostat auf dem Display (Integration ab 0.45.0)
+            "set_thermostat_config" -> runOnUiThread { ev.optJSONObject("config")?.let { LocalThermostat.setConfig(it) }; thermoWatchSensor() }
+            "set_thermostat" -> runOnUiThread {
+                val ok = LocalThermostat.set(ev.optString("mode").ifEmpty { null }, ev.optString("preset").ifEmpty { null },
+                    if (ev.has("target")) ev.optDouble("target") else null)
+                ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", ok)) { _, _ -> } }
+            }
+            // ab 1.93 (HP-086): in HA abgewählte Funktionen (Integration ab 0.45.0)
+            "set_features" -> Hardware.setOff((0 until (ev.optJSONArray("off")?.length() ?: 0)).map { ev.getJSONArray("off").optString(it) })
             // ab 1.76 (HP-074/HP-075): Mitteilungen und Live-Aktivitäten (Integration ab 0.41.0)
             "notify" -> runOnUiThread { Notifications.add(ev.optJSONObject("notification")) }
             "notify_clear" -> runOnUiThread { Notifications.clear(ev.optString("tag")) }

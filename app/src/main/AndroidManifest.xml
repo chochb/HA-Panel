@@ -12,6 +12,12 @@
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <!-- ab 1.54 (HP-047): adb schalten; Vergabe per „pm grant“ durch die Integration -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <!-- ab 1.93 (HP-083): Bluetooth-Sensor des Thermostats (BLE-Werbung lesen); Standort per „pm grant“ durch die Integration -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
