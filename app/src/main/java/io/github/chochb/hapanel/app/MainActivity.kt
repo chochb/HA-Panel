@@ -65,6 +65,7 @@ class MainActivity : Activity(), HaClient.Listener {
         Hardware.onChange = { handler.removeCallbacks(reportHw); handler.postDelayed(reportHw, 300) }
         Hardware.onEvent = { src, press -> handler.post { sendHwEvent(src, press) } }
         Hardware.start(applicationContext)
+        setupVoice()  // ab 1.94 (HP-085): Sprachassistent
         setupThermostat()  // ab 1.93 (HP-083): Thermostat auf dem Display
         Warmup.start(this)  // Symbolschrift und ICU im Hintergrund
         I18n.init(this)

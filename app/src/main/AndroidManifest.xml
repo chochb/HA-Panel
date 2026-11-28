@@ -18,6 +18,9 @@
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- ab 1.94 (HP-085): Sprachassistent (Aktivwort auf dem Display), Mikrofon auch bei aus geschaltetem Bildschirm -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
@@ -58,7 +61,7 @@
         <service
             android:name=".AutostartService"
             android:exported="false"
-            android:foregroundServiceType="specialUse">
+            android:foregroundServiceType="specialUse|microphone">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Wanddisplay-Oberfläche im Vordergrund halten (Kiosk)" />
