@@ -27,7 +27,15 @@ internal object SettingsUi {
     fun update() { refresh?.invoke() }
 }
 
-private val ZOOM_WIDTHS = intArrayOf(360, 384, 411, 435, 480, 540, 600, 720, 800, 960, 1024, 1138, 1280)
+// Zoom (ab 1.91, HP-087, wie Integration 0.44.0): Faktor der Systemdichte in 5-%-Stufen, 100 % = System;
+// nur bedienbar: CSS-Breite 240 px (ab 1.92) bis Pixelbreite
+internal fun zoomPercents(px: Int, sys: Int): List<Int> = (50..200 step 5).filter { p ->
+    val dpi = Math.round(sys * p / 100f)
+    p == 100 || (dpi in 80..640 && Math.round(px * 160f / dpi) in 240..px)
+}
+
+internal fun zoomPercent(density: Int, sys: Int): Int? =
+    if (density <= 0 || sys <= 0 || density == sys) null else Math.round(density * 100f / sys)
 
 internal fun MainActivity.buildSettingsPage(): LinearLayout {
     val ctx: Context = this
@@ -147,11 +155,13 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
         { prefs.getString("profile_theme", null).orEmpty() }) { localSettings(JSONObject().put("theme", it)) }
     switchRow(lBox, "mdi:weather-night", "Dunkelmodus (bei Automatisch)", { prefs.getBoolean("night", false) }) { localSettings(JSONObject().put("night", it)) }
     val px = resources.displayMetrics.widthPixels
+    val sysDpi = android.content.res.Resources.getSystem().displayMetrics.densityDpi
     selectRow(lBox, "mdi:magnify-plus-outline", "Zoom",
-        { listOf("system") + ZOOM_WIDTHS.filter { it <= px && Math.round(px * 160f / it) in 80..640 }.map { "$it px" } },
-        { if (it == "system") "System" else it },
-        { if (Screen.density > 0) "${Math.round(px * 160f / Screen.density)} px" else "system" }) { o ->
-        val d = if (o == "system") 0 else Math.round(px * 160f / (o.substringBefore(' ').toIntOrNull() ?: return@selectRow))
+        { val cur = zoomPercent(Screen.density, sysDpi)
+          (zoomPercents(px, sysDpi) + listOfNotNull(cur)).distinct().sorted().map { if (it == 100) "system" else "$it %" } },
+        { if (it == "system") "100 % (System)" else it },
+        { zoomPercent(Screen.density, sysDpi)?.let { "$it %" } ?: "system" }) { o ->
+        val d = if (o == "system") 0 else Math.round(sysDpi * (o.substringBefore(' ').toIntOrNull() ?: return@selectRow) / 100f)
         localScreen("density", d)
     }
     switchRow(lBox, "mdi:page-layout-header", "Titelleiste", { prefs.getBoolean("header", true) }) { localSettings(JSONObject().put("header", it)) }
