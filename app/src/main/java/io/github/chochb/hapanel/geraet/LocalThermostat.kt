@@ -45,6 +45,7 @@ object LocalThermostat {
     val enabled get() = cfg.optBoolean("enabled", false)
     val relay get() = cfg.optInt("relay", 0)
     val sensorEntity: String get() = cfg.optString("sensor")
+    const val DISPLAY_SENSOR = "display"
     val haEntity: String get() = cfg.optString("entity_id")
     val offlineFront get() = enabled && cfg.optBoolean("offline_front", true)
     val scheduleEditable get() = cfg.optString("schedule_source", "own") == "own"
@@ -101,7 +102,11 @@ object LocalThermostat {
 
     data class Measure(val value: Double, val source: String, val ageS: Long?)
 
+    /** ab 1.95: eingebauter Sensor des Displays als einzige Quelle (Auswahl „display“ in der Integration). */
+    val useDisplaySensor get() = sensorEntity == DISPLAY_SENSOR
+
     fun current(): Measure? {
+        if (useDisplaySensor) return Hardware.displayTemperature()?.let { Measure(it, "display", null) }
         val age = BleSensor.ageSeconds()
         val t = BleSensor.temperature
         if (t != null && age != null && age * 1000 < STALE_MS) return Measure(t, "ble", age)
@@ -112,6 +117,7 @@ object LocalThermostat {
     }
 
     fun humidity(): Double? {
+        if (useDisplaySensor) return Hardware.displayHumidity()
         val age = BleSensor.ageSeconds()
         if (BleSensor.humidity != null && age != null && age * 1000 < STALE_MS) return BleSensor.humidity
         return haHumidity?.invoke() ?: BleSensor.humidity ?: Hardware.displayHumidity()

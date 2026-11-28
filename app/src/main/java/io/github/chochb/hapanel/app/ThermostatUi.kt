@@ -53,7 +53,7 @@ internal var thermoPanel: Panel? = null
 /** Nach „set_thermostat_config“ und beim Verbinden: Sensor in HA beobachten (Rückfall ohne Funkwert). */
 internal fun MainActivity.thermoWatchSensor() {
     val c = client
-    val id = if (LocalThermostat.enabled) LocalThermostat.sensorEntity else ""
+    val id = if (LocalThermostat.enabled && !LocalThermostat.useDisplaySensor) LocalThermostat.sensorEntity else ""
     if (sensorWatched == id && sensorWatch >= 0) return
     if (sensorWatch >= 0) c?.unsubscribe(sensorWatch)
     sensorWatch = -1; sensorWatched = ""
