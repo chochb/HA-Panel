@@ -193,7 +193,25 @@ internal object SwipeNotch {
         if (on != armed) { armed = on; icon?.set(iconName, if (on) C.PRIMARY else C.TEXT, false) }
     }
 
-    fun commit(dur: Long) { box?.animate()?.alpha(0f)?.setStartDelay(dur + 120)?.setDuration(160)?.withEndAction { box?.visibility = View.GONE }?.start() }
+    /** Umblättern: Notch bleibt stehen und zieht beim Neuaufbau in den neuen Rahmen um (adopt), dann ausblenden. */
+    private var carry = false
+    fun commit(dur: Long) {
+        val b = box ?: return
+        b.animate().cancel(); b.alpha = 1f; b.translationY = 0f
+        carry = true
+    }
 
-    fun hide() { box?.animate()?.alpha(0f)?.setStartDelay(0)?.setDuration(120)?.withEndAction { box?.visibility = View.GONE }?.start() }
+    /** Nach render(): Notch der gewechselten Seite in den neuen Rahmen übernehmen und nach [HOLD_MS] ausblenden. */
+    fun adopt(frame: FrameLayout) {
+        val b = box ?: return
+        if (!carry) return
+        carry = false
+        (b.parent as? android.view.ViewGroup)?.removeView(b)
+        frame.addView(b, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        b.visibility = View.VISIBLE; b.alpha = 1f
+        b.animate().alpha(0f).setStartDelay(HOLD_MS).setDuration(250).withEndAction { b.visibility = View.GONE }.start()
+    }
+    private const val HOLD_MS = 1200L
+
+    fun hide() { carry = false; box?.animate()?.alpha(0f)?.setStartDelay(0)?.setDuration(120)?.withEndAction { box?.visibility = View.GONE }?.start() }
 }

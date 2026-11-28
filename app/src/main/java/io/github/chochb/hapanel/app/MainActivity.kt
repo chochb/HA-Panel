@@ -582,6 +582,7 @@ class MainActivity : Activity(), HaClient.Listener {
         Debug.attach(frame)
         val tRender = android.os.SystemClock.uptimeMillis()
         setContentView(frame)
+        SwipeNotch.adopt(frame)  // ab 2.01 (HP-068): Notch bleibt nach dem Umblättern stehen
         Perf.firstDraw(frame, "show view=$viewIndex", tRender)
         // gelesene Theme-Variablen wachsen mit dem Aufbau: Stand verzögert melden
         handler.removeCallbacks(reportLater); handler.postDelayed(reportLater, 3000)

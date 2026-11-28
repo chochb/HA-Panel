@@ -14,7 +14,12 @@ import org.json.JSONObject
 internal fun MainActivity.setupGestures() {
     Gestures.dp = resources.displayMetrics.density
     Gestures.init(prefs)
-    Gestures.onSequence = { seq -> Gestures.match(seq, Gestures.combos)?.let { runGesture(it) } }
+    Gestures.screenW = resources.displayMetrics.widthPixels; Gestures.screenH = resources.displayMetrics.heightPixels
+    // ab 2.01: ohne passende Kombination Tippgesten (Doppel-/Dreifachtippen, lang, mehrere Finger) als „Tippen“ an HA
+    Gestures.onSequence = { seq ->
+        val c = Gestures.match(seq, Gestures.combos)
+        if (c != null) runGesture(c) else Gestures.tapEvent(seq)?.let { sendGesture("tap", it) }
+    }
     Gestures.onSwipe = { type -> sendGesture("swipe", type) }
     Gestures.ownsMultiTouch = { x, y -> hitMap(window.decorView, x.toInt(), y.toInt()) }
     // geänderte Kombinationen: Ereignistypen der Entität „Geste“ neu melden

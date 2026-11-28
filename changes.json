@@ -1,6 +1,8 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "2.01", "date": "2026-11-28", "kind": "app", "type": "gestures", "text": "Gesten (HP-068): Wischen vom Rand (from_left/right/top/bottom) als Ereignis „Wischen“; Tippgesten (Doppel-/Dreifachtippen, lang drücken, mit 2–3 Fingern auch einfaches Tippen) als Ereignis „Tippen“ an HA (Integration ab 0.50.0)."},
+    {"version": "2.01", "date": "2026-11-28", "kind": "app", "type": "swipe", "text": "Notch (HP-068): bleibt nach dem Umblättern 1,2 s stehen statt mit der alten Seite zu verschwinden."},
     {"version": "2.00", "date": "2026-11-28", "kind": "app", "type": "swipe", "text": "Wischen (HP-068): Ebenen beim Losgehen nicht mehr im UI-Thread bauen (am X2 133 ms Eingabe-Stau zu Beginn)."},
     {"version": "1.99", "date": "2026-11-28", "kind": "app", "type": "swipe", "text": "Wischen flüssiger (HP-068): Nachbarseiten liegen in Ruhe schon bereit, Ebenen werden beim ersten waagerechten Fingerweg gebaut statt im ersten Bild des Wischens."},
     {"version": "1.99", "date": "2026-11-28", "kind": "app", "type": "swipe", "text": "Notch beim Wischen (HP-068): oben in der Mitte Symbol und Titel der Zielseite; Symbol in der Primärfarbe, sobald Loslassen umblättert."},

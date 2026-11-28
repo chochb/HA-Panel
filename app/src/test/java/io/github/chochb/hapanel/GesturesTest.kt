@@ -47,5 +47,25 @@ class GesturesTest {
         assertNull(Gestures.Combo.of(org.json.JSONObject().put("name", "x")))
     }
 
-    @Test fun wischTypen() = assertEquals(8, Gestures.SWIPE_TYPES.size)
+    @Test fun wischTypen() = assertEquals(12, Gestures.SWIPE_TYPES.size)
+
+    @Test fun vomRand() {
+        assertEquals("fromleft1", Gestures.classify(1, 250, 300f, 10f, dp, "left"))
+        assertEquals("right1", Gestures.classify(1, 250, 300f, 10f, dp, "right"))
+        assertEquals("fromtop1", Gestures.classify(1, 250, 0f, 300f, dp, "top"))
+        assertEquals("right2", Gestures.classify(2, 250, 300f, 0f, dp, "left"))
+        assertEquals("from_left", Gestures.swipeEvent("fromleft1"))
+        assertEquals("Vom oberen Rand", Gestures.label(listOf("fromtop1")))
+    }
+
+    @Test fun tippEreignisse() {
+        assertNull(Gestures.tapEvent(listOf("tap1")))
+        assertEquals("double_1", Gestures.tapEvent(listOf("tap1", "tap1")))
+        assertEquals("triple_1", Gestures.tapEvent(listOf("tap1", "tap1", "tap1")))
+        assertNull(Gestures.tapEvent(listOf("tap1", "tap1", "tap1", "tap1")))
+        assertEquals("tap_2", Gestures.tapEvent(listOf("tap2")))
+        assertEquals("long_1", Gestures.tapEvent(listOf("long1")))
+        assertNull(Gestures.tapEvent(listOf("tap1", "down1")))
+        assertTrue(Gestures.tapEvent(listOf("double2".let { "tap2" }, "tap2")) in Gestures.TAP_TYPES)
+    }
 }

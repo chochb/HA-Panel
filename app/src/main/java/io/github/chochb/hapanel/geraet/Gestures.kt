@@ -57,18 +57,20 @@ object Gestures {
      * Eine Berührung (erster Finger ab DOWN bis letzter Finger UP) als Token; null = keine Geste (Ziehen, Scrollen).
      * dp = Pixel je dp.
      */
-    fun classify(fingers: Int, dtMs: Long, dx: Float, dy: Float, dp: Float): String? {
+    fun classify(fingers: Int, dtMs: Long, dx: Float, dy: Float, dp: Float, edge: String? = null): String? {
         val n = fingers.coerceIn(1, 3)
         val dist = hypot(dx, dy)
         if (dist < 16 * dp) return when {
             dtMs < 450 -> "tap$n"
-            dtMs >= 600 && n == 1 -> "long$n"
+            dtMs >= 600 -> "long$n"
             else -> null
         }
         if (dist < 60 * dp || dtMs > 900) return null
         val dir = if (abs(dx) > abs(dy)) (if (dx > 0) "right" else "left") else (if (dy > 0) "down" else "up")
         // klar in eine Richtung (doppelt so weit wie quer)
         if (minOf(abs(dx), abs(dy)) * 2 > maxOf(abs(dx), abs(dy))) return null
+        // ab 2.01: vom Rand (Start im Randstreifen, Bewegung weg vom Rand), nur mit einem Finger
+        if (n == 1 && edge != null && FROM[edge] == dir) return "from$edge$n"
         return "$dir$n"
     }
 
@@ -84,7 +86,9 @@ object Gestures {
         val n = t.takeLastWhile { it.isDigit() }.toIntOrNull() ?: 1
         val base = when (t.dropLastWhile { it.isDigit() }) {
             "tap" -> "Tippen"; "long" -> "Lang drücken"; "left" -> "Wischen ←"; "right" -> "Wischen →"
-            "up" -> "Wischen ↑"; "down" -> "Wischen ↓"; else -> t
+            "up" -> "Wischen ↑"; "down" -> "Wischen ↓"
+            "fromleft" -> "Vom linken Rand"; "fromright" -> "Vom rechten Rand"; "fromtop" -> "Vom oberen Rand"; "frombottom" -> "Vom unteren Rand"
+            else -> t
         }
         return if (n > 1) "$base ($n Finger)" else base
     }
@@ -93,8 +97,29 @@ object Gestures {
     fun swipeEvent(t: String): String? {
         val n = t.takeLastWhile { it.isDigit() }.toIntOrNull() ?: return null
         val d = t.dropLastWhile { it.isDigit() }
+        if (d.startsWith("from")) return "from_${d.removePrefix("from")}"
         return if (n >= 2 && d in setOf("left", "right", "up", "down")) "${d}_$n" else null
     }
+
+    /** Randstreifen → Richtung, in die vom Rand weg gewischt wird. */
+    private val FROM = mapOf("left" to "right", "right" to "left", "top" to "down", "bottom" to "up")
+
+    /**
+     * Ereignistyp für „Tippen“ (ab 2.01) aus einer fertigen Folge: gleiche Tipps 1–3× (tap_N, double_N, triple_N;
+     * einfaches Tippen mit einem Finger nicht, das ist normale Bedienung) oder einmal lang drücken (long_N).
+     */
+    fun tapEvent(seq: List<String>): String? {
+        val t = seq.firstOrNull() ?: return null
+        if (seq.any { it != t }) return null
+        val n = t.takeLastWhile { it.isDigit() }.toIntOrNull() ?: return null
+        return when (t.dropLastWhile { it.isDigit() }) {
+            "tap" -> if (seq.size > 3 || (seq.size == 1 && n == 1)) null else "${listOf("tap", "double", "triple")[seq.size - 1]}_$n"
+            "long" -> if (seq.size == 1) "long_$n" else null
+            else -> null
+        }
+    }
+
+    val TAP_TYPES = listOf("double_1", "triple_1", "long_1") + listOf(2, 3).flatMap { n -> listOf("tap_$n", "double_$n", "triple_$n", "long_$n") }
 
     /** Gespeicherte Kombination, deren Folge genau passt. */
     fun match(seq: List<String>, combos: List<Combo>): Combo? = combos.firstOrNull { it.seq == seq }
@@ -103,7 +128,8 @@ object Gestures {
     fun isPrefix(seq: List<String>, combos: List<Combo>): Boolean =
         seq.isNotEmpty() && combos.any { it.seq.size > seq.size && it.seq.subList(0, seq.size) == seq }
 
-    val SWIPE_TYPES = listOf(2, 3).flatMap { n -> listOf("left", "right", "up", "down").map { "${it}_$n" } }
+    val SWIPE_TYPES = listOf(2, 3).flatMap { n -> listOf("left", "right", "up", "down").map { "${it}_$n" } } +
+        listOf("from_left", "from_right", "from_top", "from_bottom")
 
     // --- Speicher (Prefs „cfg“, Schlüssel „gestures“) ---
 
@@ -156,7 +182,20 @@ object Gestures {
     private var fingers = 0
     private var mode = PASS
     private var multiFree = false
+    private var edge: String? = null
     var dp = 1f
+    var screenW = 0
+    var screenH = 0
+
+    /** Randstreifen des Startpunkts (20 dp). */
+    private fun edgeOf(x: Float, y: Float): String? {
+        val m = 20 * dp
+        return when {
+            screenW <= 0 -> null
+            x < m -> "left"; x > screenW - m -> "right"; y < m -> "top"; y > screenH - m -> "bottom"
+            else -> null
+        }
+    }
 
     private val finish = Runnable {
         val s = seq.toList(); seq.clear()
@@ -177,7 +216,7 @@ object Gestures {
             MotionEvent.ACTION_DOWN -> {
                 downAt = SystemClock.uptimeMillis(); x0 = e.rawX; y0 = e.rawY; lastX = x0; lastY = y0; fingers = 1
                 handler.removeCallbacks(finish)
-                multiFree = false
+                multiFree = false; edge = edgeOf(x0, y0)
                 mode = if (recorder != null || (seq.size >= CAPTURE_AFTER && isPrefix(seq, combos))) SWALLOW else PASS
                 return mode
             }
@@ -191,7 +230,7 @@ object Gestures {
             MotionEvent.ACTION_MOVE -> { lastX = e.rawX; lastY = e.rawY }
             MotionEvent.ACTION_UP -> {
                 lastX = e.rawX; lastY = e.rawY
-                val t = if (multiFree) null else classify(fingers, SystemClock.uptimeMillis() - downAt, lastX - x0, lastY - y0, dp)
+                val t = if (multiFree) null else classify(fingers, SystemClock.uptimeMillis() - downAt, lastX - x0, lastY - y0, dp, edge)
                 val m = mode
                 token(t)
                 return m
