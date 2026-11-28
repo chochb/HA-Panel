@@ -247,6 +247,13 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     actionRow(tBox, "mdi:calendar-clock", "Zeitplan und Voreinstellungen", "Bearbeiten") { showScheduleEditor() }
     refreshers += { thermoCard.visibility = if (LocalThermostat.enabled) View.VISIBLE else View.GONE }
 
+    // --- Gesten (ab 1.99, HP-068): Kombinationen für Systemfunktionen oder als Ereignis „Geste“ an HA ---
+    val (gestCard, gBox) = card("Gesten", "mdi:gesture")
+    for ((i, g) in Gestures.combos.withIndex())
+        infoRow(gBox, if (g.action == "ha") "mdi:home-assistant" else "mdi:gesture-tap-hold", g.name,
+            { "${Gestures.label(g.seq)} · ${Gestures.actionLabel(g.action)}" }) { editGesture(i) }
+    actionRow(gBox, "mdi:gesture-double-tap", "Neue Geste", "Aufnehmen") { editGesture(-1) }
+
     // --- Wiederherstellung ---
     val (recCard, rBox) = card("Wiederherstellung", "mdi:lifebuoy")
     actionRow(rBox, "mdi:connection", "Neu verbinden", "Verbinden") { reconnect() }
@@ -264,7 +271,7 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     actionRow(rBox, "mdi:text-box-search-outline", "Protokoll", "Anzeigen") { showLog() }
 
     // Karten wie Abschnitte nebeneinander (zeilenweise, oben bündig)
-    val cards = listOf(thermoCard, screenCard, lookCard, msgCard, updCard, connCard, recCard)
+    val cards = listOf(thermoCard, screenCard, lookCard, msgCard, updCard, connCard, gestCard, recCard)
     val gapPx = dpi(colGap)
     val colPx = (resources.displayMetrics.widthPixels - 2 * dpi(side) - (cols - 1) * gapPx) / cols
     var row: LinearLayout? = null

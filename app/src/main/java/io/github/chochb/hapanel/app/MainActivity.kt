@@ -65,6 +65,7 @@ class MainActivity : Activity(), HaClient.Listener {
         Hardware.onChange = { handler.removeCallbacks(reportHw); handler.postDelayed(reportHw, 300) }
         Hardware.onEvent = { src, press -> handler.post { sendHwEvent(src, press) } }
         Hardware.start(applicationContext)
+        setupGestures()  // ab 1.99 (HP-068): Gesten und Kombinationen
         setupVoice()  // ab 1.94 (HP-085): Sprachassistent
         setupThermostat()  // ab 1.93 (HP-083): Thermostat auf dem Display
         Warmup.start(this)  // Symbolschrift und ICU im Hintergrund
@@ -110,6 +111,14 @@ class MainActivity : Activity(), HaClient.Listener {
             Screen.TOUCH_SWALLOW -> return true
             // Tippen, das den Bildschirm geweckt hat: als Abbruch weitergeben (keine Aktion, Ansicht setzt Druckzustand zurück)
             Screen.TOUCH_CANCEL -> {
+                val c = android.view.MotionEvent.obtain(ev).apply { action = android.view.MotionEvent.ACTION_CANCEL }
+                super.dispatchTouchEvent(c); c.recycle(); return true
+            }
+        }
+        // ab 1.99 (HP-068): Gesten; mehrere Finger und laufende Kombinationen gehören der Erkennung
+        when (Gestures.onTouch(ev)) {
+            Gestures.SWALLOW -> return true
+            Gestures.CANCEL -> {
                 val c = android.view.MotionEvent.obtain(ev).apply { action = android.view.MotionEvent.ACTION_CANCEL }
                 super.dispatchTouchEvent(c); c.recycle(); return true
             }
@@ -443,7 +452,7 @@ class MainActivity : Activity(), HaClient.Listener {
     private val prebuild: Runnable = object : Runnable {
         override fun run() {
             val views = config?.optJSONArray("views") ?: return
-            val todo = neighbours().firstOrNull { it !in pages } ?: run { runDebugCheck(); return }
+            val todo = neighbours().firstOrNull { it !in pages } ?: run { stageNow(); runDebugCheck(); return }
             val v = (if (todo == SETTINGS_INDEX) JSONObject() else views.optJSONObject(todo)) ?: return
             pages[todo] = buildFor(todo, v)
             Prefetch.view(pages[todo]!!.panel, v)
@@ -548,6 +557,8 @@ class MainActivity : Activity(), HaClient.Listener {
         dragNb = null; dragDir = 0
         frame.onDrag = { dx -> dragMove(frame, page, dx) }
         frame.onDragEnd = { dx, vx -> dragEnd(frame, page, dx, vx) }
+        frame.onPrime = { d -> dragPrime(frame, page, d) }
+        frame.onRelease = { dragUnprime(frame, page) }
         // Kopfzeile wie HA (Schalter „Titelleiste“ der Integration, Dashboard kiosk_mode.hide_header)
         if (HeaderBar.wanted(cfg, prefs.getBoolean("header", true))) {
             val hh = dpf(HeaderBar.heightDp()).toInt()

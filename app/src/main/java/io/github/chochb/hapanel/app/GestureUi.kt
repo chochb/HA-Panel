@@ -1,0 +1,115 @@
+package io.github.chochb.hapanel
+
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.TextView
+import org.json.JSONObject
+
+// Gesten (ab 1.99, HP-068): Anbindung an Aktivität und HA, Aufnahme und Bearbeiten in den Einstellungen.
+
+internal fun MainActivity.setupGestures() {
+    Gestures.dp = resources.displayMetrics.density
+    Gestures.init(prefs)
+    Gestures.onSequence = { seq -> Gestures.match(seq, Gestures.combos)?.let { runGesture(it) } }
+    Gestures.onSwipe = { type -> sendGesture("swipe", type) }
+    Gestures.ownsMultiTouch = { x, y -> hitMap(window.decorView, x.toInt(), y.toInt()) }
+    // geänderte Kombinationen: Ereignistypen der Entität „Geste“ neu melden
+    Gestures.onChange = { handler.post { Screen.onChange?.invoke() } }
+}
+
+private val hitLoc = IntArray(2)
+
+/** Karte (Karte mit Zwei-Finger-Zoom) unter dem Punkt? */
+private fun hitMap(v: View, x: Int, y: Int): Boolean {
+    if (v.visibility != View.VISIBLE) return false
+    v.getLocationOnScreen(hitLoc)
+    if (x < hitLoc[0] || y < hitLoc[1] || x >= hitLoc[0] + v.width || y >= hitLoc[1] + v.height) return false
+    if (v is MapCardView) return true
+    if (v is ViewGroup) for (i in v.childCount - 1 downTo 0) if (hitMap(v.getChildAt(i), x, y)) return true
+    return false
+}
+
+internal fun MainActivity.runGesture(c: Gestures.Combo) {
+    AppLog.add("Geste „${c.name}“ (${Gestures.label(c.seq)}): ${Gestures.actionLabel(c.action)}")
+    when (c.action) {
+        "restart" -> restartApp(log = false)
+        "settings" -> { lastSwipeDir = 0; viewIndex = SETTINGS_INDEX; navPending = true; render() }
+        "home" -> firstMain()?.let { lastSwipeDir = 0; viewIndex = it; viewExplicit = false; navPending = true; render() }
+        "reconnect" -> reconnect()
+        else -> sendGesture("combo", c.name)
+    }
+}
+
+/** Ereignis an die Integration (ab 0.49.0 „hapanel/device/gesture“; ältere lehnt ab, dann bleibt es beim Protokoll). */
+internal fun MainActivity.sendGesture(kind: String, name: String) {
+    val c = client ?: return
+    if (deviceId.isEmpty()) return
+    c.request(JSONObject().put("type", "hapanel/device/gesture").put("device_id", deviceId).put("kind", kind).put("gesture", name)) { ok, msg ->
+        if (!ok) AppLog.add("Geste nicht gemeldet: ${msg.optJSONObject("error")?.optString("message") ?: "Fehler"}")
+    }
+}
+
+/** Einstellungsseite nach Änderung der Gesten neu bauen (Zeilen je Kombination). */
+internal fun MainActivity.refreshSettingsPage() {
+    pages.remove(SETTINGS_INDEX)?.panel?.clear()
+    if (viewIndex == SETTINGS_INDEX) render()
+}
+
+/** Geste aufnehmen bzw. bearbeiten (index -1 = neu): Feld zum Ausführen, Name, Funktion. */
+internal fun MainActivity.editGesture(index: Int) {
+    val old = Gestures.combos.getOrNull(index)
+    val d = HaDialog(this, if (old == null) "Neue Geste" else "Geste bearbeiten")
+    var seq: List<String> = old?.seq ?: emptyList()
+    var act = old?.action ?: "ha"
+    val shown = TextView(this).apply { haFont("m", 14f); setTextColor(C.TEXT); gravity = Gravity.CENTER; setPadding(dpi(8), dpi(8), dpi(8), dpi(8)) }
+    fun showSeq(s: List<String>, live: Boolean) {
+        shown.text = if (s.isEmpty()) "Hier die Geste ausführen (Tippen, lang drücken, wischen, auch mit 2–3 Fingern)"
+            else Gestures.label(s) + if (live) " …" else ""
+    }
+    val pad = object : LinearLayout(this) {
+        override fun onTouchEvent(e: MotionEvent): Boolean { Gestures.onTouch(e); return true }
+        override fun onInterceptTouchEvent(e: MotionEvent) = true
+    }.apply {
+        gravity = Gravity.CENTER
+        background = GradientDrawable().apply { cornerRadius = dpf(12f); setStroke(dpi(1), C.DIM); setColor(over(C.DIALOG, C.TEXT, 0.04f)) }
+        addView(shown, LinearLayout.LayoutParams(-1, -2))
+    }
+    fun record() {
+        showSeq(emptyList(), false)
+        Gestures.startRecording({ s -> showSeq(s, true) }) { s -> seq = s; showSeq(s, false) }
+    }
+    d.content.addView(pad, LinearLayout.LayoutParams(-1, dpi(220)).apply { setMargins(dpi(24), dpi(8), dpi(24), dpi(8)) })
+    val name = HaDialog.fieldOf(this, "Name").apply { isSingleLine = true; haFont("m", 14f); setText(old?.name.orEmpty()) }
+    d.content.addView(name, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dpi(24), dpi(8), dpi(24), 0) })
+    val sel = RowSelect(this)
+    fun setSel() { sel.set("Funktion", act, Gestures.ACTIONS, { Gestures.actionLabel(it) }) { a -> act = a; setSel() } }
+    setSel()
+    d.content.addView(sel, LinearLayout.LayoutParams(-1, dpi(56)).apply { setMargins(dpi(24), dpi(8), dpi(24), dpi(8)) })
+    if (old == null) record() else showSeq(seq, false)
+    d.onDismiss = { Gestures.stopRecording() }
+    if (old != null) d.footerAction("Löschen", false, danger = true, start = true) {
+        Gestures.save(Gestures.combos.filterIndexed { i, _ -> i != index }); d.dismiss(); refreshSettingsPage()
+    }
+    d.footerAction("Neu aufnehmen", false) { record() }
+    d.footerAction(I18n.s(R.string.cancel), false) { d.dismiss() }
+    d.footerAction("Speichern", true) {
+        val n = name.text.toString().trim()
+        when {
+            seq.isEmpty() -> notify("Erst eine Geste ausführen")
+            n.isEmpty() -> notify("Name fehlt")
+            seq.all { it == "tap1" } && seq.size < 3 -> notify("Zu einfach: Tippen allein braucht mindestens 3×")
+            Gestures.combos.withIndex().any { (i, c) -> i != index && c.seq == seq } -> notify("Diese Geste ist schon belegt")
+            else -> {
+                val c = Gestures.Combo(n, seq, act)
+                val l = Gestures.combos.toMutableList()
+                if (index in l.indices) l[index] = c else l += c
+                Gestures.save(l); d.dismiss(); refreshSettingsPage()
+            }
+        }
+    }
+    d.show()
+}
