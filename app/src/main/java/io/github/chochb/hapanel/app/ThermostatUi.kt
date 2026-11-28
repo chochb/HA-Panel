@@ -45,7 +45,7 @@ private fun MainActivity.thermoChanged() {
     panels().forEach { it.changed(ids) }
     thermoPanel?.changed(ids)
     SettingsUi.update()
-    if (!LocalThermostat.enabled) thermoDialog?.dismiss()
+    if (!LocalThermostat.enabled) { thermoDialog?.dismiss(); leaveStandalone() }
 }
 
 internal var thermoPanel: Panel? = null
@@ -62,22 +62,62 @@ internal fun MainActivity.thermoWatchSensor() {
     if (sensorWatch >= 0) sensorWatched = id
 }
 
-/** Verbindung geändert: ohne HA nach 60 s das Thermostat in den Vordergrund (abschaltbar), mit HA wieder weg. */
+/**
+ * Verbindung geändert: ohne HA nach 60 s eigenständig (abschaltbar, ab 2.03): Dashboard aus, nur die Seite
+ * „Thermostat“ (Startseite) und die Einstellungsseite. Mit HA wieder das Dashboard.
+ */
 internal fun MainActivity.thermoConnection(ok: Boolean) {
     handler.removeCallbacks(offlineFront())
     if (ok) {
         sensorWatch = -1; sensorWatched = ""
         if (thermoAuto) { thermoAuto = false; thermoDialog?.dismiss() }
+        leaveStandalone()
     } else if (LocalThermostat.offlineFront) handler.postDelayed(offlineFront(), OFFLINE_FRONT_MS)
+}
+
+/** Eigenständig ohne HA (ab 2.03): Ersatz-Dashboard mit einer Ansicht „Thermostat“ statt des Dashboards. */
+internal var standalone = false; private set
+
+internal fun MainActivity.enterStandalone() {
+    if (standalone) return
+    standalone = true
+    thermoDialog?.dismiss()
+    MoreInfo.current?.dismiss()
+    AppLog.add("Thermostat: ohne HA eigenständig (Dashboard aus)")
+    config = standaloneConfig(config)
+    viewIndex = 0; viewExplicit = false; lastSwipeDir = 0; navPending = true
+    render(true)
+}
+
+internal fun MainActivity.leaveStandalone() {
+    if (!standalone) return
+    standalone = false
+    AppLog.add("Thermostat: HA wieder da, Dashboard an")
+    config = try { if (configJson.isEmpty()) null else JSONObject(configJson) } catch (_: Exception) { null }
+    viewIndex = firstMain() ?: 0; viewExplicit = false; lastSwipeDir = 0; navPending = true
+    render(true)
+}
+
+/** Eine Ansicht mit der Thermostat-Karte der lokalen Entität; Theme der ersten Dashboard-Ansicht bleibt. */
+internal fun standaloneConfig(real: JSONObject?): JSONObject {
+    val vs = real?.optJSONArray("views")
+    val theme = vs?.let { a -> (0 until a.length()).asSequence().mapNotNull { a.optJSONObject(it)?.optString("theme")?.ifEmpty { null } }.firstOrNull() }
+    val card = JSONObject().put("type", "thermostat").put("entity", LocalThermostat.LOCAL_ID)
+        .put("features", JSONArray()
+            .put(JSONObject().put("type", "climate-hvac-modes").put("hvac_modes", JSONArray(listOf("heat", "off"))))
+            .put(JSONObject().put("type", "climate-preset-modes").put("style", "icons").put("preset_modes", JSONArray(LocalThermostat.MODES))))
+    val view = JSONObject().put("title", "Thermostat").put("path", "thermostat").put("icon", "mdi:thermostat")
+        .put("cards", JSONArray().put(card))
+    theme?.let { view.put("theme", it) }
+    return JSONObject().put("title", "Thermostat").put("views", JSONArray().put(view))
 }
 
 private var offlineRunnable: Runnable? = null
 
 private fun MainActivity.offlineFront(): Runnable = offlineRunnable ?: Runnable {
-    if (!connected && LocalThermostat.offlineFront && thermoDialog == null) {
-        AppLog.add("Thermostat: ohne HA im Vordergrund")
+    if (!connected && LocalThermostat.offlineFront) {
         Screen.setOn(true, "Thermostat")
-        showThermostat(auto = true)
+        enterStandalone()
     }
 }.also { offlineRunnable = it }
 

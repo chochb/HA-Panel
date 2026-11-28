@@ -57,6 +57,14 @@ object Screen : SensorEventListener {
     var wakeProximity = true; private set
     var wakeTouch = true; private set
     var keepAwake = 10; private set
+    /** ab 2.02 (HP-090): beim Einschalten des Bildschirms zur Startseite (Schalter der Integration ab 0.51.0) */
+    var homeOnWake = false; private set
+    /** ab 2.03: Seite dafür ("" = Startseite, sonst Pfad oder Nummer der Ansicht) */
+    var homeView = ""; private set
+    /** Seite für [homeOnWake] setzen: ab 2.04 schon nach [HOME_AFTER_MS] aus, damit sie beim Einschalten bereits steht. */
+    var onWake: (() -> Unit)? = null
+    private const val HOME_AFTER_MS = 10_000L
+    private val homeLater = Runnable { if (!on && homeOnWake) onWake?.invoke() }
     /** Helligkeit für „an“ (0–255), beim ersten Start aus der Datei übernommen. */
     var brightness = 200; private set
     var on = true; private set
@@ -86,7 +94,7 @@ object Screen : SensorEventListener {
         val p = a.getSharedPreferences("screen", Context.MODE_PRIVATE)
         enabled = p.getBoolean("enabled", false); delay = p.getInt("delay", 15)
         wakeProximity = p.getBoolean("wake_proximity", true); wakeTouch = p.getBoolean("wake_touch", true)
-        keepAwake = p.getInt("keep_awake", 10)
+        keepAwake = p.getInt("keep_awake", 10); homeOnWake = p.getBoolean("home_on_wake", false); homeView = p.getString("home_view", "") ?: ""
         autoBrightness = p.getBoolean("auto_brightness", false); minBrightness = p.getInt("min_brightness", 48)
         luxDark = p.getFloat("lux_dark", 1f); luxBright = p.getFloat("lux_bright", 15f)
         density = p.getInt("density", 0)
@@ -201,7 +209,7 @@ object Screen : SensorEventListener {
     private fun save() {
         act?.getSharedPreferences("screen", Context.MODE_PRIVATE)?.edit()
             ?.putBoolean("enabled", enabled)?.putInt("delay", delay)?.putBoolean("wake_proximity", wakeProximity)
-            ?.putBoolean("wake_touch", wakeTouch)?.putInt("keep_awake", keepAwake)?.putInt("brightness", brightness)
+            ?.putBoolean("wake_touch", wakeTouch)?.putInt("keep_awake", keepAwake)?.putBoolean("home_on_wake", homeOnWake)?.putString("home_view", homeView)?.putInt("brightness", brightness)
             ?.putBoolean("auto_brightness", autoBrightness)?.putInt("min_brightness", minBrightness)
             ?.putFloat("lux_dark", luxDark)?.putFloat("lux_bright", luxBright)?.putInt("density", density)?.apply()
     }
@@ -214,6 +222,8 @@ object Screen : SensorEventListener {
         if (c.has("wake_proximity")) wakeProximity = c.optBoolean("wake_proximity")
         if (c.has("wake_touch")) wakeTouch = c.optBoolean("wake_touch")
         if (c.has("keep_awake")) keepAwake = c.optInt("keep_awake").coerceIn(0, 600)
+        if (c.has("home_on_wake")) homeOnWake = c.optBoolean("home_on_wake")
+        if (c.has("home_view")) homeView = c.optString("home_view")
         if (c.has("brightness")) brightness = c.optInt("brightness").coerceIn(1, 255)
         if (c.has("auto_brightness")) autoBrightness = c.optBoolean("auto_brightness")
         if (c.has("min_brightness")) minBrightness = c.optInt("min_brightness").coerceIn(1, 255)
@@ -258,6 +268,9 @@ object Screen : SensorEventListener {
         write(if (v) level() else 0)
         AppLog.add((if (v) "Bildschirm an" else "Bildschirm aus") + (why?.let { " ($it)" } ?: ""))
         if (v) rearm() else handler.removeCallbacks(sleepLater)
+        // ab 2.04: nach 10 s aus schon umschalten (beim Einschalten kein sichtbarer Sprung); kürzer aus = Seite bleibt
+        handler.removeCallbacks(homeLater)
+        if (!v && homeOnWake) handler.postDelayed(homeLater, HOME_AFTER_MS)
         onChange?.invoke()
     }
 
@@ -367,4 +380,5 @@ object Screen : SensorEventListener {
         .put("density", density).put("system_density", android.content.res.Resources.getSystem().displayMetrics.densityDpi)
         .put("lux", if (lux >= 0) Math.round(lux * 10) / 10.0 else JSONObject.NULL)
         .put("delay", delay).put("wake_proximity", wakeProximity).put("wake_touch", wakeTouch).put("keep_awake", keepAwake)
+        .put("home_on_wake", homeOnWake).put("home_view", homeView)
 }

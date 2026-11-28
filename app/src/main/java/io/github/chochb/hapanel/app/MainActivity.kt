@@ -26,7 +26,7 @@ class MainActivity : Activity(), HaClient.Listener {
     internal var config: JSONObject? = null
     fun dashboardConfig(): JSONObject? = config
     fun dashboardId(): String = dashboard
-    private var configJson = ""
+    internal var configJson = ""
     internal var viewIndex = 0
     internal var subscribedIds: Set<String> = emptySet()
     internal var deviceId = ""
@@ -60,6 +60,8 @@ class MainActivity : Activity(), HaClient.Listener {
         Screen.attach(this)
         Notifications.attach(this)  // ab 1.76 (HP-074): Ebene für Mitteilungen über dem Inhalt
         Screen.onDensity = { handler.post { recreate() } }
+        // ab 2.02 (HP-090): Bildschirm an → Startseite (erste Ansicht), offene Details schließen
+        Screen.onWake = { handler.post { MoreInfo.current?.dismiss(); wakeView()?.let { if (viewIndex != it) { lastSwipeDir = 0; viewIndex = it; viewExplicit = false; navPending = true; render() } } } }
         Screen.onChange = { handler.removeCallbacks(reportScreen); handler.postDelayed(reportScreen, 300); handler.post { SettingsUi.update() } }
         // ab 1.57 (HP-039/HP-040): Sensoren, Relais, Tasten/Eingang
         Hardware.onChange = { handler.removeCallbacks(reportHw); handler.postDelayed(reportHw, 300) }
@@ -440,6 +442,17 @@ class MainActivity : Activity(), HaClient.Listener {
         val pos = main.indexOf(index)
         if (pos < 0) return emptyList()
         return listOfNotNull(main.getOrNull(pos - 1) ?: SETTINGS_INDEX, main.getOrNull(pos + 1))
+    }
+
+    /** Ab 2.03 (HP-090): Ziel beim Einschalten – gewählte Ansicht (Pfad oder Nummer), sonst Startseite; eigenständig das Thermostat. */
+    internal fun wakeView(): Int? {
+        val views = config?.optJSONArray("views") ?: return null
+        val want = Screen.homeView
+        if (want.isNotEmpty() && !standalone) {
+            val i = (0 until views.length()).firstOrNull { views.optJSONObject(it)?.optString("path") == want } ?: want.toIntOrNull()?.takeIf { it in 0 until views.length() }
+            if (i != null && viewVisible(views.optJSONObject(i))) return i
+        }
+        return firstMain()
     }
 
     /** Erste sichtbare Hauptansicht (Startseite), rechts der Einstellungsseite. */
