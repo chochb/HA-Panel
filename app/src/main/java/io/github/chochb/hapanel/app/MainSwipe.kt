@@ -94,7 +94,8 @@ internal fun MainActivity.stageNow() {
 internal fun MainActivity.dragPrime(frame: FrameLayout, page: View, dir: Int) {
     if (dragDir != 0) return
     for (v in listOfNotNull(page, neighbourView(frame, page, dir))) {
-        if (v.layerType != View.LAYER_TYPE_HARDWARE) { v.setLayerType(View.LAYER_TYPE_HARDWARE, null); v.buildLayer() }
+        // ohne buildLayer(): das zeichnet im UI-Thread (am X2 133 ms Eingabe-Stau); so baut der RenderThread die Ebene
+        if (v.layerType != View.LAYER_TYPE_HARDWARE) v.setLayerType(View.LAYER_TYPE_HARDWARE, null)
     }
 }
 

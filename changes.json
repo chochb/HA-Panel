@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "2.00", "date": "2026-11-28", "kind": "app", "type": "swipe", "text": "Wischen (HP-068): Ebenen beim Losgehen nicht mehr im UI-Thread bauen (am X2 133 ms Eingabe-Stau zu Beginn)."},
     {"version": "1.99", "date": "2026-11-28", "kind": "app", "type": "swipe", "text": "Wischen flüssiger (HP-068): Nachbarseiten liegen in Ruhe schon bereit, Ebenen werden beim ersten waagerechten Fingerweg gebaut statt im ersten Bild des Wischens."},
     {"version": "1.99", "date": "2026-11-28", "kind": "app", "type": "swipe", "text": "Notch beim Wischen (HP-068): oben in der Mitte Symbol und Titel der Zielseite; Symbol in der Primärfarbe, sobald Loslassen umblättert."},
     {"version": "1.99", "date": "2026-11-28", "kind": "app", "type": "gestures", "text": "Gesten (HP-068): Tippen, lang drücken, wischen, auch mit 2–3 Fingern; Kombinationen in den Einstellungen aufnehmen und als Systemfunktion (App-Neustart, Einstellungen, Startansicht, Neu verbinden) oder als Ereignis „Geste“ an HA belegen. Werkseinstellung: 5× Tippen + nach unten wischen = App-Neustart. Wischen mit 2–3 Fingern geht als Ereignis „Wischen“ an HA (right_2 …)."},
