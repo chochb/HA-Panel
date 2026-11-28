@@ -16,8 +16,9 @@ import android.os.SystemClock
  * Bluetooth-Temperatursensor fürs Thermostat (ab 1.93, HP-083): liest die BLE-Werbung eines Geräts direkt, ohne
  * Kopplung. Unterstützt BTHome v2 unverschlüsselt (Shelly BLU H&T u. a., Dienst 0xFCD2) und SwitchBot Meter
  * (Dienstdaten 0xFD3D/0x0D00, sonst Herstellerdaten 0x0969). Die Suche läuft mit Filter auf die MAC.
- * Ab 1.95: keine Dauersuche mehr, sondern Suchfenster (bis zum ersten Messwert, höchstens [WINDOW_MS]) alle [PERIOD_MS].
- * Dauersuche störte am X2 (.120) das WLAN (Bluetooth und WLAN teilen sich den Funkchip).
+ * 1.95–1.97: Suchfenster (20 s alle 2 min, LOW_POWER). Verpasste am XL (Android 11) jedes Paket des BLU H&T, weil
+ * LOW_POWER nur ~10 % der Zeit hört und der Sensor selten sendet. Der Verdacht, die Suche störe das WLAN am X2,
+ * ist per A/B-Test (28.11.) widerlegt. Ab 1.98 wieder Dauersuche, Modus BALANCED (wie ShellyElevate: Dauersuche).
  */
 object BleSensor {
     data class Reading(val temperature: Double?, val humidity: Double?, val battery: Int?)
@@ -36,12 +37,12 @@ object BleSensor {
     @Volatile var problem: String? = null; private set
     var onReading: (() -> Unit)? = null
 
-    private const val WINDOW_MS = 20_000L
-    private const val PERIOD_MS = 120_000L
+    /** Android stuft Suchen nach 30 min auf „opportunistisch“ herab (liefert dann kaum noch): vorher neu starten. */
+    private const val RESTART_MS = 15 * 60_000L
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
-    private val nextWindow = Runnable { if (mac.isNotEmpty() && callback == null) start() }
-    private val endWindow = Runnable { pause() }
+    private val restart = Runnable { if (mac.isNotEmpty()) { stopScan(); start() } }
 
+    private var loggedUnknown = false
     private var mac = ""
     private var kind = ""
     private var callback: ScanCallback? = null
@@ -81,28 +82,20 @@ object BleSensor {
         }
         try {
             val filter = ScanFilter.Builder().setDeviceAddress(mac).build()
-            val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_POWER).build()
+            val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build()
             scanner.startScan(listOf(filter), settings, cb)
             callback = cb
             problem = null
-            if (at == 0L) AppLog.add("BLE: suche $mac ($kind), Fenster ${WINDOW_MS / 1000} s alle ${PERIOD_MS / 1000} s")
-            main.removeCallbacks(endWindow)
-            main.postDelayed(endWindow, WINDOW_MS)
+            if (at == 0L) AppLog.add("BLE: suche $mac ($kind), Dauersuche")
+            main.removeCallbacks(restart)
+            main.postDelayed(restart, RESTART_MS)
         } catch (e: Exception) { setProblem("Suche: ${e.message}") }
     }
 
     private fun setProblem(p: String) { if (problem != p) AppLog.add("BLE: $p"); problem = p }
 
-    /** Suchfenster beenden, nächstes planen. */
-    private fun pause() {
-        stopScan()
-        main.removeCallbacks(nextWindow)
-        if (mac.isNotEmpty()) main.postDelayed(nextWindow, PERIOD_MS)
-    }
-
     fun stop() {
-        main.removeCallbacks(nextWindow)
-        main.removeCallbacks(endWindow)
+        main.removeCallbacks(restart)
         stopScan()
     }
 
@@ -125,7 +118,8 @@ object BleSensor {
                     ?: rec.getManufacturerSpecificData(SWITCHBOT_COMPANY)?.let { parseSwitchBotMfr(it) }
             rec.getManufacturerSpecificData(SWITCHBOT_COMPANY) != null -> parseSwitchBotMfr(rec.getManufacturerSpecificData(SWITCHBOT_COMPANY)!!)
             else -> null
-        } ?: return
+        } ?: run { if (!loggedUnknown) { loggedUnknown = true; AppLog.add("BLE: Paket von $mac nicht lesbar (verschlüsselt oder unbekannt)") }; return }
+        if (at == 0L) AppLog.add("BLE: erster Messwert von $mac: ${reading.temperature} °C, ${reading.humidity} %")
         if (reading.temperature == null && reading.humidity == null) {
             reading.battery?.let { battery = it }
             return
@@ -135,8 +129,6 @@ object BleSensor {
         reading.battery?.let { battery = it }
         at = SystemClock.elapsedRealtime()
         onReading?.invoke()
-        // Messwert da: Fenster gleich schließen (Rückruf kommt im Bluetooth-Thread)
-        main.post { if (callback != null) { main.removeCallbacks(endWindow); pause() } }
     }
 
     // Länge der BTHome-v2-Objekte nach ID (Byte ohne die ID); nur feste Längen, sonst Abbruch
