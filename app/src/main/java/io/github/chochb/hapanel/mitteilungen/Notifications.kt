@@ -147,7 +147,7 @@ object Notifications {
         val alert = !live || (known < 0 && !truthy(d.opt("alert_once")))
         if (alert && seen.add(tag + ":" + n.optLong("created")) && !muted(tag)) {
             if (!quiet(d)) Screen.setOn(true, "Mitteilung")
-            if (loud(d)) playSound()
+            if (wantsSound(d)) playSound()
             if (!live) showBanner(n)
         }
         if (bannerTag == tag) { if (live) hideBanner() else showBanner(n) }
@@ -329,6 +329,20 @@ object Notifications {
     private fun loud(d: JSONObject) = d.optString("importance") in setOf("high", "max") || d.optString("priority") == "high" ||
         d.optString("channel") == "alarm_stream" || d.optString("ttl") == "0"
 
+    /** Ton bei Mitteilungen (ab 1.87, Prefs „notif_sound“): aus, nur wichtige (importance high), immer. */
+    val SOUNDS = listOf("off", "important", "all")
+    fun soundLabel(s: String) = when (s) { "off" -> "Aus"; "all" -> "Immer"; else -> "Nur wichtige" }
+    fun soundSetting(): String = host?.prefs?.getString("notif_sound", "important")?.takeIf { it in SOUNDS } ?: "important"
+    fun setSound(v: String) { host?.prefs?.edit()?.putString("notif_sound", v)?.apply() }
+
+    /** Je Mitteilung data.sound: true/"default" = Ton, false/"none" = still; sonst Einstellung. */
+    private fun wantsSound(d: JSONObject): Boolean {
+        val v = d.opt("sound")
+        if (v == false || v == "false" || v == "none" || v == "off" || v == 0) return false
+        if (truthy(v) || v == "default" || v == "on") return true
+        return when (soundSetting()) { "all" -> true; "off" -> false; else -> loud(d) }
+    }
+
     private fun playSound() {
         val a = host ?: return
         runCatching { RingtoneManager.getRingtone(a, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))?.play() }
@@ -431,7 +445,13 @@ object Notifications {
         // Tippen/Halten (ab 1.79): tap_action/hold_action wie im Dashboard, sonst clickAction/longClickAction.
         // ab 1.84 (iOS): Halten zeigt die Tasten; Löschen/Stumm durch halbes Wischen nach links (kein X, kein Stumm-Menü beim Halten)
         val outer = SwipeCard(a)
-        val under = revealButtons(a, n) { outer.swipe?.close() }
+        val mute = mutePanel(a, n, col)
+        card.addView(mute, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = a.dpi(8); marginEnd = a.dpi(8) })
+        val under = revealButtons(a, n) {
+            outer.swipe?.close()
+            mute.visibility = if (mute.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            handler.removeCallbacks(hideLater)
+        }
         outer.addView(under, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         outer.addView(card, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         card.setOnLongClickListener {
@@ -451,10 +471,37 @@ object Notifications {
         return outer
     }
 
+    /** Stumm-Auswahl direkt in der Mitteilung (ab 1.87, statt Dialog): Diese/Alle laufenden/Zeit/Aufheben. */
+    private fun mutePanel(a: MainActivity, n: JSONObject, col: Int): View {
+        val tag = n.optString("tag")
+        val box = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
+        fun row() = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }.also {
+            box.addView(it, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = a.dpi(6) })
+        }
+        fun chip(r: LinearLayout, label: String, f: () -> Unit) {
+            r.addView(TextView(a).apply {
+                text = label; haFont("m", 13f, "medium", 500); setTextColor(col); gravity = Gravity.CENTER; maxLines = 1
+                minHeight = a.dpi(36); setPadding(a.dpi(8), 0, a.dpi(8), 0)
+                background = cardBg(a, over(surface(), col, 0.12f), false, 18f); isClickable = true
+                setOnClickListener { f() }
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = a.dpi(6) })
+        }
+        box.addView(TextView(a).apply { text = "Stumm"; haFont("s", 12f); setTextColor(C.DIM) })
+        val r1 = row()
+        if (tag in mutedTags) chip(r1, "Diese wieder melden") { mutedTags.remove(tag); refresh() }
+        else chip(r1, "Diese") { mutedTags.add(tag); if (bannerTag == tag) hideBanner(); refresh() }
+        if (items.size > 1) chip(r1, "Alle laufenden (${items.size})") { mutedTags.addAll(items.map { it.optString("tag") }); hideBanner(); refresh() }
+        if (allMuted() || mutedTags.isNotEmpty()) chip(r1, "Aufheben") { unmuteAll() }
+        val r2 = row()
+        for ((label, ms) in listOf("15 Min" to 15 * 60_000L, "1 Std" to 3_600_000L, "4 Std" to 4 * 3_600_000L, "Bis 7:00" to -1L))
+            chip(r2, label) { muteFor(if (ms < 0) untilMorning() else ms); hideBanner() }
+        return box
+    }
+
     private const val REVEAL_DP = 176f
 
     /** Hinter der Karte (ab 1.84): „Stumm“ (Auswahl) und „Löschen“, sichtbar beim halben Wischen nach links. */
-    private fun revealButtons(a: MainActivity, n: JSONObject, close: () -> Unit): View {
+    private fun revealButtons(a: MainActivity, n: JSONObject, onMute: () -> Unit): View {
         val box = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END or Gravity.CENTER_VERTICAL; visibility = View.INVISIBLE }
         fun btn(icon: String, label: String, fill: Int, f: () -> Unit) {
             val b = LinearLayout(a).apply {
@@ -467,7 +514,7 @@ object Notifications {
             box.addView(b, LinearLayout.LayoutParams(a.dpi(80), ViewGroup.LayoutParams.MATCH_PARENT).apply { marginStart = a.dpi(8); topMargin = a.dpi(4); bottomMargin = a.dpi(4) })
         }
         val tag = n.optString("tag")
-        btn(if (tag in mutedTags) "mdi:bell-ring-outline" else "mdi:bell-off-outline", "Stumm", 0xFF6E6E73.toInt()) { close(); muteMenu(n) }
+        btn(if (tag in mutedTags) "mdi:bell-ring-outline" else "mdi:bell-off-outline", "Stumm", 0xFF6E6E73.toInt()) { onMute() }
         btn("mdi:trash-can-outline", "Löschen", 0xFFE5484D.toInt()) { dismiss(tag) }
         return box
     }

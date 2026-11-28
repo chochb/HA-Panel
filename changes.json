@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "1.87", "date": "2026-11-28", "kind": "app", "type": "mitteilungen", "text": "Stumm-Auswahl direkt in der Mitteilung statt Dialog; Ton einstellbar (Aus/Nur wichtige/Immer), je Mitteilung data.sound true/false."},
     {"version": "1.86", "date": "2026-11-28", "kind": "app", "type": "mitteilungen", "text": "Stumm/Löschen hinter der Mitteilung reagieren auf Tippen (vorher schloss Tippen nur die Leiste)."},
     {"version": "1.85", "date": "2026-11-28", "kind": "app", "type": "mitteilungen", "text": "Wischen nach oben/unten/rechts blendet nur aus (Leuchtbalken bzw. Wischen vom Rand zeigt wieder an); löschen nur nach links."},
     {"version": "1.84", "date": "2026-11-28", "kind": "app", "type": "mitteilungen", "text": "Mitteilungssteuerung wie iOS: halb nach links wischen zeigt Stumm und Löschen, ganz nach links löscht; kein X mehr; Halten zeigt die Tasten der Mitteilung (Stumm nicht mehr beim Halten)."},

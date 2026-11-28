@@ -196,6 +196,9 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     actionRow(mBox, "mdi:notification-clear-all", "Alle Mitteilungen", "Löschen") { Notifications.dismissAll() }
     // ab 1.81: Stummschaltung (Halten an einer Mitteilung); Tippen hebt sie auf
     infoRow(mBox, "mdi:bell-off-outline", "Stumm", { Notifications.muteText() }) { Notifications.unmuteAll(); SettingsUi.update() }
+    // ab 1.87: Ton bei Mitteilungen (je Mitteilung übersteuerbar mit data.sound)
+    selectRow(mBox, "mdi:volume-high", "Ton", { Notifications.SOUNDS }, { Notifications.soundLabel(it) },
+        { Notifications.soundSetting() }) { Notifications.setSound(it) }
     // ab 1.78: Leuchtbalken für eingeklappte Live-Aktivitäten
     selectRow(mBox, "mdi:led-strip-variant", "Live-Balken", { Notifications.GLOW_STYLES }, { Notifications.glowLabel(it) },
         { Notifications.glowStyle() }) { Notifications.setGlowStyle(it) }
