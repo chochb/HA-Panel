@@ -427,7 +427,7 @@ object Notifications {
                 if (down) { topMargin = peek * i; bottomMargin = peek * (layers - i) } else { bottomMargin = peek * i; topMargin = peek * (layers - i) }
             })
         }
-        val front = bannerView(a, n) { expandStack() }
+        val front = bannerView(a, n, tap = { expandStack() })
         box.addView(front, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             if (down) bottomMargin = peek * layers else topMargin = peek * layers
         })
