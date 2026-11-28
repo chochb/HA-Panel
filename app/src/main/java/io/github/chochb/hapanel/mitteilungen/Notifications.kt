@@ -418,20 +418,39 @@ object Notifications {
         val peek = a.dpi(PEEK_DP)
         val layers = minOf(2, more)
         val down = swipeDir() < 0   // Mitteilungen oben: Ränder schauen unten heraus
-        val box = FrameLayout(a).apply { clipChildren = false; clipToPadding = false }
-        for (i in layers downTo 1) {
-            box.addView(View(a).apply {
-                background = cardBg(a, surface()); elevation = a.dpf(8f - 2f * i)
-                scaleX = 1f - 0.05f * i; alpha = 1f - 0.25f * i
-            }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
-                if (down) { topMargin = peek * i; bottomMargin = peek * (layers - i) } else { bottomMargin = peek * i; topMargin = peek * (layers - i) }
-            })
-        }
-        val front = bannerView(a, n, tap = { expandStack() })
-        box.addView(front, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            if (down) bottomMargin = peek * layers else topMargin = peek * layers
+        val box = StackBox(a, peek, layers, down)
+        for (i in layers downTo 1) box.addView(View(a).apply {
+            background = cardBg(a, surface()); elevation = a.dpf(8f - 2f * i)
+            scaleX = 1f - 0.05f * i; alpha = 1f - 0.25f * i
         })
+        box.addView(bannerView(a, n, tap = { expandStack() }))
         return box
+    }
+
+    /**
+     * Stapel: letztes Kind = vorderste Karte (Höhe nach Inhalt), davor die Ränder in derselben Höhe, je peek versetzt.
+     * 2.08 nahm MATCH_PARENT – die Ränder reichten bis zum unteren Bildrand.
+     */
+    private class StackBox(ctx: android.content.Context, val peek: Int, val layers: Int, val down: Boolean) : FrameLayout(ctx) {
+        init { clipChildren = false; clipToPadding = false }
+        override fun onMeasure(ws: Int, hs: Int) {
+            val w = View.MeasureSpec.getSize(ws)
+            val front = getChildAt(childCount - 1) ?: return super.onMeasure(ws, hs)
+            front.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            val fh = front.measuredHeight
+            for (i in 0 until childCount - 1) getChildAt(i).measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(fh, View.MeasureSpec.EXACTLY))
+            setMeasuredDimension(w, fh + peek * layers)
+        }
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            val w = r - l
+            for (i in 0 until childCount) {
+                val c = getChildAt(i)
+                // Kind i (0 = hinterster Rand) liegt layers - i Stufen hinter der vordersten Karte
+                val depth = if (i == childCount - 1) 0 else layers - i
+                val top = if (down) peek * depth else peek * (layers - depth)
+                c.layout(0, top, w, top + c.measuredHeight)
+            }
+        }
     }
 
     /** Stapel aufklappen (auch vom Leuchtbalken): alle offenen Mitteilungen untereinander. */

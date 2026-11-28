@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "2.09", "date": "2026-11-28", "kind": "app", "type": "notification", "text": "Mitteilungsstapel: Ränder hinter der vordersten Karte in deren Höhe (2.08 reichten sie bis zum unteren Bildrand)"},
     {"version": "2.08", "date": "2026-11-28", "kind": "app", "type": "notification", "text": "Mitteilungen: mehrere offene wie iOS gestapelt (neueste vorn, Ränder dahinter); Tippen klappt den Stapel untereinander auf (Kopf: Anzahl, Weniger, Alle löschen); in der Liste seitlich wischen löscht"},
     {"version": "2.07", "date": "2026-11-28", "kind": "app", "type": "proximity", "text": "Näherung XL: gpio F5/F6 gilt ab Start als Näherungssensor (Entität bleibt), Annäherung über gpio weckt den Bildschirm"},
     {"version": "2.06", "date": "2026-11-28", "kind": "app", "type": "memory", "text": "Speicher (HP-049): Bereinigung in Ruhe alle 2 min und nach Neuaufbau, Caches bei Speichermangel leeren, Schatten-Cache nach Bytes (16 MB)"},
