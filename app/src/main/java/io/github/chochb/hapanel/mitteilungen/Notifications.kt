@@ -108,7 +108,7 @@ object Notifications {
         col.addView(liveBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         l.addView(col, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
         // Leuchtbalken oben (ab 1.78): Tippen oder nach unten wischen zeigt alle laufenden Aktivitäten
-        glow = GlowBar(a) { expandAll() }.also { g ->
+        glow = GlowBar(a) { openAll() }.also { g ->
             g.visibility = View.GONE
             l.addView(g, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dpi(28), Gravity.TOP))
         }
@@ -127,6 +127,12 @@ object Notifications {
     /** Nach unten wischen am oberen Rand: alle laufenden Aktivitäten wieder zeigen. */
     fun expandAll() { if (collapsed.isEmpty()) return; collapsed.clear(); refresh() }
 
+    /** Leuchtbalken (ab 1.83): eingeklappte Aktivitäten zeigen, sonst die neueste Mitteilung als Banner. */
+    private fun openAll() {
+        if (collapsed.isNotEmpty()) { expandAll(); return }
+        if (bannerTag == null) items.lastOrNull { !isLive(it) }?.let { showBanner(it) }
+    }
+
     // --- Aufträge der Integration -----------------------------------------------------------------------------
 
     fun add(n: JSONObject?) {
@@ -144,7 +150,7 @@ object Notifications {
             if (loud(d)) playSound()
             if (!live) showBanner(n)
         }
-        if (bannerTag == tag && !live) showBanner(n)
+        if (bannerTag == tag) { if (live) hideBanner() else showBanner(n) }
         refresh()
     }
 
@@ -350,6 +356,7 @@ object Notifications {
     private fun hideBanner() {
         handler.removeCallbacks(hideLater)
         bannerTag = null
+        glow?.touchable = liveBox?.childCount == 0
         val b = bannerBox ?: return
         val v = b.getChildAt(0) ?: return
         v.animate().cancel()
@@ -363,6 +370,7 @@ object Notifications {
         val reuse = bannerTag != null
         b.removeAllViews()
         bannerTag = n.optString("tag")
+        glow?.touchable = false
         val v = bannerView(a, n)
         val w = minOf(a.resources.displayMetrics.widthPixels - a.dpi(24), a.dpi(560))
         b.addView(v, FrameLayout.LayoutParams(w, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL).apply { topMargin = a.dpi(12) })
@@ -378,7 +386,9 @@ object Notifications {
     private fun bannerView(a: MainActivity, n: JSONObject): View {
         val d = data(n)
         val col = accent(d)
-        val card = LinearLayout(a).apply {
+        val live = isLive(n)
+        val tag = n.optString("tag")
+        val card = SwipeCard(a).apply {
             orientation = LinearLayout.VERTICAL
             background = cardBg(a, surface())
             elevation = a.dpf(8f)
@@ -406,7 +416,7 @@ object Notifications {
             card.addView(iv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dpi(180)).apply { topMargin = a.dpi(12); marginEnd = a.dpi(8) })
             Images.load(img, iv, a.dpi(560), useCache = false)
         }
-        if (isLive(n)) card.addView(liveExtras(a, n, col), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = a.dpi(8); marginEnd = a.dpi(8) })
+        if (live) card.addView(liveExtras(a, n, col), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = a.dpi(8); marginEnd = a.dpi(8) })
         d.optJSONArray("actions")?.takeIf { it.length() > 0 }?.let { acts ->
             val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END }
             for (i in 0 until minOf(3, acts.length())) {
@@ -422,10 +432,18 @@ object Notifications {
             card.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = a.dpi(8) })
         }
         // Tippen/Halten (ab 1.79): tap_action/hold_action wie im Dashboard, sonst clickAction/longClickAction
-        card.setOnClickListener { if (runAction(n, false)) hideBanner() else if (!isSticky(n)) hideBanner() }
-        card.setOnLongClickListener { if (runAction(n, true)) hideBanner() else muteMenu(n); true }
-        // nach oben wischen: Banner ausblenden (bleibt in der Liste), zur Seite: wegwischen
-        card.setOnTouchListener(SwipeAway(card, { swipeDir() }, { hideBanner() }, { dismiss(n.optString("tag")) }))
+        // ab 1.83: Live-Aktivität in voller Größe in der Live-Leiste (kein zweites Banner); Tippen ohne Aktion: nichts
+        if (live) {
+            card.setOnClickListener { runAction(n, false) }
+            card.setOnLongClickListener { if (!runAction(n, true)) muteMenu(n); true }
+            // wegwischen (oben/Seite): einklappen, läuft als Leuchtbalken weiter
+            card.swipe = SwipeAway(card, { swipeDir() }, { collapse(tag) }, { collapse(tag) })
+        } else {
+            card.setOnClickListener { if (runAction(n, false)) hideBanner() else if (!isSticky(n)) hideBanner() }
+            card.setOnLongClickListener { if (runAction(n, true)) hideBanner() else muteMenu(n); true }
+            // ab 1.83: wegwischen in jede Richtung entfernt die Mitteilung (wie am Handy)
+            card.swipe = SwipeAway(card, { swipeDir() }, { dismiss(tag) }, { dismiss(tag) })
+        }
         return card
     }
 
@@ -486,15 +504,19 @@ object Notifications {
             val running = items.filter { isLive(it) }
             collapsed.retainAll(running.map { it.optString("tag") }.toSet())
             val live = running.filter { it.optString("tag") !in collapsed }.takeLast(5)
-            // ab 1.82: stummgeschaltete leuchten nicht
-            val hidden = running.filter { it.optString("tag") in collapsed && !muted(it.optString("tag")) }
+            // ab 1.83: Balken, solange Mitteilungen offen sind (live oder normal); stummgeschaltete leuchten nicht (1.82)
+            val glowing = items.filter { !muted(it.optString("tag")) }
             glow?.let { g ->
-                if (hidden.isEmpty()) { g.stop(); g.visibility = View.GONE }
-                else { g.visibility = View.VISIBLE; g.show(hidden.map { accent(data(it)) }.distinct().takeLast(3), glowStyle()) }
+                if (glowing.isEmpty()) { g.stop(); g.visibility = View.GONE }
+                else {
+                    g.visibility = View.VISIBLE; g.show(glowing.map { accent(data(it)) }.distinct().takeLast(3), glowStyle())
+                    // nur antippbar, wenn darunter nichts liegt (sonst fängt er das Wischen am Banner ab)
+                    g.touchable = live.isEmpty() && bannerTag == null
+                }
             }
             val header = if (a.prefs.getBoolean("header", true)) a.dpf(HeaderBar.heightDp()).toInt() else 0
             (box.layoutParams as? LinearLayout.LayoutParams)?.let { it.topMargin = if (bannerTag == null && position() == "top") header else 0; box.layoutParams = it }
-            for (n in live) box.addView(liveRow(a, n), LinearLayout.LayoutParams(minOf(a.resources.displayMetrics.widthPixels - a.dpi(24), a.dpi(480)),
+            for (n in live) box.addView(bannerView(a, n), LinearLayout.LayoutParams(minOf(a.resources.displayMetrics.widthPixels - a.dpi(24), a.dpi(560)),
                 ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = a.dpi(8) })
         }
         handler.removeCallbacks(expire)
@@ -504,32 +526,6 @@ object Notifications {
         SettingsUi.update()
     }
     private val expire = Runnable { val t = bannerTag; refresh(); if (t != null && items.none { it.optString("tag") == t }) hideBanner() }
-
-    private fun liveRow(a: MainActivity, n: JSONObject): View {
-        val d = data(n)
-        val col = accent(d)
-        val row = LinearLayout(a).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = cardBg(a, surface(), radiusDp = 24f); elevation = a.dpf(6f)
-            setPadding(a.dpi(8), a.dpi(4), a.dpi(16), a.dpi(4)); minimumHeight = a.dpi(48)
-        }
-        row.addView(IconView(a, 32, true).apply { set(icon(d), col) }, LinearLayout.LayoutParams(a.dpi(32), a.dpi(32)))
-        val texts = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
-        val title = n.optString("title").ifEmpty { n.optString("message") }
-        texts.addView(TextView(a).apply { text = title; haFont("m", 14f, "medium", 500); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
-        if (n.optString("title").isNotEmpty() && n.optString("message").isNotEmpty())
-            texts.addView(TextView(a).apply { text = n.optString("message"); haFont("s", 12f); setTextColor(C.DIM); maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
-        texts.addView(liveExtras(a, n, col))
-        row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = a.dpi(12) })
-        row.isClickable = true
-        row.background = cardBg(a, surface(), radiusDp = 24f)
-        // Tippen: ganze Mitteilung (Tasten, Bild) als Banner
-        row.setOnClickListener { if (!runAction(n, false)) showBanner(n) }
-        row.setOnLongClickListener { if (!runAction(n, true)) muteMenu(n); true }
-        // nach oben (oder zur Seite) wischen: einklappen, läuft als Leuchtbalken weiter
-        row.setOnTouchListener(SwipeAway(row, { swipeDir() }, { collapse(n.optString("tag")) }, { collapse(n.optString("tag")) }))
-        return row
-    }
 
     /**
      * Leuchtbalken am oberen Displayrand für eingeklappte Live-Aktivitäten: Farbe der Mitteilung (`color`), sonst
@@ -544,6 +540,8 @@ object Notifications {
         private var y0 = 0f; private var fired = false
         /** Balken am unteren Rand (Wegschieben nach unten): gespiegelt, Öffnen durch Wischen nach oben. */
         var atBottom = false
+        /** ab 1.83: nur antippbar, wenn kein Banner/keine Live-Aktivität darunter liegt. */
+        var touchable = true
 
         fun show(cols: List<Int>, st: String) {
             colors = (if (cols.isEmpty()) listOf(C.PRIMARY) else cols).toIntArray()
@@ -582,12 +580,35 @@ object Notifications {
         }
 
         override fun onTouchEvent(e: MotionEvent): Boolean {
+            if (!touchable) return false
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { y0 = e.rawY; fired = false }
                 MotionEvent.ACTION_MOVE -> if (!fired && (e.rawY - y0) * (if (atBottom) -1 else 1) > context.dpf(16f)) { fired = true; onOpen() }
                 MotionEvent.ACTION_UP -> if (!fired) onOpen()
             }
             return true
+        }
+    }
+
+    /**
+     * Karte, die das Wischen vor ihren Kindern auswertet (ab 1.83): Wischen auf Tasten, Bild oder X wirkt ebenso; sobald
+     * ein Wischen erkannt ist, bekommen die Kinder ein CANCEL. Tippen/Halten bleiben unverändert.
+     */
+    private class SwipeCard(ctx: android.content.Context) : LinearLayout(ctx) {
+        var swipe: SwipeAway? = null
+        private var stolen = false
+        override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+            val s = swipe ?: return super.dispatchTouchEvent(e)
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) stolen = false
+            val handled = s.onTouch(this, e)
+            if (stolen) return true
+            if (handled) {
+                stolen = true
+                val c = MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL }
+                super.dispatchTouchEvent(c); c.recycle()
+                return true
+            }
+            return super.dispatchTouchEvent(e)
         }
     }
 
