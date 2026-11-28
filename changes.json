@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "2.04", "date": "2026-11-28", "kind": "app", "type": "screen", "text": "Bildschirm (HP-090): Seite beim Einschalten wird schon nach 10 s aus gesetzt (kein Sprung beim Einschalten); kürzer aus = Seite bleibt"},
     {"version": "2.03", "date": "2026-11-28", "kind": "app", "type": "thermostat", "text": "Thermostat: ohne HA nach 1 min eigenständig (Schalter „Ohne HA eigenständig“): Dashboard aus, nur Ansicht „Thermostat“ (Startseite) und Einstellungsseite; mit HA wieder das Dashboard"},
     {"version": "2.03", "date": "2026-11-28", "kind": "app", "type": "screen", "text": "Bildschirm (HP-090): Seite beim Einschalten wählbar (home_view: Pfad/Nummer, Standard Startseite)"},
     {"version": "2.02", "date": "2026-11-28", "kind": "app", "type": "more-info", "text": "Details (HP-024): ab 870 × 500 CSS-px mittiger Dialog (580 breit) statt Unterblatt über die volle Breite, wie ha-adaptive-dialog (XL quer)"},

@@ -61,8 +61,10 @@ object Screen : SensorEventListener {
     var homeOnWake = false; private set
     /** ab 2.03: Seite dafür ("" = Startseite, sonst Pfad oder Nummer der Ansicht) */
     var homeView = ""; private set
-    /** Bildschirm ging von aus auf an (für [homeOnWake]). */
+    /** Seite für [homeOnWake] setzen: ab 2.04 schon nach [HOME_AFTER_MS] aus, damit sie beim Einschalten bereits steht. */
     var onWake: (() -> Unit)? = null
+    private const val HOME_AFTER_MS = 10_000L
+    private val homeLater = Runnable { if (!on && homeOnWake) onWake?.invoke() }
     /** Helligkeit für „an“ (0–255), beim ersten Start aus der Datei übernommen. */
     var brightness = 200; private set
     var on = true; private set
@@ -266,7 +268,9 @@ object Screen : SensorEventListener {
         write(if (v) level() else 0)
         AppLog.add((if (v) "Bildschirm an" else "Bildschirm aus") + (why?.let { " ($it)" } ?: ""))
         if (v) rearm() else handler.removeCallbacks(sleepLater)
-        if (v && homeOnWake) onWake?.invoke()
+        // ab 2.04: nach 10 s aus schon umschalten (beim Einschalten kein sichtbarer Sprung); kürzer aus = Seite bleibt
+        handler.removeCallbacks(homeLater)
+        if (!v && homeOnWake) handler.postDelayed(homeLater, HOME_AFTER_MS)
         onChange?.invoke()
     }
 
