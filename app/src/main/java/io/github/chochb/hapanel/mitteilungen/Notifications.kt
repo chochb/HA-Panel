@@ -343,9 +343,21 @@ object Notifications {
         return when (soundSetting()) { "all" -> true; "off" -> false; else -> loud(d) }
     }
 
-    private fun playSound() {
+    /**
+     * Mitteilungston über die Medien-Lautstärke (ab 1.88): Der Mitteilungs-Stream ist an den Displays oft stumm
+     * (z. B. .120: Lautstärke 0), die Medien-Lautstärke nicht.
+     */
+    fun playSound() {
         val a = host ?: return
-        runCatching { RingtoneManager.getRingtone(a, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))?.play() }
+        runCatching {
+            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            val r = RingtoneManager.getRingtone(a, uri) ?: return
+            r.audioAttributes = android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+            r.play()
+            AppLog.add("Mitteilung: Ton")
+        }.onFailure { AppLog.add("Mitteilung: Ton nicht abspielbar: ${it.message}") }
     }
 
     /** Fläche deckend: Dialogfarbe des Themes über dem Seitenhintergrund (Glas-Themes haben halbtransparente Karten). */

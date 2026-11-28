@@ -199,6 +199,7 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     // ab 1.87: Ton bei Mitteilungen (je Mitteilung übersteuerbar mit data.sound)
     selectRow(mBox, "mdi:volume-high", "Ton", { Notifications.SOUNDS }, { Notifications.soundLabel(it) },
         { Notifications.soundSetting() }) { Notifications.setSound(it) }
+    actionRow(mBox, "mdi:play-circle-outline", "Ton testen", "Abspielen") { Notifications.playSound() }
     // ab 1.78: Leuchtbalken für eingeklappte Live-Aktivitäten
     selectRow(mBox, "mdi:led-strip-variant", "Live-Balken", { Notifications.GLOW_STYLES }, { Notifications.glowLabel(it) },
         { Notifications.glowStyle() }) { Notifications.setGlowStyle(it) }
