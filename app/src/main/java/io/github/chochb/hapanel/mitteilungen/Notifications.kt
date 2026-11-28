@@ -646,6 +646,7 @@ object Notifications {
     private class SwipeAway(val v: View, val under: View, val reveal: Float, val dir: () -> Int, val along: () -> Unit, val right: () -> Unit, val side: () -> Unit) {
         private var x0 = 0f; private var y0 = 0f; private var axis = 0
         private var base = 0f
+        private var onButtons = false
         private var vt: android.view.VelocityTracker? = null
 
         private fun setX(t: Float) { v.translationX = t; under.visibility = if (t < -1f) View.VISIBLE else View.INVISIBLE }
@@ -660,12 +661,12 @@ object Notifications {
             val slop = ctx.dpf(8f)
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    x0 = e.rawX; y0 = e.rawY; axis = 0
+                    x0 = e.rawX; y0 = e.rawY; axis = 0; onButtons = false
                     v.animate().cancel()
                     vt?.recycle(); vt = android.view.VelocityTracker.obtain()
                     vt?.addMovement(MotionEvent.obtain(e).apply { setLocation(e.rawX, e.rawY) })
                     // Tasten offen: Tipp auf die Tasten selbst durchlassen
-                    if (base != 0f && e.rawX > v.let { val l = IntArray(2); it.getLocationOnScreen(l); l[0] + it.width }) return false
+                    if (base != 0f && e.rawX > v.let { val l = IntArray(2); it.getLocationOnScreen(l); l[0] + it.width }) { onButtons = true; return false }
                 }
                 MotionEvent.ACTION_MOVE -> {
                     vt?.addMovement(MotionEvent.obtain(e).apply { setLocation(e.rawX, e.rawY) })
@@ -686,7 +687,7 @@ object Notifications {
                     if (axis == 0) {
                         t?.recycle()
                         // Tipp auf die Karte bei offenen Tasten: nur schließen
-                        if (up && base != 0f) { close(); return true }
+                        if (up && base != 0f && !onButtons) { close(); return true }
                         return false
                     }
                     t?.addMovement(MotionEvent.obtain(e).apply { setLocation(e.rawX, e.rawY) })
