@@ -325,7 +325,18 @@ object Notifications {
     private fun truthy(v: Any?): Boolean = v == true || v == "true" || v == "True" || v == 1 || v == "1"
     fun isLive(n: JSONObject) = truthy(data(n).opt("live_update"))
     private fun isSticky(n: JSONObject) = truthy(data(n).opt("sticky"))
-    private fun quiet(d: JSONObject) = d.optString("importance") in setOf("low", "min") || d.optString("priority") in setOf("low", "min")
+    private fun quiet(d: JSONObject) = d.optString("importance") in setOf("low", "min") || d.optString("priority") in setOf("low", "min") ||
+        when (wakeSetting()) { "off" -> true; "important" -> !loud(d); else -> false }
+
+    /** ab 1.93 (HP-077): Bildschirm wecken bei Mitteilungen (Prefs „notif_wake“): immer, nur wichtige, nie. */
+    val WAKES = listOf("all", "important", "off")
+    fun wakeLabel(s: String) = when (s) { "off" -> "Nie"; "important" -> "Nur wichtige"; else -> "Immer" }
+    fun wakeSetting(): String = host?.prefs?.getString("notif_wake", "all")?.takeIf { it in WAKES } ?: "all"
+    fun setWake(v: String) { host?.prefs?.edit()?.putString("notif_wake", v)?.apply() }
+
+    /** ab 1.93 (HP-077): Anzeigedauer des Banners in s (Prefs „notif_banner_s“); data.timeout kürzt weiter. */
+    fun bannerSeconds(): Int = host?.prefs?.getInt("notif_banner_s", (BANNER_MS / 1000).toInt())?.coerceIn(2, 120) ?: (BANNER_MS / 1000).toInt()
+    fun setBannerSeconds(v: Int) { host?.prefs?.edit()?.putInt("notif_banner_s", v.coerceIn(2, 120))?.apply() }
     private fun loud(d: JSONObject) = d.optString("importance") in setOf("high", "max") || d.optString("priority") == "high" ||
         d.optString("channel") == "alarm_stream" || d.optString("ttl") == "0"
 
@@ -404,7 +415,8 @@ object Notifications {
         val d = data(n)
         if (!isSticky(n)) {
             val t = d.optDouble("timeout", 0.0)
-            val ms = if (t > 0) minOf(BANNER_MS, (t * 1000).toLong()) else BANNER_MS
+            val banner = bannerSeconds() * 1000L
+            val ms = if (t > 0) minOf(banner, (t * 1000).toLong()) else banner
             handler.postDelayed(hideLater, if (d.optJSONArray("actions") != null) ms * 2 else ms)
         }
     }

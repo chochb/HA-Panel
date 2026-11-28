@@ -10,9 +10,20 @@ android {
         applicationId = "io.github.chochb.hapanel"
         minSdk = 24
         targetSdk = 36
-        versionCode = 193
-        versionName = "1.92"
+        versionCode = 202
+        versionName = "2.01"
+        // ab 1.94 (HP-085): Mel-Frontend fürs Aktivwort als native Bibliothek; X2/XL 32 Bit, X2i 64 Bit
+        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
+        externalNativeBuild { cmake { cppFlags("-std=c++17") } }
     }
+    externalNativeBuild {
+        cmake {
+            path("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+    // Modelle (.tflite) unkomprimiert, damit LiteRT sie direkt abbilden kann
+    androidResources { noCompress += "tflite" }
     // Fester Signierschlüssel (= bisheriger Debug-Schlüssel von Jarvis, SHA-256 B9:2C:23:54…B7:74, gültig bis 2056).
     // Ein anderer Schlüssel verhindert Updates und ändert die Gerätekennung (ANDROID_ID). Sicherung: /mnt/user/backup/hapanel/
     signingConfigs {
@@ -45,6 +56,8 @@ kotlin {
 dependencies {
     implementation(platform(libs.okhttpbom))
     implementation(libs.okhttp)
+    // ab 1.94 (HP-085): Aktivwort-Modelle (microWakeWord) über LiteRT
+    implementation(libs.litert)
     testImplementation(libs.junit)
     // Android liefert org.json nur als Attrappe ohne Funktion; für Tests die echte Bibliothek
     testImplementation(libs.orgjson)

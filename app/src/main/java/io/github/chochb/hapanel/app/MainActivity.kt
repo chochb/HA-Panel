@@ -65,6 +65,9 @@ class MainActivity : Activity(), HaClient.Listener {
         Hardware.onChange = { handler.removeCallbacks(reportHw); handler.postDelayed(reportHw, 300) }
         Hardware.onEvent = { src, press -> handler.post { sendHwEvent(src, press) } }
         Hardware.start(applicationContext)
+        setupGestures()  // ab 1.99 (HP-068): Gesten und Kombinationen
+        setupVoice()  // ab 1.94 (HP-085): Sprachassistent
+        setupThermostat()  // ab 1.93 (HP-083): Thermostat auf dem Display
         Warmup.start(this)  // Symbolschrift und ICU im Hintergrund
         I18n.init(this)
         // Register (Namen, Bereiche, Übersetzungen) aus dem Zwischenspeicher, damit der erste Aufbau vollständig ist
@@ -108,6 +111,14 @@ class MainActivity : Activity(), HaClient.Listener {
             Screen.TOUCH_SWALLOW -> return true
             // Tippen, das den Bildschirm geweckt hat: als Abbruch weitergeben (keine Aktion, Ansicht setzt Druckzustand zurück)
             Screen.TOUCH_CANCEL -> {
+                val c = android.view.MotionEvent.obtain(ev).apply { action = android.view.MotionEvent.ACTION_CANCEL }
+                super.dispatchTouchEvent(c); c.recycle(); return true
+            }
+        }
+        // ab 1.99 (HP-068): Gesten; mehrere Finger und laufende Kombinationen gehören der Erkennung
+        when (Gestures.onTouch(ev)) {
+            Gestures.SWALLOW -> return true
+            Gestures.CANCEL -> {
                 val c = android.view.MotionEvent.obtain(ev).apply { action = android.view.MotionEvent.ACTION_CANCEL }
                 super.dispatchTouchEvent(c); c.recycle(); return true
             }
@@ -441,7 +452,7 @@ class MainActivity : Activity(), HaClient.Listener {
     private val prebuild: Runnable = object : Runnable {
         override fun run() {
             val views = config?.optJSONArray("views") ?: return
-            val todo = neighbours().firstOrNull { it !in pages } ?: run { runDebugCheck(); return }
+            val todo = neighbours().firstOrNull { it !in pages } ?: run { stageNow(); runDebugCheck(); return }
             val v = (if (todo == SETTINGS_INDEX) JSONObject() else views.optJSONObject(todo)) ?: return
             pages[todo] = buildFor(todo, v)
             Prefetch.view(pages[todo]!!.panel, v)
@@ -546,6 +557,8 @@ class MainActivity : Activity(), HaClient.Listener {
         dragNb = null; dragDir = 0
         frame.onDrag = { dx -> dragMove(frame, page, dx) }
         frame.onDragEnd = { dx, vx -> dragEnd(frame, page, dx, vx) }
+        frame.onPrime = { d -> dragPrime(frame, page, d) }
+        frame.onRelease = { dragUnprime(frame, page) }
         // Kopfzeile wie HA (Schalter „Titelleiste“ der Integration, Dashboard kiosk_mode.hide_header)
         if (HeaderBar.wanted(cfg, prefs.getBoolean("header", true))) {
             val hh = dpf(HeaderBar.heightDp()).toInt()
@@ -569,6 +582,7 @@ class MainActivity : Activity(), HaClient.Listener {
         Debug.attach(frame)
         val tRender = android.os.SystemClock.uptimeMillis()
         setContentView(frame)
+        SwipeNotch.adopt(frame)  // ab 2.01 (HP-068): Notch bleibt nach dem Umblättern stehen
         Perf.firstDraw(frame, "show view=$viewIndex", tRender)
         // gelesene Theme-Variablen wachsen mit dem Aufbau: Stand verzögert melden
         handler.removeCallbacks(reportLater); handler.postDelayed(reportLater, 3000)
@@ -620,7 +634,7 @@ class MainActivity : Activity(), HaClient.Listener {
     internal val reportHw = Runnable {
         val c = client ?: return@Runnable
         if (deviceId.isEmpty() || !hardwareOk) return@Runnable
-        c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("hw", Hardware.state())) { _, _ -> }
+        c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("hw", Hardware.state().also { h -> lastDrop?.let { h.put("last_drop", it) } })) { _, _ -> }
         // Fähigkeit neu erkannt (z. B. Näherung über gpio erst beim ersten Ereignis): Geräteangaben nachmelden
         val p = Hardware.provides().joinToString(",")
         if (p != lastProvides) { if (lastProvides.isNotEmpty()) { handler.removeCallbacks(reportScreen); handler.postDelayed(reportScreen, 300) }; lastProvides = p }
@@ -644,7 +658,18 @@ class MainActivity : Activity(), HaClient.Listener {
 
     // --- HaClient.Listener ---
 
+    /** ab 1.97: letzte Trennung von HA {at, reason, offline_s}; geht mit dem Hardware-Zustand an die Integration. */
+    internal var lastDrop: JSONObject? = null
+    private var dropAt = 0L
+    private var dropReason = ""
+
     override fun onConnection(text: String, ok: Boolean) {
+        if (!ok && connected) { dropAt = System.currentTimeMillis(); dropReason = text.substringBefore(" – neu in") }
+        if (ok && dropAt > 0) {
+            lastDrop = JSONObject().put("at", java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", java.util.Locale.ROOT).format(java.util.Date(dropAt)))
+                .put("reason", dropReason).put("offline_s", (System.currentTimeMillis() - dropAt) / 1000)
+            dropAt = 0L
+        }
         if (ok) {
             if (wasConnected && !connected) notify("Wieder verbunden", 3000, false) else AppLog.add("verbunden")
             wasConnected = true
@@ -656,6 +681,7 @@ class MainActivity : Activity(), HaClient.Listener {
         if (!ok) registered = false
         dot?.visibility = if (ok) View.GONE else View.VISIBLE
         SettingsUi.update()
+        thermoConnection(ok)
     }
 
     override fun onError(text: String) = notify(text)

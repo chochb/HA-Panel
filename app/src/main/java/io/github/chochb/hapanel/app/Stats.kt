@@ -74,10 +74,11 @@ object Stats {
         val light = sm?.getDefaultSensor(android.hardware.Sensor.TYPE_LIGHT) != null
         // ab 1.57 (HP-039/HP-040): Sensoren, Relais, Tasten/Eingang aus Hardware; dazu Ausstattung (Relais, Ereignisquellen)
         val provides = listOfNotNull("start", if (Screen.available) "screen" else null, if (Screen.available && light) "brightness" else null) +
-            Hardware.provides()
+            Hardware.provides() + "gestures"   // ab 1.99 (HP-068): Ereignisse „Wischen“ und „Geste“
         val hw = Hardware.info()
         return org.json.JSONObject().put("provides", org.json.JSONArray(provides))
             .put("model", hw.optString("model")).put("relays", hw.optInt("relays")).put("buttons", hw.optJSONArray("buttons"))
+            .put("gestures", org.json.JSONArray(Gestures.haNames()))
     }
 
     /** Funktionen, die HA Panel gerade selbst übernimmt. */

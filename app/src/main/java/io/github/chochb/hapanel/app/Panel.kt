@@ -27,7 +27,9 @@ class Panel(val act: MainActivity) : StateSource {
     /** Aufbau einer Ansicht: nimmt schwebende Fußleisten (Bubble sub-buttons footer_mode) entgegen; null in Pop-ups. */
     var footerHost: ((View, JSONObject) -> Unit)? = null
 
-    override fun state(id: String): EntityState? = client?.states?.get(id)
+    // ab 1.93 (HP-083): Thermostat des Displays kommt lokal (auch ohne HA)
+    override fun state(id: String): EntityState? =
+        (if (LocalThermostat.isEntity(id)) LocalThermostat.entityState() else null) ?: client?.states?.get(id)
 
     /** Diagnose (HP-059): angemeldete Rückrufe; wächst die Zahl bei gleicher Ansicht, wird nicht abgemeldet. */
     val binderCount: Int get() = binders.values.sumOf { it.size }
@@ -133,6 +135,7 @@ class Panel(val act: MainActivity) : StateSource {
         val parts = svc.split('.', limit = 2)
         if (parts.size != 2) return
         val tr = track ?: target?.opt("entity_id")?.let { it as? String }
+        if (parts[0] == "climate" && LocalThermostat.enabled && LocalThermostat.isEntity(tr)) { LocalThermostat.handleService(parts[1], data); return }
         client?.callObj(parts[0], parts[1], target, data, tr)
     }
 

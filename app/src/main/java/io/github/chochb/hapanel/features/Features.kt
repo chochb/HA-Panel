@@ -15,9 +15,12 @@ object Features {
     val SUPPORTED: Set<String> get() = FeatureRegistry.types
 
     internal val PRESET_ICON = mapOf("none" to "mdi:circle-medium", "eco" to "mdi:leaf", "away" to "mdi:account-arrow-right",
-        "boost" to "mdi:rocket-launch", "comfort" to "mdi:sofa", "home" to "mdi:home", "sleep" to "mdi:bed", "activity" to "mdi:motion-sensor")
+        "boost" to "mdi:rocket-launch", "comfort" to "mdi:sofa", "home" to "mdi:home", "sleep" to "mdi:bed", "activity" to "mdi:motion-sensor",
+        // ab 1.93 (HP-083): Thermostat des Displays
+        "schedule" to "mdi:calendar-clock", "manual" to "mdi:hand-back-right")
     internal val PRESET_TEXT = mapOf("none" to "Keine", "eco" to "Eco", "away" to "Abwesend", "boost" to "Boost", "comfort" to "Komfort",
-        "home" to "Zuhause", "sleep" to "Schlafen", "activity" to "Aktivität")
+        "home" to "Zuhause", "sleep" to "Schlafen", "activity" to "Aktivität",
+        "schedule" to "Zeitplan", "manual" to "Manuell")
     internal val FAN_ICON = mapOf("on" to "mdi:fan", "off" to "mdi:fan-off", "auto" to "mdi:fan-auto", "low" to "mdi:fan-speed-1",
         "medium" to "mdi:fan-speed-2", "middle" to "mdi:fan-speed-2", "high" to "mdi:fan-speed-3", "focus" to "mdi:target", "diffuse" to "mdi:weather-windy", "top" to "mdi:fan-chevron-up")
     internal val FAN_TEXT = mapOf("on" to "An", "off" to "Aus", "auto" to "Auto", "low" to "Niedrig", "medium" to "Mittel", "middle" to "Mittel",

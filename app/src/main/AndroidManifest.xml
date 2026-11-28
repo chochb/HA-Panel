@@ -12,6 +12,15 @@
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <!-- ab 1.54 (HP-047): adb schalten; Vergabe per „pm grant“ durch die Integration -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <!-- ab 1.93 (HP-083): Bluetooth-Sensor des Thermostats (BLE-Werbung lesen); Standort per „pm grant“ durch die Integration -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- ab 1.94 (HP-085): Sprachassistent (Aktivwort auf dem Display), Mikrofon auch bei aus geschaltetem Bildschirm -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
@@ -52,7 +61,7 @@
         <service
             android:name=".AutostartService"
             android:exported="false"
-            android:foregroundServiceType="specialUse">
+            android:foregroundServiceType="specialUse|microphone">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Wanddisplay-Oberfläche im Vordergrund halten (Kiosk)" />

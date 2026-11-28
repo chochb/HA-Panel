@@ -1,0 +1,219 @@
+package io.github.chochb.hapanel
+
+import android.view.Gravity
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+import org.json.JSONArray
+import org.json.JSONObject
+
+// Thermostat des Displays (ab 1.93, HP-083): Anbindung an MainActivity, Ansicht „Thermostat“ (Dialog mit der
+// Thermostat-Karte der lokalen Entität) und Zeitplan-Editor. Regelung selbst: geraet/LocalThermostat.kt.
+
+private const val OFFLINE_FRONT_MS = 60_000L
+private var thermoDialog: HaDialog? = null
+private var thermoAuto = false
+private var sensorWatch = -1
+private var sensorWatched = ""
+
+internal fun MainActivity.setupThermostat() {
+    LocalThermostat.start(applicationContext)
+    LocalThermostat.haTemp = { haValue(LocalThermostat.sensorEntity) }
+    LocalThermostat.haHumidity = { haHumidity() }
+    LocalThermostat.addListener { handler.post { thermoChanged() } }
+    LocalThermostat.onLocalEdit = { handler.post { sendThermoPending() } }
+}
+
+private fun MainActivity.haValue(id: String): Double? {
+    if (id.isEmpty() || !connected) return null
+    val st = client?.states?.get(id) ?: return null
+    return st.state.toDoubleOrNull()
+}
+
+/** Feuchte vom selben Gerät wie der Temperatursensor (Name …_temperature → …_humidity), sonst null. */
+private fun MainActivity.haHumidity(): Double? {
+    val t = LocalThermostat.sensorEntity
+    if (!t.endsWith("_temperature")) return null
+    return haValue(t.removeSuffix("_temperature") + "_humidity")
+}
+
+private var lastThermoIds: Set<String> = emptySet()
+
+private fun MainActivity.thermoChanged() {
+    val ids = setOfNotNull(LocalThermostat.LOCAL_ID, LocalThermostat.haEntity.ifEmpty { null })
+    lastThermoIds = ids
+    panels().forEach { it.changed(ids) }
+    thermoPanel?.changed(ids)
+    SettingsUi.update()
+    if (!LocalThermostat.enabled) thermoDialog?.dismiss()
+}
+
+internal var thermoPanel: Panel? = null
+
+/** Nach „set_thermostat_config“ und beim Verbinden: Sensor in HA beobachten (Rückfall ohne Funkwert). */
+internal fun MainActivity.thermoWatchSensor() {
+    val c = client
+    val id = if (LocalThermostat.enabled && !LocalThermostat.useDisplaySensor) LocalThermostat.sensorEntity else ""
+    if (sensorWatched == id && sensorWatch >= 0) return
+    if (sensorWatch >= 0) c?.unsubscribe(sensorWatch)
+    sensorWatch = -1; sensorWatched = ""
+    if (c == null || id.isEmpty()) return
+    sensorWatch = c.watch(id) { handler.post { LocalThermostat.regulate(null) } }
+    if (sensorWatch >= 0) sensorWatched = id
+}
+
+/** Verbindung geändert: ohne HA nach 60 s das Thermostat in den Vordergrund (abschaltbar), mit HA wieder weg. */
+internal fun MainActivity.thermoConnection(ok: Boolean) {
+    handler.removeCallbacks(offlineFront())
+    if (ok) {
+        sensorWatch = -1; sensorWatched = ""
+        if (thermoAuto) { thermoAuto = false; thermoDialog?.dismiss() }
+    } else if (LocalThermostat.offlineFront) handler.postDelayed(offlineFront(), OFFLINE_FRONT_MS)
+}
+
+private var offlineRunnable: Runnable? = null
+
+private fun MainActivity.offlineFront(): Runnable = offlineRunnable ?: Runnable {
+    if (!connected && LocalThermostat.offlineFront && thermoDialog == null) {
+        AppLog.add("Thermostat: ohne HA im Vordergrund")
+        Screen.setOn(true, "Thermostat")
+        showThermostat(auto = true)
+    }
+}.also { offlineRunnable = it }
+
+/** Am Display geänderter Zeitplan / Voreinstellungen an die Integration (vorgemerkt bis zur Verbindung). */
+internal fun MainActivity.sendThermoPending() {
+    val c = client ?: return
+    if (!registered || deviceId.isEmpty()) return
+    val p = LocalThermostat.pending()
+    if (p.length() == 0) return
+    c.request(JSONObject(p.toString()).put("type", "hapanel/device/thermostat").put("device_id", deviceId)) { ok, msg ->
+        if (ok) LocalThermostat.clearPending()
+        else AppLog.add("Thermostat: Zeitplan nicht übernommen: ${msg.optJSONObject("error")?.optString("message")}")
+    }
+}
+
+private fun preset(p: String) = Features.PRESET_TEXT[p] ?: p
+
+/** Ansicht „Thermostat“: Karte der lokalen Entität, Messwert-Quelle, Zeitplan heute, Bearbeiten. */
+internal fun MainActivity.showThermostat(auto: Boolean = false) {
+    if (!LocalThermostat.enabled) { notify("Thermostat ist in HA (Seitenleiste „HA Panel“) nicht eingeschaltet", 4000, error = false); return }
+    thermoDialog?.let { thermoAuto = thermoAuto && auto; return }
+    thermoAuto = auto
+    val d = HaDialog(this, "Thermostat", if (auto) "Keine Verbindung zu Home Assistant – das Display regelt selbst" else null, heightFraction = 0.9f)
+    val p = Panel(this).apply { userId = panel.userId }
+    thermoPanel = p
+    val card = JSONObject().put("type", "thermostat").put("entity", LocalThermostat.LOCAL_ID)
+        .put("features", JSONArray()
+            .put(JSONObject().put("type", "climate-hvac-modes").put("hvac_modes", JSONArray(listOf("heat", "off"))))
+            .put(JSONObject().put("type", "climate-preset-modes").put("style", "icons").put("preset_modes", JSONArray(LocalThermostat.MODES))))
+    d.content.setPadding(dpi(16), dpi(8), dpi(16), dpi(16))
+    d.content.addView(ThermostatCard(p, card, bare = true), LinearLayout.LayoutParams(MATCH, WRAP))
+    val info = TextView(this).apply { haFont("m", 14f); setTextColor(C.DIM); setPadding(0, dpi(12), 0, 0) }
+    val today = TextView(this).apply { haFont("m", 14f); setTextColor(C.TEXT); setPadding(0, dpi(8), 0, 0) }
+    d.content.addView(info); d.content.addView(today)
+    val refresh = {
+        val m = LocalThermostat.current()
+        val src = when (m?.source) { "ble" -> "Bluetooth-Sensor${m.ageS?.let { " (vor ${if (it < 120) "$it s" else "${it / 60} min"})" } ?: ""}"; "ha" -> "Sensor in HA"; "display" -> "Sensor im Display"; else -> "kein Messwert – Heizung bleibt aus" }
+        info.text = "Messwert: $src" + (BleSensor.problem?.let { " · Bluetooth: $it" } ?: "")
+        val day = LocalThermostat.DAYS[(java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7]
+        val blocks = LocalThermostat.blocks(day)
+        today.text = "Heute: " + (if (blocks.isEmpty()) "ganztags ${preset(LocalThermostat.config().optString("default", "sleep"))}"
+            else blocks.joinToString(" · ") { "${it.first}–${it.second} ${preset(it.third)}" }) +
+            ", sonst ${preset(LocalThermostat.config().optString("default", "sleep"))}"
+    }
+    refresh()
+    val l: () -> Unit = { handler.post { refresh() } }
+    LocalThermostat.addListener(l)
+    d.footerAction("Zeitplan", false, start = true) { showScheduleEditor() }
+    d.footerAction(I18n.s(R.string.close), true) { d.dismiss() }
+    d.onDismiss = { LocalThermostat.removeListener(l); p.clear(); thermoPanel = null; thermoDialog = null; thermoAuto = false }
+    thermoDialog = d
+    d.show()
+}
+
+private fun times(): List<String> = (0..96).map { val m = it * 15; "%02d:%02d".format(m / 60, m % 60) }
+
+/** Zeitplan und Voreinstellungen am Display bearbeiten (gilt sofort, geht an die Integration). */
+internal fun MainActivity.showScheduleEditor() {
+    val cfg = LocalThermostat.config()
+    val editable = LocalThermostat.scheduleEditable
+    val sched = JSONObject((cfg.optJSONObject("schedule") ?: JSONObject()).toString())
+    val presets = JSONObject((cfg.optJSONObject("presets") ?: JSONObject().put("comfort", 22.0).put("eco", 19.0).put("sleep", 18.0).put("away", 16.0)).toString())
+    var default = cfg.optString("default", "sleep")
+    val dayNames = listOf("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag")
+    var day = LocalThermostat.DAYS[(java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7]
+    val d = HaDialog(this, "Zeitplan", if (editable) null else "Zeitplan kommt aus einem Helfer in HA – hier nur Voreinstellungen", heightFraction = 0.9f)
+    d.content.setPadding(dpi(16), dpi(8), dpi(16), dpi(16))
+    val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    d.content.addView(body)
+
+    fun blocks(): JSONArray = sched.optJSONArray(day) ?: JSONArray().also { sched.put(day, it) }
+    fun row(vararg v: View, weights: List<Float>) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        v.forEachIndexed { i, x -> addView(x, LinearLayout.LayoutParams(if (weights[i] > 0) 0 else WRAP, WRAP, weights[i]).apply { if (i > 0) marginStart = dpi(8) }) }
+    }
+    fun textButton(t: String, onClick: () -> Unit) = TextView(this).apply {
+        text = t; haFont("m", 14f); setTextColor(C.PRIMARY); gravity = Gravity.CENTER; minHeight = dpi(40); setPadding(dpi(8), 0, dpi(8), 0)
+        background = HaUi.pressable(this@showScheduleEditor, C.PRIMARY, 0f); isClickable = true; setOnClickListener { onClick() }
+    }
+    fun build() {
+        body.removeAllViews()
+        // Voreinstellungen
+        for (p in LocalThermostat.TEMPS) {
+            val v = presets.optDouble(p, if (p == LocalThermostat.AWAY) 16.0 else 20.0)
+            val value = TextView(this).apply { text = "%.1f °C".format(v); haFont("l", 16f); setTextColor(C.TEXT); gravity = Gravity.CENTER }
+            body.addView(row(TextView(this).apply { text = preset(p); haFont("m", 14f); setTextColor(C.TEXT) },
+                textButton("−") { presets.put(p, (v - 0.5).coerceAtLeast(5.0)); build() }, value,
+                textButton("+") { presets.put(p, (v + 0.5).coerceAtMost(30.0)); build() }, weights = listOf(1f, 0f, 0f, 0f)))
+        }
+        val defSel = RowSelect(this).apply { set("Außerhalb der Blöcke", default, LocalThermostat.PRESETS, ::preset) { default = it; build() } }
+        body.addView(defSel, LinearLayout.LayoutParams(MATCH, dpi(56)).apply { topMargin = dpi(8) })
+        if (!editable) return
+        val daySel = RowSelect(this).apply { set("Tag", day, LocalThermostat.DAYS, { dayNames[LocalThermostat.DAYS.indexOf(it)] }) { day = it; build() } }
+        body.addView(daySel, LinearLayout.LayoutParams(MATCH, dpi(56)).apply { topMargin = dpi(16) })
+        val a = blocks()
+        for (i in 0 until a.length()) {
+            val b = a.optJSONArray(i) ?: continue
+            val from = RowSelect(this).apply { set("von", b.optString(0), times().dropLast(1), { it }) { b.put(0, it); build() } }
+            val to = RowSelect(this).apply { set("bis", b.optString(1), times().drop(1), { it }) { b.put(1, it); build() } }
+            val pr = RowSelect(this).apply { set("Voreinstellung", b.optString(2), LocalThermostat.PRESETS, ::preset) { b.put(2, it); build() } }
+            val del = textButton("✕") { a.remove(i); build() }
+            body.addView(row(from, to, pr, del, weights = listOf(1f, 1f, 1.4f, 0f)), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dpi(8) })
+        }
+        body.addView(row(
+            textButton("+ Block") {
+                val last = a.optJSONArray(a.length() - 1)
+                val start = last?.optString(1) ?: "06:00"
+                if (start < "24:00") {
+                    val h = minOf(24, start.substring(0, 2).toInt() + 2)
+                    a.put(JSONArray(listOf(start, if (h == 24) "24:00" else "%02d:%s".format(h, start.substring(3)), "comfort")))
+                }
+                build()
+            },
+            textButton("→ Mo–Fr") { for (dd in LocalThermostat.DAYS.take(5)) if (dd != day) sched.put(dd, JSONArray(a.toString())); notify("Auf Mo–Fr übernommen", 2000, error = false) },
+            textButton("→ alle Tage") { for (dd in LocalThermostat.DAYS) if (dd != day) sched.put(dd, JSONArray(a.toString())); notify("Auf alle Tage übernommen", 2000, error = false) },
+            weights = listOf(0f, 0f, 0f)), LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dpi(8) })
+    }
+    build()
+    d.footerAction(I18n.s(R.string.close), false) { d.dismiss() }
+    d.footerAction("Speichern", true) {
+        val err = cleanSchedule(sched)
+        if (err != null) { notify(err, 4000); return@footerAction }
+        LocalThermostat.editLocal(if (editable) sched else null, presets, default)
+        d.dismiss()
+    }
+    d.show()
+}
+
+/** Blöcke je Tag sortieren und prüfen (von < bis, keine Überlappung); Fehlertext oder null. */
+internal fun cleanSchedule(sched: JSONObject): String? {
+    for (day in LocalThermostat.DAYS) {
+        val a = sched.optJSONArray(day) ?: JSONArray().also { sched.put(day, it) }
+        val list = (0 until a.length()).mapNotNull { a.optJSONArray(it) }.map { Triple(it.optString(0), it.optString(1), it.optString(2)) }.sortedBy { it.first }
+        for (b in list) if (b.first >= b.second) return "${day}: ${b.first}–${b.second} ist leer"
+        for (i in 1 until list.size) if (list[i].first < list[i - 1].second) return "$day: ${list[i - 1].first}–${list[i - 1].second} und ${list[i].first}–${list[i].second} überlappen"
+        sched.put(day, JSONArray(list.map { JSONArray(listOf(it.first, it.second, it.third)) }))
+    }
+    return null
+}

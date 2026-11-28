@@ -21,6 +21,12 @@ class SwipeFrame(ctx: Context, private val onSwipe: (Int) -> Unit) : FrameLayout
     var swipeEnabled = true
     var onDrag: ((Float) -> Unit)? = null
     var onDragEnd: ((Float, Float) -> Unit)? = null
+    /** Ab 1.99 (HP-068): Finger geht waagerecht los (1× Slop, Richtung 1/-1) – Ebenen vorbereiten, bevor gewischt wird. */
+    var onPrime: ((Int) -> Unit)? = null
+    /** Berührung ohne Wischen beendet (nach onPrime). */
+    var onRelease: (() -> Unit)? = null
+    private var primed = false
+    private val slop1 = ViewConfiguration.get(ctx).scaledTouchSlop
     private var xs = 0f
     private var vt: VelocityTracker? = null
     private val slop = ViewConfiguration.get(ctx).scaledTouchSlop * 3
@@ -45,6 +51,7 @@ class SwipeFrame(ctx: Context, private val onSwipe: (Int) -> Unit) : FrameLayout
     private fun check(e: MotionEvent): Boolean {
         val dx = e.x - x0
         val dy = e.y - y0
+        if (!primed && !swiping && abs(dx) > slop1 && abs(dx) > abs(dy)) { primed = true; onPrime?.invoke(if (dx < 0) 1 else -1) }
         if (!swiping && abs(dx) > slop && abs(dx) > 2 * abs(dy)) { swiping = true; xs = e.x }
         return swiping
     }
@@ -53,11 +60,12 @@ class SwipeFrame(ctx: Context, private val onSwipe: (Int) -> Unit) : FrameLayout
         if (!swipeEnabled) return false
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                x0 = e.x; y0 = e.y; swiping = false
+                x0 = e.x; y0 = e.y; swiping = false; primed = false
                 blocked = onSlider(this, e.rawX.toInt(), e.rawY.toInt())
                 vt?.recycle(); vt = VelocityTracker.obtain(); vt?.addMovement(e)
             }
             MotionEvent.ACTION_MOVE -> { vt?.addMovement(e); return !blocked && check(e) }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> release()
         }
         return false
     }
@@ -67,7 +75,7 @@ class SwipeFrame(ctx: Context, private val onSwipe: (Int) -> Unit) : FrameLayout
         if (!swipeEnabled) return false
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                x0 = e.x; y0 = e.y; swiping = false
+                x0 = e.x; y0 = e.y; swiping = false; primed = false
                 vt?.recycle(); vt = VelocityTracker.obtain(); vt?.addMovement(e)
             }
             MotionEvent.ACTION_MOVE -> {
@@ -80,13 +88,23 @@ class SwipeFrame(ctx: Context, private val onSwipe: (Int) -> Unit) : FrameLayout
                 val end = onDragEnd
                 if (swiping && end != null) end(e.x - xs, vx)
                 else if (swiping && abs(e.x - x0) > width * 0.18f) onSwipe(if (e.x - x0 < 0) 1 else -1)
-                swiping = false; vt?.recycle(); vt = null
+                if (!swiping) release()
+                swiping = false; primed = false; vt?.recycle(); vt = null
             }
             MotionEvent.ACTION_CANCEL -> {
-                if (swiping) onDragEnd?.invoke(0f, 0f)
-                swiping = false; vt?.recycle(); vt = null
+                if (swiping) onDragEnd?.invoke(0f, 0f) else release()
+                swiping = false; primed = false; vt?.recycle(); vt = null
             }
         }
         return true
+    }
+
+    override fun requestDisallowInterceptTouchEvent(disallow: Boolean) {
+        if (disallow) release()
+        super.requestDisallowInterceptTouchEvent(disallow)
+    }
+
+    private fun release() {
+        if (primed && !swiping) { primed = false; onRelease?.invoke() }
     }
 }

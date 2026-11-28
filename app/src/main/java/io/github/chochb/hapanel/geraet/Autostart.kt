@@ -118,7 +118,12 @@ class AutostartService : Service() {
         super.onCreate()
         AppLog.init(this)
         CrashRestart.install(this)
-        startForeground(4711, Autostart.notification(this))
+        // ab 1.94: Typ ausdrücklich (Manifest nennt auch „microphone“; ab Android 14 nur mit erteiltem Mikrofon-Recht)
+        if (Build.VERSION.SDK_INT >= 34) {
+            val mic = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            startForeground(4711, Autostart.notification(this), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
+                (if (mic) android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0))
+        } else startForeground(4711, Autostart.notification(this))
         handler.postDelayed(check, Autostart.CHECK_MS)
     }
 
