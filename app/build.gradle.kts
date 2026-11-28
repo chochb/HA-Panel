@@ -10,8 +10,8 @@ android {
         applicationId = "io.github.chochb.hapanel"
         minSdk = 24
         targetSdk = 36
-        versionCode = 190
-        versionName = "1.89"
+        versionCode = 191
+        versionName = "1.90"
     }
     // Fester Signierschlüssel (= bisheriger Debug-Schlüssel von Jarvis, SHA-256 B9:2C:23:54…B7:74, gültig bis 2056).
     // Ein anderer Schlüssel verhindert Updates und ändert die Gerätekennung (ANDROID_ID). Sicherung: /mnt/user/backup/hapanel/
@@ -26,6 +26,8 @@ android {
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("panel") }
     }
+    // ab 1.90: Version aus versionName (BuildConfig) statt Konstante, die beim Hochzählen vergessen wurde
+    buildFeatures { buildConfig = true }
     // Unit-Tests (app/src/test) laufen auf der JVM: android.jar nur als Attrappe, org.json echt (siehe dependencies)
     testOptions { unitTests.isReturnDefaultValues = true }
     compileOptions {
