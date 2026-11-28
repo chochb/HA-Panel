@@ -28,6 +28,9 @@ import java.util.TimeZone
  * Bei Breiten bis 870 px zeigt HA ihn als Unterblatt (`ha-bottom-sheet`): volle Breite, oben 20 gerundet,
  * Griff 40×4, höchstens 90 % hoch. Kopf: Schließen, Bereich ▸ Gerät, Name, Verlauf-Taste (Steuer-Domänen).
  * Inhalt: Zustandszeile (Domänen ohne eigene Steuerung), Verlauf und Aktivität (24 h), Steuerung bzw. Attribute.
+ * Ab 2.02 (HP-024): wie ha-adaptive-dialog nur bis 870 × 500 CSS-px Unterblatt, sonst mittiger Dialog (580 breit, höchstens
+ * 95 %, alle Ecken gerundet, ohne Griff) – z. B. XL quer 1138 × 711.
+ * Ab 2.02 (HP-027): Unterblatt per Griff (bzw. Kopfzeile) nach unten ziehen schließt es, wie ha-bottom-sheet.
  */
 object MoreInfo {
     /** Offener Dialog (für das Echtbild). */
@@ -67,16 +70,27 @@ object MoreInfo {
         val d = Dialog(ctx)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val bg = Theme.color(arrayOf("ha-bottom-sheet-surface-background", "ha-dialog-surface-background", "card-background-color", "ha-color-surface-default"), C.DIALOG)
-        val sheet = MaxHeight(ctx, (ctx.resources.displayMetrics.heightPixels * 0.9f).toInt()).apply {
+        val dm = ctx.resources.displayMetrics
+        val dialogMode = isDialogMode(dm.widthPixels / dm.density, dm.heightPixels / dm.density)
+        val sheet = MaxHeight(ctx, (dm.heightPixels * 0.9f).toInt()).apply {
             orientation = LinearLayout.VERTICAL
-            // ha-adaptive-dialog setzt --ha-bottom-sheet-border-radius: var(--ha-border-radius-2xl) am Element
-            val r = ctx.dpf(Theme.len("var(--ha-border-radius-2xl)") ?: 20f)
-            background = Backdrop.dialogSurface(bg, floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f))
+            if (dialogMode) {
+                val r = ctx.dpf(Theme.len("var(--ha-dialog-border-radius, var(--ha-border-radius-3xl))") ?: 24f)
+                background = Backdrop.dialogSurface(Theme.color(arrayOf("ha-dialog-surface-background", "mdc-theme-surface", "card-background-color", "ha-color-surface-default"), C.DIALOG), FloatArray(8) { r })
+            } else {
+                // ha-adaptive-dialog setzt --ha-bottom-sheet-border-radius: var(--ha-border-radius-2xl) am Element
+                val r = ctx.dpf(Theme.len("var(--ha-border-radius-2xl)") ?: 20f)
+                background = Backdrop.dialogSurface(bg, floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f))
+            }
         }
-        // Griff
-        sheet.addView(View(ctx).apply {
-            background = GradientDrawable().apply { setColor(Theme.color(arrayOf("ha-bottom-sheet-handle-color", "divider-color"), HaUi.alpha(C.DIM, 0.3f))); cornerRadius = ctx.dpf(Theme.len("var(--ha-border-radius-md)") ?: 8f) }
-        }, LinearLayout.LayoutParams(ctx.dpi(40), ctx.dpi(4)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = ctx.dpi(6) })
+        // Griff (nur Unterblatt); Ziehfläche 24 hoch über die ganze Breite
+        val grip = android.widget.FrameLayout(ctx)
+        if (!dialogMode) {
+            grip.addView(View(ctx).apply {
+                background = GradientDrawable().apply { setColor(Theme.color(arrayOf("ha-bottom-sheet-handle-color", "divider-color"), HaUi.alpha(C.DIM, 0.3f))); cornerRadius = ctx.dpf(Theme.len("var(--ha-border-radius-md)") ?: 8f) }
+            }, android.widget.FrameLayout.LayoutParams(ctx.dpi(40), ctx.dpi(4), Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = ctx.dpi(6) })
+            sheet.addView(grip, LinearLayout.LayoutParams(MATCH, ctx.dpi(16)))
+        }
 
         val body = ShadowHost(ctx).apply { orientation = LinearLayout.VERTICAL }  // Kartenschatten auch im Dialog
         val scroll = ScrollView(ctx).apply { addView(body); isVerticalScrollBarEnabled = false }
@@ -96,14 +110,20 @@ object MoreInfo {
         header = Header(ctx, p, id, onClose = { if (historyView) { historyView = false; fill() } else d.dismiss() },
             onHistory = if (Ha.domain(id) in HISTORY_BUTTON) ({ historyView = true; fill() }) else null)
         sheet.addView(header, LinearLayout.LayoutParams(MATCH, WRAP))
+        if (!dialogMode) { val drag = SheetDrag(sheet) { d.dismiss() }; grip.setOnTouchListener(drag); header.setOnTouchListener(drag) }
         sheet.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
         fill()
 
         d.setContentView(sheet)
         d.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setLayout(ctx.resources.displayMetrics.widthPixels, WRAP)
-            setGravity(Gravity.BOTTOM)
+            if (dialogMode) {
+                setLayout(minOf(ctx.dpi(580), (dm.widthPixels * 0.95f).toInt()), WRAP)
+                setGravity(Gravity.CENTER)
+            } else {
+                setLayout(dm.widthPixels, WRAP)
+                setGravity(Gravity.BOTTOM)
+            }
             // Abdunklung zeichnet Backdrop.scrim (Farbe + backdrop-filter wie ha-bottom-sheet), nicht Android
             clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         }
@@ -351,6 +371,51 @@ object MoreInfo {
     }
 
     /** LinearLayout mit Höchsthöhe (Unterblatt: 90 % des Bildschirms). */
+    /** ADAPTIVE_DIALOG_MEDIA_QUERY „(max-width: 870px), (max-height: 500px)“ → Unterblatt, sonst Dialog (HP-024). */
+    fun isDialogMode(cssWidth: Float, cssHeight: Float): Boolean = cssWidth > 870f && cssHeight > 500f
+
+    /**
+     * Unterblatt nach unten ziehen (HP-027): folgt dem Finger, schließt ab einem Viertel der Höhe oder schnellem Wurf
+     * (> 1000 px/s), sonst federt es zurück. Nur nach unten; ein Tippen ohne Bewegung bleibt ein Tippen.
+     */
+    private class SheetDrag(private val sheet: View, private val close: () -> Unit) : View.OnTouchListener {
+        private var y0 = 0f
+        private var dragging = false
+        private var vt: android.view.VelocityTracker? = null
+
+        override fun onTouch(v: View, e: android.view.MotionEvent): Boolean {
+            val slop = android.view.ViewConfiguration.get(v.context).scaledTouchSlop
+            when (e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    y0 = e.rawY; dragging = false
+                    vt?.recycle(); vt = android.view.VelocityTracker.obtain().also { it.addMovement(e) }
+                    sheet.animate().cancel()
+                    return true
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    vt?.addMovement(e)
+                    val dy = e.rawY - y0
+                    if (!dragging && dy > slop) dragging = true
+                    if (dragging) sheet.translationY = dy.coerceAtLeast(0f)
+                    return true
+                }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    vt?.addMovement(e); vt?.computeCurrentVelocity(1000)
+                    val vy = vt?.yVelocity ?: 0f
+                    vt?.recycle(); vt = null
+                    if (!dragging) return false
+                    dragging = false
+                    val h = sheet.height.coerceAtLeast(1)
+                    if (e.actionMasked == android.view.MotionEvent.ACTION_UP && (sheet.translationY > h / 4f || vy > 1000f)) {
+                        sheet.animate().translationY(h.toFloat()).setDuration(150).withEndAction { close() }.start()
+                    } else sheet.animate().translationY(0f).setDuration(150).start()
+                    return true
+                }
+            }
+            return false
+        }
+    }
+
     private class MaxHeight(ctx: Context, private val max: Int) : LinearLayout(ctx) {
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST))

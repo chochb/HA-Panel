@@ -60,6 +60,8 @@ class MainActivity : Activity(), HaClient.Listener {
         Screen.attach(this)
         Notifications.attach(this)  // ab 1.76 (HP-074): Ebene für Mitteilungen über dem Inhalt
         Screen.onDensity = { handler.post { recreate() } }
+        // ab 2.02 (HP-090): Bildschirm an → Startseite (erste Ansicht), offene Details schließen
+        Screen.onWake = { handler.post { MoreInfo.current?.dismiss(); firstMain()?.let { if (viewIndex != it) { lastSwipeDir = 0; viewIndex = it; viewExplicit = false; navPending = true; render() } } } }
         Screen.onChange = { handler.removeCallbacks(reportScreen); handler.postDelayed(reportScreen, 300); handler.post { SettingsUi.update() } }
         // ab 1.57 (HP-039/HP-040): Sensoren, Relais, Tasten/Eingang
         Hardware.onChange = { handler.removeCallbacks(reportHw); handler.postDelayed(reportHw, 300) }
