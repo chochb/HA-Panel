@@ -1,6 +1,6 @@
 package io.github.chochb.hapanel
 
-import io.github.chochb.hapanel.geraet.KeyMask
+
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

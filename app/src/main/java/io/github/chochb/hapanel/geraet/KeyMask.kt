@@ -1,4 +1,4 @@
-package io.github.chochb.hapanel.geraet
+package io.github.chochb.hapanel
 
 import android.os.Build
 
