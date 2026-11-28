@@ -157,8 +157,7 @@ internal fun MainActivity.showScheduleEditor() {
         text = t; haFont("m", 14f); setTextColor(C.PRIMARY); gravity = Gravity.CENTER; minHeight = dpi(40); setPadding(dpi(8), 0, dpi(8), 0)
         background = HaUi.pressable(this@showScheduleEditor, C.PRIMARY, 0f); isClickable = true; setOnClickListener { onClick() }
     }
-    lateinit var build: () -> Unit
-    build = {
+    fun build() {
         body.removeAllViews()
         // Voreinstellungen
         for (p in LocalThermostat.PRESETS) {
@@ -170,7 +169,7 @@ internal fun MainActivity.showScheduleEditor() {
         }
         val defSel = RowSelect(this).apply { set("Außerhalb der Blöcke", default, LocalThermostat.PRESETS, ::preset) { default = it; build() } }
         body.addView(defSel, LinearLayout.LayoutParams(MATCH, dpi(56)).apply { topMargin = dpi(8) })
-        if (!editable) return@build
+        if (!editable) return
         val daySel = RowSelect(this).apply { set("Tag", day, LocalThermostat.DAYS, { dayNames[LocalThermostat.DAYS.indexOf(it)] }) { day = it; build() } }
         body.addView(daySel, LinearLayout.LayoutParams(MATCH, dpi(56)).apply { topMargin = dpi(16) })
         val a = blocks()
