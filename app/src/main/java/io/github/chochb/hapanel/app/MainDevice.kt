@@ -102,6 +102,12 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
                 ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", ok)) { _, _ -> } }
                 handler.postDelayed({ reportAdb() }, 500)
             }
+            // ab 1.89 (HP-080): Taste „App neu starten“ der Integration (ab 0.43.0)
+            "restart_app" -> {
+                AppLog.add("Neustart (Integration)")
+                ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", true)) { _, _ -> } }
+                handler.postDelayed({ runOnUiThread { restartApp(log = false) } }, 500)
+            }
             // ab 1.57 (HP-040): Relais schalten (relay ab 0), danach Zustand melden
             "set_relay" -> {
                 val ok = Hardware.setRelay(ev.optInt("relay", -1), ev.optBoolean("on"))
