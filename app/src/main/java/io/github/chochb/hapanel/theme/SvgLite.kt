@@ -36,6 +36,9 @@ object SvgLite {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
 
+    /** ab 2.06 (HP-049): bei Speichermangel leeren. */
+    fun trim() = bitmaps.evictAll()
+
     fun asset(ctx: Context, path: String): Doc? = synchronized(docs) {
         docs.getOrPut(path) {
             try { ctx.assets.open(path).use { parse(it.bufferedReader().readText()) } } catch (e: Exception) { null }

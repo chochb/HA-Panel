@@ -109,6 +109,7 @@ class MainActivity : Activity(), HaClient.Listener {
     }
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        MemCare.touched()  // ab 2.06 (HP-049): keine Speicherbereinigung während der Bedienung
         when (Screen.onTouch(ev)) {
             Screen.TOUCH_SWALLOW -> return true
             // Tippen, das den Bildschirm geweckt hat: als Abbruch weitergeben (keine Aktion, Ansicht setzt Druckzustand zurück)
@@ -207,10 +208,14 @@ class MainActivity : Activity(), HaClient.Listener {
         leaveBackground()
         startClient()
         handler.post(ticker)
+        MemCare.start()
     }
+
+    override fun onTrimMemory(level: Int) { super.onTrimMemory(level); MemCare.trim(level) }
 
     override fun onStop() {
         handler.removeCallbacks(ticker)
+        MemCare.stop()
         enterBackground()
         super.onStop()
     }
@@ -433,6 +438,7 @@ class MainActivity : Activity(), HaClient.Listener {
     private fun invalidatePages() {
         for (b in pages.values) b.panel.clear()
         pages.clear()
+        MemCare.rebuilt()
         handler.removeCallbacks(prebuild)
     }
 

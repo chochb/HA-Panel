@@ -69,9 +69,13 @@ object Shadows {
     private fun alphaOf(c: Int, f: Float) = (c and 0x00FFFFFF) or (((Color.alpha(c) * f).toInt().coerceIn(0, 255)) shl 24)
 
     // Fertig weichgezeichnete Außenschatten je Kartengröße (halbe Auflösung, Gauß wie CSS)
-    private val bitmaps = object : LinkedHashMap<String, android.graphics.Bitmap>(16, 0.75f, true) {
-        override fun removeEldestEntry(e: MutableMap.MutableEntry<String, android.graphics.Bitmap>?) = size > 24
+    // ab 2.06 (HP-049): nach Bytes begrenzt (vorher 24 Stück – große Karten am XL je bis ~1 MB)
+    private val bitmaps = object : android.util.LruCache<String, android.graphics.Bitmap>(16 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: android.graphics.Bitmap) = value.byteCount
     }
+
+    /** ab 2.06 (HP-049): bei Speichermangel leeren. */
+    fun trim() = bitmaps.evictAll()
     private val bmpPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private const val SCALE = 0.5f
 
@@ -90,9 +94,7 @@ object Shadows {
         val ext = Math.ceil(extent(outer, density).toDouble()).toFloat()
         val rr = minOf(r, rect.width() / 2f, rect.height() / 2f)
         val key = "${rect.width().toInt()}x${rect.height().toInt()}r${rr.toInt()}|" + outer.joinToString(";") { "${it.x},${it.y},${it.blur},${it.spread},${it.color}" }
-        val bmp = synchronized(bitmaps) { bitmaps[key] } ?: render(rect.width(), rect.height(), rr, outer, density, ext).also {
-            synchronized(bitmaps) { bitmaps[key] = it }
-        }
+        val bmp = bitmaps.get(key) ?: render(rect.width(), rect.height(), rr, outer, density, ext).also { bitmaps.put(key, it) }
         c.save()
         @Suppress("DEPRECATION") c.clipPath(shape, Region.Op.DIFFERENCE)
         c.drawBitmap(bmp, null, RectF(rect.left - ext, rect.top - ext, rect.right + ext, rect.bottom + ext), bmpPaint)
