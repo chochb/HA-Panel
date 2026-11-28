@@ -31,7 +31,7 @@ internal object SettingsUi {
 // nur bedienbar: CSS-Breite 240 px (ab 1.92) bis Pixelbreite
 internal fun zoomPercents(px: Int, sys: Int): List<Int> = (50..200 step 5).filter { p ->
     val dpi = Math.round(sys * p / 100f)
-    p == 100 || (dpi in 80..640 && Math.round(px * 160f / dpi) in 320..px)
+    p == 100 || (dpi in 80..640 && Math.round(px * 160f / dpi) in 240..px)
 }
 
 internal fun zoomPercent(density: Int, sys: Int): Int? =
