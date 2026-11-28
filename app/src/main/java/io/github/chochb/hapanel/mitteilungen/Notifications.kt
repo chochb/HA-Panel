@@ -140,7 +140,7 @@ object Notifications {
         // Live-Aktivitäten aktualisieren still; nur das erste Mal (bzw. ohne alert_once) melden
         val alert = !live || (known < 0 && !truthy(d.opt("alert_once")))
         if (alert && seen.add(tag + ":" + n.optLong("created")) && !muted(tag)) {
-            if (!quiet(d)) Screen.setOn(true)
+            if (!quiet(d)) Screen.setOn(true, "Mitteilung")
             if (loud(d)) playSound()
             if (!live) showBanner(n)
         }
@@ -153,13 +153,15 @@ object Notifications {
         if (bannerTag == tag) hideBanner()
     }
 
-    fun sync(list: JSONArray?) {
+    /** mute: Stumm-Stand der Integration (ab 0.42.0), null = ältere Integration. */
+    fun sync(list: JSONArray?, mute: Long? = null) {
+        if (mute != null) setMute(mute, report = false, refreshNow = false)
         val before = items.map { it.optString("tag") }.toSet()
         items.clear()
         for (i in 0 until (list?.length() ?: 0)) list?.optJSONObject(i)?.let { items.add(it) }
         // nach dem Verbinden: neue (verpasste) Mitteilungen einmal zeigen, bekannte still übernehmen
         items.lastOrNull { it.optString("tag") !in before && !isLive(it) }?.let { n ->
-            if (seen.add(n.optString("tag") + ":" + n.optLong("created")) && !muted(n.optString("tag"))) { if (!quiet(data(n))) Screen.setOn(true); showBanner(n) }
+            if (seen.add(n.optString("tag") + ":" + n.optLong("created")) && !muted(n.optString("tag"))) { if (!quiet(data(n))) Screen.setOn(true, "Mitteilung"); showBanner(n) }
         }
         if (bannerTag != null && items.none { it.optString("tag") == bannerTag }) hideBanner()
         refresh()
@@ -170,25 +172,36 @@ object Notifications {
     /** Stummgeschaltete Mitteilungen (tag): Aktualisierungen ohne Banner, Ton und Wecken. */
     private val mutedTags = HashSet<String>()
 
-    /** Alle Mitteilungen stumm bis (ms, Prefs „notif_mute_until“). */
+    /** Alle Mitteilungen stumm bis (ms, Prefs „notif_mute_until“); -1 = bis zum Ausschalten (HA-Schalter, ab 1.82). */
     private fun mutedUntil(): Long = host?.prefs?.getLong("notif_mute_until", 0L) ?: 0L
 
-    fun muted(tag: String): Boolean = tag in mutedTags || mutedUntil() > System.currentTimeMillis()
+    private fun allMuted(): Boolean = mutedUntil().let { it == -1L || it > System.currentTimeMillis() }
+
+    fun muted(tag: String): Boolean = tag in mutedTags || allMuted()
+
+    /** Stumm für alle setzen (ms, -1, 0 = aus); vom HA-Schalter (report=false) oder am Display (an HA melden). */
+    fun setMute(until: Long, report: Boolean = true, refreshNow: Boolean = true) {
+        val v = if (until != -1L && until <= System.currentTimeMillis()) 0L else until
+        host?.prefs?.edit()?.let { if (v == 0L) it.remove("notif_mute_until") else it.putLong("notif_mute_until", v); it.apply() }
+        if (report) send(JSONObject().put("op", "mute").put("until", v))
+        if (v != 0L) hideBanner()
+        if (refreshNow) refresh()
+    }
 
     /** Text für die Einstellungsseite. */
     fun muteText(): String {
         val until = mutedUntil()
         val parts = ArrayList<String>()
-        if (until > System.currentTimeMillis()) parts += "Alle bis " + android.text.format.DateFormat.format("HH:mm", until)
+        if (until == -1L) parts += "Alle (Schalter in HA)"
+        else if (until > System.currentTimeMillis()) parts += "Alle bis " + android.text.format.DateFormat.format("HH:mm", until)
         if (mutedTags.isNotEmpty()) parts += "${mutedTags.size} einzeln"
         return parts.joinToString(", ").ifEmpty { "Aus" }
     }
 
-    fun unmuteAll() { mutedTags.clear(); host?.prefs?.edit()?.remove("notif_mute_until")?.apply(); AppLog.add("Mitteilungen: Stumm aufgehoben"); refresh() }
+    fun unmuteAll() { mutedTags.clear(); AppLog.add("Mitteilungen: Stumm aufgehoben"); setMute(0L) }
 
     private fun muteFor(ms: Long) {
-        host?.prefs?.edit()?.putLong("notif_mute_until", System.currentTimeMillis() + ms)?.apply()
-        AppLog.add("Mitteilungen stumm für ${ms / 60000} min"); refresh()
+        AppLog.add("Mitteilungen stumm für ${ms / 60000} min"); setMute(System.currentTimeMillis() + ms)
     }
 
     /** Bis morgen früh (7 Uhr). */
@@ -228,7 +241,7 @@ object Notifications {
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = a.dpi(6) })
         }
         dlg.content.addView(chips, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        if (mutedUntil() > System.currentTimeMillis() || mutedTags.isNotEmpty())
+        if (allMuted() || mutedTags.isNotEmpty())
             entry("mdi:bell-ring", "Stummschaltung aufheben (${muteText()})") { unmuteAll() }
         dlg.footerAction("Abbrechen", false) { dlg.dismiss() }
         dlg.show()
@@ -473,7 +486,8 @@ object Notifications {
             val running = items.filter { isLive(it) }
             collapsed.retainAll(running.map { it.optString("tag") }.toSet())
             val live = running.filter { it.optString("tag") !in collapsed }.takeLast(5)
-            val hidden = running.filter { it.optString("tag") in collapsed }
+            // ab 1.82: stummgeschaltete leuchten nicht
+            val hidden = running.filter { it.optString("tag") in collapsed && !muted(it.optString("tag")) }
             glow?.let { g ->
                 if (hidden.isEmpty()) { g.stop(); g.visibility = View.GONE }
                 else { g.visibility = View.VISIBLE; g.show(hidden.map { accent(data(it)) }.distinct().takeLast(3), glowStyle()) }
@@ -484,7 +498,8 @@ object Notifications {
                 ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = a.dpi(8) })
         }
         handler.removeCallbacks(expire)
-        items.mapNotNull { if (it.has("expires")) it.optLong("expires") else null }.minOrNull()?.let { handler.postDelayed(expire, maxOf(500L, it - now)) }
+        (items.mapNotNull { if (it.has("expires")) it.optLong("expires") else null } + listOf(mutedUntil()).filter { it > now })
+            .minOrNull()?.let { handler.postDelayed(expire, maxOf(500L, it - now)) }
         onChange?.invoke()
         SettingsUi.update()
     }

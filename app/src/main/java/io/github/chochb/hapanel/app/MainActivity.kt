@@ -126,7 +126,7 @@ class MainActivity : Activity(), HaClient.Listener {
         intent.getStringExtra("nav")?.let { navigate(it); return }
         // Diagnose Bildschirmschoner: --es screen on|off|state oder JSON wie von der Integration
         intent.getStringExtra("screen")?.let { v ->
-            when (v) { "on" -> Screen.setOn(true); "off" -> Screen.setOn(false); "state" -> {}; else -> runCatching { Screen.configure(JSONObject(v)) } }
+            when (v) { "on" -> Screen.setOn(true, "Befehl"); "off" -> Screen.setOn(false, "Befehl"); "state" -> {}; else -> runCatching { Screen.configure(JSONObject(v)) } }
             AppLog.add("Bildschirm: ${Screen.state()}"); return
         }
         // Diagnose: Detail-Dialog einer Entität öffnen (adb … --es more_info light.x)

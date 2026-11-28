@@ -136,7 +136,7 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
         { v -> if (v >= 60) "${(v / 60).toInt()}:${"%02d".format((v % 60).toInt())} min" else "${v.toInt()} s" }) { localScreen("delay", it.toInt()) }
     switchRow(sBox, "mdi:motion-sensor", "Bei Annäherung aufwecken", { Screen.wakeProximity }) { localScreen("wake_proximity", it) }
     switchRow(sBox, "mdi:gesture-tap", "Durch Berührung aufwecken", { Screen.wakeTouch }) { localScreen("wake_touch", it) }
-    actionRow(sBox, "mdi:power-sleep", "Bildschirm ausschalten", "Aus") { Screen.setOn(false) }
+    actionRow(sBox, "mdi:power-sleep", "Bildschirm ausschalten", "Aus") { Screen.setOn(false, "Einstellungen") }
 
     // --- Darstellung ---
     val (lookCard, lBox) = card("Darstellung", "mdi:palette-outline")
