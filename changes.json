@@ -1,426 +1,66 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
-    {
-      "version": "2.12",
-      "date": "2026-11-29",
-      "kind": "app",
-      "type": "view",
-      "text": "Kopf der Ansicht (HP-094): layout start/center/responsive, Badges oben/unten, badges_wrap scroll (eine Zeile mit Bildlauf); Entity-Badge zeigt fehlende Entität als Fehler"
-    },
-    {
-      "version": "2.12",
-      "date": "2026-11-29",
-      "kind": "app",
-      "type": "bluetooth",
-      "text": "Bluetooth-Proxy (HP-095): Display meldet sich als ESPHome-Gerät (Port 6053) und leitet BLE-Pakete passiv an HA weiter; Schalter in der Integration ab 0.54.0"
-    },
-    {
-      "version": "2.12",
-      "date": "2026-11-29",
-      "kind": "app",
-      "type": "image",
-      "text": "Bilder vorladen (HP-096): Mediaplayer-Cover, Bild-Entitäten und Bildkarten liegen beim Seitenwechsel schon bereit; Cover laden bei Token-Wechsel nicht mehr neu"
-    },
-    {
-      "version": "2.10",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "tile",
-      "text": "Regler (Kachel-Helligkeit, Balken): waagerechter Strich mittig auf X2 (Android 8.1) – abgerundeter Zuschnitt per View-Outline statt clipPath"
-    },
-    {
-      "version": "2.09",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "notification",
-      "text": "Mitteilungsstapel: Ränder hinter der vordersten Karte in deren Höhe (2.08 reichten sie bis zum unteren Bildrand)"
-    },
-    {
-      "version": "2.08",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "notification",
-      "text": "Mitteilungen: mehrere offene wie iOS gestapelt (neueste vorn, Ränder dahinter); Tippen klappt den Stapel untereinander auf (Kopf: Anzahl, Weniger, Alle löschen); in der Liste seitlich wischen löscht"
-    },
-    {
-      "version": "2.07",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "proximity",
-      "text": "Näherung XL: gpio F5/F6 gilt ab Start als Näherungssensor (Entität bleibt), Annäherung über gpio weckt den Bildschirm"
-    },
-    {
-      "version": "2.06",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "memory",
-      "text": "Speicher (HP-049): Bereinigung in Ruhe alle 2 min und nach Neuaufbau, Caches bei Speichermangel leeren, Schatten-Cache nach Bytes (16 MB)"
-    },
-    {
-      "version": "2.05",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "notification",
-      "text": "Mitteilungen (HP-089): entityId:<id> bzw. nur data.entity_id öffnet die Ansicht, auf der die Entität steht, und dort Mehr-Infos; sonst Mehr-Infos als Pop-up"
-    },
-    {
-      "version": "2.04",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "screen",
-      "text": "Bildschirm (HP-090): Seite beim Einschalten wird schon nach 10 s aus gesetzt (kein Sprung beim Einschalten); kürzer aus = Seite bleibt"
-    },
-    {
-      "version": "2.03",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "thermostat",
-      "text": "Thermostat: ohne HA nach 1 min eigenständig (Schalter „Ohne HA eigenständig“): Dashboard aus, nur Ansicht „Thermostat“ (Startseite) und Einstellungsseite; mit HA wieder das Dashboard"
-    },
-    {
-      "version": "2.03",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "screen",
-      "text": "Bildschirm (HP-090): Seite beim Einschalten wählbar (home_view: Pfad/Nummer, Standard Startseite)"
-    },
-    {
-      "version": "2.02",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "more-info",
-      "text": "Details (HP-024): ab 870 × 500 CSS-px mittiger Dialog (580 breit) statt Unterblatt über die volle Breite, wie ha-adaptive-dialog (XL quer)"
-    },
-    {
-      "version": "2.02",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "more-info",
-      "text": "Details (HP-027): Unterblatt am Griff oder an der Kopfzeile nach unten ziehen schließt es"
-    },
-    {
-      "version": "2.02",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "screen",
-      "text": "Bildschirm (HP-090): Einstellung „Beim Einschalten zur Startseite“ (Integration ab 0.51.0) springt beim Einschalten auf die erste Ansicht und schließt offene Details"
-    },
-    {
-      "version": "2.01",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "gestures",
-      "text": "Gesten (HP-068): Wischen vom Rand (from_left/right/top/bottom) als Ereignis „Wischen“; Tippgesten (Doppel-/Dreifachtippen, lang drücken, mit 2–3 Fingern auch einfaches Tippen) als Ereignis „Tippen“ an HA (Integration ab 0.50.0)."
-    },
-    {
-      "version": "2.01",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "swipe",
-      "text": "Notch (HP-068): bleibt nach dem Umblättern 1,2 s stehen statt mit der alten Seite zu verschwinden."
-    },
-    {
-      "version": "2.00",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "swipe",
-      "text": "Wischen (HP-068): Ebenen beim Losgehen nicht mehr im UI-Thread bauen (am X2 133 ms Eingabe-Stau zu Beginn)."
-    },
-    {
-      "version": "1.99",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "swipe",
-      "text": "Wischen flüssiger (HP-068): Nachbarseiten liegen in Ruhe schon bereit, Ebenen werden beim ersten waagerechten Fingerweg gebaut statt im ersten Bild des Wischens."
-    },
-    {
-      "version": "1.99",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "swipe",
-      "text": "Notch beim Wischen (HP-068): oben in der Mitte Symbol und Titel der Zielseite; Symbol in der Primärfarbe, sobald Loslassen umblättert."
-    },
-    {
-      "version": "1.99",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "gestures",
-      "text": "Gesten (HP-068): Tippen, lang drücken, wischen, auch mit 2–3 Fingern; Kombinationen in den Einstellungen aufnehmen und als Systemfunktion (App-Neustart, Einstellungen, Startansicht, Neu verbinden) oder als Ereignis „Geste“ an HA belegen. Werkseinstellung: 5× Tippen + nach unten wischen = App-Neustart. Wischen mit 2–3 Fingern geht als Ereignis „Wischen“ an HA (right_2 …)."
-    },
-    {
-      "version": "1.98",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "thermostat",
-      "text": "Bluetooth-Sensor: wieder Dauersuche (Modus BALANCED, Neustart alle 15 min) statt kurzer Suchfenster; am XL kamen damit keine Messwerte an. Erster Messwert und unlesbare Pakete stehen im Protokoll."
-    },
-    {
-      "version": "1.97",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "thermostat",
-      "text": "Thermostat: Voreinstellung „Abwesend“ mit eigener Temperatur (Standard 16 °C), gilt bis zur Aufhebung, auch ohne HA. Letzte Trennung von HA (Zeit, Grund, Dauer) geht an die Integration (ab 0.47.0)."
-    },
-    {
-      "version": "1.96",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "thermostat",
-      "text": "Bluetooth-Sensor: Suchfenster wirken jetzt wirklich (20 s alle 2 min). Bis 1.95 startete der Thermostat-Takt die Suche alle 30 s neu."
-    },
-    {
-      "version": "1.95",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "thermostat",
-      "text": "Thermostat: eingebauter Temperatursensor des Displays als Quelle wählbar (Integration ab 0.46.2); Bluetooth-Sensor nur noch in kurzen Suchfenstern (bis 20 s alle 2 min) statt Dauersuche, die am X2 das WLAN störte."
-    },
-    {
-      "version": "1.94",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "voice",
-      "text": "Sprachassistent (HP-085): Aktivwort auf dem Display (microWakeWord: Okay Nabu, Hey Jarvis, Alexa, Hey Mycroft), danach Sprache an den Assistenten von HA (Assist-Satellit, Integration ab 0.46.0), Antwort und Ansagen über den Lautsprecher; Einstellungen in der Seitenleiste HA Panel."
-    },
-    {
-      "version": "1.93",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "thermostat",
-      "text": "Thermostat auf dem Display (HP-083): regelt Relais selbst nach Zeitplan/Voreinstellungen, liest BTHome-/SwitchBot-Sensor per BLE, Rückfall Sensor in HA; Ansicht Thermostat, Zeitplan-Editor, ohne HA im Vordergrund; Integration ab 0.45.0."
-    },
-    {
-      "version": "1.93",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "einstellungen",
-      "text": "Einstellungen: Karte Update (bereitgestellte Version, Änderungen, Installieren) und Mitteilungen Wecken/Anzeigedauer (HP-077); in HA abgewählte Funktionen werden nicht mehr gelesen/gemeldet (HP-086)."
-    },
-    {
-      "version": "1.92",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "einstellungen",
-      "text": "Zoom bis CSS-Breite 240 px (X2/X2i bis 170 %), wie Integration 0.44.1 (HP-087)."
-    },
-    {
-      "version": "1.91",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "einstellungen",
-      "text": "Zoom auf der Einstellungsseite als Faktor der Systemdichte (5-%-Stufen, 100 % = System, nur bedienbarer Bereich) wie Integration 0.44.0 (HP-087)."
-    },
-    {
-      "version": "1.90",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "geraet",
-      "text": "App meldet ihre Version aus dem Paket (1.89 meldete fälschlich 1.88, HA bot das Update deshalb weiter an)."
-    },
-    {
-      "version": "1.89",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "geraet",
-      "text": "Integration kann die App neu starten (restart_app, HP-080); X2i ohne Ein/Aus-Taste, Eingang 1 mit Startwert (gemerkter Pegel, sonst offen) statt nicht verfügbar (HP-082)."
-    },
-    {
-      "version": "1.88",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "mitteilungen",
-      "text": "Mitteilungston über die Medien-Lautstärke (Mitteilungs-Stream ist an den Displays oft stumm); Einstellungsseite: Ton testen."
-    },
-    {
-      "version": "1.87",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "mitteilungen",
-      "text": "Stumm-Auswahl direkt in der Mitteilung statt Dialog; Ton einstellbar (Aus/Nur wichtige/Immer), je Mitteilung data.sound true/false."
-    },
-    {
-      "version": "1.86",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "mitteilungen",
-      "text": "Stumm/Löschen hinter der Mitteilung reagieren auf Tippen (vorher schloss Tippen nur die Leiste)."
-    },
-    {
-      "version": "1.85",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "mitteilungen",
-      "text": "Wischen nach oben/unten/rechts blendet nur aus (Leuchtbalken bzw. Wischen vom Rand zeigt wieder an); löschen nur nach links."
-    },
-    {
-      "version": "1.84",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "mitteilungen",
-      "text": "Mitteilungssteuerung wie iOS: halb nach links wischen zeigt Stumm und Löschen, ganz nach links löscht; kein X mehr; Halten zeigt die Tasten der Mitteilung (Stumm nicht mehr beim Halten)."
-    },
-    {
-      "version": "1.83",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "mitteilungen",
-      "text": "Wegwischen (jede Richtung) entfernt eine Mitteilung, auch auf Tasten/Bild; Live-Aktivitäten in voller Größe ohne doppeltes Banner beim Tippen; Leuchtbalken solange Mitteilungen offen sind, Tippen zeigt sie wieder."
-    },
-    {
-      "version": "1.82",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "mitteilungen",
-      "text": "Stumm: kein Leuchtbalken für stumme Aktivitäten; Abgleich mit HA-Schalter Mitteilungen stumm (Integration 0.42.0)."
-    },
-    {
-      "version": "1.82",
-      "date": "2026-11-28",
-      "kind": "app",
-      "type": "bildschirm",
-      "text": "Ohne Bildschirmschoner weckt Neuverbinden bzw. die Ruhezustand-Taste das Display nicht mehr (vorher kurzes An/Aus bzw. Dauer-An); Log nennt die Weckquelle."
-    },
-    {
-      "version": "1.81",
-      "date": "2026-11-27",
-      "kind": "app",
-      "type": "mitteilungen",
-      "text": "Halten an einer Mitteilung (ohne hold_action): Auswahl Stumm – diese Mitteilung, alle laufenden (bei mehreren), alle für 15 Min/1 Std/4 Std/bis 7 Uhr; stumm = kein Banner, Ton, Wecken. Einstellungsseite: Zeile Stumm (Tippen hebt auf)."
-    },
-    {
-      "version": "1.80",
-      "date": "2026-11-27",
-      "kind": "app",
-      "type": "mitteilungen",
-      "text": "Wegschieben robuster (Richtung nach 8 dp festgelegt, 20 dp oder Schwung reichen, Gegenrichtung federt); Einstellungen: Position oben/Mitte/unten, Abstand zum Rand, Wegschieben nach oben/unten (Leuchtbalken am jeweiligen Rand), zur Seite links/rechts/beide/aus."
-    },
-    {
-      "version": "1.79",
-      "date": "2026-11-27",
-      "kind": "app",
-      "type": "mitteilungen",
-      "text": "Tippen und Halten an Mitteilungen: tap_action/hold_action wie im Dashboard (navigate, more-info, toggle, perform-action, url) oder als Text (Pfad, entityId:, #pop-up), sonst clickAction/longClickAction; entity_id allein öffnet Mehr-Infos."
-    },
-    {
-      "version": "1.78",
-      "date": "2026-11-27",
-      "kind": "app",
-      "type": "mitteilungen",
-      "text": "Live-Aktivitäten nach oben wegwischbar; solange sie laufen, leuchtet ein Balken am oberen Rand (Farbe der Mitteilung, sonst Theme; Pulsieren/Leuchten/Linie/Aus auf der Einstellungsseite). Tippen oder nach unten wischen am Balken zeigt alle wieder."
-    },
-    {
-      "version": "1.77",
-      "date": "2026-11-27",
-      "kind": "app",
-      "type": "mitteilungen",
-      "text": "Banner und Live-Leiste deckend (Glas-Themes ließen die Seite durchscheinen)."
-    },
-    {
-      "version": "1.76",
-      "date": "2026-11-27",
-      "kind": "app",
-      "type": "mitteilungen",
-      "text": "Mitteilungen aus notify.hapanel_<display> (Integration 0.41.0, Companion-Format): Banner oben im Theme mit Symbol, Farbe, Bild und Tasten; Live-Aktivitäten (live_update) als Leiste mit Fortschritt und Countdown; Liste auf der Einstellungsseite (HP-074/HP-075)."
-    },
-    {
-      "version": "1.75",
-      "date": "2026-11-27",
-      "kind": "app",
-      "type": "einstellungen",
-      "text": "Einstellungsseite per Pfad /<dashboard>/__settings aufrufbar (Intent nav, für HA Panel Dev)."
-    },
-    {
-      "version": "1.74",
-      "date": "2026-11-27",
-      "kind": "app",
-      "type": "einstellungen",
-      "text": "Einstellungsseite: Symbole vor den Kartentiteln mittig zur Titelzeile und bündig mit den Zeilensymbolen (waren nach unten/links versetzt)."
-    },
-    {
-      "version": "1.73",
-      "date": "2026-11-27",
-      "kind": "app",
-      "type": "bildschirm",
-      "text": "Weckgeste wirkt (HP-073): Die Berührung, die den Bildschirm weckt, geht an die Ansicht weiter; Wischen wechselt also gleich die Seite. Nur ein reines Tippen beim Wecken löst keine Aktion aus (Schutz vor Fehlbedienung im Dunkeln). Ohne „Durch Berührung aufwecken“ unverändert verschluckt."
-    },
-    {
-      "version": "1.72",
-      "date": "2026-11-27",
-      "kind": "app",
-      "type": "einstellungen",
-      "text": "Einstellungsseite (HP-072): feste Seite links der Startseite (Wischen nach rechts, Zahnrad-Reiter), im Theme des Dashboards wie Entitäten-Karten. Bildschirm (Helligkeit, Automatik, Bildschirmschoner, Aufwecken), Darstellung (Modus, Theme, Dunkelmodus, Zoom, Titelleiste), Verbindung (Status, HA-Adresse änderbar, Dashboard, IP, Version), Wiederherstellung (neu verbinden, App-Neustart, Zwischenspeicher leeren, Zoom/Theme zurücksetzen, adb, Protokoll). Geht ohne HA und vor der Einrichtung; Änderungen ohne Verbindung werden bei der nächsten Anmeldung an die Integration (ab 0.40.0) gemeldet."
-    },
-    {
-      "version": "1.71",
-      "date": "2026-11-27",
-      "kind": "app",
-      "type": "hardware",
-      "text": "Lux ohne je gemessenen oder gemerkten Wert: nach 6 s 0 lx statt „nicht verfügbar“ (HP-070; Sensor meldet im Dunkeln nie)."
-    },
-    {
-      "version": "1.70",
-      "date": "2026-11-27",
-      "kind": "feature",
-      "type": "media-player-playback",
-      "text": "Tasten erscheinen auch mit den Dienstnamen aus dem HA-Editor (media_previous_track, media_play_pause, media_next_track); vorher blieb die Leiste leer (Bad, HP-050-Test)."
-    },
-    {
-      "version": "1.70",
-      "date": "2026-11-27",
-      "kind": "feature",
-      "type": "media-player-volume-slider",
-      "text": "Stummschalt-Taste wird beim Zustand geprüft statt beim Aufbau; fehlte, wenn die Karte vor dem ersten Zustand gebaut wurde. Gleiches für media-player-volume-buttons."
-    },
-    {
-      "version": "1.69",
-      "date": "2026-11-27",
-      "kind": "app",
-      "type": "hardware",
-      "text": "Lux und Näherung haben nach dem Start sofort einen Wert (HP-070): ohne Messwert nach 2 s meldet sich die App einmal neu am Lichtsensor an, nach 6 s gilt der zuletzt gemessene Lux-Wert bzw. Näherung „frei“; der nächste echte Messwert ersetzt ihn."
-    },
-    {
-      "version": "1.68",
-      "date": "2026-11-27",
-      "kind": "app",
-      "type": "code",
-      "text": "Aufräumen ohne Verhaltensänderung (HP-061, HP-062): große Dateien aufgeteilt (MainActivity, Bubble, Clock-Weather, Mushroom; keine Datei über 800 Zeilen), Vorlagen-Hilfen und Ereignis-Zerlegung von subscribe_entities testbar ausgelagert, 68 Unit-Tests."
-    },
-    {
-      "version": "1.67",
-      "date": "2026-11-27",
-      "kind": "app",
-      "type": "autostart",
-      "text": "Absturz ohne System-Dialog (HP-060): Bei übernommenem Absturz (Autostart an) beendet die App ihren Prozess selbst, damit „HA Panel wurde beendet“ nicht über dem neu gestarteten Dashboard stehen bleibt."
-    },
-    {
-      "version": "1.66",
-      "date": "2026-11-27",
-      "kind": "app",
-      "type": "autostart",
-      "text": "Selbstneustart nach Absturz (HP-060): Ein unerwarteter Fehler plant den Start der Oberfläche in 2 s (AlarmManager), höchstens 3-mal in 5 min; danach nur noch der Wächter des Autostart-Dienstes. Absturz und Entscheidung stehen im App-Log. Aus, wenn Autostart aus ist."
-    },
-    {
-      "version": "1.65",
-      "date": "2026-11-27",
-      "kind": "card",
-      "type": "picture-entity",
-      "text": "Kamerabild (HP-064): camera_view: live zeigt das Live-Bild der Kamera (HLS über camera/stream, stumm, Standbild bis zum ersten Frame, nur solange sichtbar, bei Abbruch bis zu 6 neue Versuche alle 10 s). Ohne live wird das Standbild wie in HA alle 10 s erneuert. Gilt auch für picture-glance mit camera_image."
-    },
-    {
-      "version": "1.65",
-      "date": "2026-11-27",
-      "kind": "app",
-      "type": "verbindung",
-      "text": "Zusatz-Abos (HP-059): Entitäten außerhalb des Dashboard-Abos (Detail-Dialog, Energie-Karten, Badges) teilen ein gemeinsames subscribe_entities mit Referenzzählung statt je eines eigenen Abos; nach Neuabo des Dashboards werden sie neu angefordert."
-    },
-    {
-      "version": "1.65",
-      "date": "2026-11-27",
-      "kind": "app",
-      "type": "intern",
-      "text": "Intern: 48 Unit-Tests für Vorlagen, Sichtbarkeit, Rasterplatzierung, Entitäts-Diffs (HP-062); Quelltext in Ordner nach Fachbereich (HP-061). Kein sichtbarer Unterschied."
-    },
+    {"version": "2.12", "date": "2026-11-29", "kind": "app", "type": "view", "text": "Kopf der Ansicht (HP-094): layout start/center/responsive, Badges oben/unten, badges_wrap scroll (eine Zeile mit Bildlauf); Entity-Badge zeigt fehlende Entität als Fehler"},
+    {"version": "2.12", "date": "2026-11-29", "kind": "app", "type": "bluetooth", "text": "Bluetooth-Proxy (HP-095): Display meldet sich als ESPHome-Gerät (Port 6053) und leitet BLE-Pakete passiv an HA weiter; Schalter in der Integration ab 0.54.0"},
+    {"version": "2.12", "date": "2026-11-29", "kind": "app", "type": "image", "text": "Bilder vorladen (HP-096): Mediaplayer-Cover, Bild-Entitäten und Bildkarten liegen beim Seitenwechsel schon bereit; Cover laden bei Token-Wechsel nicht mehr neu"},
+    {"version": "2.10", "date": "2026-11-28", "kind": "app", "type": "tile", "text": "Regler (Kachel-Helligkeit, Balken): waagerechter Strich mittig auf X2 (Android 8.1) – abgerundeter Zuschnitt per View-Outline statt clipPath"},
+    {"version": "2.09", "date": "2026-11-28", "kind": "app", "type": "notification", "text": "Mitteilungsstapel: Ränder hinter der vordersten Karte in deren Höhe (2.08 reichten sie bis zum unteren Bildrand)"},
+    {"version": "2.08", "date": "2026-11-28", "kind": "app", "type": "notification", "text": "Mitteilungen: mehrere offene wie iOS gestapelt (neueste vorn, Ränder dahinter); Tippen klappt den Stapel untereinander auf (Kopf: Anzahl, Weniger, Alle löschen); in der Liste seitlich wischen löscht"},
+    {"version": "2.07", "date": "2026-11-28", "kind": "app", "type": "proximity", "text": "Näherung XL: gpio F5/F6 gilt ab Start als Näherungssensor (Entität bleibt), Annäherung über gpio weckt den Bildschirm"},
+    {"version": "2.06", "date": "2026-11-28", "kind": "app", "type": "memory", "text": "Speicher (HP-049): Bereinigung in Ruhe alle 2 min und nach Neuaufbau, Caches bei Speichermangel leeren, Schatten-Cache nach Bytes (16 MB)"},
+    {"version": "2.05", "date": "2026-11-28", "kind": "app", "type": "notification", "text": "Mitteilungen (HP-089): entityId:<id> bzw. nur data.entity_id öffnet die Ansicht, auf der die Entität steht, und dort Mehr-Infos; sonst Mehr-Infos als Pop-up"},
+    {"version": "2.04", "date": "2026-11-28", "kind": "app", "type": "screen", "text": "Bildschirm (HP-090): Seite beim Einschalten wird schon nach 10 s aus gesetzt (kein Sprung beim Einschalten); kürzer aus = Seite bleibt"},
+    {"version": "2.03", "date": "2026-11-28", "kind": "app", "type": "thermostat", "text": "Thermostat: ohne HA nach 1 min eigenständig (Schalter „Ohne HA eigenständig“): Dashboard aus, nur Ansicht „Thermostat“ (Startseite) und Einstellungsseite; mit HA wieder das Dashboard"},
+    {"version": "2.03", "date": "2026-11-28", "kind": "app", "type": "screen", "text": "Bildschirm (HP-090): Seite beim Einschalten wählbar (home_view: Pfad/Nummer, Standard Startseite)"},
+    {"version": "2.02", "date": "2026-11-28", "kind": "app", "type": "more-info", "text": "Details (HP-024): ab 870 × 500 CSS-px mittiger Dialog (580 breit) statt Unterblatt über die volle Breite, wie ha-adaptive-dialog (XL quer)"},
+    {"version": "2.02", "date": "2026-11-28", "kind": "app", "type": "more-info", "text": "Details (HP-027): Unterblatt am Griff oder an der Kopfzeile nach unten ziehen schließt es"},
+    {"version": "2.02", "date": "2026-11-28", "kind": "app", "type": "screen", "text": "Bildschirm (HP-090): Einstellung „Beim Einschalten zur Startseite“ (Integration ab 0.51.0) springt beim Einschalten auf die erste Ansicht und schließt offene Details"},
+    {"version": "2.01", "date": "2026-11-28", "kind": "app", "type": "gestures", "text": "Gesten (HP-068): Wischen vom Rand (from_left/right/top/bottom) als Ereignis „Wischen“; Tippgesten (Doppel-/Dreifachtippen, lang drücken, mit 2–3 Fingern auch einfaches Tippen) als Ereignis „Tippen“ an HA (Integration ab 0.50.0)."},
+    {"version": "2.01", "date": "2026-11-28", "kind": "app", "type": "swipe", "text": "Notch (HP-068): bleibt nach dem Umblättern 1,2 s stehen statt mit der alten Seite zu verschwinden."},
+    {"version": "2.00", "date": "2026-11-28", "kind": "app", "type": "swipe", "text": "Wischen (HP-068): Ebenen beim Losgehen nicht mehr im UI-Thread bauen (am X2 133 ms Eingabe-Stau zu Beginn)."},
+    {"version": "1.99", "date": "2026-11-28", "kind": "app", "type": "swipe", "text": "Wischen flüssiger (HP-068): Nachbarseiten liegen in Ruhe schon bereit, Ebenen werden beim ersten waagerechten Fingerweg gebaut statt im ersten Bild des Wischens."},
+    {"version": "1.99", "date": "2026-11-28", "kind": "app", "type": "swipe", "text": "Notch beim Wischen (HP-068): oben in der Mitte Symbol und Titel der Zielseite; Symbol in der Primärfarbe, sobald Loslassen umblättert."},
+    {"version": "1.99", "date": "2026-11-28", "kind": "app", "type": "gestures", "text": "Gesten (HP-068): Tippen, lang drücken, wischen, auch mit 2–3 Fingern; Kombinationen in den Einstellungen aufnehmen und als Systemfunktion (App-Neustart, Einstellungen, Startansicht, Neu verbinden) oder als Ereignis „Geste“ an HA belegen. Werkseinstellung: 5× Tippen + nach unten wischen = App-Neustart. Wischen mit 2–3 Fingern geht als Ereignis „Wischen“ an HA (right_2 …)."},
+    {"version": "1.98", "date": "2026-11-28", "kind": "app", "type": "thermostat", "text": "Bluetooth-Sensor: wieder Dauersuche (Modus BALANCED, Neustart alle 15 min) statt kurzer Suchfenster; am XL kamen damit keine Messwerte an. Erster Messwert und unlesbare Pakete stehen im Protokoll."},
+    {"version": "1.97", "date": "2026-11-28", "kind": "app", "type": "thermostat", "text": "Thermostat: Voreinstellung „Abwesend“ mit eigener Temperatur (Standard 16 °C), gilt bis zur Aufhebung, auch ohne HA. Letzte Trennung von HA (Zeit, Grund, Dauer) geht an die Integration (ab 0.47.0)."},
+    {"version": "1.96", "date": "2026-11-28", "kind": "app", "type": "thermostat", "text": "Bluetooth-Sensor: Suchfenster wirken jetzt wirklich (20 s alle 2 min). Bis 1.95 startete der Thermostat-Takt die Suche alle 30 s neu."},
+    {"version": "1.95", "date": "2026-11-28", "kind": "app", "type": "thermostat", "text": "Thermostat: eingebauter Temperatursensor des Displays als Quelle wählbar (Integration ab 0.46.2); Bluetooth-Sensor nur noch in kurzen Suchfenstern (bis 20 s alle 2 min) statt Dauersuche, die am X2 das WLAN störte."},
+    {"version": "1.94", "date": "2026-11-28", "kind": "app", "type": "voice", "text": "Sprachassistent (HP-085): Aktivwort auf dem Display (microWakeWord: Okay Nabu, Hey Jarvis, Alexa, Hey Mycroft), danach Sprache an den Assistenten von HA (Assist-Satellit, Integration ab 0.46.0), Antwort und Ansagen über den Lautsprecher; Einstellungen in der Seitenleiste HA Panel."},
+    {"version": "1.93", "date": "2026-11-28", "kind": "app", "type": "thermostat", "text": "Thermostat auf dem Display (HP-083): regelt Relais selbst nach Zeitplan/Voreinstellungen, liest BTHome-/SwitchBot-Sensor per BLE, Rückfall Sensor in HA; Ansicht Thermostat, Zeitplan-Editor, ohne HA im Vordergrund; Integration ab 0.45.0."},
+    {"version": "1.93", "date": "2026-11-28", "kind": "app", "type": "einstellungen", "text": "Einstellungen: Karte Update (bereitgestellte Version, Änderungen, Installieren) und Mitteilungen Wecken/Anzeigedauer (HP-077); in HA abgewählte Funktionen werden nicht mehr gelesen/gemeldet (HP-086)."},
+    {"version": "1.92", "date": "2026-11-28", "kind": "app", "type": "einstellungen", "text": "Zoom bis CSS-Breite 240 px (X2/X2i bis 170 %), wie Integration 0.44.1 (HP-087)."},
+    {"version": "1.91", "date": "2026-11-28", "kind": "app", "type": "einstellungen", "text": "Zoom auf der Einstellungsseite als Faktor der Systemdichte (5-%-Stufen, 100 % = System, nur bedienbarer Bereich) wie Integration 0.44.0 (HP-087)."},
+    {"version": "1.90", "date": "2026-11-28", "kind": "app", "type": "geraet", "text": "App meldet ihre Version aus dem Paket (1.89 meldete fälschlich 1.88, HA bot das Update deshalb weiter an)."},
+    {"version": "1.89", "date": "2026-11-28", "kind": "app", "type": "geraet", "text": "Integration kann die App neu starten (restart_app, HP-080); X2i ohne Ein/Aus-Taste, Eingang 1 mit Startwert (gemerkter Pegel, sonst offen) statt nicht verfügbar (HP-082)."},
+    {"version": "1.88", "date": "2026-11-28", "kind": "app", "type": "mitteilungen", "text": "Mitteilungston über die Medien-Lautstärke (Mitteilungs-Stream ist an den Displays oft stumm); Einstellungsseite: Ton testen."},
+    {"version": "1.87", "date": "2026-11-28", "kind": "app", "type": "mitteilungen", "text": "Stumm-Auswahl direkt in der Mitteilung statt Dialog; Ton einstellbar (Aus/Nur wichtige/Immer), je Mitteilung data.sound true/false."},
+    {"version": "1.86", "date": "2026-11-28", "kind": "app", "type": "mitteilungen", "text": "Stumm/Löschen hinter der Mitteilung reagieren auf Tippen (vorher schloss Tippen nur die Leiste)."},
+    {"version": "1.85", "date": "2026-11-28", "kind": "app", "type": "mitteilungen", "text": "Wischen nach oben/unten/rechts blendet nur aus (Leuchtbalken bzw. Wischen vom Rand zeigt wieder an); löschen nur nach links."},
+    {"version": "1.84", "date": "2026-11-28", "kind": "app", "type": "mitteilungen", "text": "Mitteilungssteuerung wie iOS: halb nach links wischen zeigt Stumm und Löschen, ganz nach links löscht; kein X mehr; Halten zeigt die Tasten der Mitteilung (Stumm nicht mehr beim Halten)."},
+    {"version": "1.83", "date": "2026-11-28", "kind": "app", "type": "mitteilungen", "text": "Wegwischen (jede Richtung) entfernt eine Mitteilung, auch auf Tasten/Bild; Live-Aktivitäten in voller Größe ohne doppeltes Banner beim Tippen; Leuchtbalken solange Mitteilungen offen sind, Tippen zeigt sie wieder."},
+    {"version": "1.82", "date": "2026-11-28", "kind": "app", "type": "mitteilungen", "text": "Stumm: kein Leuchtbalken für stumme Aktivitäten; Abgleich mit HA-Schalter Mitteilungen stumm (Integration 0.42.0)."},
+    {"version": "1.82", "date": "2026-11-28", "kind": "app", "type": "bildschirm", "text": "Ohne Bildschirmschoner weckt Neuverbinden bzw. die Ruhezustand-Taste das Display nicht mehr (vorher kurzes An/Aus bzw. Dauer-An); Log nennt die Weckquelle."},
+    {"version": "1.81", "date": "2026-11-27", "kind": "app", "type": "mitteilungen", "text": "Halten an einer Mitteilung (ohne hold_action): Auswahl Stumm – diese Mitteilung, alle laufenden (bei mehreren), alle für 15 Min/1 Std/4 Std/bis 7 Uhr; stumm = kein Banner, Ton, Wecken. Einstellungsseite: Zeile Stumm (Tippen hebt auf)."},
+    {"version": "1.80", "date": "2026-11-27", "kind": "app", "type": "mitteilungen", "text": "Wegschieben robuster (Richtung nach 8 dp festgelegt, 20 dp oder Schwung reichen, Gegenrichtung federt); Einstellungen: Position oben/Mitte/unten, Abstand zum Rand, Wegschieben nach oben/unten (Leuchtbalken am jeweiligen Rand), zur Seite links/rechts/beide/aus."},
+    {"version": "1.79", "date": "2026-11-27", "kind": "app", "type": "mitteilungen", "text": "Tippen und Halten an Mitteilungen: tap_action/hold_action wie im Dashboard (navigate, more-info, toggle, perform-action, url) oder als Text (Pfad, entityId:, #pop-up), sonst clickAction/longClickAction; entity_id allein öffnet Mehr-Infos."},
+    {"version": "1.78", "date": "2026-11-27", "kind": "app", "type": "mitteilungen", "text": "Live-Aktivitäten nach oben wegwischbar; solange sie laufen, leuchtet ein Balken am oberen Rand (Farbe der Mitteilung, sonst Theme; Pulsieren/Leuchten/Linie/Aus auf der Einstellungsseite). Tippen oder nach unten wischen am Balken zeigt alle wieder."},
+    {"version": "1.77", "date": "2026-11-27", "kind": "app", "type": "mitteilungen", "text": "Banner und Live-Leiste deckend (Glas-Themes ließen die Seite durchscheinen)."},
+    {"version": "1.76", "date": "2026-11-27", "kind": "app", "type": "mitteilungen", "text": "Mitteilungen aus notify.hapanel_<display> (Integration 0.41.0, Companion-Format): Banner oben im Theme mit Symbol, Farbe, Bild und Tasten; Live-Aktivitäten (live_update) als Leiste mit Fortschritt und Countdown; Liste auf der Einstellungsseite (HP-074/HP-075)."},
+    {"version": "1.75", "date": "2026-11-27", "kind": "app", "type": "einstellungen", "text": "Einstellungsseite per Pfad /<dashboard>/__settings aufrufbar (Intent nav, für HA Panel Dev)."},
+    {"version": "1.74", "date": "2026-11-27", "kind": "app", "type": "einstellungen", "text": "Einstellungsseite: Symbole vor den Kartentiteln mittig zur Titelzeile und bündig mit den Zeilensymbolen (waren nach unten/links versetzt)."},
+    {"version": "1.73", "date": "2026-11-27", "kind": "app", "type": "bildschirm", "text": "Weckgeste wirkt (HP-073): Die Berührung, die den Bildschirm weckt, geht an die Ansicht weiter; Wischen wechselt also gleich die Seite. Nur ein reines Tippen beim Wecken löst keine Aktion aus (Schutz vor Fehlbedienung im Dunkeln). Ohne „Durch Berührung aufwecken“ unverändert verschluckt."},
+    {"version": "1.72", "date": "2026-11-27", "kind": "app", "type": "einstellungen", "text": "Einstellungsseite (HP-072): feste Seite links der Startseite (Wischen nach rechts, Zahnrad-Reiter), im Theme des Dashboards wie Entitäten-Karten. Bildschirm (Helligkeit, Automatik, Bildschirmschoner, Aufwecken), Darstellung (Modus, Theme, Dunkelmodus, Zoom, Titelleiste), Verbindung (Status, HA-Adresse änderbar, Dashboard, IP, Version), Wiederherstellung (neu verbinden, App-Neustart, Zwischenspeicher leeren, Zoom/Theme zurücksetzen, adb, Protokoll). Geht ohne HA und vor der Einrichtung; Änderungen ohne Verbindung werden bei der nächsten Anmeldung an die Integration (ab 0.40.0) gemeldet."},
+    {"version": "1.71", "date": "2026-11-27", "kind": "app", "type": "hardware", "text": "Lux ohne je gemessenen oder gemerkten Wert: nach 6 s 0 lx statt „nicht verfügbar“ (HP-070; Sensor meldet im Dunkeln nie)."},
+    {"version": "1.70", "date": "2026-11-27", "kind": "feature", "type": "media-player-playback", "text": "Tasten erscheinen auch mit den Dienstnamen aus dem HA-Editor (media_previous_track, media_play_pause, media_next_track); vorher blieb die Leiste leer (Bad, HP-050-Test)."},
+    {"version": "1.70", "date": "2026-11-27", "kind": "feature", "type": "media-player-volume-slider", "text": "Stummschalt-Taste wird beim Zustand geprüft statt beim Aufbau; fehlte, wenn die Karte vor dem ersten Zustand gebaut wurde. Gleiches für media-player-volume-buttons."},
+    {"version": "1.69", "date": "2026-11-27", "kind": "app", "type": "hardware", "text": "Lux und Näherung haben nach dem Start sofort einen Wert (HP-070): ohne Messwert nach 2 s meldet sich die App einmal neu am Lichtsensor an, nach 6 s gilt der zuletzt gemessene Lux-Wert bzw. Näherung „frei“; der nächste echte Messwert ersetzt ihn."},
+    {"version": "1.68", "date": "2026-11-27", "kind": "app", "type": "code", "text": "Aufräumen ohne Verhaltensänderung (HP-061, HP-062): große Dateien aufgeteilt (MainActivity, Bubble, Clock-Weather, Mushroom; keine Datei über 800 Zeilen), Vorlagen-Hilfen und Ereignis-Zerlegung von subscribe_entities testbar ausgelagert, 68 Unit-Tests."},
+    {"version": "1.67", "date": "2026-11-27", "kind": "app", "type": "autostart", "text": "Absturz ohne System-Dialog (HP-060): Bei übernommenem Absturz (Autostart an) beendet die App ihren Prozess selbst, damit „HA Panel wurde beendet“ nicht über dem neu gestarteten Dashboard stehen bleibt."},
+    {"version": "1.66", "date": "2026-11-27", "kind": "app", "type": "autostart", "text": "Selbstneustart nach Absturz (HP-060): Ein unerwarteter Fehler plant den Start der Oberfläche in 2 s (AlarmManager), höchstens 3-mal in 5 min; danach nur noch der Wächter des Autostart-Dienstes. Absturz und Entscheidung stehen im App-Log. Aus, wenn Autostart aus ist."},
+    {"version": "1.65", "date": "2026-11-27", "kind": "card", "type": "picture-entity", "text": "Kamerabild (HP-064): camera_view: live zeigt das Live-Bild der Kamera (HLS über camera/stream, stumm, Standbild bis zum ersten Frame, nur solange sichtbar, bei Abbruch bis zu 6 neue Versuche alle 10 s). Ohne live wird das Standbild wie in HA alle 10 s erneuert. Gilt auch für picture-glance mit camera_image."},
+    {"version": "1.65", "date": "2026-11-27", "kind": "app", "type": "verbindung", "text": "Zusatz-Abos (HP-059): Entitäten außerhalb des Dashboard-Abos (Detail-Dialog, Energie-Karten, Badges) teilen ein gemeinsames subscribe_entities mit Referenzzählung statt je eines eigenen Abos; nach Neuabo des Dashboards werden sie neu angefordert."},
+    {"version": "1.65", "date": "2026-11-27", "kind": "app", "type": "intern", "text": "Intern: 48 Unit-Tests für Vorlagen, Sichtbarkeit, Rasterplatzierung, Entitäts-Diffs (HP-062); Quelltext in Ordner nach Fachbereich (HP-061). Kein sichtbarer Unterschied."},
     {
       "version": "1.64",
       "date": "2026-11-27",
