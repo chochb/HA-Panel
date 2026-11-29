@@ -1,0 +1,35 @@
+name: Card request
+description: Ask for support of a Lovelace card (built-in or custom) in HA Panel
+title: "Card: "
+labels: ["card-request"]
+body:
+  - type: input
+    id: type
+    attributes:
+      label: Card type
+      description: As in the dashboard YAML, e.g. `custom:my-card` or `statistics-graph`
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source of the card
+      description: Repository URL and version (custom cards)
+  - type: textarea
+    id: yaml
+    attributes:
+      label: Example YAML
+      description: The card configuration from your dashboard (remove private data)
+      render: yaml
+    validations:
+      required: true
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot from Home Assistant
+      description: How the card looks in the HA frontend
+  - type: input
+    id: display
+    attributes:
+      label: Display model
+      description: X2, X2i or XL
