@@ -47,8 +47,10 @@ Neue Karten sind willkommen – siehe [CONTRIBUTING.md](CONTRIBUTING.md) und die
 ```
 ./gradlew testDebugUnitTest assembleDebug
 ```
-Der Debug-Build signiert mit `~/.android/hapanel-signing.keystore` (Alias `androiddebugkey`, Passwort `android`);
-für eigene Builds mit `keytool` anlegen (siehe `.github/workflows/ci.yml`).
+Der Debug-Build signiert mit `~/.android/hapanel-signing.keystore` (Alias `androiddebugkey`); eigenen mit `keytool` anlegen (siehe
+`.github/workflows/ci.yml`). Passwort: `HAPANEL_KEYSTORE_PASSWORD`, sonst `password=` in
+`~/.android/hapanel-signing.properties`, sonst `android`. Signierte Releases: Tag `v<versionName>` pushen
+(`.github/workflows/release.yml`).
 JDK 21, Android SDK 36. Änderungen je Karte und Release stehen in [changes.json](changes.json).
 
 ## Unterstützen

@@ -10,8 +10,8 @@ android {
         applicationId = "io.github.chochb.hapanel"
         minSdk = 24
         targetSdk = 36
-        versionCode = 226
-        versionName = "2.25"
+        versionCode = 227
+        versionName = "2.26"
         // ab 1.94 (HP-085): Mel-Frontend fürs Aktivwort als native Bibliothek; X2/XL 32 Bit, X2i 64 Bit
         // ab 2.25: Architekturen über splits (unten); cmake baut nur diese beiden
         externalNativeBuild { cmake { cppFlags("-std=c++17"); abiFilters("armeabi-v7a", "arm64-v8a") } }
@@ -43,12 +43,22 @@ android {
     androidResources { noCompress += "tflite" }
     // Fester Signierschlüssel (= bisheriger Debug-Schlüssel von Jarvis, SHA-256 B9:2C:23:54…B7:74, gültig bis 2056).
     // Ein anderer Schlüssel verhindert Updates und ändert die Gerätekennung (ANDROID_ID). Sicherung: /mnt/user/backup/hapanel/
+    // ab 2.26: Passwort nicht mehr im Code. Reihenfolge: Umgebung HAPANEL_KEYSTORE_PASSWORD (GitHub-Release),
+    // Datei ~/.android/hapanel-signing.properties (Zeile password=…, auf Jarvis in android-home), sonst "android"
+    // (Wegwerf-Schlüssel für CI und Beiträge). Pfad überschreibbar mit HAPANEL_KEYSTORE.
     signingConfigs {
         create("panel") {
-            storeFile = file(System.getProperty("user.home") + "/.android/hapanel-signing.keystore")
-            storePassword = "android"
+            val home = System.getProperty("user.home") + "/.android"
+            val props = java.util.Properties().apply {
+                val f = file("$home/hapanel-signing.properties")
+                if (f.isFile) f.inputStream().use { load(it) }
+            }
+            val pw = System.getenv("HAPANEL_KEYSTORE_PASSWORD")?.takeIf { it.isNotEmpty() }
+                ?: props.getProperty("password")?.trim()?.takeIf { it.isNotEmpty() } ?: "android"
+            storeFile = file(System.getenv("HAPANEL_KEYSTORE")?.takeIf { it.isNotEmpty() } ?: "$home/hapanel-signing.keystore")
+            storePassword = pw
             keyAlias = "androiddebugkey"
-            keyPassword = "android"
+            keyPassword = pw
         }
     }
     buildTypes {
