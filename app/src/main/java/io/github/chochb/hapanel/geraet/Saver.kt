@@ -38,6 +38,22 @@ object Saver {
     private var weatherText: TextView? = null
     private var weatherIcon: TextView? = null
     private val infoRows = mutableListOf<Pair<String, TextView>>()
+    /** ab 2.22: Wiedergabe (nur sichtbar, solange etwas spielt): Zeile, Cover, Text */
+    private class MediaRow(val id: String, val row: View, val cover: ImageView?, val text: TextView)
+    private val mediaRows = mutableListOf<MediaRow>()
+    /** ab 2.22: antippbare Bereiche (Wetter, Wiedergabe) → Entität für die Details */
+    private val targets = mutableListOf<Pair<View, String>>()
+
+    /** Entität unter dem Finger (Bildschirmkoordinaten), sonst null. */
+    fun targetAt(x: Float, y: Float): String? {
+        val loc = IntArray(2)
+        for ((v, id) in targets) {
+            if (!v.isShown) continue
+            v.getLocationOnScreen(loc)
+            if (x >= loc[0] && x <= loc[0] + v.width && y >= loc[1] && y <= loc[1] + v.height) return id
+        }
+        return null
+    }
     private val watches = mutableListOf<Int>()
     private var photo: ImageView? = null
     /** ab 2.20: zweite Ebene zum Überblenden; die Bilder wechseln zwischen [photo] (sichtbar) und [photoNext] */
@@ -132,6 +148,7 @@ object Saver {
             weatherText = text(small * 1.2f, fg)
             row.addView(weatherIcon); row.addView(weatherText)
             col.addView(row, lp(small * 0.6f).apply { gravity = if (photosMode) Gravity.START else Gravity.CENTER_HORIZONTAL })
+            targets += row to cfg.optString("weather")
         }
         val ents = cfg.optJSONArray("entities")
         for (i in 0 until (ents?.length() ?: 0)) {
@@ -139,6 +156,26 @@ object Saver {
             val t = text(small, dim)
             col.addView(t, lp(if (i == 0) small * 0.9f else small * 0.25f))
             infoRows += id to t
+        }
+        // ab 2.22: Wiedergabe – Cover klein links, Titel/Künstler; ohne Tasten
+        val media = cfg.optJSONArray("media")
+        val showCover = cfg.optBoolean("media_cover", true)
+        for (i in 0 until (media?.length() ?: 0)) {
+            val id = media!!.optString(i)
+            val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE }
+            val cv = if (showCover) ImageView(a).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                clipToOutline = true
+                outlineProvider = object : android.view.ViewOutlineProvider() {
+                    override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, small * 0.25f) }
+                }
+            } else null
+            val t = text(small, fg).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; maxWidth = (minDim * 0.7f).toInt() }
+            cv?.let { row.addView(it, LinearLayout.LayoutParams((small * 2.6f).toInt(), (small * 2.6f).toInt()).apply { marginEnd = (small * 0.5f).toInt() }) }
+            row.addView(t)
+            col.addView(row, lp(small * 0.6f).apply { gravity = if (photosMode) Gravity.START else Gravity.CENTER_HORIZONTAL })
+            mediaRows += MediaRow(id, row, cv, t)
+            targets += row to id
         }
         content = col
         r.addView(col, FrameLayout.LayoutParams(-2, -2, if (photosMode) Gravity.START or Gravity.BOTTOM else Gravity.CENTER))
@@ -149,7 +186,7 @@ object Saver {
         (a.window.decorView as? ViewGroup)?.addView(r, ViewGroup.LayoutParams(-1, -1)) ?: return
         root = r
         // Entitäten außerhalb des Dashboards beobachten (gemeinsames Zusatz-Abo)
-        val ids = infoRows.map { it.first } + listOfNotNull(cfg.optString("weather").ifEmpty { null })
+        val ids = infoRows.map { it.first } + mediaRows.map { it.id } + listOfNotNull(cfg.optString("weather").ifEmpty { null })
         for (id in ids) a.client?.watch(id) { handler.post { update() } }?.takeIf { it >= 0 }?.let { watches += it }
         lastShift = -1L
         tick.run()
@@ -172,7 +209,7 @@ object Saver {
         watches.forEach { c?.unsubscribe(it) }; watches.clear()
         root?.let { (it.parent as? ViewGroup)?.removeView(it) }
         root = null; content = null; clockText = null; clockView = null; dateText = null; weatherText = null; weatherIcon = null; photo = null; photoNext = null; caption = null
-        infoRows.clear()
+        infoRows.clear(); mediaRows.clear(); targets.clear()
     }
 
     private fun update() {
@@ -191,6 +228,19 @@ object Saver {
             weatherText?.text = listOfNotNull(t?.let { "${Ha.fmtNum(it)} $unit" }, st?.let { Ha.stateText(id, it) }).joinToString(" · ")
         }
         for ((id, t) in infoRows) t.text = info(id, p.state(id))
+        for (m in mediaRows) {
+            val st = p.state(m.id)
+            val playing = st?.state == "playing"
+            m.row.visibility = if (playing) View.VISIBLE else View.GONE
+            if (!playing || st == null) continue
+            val title = st.attrs.optString("media_title")
+            val artist = st.attrs.optString("media_artist").ifEmpty { st.attrs.optString("media_album_name") }
+            m.text.text = listOf(title.ifEmpty { Ha.friendly(st, m.id) }, artist).filter { it.isNotEmpty() }.joinToString("\n")
+            m.cover?.let { cv ->
+                val pic = st.attrs.optString("entity_picture").takeIf { it.isNotEmpty() && it != "null" }
+                if (pic == null) { cv.visibility = View.GONE } else { cv.visibility = View.VISIBLE; Images.load(pic, cv, (cv.layoutParams.width).coerceAtLeast(64)) }
+            }
+        }
         // Einbrennschutz: jede Minute leicht verschieben
         val minute = System.currentTimeMillis() / 60_000L
         if (minute != lastShift) {
