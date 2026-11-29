@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "2.14", "date": "2026-11-29", "kind": "app", "type": "bluetooth", "text": "Bluetooth-Proxy: ESPHome-Gerät zeigt als Modell den Gerätenamen aus HA statt des Android-Modells (Jenna/Pegasus/Blake)"},
     {"version": "2.13", "date": "2026-11-29", "kind": "app", "type": "view", "text": "Kopf der Ansicht (HP-094): layout start/center/responsive, Badges oben/unten, badges_wrap scroll (eine Zeile mit Bildlauf); Entity-Badge zeigt fehlende Entität als Fehler"},
     {"version": "2.13", "date": "2026-11-29", "kind": "app", "type": "bluetooth", "text": "Bluetooth-Proxy (HP-095): Display meldet sich als ESPHome-Gerät (Port 6053) und leitet BLE-Pakete passiv an HA weiter; Schalter in der Integration ab 0.54.0"},
     {"version": "2.13", "date": "2026-11-29", "kind": "app", "type": "image", "text": "Bilder vorladen (HP-096): Mediaplayer-Cover, Bild-Entitäten und Bildkarten liegen beim Seitenwechsel schon bereit; Cover laden bei Token-Wechsel nicht mehr neu"},

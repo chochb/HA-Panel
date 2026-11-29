@@ -231,6 +231,7 @@ object BtProxy {
                 setAttribute("friendly_name", friendly)
                 setAttribute("platform", "Android")
                 setAttribute("board", "hapanel")
+                setAttribute("project_name", "HA Panel.Bluetooth-Proxy")
                 setAttribute("network", "wifi")
                 macPlain()?.let { setAttribute("mac", it) }
             }
@@ -469,7 +470,8 @@ object BtProxy {
         Proto.string(o, 2, name)
         if (m.isNotEmpty()) Proto.string(o, 3, m)
         Proto.string(o, 4, ESPHOME_VERSION)
-        Proto.string(o, 6, "HA Panel " + android.os.Build.MODEL)
+        // Modell = Gerätename in HA (nicht das Android-Modell wie „Jenna“), 2.14
+        Proto.string(o, 6, friendly)
         Proto.varint(o, 11, LEGACY_VERSION.toLong())
         Proto.string(o, 12, "HA Panel")
         Proto.string(o, 13, friendly)
