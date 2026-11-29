@@ -10,11 +10,28 @@ android {
         applicationId = "io.github.chochb.hapanel"
         minSdk = 24
         targetSdk = 36
-        versionCode = 224
-        versionName = "2.23"
+        versionCode = 226
+        versionName = "2.25"
         // ab 1.94 (HP-085): Mel-Frontend fürs Aktivwort als native Bibliothek; X2/XL 32 Bit, X2i 64 Bit
-        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
-        externalNativeBuild { cmake { cppFlags("-std=c++17") } }
+        // ab 2.25: Architekturen über splits (unten); cmake baut nur diese beiden
+        externalNativeBuild { cmake { cppFlags("-std=c++17"); abiFilters("armeabi-v7a", "arm64-v8a") } }
+    }
+    // ab 2.25: kleinere APKs je Architektur (X2: nur 32 bit, ~45 % kleiner) plus universelle APK (Rückfall).
+    // Die Integration wählt per getprop ro.product.cpu.abi (ab 0.56.4); hapanel-build.sh nimmt die universelle als app-debug.apk.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("armeabi-v7a", "arm64-v8a")
+            isUniversalApk = true
+        }
+    }
+    packaging {
+        // native Bibliotheken komprimiert (Übertragung per WLAN ist am X2 der Engpass); Android entpackt sie bei der Installation
+        jniLibs {
+            useLegacyPackaging = true
+            excludes += listOf("lib/x86/**", "lib/x86_64/**")
+        }
     }
     externalNativeBuild {
         cmake {
