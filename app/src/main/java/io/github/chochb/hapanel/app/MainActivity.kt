@@ -288,6 +288,7 @@ class MainActivity : Activity(), HaClient.Listener {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
+        if (viewIndex == SETTINGS_INDEX && SettingsUi.back?.invoke() == true) return
         if (viewIndex != 0) { viewIndex = 0; viewExplicit = false; render() } else @Suppress("DEPRECATION") super.onBackPressed()
     }
 

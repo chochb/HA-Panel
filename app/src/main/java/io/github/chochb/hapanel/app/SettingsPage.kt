@@ -24,6 +24,8 @@ internal const val SETTINGS_INDEX = -1
 /** Werte der sichtbaren Einstellungsseite neu anzeigen (Bildschirm, Verbindung). */
 internal object SettingsUi {
     var refresh: (() -> Unit)? = null
+    /** Zurück-Taste: offene Unterseite schließen (true = erledigt). */
+    var back: (() -> Boolean)? = null
     fun update() { refresh?.invoke() }
 }
 
@@ -131,6 +133,51 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     }
     fun pct(v: Double) = "${Math.round(v / 255.0 * 100)} %"
 
+    // --- Unterseiten (ab 2.20): Vollbild über der Hauptseite mit Zurück-Pfeil wie HA; Zurück-Taste schließt sie ---
+    val holder = FrameLayout(ctx)
+    var sub: View? = null
+    fun closeSub(): Boolean {
+        val s = sub ?: return false
+        holder.removeView(s); sub = null; scroll.visibility = View.VISIBLE
+        return true
+    }
+    fun subPage(title: String, vararg cards: View): () -> Unit {
+        val v = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; isClickable = true }
+        val bar = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dpi((side - 12).coerceAtLeast(4)), dpi(4), 0, 0) }
+        bar.addView(IconView(ctx, 48, false).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, 24f); gravity = Gravity.CENTER; set("mdi:arrow-left", C.TEXT, false)
+            background = HaUi.pressable(ctx, C.TEXT, 0f); isClickable = true; contentDescription = "Zurück"; setOnClickListener { closeSub() }
+        }, LinearLayout.LayoutParams(dpi(48), dpi(48)))
+        bar.addView(TextView(ctx).apply { text = title; haFont("m", 20f); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END },
+            LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = dpi(12) })
+        v.addView(bar, LinearLayout.LayoutParams(MATCH, WRAP))
+        val sc = ScrollView(ctx).apply { isFillViewport = true; isVerticalScrollBarEnabled = false }
+        val c = ShadowHost(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(dpi(side), 0, dpi(side), dpi(rowGap)) }
+        val w = minOf(colMax, wDp - 2 * side)
+        for (card in cards) c.addView(card, LinearLayout.LayoutParams(dpi(w), WRAP).apply { topMargin = dpi(if (c.childCount == 0) 8 else rowGap) })
+        sc.addView(c)
+        v.addView(sc, LinearLayout.LayoutParams(MATCH, 0, 1f))
+        return {
+            closeSub()
+            sub = v; sc.scrollTo(0, 0)
+            holder.addView(v, FrameLayout.LayoutParams(MATCH, MATCH)); scroll.visibility = View.GONE
+            refreshers.forEach { it() }
+        }
+    }
+    // Zeile, die eine Unterseite öffnet: Wert rechts (optional) und Pfeil
+    fun navRow(box: LinearLayout, icon: String, name: String, get: (() -> String)?, open: () -> Unit) {
+        val (l, _) = line(icon, name)
+        if (get != null) {
+            val value = TextView(ctx).apply { haFont("m", 14f); setTextColor(C.DIM); gravity = Gravity.END or Gravity.CENTER_VERTICAL; maxLines = 1; ellipsize = TextUtils.TruncateAt.MIDDLE }
+            l.addView(value, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = dpi(8) })
+            refreshers += { value.text = get() }
+        }
+        l.addView(IconView(ctx, 24, false).apply { setTextSize(TypedValue.COMPLEX_UNIT_DIP, 24f); gravity = Gravity.CENTER; set("mdi:chevron-right", C.DIM, false) },
+            LinearLayout.LayoutParams(dpi(24), dpi(24)).apply { marginStart = dpi(8) })
+        l.isClickable = true; l.background = HaUi.pressable(ctx, C.TEXT, 0f); l.setOnClickListener { open() }
+        box.addRow(l)
+    }
+
     // --- Bildschirm ---
     val (screenCard, sBox) = card("Bildschirm", "mdi:tablet-dashboard")
     sliderRow(sBox, "mdi:brightness-6", "Helligkeit", 1.0, 255.0, 1.0, { Screen.brightness.toDouble() }, ::pct) { v ->
@@ -206,27 +253,32 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     actionRow(mBox, "mdi:notification-clear-all", "Alle Mitteilungen", "Löschen") { Notifications.dismissAll() }
     // ab 1.81: Stummschaltung (Halten an einer Mitteilung); Tippen hebt sie auf
     infoRow(mBox, "mdi:bell-off-outline", "Stumm", { Notifications.muteText() }) { Notifications.unmuteAll(); SettingsUi.update() }
+    // ab 2.20: Feineinstellungen auf der Unterseite „Mitteilungen“
+    val (msgSetCard, mBox2) = card("Darstellung und Ton", "mdi:message-cog-outline")
     // ab 1.87: Ton bei Mitteilungen (je Mitteilung übersteuerbar mit data.sound)
-    selectRow(mBox, "mdi:volume-high", "Ton", { Notifications.SOUNDS }, { Notifications.soundLabel(it) },
+    selectRow(mBox2, "mdi:volume-high", "Ton", { Notifications.SOUNDS }, { Notifications.soundLabel(it) },
         { Notifications.soundSetting() }) { Notifications.setSound(it) }
-    actionRow(mBox, "mdi:play-circle-outline", "Ton testen", "Abspielen") { Notifications.playSound() }
+    actionRow(mBox2, "mdi:play-circle-outline", "Ton testen", "Abspielen") { Notifications.playSound() }
     // ab 1.78: Leuchtbalken für eingeklappte Live-Aktivitäten
-    selectRow(mBox, "mdi:led-strip-variant", "Live-Balken", { Notifications.GLOW_STYLES }, { Notifications.glowLabel(it) },
+    selectRow(mBox2, "mdi:led-strip-variant", "Live-Balken", { Notifications.GLOW_STYLES }, { Notifications.glowLabel(it) },
         { Notifications.glowStyle() }) { Notifications.setGlowStyle(it) }
     // ab 1.80: Lage und Wischrichtung der Mitteilungen
-    selectRow(mBox, "mdi:dock-top", "Position", { Notifications.POSITIONS }, { Notifications.posLabel(it) },
+    selectRow(mBox2, "mdi:dock-top", "Position", { Notifications.POSITIONS }, { Notifications.posLabel(it) },
         { Notifications.position() }) { Notifications.setPosition(it) }
-    sliderRow(mBox, "mdi:arrow-expand-vertical", "Abstand zum Rand", 0.0, 400.0, 8.0, { Notifications.offsetDp().toDouble() },
+    sliderRow(mBox2, "mdi:arrow-expand-vertical", "Abstand zum Rand", 0.0, 400.0, 8.0, { Notifications.offsetDp().toDouble() },
         { "${it.toInt()} dp" }) { Notifications.setOffsetDp(it.toInt()) }
-    selectRow(mBox, "mdi:gesture-swipe-vertical", "Wegschieben", { Notifications.SWIPES }, { Notifications.swipeLabel(it) },
+    selectRow(mBox2, "mdi:gesture-swipe-vertical", "Wegschieben", { Notifications.SWIPES }, { Notifications.swipeLabel(it) },
         { Notifications.swipeSetting() }) { Notifications.setSwipe(it) }
-    selectRow(mBox, "mdi:gesture-swipe-horizontal", "Zur Seite wegschieben", { Notifications.SIDES }, { Notifications.sideLabel(it) },
+    selectRow(mBox2, "mdi:gesture-swipe-horizontal", "Zur Seite wegschieben", { Notifications.SIDES }, { Notifications.sideLabel(it) },
         { Notifications.sideSetting() }) { Notifications.setSide(it) }
     // ab 1.93 (HP-077): Wecken und Anzeigedauer
-    selectRow(mBox, "mdi:monitor-eye", "Bildschirm wecken", { Notifications.WAKES }, { Notifications.wakeLabel(it) },
+    selectRow(mBox2, "mdi:monitor-eye", "Bildschirm wecken", { Notifications.WAKES }, { Notifications.wakeLabel(it) },
         { Notifications.wakeSetting() }) { Notifications.setWake(it) }
-    sliderRow(mBox, "mdi:timer-outline", "Anzeigedauer Banner", 2.0, 60.0, 1.0, { Notifications.bannerSeconds().toDouble() },
+    sliderRow(mBox2, "mdi:timer-outline", "Anzeigedauer Banner", 2.0, 60.0, 1.0, { Notifications.bannerSeconds().toDouble() },
         { "${it.toInt()} s" }) { Notifications.setBannerSeconds(it.toInt()) }
+
+    navRow(mBox, "mdi:message-cog-outline", "Weitere Einstellungen", { Notifications.soundLabel(Notifications.soundSetting()) },
+        subPage("Mitteilungen", msgSetCard))
 
     // --- Update (ab 1.93, HP-077): bereitgestellte Version aus HA, Installation über den Update-Eintrag ---
     val (updCard, uBox) = card("Update", "mdi:package-up")
@@ -255,23 +307,33 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     actionRow(gBox, "mdi:gesture-double-tap", "Neue Geste", "Aufnehmen") { editGesture(-1) }
 
     // --- Wiederherstellung ---
-    val (recCard, rBox) = card("Wiederherstellung", "mdi:lifebuoy")
+    val (recCard, rBox) = card("Wartung", "mdi:lifebuoy")
     actionRow(rBox, "mdi:connection", "Neu verbinden", "Verbinden") { reconnect() }
-    actionRow(rBox, "mdi:restart", "App neu starten", "Neustart") { restartApp() }
+    actionRow(rBox, "mdi:restart", "App neu starten", "Neustart") {
+        HaDialog.confirm(this, "App neu starten?", "HA Panel startet neu und verbindet sich danach wieder.", "Neustart") { restartApp() }
+    }
     actionRow(rBox, "mdi:database-refresh-outline", "Zwischenspeicher leeren (Dashboard, Register, Symbole)", "Leeren") { clearCaches() }
     actionRow(rBox, "mdi:magnify-remove-outline", "Zoom und Theme zurücksetzen", "Zurücksetzen") {
         localSettings(JSONObject().put("mode", "auto").put("theme", "").put("header", true).put("screen", JSONObject().put("density", 0)))
     }
-    switchRow(rBox, "mdi:android-debug-bridge", "adb (Netzwerk)", { AdbCtl.enabled(ctx) }) { on ->
+    val (advCard, aBox) = card("Erweitert", "mdi:cog-outline")
+    switchRow(aBox, "mdi:android-debug-bridge", "adb (Netzwerk)", { AdbCtl.enabled(ctx) }) { on ->
         val ok = AdbCtl.set(ctx, on)
         AppLog.add("adb " + (if (on) "ein" else "aus") + " (Einstellungen)" + (if (ok) "" else " – nicht erlaubt"))
         if (!ok) notify("adb lässt sich nicht schalten (Berechtigung fehlt)")
         handler.postDelayed({ reportAdb(); SettingsUi.update() }, 500)
     }
-    actionRow(rBox, "mdi:text-box-search-outline", "Protokoll", "Anzeigen") { showLog() }
+    actionRow(aBox, "mdi:text-box-search-outline", "Protokoll", "Anzeigen") { showLog() }
+
+    // --- System (ab 2.20): selten Gebrauchtes auf Unterseiten ---
+    val (sysCard, yBox) = card("System", "mdi:cog")
+    navRow(yBox, "mdi:home-assistant", "Verbindung und Info", { if (!configured) "Nicht eingerichtet" else if (connected) "Verbunden" else "Getrennt" },
+        subPage("Verbindung und Info", connCard))
+    navRow(yBox, "mdi:package-up", "Update", { UpdateInfo.latestText() }, subPage("Update", updCard))
+    navRow(yBox, "mdi:wrench-outline", "Wartung und Erweitert", null, subPage("Wartung und Erweitert", recCard, advCard))
 
     // Karten wie Abschnitte nebeneinander (zeilenweise, oben bündig)
-    val cards = listOf(thermoCard, screenCard, lookCard, msgCard, updCard, connCard, gestCard, recCard)
+    val cards = listOf(screenCard, lookCard, thermoCard, msgCard, gestCard, sysCard)
     val gapPx = dpi(colGap)
     val colPx = (resources.displayMetrics.widthPixels - 2 * dpi(side) - (cols - 1) * gapPx) / cols
     var row: LinearLayout? = null
@@ -283,14 +345,14 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
         row!!.addView(c, LinearLayout.LayoutParams(if (cols == 1) MATCH else colPx, WRAP).apply { if (i % cols > 0) marginStart = gapPx })
     }
     scroll.addView(col)
-    val holder = FrameLayout(ctx)
     holder.addView(scroll, FrameLayout.LayoutParams(MATCH, MATCH))
     page.addView(holder, LinearLayout.LayoutParams(MATCH, 0, 1f))
     val all = { refreshers.forEach { it() } }
     all()
     page.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-        override fun onViewAttachedToWindow(v: View) { SettingsUi.refresh = all; all() }
-        override fun onViewDetachedFromWindow(v: View) { if (SettingsUi.refresh === all) SettingsUi.refresh = null }
+        override fun onViewAttachedToWindow(v: View) { SettingsUi.refresh = all; SettingsUi.back = { closeSub() }; all() }
+        // weggewischt: Unterseite schließen, damit die Seite beim Zurückkommen oben beginnt
+        override fun onViewDetachedFromWindow(v: View) { closeSub(); if (SettingsUi.refresh === all) { SettingsUi.refresh = null; SettingsUi.back = null } }
     })
     return page
 }
