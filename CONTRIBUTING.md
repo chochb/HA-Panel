@@ -3,9 +3,9 @@
 Thanks for helping! Most contributions are **new or improved cards**.
 
 - Full guide, checklist and a **prompt for AI coding assistants**:
-  [Wiki › Contributing cards](https://github.com/chochb/hapanel-integration/blob/main/docs/wiki/Contributing-Cards.md)
+  [Wiki › Contributing cards](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Contributing-Cards.md)
 - The prompt is also in [docs/ai-card-prompt.md](docs/ai-card-prompt.md).
-- No time to build it? Open a [card request](https://github.com/chochb/hapanel/issues/new?template=card_request.yml).
+- No time to build it? Open a [card request](https://github.com/chochb/HA-Panel/issues/new?template=card_request.yml).
   Maintainers can hand it to an AI build (label `ai-build`), which opens a pull request.
 
 ## Pull request path
@@ -17,4 +17,4 @@ Thanks for helping! Most contributions are **new or improved cards**.
 5. Maintainer reviews, merges and releases.
 
 Integration changes (Python, Home Assistant side) go to
-[hapanel-integration](https://github.com/chochb/hapanel-integration).
+[HA-Panel-Integration](https://github.com/chochb/HA-Panel-Integration).

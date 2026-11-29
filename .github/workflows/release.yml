@@ -1,7 +1,7 @@
 # Signierter Release-Build (ab 2.26): Tag v<versionName> pushen, z. B. `git tag v2.26 && git push origin v2.26`.
 # Braucht die Secrets HAPANEL_KEYSTORE_B64 (base64 des Keystores) und HAPANEL_KEYSTORE_PASSWORD.
 # Ergebnis: GitHub-Release mit hapanel.json, hapanel.apk, hapanel-<abi>.apk – Quelle für die Integration:
-# https://github.com/chochb/hapanel/releases/latest/download
+# https://github.com/chochb/HA-Panel/releases/latest/download
 name: Release
 
 on:
