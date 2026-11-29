@@ -84,10 +84,31 @@ object Autostart {
     }
 }
 
+const val ACTION_STARGATE = "io.github.chochb.hapanel.STARGATE"
+
 class AutostartReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         AppLog.init(ctx)
         AdbCtl.schedule(ctx)  // Rückfall adb nach Neustart/Update neu planen (auch ohne Autostart)
+        // ab 2.11 (HP-088): Stargate-Modus per adb (am broadcast -a io.github.chochb.hapanel.STARGATE --ez on true|false)
+        if (intent.action == ACTION_STARGATE) {
+            val on = intent.getBooleanExtra("on", true)
+            AdbCtl.setStargate(ctx, on)
+            AppLog.add("Stargate-Modus: ${if (on) "an" else "aus"}")
+            if (on) {
+                AdbCtl.set(ctx, true)
+                ctx.stopService(Intent(ctx, AutostartService::class.java))
+                // Oberfläche und HA-Verbindung beenden; ohne laufenden Dienst startet Android den Prozess nicht neu
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ android.os.Process.killProcess(android.os.Process.myPid()) }, 500)
+            }
+            return
+        }
+        if (AdbCtl.stargate(ctx)) {
+            // Shelly Stargate ist Startbildschirm: nur adb an lassen (Rückweg für HA Panel), nichts starten
+            AdbCtl.set(ctx, true)
+            AdbCtl.scheduleSoon(ctx)
+            return
+        }
         if (!Autostart.enabled(ctx)) return
         when (intent.action) {
             Intent.ACTION_BOOT_COMPLETED, "android.intent.action.QUICKBOOT_POWERON", Intent.ACTION_MY_PACKAGE_REPLACED -> {
