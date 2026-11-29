@@ -1,0 +1,274 @@
+package io.github.chochb.hapanel
+
+import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
+import android.icu.text.SimpleDateFormat
+import android.os.Handler
+import android.os.Looper
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import org.json.JSONObject
+import java.util.Date
+
+/**
+ * Bildschirmschoner (ab 2.16, HP-043; Integration ab 0.55.0, Auftrag saver_config).
+ * Zeitsteuerung und Zustand liegen in [Screen] (saverShown); hier nur die Ansicht über allem (decorView):
+ * - content „clock“: Uhr (digital/analog), Datum, Wetter, Info-Entitäten auf dem Theme-Hintergrund
+ * - „photos“: Diashow (media-source://… über media_source/browse_media + resolve_media oder Bild-URLs), Uhr unten links
+ * - „dashboard“: keine Ansicht, sondern Wechsel zur Seite [view]; beim Beenden zurück zur vorigen Seite
+ * Gegen Einbrennen verschiebt sich der Inhalt jede Minute um wenige Pixel.
+ */
+object Saver {
+    private val handler = Handler(Looper.getMainLooper())
+    private var cfg = JSONObject()
+    private var act: MainActivity? = null
+    private var root: FrameLayout? = null
+    private var content: View? = null
+    private var clockText: TextView? = null
+    private var clockView: View? = null
+    private var dateText: TextView? = null
+    private var weatherText: TextView? = null
+    private var weatherIcon: TextView? = null
+    private val infoRows = mutableListOf<Pair<String, TextView>>()
+    private val watches = mutableListOf<Int>()
+    private var photo: ImageView? = null
+    private var photos: MutableList<String> = mutableListOf()
+    private var photoIdx = 0
+    private var prevView: Int? = null
+    private var lastShift = -1L
+
+    private val tick = object : Runnable {
+        override fun run() { update(); handler.postDelayed(this, 1000L - System.currentTimeMillis() % 1000L + 5) }
+    }
+    private val nextPhoto = Runnable { showPhoto() }
+
+    /** Gespeicherte Einstellungen laden (MainActivity.onCreate, nach Screen.attach). */
+    fun attach(a: MainActivity) {
+        act = a
+        val s = a.getSharedPreferences("screen", Context.MODE_PRIVATE).getString("saver", null)
+        cfg = s?.let { runCatching { JSONObject(it) }.getOrNull() } ?: JSONObject()
+        Screen.configureSaver(cfg)
+    }
+
+    fun detach() { removeView(); act = null }
+
+    fun configure(a: MainActivity, c: JSONObject) {
+        act = a
+        cfg = c
+        a.getSharedPreferences("screen", Context.MODE_PRIVATE).edit().putString("saver", c.toString()).apply()
+        photos.clear()
+        val shown = root != null || prevView != null
+        if (shown) hide(a, restore = false)
+        Screen.configureSaver(c)
+        if (shown && Screen.saverShown) show(a)
+        AppLog.add("Bildschirmschoner: ${if (c.optBoolean("enabled")) "nach ${c.optInt("after")} s, ${c.optString("content")}" else "aus"}")
+    }
+
+    fun show(a: MainActivity) {
+        act = a
+        if (cfg.optString("content") == "dashboard") {
+            val v = cfg.optString("view")
+            if (v.isNotEmpty() && prevView == null) { prevView = a.viewIndex; a.navigate("/${a.dashboardId()}/$v") }
+            return
+        }
+        if (root != null) return
+        val photosMode = cfg.optString("content") == "photos"
+        val dm = a.resources.displayMetrics
+        val minDim = minOf(dm.widthPixels, dm.heightPixels).toFloat()
+        val fg = if (photosMode) Color.WHITE else C.TEXT
+        val dim = if (photosMode) 0xDDFFFFFF.toInt() else C.DIM
+        val r = FrameLayout(a).apply { setBackgroundColor(if (photosMode) Color.BLACK else C.BG); isClickable = true }
+        if (photosMode) {
+            photo = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+            r.addView(photo, FrameLayout.LayoutParams(-1, -1))
+        }
+        val col = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = if (photosMode) Gravity.START else Gravity.CENTER_HORIZONTAL
+            val pad = (minDim * 0.04f).toInt(); setPadding(pad, pad, pad, pad)
+        }
+        fun text(sizePx: Float, color: Int, bold: Boolean = false) = TextView(a).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, sizePx); setTextColor(color); includeFontPadding = false
+            typeface = Typeface.create(if (bold) "sans-serif-medium" else "sans-serif-light", Typeface.NORMAL)
+            if (photosMode) setShadowLayer(sizePx * 0.08f, 0f, sizePx * 0.03f, 0xAA000000.toInt())
+            gravity = if (photosMode) Gravity.START else Gravity.CENTER_HORIZONTAL
+        }
+        val big = minDim * (if (photosMode) 0.16f else 0.26f)
+        val small = minDim * (if (photosMode) 0.045f else 0.055f)
+        if (cfg.optString("clock") == "analog" && !photosMode) {
+            val clock = AnalogClock(a, JSONObject().put("clock_size", "large").put("face_style", "numbers").put("border", true)
+                .put("ticks", "minute").put("show_seconds", cfg.optBoolean("seconds")), null, null)
+            val box = FrameLayout(a)
+            val want = minDim * 0.55f
+            val scale = want / (220 * dm.density)
+            clock.scaleX = scale; clock.scaleY = scale
+            box.addView(clock, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+            col.addView(box, LinearLayout.LayoutParams(want.toInt(), want.toInt()).apply { gravity = Gravity.CENTER_HORIZONTAL })
+            clockView = clock
+        } else {
+            clockText = text(big, fg).also { col.addView(it) }
+        }
+        if (cfg.optBoolean("date", true)) dateText = text(small * 1.2f, fg).also { col.addView(it, lp(small * 0.3f)) }
+        if (cfg.optString("weather").isNotEmpty()) {
+            val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            weatherIcon = text(small * 1.5f, fg).apply { typeface = Mdi.typeface; setPadding(0, 0, (small * 0.4f).toInt(), 0) }
+            weatherText = text(small * 1.2f, fg)
+            row.addView(weatherIcon); row.addView(weatherText)
+            col.addView(row, lp(small * 0.6f).apply { gravity = if (photosMode) Gravity.START else Gravity.CENTER_HORIZONTAL })
+        }
+        val ents = cfg.optJSONArray("entities")
+        for (i in 0 until (ents?.length() ?: 0)) {
+            val id = ents!!.optString(i)
+            val t = text(small, dim)
+            col.addView(t, lp(if (i == 0) small * 0.9f else small * 0.25f))
+            infoRows += id to t
+        }
+        content = col
+        r.addView(col, FrameLayout.LayoutParams(-2, -2, if (photosMode) Gravity.START or Gravity.BOTTOM else Gravity.CENTER))
+        (a.window.decorView as? ViewGroup)?.addView(r, ViewGroup.LayoutParams(-1, -1)) ?: return
+        root = r
+        // Entitäten außerhalb des Dashboards beobachten (gemeinsames Zusatz-Abo)
+        val ids = infoRows.map { it.first } + listOfNotNull(cfg.optString("weather").ifEmpty { null })
+        for (id in ids) a.client?.watch(id) { handler.post { update() } }?.takeIf { it >= 0 }?.let { watches += it }
+        lastShift = -1L
+        tick.run()
+        if (photosMode) startPhotos(a, maxOf(dm.widthPixels, dm.heightPixels))
+    }
+
+    private fun lp(top: Float) = LinearLayout.LayoutParams(-2, -2).apply { topMargin = top.toInt() }
+
+    /** Schoner beenden; restore: bei „dashboard“ zur vorigen Seite zurück. */
+    fun hide(a: MainActivity, restore: Boolean = true) {
+        removeView()
+        val pv = prevView
+        prevView = null
+        if (restore && pv != null && !(Screen.homeOnWake && !Screen.on)) a.showView(pv)
+    }
+
+    private fun removeView() {
+        handler.removeCallbacks(tick); handler.removeCallbacks(nextPhoto)
+        val c = act?.client
+        watches.forEach { c?.unsubscribe(it) }; watches.clear()
+        root?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        root = null; content = null; clockText = null; clockView = null; dateText = null; weatherText = null; weatherIcon = null; photo = null
+        infoRows.clear()
+    }
+
+    private fun update() {
+        val a = act ?: return
+        val now = Date()
+        clockText?.text = SimpleDateFormat(if (cfg.optBoolean("seconds")) "HH:mm:ss" else "HH:mm", I18n.locale).format(now)
+        clockView?.invalidate()
+        dateText?.text = SimpleDateFormat("EEEE, d. MMMM", I18n.locale).format(now)
+        if (!a.panelReady) return
+        val p = a.panel
+        cfg.optString("weather").ifEmpty { null }?.let { id ->
+            val st = p.state(id)
+            weatherIcon?.text = Mdi.glyph(Ha.WEATHER_ICON[st?.state] ?: "weather-partly-cloudy") ?: ""
+            val t = st?.attrs?.opt("temperature")?.takeIf { it != JSONObject.NULL }?.toString()
+            val unit = st?.attrs?.optString("temperature_unit")?.ifEmpty { "°C" } ?: "°C"
+            weatherText?.text = listOfNotNull(t?.let { "${Ha.fmtNum(it)} $unit" }, st?.let { Ha.stateText(id, it) }).joinToString(" · ")
+        }
+        for ((id, t) in infoRows) t.text = info(id, p.state(id))
+        // Einbrennschutz: jede Minute leicht verschieben
+        val minute = System.currentTimeMillis() / 60_000L
+        if (minute != lastShift) {
+            lastShift = minute
+            val d = a.resources.displayMetrics.density * 12
+            content?.translationX = ((minute * 7) % 5 - 2) * d / 2
+            content?.translationY = ((minute * 3) % 5 - 2) * d / 2
+        }
+    }
+
+    /** Zeile einer Info-Entität: Kalender = nächster Termin, To-do = offene Einträge, Wiedergabe = Titel, sonst Zustand. */
+    private fun info(id: String, st: EntityState?): String {
+        val name = Ha.friendly(st, id)
+        if (st == null) return name
+        val a = st.attrs
+        val value = when (Ha.domain(id)) {
+            "calendar" -> a.optString("message").ifEmpty { null }?.let { msg ->
+                val start = a.optString("start_time")
+                val whenTxt = runCatching {
+                    val d = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT).parse(start)!!
+                    val today = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.ROOT)
+                    val same = today.format(d) == today.format(Date())
+                    if (a.optBoolean("all_day")) (if (same) (if (I18n.de) "heute" else "today") else SimpleDateFormat("EEE d. MMM", I18n.locale).format(d))
+                    else SimpleDateFormat(if (same) "HH:mm" else "EEE d. MMM, HH:mm", I18n.locale).format(d)
+                }.getOrNull()
+                listOfNotNull(whenTxt, msg).joinToString("  ")
+            } ?: if (I18n.de) "keine Termine" else "no events"
+            "todo" -> st.state.toIntOrNull()?.let { if (I18n.de) "$it offen" else "$it open" } ?: st.state
+            "media_player" -> if (st.state == "playing" || st.state == "paused")
+                listOf(a.optString("media_title"), a.optString("media_artist")).filter { it.isNotEmpty() }.joinToString(" – ").ifEmpty { Ha.stateText(id, st) }
+                else Ha.stateText(id, st)
+            else -> Ha.stateText(id, st)
+        }
+        return "$name: $value"
+    }
+
+    // --- Fotos ---
+
+    private fun startPhotos(a: MainActivity, size: Int) {
+        if (photos.isNotEmpty()) { showPhoto(); return }
+        val src = cfg.optString("photos").lines().map { it.trim() }.filter { it.isNotEmpty() }
+        photos.addAll(src.filter { !it.startsWith("media-source://") })
+        val media = src.filter { it.startsWith("media-source://") }
+        if (media.isEmpty()) { photos.shuffle(); showPhoto(); return }
+        var open = media.size
+        fun done() { open--; if (open == 0) handler.post { photos.shuffle(); photoIdx = 0; showPhoto() } }
+        for (m in media) browse(a, m, 1) { list -> handler.post { photos.addAll(list.map { "ms:$it" }); done() } }
+    }
+
+    /** Bilder eines Medienordners (eine Unterordner-Ebene). */
+    private fun browse(a: MainActivity, id: String, depth: Int, cb: (List<String>) -> Unit) {
+        val c = a.client
+        if (c == null || c.request(JSONObject().put("type", "media_source/browse_media").put("media_content_id", id)) { ok, msg ->
+                val kids = if (ok) msg.optJSONObject("result")?.optJSONArray("children") else null
+                if (kids == null) { AppLog.add("Bildschirmschoner: Ordner $id nicht lesbar"); cb(emptyList()); return@request }
+                val imgs = mutableListOf<String>()
+                val dirs = mutableListOf<String>()
+                for (i in 0 until kids.length()) {
+                    val k = kids.optJSONObject(i) ?: continue
+                    val cid = k.optString("media_content_id")
+                    if (k.optString("media_class") == "image" || k.optString("media_content_type").startsWith("image/")) imgs += cid
+                    else if (k.optBoolean("can_expand") && depth > 0) dirs += cid
+                }
+                if (dirs.isEmpty()) { cb(imgs); return@request }
+                var open = dirs.size
+                for (d in dirs) browse(a, d, depth - 1) { sub -> synchronized(imgs) { imgs += sub; open-- ; if (open == 0) cb(imgs) } }
+            } < 0) cb(emptyList())
+    }
+
+    private fun showPhoto() {
+        handler.removeCallbacks(nextPhoto)
+        val a = act ?: return
+        val iv = photo ?: return
+        if (photos.isEmpty()) return
+        val item = photos[photoIdx % photos.size]
+        photoIdx = (photoIdx + 1) % photos.size
+        val dm = a.resources.displayMetrics
+        val size = maxOf(dm.widthPixels, dm.heightPixels)
+        val interval = cfg.optInt("photo_interval", 30).coerceAtLeast(5) * 1000L
+        fun load(url: String) {
+            iv.tag = null
+            // gleiche URL (z. B. Webcam-Bild) bei jedem Wechsel neu laden
+            val u = if (photos.size == 1 && !url.contains("authSig")) url + (if (url.contains('?')) "&" else "?") + "_t=${System.currentTimeMillis() / 1000}" else url
+            Images.load(u, iv, size, useCache = false) { ok -> if (!ok) AppLog.add("Bildschirmschoner: Bild nicht ladbar") }
+            handler.postDelayed(nextPhoto, interval)
+        }
+        if (item.startsWith("ms:")) {
+            val id = item.removePrefix("ms:")
+            if (a.client?.request(JSONObject().put("type", "media_source/resolve_media").put("media_content_id", id)) { ok, msg ->
+                    val url = if (ok) msg.optJSONObject("result")?.optString("url") else null
+                    handler.post { if (photo === iv) { if (url.isNullOrEmpty()) handler.postDelayed(nextPhoto, 2000) else load(url) } }
+                }?.let { it >= 0 } != true) handler.postDelayed(nextPhoto, interval)
+        } else load(item)
+    }
+}

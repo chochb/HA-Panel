@@ -87,6 +87,49 @@ object Screen : SensorEventListener {
     private var swallow = false
     private val sleepLater = Runnable { if (enabled) setOn(false, "Bildschirmschoner") }
 
+    // --- ab 2.16 (HP-043): Bildschirmschoner als eigener Zustand zwischen An und Aus (Ansicht: Saver) ---
+    /** Schoner nach [saverAfter] s ohne Berührung; „Bildschirm aus“ ([enabled]) folgt [delay] s nach seinem Beginn. */
+    var saverEnabled = false; private set
+    var saverAfter = 60; private set
+    /** Helligkeit im Schoner in % (0 = unverändert) */
+    var saverDim = 0; private set
+    var saverShown = false; private set
+    /** MainActivity: Ansicht zeigen (true) bzw. entfernen (false) */
+    var onSaver: ((Boolean) -> Unit)? = null
+    private var saverSwallow = false
+    private val saverLater = Runnable { if (saverEnabled && on && !saverShown) showSaver("Wartezeit") }
+
+    fun configureSaver(c: JSONObject) {
+        saverEnabled = c.optBoolean("enabled")
+        saverAfter = c.optInt("after", 60).coerceIn(5, 3600)
+        saverDim = c.optInt("dim", 0).coerceIn(0, 100)
+        if (!saverEnabled && saverShown) hideSaver("ausgeschaltet") else rearm()
+        if (saverShown && on) fadeTo(level())
+        onChange?.invoke()
+    }
+
+    /** Schoner zeigen (Wartezeit oder Auftrag „Bildschirmzustand: Bildschirmschoner“); weckt bei Bedarf. */
+    fun showSaver(why: String) {
+        if (!on) setOn(true, why)
+        if (saverShown) { rearm(); return }
+        saverShown = true
+        AppLog.add("Bildschirmschoner an ($why)")
+        onSaver?.invoke(true)
+        fadeTo(level())
+        rearm()
+        onChange?.invoke()
+    }
+
+    fun hideSaver(why: String) {
+        if (!saverShown) return
+        saverShown = false
+        AppLog.add("Bildschirmschoner aus ($why)")
+        onSaver?.invoke(false)
+        fadeTo(level())
+        rearm()
+        onChange?.invoke()
+    }
+
     val available get() = file != null || windowMode
 
     fun attach(a: Activity) {
@@ -108,7 +151,7 @@ object Screen : SensorEventListener {
         if (windowMode) { if (on) restoreTimeout(a); write(if (on) level() else 0) }
     }
 
-    fun detach() { handler.removeCallbacks(sleepLater); handler.removeCallbacks(applyAuto); anim?.cancel(); sensors(false); cover = null; act = null }
+    fun detach() { handler.removeCallbacks(sleepLater); handler.removeCallbacks(saverLater); handler.removeCallbacks(applyAuto); anim?.cancel(); sensors(false); cover = null; act = null }
 
     private fun read(): Int? = runCatching { file?.readText()?.trim()?.toInt() }.getOrNull()
     private fun write(v: Int) {
@@ -236,7 +279,8 @@ object Screen : SensorEventListener {
         }
         save(); apply(wasEnabled && !enabled)
         if (densityChanged) { AppLog.add("Anzeigedichte: ${if (density > 0) "$density dpi" else "System"}"); onDensity?.invoke() }
-        if (c.has("on")) setOn(c.optBoolean("on"), "Integration")
+        if (c.has("on")) { if (c.optBoolean("on")) hideSaver("Integration"); setOn(c.optBoolean("on"), "Integration") }
+        if (c.optBoolean("saver")) showSaver("Integration")
         // ab 1.63: Helligkeit auch dann übernehmen, wenn „on“ mitkommt (Licht „Bildschirm“ sendet immer on=true)
         if (on && (c.has("brightness") || c.has("auto_brightness") || c.has("min_brightness") || c.has("lux_dark") || c.has("lux_bright"))) fadeTo(level())
         onChange?.invoke()
@@ -255,8 +299,11 @@ object Screen : SensorEventListener {
     }
 
     private fun rearm(extra: Int = 0) {
-        handler.removeCallbacks(sleepLater)
-        if (enabled && on) handler.postDelayed(sleepLater, (maxOf(delay, extra)) * 1000L)
+        handler.removeCallbacks(sleepLater); handler.removeCallbacks(saverLater)
+        if (!on) return
+        // ab 2.16: erst der Schoner, „aus“ erst ab seinem Beginn
+        if (saverEnabled && !saverShown) { handler.postDelayed(saverLater, maxOf(saverAfter, extra) * 1000L); return }
+        if (enabled) handler.postDelayed(sleepLater, (maxOf(delay, extra)) * 1000L)
     }
 
     fun setOn(v: Boolean, why: String? = null) {
@@ -264,10 +311,11 @@ object Screen : SensorEventListener {
         if (v == on) { if (v) rearm(); return }
         on = v
         if (!v) offAt = android.os.SystemClock.elapsedRealtime()
+        if (!v && saverShown) { saverShown = false; onSaver?.invoke(false) }
         anim?.cancel(); handler.removeCallbacks(applyAuto)
         write(if (v) level() else 0)
         AppLog.add((if (v) "Bildschirm an" else "Bildschirm aus") + (why?.let { " ($it)" } ?: ""))
-        if (v) rearm() else handler.removeCallbacks(sleepLater)
+        if (v) rearm() else { handler.removeCallbacks(sleepLater); handler.removeCallbacks(saverLater) }
         // ab 2.04: nach 10 s aus schon umschalten (beim Einschalten kein sichtbarer Sprung); kürzer aus = Seite bleibt
         handler.removeCallbacks(homeLater)
         if (!v && homeOnWake) handler.postDelayed(homeLater, HOME_AFTER_MS)
@@ -287,6 +335,12 @@ object Screen : SensorEventListener {
      * damit man im Dunkeln nichts aus Versehen schaltet. Ohne „Durch Berührung aufwecken“ bleibt die Geste verschluckt.
      */
     fun onTouch(e: MotionEvent): Int {
+        // ab 2.16: Berührung beendet den Schoner; die Geste geht nicht an die Ansicht
+        if (e.actionMasked == MotionEvent.ACTION_DOWN && on && saverShown) { saverSwallow = true; hideSaver("Berührung") }
+        if (saverSwallow) {
+            if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) { saverSwallow = false; rearm() }
+            return TOUCH_SWALLOW
+        }
         if (e.actionMasked == MotionEvent.ACTION_DOWN) {
             swallow = false; wakeMoved = false
             if (!on) {
@@ -307,12 +361,17 @@ object Screen : SensorEventListener {
             return TOUCH_PASS
         }
         if (e.actionMasked == MotionEvent.ACTION_UP) rearm()
-        else handler.removeCallbacks(sleepLater)
+        else { handler.removeCallbacks(sleepLater); handler.removeCallbacks(saverLater) }
         return TOUCH_PASS
     }
 
     /** Helligkeit für „an“: Automatik (Lichtsensor) oder fester Wert. */
     private fun level(): Int {
+        val l = baseLevel()
+        return if (saverShown && saverDim > 0) minOf(l, maxOf(1, saverDim * 255 / 100)) else l
+    }
+
+    private fun baseLevel(): Int {
         if (!(enabled && autoBrightness) || lux < 0) return brightness
         if (lux <= luxDark) return minBrightness
         if (lux >= luxBright) return 255
@@ -386,4 +445,5 @@ object Screen : SensorEventListener {
         .put("lux", if (lux >= 0) Math.round(lux * 10) / 10.0 else JSONObject.NULL)
         .put("delay", delay).put("wake_proximity", wakeProximity).put("wake_touch", wakeTouch).put("keep_awake", keepAwake)
         .put("home_on_wake", homeOnWake).put("home_view", homeView)
+        .put("saver", saverShown).put("saver_enabled", saverEnabled).put("saver_after", saverAfter)
 }

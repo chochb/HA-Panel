@@ -62,6 +62,10 @@ class MainActivity : Activity(), HaClient.Listener {
         Screen.onDensity = { handler.post { recreate() } }
         // ab 2.02 (HP-090): Bildschirm an → Startseite (erste Ansicht), offene Details schließen
         Screen.onWake = { handler.post { MoreInfo.current?.dismiss(); wakeView()?.let { if (viewIndex != it) { lastSwipeDir = 0; viewIndex = it; viewExplicit = false; navPending = true; render() } } } }
+        // ab 2.16 (HP-043): Bildschirmschoner-Ansicht
+        Saver.attach(this)
+        Screen.onSaver = { show -> handler.post { if (show) Saver.show(this) else Saver.hide(this) } }
+        if (Screen.saverShown) handler.post { Saver.show(this) }
         Screen.onChange = { handler.removeCallbacks(reportScreen); handler.postDelayed(reportScreen, 300); handler.post { SettingsUi.update() } }
         // ab 1.57 (HP-039/HP-040): Sensoren, Relais, Tasten/Eingang
         Hardware.onChange = { handler.removeCallbacks(reportHw); handler.postDelayed(reportHw, 300) }
@@ -187,6 +191,7 @@ class MainActivity : Activity(), HaClient.Listener {
         handler.removeCallbacks(statsTick)
         Hardware.onChange = null; Hardware.onEvent = null; Hardware.stop()
         Screen.detach()
+        Saver.detach()
         Notifications.detach(this)
         try { unregisterReceiver(screenOn) } catch (e: Exception) {}
         // seit HP-048 trennt onStop nicht mehr: hier beenden (auch bei recreate())
@@ -472,6 +477,14 @@ class MainActivity : Activity(), HaClient.Listener {
         val pos = main.indexOf(index)
         if (pos < 0) return emptyList()
         return listOfNotNull(main.getOrNull(pos - 1) ?: SETTINGS_INDEX, main.getOrNull(pos + 1))
+    }
+
+    internal val panelReady: Boolean get() = ::panel.isInitialized
+
+    /** ab 2.16 (HP-043): nach dem Bildschirmschoner (Inhalt „Dashboard-Seite“) zur vorigen Seite zurück. */
+    internal fun showView(i: Int) {
+        if (viewIndex == i) return
+        lastSwipeDir = 0; viewIndex = i; viewExplicit = false; navPending = true; render()
     }
 
     /** Ab 2.03 (HP-090): Ziel beim Einschalten – gewählte Ansicht (Pfad oder Nummer), sonst Startseite; eigenständig das Thermostat. */

@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "2.16", "date": "2026-11-29", "kind": "app", "type": "screen", "text": "Bildschirmschoner (HP-043): eigener Zustand zwischen An und Aus; nach der Wartezeit Uhr (digital/analog) mit Datum, Wetter und Info-Entitäten, Fotos oder eine Dashboard-Seite; Berührung beendet ihn, „Bildschirm aus“ folgt nach der Verzögerung (Integration ab 0.55.0)"},
     {"version": "2.15", "date": "2026-11-29", "kind": "card", "type": "picture-entity", "text": "Kamera live (HP-064): camera_view live spielt per Media3/ExoPlayer; der Android-Player konnte die HLS-Segmente von HA nicht lesen und blieb beim Standbild (gilt auch für picture-glance, picture-elements)"},
     {"version": "2.15", "date": "2026-11-29", "kind": "card", "type": "custom:bubble-card/pop-up", "text": "Pop-up ab 768 px (XL): Standard-Modus wie bubble-card von 56 px + margin_top_desktop bis unten, Breite width_desktop bzw. 540 px mittig (HP-006); classic: Kopf-Tasten mit Unterknopf-Fläche und -Radius (HP-011)"},
     {"version": "2.15", "date": "2026-11-29", "kind": "card", "type": "markdown", "text": "Zeilenhöhe ohne Rundungsfehler je Zeile (40,32 px statt 40 px bei 1,8-facher Dichte), lange Texte laufen nicht mehr auseinander (HP-007)"},
