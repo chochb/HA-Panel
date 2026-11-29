@@ -55,6 +55,10 @@ JDK 21, Android SDK 36. Card changes per release are listed in [changes.json](ch
 
 If HA Panel is useful to you, you can support its development via [GitHub Sponsors](https://github.com/sponsors/chochb).
 
+## License
+
+MIT, see [LICENSE](LICENSE).
+
 ## Disclaimer
 
-Not affiliated with Shelly / Allterco Robotics or Home Assistant. Wake word models: microWakeWord (Apache-2.0).
+Not affiliated with Shelly / Allterco Robotics or Home Assistant. Bundled wake word models: microWakeWord (Apache-2.0), under their own license.

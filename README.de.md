@@ -55,6 +55,10 @@ JDK 21, Android SDK 36. Änderungen je Karte und Release stehen in [changes.json
 
 Wenn dir HA Panel hilft, kannst du die Entwicklung über [GitHub Sponsors](https://github.com/sponsors/chochb) unterstützen.
 
+## Lizenz
+
+MIT, siehe [LICENSE](LICENSE).
+
 ## Hinweis
 
-Keine Verbindung zu Shelly / Allterco Robotics oder Home Assistant. Aktivwort-Modelle: microWakeWord (Apache-2.0).
+Keine Verbindung zu Shelly / Allterco Robotics oder Home Assistant. Mitgelieferte Aktivwort-Modelle: microWakeWord (Apache-2.0), eigene Lizenz.
