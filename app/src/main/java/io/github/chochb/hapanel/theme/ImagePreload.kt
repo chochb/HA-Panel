@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Bilder vorladen (ab 2.12, HP-096): Cover der Mediaplayer und Bilder der Bild-Entitäten (image.*) sowie feste
+ * Bilder vorladen (ab 2.13, HP-096): Cover der Mediaplayer und Bilder der Bild-Entitäten (image.*) sowie feste
  * Bildadressen der Bildkarten (picture, picture-entity, picture-elements, picture-glance …) kommen in den
  * Bildspeicher, bevor sie angezeigt werden:
  * - beim Vorladen einer Ansicht (aktuelle und Nachbarn, wie die Daten der Detail-Dialoge),

@@ -178,7 +178,7 @@ object Badges {
                     val content = state ?: name
                     text.text = content ?: ""
                     text.visibility = if (content == null) View.GONE else View.VISIBLE
-                    // ab 2.12 (HP-094) wie hui-entity-badge: unbekannte Entität = Fehler-Badge (Bezeichnung ID, rotes Symbol)
+                    // ab 2.13 (HP-094) wie hui-entity-badge: unbekannte Entität = Fehler-Badge (Bezeichnung ID, rotes Symbol)
                     if (st == null && id.isNotEmpty()) {
                         lab.text = id; lab.visibility = View.VISIBLE
                         text.text = if (I18n.de) "Entität nicht gefunden" else "Entity not found"; text.visibility = View.VISIBLE

@@ -56,7 +56,7 @@ internal fun MainActivity.buildPageInner(view: JSONObject, p: Panel): LinearLayo
     var headerFirst = true
     fun addHead(v: View) { add(v, if (headerFirst) rowGap else 8); headerFirst = false }
 
-    // Kopf der Ansicht (hui-view-header): Titelkarte und Badges, ab 2.12 (HP-094) mit allen Optionen
+    // Kopf der Ansicht (hui-view-header): Titelkarte und Badges, ab 2.13 (HP-094) mit allen Optionen
     viewHeader(view.optJSONObject("header"), view.optJSONArray("badges"), p, wDp)?.let { addHead(it) }
 
     val footers = ArrayList<Pair<View, JSONObject>>()
@@ -179,7 +179,7 @@ internal fun MainActivity.addStatus(root: FrameLayout) {
 }
 
 /**
- * Kopf einer Ansicht wie hui-view-header (ab 2.12, HP-094):
+ * Kopf einer Ansicht wie hui-view-header (ab 2.13, HP-094):
  * - layout: center (Standard; Titel und Badges mittig), start (linksbündig), responsive (ab 768 px Breite mit Titel:
  *   Titel links, Badges rechtsbündig in einer Zeile, unten bündig; schmaler wie start)
  * - badges_position: bottom (Standard) | top (Badges über dem Titel; responsive breit oben bündig)

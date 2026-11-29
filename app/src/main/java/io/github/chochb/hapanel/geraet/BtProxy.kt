@@ -31,7 +31,7 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * Bluetooth-Proxy wie ESPHome `bluetooth_proxy` (ab 2.12, HP-095): das Display meldet sich per mDNS
+ * Bluetooth-Proxy wie ESPHome `bluetooth_proxy` (ab 2.13, HP-095): das Display meldet sich per mDNS
  * (_esphomelib._tcp, Port 6053) als ESPHome-Gerät; die ESPHome-Integration von HA verbindet sich über die native API
  * (unverschlüsselt, ohne Passwort) und bekommt alle BLE-Werbepakete der Umgebung (passiv, auch als Rohdaten).
  * Damit sieht HA Bluetooth-Geräte (BTHome, SwitchBot, Xiaomi …) über das Display, ohne eigenen ESP32.

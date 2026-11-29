@@ -71,7 +71,7 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
         result?.takeIf { it.has("night") }?.let { applyNight(c, it.optBoolean("night"), null) }
         // Bildschirm: gespeicherte Einstellungen der Integration übernehmen, dann Zustand melden (ab Integration 0.10)
         result?.takeIf { it.has("screen") }?.let { r -> runOnUiThread { Screen.configure(r.optJSONObject("screen") ?: JSONObject()) } }
-        // ab 2.12 (HP-095): Bluetooth-Proxy laut Integration (ab 0.54.0), danach Zustand melden
+        // ab 2.13 (HP-095): Bluetooth-Proxy laut Integration (ab 0.54.0), danach Zustand melden
         result?.optJSONObject("bt_proxy")?.let { b -> BtProxy.configure(this, b); handler.postDelayed({ reportBtProxy() }, 1500) }
         // HA laedt eigene Integrationen nach dem Start verzoegert: spaeter erneut versuchen
         if (!ok) handler.postDelayed({ if (client === c && connected) registerDevice(c) }, 30_000)
@@ -122,7 +122,7 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
                     if (ev.has("target")) ev.optDouble("target") else null)
                 ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", ok)) { _, _ -> } }
             }
-            // ab 2.12 (HP-095): Bluetooth-Proxy (ESPHome-API) ein/aus, Name (Integration ab 0.54.0)
+            // ab 2.13 (HP-095): Bluetooth-Proxy (ESPHome-API) ein/aus, Name (Integration ab 0.54.0)
             "set_bt_proxy" -> {
                 BtProxy.configure(this, ev)
                 ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", true)) { _, _ -> } }

@@ -19,7 +19,7 @@ import java.io.IOException
 object Images {
     private val http = OkHttpClient()
     private val main = Handler(Looper.getMainLooper())
-    // ab 2.12 (HP-096): Größe nach Heap (1/10, 8–20 MB) statt fest 8 MB, damit vorgeladene Bilder (Medien, Bild-Entitäten)
+    // ab 2.13 (HP-096): Größe nach Heap (1/10, 8–20 MB) statt fest 8 MB, damit vorgeladene Bilder (Medien, Bild-Entitäten)
     // nicht gleich wieder verdrängt werden
     private val cache = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 10).coerceIn(8L shl 20, 20L shl 20).toInt()) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
@@ -48,7 +48,7 @@ object Images {
     internal fun key(full: String): String = ImagePreload.cacheKey(full)
 
     /**
-     * ab 2.12 (HP-096): Bild nur in den Speicher laden (Medien-Cover, Bild-Entitäten, Bildkarten), damit es beim
+     * ab 2.13 (HP-096): Bild nur in den Speicher laden (Medien-Cover, Bild-Entitäten, Bildkarten), damit es beim
      * Seitenwechsel, im Detail-Dialog oder nach Titelwechsel sofort da ist. Hauptthread.
      */
     fun prefetch(url: String?, sizePx: Int) {

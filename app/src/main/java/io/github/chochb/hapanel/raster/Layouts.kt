@@ -101,7 +101,7 @@ class SectionGrid(ctx: Context, private val columns: Int = 12) : ViewGroup(ctx) 
 
 /**
  * Zeilenumbruch fuer Badges (hui-view-badges: flex-wrap, justify-content --badges-aligmnent, gap 8).
- * align: -1 Anfang, 0 Mitte (Standard), 1 Ende. nowrap (ab 2.12, HP-094 badges_wrap: scroll): eine Zeile in
+ * align: -1 Anfang, 0 Mitte (Standard), 1 Ende. nowrap (ab 2.13, HP-094 badges_wrap: scroll): eine Zeile in
  * voller Inhaltsbreite, der Bildlauf kommt vom umgebenden HorizontalScrollView.
  */
 class FlowRow(ctx: Context) : ViewGroup(ctx) {
