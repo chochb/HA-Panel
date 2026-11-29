@@ -1,5 +1,7 @@
 # HA Panel – Android app
 
+[![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors)](https://github.com/sponsors/chochb)
+
 **Native Home Assistant dashboard for Shelly Wall Displays (X2, X2i, XL).**
 
 [Deutsch](README.de.md) · [Integration & installation](https://github.com/chochb/hapanel-integration) ·
@@ -48,6 +50,10 @@ New cards are welcome – see [CONTRIBUTING.md](CONTRIBUTING.md) and the wiki pa
 The debug build signs with `~/.android/hapanel-signing.keystore` (alias `androiddebugkey`, password `android`);
 create your own with `keytool` for local builds (see `.github/workflows/ci.yml`).
 JDK 21, Android SDK 36. Card changes per release are listed in [changes.json](changes.json).
+
+## Support
+
+If HA Panel is useful to you, you can support its development via [GitHub Sponsors](https://github.com/sponsors/chochb).
 
 ## Disclaimer
 
