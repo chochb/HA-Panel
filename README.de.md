@@ -45,7 +45,7 @@ Neue Karten sind willkommen – siehe [CONTRIBUTING.md](CONTRIBUTING.md) und die
 ```
 ./gradlew testDebugUnitTest assembleDebug
 ```
-JDK 17+, Android SDK 36. Änderungen je Karte und Release stehen in [changes.json](changes.json).
+JDK 21, Android SDK 36. Änderungen je Karte und Release stehen in [changes.json](changes.json).
 
 ## Hinweis
 
