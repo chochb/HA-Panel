@@ -10,7 +10,8 @@
 ![HA Panel on a wall display (drawn illustration)](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/hero.svg)
 
 HA Panel replaces the Shelly app on the display and renders your Lovelace dashboard natively in Android Views:
-no WebView, no browser, fast on the X2's small CPU. It is installed and configured by the Home Assistant
+no WebView, no browser, fast on the X2's small CPU – and much quicker than the HA Companion App, which runs on
+the X2i and XL but is sluggish there. It is installed and configured by the Home Assistant
 integration [HA-Panel-Integration](https://github.com/chochb/HA-Panel-Integration) – you do not install this APK
 by hand.
 
@@ -22,10 +23,17 @@ by hand.
 - Custom cards: Mushroom (all cards), Bubble Card, button-card, clock-weather-card, vacuum-card,
   berlin-transport-card.
 - HA themes, light/dark mode, custom icon sets.
+- Swipe between views with the finger, notch with the target view; zoom in 5 % steps (X2/X2i up to 170 %),
+  title bar on/off, start page after waking.
+- Settings page on the display (swipe right from the first view): screen, appearance, thermostat,
+  notifications, gestures, system – works without HA and before setup.
+- Own gestures recorded on the display, assigned to system functions or sent to HA as events.
 - Display hardware in HA: screen, brightness, light/proximity/temperature/humidity sensors, relays, inputs,
   buttons, swipe and gesture events.
 - Screensaver (clock, photos, weather photos, dashboard page), thermostat with Bluetooth sensor that regulates
-  without HA, voice assistant with on-device wake word, Bluetooth proxy, notifications in Companion App format.
+  without HA, voice assistant with on-device wake word, Bluetooth proxy.
+- Notifications in Companion App format: banners stacked like on iOS, live activities with progress,
+  countdown and glow bar, mute (15 min to until 7 am), sound, tap/hold actions.
 - Self-healing: watchdog, crash restart without dialog, memory care on long uptimes.
 
 ## Requirements

@@ -10,7 +10,8 @@
 ![HA Panel auf einem Wall Display (gezeichnete Illustration)](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/hero.svg)
 
 HA Panel ersetzt die Shelly-App auf dem Display und stellt dein Lovelace-Dashboard nativ mit Android-Views dar:
-kein WebView, kein Browser, flüssig auch auf der kleinen CPU des X2. Installiert und eingerichtet wird die App
+kein WebView, kein Browser, flüssig auch auf der kleinen CPU des X2 und deutlich schneller als die HA Companion App, die auf X2i und XL
+läuft, dort aber träge ist. Installiert und eingerichtet wird die App
 von der Home-Assistant-Integration [HA-Panel-Integration](https://github.com/chochb/HA-Panel-Integration) – die APK
 wird nicht von Hand installiert.
 
@@ -22,10 +23,17 @@ wird nicht von Hand installiert.
 - Custom Cards: Mushroom (alle Karten), Bubble Card, button-card, clock-weather-card, vacuum-card,
   berlin-transport-card.
 - HA-Themes, Hell/Dunkel, eigene Symbolsätze.
+- Wischen zwischen Ansichten mit dem Finger, Notch mit der Zielseite; Zoom in 5-%-Stufen (X2/X2i bis 170 %),
+  Titelleiste ein/aus, Startseite nach dem Aufwecken.
+- Einstellungsseite am Display (von der ersten Ansicht nach rechts wischen): Bildschirm, Darstellung,
+  Thermostat, Mitteilungen, Gesten, System – auch ohne HA und vor der Einrichtung.
+- Eigene Gesten am Display aufnehmen, mit Systemfunktionen belegen oder als Ereignis an HA schicken.
 - Display-Hardware in HA: Bildschirm, Helligkeit, Licht-/Annäherungs-/Temperatur-/Feuchtesensor, Relais,
   Eingänge, Tasten, Wisch- und Gesten-Ereignisse.
 - Bildschirmschoner (Uhr, Fotos, Wetterfotos, Dashboard-Seite), Thermostat mit Bluetooth-Sensor, der auch ohne
-  HA regelt, Sprachassistent mit Aktivwort im Gerät, Bluetooth-Proxy, Mitteilungen im Companion-App-Format.
+  HA regelt, Sprachassistent mit Aktivwort im Gerät, Bluetooth-Proxy.
+- Mitteilungen im Companion-App-Format: Banner gestapelt wie bei iOS, Live-Aktivitäten mit Fortschritt,
+  Countdown und Leuchtbalken, Stumm (15 Min bis 7 Uhr), Ton, Tipp-/Halte-Aktionen.
 - Selbstheilung: Wächter, Neustart nach Absturz ohne Dialog, Speicherpflege bei langer Laufzeit.
 
 ## Voraussetzungen
