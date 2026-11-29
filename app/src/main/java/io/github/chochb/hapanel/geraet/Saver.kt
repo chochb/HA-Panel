@@ -21,7 +21,8 @@ import java.util.Date
  * Bildschirmschoner (ab 2.16, HP-043; Integration ab 0.55.0, Auftrag saver_config).
  * Zeitsteuerung und Zustand liegen in [Screen] (saverShown); hier nur die Ansicht über allem (decorView):
  * - content „clock“: Uhr (digital/analog), Datum, Wetter, Info-Entitäten auf dem Theme-Hintergrund
- * - „photos“: Diashow (media-source://… über media_source/browse_media + resolve_media oder Bild-URLs), Uhr unten links
+ * - „photos“: Diashow (media-source://… über media_source/browse_media + resolve_media, Bild-URLs, ab 2.17 „zufall“,
+ *   „wetter“ und image./camera.-Entitäten), Uhr unten links
  * - „dashboard“: keine Ansicht, sondern Wechsel zur Seite [view]; beim Beenden zurück zur vorigen Seite
  * Gegen Einbrennen verschiebt sich der Inhalt jede Minute um wenige Pixel.
  */
@@ -215,16 +216,38 @@ object Saver {
 
     // --- Fotos ---
 
+    /**
+     * Quellen je Zeile (ab 2.17 auch online): media-source://… (Ordner, auch Immich/Google Fotos über HA),
+     * „zufall“ (picsum.photos), „wetter“ (Fotos passend zum Wetter, loremflickr.com nach Zustand der Wetter-Entität),
+     * image.* / camera.* (Bild der Entität), sonst Bild-URL. Online-Bilder gehen ohne HA-Token raus (Images.load).
+     */
     private fun startPhotos(a: MainActivity, size: Int) {
         if (photos.isNotEmpty()) { showPhoto(); return }
         val src = cfg.optString("photos").lines().map { it.trim() }.filter { it.isNotEmpty() }
-        photos.addAll(src.filter { !it.startsWith("media-source://") })
+        for (line in src) {
+            val l = line.lowercase()
+            when {
+                line.startsWith("media-source://") -> {}
+                l == "zufall" || l == "random" || l == "picsum" -> photos += "rnd:"
+                l == "wetter" || l == "weather" -> photos += "wx:"
+                l.startsWith("image.") || l.startsWith("camera.") -> photos += "ent:$line"
+                else -> photos += line
+            }
+        }
         val media = src.filter { it.startsWith("media-source://") }
         if (media.isEmpty()) { photos.shuffle(); showPhoto(); return }
         var open = media.size
         fun done() { open--; if (open == 0) handler.post { photos.shuffle(); photoIdx = 0; showPhoto() } }
         for (m in media) browse(a, m, 1) { list -> handler.post { photos.addAll(list.map { "ms:$it" }); done() } }
     }
+
+    /** Suchbegriffe für Wetterfotos je Zustand (HA weather). */
+    private val WX_TAGS = mapOf(
+        "sunny" to "sunny,landscape", "clear-night" to "night,stars", "partlycloudy" to "clouds,sun", "cloudy" to "clouds,sky",
+        "fog" to "fog,mist", "rainy" to "rain", "pouring" to "rain,storm", "lightning" to "lightning", "lightning-rainy" to "thunderstorm",
+        "snowy" to "snow,winter", "snowy-rainy" to "sleet,winter", "hail" to "hail", "windy" to "wind,trees", "windy-variant" to "wind,clouds",
+        "exceptional" to "storm",
+    )
 
     /** Bilder eines Medienordners (eine Unterordner-Ebene). */
     private fun browse(a: MainActivity, id: String, depth: Int, cb: (List<String>) -> Unit) {
@@ -256,12 +279,25 @@ object Saver {
         val dm = a.resources.displayMetrics
         val size = maxOf(dm.widthPixels, dm.heightPixels)
         val interval = cfg.optInt("photo_interval", 30).coerceAtLeast(5) * 1000L
+        val dynamic = item == "rnd:" || item == "wx:" || item.startsWith("ent:")
         fun load(url: String) {
             iv.tag = null
             // gleiche URL (z. B. Webcam-Bild) bei jedem Wechsel neu laden
-            val u = if (photos.size == 1 && !url.contains("authSig")) url + (if (url.contains('?')) "&" else "?") + "_t=${System.currentTimeMillis() / 1000}" else url
+            val u = if ((photos.size == 1 || dynamic) && !url.contains("authSig")) url + (if (url.contains('?')) "&" else "?") + "_t=${System.currentTimeMillis() / 1000}" else url
             Images.load(u, iv, size, useCache = false) { ok -> if (!ok) AppLog.add("Bildschirmschoner: Bild nicht ladbar") }
             handler.postDelayed(nextPhoto, interval)
+        }
+        val w = dm.widthPixels; val h = dm.heightPixels
+        if (item == "rnd:") { load("https://picsum.photos/$w/$h"); return }
+        if (item == "wx:") {
+            val cond = cfg.optString("weather").ifEmpty { null }?.let { if (a.panelReady) a.panel.state(it)?.state else null }
+            load("https://loremflickr.com/$w/$h/${WX_TAGS[cond] ?: "landscape,nature"}/all"); return
+        }
+        if (item.startsWith("ent:")) {
+            val st = if (a.panelReady) a.panel.state(item.removePrefix("ent:")) else null
+            val pic = st?.attrs?.optString("entity_picture").orEmpty()
+            if (pic.isEmpty()) { a.client?.watch(item.removePrefix("ent:")) {}?.takeIf { it >= 0 }?.let { watches += it }; handler.postDelayed(nextPhoto, 3000); return }
+            load(pic); return
         }
         if (item.startsWith("ms:")) {
             val id = item.removePrefix("ms:")
