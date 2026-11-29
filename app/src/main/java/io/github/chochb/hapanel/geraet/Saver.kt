@@ -40,6 +40,9 @@ object Saver {
     private val infoRows = mutableListOf<Pair<String, TextView>>()
     private val watches = mutableListOf<Int>()
     private var photo: ImageView? = null
+    /** ab 2.20: zweite Ebene zum Überblenden; die Bilder wechseln zwischen [photo] (sichtbar) und [photoNext] */
+    private var photoNext: ImageView? = null
+    private var caption: TextView? = null
     private var photos: MutableList<String> = mutableListOf()
     private var photoIdx = 0
     private var prevView: Int? = null
@@ -87,8 +90,10 @@ object Saver {
         val dim = if (photosMode) 0xDDFFFFFF.toInt() else C.DIM
         val r = FrameLayout(a).apply { setBackgroundColor(if (photosMode) Color.BLACK else C.BG); isClickable = true }
         if (photosMode) {
-            photo = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+            photo = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0f }
+            photoNext = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0f }
             r.addView(photo, FrameLayout.LayoutParams(-1, -1))
+            r.addView(photoNext, FrameLayout.LayoutParams(-1, -1))
         }
         val col = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
@@ -137,6 +142,10 @@ object Saver {
         }
         content = col
         r.addView(col, FrameLayout.LayoutParams(-2, -2, if (photosMode) Gravity.START or Gravity.BOTTOM else Gravity.CENTER))
+        if (photosMode) caption = text(small, fg).apply { visibility = View.GONE }.also {
+            val pad = (minDim * 0.04f).toInt()
+            r.addView(it, FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.TOP).apply { setMargins(pad, pad, pad, pad) })
+        }
         (a.window.decorView as? ViewGroup)?.addView(r, ViewGroup.LayoutParams(-1, -1)) ?: return
         root = r
         // Entitäten außerhalb des Dashboards beobachten (gemeinsames Zusatz-Abo)
@@ -162,7 +171,7 @@ object Saver {
         val c = act?.client
         watches.forEach { c?.unsubscribe(it) }; watches.clear()
         root?.let { (it.parent as? ViewGroup)?.removeView(it) }
-        root = null; content = null; clockText = null; clockView = null; dateText = null; weatherText = null; weatherIcon = null; photo = null
+        root = null; content = null; clockText = null; clockView = null; dateText = null; weatherText = null; weatherIcon = null; photo = null; photoNext = null; caption = null
         infoRows.clear()
     }
 
@@ -233,13 +242,14 @@ object Saver {
             when {
                 line.startsWith("media-source://") -> {}
                 l == "zufall" || l == "random" || l == "picsum" -> photos += "rnd:"
-                l == "wetter" || l == "weather" -> photos += "wx:"
+                // ab 2.20: genau zwei Wetterfotos im Wechsel: jetzt und Tagesvorhersage (ab 18 Uhr: morgen)
+                l == "wetter" || l == "weather" -> { photos += "wx:now"; photos += "wx:day" }
                 l.startsWith("image.") || l.startsWith("camera.") -> photos += "ent:$line"
                 else -> photos += line
             }
         }
         val media = src.filter { it.startsWith("media-source://") }
-        if (media.isEmpty()) { photos.shuffle(); showPhoto(); return }
+        if (media.isEmpty()) { if (photos.any { !it.startsWith("wx:") }) photos.shuffle(); showPhoto(); return }
         var open = media.size
         fun done() { open--; if (open == 0) handler.post { photos.shuffle(); photoIdx = 0; showPhoto() } }
         for (m in media) browse(a, m, 1) { list -> handler.post { photos.addAll(list.map { "ms:$it" }); done() } }
@@ -273,7 +283,40 @@ object Saver {
             handler.post { if (list.isNotEmpty()) wxCache[query] = list.shuffled(); cb(wxCache[query] ?: emptyList()) }
         }.start()
     }
-    private var wxIdx = 0
+    /** gewähltes Foto je Platz (now/day) und Suchbegriff: bleibt, bis sich das Wetter ändert */
+    private val wxChosen = HashMap<String, Pair<String, String>>()
+    private var forecast: Pair<Long, List<JSONObject>>? = null
+
+    /** Tagesvorhersage (weather.get_forecasts, daily), 30 min zwischengespeichert. */
+    private fun daily(a: MainActivity, id: String, cb: (List<JSONObject>) -> Unit) {
+        forecast?.let { if (System.currentTimeMillis() - it.first < 30 * 60_000L) { cb(it.second); return } }
+        val c = a.client ?: run { cb(emptyList()); return }
+        val req = JSONObject().put("type", "call_service").put("domain", "weather").put("service", "get_forecasts")
+            .put("service_data", JSONObject().put("type", "daily")).put("target", JSONObject().put("entity_id", id)).put("return_response", true)
+        if (c.request(req) { ok, msg ->
+                val arr = if (ok) msg.optJSONObject("result")?.optJSONObject("response")?.optJSONObject(id)?.optJSONArray("forecast") else null
+                val list = (0 until (arr?.length() ?: 0)).mapNotNull { arr!!.optJSONObject(it) }
+                if (!ok) AppLog.add("Wettervorhersage: ${msg.optJSONObject("error")?.optString("message")}")
+                handler.post { if (list.isNotEmpty()) forecast = System.currentTimeMillis() to list; cb(list) }
+            } < 0) cb(emptyList())
+    }
+
+    /** Vorhersage für heute bzw. ab 18 Uhr für morgen: (Zustand, „Heute“/„Morgen“). */
+    private fun dayTarget(list: List<JSONObject>): Pair<String?, String> {
+        val cal = java.util.Calendar.getInstance()
+        val evening = cal.get(java.util.Calendar.HOUR_OF_DAY) >= 18
+        if (evening) cal.add(java.util.Calendar.DAY_OF_MONTH, 1)
+        val want = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(cal.time)
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT)
+        val hit = list.firstOrNull { f ->
+            runCatching { fmt.format(java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", java.util.Locale.ROOT).parse(f.optString("datetime"))!!) }.getOrNull() == want
+                || f.optString("datetime").startsWith(want)
+        } ?: list.getOrNull(if (evening) 1 else 0)
+        val label = if (I18n.de) (if (evening) "Morgen" else "Heute") else (if (evening) "Tomorrow" else "Today")
+        return hit?.optString("condition")?.ifEmpty { null } to label
+    }
+
+    private fun condName(c: String?) = if (c == null) "" else if (I18n.de) Ha.COND[c] ?: c else c
 
     /** Bilder eines Medienordners (eine Unterordner-Ebene). */
     private fun browse(a: MainActivity, id: String, depth: Int, cb: (List<String>) -> Unit) {
@@ -307,22 +350,48 @@ object Saver {
         val interval = cfg.optInt("photo_interval", 30).coerceAtLeast(5) * 1000L
         val dynamic = item == "rnd:" || item.startsWith("ent:")
         fun load(url: String) {
-            iv.tag = null
+            val next = photoNext ?: return
+            next.tag = null
             // gleiche URL (z. B. Webcam-Bild) bei jedem Wechsel neu laden
             val u = if ((photos.size == 1 || dynamic) && !url.contains("authSig")) url + (if (url.contains('?')) "&" else "?") + "_t=${System.currentTimeMillis() / 1000}" else url
-            Images.load(u, iv, size, useCache = false) { ok -> if (!ok) AppLog.add("Bildschirmschoner: Bild nicht ladbar") }
+            Images.load(u, next, size, useCache = false) { ok ->
+                if (!ok) { AppLog.add("Bildschirmschoner: Bild nicht ladbar"); return@load }
+                // ab 2.20: weich überblenden (1,5 s), danach tauschen die Ebenen die Rollen
+                val old = photo
+                next.animate().cancel(); old?.animate()?.cancel()
+                next.animate().alpha(1f).setDuration(1500).start()
+                old?.animate()?.alpha(0f)?.setDuration(1500)?.withEndAction { if (photoNext === old) old.setImageDrawable(null) }?.start()
+                photo = next; photoNext = old
+            }
             handler.postDelayed(nextPhoto, interval)
         }
         val w = dm.widthPixels; val h = dm.heightPixels
         if (item == "rnd:") { load("https://picsum.photos/$w/$h"); return }
-        if (item == "wx:") {
-            val cond = cfg.optString("weather").ifEmpty { null }?.let { if (a.panelReady) a.panel.state(it)?.state else null }
-            weatherPhotos(WX_TAGS[cond] ?: "landscape nature") { list ->
-                if (photo !== iv) return@weatherPhotos
-                if (list.isEmpty()) handler.postDelayed(nextPhoto, 60_000L) else load(list[wxIdx++ % list.size])
+        if (item.startsWith("wx:")) {
+            val wid = cfg.optString("weather").ifEmpty { null }
+            fun pick(slot: String, cond: String?, label: String) {
+                val query = WX_TAGS[cond] ?: "landscape nature"
+                weatherPhotos(query) { list ->
+                    if (photo !== iv && photoNext !== iv) return@weatherPhotos
+                    if (list.isEmpty()) { handler.postDelayed(nextPhoto, 60_000L); return@weatherPhotos }
+                    val prev = wxChosen[slot]
+                    // gleiches Wetter → gleiches Foto; jetzt und Vorhersage mit gleichem Wetter → verschiedene Fotos
+                    val url = if (prev != null && prev.first == query) prev.second
+                        else list.firstOrNull { u -> wxChosen.values.none { it.second == u } } ?: list.first()
+                    wxChosen[slot] = query to url
+                    caption?.text = listOf(label, condName(cond)).filter { it.isNotEmpty() }.joinToString(" · ")
+                    caption?.visibility = View.VISIBLE
+                    load(url)
+                }
             }
+            if (item == "wx:now") {
+                val cond = wid?.let { if (a.panelReady) a.panel.state(it)?.state else null }
+                pick("now", cond, if (I18n.de) "Jetzt" else "Now")
+            } else if (wid != null) daily(a, wid) { list -> val (cond, label) = dayTarget(list); pick("day", cond, label) }
+            else handler.postDelayed(nextPhoto, 1000)
             return
         }
+        caption?.visibility = View.GONE
         if (item.startsWith("ent:")) {
             val st = if (a.panelReady) a.panel.state(item.removePrefix("ent:")) else null
             val pic = st?.attrs?.optString("entity_picture").orEmpty()
@@ -333,7 +402,7 @@ object Saver {
             val id = item.removePrefix("ms:")
             if (a.client?.request(JSONObject().put("type", "media_source/resolve_media").put("media_content_id", id)) { ok, msg ->
                     val url = if (ok) msg.optJSONObject("result")?.optString("url") else null
-                    handler.post { if (photo === iv) { if (url.isNullOrEmpty()) handler.postDelayed(nextPhoto, 2000) else load(url) } }
+                    handler.post { if (photo === iv || photoNext === iv) { if (url.isNullOrEmpty()) handler.postDelayed(nextPhoto, 2000) else load(url) } }
                 }?.let { it >= 0 } != true) handler.postDelayed(nextPhoto, interval)
         } else load(item)
     }

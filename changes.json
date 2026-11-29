@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "2.20", "date": "2026-11-29", "kind": "app", "type": "screen", "text": "Bildschirmschoner: Fotos blenden weich über (1,5 s); „wetter“ zeigt genau zwei Fotos im Wechsel: aktuelles Wetter und Tagesvorhersage (ab 18 Uhr für morgen, weather.get_forecasts), mit Beschriftung oben rechts; Foto bleibt gleich, solange das Wetter gleich bleibt"},
     {"version": "2.19", "date": "2026-11-29", "kind": "app", "type": "screen", "text": "Bildschirmschoner: Wetterfotos laden wieder (Openverse erlaubt ohne Anmeldung höchstens 20 Treffer je Abfrage, 2.18 fragte 30 an → HTTP 401); einfachere Suchbegriffe, zufällige Ergebnisseite"},
     {"version": "2.18", "date": "2026-11-29", "kind": "app", "type": "screen", "text": "Bildschirmschoner: Wetterfotos über Openverse (freie Fotos, ohne Schlüssel; loremflickr lieferte nur Fehler 500); Analoguhr auch im Foto-Modus (kleiner, unten links auf Scheibe)"},
     {"version": "2.17", "date": "2026-11-29", "kind": "app", "type": "screen", "text": "Bildschirmschoner-Fotos aus dem Internet: „zufall“ (picsum.photos), „wetter“ (Fotos passend zum aktuellen Wetter), Bild-/Kamera-Entitäten (image.*, camera.*); Bild-URLs und Medienordner (auch Immich/Google Fotos über HA) wie bisher"},
