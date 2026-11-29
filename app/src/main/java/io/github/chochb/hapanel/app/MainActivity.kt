@@ -787,6 +787,8 @@ class MainActivity : Activity(), HaClient.Listener {
 
     override fun onChanged(ids: Set<String>) {
         panels().forEach { it.changed(ids) }
+        // ab 2.12 (HP-096): neues Cover/Bild vorgemerkter Entitäten vorladen (auch für nicht gezeigte Seiten)
+        if (::panel.isInitialized) ImagePreload.changed(panel, ids)
         if (!warmedAfterConnect && ids.isNotEmpty()) {
             warmedAfterConnect = true; handler.postDelayed({ warmUp() }, 1000)
             // Erste Zustände nach dem Verbinden: Seiten wurden vorher (ohne Zustände) gebaut und seit 1.29 nicht mehr neu

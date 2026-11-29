@@ -52,12 +52,31 @@
   "header": {
     "keys": [
       "card",
-      "badges_position"
-    ],
-    "superfluous": [
+      "badges_position",
       "layout",
       "badges_wrap"
-    ]
+    ],
+    "values": {
+      "layout": {
+        "allowed": [
+          "start",
+          "center",
+          "responsive"
+        ]
+      },
+      "badges_position": {
+        "allowed": [
+          "top",
+          "bottom"
+        ]
+      },
+      "badges_wrap": {
+        "allowed": [
+          "wrap",
+          "scroll"
+        ]
+      }
+    }
   },
   "footer": {
     "keys": [
@@ -187,7 +206,8 @@
         "show_entity_picture",
         "display_type",
         "state_content",
-        "time_format"
+        "time_format",
+        "visibility"
       ],
       "values": {
         "display_type": {
@@ -206,7 +226,8 @@
         "color",
         "tap_action",
         "hold_action",
-        "double_tap_action"
+        "double_tap_action",
+        "visibility"
       ]
     },
     "custom:mushroom-template-badge": {
