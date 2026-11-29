@@ -49,12 +49,11 @@ android {
     signingConfigs {
         create("panel") {
             val home = System.getProperty("user.home") + "/.android"
-            val props = java.util.Properties().apply {
-                val f = file("$home/hapanel-signing.properties")
-                if (f.isFile) f.inputStream().use { load(it) }
-            }
-            val pw = System.getenv("HAPANEL_KEYSTORE_PASSWORD")?.takeIf { it.isNotEmpty() }
-                ?: props.getProperty("password")?.trim()?.takeIf { it.isNotEmpty() } ?: "android"
+            // „java“ ist hier die Gradle-Erweiterung, daher Datei von Hand lesen statt java.util.Properties
+            val f = file("$home/hapanel-signing.properties")
+            val fromFile = if (f.isFile) f.readLines().map { it.trim() }.firstOrNull { it.startsWith("password=") }
+                ?.substringAfter("password=")?.takeIf { it.isNotEmpty() } else null
+            val pw = System.getenv("HAPANEL_KEYSTORE_PASSWORD")?.takeIf { it.isNotEmpty() } ?: fromFile ?: "android"
             storeFile = file(System.getenv("HAPANEL_KEYSTORE")?.takeIf { it.isNotEmpty() } ?: "$home/hapanel-signing.keystore")
             storePassword = pw
             keyAlias = "androiddebugkey"
