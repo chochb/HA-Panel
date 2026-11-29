@@ -247,10 +247,10 @@ object Saver {
 
     /** Suchbegriffe für Wetterfotos je Zustand (HA weather); Quelle Openverse (freie Lizenzen, ohne Schlüssel). */
     private val WX_TAGS = mapOf(
-        "sunny" to "sunny landscape", "clear-night" to "starry night sky", "partlycloudy" to "partly cloudy sky landscape",
-        "cloudy" to "overcast clouds landscape", "fog" to "fog landscape", "rainy" to "rain landscape", "pouring" to "heavy rain",
-        "lightning" to "lightning storm", "lightning-rainy" to "thunderstorm", "snowy" to "snow landscape", "snowy-rainy" to "sleet winter",
-        "hail" to "hail storm", "windy" to "windy trees", "windy-variant" to "windy clouds", "exceptional" to "storm clouds",
+        "sunny" to "sunny landscape", "clear-night" to "starry night sky", "partlycloudy" to "partly cloudy sky",
+        "cloudy" to "overcast sky", "fog" to "fog landscape", "rainy" to "rain landscape", "pouring" to "heavy rain",
+        "lightning" to "lightning", "lightning-rainy" to "thunderstorm", "snowy" to "snow landscape", "snowy-rainy" to "sleet",
+        "hail" to "hail", "windy" to "windy trees", "windy-variant" to "windy trees", "exceptional" to "thunderstorm",
     )
     /** Treffer je Suchbegriff (eine Abfrage je Zustand und App-Lauf) */
     private val wxCache = HashMap<String, List<String>>()
@@ -260,10 +260,12 @@ object Saver {
         Thread {
             val list = runCatching {
                 val q = java.net.URLEncoder.encode(query, "UTF-8")
-                val c = java.net.URL("https://api.openverse.org/v1/images/?q=$q&category=photograph&aspect_ratio=wide&size=large&page_size=30")
+                val c = java.net.URL("https://api.openverse.org/v1/images/?q=$q&category=photograph&aspect_ratio=wide&page_size=20&page=${(1..3).random()}")
                     .openConnection() as java.net.HttpURLConnection
                 c.connectTimeout = 10_000; c.readTimeout = 15_000
                 c.setRequestProperty("User-Agent", "HA-Panel")
+                // ab 2.19: ohne Anmeldung höchstens page_size 20 (2.18 fragte 30 an → HTTP 401, keine Bilder)
+                if (c.responseCode != 200) throw java.io.IOException("HTTP ${c.responseCode} ${c.errorStream?.bufferedReader()?.use { it.readText() }?.take(120)}")
                 val body = c.inputStream.bufferedReader().use { it.readText() }
                 val arr = JSONObject(body).optJSONArray("results")
                 (0 until (arr?.length() ?: 0)).mapNotNull { arr!!.optJSONObject(it)?.optString("url")?.takeIf { u -> u.startsWith("https://") } }
