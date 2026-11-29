@@ -24,6 +24,11 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      - name: Throwaway signing key (CI only, APK is not distributed)
+        run: |
+          mkdir -p ~/.android
+          keytool -genkeypair -keystore ~/.android/hapanel-signing.keystore -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=CI"
       - uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
