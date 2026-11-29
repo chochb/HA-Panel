@@ -56,16 +56,8 @@ internal fun MainActivity.buildPageInner(view: JSONObject, p: Panel): LinearLayo
     var headerFirst = true
     fun addHead(v: View) { add(v, if (headerFirst) rowGap else 8); headerFirst = false }
 
-    val header = view.optJSONObject("header")
-    val badges = view.optJSONArray("badges")
-    val badgesTop = header?.optString("badges_position") == "top"
-    fun addBadges() { if (badges != null && badges.length() > 0) addHead(Badges.row(badges, p)) }
-    if (badgesTop) addBadges()
-    // header.layout (Standard center, hui-view-header): Kopfkarte mit --card-text-align: center
-    val headCenter = (header?.optString("layout")?.ifEmpty { null } ?: "center") == "center"
-    header?.optJSONObject("card")?.let { c ->
-        Theme.withVars(if (headCenter) mapOf("card-text-align" to "center") else mapOf("card-text-align" to "start")) { Cards.create(c, p) }?.let { addHead(it) } }
-    if (!badgesTop) addBadges()
+    // Kopf der Ansicht (hui-view-header): Titelkarte und Badges, ab 2.13 (HP-094) mit allen Optionen
+    viewHeader(view.optJSONObject("header"), view.optJSONArray("badges"), p, wDp)?.let { addHead(it) }
 
     val footers = ArrayList<Pair<View, JSONObject>>()
     p.footerHost = { v, c -> footers += v to c }
@@ -184,4 +176,49 @@ internal fun MainActivity.addStatus(root: FrameLayout) {
     }
     root.addView(d, FrameLayout.LayoutParams(dpi(12), dpi(12), Gravity.TOP or Gravity.END).apply { topMargin = dpi(6); marginEnd = dpi(6) })
     dot = d
+}
+
+/**
+ * Kopf einer Ansicht wie hui-view-header (ab 2.13, HP-094):
+ * - layout: center (Standard; Titel und Badges mittig), start (linksbündig), responsive (ab 768 px Breite mit Titel:
+ *   Titel links, Badges rechtsbündig in einer Zeile, unten bündig; schmaler wie start)
+ * - badges_position: bottom (Standard) | top (Badges über dem Titel; responsive breit oben bündig)
+ * - badges_wrap: wrap (Standard) | scroll (eine Zeile mit seitlichem Bildlauf; responsive breit wieder Umbruch)
+ * Abstände wie .layout (gap 16px senkrecht, 8px waagrecht), Titel höchstens 700 px breit.
+ */
+internal fun MainActivity.viewHeader(header: JSONObject?, badges: org.json.JSONArray?, p: Panel, wDp: Int): View? {
+    val layout = header?.optString("layout")?.ifEmpty { null } ?: "center"
+    val top = header?.optString("badges_position") == "top"
+    val scroll = header?.optString("badges_wrap") == "scroll"
+    val center = layout == "center"
+    val card = header?.optJSONObject("card")?.let { c ->
+        Theme.withVars(mapOf("card-text-align" to if (center) "center" else "start")) { Cards.create(c, p) } }
+    val hasBadges = badges != null && badges.length() > 0
+    if (card == null && !hasBadges) return null
+    val row = layout == "responsive" && card != null && wDp >= 768
+    val flow = if (hasBadges) Badges.row(badges!!, p).also { f -> f.align = if (row) 1 else if (center) 0 else -1; f.nowrap = scroll && !row } else null
+    val badgeView: View? = flow?.let { f ->
+        if (!f.nowrap) f else android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER
+            addView(f, FrameLayout.LayoutParams(WRAP, WRAP))
+        }
+    }
+    val head = card?.let { c -> MaxWidthFrame(this, dpi(700)).apply { addView(c, FrameLayout.LayoutParams(MATCH, WRAP)) } }
+    val box = LinearLayout(this).apply { orientation = if (row) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL }
+    val parts = listOfNotNull(head, badgeView).let { if (top && !row) it.reversed() else it }
+    parts.forEachIndexed { i, v ->
+        val lp = if (row) LinearLayout.LayoutParams(0, WRAP, 1f).apply {
+            if (i > 0) marginStart = dpi(8)
+            gravity = if (top) android.view.Gravity.TOP else android.view.Gravity.BOTTOM
+        } else {
+            // Badges mit Umbruch füllen die Breite (FlowRow richtet selbst aus); Bildlauf und Titel nach layout ausrichten
+            val w = if (v === flow) MATCH else WRAP
+            LinearLayout.LayoutParams(if (v === head) MATCH else w, WRAP).apply {
+                if (i > 0) topMargin = dpi(16)
+                gravity = if (center) android.view.Gravity.CENTER_HORIZONTAL else android.view.Gravity.START
+            }
+        }
+        box.addView(v, lp)
+    }
+    return box
 }

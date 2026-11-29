@@ -99,30 +99,44 @@ class SectionGrid(ctx: Context, private val columns: Int = 12) : ViewGroup(ctx) 
     }
 }
 
-/** Zentrierter Zeilenumbruch fuer Badges. */
+/**
+ * Zeilenumbruch fuer Badges (hui-view-badges: flex-wrap, justify-content --badges-aligmnent, gap 8).
+ * align: -1 Anfang, 0 Mitte (Standard), 1 Ende. nowrap (ab 2.13, HP-094 badges_wrap: scroll): eine Zeile in
+ * voller Inhaltsbreite, der Bildlauf kommt vom umgebenden HorizontalScrollView.
+ */
 class FlowRow(ctx: Context) : ViewGroup(ctx) {
     private val gap = ctx.dpi(8)
     private val pos = ArrayList<IntArray>()
+    var align = 0
+        set(v) { if (field != v) { field = v; requestLayout() } }
+    var nowrap = false
+        set(v) { if (field != v) { field = v; requestLayout() } }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val w = MeasureSpec.getSize(widthMeasureSpec)
+        val mode = MeasureSpec.getMode(widthMeasureSpec)
+        val avail = MeasureSpec.getSize(widthMeasureSpec)
         pos.clear()
         val rows = ArrayList<MutableList<Int>>()
         var cur = mutableListOf<Int>()
         var x = 0
+        val childW = if (nowrap || mode == MeasureSpec.UNSPECIFIED) MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+            else MeasureSpec.makeMeasureSpec(avail, MeasureSpec.AT_MOST)
         for (i in 0 until childCount) {
             val c = getChildAt(i)
             if (c.visibility == View.GONE) continue
-            c.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
-            if (x > 0 && x + c.measuredWidth > w) { rows += cur; cur = mutableListOf(); x = 0 }
+            c.measure(childW, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            if (!nowrap && mode != MeasureSpec.UNSPECIFIED && x > 0 && x + c.measuredWidth > avail) { rows += cur; cur = mutableListOf(); x = 0 }
             cur += i
             x += c.measuredWidth + gap
         }
         if (cur.isNotEmpty()) rows += cur
+        val widest = rows.maxOfOrNull { r -> r.sumOf { getChildAt(it).measuredWidth } + gap * (r.size - 1) } ?: 0
+        // nowrap/UNSPECIFIED: so breit wie der Inhalt, sonst die angebotene Breite (Ausrichtung je Zeile)
+        val w = if (nowrap || mode == MeasureSpec.UNSPECIFIED) widest else avail
         var y = 0
         for (r in rows) {
             val rowW = r.sumOf { getChildAt(it).measuredWidth } + gap * (r.size - 1)
-            var cx = (w - rowW) / 2
+            var cx = when { align < 0 -> 0; align > 0 -> w - rowW; else -> (w - rowW) / 2 }.coerceAtLeast(0)
             val rh = r.maxOf { getChildAt(it).measuredHeight }
             for (i in r) {
                 val c = getChildAt(i)
@@ -139,5 +153,15 @@ class FlowRow(ctx: Context) : ViewGroup(ctx) {
             val c = getChildAt(p[0])
             c.layout(p[1], p[2], p[1] + c.measuredWidth, p[2] + c.measuredHeight)
         }
+    }
+}
+
+/** Rahmen mit Höchstbreite (CSS max-width), z. B. Titel im Kopf der Ansicht (700 px); mittig bzw. am Anfang je nach gravity. */
+class MaxWidthFrame(ctx: Context, private val maxW: Int) : android.widget.FrameLayout(ctx) {
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val mode = MeasureSpec.getMode(widthMeasureSpec)
+        val w = MeasureSpec.getSize(widthMeasureSpec)
+        val spec = if (mode == MeasureSpec.UNSPECIFIED || w > maxW) MeasureSpec.makeMeasureSpec(maxW, MeasureSpec.EXACTLY) else widthMeasureSpec
+        super.onMeasure(spec, heightMeasureSpec)
     }
 }

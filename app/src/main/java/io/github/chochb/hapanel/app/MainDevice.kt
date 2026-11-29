@@ -71,6 +71,8 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
         result?.takeIf { it.has("night") }?.let { applyNight(c, it.optBoolean("night"), null) }
         // Bildschirm: gespeicherte Einstellungen der Integration übernehmen, dann Zustand melden (ab Integration 0.10)
         result?.takeIf { it.has("screen") }?.let { r -> runOnUiThread { Screen.configure(r.optJSONObject("screen") ?: JSONObject()) } }
+        // ab 2.13 (HP-095): Bluetooth-Proxy laut Integration (ab 0.54.0), danach Zustand melden
+        result?.optJSONObject("bt_proxy")?.let { b -> BtProxy.configure(this, b); handler.postDelayed({ reportBtProxy() }, 1500) }
         // HA laedt eigene Integrationen nach dem Start verzoegert: spaeter erneut versuchen
         if (!ok) handler.postDelayed({ if (client === c && connected) registerDevice(c) }, 30_000)
     }) { ev ->
@@ -120,6 +122,12 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
                     if (ev.has("target")) ev.optDouble("target") else null)
                 ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", ok)) { _, _ -> } }
             }
+            // ab 2.13 (HP-095): Bluetooth-Proxy (ESPHome-API) ein/aus, Name (Integration ab 0.54.0)
+            "set_bt_proxy" -> {
+                BtProxy.configure(this, ev)
+                ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", true)) { _, _ -> } }
+                handler.postDelayed({ reportBtProxy() }, 1500)
+            }
             // ab 1.94 (HP-085): Sprachassistent (Integration ab 0.46.0)
             "voice_config" -> runOnUiThread { ev.optJSONObject("config")?.let { Voice.configure(it) } }
             "voice_event" -> runOnUiThread { onVoiceEvent(ev) }
@@ -145,6 +153,13 @@ internal fun MainActivity.sendHwEvent(source: String, press: String) {
     val c = client ?: return
     if (deviceId.isEmpty()) return
     c.request(JSONObject().put("type", "hapanel/device/event").put("device_id", deviceId).put("source", source).put("press", press)) { _, _ -> }
+}
+
+/** Zustand des Bluetooth-Proxys an die Integration (eigene Meldung wie adb; ältere Integration lehnt sie ab). */
+internal fun MainActivity.reportBtProxy() {
+    val c = client ?: return
+    if (deviceId.isEmpty() || !registered) return
+    c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("bt_proxy", BtProxy.state())) { _, _ -> }
 }
 
 /** adb-Zustand an die Integration (eigene Meldung: ältere Integration lehnt „adb“ ab, ohne andere Werte zu verlieren). */

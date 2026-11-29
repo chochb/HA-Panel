@@ -48,7 +48,8 @@ object MemCare {
         Thread({
             try {
                 val t0 = SystemClock.uptimeMillis()
-                System.gc()
+                // ab 2.12: Runtime.gc() – System.gc() sammelt unter Android nur nach runFinalization (Befund XL: ms=0, PSS 370 MB)
+                Runtime.getRuntime().gc()
                 // alle 10 Läufe PSS ins Log (Debug.getPss liest smaps, ~50 ms)
                 if (count++ % 10 == 0) Perf.log("mem", "gc=$why ms=${SystemClock.uptimeMillis() - t0} pss=${Debug.getPss() / 1024}MB")
             } catch (_: Throwable) {

@@ -19,11 +19,72 @@ import java.io.IOException
 object Images {
     private val http = OkHttpClient()
     private val main = Handler(Looper.getMainLooper())
-    private val cache = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
+    // ab 2.13 (HP-096): Größe nach Heap (1/10, 8–20 MB) statt fest 8 MB, damit vorgeladene Bilder (Medien, Bild-Entitäten)
+    // nicht gleich wieder verdrängt werden
+    private val cache = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 10).coerceIn(8L shl 20, 20L shl 20).toInt()) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+        override fun entryRemoved(evicted: Boolean, key: String, oldValue: Bitmap, newValue: Bitmap?) { if (newValue == null) sizes.remove(key) }
     }
+    /** Angefragte Größe je Eintrag: ein kleiner dekodiertes Bild reicht für eine größere Anzeige nicht. */
+    private val sizes = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    /** Laufende Downloads je Adresse (Hauptthread): Anzeige und Vorladen teilen sich eine Anfrage. */
+    private val inflight = HashMap<String, MutableList<(Bitmap?) -> Unit>>()
     /** ab 2.06 (HP-049): bei Speichermangel leeren. */
     fun trim() = cache.evictAll()
+
+    /** Bild im Speicher, das für sizePx groß genug ist (oder nicht verkleinert wurde). */
+    private fun cached(full: String, sizePx: Int): Bitmap? {
+        val b = cache.get(full) ?: return null
+        val req = sizes[full] ?: 0
+        return if (req >= sizePx * 3 / 4 || maxOf(b.width, b.height) < req) b else null
+    }
+
+    fun isCached(url: String?, sizePx: Int): Boolean = !url.isNullOrEmpty() && url != "null" && cached(key(abs(url)), sizePx) != null
+
+    /**
+     * Speicherschlüssel: Mediaplayer-Cover (/api/media_player_proxy/…?token=…&cache=…) ohne den Zugriffstoken – HA
+     * erneuert ihn alle 5 min, das Bild bleibt gleich (cache = Prüfsumme). Bis 2.11 lud jede Karte es dann neu.
+     */
+    internal fun key(full: String): String = ImagePreload.cacheKey(full)
+
+    /**
+     * ab 2.13 (HP-096): Bild nur in den Speicher laden (Medien-Cover, Bild-Entitäten, Bildkarten), damit es beim
+     * Seitenwechsel, im Detail-Dialog oder nach Titelwechsel sofort da ist. Hauptthread.
+     */
+    fun prefetch(url: String?, sizePx: Int) {
+        if (url.isNullOrEmpty() || url == "null") return
+        val full = abs(url)
+        if (!valid(full) || cached(key(full), sizePx) != null || inflight.containsKey(key(full))) return
+        download(url, full, sizePx) { }
+    }
+
+    /** Download mit Zusammenlegung gleicher Adressen; Rückruf im Hauptthread (null = fehlgeschlagen). */
+    private fun download(url: String, full: String, sizePx: Int, useCache: Boolean = true, cb: (Bitmap?) -> Unit) {
+        val k = key(full)
+        inflight[k]?.let { if (useCache) { it += cb; return } }
+        val req = try {
+            Request.Builder().url(full).apply { if (!url.contains("token=") && !url.contains("authSig=")) header("Authorization", "Bearer $token") }.build()
+        } catch (e: IllegalArgumentException) {
+            Log.w(HaClient.TAG, "Bildadresse ungültig: $url"); cb(null); return
+        }
+        val waiters = mutableListOf(cb)
+        if (useCache) inflight[k] = waiters
+        http.newCall(req).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                Log.w(HaClient.TAG, "Bild nicht ladbar: ${e.message}")
+                main.post { if (useCache) inflight.remove(k); waiters.forEach { it(null) } }
+            }
+            override fun onResponse(call: Call, response: Response) {
+                val bytes = try { response.use { if (it.isSuccessful) it.body.bytes() else null } } catch (e: Exception) { null }
+                val bmp = bytes?.let { decode(it, sizePx) }
+                main.post {
+                    if (useCache) inflight.remove(k)
+                    if (bmp != null && useCache) { sizes[k] = sizePx; cache.put(k, bmp) }
+                    waiters.forEach { it(bmp) }
+                }
+            }
+        })
+    }
     var baseUrl = ""
     var token = ""
 
@@ -37,31 +98,16 @@ object Images {
         // "null": JSONObject.optString liefert für JSON-null den Text "null" (Absturz „Invalid URL port: 8123null“, 21.11.2026)
         if (url.isNullOrEmpty() || url == "null") { into.setImageDrawable(null); into.tag = null; onDone?.invoke(false); return }
         val full = abs(url)
-        if (into.tag == full && into.drawable != null) { onDone?.invoke(true); return }
-        into.tag = full
-        if (useCache) cache.get(full)?.let { into.setImageBitmap(it); onDone?.invoke(true); return }
-        val req = try {
-            Request.Builder().url(full).apply { if (!url.contains("token=") && !url.contains("authSig=")) header("Authorization", "Bearer $token") }.build()
-        } catch (e: IllegalArgumentException) {
-            Log.w(HaClient.TAG, "Bildadresse ungültig: $url"); into.tag = null; onDone?.invoke(false); return
+        val k = key(full)
+        if (into.tag == k && into.drawable != null) { onDone?.invoke(true); return }
+        into.tag = k
+        if (useCache) cached(k, sizePx)?.let { into.setImageBitmap(it); onDone?.invoke(true); return }
+        download(url, full, sizePx, useCache) { bmp ->
+            if (into.tag == k) {
+                if (bmp != null) into.setImageBitmap(bmp)
+                onDone?.invoke(bmp != null)
+            }
         }
-        http.newCall(req).enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) {
-                Log.w(HaClient.TAG, "Bild nicht ladbar: ${e.message}")
-                main.post { if (into.tag == full) onDone?.invoke(false) }
-            }
-            override fun onResponse(call: Call, response: Response) {
-                val bytes = response.use { if (it.isSuccessful) it.body.bytes() else null }
-                val bmp = bytes?.let { decode(it, sizePx) }
-                main.post {
-                    if (bmp != null && useCache) cache.put(full, bmp)
-                    if (into.tag == full) {
-                        if (bmp != null) into.setImageBitmap(bmp)
-                        onDone?.invoke(bmp != null)
-                    }
-                }
-            }
-        })
     }
 
     /** Rohdaten laden (Hintergrundthread, Rückruf ebenda); HA-Adressen mit Token. */

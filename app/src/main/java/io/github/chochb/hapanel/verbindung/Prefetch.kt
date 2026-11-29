@@ -146,5 +146,7 @@ object Prefetch {
         val ids = LinkedHashSet<String>()
         Visibility.collectEntities(view, ids)
         for (id in ids) entity(p, id)
+        // ab 2.13 (HP-096): Bilder (Cover, Bild-Entitäten, Bildkarten) mit vorladen
+        ImagePreload.view(p, view, ids)
     }
 }

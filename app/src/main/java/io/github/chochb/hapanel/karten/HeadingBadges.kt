@@ -27,10 +27,10 @@ object HeadingBadges {
           "types": {
             "entity": {
               "keys": ["entity", "name", "icon", "color", "show_icon", "show_state", "state_content",
-                       "tap_action", "hold_action", "double_tap_action"]
+                       "tap_action", "hold_action", "double_tap_action", "visibility"]
             },
             "button": {
-              "keys": ["icon", "text", "label", "color", "tap_action", "hold_action", "double_tap_action"]
+              "keys": ["icon", "text", "label", "color", "tap_action", "hold_action", "double_tap_action", "visibility"]
             }
           }
         }

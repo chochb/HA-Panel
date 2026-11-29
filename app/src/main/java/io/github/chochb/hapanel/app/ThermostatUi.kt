@@ -18,6 +18,9 @@ private var sensorWatched = ""
 
 internal fun MainActivity.setupThermostat() {
     LocalThermostat.start(applicationContext)
+    // ab 2.13 (HP-095): Bluetooth-Proxy mit gespeicherter Einstellung starten; Zustandswechsel an die Integration
+    BtProxy.onStatus = { handler.post { reportBtProxy() } }
+    BtProxy.start(applicationContext)
     LocalThermostat.haTemp = { haValue(LocalThermostat.sensorEntity) }
     LocalThermostat.haHumidity = { haHumidity() }
     LocalThermostat.addListener { handler.post { thermoChanged() } }

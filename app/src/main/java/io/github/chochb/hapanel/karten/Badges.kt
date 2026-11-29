@@ -9,7 +9,7 @@ import org.json.JSONObject
 
 /** View-Badges: entity, shortcut und custom:mushroom-template-badge. */
 object Badges {
-    fun row(badges: JSONArray, p: Panel): View {
+    fun row(badges: JSONArray, p: Panel): FlowRow {
         val flow = FlowRow(p.act)
         for (i in 0 until badges.length()) {
             var card = when (val b = badges.opt(i)) {
@@ -178,6 +178,17 @@ object Badges {
                     val content = state ?: name
                     text.text = content ?: ""
                     text.visibility = if (content == null) View.GONE else View.VISIBLE
+                    // ab 2.13 (HP-094) wie hui-entity-badge: unbekannte Entität = Fehler-Badge (Bezeichnung ID, rotes Symbol)
+                    if (st == null && id.isNotEmpty()) {
+                        lab.text = id; lab.visibility = View.VISIBLE
+                        text.text = if (I18n.de) "Entität nicht gefunden" else "Entity not found"; text.visibility = View.VISIBLE
+                        icon.visibility = View.VISIBLE; pic?.visibility = View.GONE
+                        icon.set("mdi:alert-circle", Theme.color("red-color", 0xFFF44336.toInt()), false)
+                    } else if (!showIcon) icon.visibility = View.GONE
+                    // ha-badge icon-only: ohne Inhalt quadratisch (36), ohne Innenabstand
+                    val iconOnly = text.visibility == View.GONE
+                    val pad = if (iconOnly) ctx.dpi(9) else ctx.dpi(12)
+                    if (pill.paddingLeft != pad) pill.setPadding(pad, 0, pad, 0)
                 }
                 attachActions(pill, p, card, id, "more-info")
             }
