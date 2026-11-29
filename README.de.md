@@ -1,0 +1,66 @@
+# HA Panel – Android-App
+
+[![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors)](https://github.com/sponsors/chochb)
+
+**Natives Home-Assistant-Dashboard für Shelly Wall Displays (X2, X2i, XL).**
+
+[English](README.md) · [Integration & Installation](https://github.com/chochb/hapanel-integration/blob/main/README.de.md) ·
+[Wiki](https://github.com/chochb/hapanel-integration/blob/main/docs/wiki/Home.md)
+
+HA Panel ersetzt die Shelly-App auf dem Display und stellt dein Lovelace-Dashboard nativ mit Android-Views dar:
+kein WebView, kein Browser, flüssig auch auf der kleinen CPU des X2. Installiert und eingerichtet wird die App
+von der Home-Assistant-Integration [hapanel-integration](https://github.com/chochb/hapanel-integration) – die APK
+wird nicht von Hand installiert.
+
+## Funktionen
+
+- Lovelace nativ: Abschnitts- und Masonry-Ansichten, Kacheln mit Features, Entitäten, Schaltflächen,
+  Überschriften, Badges, Bereiche, Raster, Stapel, bedingte Karten, Thermostat, Wetter, Kalender, To-do, Karte,
+  Logbuch, Mediensteuerung, Kamera live (HLS über Media3), Statistik- und Energie-Karten.
+- Custom Cards: Mushroom (alle Karten), Bubble Card, button-card, clock-weather-card, vacuum-card,
+  berlin-transport-card.
+- HA-Themes, Hell/Dunkel, eigene Symbolsätze.
+- Display-Hardware in HA: Bildschirm, Helligkeit, Licht-/Annäherungs-/Temperatur-/Feuchtesensor, Relais,
+  Eingänge, Tasten, Wisch- und Gesten-Ereignisse.
+- Bildschirmschoner (Uhr, Fotos, Wetterfotos, Dashboard-Seite), Thermostat mit Bluetooth-Sensor, der auch ohne
+  HA regelt, Sprachassistent mit Aktivwort im Gerät, Bluetooth-Proxy, Mitteilungen im Companion-App-Format.
+- Selbstheilung: Wächter, Neustart nach Absturz ohne Dialog, Speicherpflege bei langer Laufzeit.
+
+## Voraussetzungen
+
+- Shelly Wall Display X2 (Android 8.1), X2i oder XL (Android 11)
+- Home Assistant mit der Integration HA Panel
+
+## Installation
+
+Siehe [hapanel-integration › Installation](https://github.com/chochb/hapanel-integration/blob/main/README.de.md#installation).
+Die Releases dieses Repositorys enthalten `hapanel.apk` und `hapanel.json`, die die Integration lädt.
+
+## Mitmachen
+
+Neue Karten sind willkommen – siehe [CONTRIBUTING.md](CONTRIBUTING.md) und die Wiki-Seite
+[Contributing cards](https://github.com/chochb/hapanel-integration/blob/main/docs/wiki/Contributing-Cards.md)
+(mit Prompt für KI-Assistenten).
+
+## Bauen
+
+```
+./gradlew testDebugUnitTest assembleDebug
+```
+Der Debug-Build signiert mit `~/.android/hapanel-signing.keystore` (Alias `androiddebugkey`); eigenen mit `keytool` anlegen (siehe
+`.github/workflows/ci.yml`). Passwort: `HAPANEL_KEYSTORE_PASSWORD`, sonst `password=` in
+`~/.android/hapanel-signing.properties`, sonst `android`. Signierte Releases: Tag `v<versionName>` pushen
+(`.github/workflows/release.yml`).
+JDK 21, Android SDK 36. Änderungen je Karte und Release stehen in [changes.json](changes.json).
+
+## Unterstützen
+
+Wenn dir HA Panel hilft, kannst du die Entwicklung über [GitHub Sponsors](https://github.com/sponsors/chochb) unterstützen.
+
+## Lizenz
+
+MIT, siehe [LICENSE](LICENSE).
+
+## Hinweis
+
+Keine Verbindung zu Shelly / Allterco Robotics oder Home Assistant. Mitgelieferte Aktivwort-Modelle: microWakeWord (Apache-2.0), eigene Lizenz.

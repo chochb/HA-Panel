@@ -10,11 +10,28 @@ android {
         applicationId = "io.github.chochb.hapanel"
         minSdk = 24
         targetSdk = 36
-        versionCode = 224
-        versionName = "2.23"
+        versionCode = 227
+        versionName = "2.26"
         // ab 1.94 (HP-085): Mel-Frontend fürs Aktivwort als native Bibliothek; X2/XL 32 Bit, X2i 64 Bit
-        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
-        externalNativeBuild { cmake { cppFlags("-std=c++17") } }
+        // ab 2.25: Architekturen über splits (unten); cmake baut nur diese beiden
+        externalNativeBuild { cmake { cppFlags("-std=c++17"); abiFilters("armeabi-v7a", "arm64-v8a") } }
+    }
+    // ab 2.25: kleinere APKs je Architektur (X2: nur 32 bit, ~45 % kleiner) plus universelle APK (Rückfall).
+    // Die Integration wählt per getprop ro.product.cpu.abi (ab 0.56.4); hapanel-build.sh nimmt die universelle als app-debug.apk.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("armeabi-v7a", "arm64-v8a")
+            isUniversalApk = true
+        }
+    }
+    packaging {
+        // native Bibliotheken komprimiert (Übertragung per WLAN ist am X2 der Engpass); Android entpackt sie bei der Installation
+        jniLibs {
+            useLegacyPackaging = true
+            excludes += listOf("lib/x86/**", "lib/x86_64/**")
+        }
     }
     externalNativeBuild {
         cmake {
@@ -26,12 +43,21 @@ android {
     androidResources { noCompress += "tflite" }
     // Fester Signierschlüssel (= bisheriger Debug-Schlüssel von Jarvis, SHA-256 B9:2C:23:54…B7:74, gültig bis 2056).
     // Ein anderer Schlüssel verhindert Updates und ändert die Gerätekennung (ANDROID_ID). Sicherung: /mnt/user/backup/hapanel/
+    // ab 2.26: Passwort nicht mehr im Code. Reihenfolge: Umgebung HAPANEL_KEYSTORE_PASSWORD (GitHub-Release),
+    // Datei ~/.android/hapanel-signing.properties (Zeile password=…, auf Jarvis in android-home), sonst "android"
+    // (Wegwerf-Schlüssel für CI und Beiträge). Pfad überschreibbar mit HAPANEL_KEYSTORE.
     signingConfigs {
         create("panel") {
-            storeFile = file(System.getProperty("user.home") + "/.android/hapanel-signing.keystore")
-            storePassword = "android"
+            val home = System.getProperty("user.home") + "/.android"
+            // „java“ ist hier die Gradle-Erweiterung, daher Datei von Hand lesen statt java.util.Properties
+            val f = file("$home/hapanel-signing.properties")
+            val fromFile = if (f.isFile) f.readLines().map { it.trim() }.firstOrNull { it.startsWith("password=") }
+                ?.substringAfter("password=")?.takeIf { it.isNotEmpty() } else null
+            val pw = System.getenv("HAPANEL_KEYSTORE_PASSWORD")?.takeIf { it.isNotEmpty() } ?: fromFile ?: "android"
+            storeFile = file(System.getenv("HAPANEL_KEYSTORE")?.takeIf { it.isNotEmpty() } ?: "$home/hapanel-signing.keystore")
+            storePassword = pw
             keyAlias = "androiddebugkey"
-            keyPassword = "android"
+            keyPassword = pw
         }
     }
     buildTypes {
