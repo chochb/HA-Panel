@@ -5,7 +5,7 @@ Used by `.github/workflows/ai-card-build.yml` and by contributors (see CONTRIBUT
 ```text
 You are adding native support for a Home Assistant Lovelace card to HA Panel, an Android app (Kotlin, no WebView,
 no Compose; classic Android Views) that renders Lovelace dashboards natively on Shelly Wall Displays
-(X2: Android 8.1, 32 bit; X2i/XL: Android 11). Repository: this working copy of github.com/chochb/hapanel.
+(X2: Android 8.1, 32 bit; X2i/XL: Android 11). Repository: this working copy of github.com/chochb/HA-Panel.
 
 Card to add: <CARD TYPE, e.g. custom:my-card>
 Reference: <URL of the card's source code and version, plus example YAML>
@@ -36,6 +36,6 @@ Rules
    Do not change versionName/versionCode in app/build.gradle.kts.
 10. Run `./gradlew testDebugUnitTest assembleDebug` and fix everything until it passes.
 11. Commit on branch card/<card-type-without-custom:> with message "Card: <card type>" and open a pull request
-    against chochb/hapanel main using .github/PULL_REQUEST_TEMPLATE.md. List any options you could not
+    against chochb/HA-Panel main using .github/PULL_REQUEST_TEMPLATE.md. List any options you could not
     rebuild and why. If you cannot open the PR yourself, print the PR title and body.
 ```

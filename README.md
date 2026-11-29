@@ -4,12 +4,14 @@
 
 **Native Home Assistant dashboard for Shelly Wall Displays (X2, X2i, XL).**
 
-[Deutsch](README.de.md) · [Integration & installation](https://github.com/chochb/hapanel-integration) ·
-[Wiki](https://github.com/chochb/hapanel-integration/blob/main/docs/wiki/Home.md)
+[Deutsch](README.de.md) · [Integration & installation](https://github.com/chochb/HA-Panel-Integration) ·
+[Wiki](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Home.md)
+
+![HA Panel on a wall display (drawn illustration)](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/hero.svg)
 
 HA Panel replaces the Shelly app on the display and renders your Lovelace dashboard natively in Android Views:
 no WebView, no browser, fast on the X2's small CPU. It is installed and configured by the Home Assistant
-integration [hapanel-integration](https://github.com/chochb/hapanel-integration) – you do not install this APK
+integration [HA-Panel-Integration](https://github.com/chochb/HA-Panel-Integration) – you do not install this APK
 by hand.
 
 ## Highlights
@@ -33,13 +35,13 @@ by hand.
 
 ## Install
 
-See [hapanel-integration › Installation](https://github.com/chochb/hapanel-integration#installation).
+See [hapanel-integration › Installation](https://github.com/chochb/HA-Panel-Integration#installation).
 Releases of this repository provide `hapanel.apk` and `hapanel.json`, which the integration downloads.
 
 ## Contributing
 
 New cards are welcome – see [CONTRIBUTING.md](CONTRIBUTING.md) and the wiki page
-[Contributing cards](https://github.com/chochb/hapanel-integration/blob/main/docs/wiki/Contributing-Cards.md)
+[Contributing cards](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Contributing-Cards.md)
 (includes a prompt for AI coding assistants).
 
 ## Build
