@@ -570,7 +570,8 @@ internal object Proto {
                 val tag = rv().toInt()
                 val f = tag ushr 3; val w = tag and 7
                 if (f == want && w == 0) return rv()
-                when (w) { 0 -> rv(); 1 -> pos += 8; 2 -> pos += rv().toInt(); 5 -> pos += 4; else -> return 0 }
+                // Länge erst lesen, dann addieren („pos += rv()“ nähme pos vor dem Lesen)
+                when (w) { 0 -> rv(); 1 -> pos += 8; 2 -> { val n = rv().toInt(); pos += n }; 5 -> pos += 4; else -> return 0 }
             }
             0
         } catch (e: IOException) { 0 }
