@@ -103,15 +103,19 @@ object Saver {
         }
         val big = minDim * (if (photosMode) 0.16f else 0.26f)
         val small = minDim * (if (photosMode) 0.045f else 0.055f)
-        if (cfg.optString("clock") == "analog" && !photosMode) {
+        if (cfg.optString("clock") == "analog") {
             val clock = AnalogClock(a, JSONObject().put("clock_size", "large").put("face_style", "numbers").put("border", true)
                 .put("ticks", "minute").put("show_seconds", cfg.optBoolean("seconds")), null, null)
             val box = FrameLayout(a)
-            val want = minDim * 0.55f
+            val want = minDim * (if (photosMode) 0.32f else 0.55f)
             val scale = want / (220 * dm.density)
             clock.scaleX = scale; clock.scaleY = scale
             box.addView(clock, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
-            col.addView(box, LinearLayout.LayoutParams(want.toInt(), want.toInt()).apply { gravity = Gravity.CENTER_HORIZONTAL })
+            // auf Fotos: Zifferblatt auf heller bzw. dunkler Scheibe (Theme-Farben der Uhr), damit es lesbar bleibt
+            if (photosMode) box.background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL; setColor((C.BG and 0x00FFFFFF) or 0xCC000000.toInt())
+            }
+            col.addView(box, LinearLayout.LayoutParams(want.toInt(), want.toInt()).apply { gravity = if (photosMode) Gravity.START else Gravity.CENTER_HORIZONTAL })
             clockView = clock
         } else {
             clockText = text(big, fg).also { col.addView(it) }
@@ -218,7 +222,7 @@ object Saver {
 
     /**
      * Quellen je Zeile (ab 2.17 auch online): media-source://… (Ordner, auch Immich/Google Fotos über HA),
-     * „zufall“ (picsum.photos), „wetter“ (Fotos passend zum Wetter, loremflickr.com nach Zustand der Wetter-Entität),
+     * „zufall“ (picsum.photos), „wetter“ (Fotos passend zum Wetter, Openverse-Suche nach Zustand der Wetter-Entität),
      * image.* / camera.* (Bild der Entität), sonst Bild-URL. Online-Bilder gehen ohne HA-Token raus (Images.load).
      */
     private fun startPhotos(a: MainActivity, size: Int) {
@@ -241,13 +245,33 @@ object Saver {
         for (m in media) browse(a, m, 1) { list -> handler.post { photos.addAll(list.map { "ms:$it" }); done() } }
     }
 
-    /** Suchbegriffe für Wetterfotos je Zustand (HA weather). */
+    /** Suchbegriffe für Wetterfotos je Zustand (HA weather); Quelle Openverse (freie Lizenzen, ohne Schlüssel). */
     private val WX_TAGS = mapOf(
-        "sunny" to "sunny,landscape", "clear-night" to "night,stars", "partlycloudy" to "clouds,sun", "cloudy" to "clouds,sky",
-        "fog" to "fog,mist", "rainy" to "rain", "pouring" to "rain,storm", "lightning" to "lightning", "lightning-rainy" to "thunderstorm",
-        "snowy" to "snow,winter", "snowy-rainy" to "sleet,winter", "hail" to "hail", "windy" to "wind,trees", "windy-variant" to "wind,clouds",
-        "exceptional" to "storm",
+        "sunny" to "sunny landscape", "clear-night" to "starry night sky", "partlycloudy" to "partly cloudy sky landscape",
+        "cloudy" to "overcast clouds landscape", "fog" to "fog landscape", "rainy" to "rain landscape", "pouring" to "heavy rain",
+        "lightning" to "lightning storm", "lightning-rainy" to "thunderstorm", "snowy" to "snow landscape", "snowy-rainy" to "sleet winter",
+        "hail" to "hail storm", "windy" to "windy trees", "windy-variant" to "windy clouds", "exceptional" to "storm clouds",
     )
+    /** Treffer je Suchbegriff (eine Abfrage je Zustand und App-Lauf) */
+    private val wxCache = HashMap<String, List<String>>()
+
+    private fun weatherPhotos(query: String, cb: (List<String>) -> Unit) {
+        wxCache[query]?.let { cb(it); return }
+        Thread {
+            val list = runCatching {
+                val q = java.net.URLEncoder.encode(query, "UTF-8")
+                val c = java.net.URL("https://api.openverse.org/v1/images/?q=$q&category=photograph&aspect_ratio=wide&size=large&page_size=30")
+                    .openConnection() as java.net.HttpURLConnection
+                c.connectTimeout = 10_000; c.readTimeout = 15_000
+                c.setRequestProperty("User-Agent", "HA-Panel")
+                val body = c.inputStream.bufferedReader().use { it.readText() }
+                val arr = JSONObject(body).optJSONArray("results")
+                (0 until (arr?.length() ?: 0)).mapNotNull { arr!!.optJSONObject(it)?.optString("url")?.takeIf { u -> u.startsWith("https://") } }
+            }.onFailure { AppLog.add("Wetterfotos: ${it.javaClass.simpleName} ${it.message}") }.getOrDefault(emptyList())
+            handler.post { if (list.isNotEmpty()) wxCache[query] = list.shuffled(); cb(wxCache[query] ?: emptyList()) }
+        }.start()
+    }
+    private var wxIdx = 0
 
     /** Bilder eines Medienordners (eine Unterordner-Ebene). */
     private fun browse(a: MainActivity, id: String, depth: Int, cb: (List<String>) -> Unit) {
@@ -279,7 +303,7 @@ object Saver {
         val dm = a.resources.displayMetrics
         val size = maxOf(dm.widthPixels, dm.heightPixels)
         val interval = cfg.optInt("photo_interval", 30).coerceAtLeast(5) * 1000L
-        val dynamic = item == "rnd:" || item == "wx:" || item.startsWith("ent:")
+        val dynamic = item == "rnd:" || item.startsWith("ent:")
         fun load(url: String) {
             iv.tag = null
             // gleiche URL (z. B. Webcam-Bild) bei jedem Wechsel neu laden
@@ -291,7 +315,11 @@ object Saver {
         if (item == "rnd:") { load("https://picsum.photos/$w/$h"); return }
         if (item == "wx:") {
             val cond = cfg.optString("weather").ifEmpty { null }?.let { if (a.panelReady) a.panel.state(it)?.state else null }
-            load("https://loremflickr.com/$w/$h/${WX_TAGS[cond] ?: "landscape,nature"}/all"); return
+            weatherPhotos(WX_TAGS[cond] ?: "landscape nature") { list ->
+                if (photo !== iv) return@weatherPhotos
+                if (list.isEmpty()) handler.postDelayed(nextPhoto, 60_000L) else load(list[wxIdx++ % list.size])
+            }
+            return
         }
         if (item.startsWith("ent:")) {
             val st = if (a.panelReady) a.panel.state(item.removePrefix("ent:")) else null
