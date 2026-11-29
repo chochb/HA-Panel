@@ -23,6 +23,7 @@ object AdbCtl {
     private const val PERM = "android.permission.WRITE_SECURE_SETTINGS"
     const val FALLBACK_MS = 30 * 60_000L
     private const val SEEN = "ha_seen"
+    private const val STARGATE = "stargate"
 
     fun control(ctx: Context) = ctx.checkPermission(PERM, Process.myPid(), Process.myUid()) == PackageManager.PERMISSION_GRANTED
 
@@ -49,8 +50,29 @@ object AdbCtl {
         } catch (_: Exception) {}
     }
 
+    /** Ab 2.11 (HP-088): Stargate-Modus – Shelly-App ist Startbildschirm, HA Panel ruht; adb bleibt an (Rückweg). */
+    fun stargate(ctx: Context) = File(ctx.filesDir, STARGATE).exists()
+
+    fun setStargate(ctx: Context, on: Boolean) {
+        val f = File(ctx.filesDir, STARGATE)
+        try { if (on) f.createNewFile() else f.delete() } catch (_: Exception) {}
+    }
+
+    /** Im Stargate-Modus kurz nach dem Start nachprüfen (Shelly-Firmware schaltet adb beim Hochfahren ggf. aus). */
+    fun scheduleSoon(ctx: Context) {
+        try {
+            val am = ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+            for ((code, delay) in listOf(48 to 30_000L, 49 to 120_000L, 50 to 300_000L)) {
+                val pi = PendingIntent.getBroadcast(ctx, code, Intent(ctx, AdbGuardReceiver::class.java),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                am.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + delay, pi)
+            }
+        } catch (_: Exception) {}
+    }
+
     /** Rückfall: ohne HA-Verbindung seit 30 min adb einschalten. Ohne Zeitstempel (nie verbunden) nichts tun. */
     fun guard(ctx: Context): String {
+        if (stargate(ctx)) return if (!control(ctx) || enabled(ctx)) "skip" else if (set(ctx, true)) "enabled" else "failed"
         val f = File(ctx.filesDir, SEEN)
         if (!f.exists() || !control(ctx) || enabled(ctx)) return "skip"
         if (System.currentTimeMillis() - f.lastModified() < FALLBACK_MS) return "ok"
