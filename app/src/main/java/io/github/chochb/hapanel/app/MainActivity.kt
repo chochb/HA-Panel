@@ -55,6 +55,13 @@ class MainActivity : Activity(), HaClient.Listener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CrashRestart.install(this)  // ab 1.66 (HP-060): nach Absturz selbst neu starten
+        // ab 2.23: normaler Start (Startbildschirm, Launcher, am start ohne Extras) beendet einen liegen gebliebenen
+        // Stargate-Modus. Sonst startet die App nach dem nächsten Neustart nicht und Stargate bleibt vorn (X2i 29.11.2026)
+        if (AdbCtl.stargate(this) && intent?.extras == null) {
+            AdbCtl.setStargate(this, false)
+            AppLog.add("Stargate-Modus: aus (App gestartet)")
+            Autostart.startService(this)
+        }
         handler.postDelayed(statsTick, 15_000)
         AdbCtl.schedule(this)
         Screen.attach(this)
