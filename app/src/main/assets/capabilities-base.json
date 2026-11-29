@@ -402,6 +402,7 @@
         "hash",
         "width_desktop",
         "margin_top_mobile",
+        "margin_top_desktop",
         "bg_blur",
         "bg_color",
         "bg_opacity",
@@ -467,10 +468,6 @@
         "slide_to_close": {
           "en": "Slide down works on the header only",
           "de": "Nach unten ziehen nur am Kopf"
-        },
-        "margin_top_desktop": {
-          "en": "Desktop pop-up height not reduced",
-          "de": "Höhe des Desktop-Pop-ups nicht verringert"
         },
         "popup_style": {
           "en": "classic/home-assistant: header and surface like the HA dialog; sheet geometry of home-assistant not reproduced",

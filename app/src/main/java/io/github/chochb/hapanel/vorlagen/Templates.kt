@@ -79,7 +79,7 @@ object Templates {
         }
         val out = SpannableStringBuilder()
         val gapEnds = HashSet<Int>()
-        val gap = (14 * dens).roundToInt()
+        val gap = 14 * dens
         for ((i, b) in blocks.withIndex()) {
             val st = out.length
             out.append(inline(b.text.toString()))
@@ -139,9 +139,14 @@ object Templates {
     /**
      * Zeilenhöhe wie CSS line-height (Faktor auf die Schriftgröße, Halbabstand oben und unten) und Blockabstand
      * nach Zeilen, die an einer Blockgrenze enden. Die natürliche Höhe von Roboto ist ~1.17 em.
+     * Ab 2.15 (HP-007): Zeilenhöhe und Abstand ungerundet aufsummiert und erst die Zeilenunterkante gerundet – wie der
+     * Browser mit Bruchteil-Pixeln (14 px × 1.6 × 1.8 = 40,32 px je Zeile); vorher wuchs die Abweichung je Zeile um 0,3 px.
      */
-    private class LinesSpan(private val factor: Float, private val gapEnds: Set<Int>, private val gap: Int) : android.text.style.LineHeightSpan.WithDensity {
+    private class LinesSpan(private val factor: Float, private val gapEnds: Set<Int>, private val gap: Float) : android.text.style.LineHeightSpan.WithDensity {
         private val nat = android.graphics.Paint.FontMetricsInt()
+        private var lastStart = -1
+        private var exact = 0f      // ideale Unterkante der vorigen Zeile (seit Spanbeginn, ungerundet)
+        private var placed = 0      // tatsächlich vergebene Höhe (ganze Pixel)
         override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, lineHeight: Int, fm: android.graphics.Paint.FontMetricsInt) {}
         override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, lineHeight: Int,
                                   fm: android.graphics.Paint.FontMetricsInt, paint: android.text.TextPaint) {
@@ -153,14 +158,25 @@ object Templates {
                 for (r in sp.getSpans(start, end, android.text.style.RelativeSizeSpan::class.java))
                     size = maxOf(size, paint.textSize * r.sizeChange)
             }
+            // neues Layout (erneutes Messen beginnt wieder vorn): Summen zurücksetzen
+            if (start <= lastStart) { exact = 0f; placed = 0 }
+            lastStart = start
             val p2 = android.text.TextPaint(paint).apply { textSize = size }
             p2.getFontMetricsInt(nat)
             val natural = nat.descent - nat.ascent
-            val target = maxOf(Math.round(size * factor), natural)
+            exact += maxOf(size * factor, natural.toFloat())
+            val bottom = Math.round(exact)
+            val target = maxOf(bottom - placed, natural)
+            placed += target
             val diff = target - natural
             fm.ascent = nat.ascent - diff / 2; fm.top = fm.ascent
             fm.descent = nat.descent + (diff - diff / 2); fm.bottom = fm.descent
-            if (end in gapEnds) { fm.descent += gap; fm.bottom += gap }
+            if (end in gapEnds) {
+                exact += gap
+                val g = Math.round(exact) - placed
+                placed += g
+                fm.descent += g; fm.bottom += g
+            }
         }
     }
 

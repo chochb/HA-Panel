@@ -3,8 +3,6 @@ package io.github.chochb.hapanel
 import android.content.Context
 import android.graphics.Matrix
 import android.graphics.SurfaceTexture
-import android.media.MediaPlayer
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -13,6 +11,12 @@ import android.view.TextureView
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
+import androidx.media3.exoplayer.ExoPlayer
 import org.json.JSONObject
 
 /**
@@ -20,8 +24,9 @@ import org.json.JSONObject
  * - `camera_view: live`: Live-Bild über HA (`camera/stream`, HLS über die stream-Integration), stumm, Standbild bis zum
  *   ersten Frame; nur solange die Karte sichtbar ist (Fenster sichtbar, Bildschirm an). Abbruch → neuer Versuch.
  * - sonst (`auto`): Standbild, alle 10 s neu wie im Frontend.
- * HLS statt WebRTC: Android spielt HLS ohne zusätzliche Bibliothek (WebRTC bräuchte libwebrtc, ca. +10 MB);
- * dafür einige Sekunden Verzögerung.
+ * HLS statt WebRTC (WebRTC bräuchte libwebrtc, ca. +10 MB); dafür einige Sekunden Verzögerung. Ab 2.15 spielt
+ * Media3/ExoPlayer: der eingebaute MediaPlayer kann die fMP4-Segmente von HA nicht lesen (Fehler -1007, Live blieb
+ * beim Standbild).
  */
 object CameraImage {
     const val STILL_REFRESH_MS = 10_000L
@@ -70,7 +75,7 @@ object CameraImage {
     private class LivePlayer(ctx: Context, val cam: String, val p: Panel, val still: ImageView) : TextureView.SurfaceTextureListener {
         val view = TextureView(ctx).apply { alpha = 0f }
         private val h = Handler(Looper.getMainLooper())
-        private var mp: MediaPlayer? = null
+        private var mp: ExoPlayer? = null
         private var surface: Surface? = null
         private var wanted = false
         private var retries = 0
@@ -102,21 +107,22 @@ object CameraImage {
         }
 
         private fun play(url: String, s: Surface) {
-            val m = MediaPlayer()
-            mp = m
             try {
-                m.setSurface(s)
-                m.setVolume(0f, 0f)
-                m.setDataSource(view.context, Uri.parse(url))
-                m.setOnPreparedListener { it.start() }
-                m.setOnVideoSizeChangedListener { _, w, hh -> vw = w; vh = hh; fit() }
-                m.setOnInfoListener { _, what, _ ->
-                    if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) { retries = 0; view.alpha = 1f; still.visibility = View.INVISIBLE }
-                    false
-                }
-                m.setOnErrorListener { _, what, extra -> Log.w(HaClient.TAG, "Kamera $cam: Wiedergabefehler $what/$extra"); release(); later(); true }
-                m.setOnCompletionListener { release(); later() }
-                m.prepareAsync()
+                val m = ExoPlayer.Builder(view.context).build()
+                mp = m
+                m.volume = 0f
+                m.setVideoSurface(s)
+                m.addListener(object : Player.Listener {
+                    override fun onRenderedFirstFrame() { retries = 0; view.alpha = 1f; still.visibility = View.INVISIBLE }
+                    override fun onVideoSizeChanged(size: VideoSize) { vw = size.width; vh = size.height; fit() }
+                    override fun onPlayerError(error: PlaybackException) {
+                        Log.w(HaClient.TAG, "Kamera $cam: Wiedergabefehler ${error.errorCodeName}: ${error.message}"); release(); later()
+                    }
+                    override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_ENDED) { release(); later() } }
+                })
+                m.setMediaItem(MediaItem.Builder().setUri(url).setMimeType(MimeTypes.APPLICATION_M3U8).build())
+                m.playWhenReady = true
+                m.prepare()
             } catch (e: Exception) {
                 Log.w(HaClient.TAG, "Kamera $cam: ${e.message}"); release(); later()
             }
@@ -129,7 +135,7 @@ object CameraImage {
         }
 
         private fun release() {
-            mp?.let { try { it.reset(); it.release() } catch (_: Exception) {} }
+            mp?.let { try { it.clearVideoSurface(); it.release() } catch (_: Exception) {} }
             mp = null
             view.alpha = 0f; still.visibility = View.VISIBLE
         }

@@ -4,6 +4,7 @@ okhttp = "5.4.0"
 junit = "4.13.2"
 orgjson = "20250517"
 litert = "2.1.6"
+media3 = "1.8.0"
 
 [libraries]
 okhttpbom = { group = "com.squareup.okhttp3", name = "okhttp-bom", version.ref = "okhttp" }
@@ -12,6 +13,8 @@ junit = { group = "junit", name = "junit", version.ref = "junit" }
 orgjson = { group = "org.json", name = "json", version.ref = "orgjson" }
 
 litert = { group = "com.google.ai.edge.litert", name = "litert", version.ref = "litert" }
+media3exo = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
+media3hls = { group = "androidx.media3", name = "media3-exoplayer-hls", version.ref = "media3" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

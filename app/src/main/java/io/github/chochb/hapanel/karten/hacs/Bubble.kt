@@ -524,16 +524,18 @@ object Bubble {
         val title = BubbleButton.create(hc, p, "button")
         // .bubble-header-actions: Zurück (show_previous_button) und Schließen (show_close_button), Abstand 14;
         // buttons_position: left stellt sie vor die Kopf-Taste (close-button-left)
-        val actBg = if (classic) Theme.color(arrayOf("bubble-main-background-color", "background-color-2", "secondary-background-color"), C.BTN)
+        // classic (HP-011): .bubble-header-action-button wie bubble-card 3.2 – Unterknopf-Fläche, Radius --bubble-sub-button-border-radius
+        val actBg = if (classic) Theme.color(arrayOf("bubble-sub-button-background-color", "bubble-icon-background-color", "bubble-secondary-background-color", "card-background-color", "ha-card-background"), C.BTN)
             else Theme.color(arrayOf("bubble-pop-up-main-background-color", "bubble-secondary-background-color", "background-color", "secondary-background-color"), C.BTN)
         // home-assistant: ha-icon-button 48, ohne Fläche, Abstand 0
+        val actRad = if (classic) (Theme.len("var(--bubble-sub-button-border-radius, var(--bubble-border-radius, 18px))") ?: 18f).coerceAtMost(18f) else 25f
         val actSize = if (haSt) 48 else if (classic) 36 else 56; val actGap = if (haSt) 0 else if (classic) 8 else 14
         val acts = ArrayList<View>()
         if (card.optBoolean("show_previous_button", false)) acts += iconButton(ctx, "mdi:arrow-left") {
             val prev = popupPrev[card.optString("hash")]
             if (prev != null && popups.containsKey(prev)) p.act.window.decorView.post { goingBack = true; openPopup(prev, p); goingBack = false } else onClose()
-        }.apply { background = roundBg(actBg, ctx.dpf(if (classic) 18f else 25f)) }
-        if (card.optBoolean("show_close_button", true)) acts += iconButton(ctx, "mdi:close") { onClose() }.apply { background = roundBg(actBg, ctx.dpf(if (classic) 18f else 25f)) }
+        }.apply { background = roundBg(actBg, ctx.dpf(actRad)) }
+        if (card.optBoolean("show_close_button", true)) acts += iconButton(ctx, "mdi:close") { onClose() }.apply { background = roundBg(actBg, ctx.dpf(actRad)) }
         // classic: Schließen-Symbol 20
         if (classic) acts.forEach { (it as? android.widget.TextView)?.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, if (haSt) 24f else 20f) }
         if (haSt) acts.forEach { it.background = null }
@@ -641,19 +643,19 @@ object Bubble {
         val w = when {
             // Dialog: width calc(100vw - 32px), höchstens --desktop-width (width_desktop, sonst 540px)
             dialog -> minOf(screenW - ctx.dpi(32), ctx.dpf(Theme.len(card.optString("width_desktop").ifEmpty { if (haStyle(card)) "var(--ha-dialog-width-md, 580px)" else "540px" }, cfgW.toFloat()) ?: 540f).toInt())
-            desktop && card.optString("width_desktop").isNotEmpty() ->
-                Theme.len(card.optString("width_desktop"), cfgW.toFloat())?.let { ctx.dpf(it).toInt().coerceAtMost(screenW) }
             top || sheet -> screenW
+            // ab 600 CSS-px: min-/max-width var(--desktop-width, 540px), mittig (bubble-card 3.2)
+            cfgW >= 600 -> ctx.dpf(Theme.len(card.optString("width_desktop").ifEmpty { "540px" }, cfgW.toFloat()) ?: 540f).toInt().coerceAtMost(screenW)
             // full_width_on_mobile: zentrierter Dialog auf Mobilgeräten über die ganze Breite
             dialog && !desktop && card.optBoolean("full_width_on_mobile") -> screenW
             else -> null
         } ?: if (desktop) (screenW * 0.94).toInt() else screenW
-        // Mobil wie bubble-card (unter 768 dp): volle Breite, von 56 dp (+ margin_top_mobile) unter dem oberen Rand bis unten,
-        // oben gerundet (--bubble-pop-up-border-radius, Standard 42), Inhalt scrollt
-        val full = !desktop && !top && !sheet && !dialog
+        // Standard-Modus wie bubble-card: von 56 dp (+ margin_top_mobile, ab 768 dp margin_top_desktop) unter dem oberen Rand bis unten,
+        // oben gerundet (--bubble-pop-up-border-radius, Standard 42), Inhalt scrollt (HP-006)
+        val full = !top && !sheet && !dialog && (!desktop || mode == "default")
         if (full) {
             val screenH = (ctx as? android.app.Activity)?.window?.decorView?.height?.takeIf { it > 0 } ?: ctx.resources.displayMetrics.heightPixels
-            val off = 56f + (Theme.len(card.optString("margin_top_mobile").ifEmpty { "0px" }) ?: 0f)
+            val off = 56f + (Theme.len(card.optString(if (desktop) "margin_top_desktop" else "margin_top_mobile").ifEmpty { "0px" }) ?: 0f)
             d.window?.setLayout(w, (screenH - ctx.dpf(off)).toInt().coerceAtLeast(ctx.dpi(200)))
             col.background = popupSurface(card, floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f))
             (col.getChildAt(col.childCount - 1).layoutParams as? LinearLayout.LayoutParams)?.let { it.height = 0; it.weight = 1f }
