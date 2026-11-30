@@ -2,6 +2,8 @@
 # Braucht die Secrets HAPANEL_KEYSTORE_B64 (base64 des Keystores) und HAPANEL_KEYSTORE_PASSWORD.
 # Ergebnis: GitHub-Release mit hapanel.json, hapanel.apk, hapanel-<abi>.apk – Quelle für die Integration:
 # https://github.com/chochb/HA-Panel/releases/latest/download
+# Beta-Kanal (ab 2.27): versionName mit a/b/rc (z. B. 2.27b1, Tag v2.27b1) wird Pre-Release. Die Integration (ab 0.57.0)
+# gibt Pre-Releases nur an Displays mit Update-Kanal „Beta“; latest/download bleibt beim letzten stabilen Release.
 name: Release
 
 on:
@@ -41,7 +43,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --title "HA Panel ${GITHUB_REF_NAME#v}" --notes-file dist/notes.md \
+          PRE=""
+          echo "${GITHUB_REF_NAME#v}" | grep -Eq '(a|b|rc)[0-9]+$' && PRE="--prerelease"
+          gh release create "$GITHUB_REF_NAME" --title "HA Panel ${GITHUB_REF_NAME#v}" --notes-file dist/notes.md $PRE \
             dist/hapanel.json dist/hapanel.apk dist/hapanel-*.apk
       - if: always()
         run: rm -f "$RUNNER_TEMP/hapanel.keystore"
