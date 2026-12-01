@@ -25,7 +25,9 @@ object Templates {
     fun mushVars(card: JSONObject, entity: String? = card.optString("entity").ifEmpty { null }): JSONObject = TemplateText.mushVars(card, entity)
 
     /** entityIds (ab 2.27, HP-029): mushroom „entity_id“ (Text oder Liste) als entity_ids an render_template. */
-    fun render(p: Panel, tpl: String, vars: JSONObject?, entityIds: Any? = null, onResult: (String) -> Unit) {
+    fun render(p: Panel, tpl: String, vars: JSONObject?, onResult: (String) -> Unit) = renderIds(p, tpl, vars, null, onResult)
+
+    fun renderIds(p: Panel, tpl: String, vars: JSONObject?, entityIds: Any?, onResult: (String) -> Unit) {
         if (!TemplateText.isTemplate(tpl)) { onResult(tpl); return }
         val sn = Theme.snapshot()
         val ids = when (entityIds) { is String -> entityIds.ifEmpty { null }?.let { org.json.JSONArray().put(it) }; is org.json.JSONArray -> entityIds; else -> null }

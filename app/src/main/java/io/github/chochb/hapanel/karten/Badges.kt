@@ -88,10 +88,10 @@ object Badges {
             val name = iconName.ifEmpty { null } ?: id?.let { Icons.forEntity(it, p.state(it)) }
             if (name == null) icon.visibility = View.GONE else { icon.visibility = View.VISIBLE; icon.set(name, c, false) }
         }
-        Templates.render(p, card.optString("icon"), Templates.mushVars(card), card.opt("entity_id")) { iconName = it.trim(); apply() }
-        Templates.render(p, card.optString("color"), Templates.mushVars(card), card.opt("entity_id")) { colorName = it.trim(); apply() }
-        Templates.render(p, card.optString("content"), Templates.mushVars(card), card.opt("entity_id")) { r -> text.text = r.trim(); text.visibility = if (r.isBlank()) View.GONE else View.VISIBLE }
-        Templates.render(p, card.optString("label"), Templates.mushVars(card), card.opt("entity_id")) { r -> label.text = r.trim(); label.visibility = if (r.isBlank()) View.GONE else View.VISIBLE }
+        Templates.renderIds(p, card.optString("icon"), Templates.mushVars(card), card.opt("entity_id")) { iconName = it.trim(); apply() }
+        Templates.renderIds(p, card.optString("color"), Templates.mushVars(card), card.opt("entity_id")) { colorName = it.trim(); apply() }
+        Templates.renderIds(p, card.optString("content"), Templates.mushVars(card), card.opt("entity_id")) { r -> text.text = r.trim(); text.visibility = if (r.isBlank()) View.GONE else View.VISIBLE }
+        Templates.renderIds(p, card.optString("label"), Templates.mushVars(card), card.opt("entity_id")) { r -> label.text = r.trim(); label.visibility = if (r.isBlank()) View.GONE else View.VISIBLE }
         CardMod.watch(card, p) { style = it; apply() }
         if (id != null) p.bind(id) { apply() }
         apply()
