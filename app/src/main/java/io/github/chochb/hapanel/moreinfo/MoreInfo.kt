@@ -58,13 +58,19 @@ object MoreInfo {
     private val watching = HashMap<String, Int>()
     private var currentId: String? = null
 
+    /** ab 2.27 (HP-103): Kameras öffnen das Vollbild (dort „Details“ für diesen Dialog). */
     fun show(p: Panel, id: String) {
+        if (Ha.domain(id) == "camera" && p.act.prefs.getBoolean("camera_full", true)) { CameraFull.show(p, id); return }
+        showDetails(p, id)
+    }
+
+    fun showDetails(p: Panel, id: String) {
         val ctx = p.act
         current?.dismiss()
         currentId = id
         if (p.state(id) == null && !watching.containsKey(id)) {
             // Entität nicht im Abo: einzeln abonnieren und den Dialog mit Zustand neu aufbauen
-            p.client?.watch(id) { if (currentId == id && current != null) show(p, id) }?.takeIf { it >= 0 }?.let { watching[id] = it }
+            p.client?.watch(id) { if (currentId == id && current != null) showDetails(p, id) }?.takeIf { it >= 0 }?.let { watching[id] = it }
         }
         val own = ArrayList<() -> Unit>()
         val d = Dialog(ctx)
