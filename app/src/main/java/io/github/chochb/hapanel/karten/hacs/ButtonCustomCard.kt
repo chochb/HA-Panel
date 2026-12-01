@@ -30,8 +30,12 @@ import kotlin.math.roundToInt
  * icon/card/label-card/blank-card mit Schriftfarbe nach Hintergrund). Vorlagen button_card_templates (template, auch
  * Liste) aus dem Dashboard. JavaScript-Vorlagen [[[ … ]]] nur einfache Ausdrücke (Literale, entity/states/variables,
  * Vergleich mit ?:, Verkettung mit +); sonst leer. styles: card/icon/name/state/label/img_cell mit einer Auswahl an
- * Eigenschaften (Farben, Größen, Schrift, Innenabstand, Radius, justify-self). Nicht umgesetzt: custom_fields, lock,
- * protect, tooltip, spinner, live_stream, extra_styles, grid-Stile, press/release-Aktionen.
+ * Eigenschaften (Farben, Größen, Schrift, Innenabstand, Radius, justify-self).
+ * Ab 2.27 (HP-056): custom_fields (Text/Vorlage oder Karte; Lage per styles.custom_fields.<name> mit position: absolute
+ * und top/left/right/bottom, sonst unter dem Inhalt), lock (Schloss, entsperren per Tippen/Halten/Doppeltippen, Dauer),
+ * protect in Aktionen (PIN/Passwort-Abfrage), tooltip (Halten ohne hold_action zeigt den Text), spinner (drehender Kreis
+ * statt Symbol), live_stream (Kamera-Live als Hintergrund) und weitere Stile (opacity, padding der Karte, filter
+ * grayscale/opacity). Nicht umgesetzt: extra_styles (CSS-Text), grid-Stile, press/release-Aktionen.
  */
 object ButtonCustomCard : CardType {
     override val types = setOf("custom:button-card")
@@ -76,7 +80,13 @@ object ButtonCustomCard : CardType {
                 "hidden",
                 "rotate",
                 "update_timer",
-                "triggers_update"
+                "triggers_update",
+                "custom_fields",
+                "lock",
+                "tooltip",
+                "spinner",
+                "live_stream",
+                "live_stream_fit_mode"
               ],
               "partial": ["styles", "state", "variables", "hidden"]
             }
@@ -162,6 +172,12 @@ object ButtonCustomCard : CardType {
         private var cardHeightDp: Float? = null
         private var anim: ObjectAnimator? = null
         private val tick = Runnable { render(); schedule() }
+        /** custom_fields: Name → (View, Stil) */
+        private val fields = LinkedHashMap<String, Pair<View, Map<String, String>>>()
+        private var lockView: View? = null
+        private var unlockedUntil = 0L
+        private val relock = Runnable { render() }
+        private var liveFrame: android.widget.FrameLayout? = null
 
         init {
             clipChildren = true
@@ -481,10 +497,55 @@ object ButtonCustomCard : CardType {
             stateV = st2?.let { text(it).apply { setTextColor(textColor); applyText(this, style(cs, "state")) } }
             labelV = labelStr?.let { text(it).apply { setTextColor(textColor); applyText(this, style(cs, "label")) } }
             cardStyle["font-size"]?.let { lenDp(it, FONT) }?.let { fs -> listOfNotNull(nameV, stateV, labelV).forEach { tv -> if (style(cs, "name")["font-size"] == null) tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, fs) } }
+            // spinner (ab 2.27): drehender Kreis statt Symbol
+            if (truthy(tpl(cs?.opt("spinner") ?: cfg.opt("spinner")))) {
+                iconView = android.widget.ProgressBar(ctx).apply { isIndeterminate = true; indeterminateTintList = android.content.res.ColorStateList.valueOf(iconColor) }
+            }
+            // live_stream (ab 2.27): Kamera als Hintergrund, Inhalt darüber
+            liveFrame = null
+            str(cfg.opt("live_stream"))?.takeIf { Ha.domain(it) == "camera" }?.let { cam ->
+                val fl = android.widget.FrameLayout(ctx)
+                val iv = ImageView(ctx).apply { scaleType = if (cfg.optString("live_stream_fit_mode") == "contain") ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP }
+                fl.addView(iv, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
+                CameraImage.attach(JSONObject().put("camera_view", "live"), cam, p, fl, iv)
+                liveFrame = fl; addView(fl)
+            }
             listOfNotNull(iconView, nameV, stateV, labelV).forEach { addView(it) }
+            // custom_fields (ab 2.27)
+            fields.clear()
+            cfg.optJSONObject("custom_fields")?.let { cf ->
+                for (k in cf.keys()) {
+                    val v = cf.opt(k)
+                    val fs = LinkedHashMap<String, String>()
+                    fun addSt(a: JSONArray?) { if (a != null) for (i in 0 until a.length()) a.optJSONObject(i)?.let { o -> for (kk in o.keys()) str(o.opt(kk))?.let { fs[kk] = it } } }
+                    addSt(cfg.optJSONObject("styles")?.optJSONObject("custom_fields")?.optJSONArray(k))
+                    addSt(cs?.optJSONObject("styles")?.optJSONObject("custom_fields")?.optJSONArray(k))
+                    val view: View? = if (v is JSONObject && v.has("card")) {
+                        v.optJSONObject("card")?.let { c -> Cards.create(c, p) }
+                    } else {
+                        val raw = str(if (v is JSONObject) v.opt("value") else v) ?: continue
+                        val plain = if (raw.contains('<')) android.text.Html.fromHtml(raw, android.text.Html.FROM_HTML_MODE_COMPACT) else raw
+                        TextView(ctx).apply { text = plain; setTextSize(TypedValue.COMPLEX_UNIT_DIP, FONT * 0.8f); setTextColor(textColor); includeFontPadding = false; gravity = Gravity.CENTER
+                            applyText(this, fs) }
+                    }
+                    if (view != null) { fields[k] = view to fs; addView(view) }
+                }
+            }
+            // lock (ab 2.27): Schloss oben rechts, Aktionen erst nach dem Entsperren
+            lockView = null
+            val lk = cfg.optJSONObject("lock")
+            val locked = lk != null && truthy(tpl(lk.opt("enabled"))) && System.currentTimeMillis() >= unlockedUntil
+            if (locked) {
+                lockView = IconView(ctx, 20, false).apply { set("mdi:lock-outline", C.DIM, false); gravity = Gravity.CENTER }.also { addView(it) }
+            }
+            // freie Stile der Karte (ab 2.27)
+            cardStyle["opacity"]?.toFloatOrNull()?.let { alpha = it }
+            cardStyle["filter"]?.let { f -> if (f.contains("grayscale")) setLayerType(LAYER_TYPE_HARDWARE, android.graphics.Paint().apply {
+                colorFilter = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0f) }) }) }
 
             gridFor(iconView != null, nameV != null, stateV != null, labelV != null)
             setupActions(s)
+            if (locked) setupLock(lk!!)
             requestLayout(); invalidate()
         }
 
@@ -515,19 +576,88 @@ object ButtonCustomCard : CardType {
             if (section && (layout == "vertical" || layout == "name_state") && icon) rows = listOf("auto") + rows.drop(1)
         }
 
+        /** lock: Tippen (bzw. unlock: hold/double_tap) entsperrt für duration s (Standard 5); exemptions: user (alle hier frei, da der Display-Benutzer kein Name hat). */
+        private fun setupLock(lk: JSONObject) {
+            val how = lk.optString("unlock", "tap")
+            val dur = lk.optInt("duration", 5).coerceIn(1, 600)
+            val unlock = { unlockedUntil = System.currentTimeMillis() + dur * 1000L; removeCallbacks(relock); postDelayed(relock, dur * 1000L + 50); render() }
+            val gd = android.view.GestureDetector(ctx, object : android.view.GestureDetector.SimpleOnGestureListener() {
+                override fun onDown(e: android.view.MotionEvent) = true
+                override fun onSingleTapConfirmed(e: android.view.MotionEvent): Boolean { if (how == "tap") unlock() else shake(); return true }
+                override fun onDoubleTap(e: android.view.MotionEvent): Boolean { if (how == "double_tap") unlock() else shake(); return true }
+                override fun onLongPress(e: android.view.MotionEvent) { if (how == "hold") unlock() else shake() }
+            })
+            setOnTouchListener { _, ev -> gd.onTouchEvent(ev) }
+            isClickable = true
+        }
+
+        private fun shake() { lockView?.animate()?.translationX(8f)?.setDuration(60)?.withEndAction { lockView?.animate()?.translationX(-8f)?.setDuration(60)?.withEndAction { lockView?.translationX = 0f } }?.start() }
+
+        /** protect (Aktion): PIN bzw. Passwort abfragen, erst dann die Aktion. */
+        private fun protectedCard(card: JSONObject): JSONObject {
+            var out = card
+            for (k in listOf("tap_action", "hold_action", "double_tap_action")) {
+                val a = card.optJSONObject(k) ?: continue
+                val pr = a.optJSONObject("protect") ?: continue
+                val secret = pr.optString("pin").ifEmpty { pr.optString("password") }.ifEmpty { continue }
+                if (out === card) out = JSONObject(card.toString())
+                out.put(k, JSONObject().put("action", "none").put("hapanel_protect", JSONObject(a.toString()).apply { remove("protect") }).put("hapanel_secret", secret))
+            }
+            return out
+        }
+
+        private fun askSecret(secret: String, numeric: Boolean, onOk: () -> Unit) {
+            val dlg = HaDialog(ctx, if (I18n.de) (if (numeric) "PIN eingeben" else "Passwort eingeben") else (if (numeric) "Enter PIN" else "Enter password"))
+            val f = HaDialog.fieldOf(ctx).apply { inputType = if (numeric) android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD else android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD }
+            dlg.content.setPadding(ctx.space(6), ctx.space(4), ctx.space(6), 0)
+            dlg.content.addView(f)
+            dlg.footerAction(I18n.s(R.string.cancel), false) { dlg.dismiss() }
+            dlg.footerAction("OK", true) { if (f.text.toString() == secret) { dlg.dismiss(); onOk() } else { f.error = if (I18n.de) "Falsch" else "Wrong"; f.setText("") } }
+            dlg.show()
+        }
+
         private fun setupActions(s: EntityState?) {
             val defTap = if (eid != null) "toggle" else "none"
             val tap = cfg.optJSONObject("tap_action")
             val conf = str(cfg.opt("confirmation"))
             val card = if (conf != null && tap != null && !tap.has("confirmation")) JSONObject(cfg.toString()).apply { put("tap_action", JSONObject(tap.toString()).put("confirmation", JSONObject().put("text", conf))) } else cfg
             val clickable = p.actionOf(tap, defTap) != "none" || p.actionOf(cfg.optJSONObject("hold_action"), "none") != "none" || p.actionOf(cfg.optJSONObject("double_tap_action"), "none") != "none"
-            if (clickable) attachActions(this, p, card, eid, defTap, defHold = "none") else { setOnTouchListener(null); isClickable = false }
+            val prot = protectedCard(card)
+            val tip = str(cfg.opt("tooltip"))
+            if (prot !== card || (tip != null && !cfg.has("hold_action"))) {
+                // protect/tooltip: eigene Gesten, Aktion nach PIN über eine Kopie ohne protect
+                fun run(k: String, defA: String) {
+                    val a = prot.optJSONObject(k)
+                    val inner = a?.optJSONObject("hapanel_protect")
+                    if (inner != null) {
+                        val sec = a.optString("hapanel_secret")
+                        askSecret(sec, pr(inner, sec)) { p.run(inner, eid, defA) }
+                    } else if (k == "hold_action" && tip != null && !cfg.has("hold_action")) {
+                        android.widget.Toast.makeText(ctx, tip, android.widget.Toast.LENGTH_SHORT).show()
+                    } else p.run(card.optJSONObject(k), eid, defA)
+                }
+                val gd = android.view.GestureDetector(ctx, object : android.view.GestureDetector.SimpleOnGestureListener() {
+                    override fun onDown(e: android.view.MotionEvent) = true
+                    override fun onSingleTapConfirmed(e: android.view.MotionEvent): Boolean { run("tap_action", defTap); return true }
+                    override fun onDoubleTap(e: android.view.MotionEvent): Boolean { run("double_tap_action", "none"); return true }
+                    override fun onLongPress(e: android.view.MotionEvent) { run("hold_action", "none") }
+                })
+                setOnTouchListener { _, ev -> gd.onTouchEvent(ev) }; isClickable = true
+            } else if (clickable) attachActions(this, p, card, eid, defTap, defHold = "none") else { setOnTouchListener(null); isClickable = false }
             val iv = iconView ?: return
             if (cfg.has("icon_tap_action") || cfg.has("icon_hold_action") || cfg.has("icon_double_tap_action")) attachActions(iv, p, cfg, eid, "none", prefix = "icon_", defHold = "none")
         }
 
+        private fun pr(inner: JSONObject, sec: String) = sec.all { it.isDigit() }
+
         // --- Raster ---
         private val cellRect = HashMap<Char, IntArray>()
+        private var flowY = 0
+        private fun lenPx(v: String, ref: Int): Int? {
+            val t = v.trim()
+            if (t.endsWith("%")) return t.dropLast(1).toFloatOrNull()?.let { (it / 100f * ref).roundToInt() }
+            return lenDp(t, FONT)?.let { ctx.dpi(it.roundToInt()) }
+        }
 
         override fun onMeasure(wSpec: Int, hSpec: Int) {
             val w = MeasureSpec.getSize(wSpec)
@@ -598,7 +728,17 @@ object ButtonCustomCard : CardType {
             }
             // Symbol in die Zelle einpassen (Glyphe quadratisch, höchstens Zellhöhe)
             cellRect['i']?.let { rc -> iconView?.let { v -> val ih = min(iconW, rc[3] - rc[1]); v.measure(MeasureSpec.makeMeasureSpec(iconW, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(max(0, ih), MeasureSpec.EXACTLY)) } }
-            val total = fixedH ?: (y + padV + bw)
+            // custom_fields ohne absolute Lage: unter dem Inhalt (ab 2.27)
+            var extra = 0
+            for ((_, pair) in fields) {
+                val (v, st) = pair
+                v.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+                if (st["position"] != "absolute") extra += v.measuredHeight
+            }
+            lockView?.measure(MeasureSpec.makeMeasureSpec(ctx.dpi(20), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ctx.dpi(20), MeasureSpec.EXACTLY))
+            flowY = y
+            val total = fixedH ?: (y + extra + padV + bw)
+            liveFrame?.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(total, MeasureSpec.EXACTLY))
             setMeasuredDimension(w, total)
         }
 
@@ -614,6 +754,19 @@ object ButtonCustomCard : CardType {
                 v.layout(x, y, x + vw, y + v.measuredHeight)
             }
             place(iconView, 'i'); place(nameV, 'n'); place(stateV, 's'); place(labelV, 'l')
+            liveFrame?.layout(0, 0, width, height)
+            var fy = flowY
+            for ((_, pair) in fields) {
+                val (v, st) = pair
+                val vw = v.measuredWidth; val vh = v.measuredHeight
+                if (st["position"] == "absolute") {
+                    fun px(k: String, ref: Int) = st[k]?.let { lenPx(it, ref) }
+                    val left = px("left", width) ?: px("right", width)?.let { width - it - vw } ?: (width - vw) / 2
+                    val top = px("top", height) ?: px("bottom", height)?.let { height - it - vh } ?: (height - vh) / 2
+                    v.layout(left, top, left + vw, top + vh)
+                } else { val x = (width - vw) / 2; v.layout(x, fy, x + vw, fy + vh); fy += vh }
+            }
+            lockView?.let { lv -> val m = ctx.dpi(6); lv.layout(width - m - lv.measuredWidth, m, width - m, m + lv.measuredHeight) }
         }
     }
 
