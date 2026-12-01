@@ -119,8 +119,44 @@ object BleSensor {
         AppLog.add("BLE: Bluetooth einschalten für $why: ${if (ok) "angefordert" else "abgelehnt"}")
     }
 
+    private val regFails = java.util.concurrent.atomic.AtomicInteger()
+    @Volatile private var resetAt = 0L
+
+    /**
+     * Ab 2.27b5 (HP-100): Android 8.1 (X2) nimmt nach Tagen keine Suche mehr an (Anmeldung status=133,
+     * onScanFailed 2), obwohl Bluetooth an ist. Nach 3 solchen Fehlern ohne Treffer dazwischen Bluetooth
+     * aus- und wieder einschalten, höchstens einmal je Stunde. Die Suchen starten danach über STATE_ON neu.
+     */
+    fun scanFailed(code: Int, why: String, ctx: Context? = null) {
+        if (code != ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED) return
+        if (regFails.incrementAndGet() < 3) return
+        regFails.set(0)
+        resetBluetooth(why, ctx)
+    }
+
+    @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION")
+    private fun resetBluetooth(why: String, from: Context?) {
+        if (android.os.Build.VERSION.SDK_INT >= 33) return
+        val ctx = app ?: from ?: return
+        val adapter = (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter ?: return
+        val now = System.currentTimeMillis()
+        if (now - resetAt < 3_600_000L) return
+        resetAt = now
+        val ok = runCatching { adapter.disable() }.getOrDefault(false)
+        AppLog.add("BLE: Suche wird nicht angenommen ($why), Bluetooth neu starten: ${if (ok) "angefordert" else "abgelehnt"}")
+        if (!ok) return
+        // Einschalten unabhängig vom Empfänger (BT-Proxy ohne Thermostat hat keinen); zweiter Versuch, falls das Ausschalten dauert
+        for (delay in longArrayOf(4_000L, 15_000L)) main.postDelayed({
+            if (!adapter.isEnabled && adapter.state != BluetoothAdapter.STATE_TURNING_ON) {
+                val on = runCatching { adapter.enable() }.getOrDefault(false)
+                AppLog.add("BLE: Bluetooth wieder einschalten: ${if (on) "angefordert" else "abgelehnt"}")
+            }
+        }, delay)
+    }
+
     /** Paket aus einer anderen Suche (BT-Proxy); nur die eigene MAC zählt. */
-    fun offer(r: ScanResult) { if (mac.isNotEmpty()) handle(r) }
+    fun offer(r: ScanResult) { regFails.set(0); if (mac.isNotEmpty()) handle(r) }
 
     /** Zustand für Diagnose/Integration. */
     fun status(): String = when {
@@ -148,7 +184,7 @@ object BleSensor {
         val cb = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, result: ScanResult) = handle(result)
             override fun onBatchScanResults(results: MutableList<ScanResult>) { results.forEach { handle(it) } }
-            override fun onScanFailed(errorCode: Int) { callback = null; setProblem("Suche fehlgeschlagen ($errorCode)") }
+            override fun onScanFailed(errorCode: Int) { callback = null; setProblem("Suche fehlgeschlagen ($errorCode)"); scanFailed(errorCode, "Thermostat-Sensor") }
         }
         try {
             val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build()
@@ -182,6 +218,7 @@ object BleSensor {
     }
 
     private fun handle(r: ScanResult) {
+        regFails.set(0)
         if (!r.device.address.equals(mac, ignoreCase = true)) return
         val rec = r.scanRecord ?: return
         val reading = when {

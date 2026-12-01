@@ -312,6 +312,7 @@ object BtProxy {
             override fun onScanFailed(errorCode: Int) {
                 AppLog.add("BT-Proxy: Suche fehlgeschlagen ($errorCode)")
                 if (scanCb === this) scanCb = null
+                BleSensor.scanFailed(errorCode, "BT-Proxy", app)
             }
         }
         try {
