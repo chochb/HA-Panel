@@ -186,13 +186,12 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     }
     switchRow(sBox, "mdi:brightness-auto", "Automatische Helligkeit", { Screen.autoBrightness }) { localScreen("auto_brightness", it) }
     sliderRow(sBox, "mdi:brightness-4", "Minimale Helligkeit", 1.0, 255.0, 1.0, { Screen.minBrightness.toDouble() }, ::pct) { localScreen("min_brightness", it.toInt()) }
-    switchRow(sBox, "mdi:monitor-shimmer", "Bildschirmschoner", { Screen.enabled }) { localScreen("enabled", it) }
-    sliderRow(sBox, "mdi:timer-outline", "Bildschirmschoner nach", 5.0, 600.0, 5.0, { Screen.delay.toDouble() },
+    switchRow(sBox, "mdi:timer-off-outline", "Automatisch ausschalten", { Screen.enabled }) { localScreen("enabled", it) }
+    sliderRow(sBox, "mdi:timer-outline", "Zeit bis Aus", 5.0, 600.0, 5.0, { Screen.delay.toDouble() },
         { v -> if (v >= 60) "${(v / 60).toInt()}:${"%02d".format((v % 60).toInt())} min" else "${v.toInt()} s" }) { localScreen("delay", it.toInt()) }
     // ab 2.27 (HP-098): Auswahl statt Schalter
-    selectRow(sBox, "mdi:motion-sensor", "Bei Annäherung", { Screen.PROXIMITY_ACTIONS },
-        { when (it) { "none" -> "Nichts"; "wake" -> "Wecken"; else -> "Wecken und Schoner beenden" } },
-        { Screen.proximityAction }) { localScreen("proximity_action", it) }
+    selectRow(sBox, "mdi:motion-sensor", "Bei Annäherung", { Screen.TARGETS }, { Notifications.targetLabel(it) },
+        { Screen.proximityTarget }) { localScreen("proximity_target", it) }
     switchRow(sBox, "mdi:gesture-tap", "Durch Berührung aufwecken", { Screen.wakeTouch }) { localScreen("wake_touch", it) }
     actionRow(sBox, "mdi:power-sleep", "Bildschirm ausschalten", "Aus") { Screen.setOn(false, "Einstellungen") }
 
@@ -267,8 +266,7 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
         { Notifications.glowStyle() }) { Notifications.setGlowStyle(it) }
     // ab 2.27b7 (HP-079): Dynamic Badges in der Badge-Leiste der Ansicht
     switchRow(mBox2, "mdi:shape-rounded-rectangle", "Dynamic Badges", { Notifications.dynEnabled() }) { Notifications.setDynEnabled(it) }
-    selectRow(mBox2, "mdi:view-carousel-outline", "Dynamic Badges zeigen auf", { Notifications.DYN_SCOPES }, { Notifications.dynScopeLabel(it) },
-        { Notifications.dynScope() }) { Notifications.setDynScope(it) }
+    switchRow(mBox2, "mdi:view-sequential-outline", "Badge-Leiste einblenden, wenn keine da", { Notifications.dynRow() }) { Notifications.setDynRow(it) }
     selectRow(mBox2, "mdi:format-horizontal-align-center", "Dynamic Badges einsortieren", { Notifications.DYN_POS }, { Notifications.dynPosLabel(it) },
         { Notifications.dynPos() }) { Notifications.setDynPos(it) }
     // ab 1.80: Lage und Wischrichtung der Mitteilungen
@@ -281,8 +279,9 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     selectRow(mBox2, "mdi:gesture-swipe-horizontal", "Zur Seite wegschieben", { Notifications.SIDES }, { Notifications.sideLabel(it) },
         { Notifications.sideSetting() }) { Notifications.setSide(it) }
     // ab 1.93 (HP-077): Wecken und Anzeigedauer
-    selectRow(mBox2, "mdi:monitor-eye", "Bildschirm wecken", { Notifications.WAKES }, { Notifications.wakeLabel(it) },
-        { Notifications.wakeSetting() }) { Notifications.setWake(it) }
+    // ab 2.28: Ziel statt immer/wichtige/nie; wichtige Mitteilungen wecken immer ins Dashboard
+    selectRow(mBox2, "mdi:monitor-eye", "Bei Mitteilung", { Screen.TARGETS }, { Notifications.targetLabel(it) },
+        { Screen.notifTarget }) { localScreen("notif_target", it) }
     sliderRow(mBox2, "mdi:timer-outline", "Anzeigedauer Banner", 2.0, 60.0, 1.0, { Notifications.bannerSeconds().toDouble() },
         { "${it.toInt()} s" }) { Notifications.setBannerSeconds(it.toInt()) }
 

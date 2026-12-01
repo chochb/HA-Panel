@@ -3,6 +3,21 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.28 (2026-12-01)
+
+Changes since 2.27, including the betas 2.28b1–b2. New screen logic, needs integration **0.59.0**.
+- States off < screensaver < dashboard. Waking (proximity, notification) only raises the state and restarts
+  the timers; the extra 10 s keep-awake is gone.
+- Proximity and notifications wake to a target: nothing, screensaver or dashboard. Important notifications
+  always wake to the dashboard, low/min never.
+- Screensaver turned on from HA is held: no auto-off, it comes back after a touch. Off from HA shows the
+  dashboard.
+- Screen on from HA keeps a running screensaver (e.g. when only the brightness changes).
+- Automatic brightness works without *Turn off automatically*.
+- Settings page: *Turn off automatically*, *Time until off*, *Proximity* and *Notification* targets.
+- Dynamic badges: settings (on/off, add badge row, pages, position) now come from the integration sidebar,
+  changes are reported back (b2).
+
 ## 2.27 (2026-12-01)
 
 Changes since 2.26, including the betas 2.27b1–b9. Needs integration **0.58.0** for the new settings in the

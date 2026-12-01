@@ -37,7 +37,8 @@ by hand.
   buttons, swipe and gesture events.
 - Screensaver (clock, photos, dashboard page) with weather images – photos, photos with moving weather or an
   animated scene, following the time of day – and photo change/transition options.
-- Proximity action: nothing, wake, or wake and end the screensaver.
+- Screen states off < screensaver < dashboard; proximity and notifications wake to nothing, screensaver or
+  dashboard; HA can show and hold the screensaver.
 - Thermostat with a Bluetooth sensor connected directly to the display that regulates without HA (Bluetooth
   switched on and restarted automatically), voice assistant with on-device wake word, Bluetooth proxy.
 - Notifications in Companion App format: banners stacked like on iOS, live activities with progress and
