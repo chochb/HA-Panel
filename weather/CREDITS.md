@@ -37,3 +37,21 @@ Free images (CC0 / Public Domain) found via Openverse, resized to 1280 px. Used 
 | photo/snowy-4.jpg | Lake Mountains | Elliott Chau | CC0 | https://stocksnap.io/photo/lake-mountains-VZBJUVPO25 |
 | photo/hail-1.jpg | Hail Storm_Auburn, AL | - | CC0 | https://www.rawpixel.com/image/6073937/hail-storm_auburn |
 | photo/windy-1.jpg | Winding winter road snowy forest | - | CC0 | https://www.rawpixel.com/image/3300332/free-photo-image-abies-blizzard-cc0 |
+| photo/any-dawn-1.jpg | Serene mountain sunrise landscape | - | CC0 | https://www.rawpixel.com/image/6077012/_dsc0885 |
+| photo/any-dawn-2.jpg | Tree Field | Negative Space | CC0 | https://stocksnap.io/photo/tree-field-ONV344KX9K |
+| photo/any-dawn-3.jpg | Mountains Mountain | Elliott Chau | CC0 | https://stocksnap.io/photo/mountains-mountain-AXGGPGUUML |
+| photo/any-dawn-4.jpg | Mountain Highland | Tommy Lisbin | CC0 | https://stocksnap.io/photo/mountain-highland-KPMRVAREV0 |
+| photo/any-dusk-1.jpg | Sunset Landscape | Ales Krivec | CC0 | https://stocksnap.io/photo/sunset-landscape-N7WJCFTERE |
+| photo/any-dusk-2.jpg | Sunset Landscape | Tomasz%20Gaw%u0142owski | CC0 | https://stocksnap.io/photo/sunset-landscape-X7KAM1NT73 |
+| photo/any-dusk-3.jpg | Sunset Landscape | Daria Nepriakhina | CC0 | https://stocksnap.io/photo/sunset-landscape-ADB8F52960 |
+| photo/any-dusk-4.jpg | Sunset Landscape | Ridho A Ibrahim | CC0 | https://stocksnap.io/photo/sunset-landscape-19BB74C144 |
+| photo/rainy-night-2.jpg | Person Outdoor | donterase | CC0 | https://stocksnap.io/photo/person-outdoor-JAPXWKLNHS |
+| photo/rainy-night-3.jpg | Night City | Mary | CC0 | https://stocksnap.io/photo/night-city-MIONYWYWGU |
+| photo/rainy-night-4.jpg | Lights Promenade | Sergei Gussev | CC0 | https://stocksnap.io/photo/lights-promenade-QV2OIOPQBQ |
+| photo/cloudy-night-1.jpg | full moon peeking cloudy night | - | CC0 | https://www.rawpixel.com/image/3296421/free-photo-image-halloween-moon-astronomy |
+| photo/cloudy-night-2.jpg | cloudy night sky full moon | - | CC0 | https://www.rawpixel.com/image/3298415/free-photo-image-moon-night-astronomy |
+| photo/cloudy-night-3.jpg | spooky full moon glows cloudy | - | CC0 | https://www.rawpixel.com/image/3289601/free-photo-image-astronomy-cc0-creative-commons |
+| photo/snowy-night-1.jpg | Sky Stars | eberhard grossgasteiger | CC0 | https://stocksnap.io/photo/sky-stars-QKLA2F9TKK |
+| photo/snowy-night-3.jpg | Night Dark | Hide Obara | CC0 | https://stocksnap.io/photo/night-dark-CAFBCCFF6D |
+| photo/fog-night-2.jpg | Night Dark | Robin%20R%F6cker | CC0 | https://stocksnap.io/photo/night-dark-F97C70F16D |
+| photo/fog-night-3.jpg | Mountain Valley | Connor Vercueil | CC0 | https://stocksnap.io/photo/mountain-valley-07IZQQ96PG |

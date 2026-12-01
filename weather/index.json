@@ -81,6 +81,36 @@
    "photo/lightning-3.jpg",
    "photo/lightning-2.jpg",
    "photo/lightning-1.jpg"
+  ],
+  "any@dawn": [
+   "photo/any-dawn-1.jpg",
+   "photo/any-dawn-2.jpg",
+   "photo/any-dawn-3.jpg",
+   "photo/any-dawn-4.jpg"
+  ],
+  "any@dusk": [
+   "photo/any-dusk-1.jpg",
+   "photo/any-dusk-2.jpg",
+   "photo/any-dusk-3.jpg",
+   "photo/any-dusk-4.jpg"
+  ],
+  "rainy@night": [
+   "photo/rainy-night-2.jpg",
+   "photo/rainy-night-3.jpg",
+   "photo/rainy-night-4.jpg"
+  ],
+  "cloudy@night": [
+   "photo/cloudy-night-1.jpg",
+   "photo/cloudy-night-2.jpg",
+   "photo/cloudy-night-3.jpg"
+  ],
+  "snowy@night": [
+   "photo/snowy-night-1.jpg",
+   "photo/snowy-night-3.jpg"
+  ],
+  "fog@night": [
+   "photo/fog-night-2.jpg",
+   "photo/fog-night-3.jpg"
   ]
  }
 }
