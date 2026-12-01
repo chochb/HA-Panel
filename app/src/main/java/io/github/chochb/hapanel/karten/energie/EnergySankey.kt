@@ -198,15 +198,27 @@ object EnergySankeyCardType : CardType {
     }
 }
 
+/**
+ * ha-sankey-chart mit HA-eigenem Layout (resources/echarts/components/sankey, ab 2.27 / HP-009 nachgebaut):
+ * Durchgangsknoten für Verbindungen über mehrere Abschnitte, Sortierung nach Schwerpunkt mit Kreuzungszählung,
+ * Knoten je Abschnitt wie align-items: space-around, gemeinsames Wert-zu-Größe-Verhältnis, Kurven mit curveness 0.5,
+ * Beschriftung rechts (umbrechend, Schrift passend wie fitLabelFontSize) bzw. unten (längstes Wort passt).
+ */
 @SuppressLint("ViewConstructor")
 class SankeyView(ctx: Context, private val vertical: Boolean) : View(ctx) {
-    data class Node(val id: String, val label: String, val value: Double, val color: Int, val index: Int)
+    data class Node(val id: String, val label: String, val value: Double, val color: Int, val index: Int, val group: String? = null)
     class Link(val source: String, val target: String, val value: Double?)
-    private class PLink(val s: Node, val t: Node, val v: Double)
+    private class PLink(val s: Node, val t: Node, val v: Double, val sd: Int, val td: Int) {
+        var size = 0f; var x = 0f; var y = 0f
+        val pts = ArrayList<FloatArray>() // x, y, Typ (0 Kurve, 1 Linie)
+    }
+    /** Abschnittsknoten: echter Knoten oder Durchgangsknoten (ptS → ptT) */
+    private class SN(val id: String, val value: Double, val real: Node?, val ptS: String? = null, val ptT: String? = null) {
+        var x = 0f; var y = 0f; var size = 0f
+    }
 
-    private var nodes = listOf<Node>()
+    private var sections = listOf<List<SN>>()
     private var links = listOf<PLink>()
-    private var depthOf = mapOf<Int, Int>()
     /** Höhe ohne feste Vorgabe (Masonry): ha-card 500 bzw. 400. */
     var autoH = 0
     override fun onMeasure(w: Int, h: Int) {
@@ -217,31 +229,131 @@ class SankeyView(ctx: Context, private val vertical: Boolean) : View(ctx) {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val txt = android.text.TextPaint(Paint.ANTI_ALIAS_FLAG)
 
+    private fun ptId(s: String, t: String, d: Int) = "$s-$t-$d"
+
     fun set(n: List<Node>, l: List<Link>) {
         val f = n.filter { it.value > 0 }
-        // _processLinks: fehlende Werte aus der Restkapazität, höchstens Rest von Quelle und Ziel
+        val idx = f.map { it.index }.distinct().sorted()
+        val depthOf = idx.withIndex().associate { it.value to it.index }
+        // _computeData: Reihen nach index; innerhalb nach Position der Eltern (nächster Abschnitt zuerst gezählt), Waisen ans Ende
+        val secs = ArrayList<List<Node>>()
+        idx.forEach { i ->
+            val row = f.filter { it.index == i }
+            secs += if (secs.isEmpty()) row else row.sortedWith { a, b ->
+                val pa = parentIndex(a.id, l, secs); val pb = parentIndex(b.id, l, secs)
+                when { pa == pb -> 0; pa < 0 -> 1; pb < 0 -> -1; else -> pa.compareTo(pb) }
+            }
+        }
+        val ordered = secs.flatten()
+        // fillSankeyLinkValues
         val inA = HashMap<String, Double>(); val outA = HashMap<String, Double>(); val out = ArrayList<PLink>()
         for (lk in l) {
-            val s = f.firstOrNull { it.id == lk.source } ?: continue; val t = f.firstOrNull { it.id == lk.target } ?: continue
+            val s = ordered.firstOrNull { it.id == lk.source } ?: continue; val t = ordered.firstOrNull { it.id == lk.target } ?: continue
             val sr = s.value - (outA[s.id] ?: 0.0); val tr = t.value - (inA[t.id] ?: 0.0)
             val v = min(lk.value ?: sr, min(sr, tr))
             inA[t.id] = (inA[t.id] ?: 0.0) + v; outA[s.id] = (outA[s.id] ?: 0.0) + v
-            if (v > 0) out += PLink(s, t, v)
+            if (v > 0) out += PLink(s, t, v, depthOf[s.index]!!, depthOf[t.index]!!)
         }
-        // Reihen nach index; innerhalb nach Position der Eltern in der vorigen Reihe, Waisen ans Ende
-        val idx = f.map { it.index }.distinct().sorted()
-        val sections = ArrayList<List<Node>>()
-        idx.forEach { i ->
-            val row = f.filter { it.index == i }
-            sections += if (sections.isEmpty()) row else {
-                val prev = sections.flatten()
-                row.sortedBy { nd -> val ps = out.filter { it.t.id == nd.id }.map { pl -> prev.indexOfFirst { it.id == pl.s.id } }.filter { it >= 0 }
-                    if (ps.isEmpty()) Int.MAX_VALUE else ps.average().toInt() }
+        // Abschnitte mit Durchgangsknoten
+        val nSec = idx.size
+        val raw = (0 until nSec).map { d -> ArrayList<SN>().apply { addAll(ordered.filter { depthOf[it.index] == d }.map { SN(it.id, it.value, it) }) } }
+        for (e in out) for (d in e.sd + 1 until e.td) if (d in 0 until nSec) raw[d] += SN(ptId(e.s.id, e.t.id, d), e.v, null, e.s.id, e.t.id)
+        links = out
+        sections = sortSections(raw, out)
+        message = if (f.isEmpty()) emptyText ?: (if (I18n.de) "Für diesen Zeitraum liegen keine Daten vor." else "There is no data for this period.") else null
+        invalidate()
+    }
+
+    private fun parentIndex(id: String, l: List<Link>, secs: List<List<Node>>): Double {
+        val parents = l.filter { it.target == id }.map { it.source }
+        if (parents.isEmpty()) return -1.0
+        val counted = HashSet<String>(); var sum = 0.0; var count = 0
+        for (par in parents) {
+            var offset = 0
+            for (i in secs.indices.reversed()) {
+                val positions = secs[i].map { it.group ?: it.id }.distinct()
+                val node = secs[i].firstOrNull { it.id == par }
+                if (node != null) {
+                    if (node.group != null) { if (!counted.add(node.group)) break }
+                    sum += offset + positions.indexOf(node.group ?: node.id); count++
+                    break
+                }
+                offset += positions.size
             }
         }
-        message = if (f.isEmpty()) emptyText ?: (if (I18n.de) "Für diesen Zeitraum liegen keine Daten vor." else "There is no data for this period.") else null
-        nodes = sections.flatten(); links = out; depthOf = idx.withIndex().associate { it.value to it.index }
-        invalidate()
+        return if (count > 0) sum / count else -1.0
+    }
+
+    // --- sortNodesInSections ---
+    private fun neighbors(n: SN, source: Boolean, ref: Int, edges: List<PLink>): List<Pair<String, Double>> {
+        if (n.real == null) return listOf((if (source) n.ptS!! else n.ptT!!) to n.value, ptId(n.ptS!!, n.ptT!!, ref) to n.value)
+        val res = ArrayList<Pair<String, Double>>()
+        for (e in edges) {
+            if (if (source) e.t.id != n.id else e.s.id != n.id) continue
+            val nd = if (source) e.sd else e.td
+            if (nd == ref) res += (if (source) e.s.id else e.t.id) to e.v
+            else if (if (source) nd < ref else nd > ref) res += ptId(e.s.id, e.t.id, ref) to e.v
+        }
+        return res
+    }
+
+    private fun sortByBary(sec: List<SN>, ref: Map<String, Int>, nb: (SN) -> List<Pair<String, Double>>): List<SN> =
+        sec.mapIndexed { i, n ->
+            val ns = nb(n)
+            var ws = 0.0; var tw = 0.0; var best = i.toDouble(); var bw = Double.NEGATIVE_INFINITY
+            for ((id, w) in ns) { val k = ref[id] ?: continue; ws += k * w; tw += w; if (w > bw) { bw = w; best = k.toDouble() } }
+            Triple(n, if (tw > 0) ws / tw else i.toDouble(), best to i)
+        }.sortedWith(compareBy<Triple<SN, Double, Pair<Double, Int>>>({ it.second }, { it.third.first }, { it.third.second })).map { it.first }
+
+    private fun crossings(i: Int, secs: List<List<SN>>, maps: List<Map<String, Int>>, edges: List<PLink>): Int {
+        val seg = ArrayList<IntArray>()
+        for (e in edges) {
+            if (e.sd > i || e.td < i + 1) continue
+            val s = maps[i][if (e.sd == i) e.s.id else ptId(e.s.id, e.t.id, i)] ?: continue
+            val t = maps[i + 1][if (e.td == i + 1) e.t.id else ptId(e.s.id, e.t.id, i + 1)] ?: continue
+            seg += intArrayOf(s, t)
+        }
+        var c = 0
+        for (a in seg.indices) for (b in a + 1 until seg.size) if ((seg[a][0] - seg[b][0]) * (seg[a][1] - seg[b][1]) < 0) c++
+        return c
+    }
+
+    private fun sortSections(raw: List<List<SN>>, edges: List<PLink>): List<List<SN>> {
+        val secs = raw.map { it.toList() }.toMutableList()
+        fun mapOf(s: List<SN>) = s.withIndex().associate { it.value.id to it.index }
+        val maps = secs.map { mapOf(it) }.toMutableList()
+        fun all() = (0 until secs.size - 1).sumOf { crossings(it, secs, maps, edges) }
+        fun adj(i: Int) = (if (i > 0) crossings(i - 1, secs, maps, edges) else 0) + (if (i < secs.size - 1) crossings(i, secs, maps, edges) else 0)
+        val multi = secs.indices.map { i -> i >= 1 && secs[i].any { n -> n.real != null && neighbors(n, true, i - 1, edges).map { it.first }.toSet().size > 1 } }
+        var live = all(); var best = live; var bestSecs = secs.toList()
+        fun tryReplace(i: Int, cand: List<SN>): Boolean {
+            val before = adj(i); val s0 = secs[i]; val m0 = maps[i]
+            secs[i] = cand; maps[i] = mapOf(cand)
+            val after = adj(i)
+            if (after <= before) { live += after - before; if (live < best) { best = live; bestSecs = secs.toList() }; return true }
+            secs[i] = s0; maps[i] = m0; return false
+        }
+        if (multi.any { it }) for (iter in 0 until 4) {
+            var changed = false
+            for (i in 1 until secs.size) {
+                if (!multi[i]) continue
+                val r = sortByBary(secs[i], maps[i - 1]) { neighbors(it, true, i - 1, edges) }
+                if (r != secs[i] && tryReplace(i, r)) changed = true
+            }
+            for (i in secs.size - 2 downTo 1) {
+                if (!multi[i] || !multi[i + 1]) continue
+                val r = sortByBary(secs[i], maps[i + 1]) { neighbors(it, false, i + 1, edges) }
+                if (r != secs[i] && tryReplace(i, r)) changed = true
+            }
+            if (!changed || best == 0) break
+        }
+        val fin = bestSecs.toMutableList(); val fm = fin.map { mapOf(it) }.toMutableList()
+        for (i in 1 until fin.size) {
+            if (multi[i]) continue
+            fin[i] = sortByBary(fin[i], fm[i - 1]) { neighbors(it, true, i - 1, edges) }; fm[i] = mapOf(fin[i])
+        }
+        val finCross = (0 until fin.size - 1).sumOf { crossings(it, fin, fm, edges) }
+        return if (finCross <= best) fin else bestSecs
     }
 
     /** Hinweis ohne Daten (no_data_period), 14 links oben wie Karteninhalt. */
@@ -249,76 +361,158 @@ class SankeyView(ctx: Context, private val vertical: Boolean) : View(ctx) {
     /** eigener Hinweis ohne Daten (water-flow-sankey: no_data) */
     var emptyText: String? = null
 
+    // --- Layout (in CSS-Pixeln = dp) ---
+    private fun layout(areaW: Float, areaH: Float) {
+        val gap = 6f; val nodeW = 15f
+        val n = sections.size
+        val sectionSize = (if (vertical) areaW else areaH) - gap * 2
+        val depthSize = (if (vertical) areaH else areaW) / n
+        var global = 0.0
+        val ratios = DoubleArray(n)
+        sections.forEachIndexed { i, sec ->
+            val avail = sectionSize - (sec.size + 1) * gap
+            val total = sec.sumOf { it.value }
+            sec.forEach { it.size = 0f }
+            ratios[i] = setSizes(sec, avail.toDouble(), total, global)
+            if (ratios[i] > global) global = ratios[i]
+        }
+        sections.forEachIndexed { i, sec ->
+            var totalSize = 0f
+            if (ratios[i] != global) sec.forEach { it.size = max(1f, kotlin.math.floor(it.value / global).toFloat()); totalSize += it.size }
+            else totalSize = sec.sumOf { it.size.toDouble() }.toFloat()
+            val empty = sectionSize - totalSize
+            var off = empty / (sec.size + 1)
+            sec.forEach { nd ->
+                if (vertical) { nd.x = off; nd.y = i * depthSize } else { nd.x = i * depthSize; nd.y = off }
+                off += nd.size + empty / (sec.size + 1)
+            }
+        }
+        val byId = sections.flatten().associateBy { it.id }
+        // Kanten: Breite nach Quellknoten, Abgänge nach Zielposition, Zugänge nach Quellposition
+        for (e in links) { val s = byId[e.s.id] ?: continue; e.size = (e.v / s.value * s.size).toFloat() }
+        fun bpos(id: String) = byId[id]?.let { if (vertical) it.x else it.y } ?: 0f
+        for (nd in sections.flatten()) {
+            if (nd.real == null) continue
+            var off = 0f
+            links.filter { it.s.id == nd.id }.sortedBy { bpos(it.t.id) }.forEach { e ->
+                e.x = if (vertical) nd.x + off else nd.x + nodeW; e.y = if (vertical) nd.y + nodeW else nd.y + off
+                off += e.size
+            }
+            off = 0f
+            links.filter { it.t.id == nd.id }.sortedBy { bpos(it.s.id) }.forEach { e ->
+                e.pts.clear()
+                for (d in e.sd + 1 until e.td) byId[ptId(e.s.id, e.t.id, d)]?.let { pt ->
+                    e.pts += floatArrayOf(pt.x, pt.y, 0f)
+                    e.pts += if (vertical) floatArrayOf(pt.x, pt.y + nodeW, 1f) else floatArrayOf(pt.x + nodeW, pt.y, 1f)
+                }
+                e.pts += if (vertical) floatArrayOf(nd.x + off, nd.y, 0f) else floatArrayOf(nd.x, nd.y + off, 0f)
+                off += e.size
+            }
+        }
+    }
+
+    private fun setSizes(sec: List<SN>, avail: Double, total: Double, prev: Double): Double {
+        var ratio = total / avail
+        if (ratio < prev) ratio = prev
+        var deficit = 0.0
+        for (nd in sec) {
+            if (nd.size == 1f) continue
+            var s = kotlin.math.floor(nd.value / ratio)
+            if (s < 1) { deficit += 1 - s; s = 1.0 }
+            nd.size = s.toFloat()
+        }
+        return if (deficit > 0) setSizes(sec, avail - deficit, total, ratio) else ratio
+    }
+
+    private fun bez(p: Path, ax: Float, ay: Float, bx: Float, by: Float, curve: Boolean) {
+        val k = 0.5f
+        if (!curve) p.lineTo(bx, by)
+        else if (vertical) p.cubicTo(ax, ay * (1 - k) + by * k, bx, by * (1 - k) + ay * k, bx, by)
+        else p.cubicTo(ax * (1 - k) + bx * k, ay, bx * (1 - k) + ax * k, by, bx, by)
+    }
+
+    private fun fitFont(label: String, width: Float, height: Float): Float {
+        val words = label.split(' ', '\n', ',', '&', '?', '/', ';', ']').filter { it.isNotEmpty() }
+        fun fits(fs: Float): Boolean {
+            txt.textSize = fs * dp
+            if (words.any { txt.measureText(it) > width * dp }) return false
+            @Suppress("DEPRECATION")
+            val lay = android.text.StaticLayout(label, txt, (width * dp).toInt().coerceAtLeast(1), android.text.Layout.Alignment.ALIGN_NORMAL, 1f, 0f, false)
+            return lay.height <= height * dp
+        }
+        var lo = 0f; var hi = 12f
+        if (fits(hi)) return hi
+        repeat(10) { val mid = (lo + hi) / 2; if (fits(mid)) lo = mid else hi = mid }
+        return lo
+    }
+
     override fun onDraw(c: Canvas) {
         message?.let { m -> txt.color = C.TEXT; txt.textSize = 14 * dp
             @Suppress("DEPRECATION")
             val l = android.text.StaticLayout(m, txt, width.coerceAtLeast(1), android.text.Layout.Alignment.ALIGN_NORMAL, 1f, 22 * dp - txt.fontSpacing, false)
             c.save(); c.translate(0f, 1 * dp); l.draw(c); c.restore(); return }
-        if (nodes.isEmpty()) return
-        val gap = 6 * dp; val thick = 15 * dp; val m = 5 * dp
-        val depths = depthOf.size
-        val sectionW = width.toFloat() / depths
-        val labelSpace = sectionW - 30 * dp - 5 * dp
-        val breadth = if (vertical) width - 2 * m else height - 2 * m
-        // senkrecht: unten 25 für Beschriftungen + ~27 (HA-Messung X2 22.11.2026, Zeilenabstand der Knoten)
-        val depthLen = if (vertical) height - 52 * dp else width - (labelSpace + 5 * dp)
-        val rows = nodes.groupBy { depthOf[it.index]!! }
-        val ky = rows.values.minOf { r -> ((breadth - (r.size - 1) * gap) / r.sumOf { it.value }).toFloat() }
-        val pos = HashMap<String, RectF>()
-        rows.forEach { (dep, r) ->
-            val total = r.sumOf { it.value }.toFloat() * ky + (r.size - 1) * gap
-            var b = (breadth - total) / 2 + m
-            val d0 = if (depths > 1) dep * (depthLen - thick) / (depths - 1) else 0f
-            r.forEach { nd -> val size = (nd.value * ky).toFloat()
-                pos[nd.id] = if (vertical) RectF(b, d0, b + size, d0 + thick) else RectF(d0, b, d0 + thick, b + size)
-                b += size + gap }
-        }
-        // Bänder: Abgänge nach Zielposition, Zugänge nach Quellposition gestapelt
-        val outOff = HashMap<String, Float>(); val inOff = HashMap<String, Float>()
-        val ordered = links.sortedWith(compareBy({ if (vertical) pos[it.s.id]!!.left else pos[it.s.id]!!.top }, { if (vertical) pos[it.t.id]!!.left else pos[it.t.id]!!.top }))
-        for (lk in ordered) {
-            val sr = pos[lk.s.id]!!; val tr = pos[lk.t.id]!!; val w = (lk.v * ky).toFloat()
-            val so = outOff[lk.s.id] ?: 0f; val to = inOff[lk.t.id] ?: 0f
-            outOff[lk.s.id] = so + w; inOff[lk.t.id] = to + w
-            val path = Path()
-            if (vertical) {
-                val x0 = sr.left + so; val y0 = sr.bottom; val x1 = tr.left + to; val y1 = tr.top; val my = (y0 + y1) / 2
-                path.moveTo(x0, y0); path.cubicTo(x0, my, x1, my, x1, y1); path.lineTo(x1 + w, y1); path.cubicTo(x1 + w, my, x0 + w, my, x0 + w, y0); path.close()
-                fill.shader = LinearGradient(0f, y0, 0f, y1, HaUi.alpha(lk.s.color, 0.4f), HaUi.alpha(lk.t.color, 0.4f), Shader.TileMode.CLAMP)
-            } else {
-                val y0 = sr.top + so; val x0 = sr.right; val y1 = tr.top + to; val x1 = tr.left; val mx = (x0 + x1) / 2
-                path.moveTo(x0, y0); path.cubicTo(mx, y0, mx, y1, x1, y1); path.lineTo(x1, y1 + w); path.cubicTo(mx, y1 + w, mx, y0 + w, x0, y0 + w); path.close()
-                fill.shader = LinearGradient(x0, 0f, x1, 0f, HaUi.alpha(lk.s.color, 0.4f), HaUi.alpha(lk.t.color, 0.4f), Shader.TileMode.CLAMP)
+        if (sections.isEmpty()) return
+        val wDp = width / dp; val hDp = height / dp
+        val labelSpace = wDp / sections.size - 30f - 5f
+        // Rand wie _computeData: waagerecht oben/unten 5, rechts Platz für Beschriftungen; senkrecht links/rechts 5, unten 25
+        val ox = if (vertical) 5f else 0f; val oy = if (vertical) 0f else 5f
+        val areaW = if (vertical) wDp - 10f else wDp - (labelSpace + 5f)
+        val areaH = if (vertical) hDp - 25f else hDp - 10f
+        layout(areaW, areaH)
+        c.save(); c.scale(dp, dp); c.translate(ox, oy)
+        for (e in links) {
+            if (e.pts.isEmpty()) continue
+            val p = Path(); p.moveTo(e.x, e.y)
+            var px = e.x; var py = e.y
+            for (pt in e.pts) { bez(p, px, py, pt[0], pt[1], pt[2] == 0f); px = pt[0]; py = pt[1] }
+            val dx = if (vertical) e.size else 0f; val dy = if (vertical) 0f else e.size
+            p.lineTo(px + dx, py + dy)
+            val all = listOf(floatArrayOf(e.x, e.y, e.pts.last()[2])) + e.pts
+            for (i in all.size - 2 downTo 0) {
+                val a = all[i + 1]; val b = all[i]
+                bez(p, a[0] + dx, a[1] + dy, b[0] + dx, b[1] + dy, a[2] == 0f)
             }
-            c.drawPath(path, fill)
+            p.close()
+            fill.shader = if (vertical) LinearGradient(0f, e.y, 0f, py, HaUi.alpha(e.s.color, 0.4f), HaUi.alpha(e.t.color, 0.4f), Shader.TileMode.CLAMP)
+                else LinearGradient(e.x, 0f, px, 0f, HaUi.alpha(e.s.color, 0.4f), HaUi.alpha(e.t.color, 0.4f), Shader.TileMode.CLAMP)
+            c.drawPath(p, fill)
         }
         fill.shader = null
-        for (nd in nodes) { val r = pos[nd.id] ?: continue; fill.color = nd.color; c.drawRect(r, fill) }
-        // Beschriftungen: senkrecht unter dem Knoten, Schrift ≤ 12 so, dass das längste Wort passt; waagerecht rechts daneben
+        val rects = HashMap<String, RectF>()
+        for (nd in sections.flatten()) {
+            val r = nd.real ?: continue
+            val rect = if (vertical) RectF(nd.x, nd.y, nd.x + nd.size, nd.y + 15f) else RectF(nd.x, nd.y, nd.x + 15f, nd.y + nd.size)
+            rects[r.id] = rect
+            fill.color = r.color; c.drawRect(rect, fill)
+        }
+        c.restore()
+        // Beschriftungen (Pixel)
         txt.color = C.TEXT
-        for (nd in nodes) {
-            val r = pos[nd.id] ?: continue
+        for (nd in sections.flatten()) {
+            val r = nd.real ?: continue
+            val rr = rects[r.id] ?: continue
+            val rect = RectF((rr.left + ox) * dp, (rr.top + oy) * dp, (rr.right + ox) * dp, (rr.bottom + oy) * dp)
             if (vertical) {
-                val avail = r.width() + 6 * dp
+                val avail = rect.width() + 6 * dp
                 txt.textSize = 12 * dp
-                val longest = nd.label.split(' ', '\n').filter { it.isNotEmpty() }.maxByOrNull { txt.measureText(it) } ?: continue
+                val longest = r.label.split(' ', '\n').filter { it.isNotEmpty() }.maxByOrNull { txt.measureText(it) } ?: continue
                 val fs = min(12 * dp, (avail - 5 * dp).coerceAtLeast(1f) / txt.measureText(longest).coerceAtLeast(1f) * 12 * dp)
-                if (fs < 1.5f * dp) continue
+                if (fs < 1f * dp) continue
                 txt.textSize = fs
                 @Suppress("DEPRECATION")
-                val layout = android.text.StaticLayout(nd.label, txt, (avail - 5 * dp).toInt().coerceAtLeast(1), android.text.Layout.Alignment.ALIGN_CENTER, 1f, 0f, false)
-                c.save(); c.translate(r.centerX() - layout.width / 2f, r.bottom + 3 * dp)
-                c.clipRect(0f, 0f, layout.width.toFloat(), (height - r.bottom - 3 * dp))
-                layout.draw(c); c.restore()
+                val lay = android.text.StaticLayout(r.label, txt, (avail - 5 * dp).toInt().coerceAtLeast(1), android.text.Layout.Alignment.ALIGN_CENTER, 1f, 0f, false)
+                c.save(); c.translate(rect.centerX() - lay.width / 2f, rect.bottom + 3 * dp)
+                c.clipRect(0f, 0f, lay.width.toFloat(), (height - rect.bottom - 3 * dp))
+                lay.draw(c); c.restore()
             } else {
-                txt.textSize = 12 * dp
-                val availH = r.height() + 8 * dp
-                var fs = 12 * dp
-                if (txt.fontSpacing > availH) fs = max(1f, 12 * dp * availH / txt.fontSpacing)
-                if (fs < 1.5f * dp) continue
-                txt.textSize = fs
-                val t = android.text.TextUtils.ellipsize(nd.label, txt, labelSpace, android.text.TextUtils.TruncateAt.END).toString()
-                c.drawText(t, r.right + 5 * dp, r.centerY() - (txt.descent() + txt.ascent()) / 2, txt)
+                if (labelSpace <= 1f) continue
+                val fs = fitFont(r.label, labelSpace - 1f, rr.height() + 8f)
+                if (fs < 1f) continue
+                txt.textSize = fs * dp
+                @Suppress("DEPRECATION")
+                val lay = android.text.StaticLayout(r.label, txt, (labelSpace * dp).toInt().coerceAtLeast(1), android.text.Layout.Alignment.ALIGN_NORMAL, 1f, 0f, false)
+                c.save(); c.translate(rect.right + 5 * dp, rect.centerY() - lay.height / 2f)
+                lay.draw(c); c.restore()
             }
         }
     }
