@@ -37,7 +37,8 @@ wird nicht von Hand installiert.
   Eingänge, Tasten, Wisch- und Gesten-Ereignisse.
 - Bildschirmschoner (Uhr, Fotos, Dashboard-Seite) mit Wetterbildern – Fotos, Fotos mit bewegtem Wetter oder
   animierte Szene, passend zur Tageszeit – und Einstellungen für Bildwechsel und Übergang.
-- Bei Annäherung: nichts, wecken oder wecken und Schoner beenden.
+- Bildschirmzustände Aus < Schoner < Dashboard; Annäherung und Mitteilungen wecken nach nichts, Schoner oder
+  Dashboard; HA kann den Schoner zeigen und halten.
 - Thermostat mit Bluetooth-Sensor direkt am Display, der auch ohne HA regelt (Bluetooth wird selbst
   eingeschaltet und neu gestartet), Sprachassistent mit Aktivwort im Gerät, Bluetooth-Proxy.
 - Mitteilungen im Companion-App-Format: Banner gestapelt wie bei iOS, Live-Aktivitäten mit Fortschritt und

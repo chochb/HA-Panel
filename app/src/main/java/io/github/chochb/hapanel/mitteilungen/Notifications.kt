@@ -380,6 +380,9 @@ object Notifications {
 
     fun targetLabel(s: String) = when (s) { "none" -> "Nichts"; "saver" -> "Bildschirmschoner"; else -> "Dashboard" }
 
+    /** ab 1.93 (HP-077): Anzeigedauer des Banners in s (Prefs „notif_banner_s“); data.timeout kürzt weiter. */
+    fun bannerSeconds(): Int = host?.prefs?.getInt("notif_banner_s", (BANNER_MS / 1000).toInt())?.coerceIn(2, 120) ?: (BANNER_MS / 1000).toInt()
+    fun setBannerSeconds(v: Int) { host?.prefs?.edit()?.putInt("notif_banner_s", v.coerceIn(2, 120))?.apply() }
     private fun loud(d: JSONObject) = d.optString("importance") in setOf("high", "max") || d.optString("priority") == "high" ||
         d.optString("channel") == "alarm_stream" || d.optString("ttl") == "0"
 
