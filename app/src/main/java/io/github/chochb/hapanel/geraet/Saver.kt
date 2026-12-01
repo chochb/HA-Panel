@@ -43,6 +43,8 @@ object Saver {
     private val mediaRows = mutableListOf<MediaRow>()
     /** ab 2.22: antippbare Bereiche (Wetter, Wiedergabe) → Entität für die Details */
     private val targets = mutableListOf<Pair<View, String>>()
+    /** ab 2.27 (HP-102): bewegtes Wetter über dem Foto bzw. gezeichnetes Wetterbild */
+    private var fx: WeatherFx? = null
 
     /** Entität unter dem Finger (Bildschirmkoordinaten), sonst null. */
     fun targetAt(x: Float, y: Float): String? {
@@ -110,6 +112,10 @@ object Saver {
             photoNext = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0f }
             r.addView(photo, FrameLayout.LayoutParams(-1, -1))
             r.addView(photoNext, FrameLayout.LayoutParams(-1, -1))
+            // ab 2.27 (HP-102): bewegtes Wetter – über dem Foto oder als gezeichnetes Bild
+            val style = cfg.optString("weather_style", "photo_fx")
+            if (style != "photo" && cfg.optString("photos").lines().any { it.trim().lowercase() in setOf("wetter", "weather") })
+                fx = WeatherFx(a, style == "animated").also { r.addView(it, FrameLayout.LayoutParams(-1, -1)) }
         }
         val col = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
@@ -208,7 +214,7 @@ object Saver {
         val c = act?.client
         watches.forEach { c?.unsubscribe(it) }; watches.clear()
         root?.let { (it.parent as? ViewGroup)?.removeView(it) }
-        root = null; content = null; clockText = null; clockView = null; dateText = null; weatherText = null; weatherIcon = null; photo = null; photoNext = null; caption = null
+        root = null; content = null; clockText = null; clockView = null; dateText = null; weatherText = null; weatherIcon = null; photo = null; photoNext = null; caption = null; fx = null
         infoRows.clear(); mediaRows.clear(); targets.clear()
     }
 
@@ -333,6 +339,25 @@ object Saver {
             handler.post { if (list.isNotEmpty()) wxCache[query] = list.shuffled(); cb(wxCache[query] ?: emptyList()) }
         }.start()
     }
+    /** ab 2.27 (HP-102): freie Wetterfotos aus dem Repository (weather/index.json), je Zustand; Openverse nur als Ersatz */
+    private const val WX_REPO = "https://raw.githubusercontent.com/chochb/HA-Panel/main/weather/"
+    private var wxIndex: JSONObject? = null
+    private var wxIndexAt = 0L
+
+    private fun repoPhotos(cond: String?, cb: (List<String>) -> Unit) {
+        fun from(ix: JSONObject?) = ix?.optJSONObject("photo")?.optJSONArray(cond ?: "")?.let { a -> (0 until a.length()).map { WX_REPO + a.optString(it) } }.orEmpty()
+        if (wxIndex != null && System.currentTimeMillis() - wxIndexAt < 12 * 3600_000L) { cb(from(wxIndex)); return }
+        Thread {
+            val ix = runCatching {
+                val c = java.net.URL(WX_REPO + "index.json").openConnection() as java.net.HttpURLConnection
+                c.connectTimeout = 10_000; c.readTimeout = 15_000
+                if (c.responseCode != 200) throw java.io.IOException("HTTP ${c.responseCode}")
+                JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+            }.onFailure { AppLog.add("Wetterbilder: ${it.javaClass.simpleName} ${it.message}") }.getOrNull()
+            handler.post { if (ix != null) { wxIndex = ix; wxIndexAt = System.currentTimeMillis() }; cb(from(ix ?: wxIndex)) }
+        }.start()
+    }
+
     /** gewähltes Foto je Platz (now/day) und Suchbegriff: bleibt, bis sich das Wetter ändert */
     private val wxChosen = HashMap<String, Pair<String, String>>()
     private var forecast: Pair<Long, List<JSONObject>>? = null
@@ -421,16 +446,25 @@ object Saver {
             val wid = cfg.optString("weather").ifEmpty { null }
             fun pick(slot: String, cond: String?, label: String) {
                 val query = WX_TAGS[cond] ?: "landscape nature"
-                weatherPhotos(query) { list ->
-                    if (photo !== iv && photoNext !== iv) return@weatherPhotos
-                    if (list.isEmpty()) { handler.postDelayed(nextPhoto, 60_000L); return@weatherPhotos }
+                val night = cond == "clear-night" || (slot == "now" && a.panelReady && a.panel.state("sun.sun")?.state == "below_horizon")
+                caption?.text = listOf(label, condName(cond)).filter { it.isNotEmpty() }.joinToString(" · ")
+                caption?.visibility = View.VISIBLE
+                fx?.let { f -> f.night = night; f.cond = cond ?: "cloudy" }
+                if (fx?.scene == true) {
+                    // gezeichnetes Wetterbild: Fotoebenen ausblenden
+                    photo?.animate()?.alpha(0f)?.setDuration(800)?.start(); photoNext?.animate()?.alpha(0f)?.setDuration(800)?.start()
+                    handler.postDelayed(nextPhoto, cfg.optInt("photo_interval", 30).coerceAtLeast(5) * 1000L)
+                    return
+                }
+                fun wxList(cb: (List<String>) -> Unit) = repoPhotos(cond) { rl -> if (rl.isNotEmpty()) cb(rl.shuffled()) else weatherPhotos(query, cb) }
+                wxList { list ->
+                    if (photo !== iv && photoNext !== iv) return@wxList
+                    if (list.isEmpty()) { handler.postDelayed(nextPhoto, 60_000L); return@wxList }
                     val prev = wxChosen[slot]
                     // gleiches Wetter → gleiches Foto; jetzt und Vorhersage mit gleichem Wetter → verschiedene Fotos
                     val url = if (prev != null && prev.first == query) prev.second
                         else list.firstOrNull { u -> wxChosen.values.none { it.second == u } } ?: list.first()
                     wxChosen[slot] = query to url
-                    caption?.text = listOf(label, condName(cond)).filter { it.isNotEmpty() }.joinToString(" · ")
-                    caption?.visibility = View.VISIBLE
                     load(url)
                 }
             }
@@ -442,6 +476,7 @@ object Saver {
             return
         }
         caption?.visibility = View.GONE
+        fx?.cond = null
         if (item.startsWith("ent:")) {
             val st = if (a.panelReady) a.panel.state(item.removePrefix("ent:")) else null
             val pic = st?.attrs?.optString("entity_picture").orEmpty()
