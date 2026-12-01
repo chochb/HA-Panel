@@ -462,7 +462,7 @@ object Saver {
                 val night = phase == "night" || (slot == "now" && cond == "clear-night")
                 caption?.text = listOf(label, condName(cond)).filter { it.isNotEmpty() }.joinToString(" · ")
                 caption?.visibility = View.VISIBLE
-                fx?.let { f -> f.night = night; f.phase = if (night) "night" else phase; f.elevation = elev ?: if (night) -20.0 else 45.0; f.cond = cond ?: "cloudy" }
+                fx?.let { f -> f.night = night; f.phase = if (night) "night" else phase; f.elevation = elev ?: if (night) -20.0 else 45.0; f.rising = sun?.attrs?.optBoolean("rising", true) ?: true; f.cond = cond ?: "cloudy" }
                 if (fx?.scene == true) {
                     // gezeichnetes Wetterbild: Fotoebenen ausblenden
                     photo?.animate()?.alpha(0f)?.setDuration(800)?.start(); photoNext?.animate()?.alpha(0f)?.setDuration(800)?.start()
