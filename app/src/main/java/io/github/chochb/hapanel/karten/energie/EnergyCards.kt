@@ -17,7 +17,8 @@ import kotlin.math.min
  * Energiedaten des Tages wie die Energie-Sammlung von HA (data/energy.ts): Zeitraum heute (vor 01:00 gestern),
  * recorder/statistics_during_period, period hour, types change, Einheit kWh; Summen und Verbrauchsaufteilung
  * (getSummedData, computeConsumptionData/Single, calculateSolarConsumedGauge). Zwischenspeicher 5 min.
- * Offen: collection_key (eigene Zeiträume), Vergleichszeitraum.
+ * Ab 2.27 (HP-005): Zeiträume Tag/Woche/Monat/Jahr ([range], [offset]; Statistik je Stunde/Tag/Tag/Monat), Vergleich mit
+ * dem vorigen Zeitraum ([compare], [loadCompare]). collection_key: alle Energiekarten teilen einen Zeitraum.
  */
 object EnergyData {
     private val main = Handler(Looper.getMainLooper())
@@ -31,9 +32,38 @@ object EnergyData {
     private var loadAt = 0L
     private val waiting = ArrayList<(Sum?) -> Unit>()
 
-    /** Tagesversatz der Auswahl (energy-date-selection): 0 = heute, −1 = gestern … */
+    /** Versatz der Auswahl in Einheiten von [range] (energy-date-selection): 0 = aktueller Zeitraum, −1 = voriger … */
     var offsetDays = 0
-        set(v) { if (field != v) { field = v; cache = null; listeners.toList().forEach { it() } } }
+        set(v) { if (field != v) { field = v; cache = null; prevCache = null; listeners.toList().forEach { it() } } }
+    /** ab 2.27: day | week | month | year */
+    var range = "day"
+        set(v) { if (field != v && v in RANGES) { field = v; offsetDays = 0; cache = null; prevCache = null; listeners.toList().forEach { it() } } }
+    val RANGES = listOf("day", "week", "month", "year")
+    /** ab 2.27: Vergleich mit dem vorigen Zeitraum (energy-compare) */
+    var compare = false
+        set(v) { if (field != v) { field = v; prevCache = null; listeners.toList().forEach { it() } } }
+    private var prevCache: Sum? = null
+
+    /** Statistik-Periode zum Zeitraum. */
+    fun statPeriod(): String = when (range) { "week", "month" -> "day"; "year" -> "month"; else -> "hour" }
+    fun statMs(): Long = when (range) { "week", "month" -> 86_400_000L; "year" -> 30L * 86_400_000L; else -> 3_600_000L }
+
+    private fun cal(t: Long) = Calendar.getInstance().apply { timeInMillis = t }
+    private fun unitField() = when (range) { "week" -> Calendar.WEEK_OF_YEAR; "month" -> Calendar.MONTH; "year" -> Calendar.YEAR; else -> Calendar.DAY_OF_MONTH }
+
+    /** Beginn des Zeitraums (Tag wie bisher, Woche ab Montag, Monat/Jahr ab dem 1.). */
+    fun periodStart(off: Int = offsetDays): Long {
+        if (range == "day") return dayStartFor(off)
+        val c = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
+        when (range) {
+            "week" -> { c.firstDayOfWeek = Calendar.MONDAY; while (c.get(Calendar.DAY_OF_WEEK) != Calendar.MONDAY) c.add(Calendar.DAY_OF_MONTH, -1) }
+            "month" -> c.set(Calendar.DAY_OF_MONTH, 1)
+            "year" -> c.set(Calendar.DAY_OF_YEAR, 1)
+        }
+        c.add(unitField(), off)
+        return c.timeInMillis
+    }
+    fun periodEnd(off: Int = offsetDays): Long = cal(periodStart(off)).apply { add(unitField(), 1) }.timeInMillis
     private val listeners = ArrayList<() -> Unit>()
     /** Bei Zeitraumwechsel neu laden (solange die View angehängt ist). */
     fun onPeriod(v: View, f: () -> Unit) {
@@ -44,12 +74,21 @@ object EnergyData {
         if (v.isAttachedToWindow) listeners += f
     }
 
-    fun dayStart(): Long {
+    fun dayStart(): Long = periodStart()
+
+    private fun dayStartFor(offsetDays: Int): Long {
         val c = Calendar.getInstance()
         val today = c.apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
         // getEnergyFirstStatisticAt: bis 01:00 gilt gestern (nur ohne eigene Auswahl)
         if (offsetDays != 0) return Calendar.getInstance().apply { timeInMillis = today; add(Calendar.DAY_OF_MONTH, offsetDays) }.timeInMillis
         return if (System.currentTimeMillis() < today + 3_600_000) today - 86_400_000 else today
+    }
+
+    /** Summen des vorigen Zeitraums für den Vergleich (null ohne Vergleich oder ohne Daten). */
+    fun loadCompare(p: Panel, cb: (Sum?) -> Unit) {
+        if (!compare) { cb(null); return }
+        prevCache?.let { cb(it); return }
+        fetch(p, periodStart(offsetDays - 1), periodEnd(offsetDays - 1)) { s -> main.post { prevCache = s; cb(s) } }
     }
 
     fun load(p: Panel, cb: (Sum?) -> Unit) {
@@ -59,6 +98,10 @@ object EnergyData {
         loading = true; loadAt = System.currentTimeMillis()
         fun done(s: Sum?) { main.post { loading = false; if (s != null) { cache = s; at = System.currentTimeMillis() }
             val w = waiting.toList(); waiting.clear(); w.forEach { it(s) } } }
+        fetch(p, periodStart(), periodEnd()) { done(it) }
+    }
+
+    private fun fetch(p: Panel, start: Long, end: Long, done: (Sum?) -> Unit) {
         Energy.prefs(p) { prefs ->
             val c = p.client?.takeIf { it.ready }
             if (prefs == null || c == null) { done(null); return@prefs }
@@ -72,9 +115,8 @@ object EnergyData {
             }
             val all = ids.values.flatten().distinct()
             if (all.isEmpty()) { done(Sum(emptyMap(), emptyMap(), emptyList())); return@prefs }
-            val start = dayStart()
             val req = JSONObject().put("type", "recorder/statistics_during_period").put("start_time", StatsUtil.iso(start))
-                .put("end_time", StatsUtil.iso(start + 86_400_000)).put("statistic_ids", JSONArray(all)).put("period", "hour")
+                .put("end_time", StatsUtil.iso(end)).put("statistic_ids", JSONArray(all)).put("period", statPeriod())
                 .put("units", JSONObject().put("energy", "kWh")).put("types", JSONArray().put("change"))
             val id = c.request(req) { ok, msg ->
                 if (!ok) { done(null); return@request }
@@ -294,7 +336,7 @@ object EnergyUsageGraphCardType : CardType {
                 fun pts(m: Map<Long, Double>?, neg: Boolean = false) = d.timestamps.map { t -> doubleArrayOf(t.toDouble(), (m?.get(t) ?: 0.0).let { if (neg) -it else it }) }
                 val list = ArrayList<SeriesChart.Series>(); val leg = ArrayList<Pair<String, Int>>()
                 fun add(key: String, name: String, color: Int, m: Map<Long, Double>?, neg: Boolean = false) {
-                    list += SeriesChart.Series(key, name, color, pts(m, neg), bar = true, barMs = 3_600_000L, stack = true)
+                    list += SeriesChart.Series(key, name, color, pts(m, neg), bar = true, barMs = EnergyData.statMs(), stack = true)
                     leg += name to color
                 }
                 // stackOrder: to_battery, to_grid, used_solar, Batterie, Netz
@@ -307,7 +349,7 @@ object EnergyUsageGraphCardType : CardType {
                 if (d.series.containsKey("from_battery")) add("used_battery", statName("battery", "stat_energy_from", if (de) "Batterie" else "Battery"), batOut, c.perT["used_battery"])
                 if (d.series.containsKey("from_grid")) add("from_grid", if (de) "Netz" else "Grid", gridIn, if (hasBat) c.perT["used_grid"] else d.series["from_grid"])
                 val day0 = EnergyData.dayStart()
-                chart.t0 = day0; chart.t1 = day0 + 86_400_000L
+                chart.t0 = day0; chart.t1 = EnergyData.periodEnd()
                 // no-data nur ohne Datenpunkte; nur Nullwerte: Achse 0–1 wie ECharts
                 chart.message = if (d.timestamps.isEmpty()) (if (de) "Es gibt keine Daten zum Anzeigen." else "There is no data to show.") else null
                 val allZero = list.all { s -> s.pts.all { it[1] == 0.0 } }
@@ -346,10 +388,10 @@ object EnergySolarGraphCardType : CardType {
                 val srcs = Energy.sources(prefs ?: return@prefs).filter { it.optString("type") == "solar" }
                 if (srcs.isEmpty()) return@prefs
                 val start = EnergyData.dayStart()
-                val end = start + 86_400_000
+                val end = EnergyData.periodEnd()
                 val ids = JSONArray(srcs.map { it.optString("stat_energy_from") })
                 c.request(JSONObject().put("type", "recorder/statistics_during_period").put("start_time", StatsUtil.iso(start))
-                    .put("end_time", StatsUtil.iso(end)).put("statistic_ids", ids).put("period", "hour")
+                    .put("end_time", StatsUtil.iso(end)).put("statistic_ids", ids).put("period", EnergyData.statPeriod())
                     .put("units", JSONObject().put("energy", "kWh")).put("types", JSONArray().put("change"))) { ok, msg ->
                     val res = if (ok) msg.optJSONObject("result") ?: JSONObject() else JSONObject()
                     val hasForecast = srcs.any { (it.optJSONArray("config_entry_solar_forecast")?.length() ?: 0) > 0 }
@@ -362,7 +404,7 @@ object EnergySolarGraphCardType : CardType {
                             val pts = if (a == null) emptyList() else (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { o ->
                                 o.optDouble("change", Double.NaN).takeIf { !it.isNaN() }?.let { doubleArrayOf(o.optDouble("start"), it) } } }
                             val pn = if (de) "Erzeugung $name" else "Production $name"
-                            list += SeriesChart.Series(id, pn, solar, pts, bar = true, barMs = 3_600_000L, stack = true)
+                            list += SeriesChart.Series(id, pn, solar, pts, bar = true, barMs = EnergyData.statMs(), stack = true)
                             leg += pn to solar
                             // Prognose je Konfigurationseintrag, stündlich aufsummiert
                             val entries = s.optJSONArray("config_entry_solar_forecast")

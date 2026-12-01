@@ -43,6 +43,8 @@ object Saver {
     private val mediaRows = mutableListOf<MediaRow>()
     /** ab 2.22: antippbare Bereiche (Wetter, Wiedergabe) → Entität für die Details */
     private val targets = mutableListOf<Pair<View, String>>()
+    /** ab 2.27 (HP-102): bewegtes Wetter über dem Foto bzw. gezeichnetes Wetterbild */
+    private var fx: WeatherFx? = null
 
     /** Entität unter dem Finger (Bildschirmkoordinaten), sonst null. */
     fun targetAt(x: Float, y: Float): String? {
@@ -83,7 +85,7 @@ object Saver {
         act = a
         cfg = c
         a.getSharedPreferences("screen", Context.MODE_PRIVATE).edit().putString("saver", c.toString()).apply()
-        photos.clear()
+        photos.clear(); shownUrl = null; kenBurns?.cancel(); kenBurns = null
         val shown = root != null || prevView != null
         if (shown) hide(a, restore = false)
         Screen.configureSaver(c)
@@ -110,6 +112,11 @@ object Saver {
             photoNext = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0f }
             r.addView(photo, FrameLayout.LayoutParams(-1, -1))
             r.addView(photoNext, FrameLayout.LayoutParams(-1, -1))
+            // ab 2.27 (HP-102): bewegtes Wetter – über dem Foto oder als gezeichnetes Bild
+            val style = cfg.optString("weather_style", "photo_fx")
+            // ab 2.27b3: auch Stil „photo“ bekommt die Ebene (nur Tageszeit-Tönung)
+            if (cfg.optString("photos").lines().any { it.trim().lowercase() in setOf("wetter", "weather") })
+                fx = WeatherFx(a, style == "animated", style != "photo").also { r.addView(it, FrameLayout.LayoutParams(-1, -1)) }
         }
         val col = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
@@ -208,8 +215,8 @@ object Saver {
         val c = act?.client
         watches.forEach { c?.unsubscribe(it) }; watches.clear()
         root?.let { (it.parent as? ViewGroup)?.removeView(it) }
-        root = null; content = null; clockText = null; clockView = null; dateText = null; weatherText = null; weatherIcon = null; photo = null; photoNext = null; caption = null
-        infoRows.clear(); mediaRows.clear(); targets.clear()
+        root = null; content = null; clockText = null; clockView = null; dateText = null; weatherText = null; weatherIcon = null; photo = null; photoNext = null; caption = null; fx = null
+        infoRows.clear(); mediaRows.clear(); targets.clear(); kenBurns?.cancel(); kenBurns = null; shownUrl = null
     }
 
     private fun update() {
@@ -293,7 +300,8 @@ object Saver {
                 line.startsWith("media-source://") -> {}
                 l == "zufall" || l == "random" || l == "picsum" -> photos += "rnd:"
                 // ab 2.20: genau zwei Wetterfotos im Wechsel: jetzt und Tagesvorhersage (ab 18 Uhr: morgen)
-                l == "wetter" || l == "weather" -> { photos += "wx:now"; photos += "wx:day" }
+                // ab 2.27b8: Wechsel „bei Wetteränderung“ zeigt nur das aktuelle Wetter
+                l == "wetter" || l == "weather" -> { photos += "wx:now"; if (changeMode() != "weather") photos += "wx:day" }
                 l.startsWith("image.") || l.startsWith("camera.") -> photos += "ent:$line"
                 else -> photos += line
             }
@@ -333,6 +341,27 @@ object Saver {
             handler.post { if (list.isNotEmpty()) wxCache[query] = list.shuffled(); cb(wxCache[query] ?: emptyList()) }
         }.start()
     }
+    /** ab 2.27 (HP-102): freie Wetterfotos aus dem Repository (weather/index.json), je Zustand; Openverse nur als Ersatz */
+    private const val WX_REPO = "https://raw.githubusercontent.com/chochb/HA-Panel/main/weather/"
+    private var wxIndex: JSONObject? = null
+    private var wxIndexAt = 0L
+
+    /** Erster Schlüssel aus [keys] mit Fotos; cb(schlüssel, urls). */
+    private fun repoPhotos(keys: List<String>, cb: (String?, List<String>) -> Unit) {
+        fun list(ix: JSONObject?, k: String) = ix?.optJSONObject("photo")?.optJSONArray(k)?.let { a -> (0 until a.length()).map { WX_REPO + a.optString(it) } }.orEmpty()
+        fun pick(ix: JSONObject?) { for (k in keys) { val l = list(ix, k); if (l.isNotEmpty()) { cb(k, l); return } }; cb(null, emptyList()) }
+        if (wxIndex != null && System.currentTimeMillis() - wxIndexAt < 12 * 3600_000L) { pick(wxIndex); return }
+        Thread {
+            val ix = runCatching {
+                val c = java.net.URL(WX_REPO + "index.json").openConnection() as java.net.HttpURLConnection
+                c.connectTimeout = 10_000; c.readTimeout = 15_000
+                if (c.responseCode != 200) throw java.io.IOException("HTTP ${c.responseCode}")
+                JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+            }.onFailure { AppLog.add("Wetterbilder: ${it.javaClass.simpleName} ${it.message}") }.getOrNull()
+            handler.post { if (ix != null) { wxIndex = ix; wxIndexAt = System.currentTimeMillis() }; pick(ix ?: wxIndex) }
+        }.start()
+    }
+
     /** gewähltes Foto je Platz (now/day) und Suchbegriff: bleibt, bis sich das Wetter ändert */
     private val wxChosen = HashMap<String, Pair<String, String>>()
     private var forecast: Pair<Long, List<JSONObject>>? = null
@@ -388,6 +417,15 @@ object Saver {
             } < 0) cb(emptyList())
     }
 
+    /** ab 2.27b8: Bildwechsel interval (alle N s) | weather (nur bei Wetter-/Tageszeitwechsel) | off (erstes Bild bleibt). */
+    private fun changeMode(): String = cfg.optString("photo_change", "interval").takeIf { it in setOf("interval", "weather", "off") } ?: "interval"
+    /** Übergang fade | kenburns (überblenden + langsamer Zoom) | cut, Dauer in ms. */
+    private fun transition(): String = cfg.optString("photo_transition", "fade").takeIf { it in setOf("fade", "kenburns", "cut") } ?: "fade"
+    private fun transitionMs(): Long = cfg.optInt("transition_ms", 1500).coerceIn(200, 5000).toLong()
+    /** zuletzt gezeigte Bild-URL (Wechsel nur bei neuem Bild) */
+    private var shownUrl: String? = null
+    private var kenBurns: android.animation.Animator? = null
+
     private fun showPhoto() {
         handler.removeCallbacks(nextPhoto)
         val a = act ?: return
@@ -397,23 +435,49 @@ object Saver {
         photoIdx = (photoIdx + 1) % photos.size
         val dm = a.resources.displayMetrics
         val size = maxOf(dm.widthPixels, dm.heightPixels)
-        val interval = cfg.optInt("photo_interval", 30).coerceAtLeast(5) * 1000L
+        val mode = changeMode()
+        // weather: jede Minute prüfen, ob Wetter oder Tageszeit ein anderes Bild ergeben; off: kein Wechsel
+        val interval = if (mode == "weather") 60_000L else cfg.optInt("photo_interval", 30).coerceAtLeast(5) * 1000L
         val dynamic = item == "rnd:" || item.startsWith("ent:")
         fun load(url: String) {
             val next = photoNext ?: return
             next.tag = null
             // gleiche URL (z. B. Webcam-Bild) bei jedem Wechsel neu laden
             val u = if ((photos.size == 1 || dynamic) && !url.contains("authSig")) url + (if (url.contains('?')) "&" else "?") + "_t=${System.currentTimeMillis() / 1000}" else url
+            // ab 2.27b8: gleiches Bild (Wetter unverändert) nicht neu laden
+            if (url == shownUrl && !dynamic && photos.size > 0 && (photo?.alpha ?: 0f) > 0f) { if (mode != "off") handler.postDelayed(nextPhoto, interval); return }
             Images.load(u, next, size, useCache = false) { ok ->
-                if (!ok) { AppLog.add("Bildschirmschoner: Bild nicht ladbar"); return@load }
-                // ab 2.20: weich überblenden (1,5 s), danach tauschen die Ebenen die Rollen
+                if (!ok) { AppLog.add("Bildschirmschoner: Bild nicht ladbar"); if (mode == "off") handler.postDelayed(nextPhoto, 30_000L); return@load }
+                shownUrl = url
+                // ab 2.20: weich überblenden, danach tauschen die Ebenen die Rollen; ab 2.27b8 Übergang und Dauer wählbar
                 val old = photo
+                val tr = transition()
+                val dur = if (tr == "cut") 0L else transitionMs()
                 next.animate().cancel(); old?.animate()?.cancel()
-                next.animate().alpha(1f).setDuration(1500).start()
-                old?.animate()?.alpha(0f)?.setDuration(1500)?.withEndAction { if (photoNext === old) old.setImageDrawable(null) }?.start()
+                next.scaleX = 1f; next.scaleY = 1f; next.translationX = 0f; next.translationY = 0f
+                if (dur == 0L) { next.alpha = 1f; old?.alpha = 0f; if (photoNext === old) old?.setImageDrawable(null) }
+                else {
+                    next.animate().alpha(1f).setDuration(dur).start()
+                    old?.animate()?.alpha(0f)?.setDuration(dur)?.withEndAction { if (photoNext === old) old.setImageDrawable(null) }?.start()
+                }
+                if (tr == "kenburns") {
+                    // langsamer Zoom mit leichter Verschiebung über die Standzeit (ohne festen Wechsel: 2 min, dann hin und zurück)
+                    val span = if (mode == "interval") interval + dur else 120_000L
+                    val dx = next.width * 0.04f * (if (photoIdx % 2 == 0) 1 else -1); val dy = next.height * 0.03f
+                    kenBurns?.cancel()
+                    kenBurns = android.animation.ObjectAnimator.ofPropertyValuesHolder(next,
+                        android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.12f),
+                        android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.12f),
+                        android.animation.PropertyValuesHolder.ofFloat(View.TRANSLATION_X, 0f, dx),
+                        android.animation.PropertyValuesHolder.ofFloat(View.TRANSLATION_Y, 0f, -dy)).apply {
+                        duration = span; interpolator = android.view.animation.LinearInterpolator()
+                        if (mode != "interval") { repeatCount = android.animation.ValueAnimator.INFINITE; repeatMode = android.animation.ValueAnimator.REVERSE }
+                        start()
+                    }
+                }
                 photo = next; photoNext = old
             }
-            handler.postDelayed(nextPhoto, interval)
+            if (mode != "off") handler.postDelayed(nextPhoto, interval)
         }
         val w = dm.widthPixels; val h = dm.heightPixels
         if (item == "rnd:") { load("https://picsum.photos/$w/$h"); return }
@@ -421,16 +485,45 @@ object Saver {
             val wid = cfg.optString("weather").ifEmpty { null }
             fun pick(slot: String, cond: String?, label: String) {
                 val query = WX_TAGS[cond] ?: "landscape nature"
-                weatherPhotos(query) { list ->
-                    if (photo !== iv && photoNext !== iv) return@weatherPhotos
-                    if (list.isEmpty()) { handler.postDelayed(nextPhoto, 60_000L); return@weatherPhotos }
+                // ab 2.27b3: Tageszeit aus der Sonnenhöhe (Morgen/Abend = -6° … 8°), Vorhersage-Tage immer Tag
+                val sun = if (slot == "now" && a.panelReady) a.panel.state("sun.sun") else null
+                val elev = sun?.attrs?.optDouble("elevation", Double.NaN)?.takeUnless { it.isNaN() }
+                val phase = when {
+                    slot != "now" -> "day"
+                    elev == null -> if (sun?.state == "below_horizon" || cond == "clear-night") "night" else "day"
+                    elev < -6 -> "night"
+                    elev < 8 -> if (sun.attrs.optBoolean("rising")) "dawn" else "dusk"
+                    else -> "day"
+                }
+                val night = phase == "night" || (slot == "now" && cond == "clear-night")
+                caption?.text = listOf(label, condName(cond)).filter { it.isNotEmpty() }.joinToString(" · ")
+                caption?.visibility = View.VISIBLE
+                fx?.let { f -> f.night = night; f.phase = if (night) "night" else phase; f.elevation = elev ?: if (night) -20.0 else 45.0; f.rising = sun?.attrs?.optBoolean("rising", true) ?: true; f.cond = cond ?: "cloudy" }
+                if (fx?.scene == true) {
+                    // gezeichnetes Wetterbild: Fotoebenen ausblenden
+                    photo?.animate()?.alpha(0f)?.setDuration(800)?.start(); photoNext?.animate()?.alpha(0f)?.setDuration(800)?.start()
+                    handler.postDelayed(nextPhoto, cfg.optInt("photo_interval", 30).coerceAtLeast(5) * 1000L)
+                    return
+                }
+                // Fotos je Tageszeit: zuerst „zustand@phase“ (z. B. rainy@night), nachts sunny/partlycloudy → clear-night; sonst Tagfoto mit Tönung
+                val ph = if (night) "night" else phase
+                val keys = buildList {
+                    if (ph != "day") add("$cond@$ph")
+                    if (ph == "night" && (cond == "sunny" || cond == "partlycloudy")) add("clear-night")
+                    if (ph != "day" && cond != "clear-night") add("any@$ph")
+                }
+                fun wxList(cb: (List<String>) -> Unit) = repoPhotos(keys + listOfNotNull(cond)) { k, rl ->
+                    fx?.photoMatchesPhase = ph == "day" || (k != null && (k != cond || cond == "clear-night"))
+                    if (rl.isNotEmpty()) cb(rl.shuffled()) else weatherPhotos(query, cb)
+                }
+                wxList { list ->
+                    if (photo !== iv && photoNext !== iv) return@wxList
+                    if (list.isEmpty()) { handler.postDelayed(nextPhoto, 60_000L); return@wxList }
                     val prev = wxChosen[slot]
                     // gleiches Wetter → gleiches Foto; jetzt und Vorhersage mit gleichem Wetter → verschiedene Fotos
-                    val url = if (prev != null && prev.first == query) prev.second
+                    val url = if (prev != null && prev.first == "$query@$ph") prev.second
                         else list.firstOrNull { u -> wxChosen.values.none { it.second == u } } ?: list.first()
-                    wxChosen[slot] = query to url
-                    caption?.text = listOf(label, condName(cond)).filter { it.isNotEmpty() }.joinToString(" · ")
-                    caption?.visibility = View.VISIBLE
+                    wxChosen[slot] = "$query@$ph" to url
                     load(url)
                 }
             }
@@ -442,6 +535,7 @@ object Saver {
             return
         }
         caption?.visibility = View.GONE
+        fx?.cond = null
         if (item.startsWith("ent:")) {
             val st = if (a.panelReady) a.panel.state(item.removePrefix("ent:")) else null
             val pic = st?.attrs?.optString("entity_picture").orEmpty()

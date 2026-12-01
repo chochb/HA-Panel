@@ -124,19 +124,19 @@ object MapTiles {
  * (Rahmen 48, Rand 3 in Kartenfarbe, Bild oder Initialen, Spitze und Punkt), auto_fit/fit_zones/default_zoom
  * (fitBounds mit pad 0.5 und maxZoom default_zoom), theme_mode/dark_mode (Rasterfilter wie --map-filter),
  * Zoomknöpfe wie Leaflet, Knopf „Fokus zurücksetzen“, Verschieben/Zoomen mit Fingern, Doppeltipp.
- * Offen: hours_to_show (Verläufe), cluster, map_style (Vektor), scale_ruler, Übersichtsliste der Panel-Ansicht,
- * Personen in Zonen am Zonen-Marker, Farbreihenfolge nach Entitäts-ID statt Anlagezeit.
+ * Ab 2.27 (HP-010): hours_to_show (Verlaufspfade wie ha-map: Linien mit nach hinten abnehmender Deckkraft, Punkte),
+ * cluster (Standard an, Radius 80 wie markerClusterGroup; Tippen zoomt hinein), scale_ruler (Maßstab unten links),
+ * show_zone_radius (Karte) / hide_radius (Eintrag), conditions je Eintrag (Sichtbarkeitsbedingungen),
+ * Übersichtsliste (show_list: Einträge unter der Karte, Tippen zentriert, langes Drücken Details).
+ * Offen: map_style als Vektorstil (Rasterkacheln mit Hell/Dunkel-Filter).
  */
 object MapCardType : CardType {
     override val types = setOf("map")
     override val specs = mapOf("map" to """{"keys": ["title", "entities", "show_all", "auto_fit", "fit_zones", "default_zoom",
-        "aspect_ratio", "theme_mode", "dark_mode", "geo_location_sources", "hours_to_show", "cluster", "map_style", "scale_ruler"],
+        "aspect_ratio", "theme_mode", "dark_mode", "geo_location_sources", "hours_to_show", "cluster", "map_style", "scale_ruler",
+        "show_zone_radius", "show_list"],
         "partial": {
-          "hours_to_show": {"en": "No history paths", "de": "Keine Verlaufslinien"},
-          "cluster": {"en": "Markers are never grouped", "de": "Marker werden nicht gruppiert"},
-          "map_style": {"en": "Raster tiles only (no vector styles)", "de": "Nur Rasterkacheln (keine Vektorstile)"},
-          "scale_ruler": {"en": "No scale ruler", "de": "Kein Maßstab"},
-          "show_all": {"en": "Entities added later appear after a reload; no overview list in panel views", "de": "Später hinzugekommene Entitäten erst nach Neuladen; keine Übersichtsliste in der Panel-Ansicht"}
+          "map_style": {"en": "Raster tiles with light/dark filter instead of vector styles", "de": "Rasterkacheln mit Hell/Dunkel-Filter statt Vektorstil"}
         }}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 4)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 2)
@@ -155,6 +155,8 @@ object MapCardType : CardType {
             }
         }
         root.addView(map, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        // ab 2.27 (HP-010): Übersichtsliste (show_list)
+        if (card.optBoolean("show_list", false)) root.addView(map.overview())
         return root
     }
 }
@@ -183,7 +185,18 @@ class MapCardView(ctx: Context, private val p: Panel, private val card: JSONObje
     private val bgColor = if (dark) 0xFF191B2C.toInt() else 0xFFDDDDDD.toInt()
 
     private data class Zone(val lat: Double, val lon: Double, val radius: Double, val color: Int, val view: View?)
-    private data class Mark(val lat: Double, val lon: Double, val view: View, val ax: Float, val ay: Float)
+    private data class Mark(val lat: Double, val lon: Double, val view: View, val ax: Float, val ay: Float, val id: String = "", val color: Int = 0)
+    /** Verlaufspunkte je Entität (Weltkoordinaten, Zeit ms) */
+    private val paths = HashMap<String, MutableList<DoubleArray>>()
+    private val hours = card.optDouble("hours_to_show", 0.0)
+    private val clusterOn = card.optBoolean("cluster", true)
+    private val pathPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+    private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rulerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val rulerText = Paint(Paint.ANTI_ALIAS_FLAG)
+    /** Cluster-Blasen (Zahl), über den Markern */
+    private val clusterLayer = FrameLayout(ctx)
+    private var listBox: LinearLayout? = null
     private var zones = listOf<Zone>()
     private var marks = listOf<Mark>()
     private val markLayer = FrameLayout(ctx)
@@ -192,6 +205,7 @@ class MapCardView(ctx: Context, private val p: Panel, private val card: JSONObje
         setWillNotDraw(false)
         setBackgroundColor(bgColor)
         addView(markLayer, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(clusterLayer, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addControls()
         addAttribution()
         // dieselbe Auswahl wie Visibility.collectEntities (Zustände sind beim Aufbau evtl. noch nicht da)
@@ -199,6 +213,149 @@ class MapCardView(ctx: Context, private val p: Panel, private val card: JSONObje
         ids.forEach { id -> p.bind(id) { rebuild() } }
         rebuild()
         MapTiles.ensureToken(p) { invalidate() }
+        if (hours > 0) loadHistory()
+    }
+
+    // --- Verlaufspfade (ha-map: hours_to_show) --------------------------------------------------------------------------
+    private fun loadHistory() {
+        val c = p.client?.takeIf { it.ready } ?: run { postDelayed({ loadHistory() }, 2000); return }
+        val ids = entityConfs().map { it.optString("entity") }.filter { Ha.domain(it) != "zone" }
+        if (ids.isEmpty()) return
+        val start = System.currentTimeMillis() - (hours * 3_600_000).toLong()
+        c.request(JSONObject().put("type", "history/history_during_period").put("start_time", StatsUtil.iso(start))
+            .put("entity_ids", org.json.JSONArray().apply { ids.forEach { put(it) } }).put("minimal_response", false)
+            .put("no_attributes", false).put("significant_changes_only", false)) { ok, msg ->
+            val res = if (ok) msg.optJSONObject("result") else null
+            post {
+                for (id in ids) {
+                    val arr = res?.optJSONArray(id) ?: continue
+                    val list = ArrayList<DoubleArray>()
+                    for (j in 0 until arr.length()) {
+                        val o = arr.optJSONObject(j) ?: continue
+                        val a = o.optJSONObject("a") ?: o.optJSONObject("attributes") ?: continue
+                        val lat = a.optDouble("latitude", Double.NaN); val lon = a.optDouble("longitude", Double.NaN)
+                        if (lat.isNaN() || lon.isNaN()) continue
+                        val t = o.optDouble("lu", o.optDouble("lc", 0.0)) * 1000
+                        if (list.lastOrNull()?.let { it[0] == wx(lon) && it[1] == wy(lat) } == true) continue
+                        list += doubleArrayOf(wx(lon), wy(lat), t)
+                    }
+                    paths[id] = list
+                }
+                invalidate()
+            }
+        }
+    }
+
+    /** neuer Standort aus dem Zustand: an den Pfad anhängen, Älteres abschneiden */
+    private fun appendPath(id: String, lat: Double, lon: Double) {
+        if (hours <= 0) return
+        val list = paths.getOrPut(id) { ArrayList() }
+        val x = wx(lon); val y = wy(lat)
+        if (list.lastOrNull()?.let { it[0] == x && it[1] == y } != true) list += doubleArrayOf(x, y, System.currentTimeMillis().toDouble())
+        val cut = System.currentTimeMillis() - hours * 3_600_000
+        while (list.size > 1 && list[0][2] < cut) list.removeAt(0)
+    }
+
+    private fun drawPaths(c: Canvas) {
+        if (hours <= 0) return
+        val now = System.currentTimeMillis().toDouble(); val span = hours * 3_600_000
+        for (m in marks) {
+            val list = paths[m.id] ?: continue
+            if (list.size < 2) continue
+            pathPaint.color = m.color; pathPaint.strokeWidth = 4f * density
+            dotPaint.color = m.color
+            for (k in 1 until list.size) {
+                val a = list[k - 1]; val b = list[k]
+                // ha-map: Deckkraft nimmt mit dem Alter ab (opacity 1 → 0.1)
+                val age = ((now - b[2]) / span).coerceIn(0.0, 1.0)
+                val alpha = (255 * (1 - 0.9 * age)).toInt()
+                pathPaint.alpha = alpha; dotPaint.alpha = alpha
+                val x1 = sx(a[0]); val y1 = sy(a[1]); val x2 = sx(b[0]); val y2 = sy(b[1])
+                c.drawLine(x1, y1, x2, y2, pathPaint)
+                c.drawCircle(x1, y1, 3f * density, dotPaint)
+            }
+        }
+    }
+
+    // --- Maßstab (scale_ruler) -------------------------------------------------------------------------------------------
+    private fun drawRuler(c: Canvas) {
+        if (!card.optBoolean("scale_ruler", false)) return
+        val lat = Math.toDegrees(atan(sinh(PI * (1 - 2 * cy))))
+        val mPerPx = 40_075_016.686 * cos(Math.toRadians(lat)) / worldPx()
+        val maxM = mPerPx * 100 * density
+        val metric = I18n.locale.country != "US"
+        val unitM = if (metric) 1.0 else 0.3048
+        val raw = maxM / unitM
+        val pow10 = 10.0.pow(floor(Math.log10(raw)))
+        val nice = listOf(1.0, 2.0, 3.0, 5.0).map { it * pow10 }.last { it <= raw }
+        val px = (nice * unitM / mPerPx).toFloat()
+        val label = if (metric) (if (nice >= 1000) "${(nice / 1000).toInt()} km" else "${nice.toInt()} m")
+            else (if (nice >= 5280) "${(nice / 5280).roundToInt()} mi" else "${nice.toInt()} ft")
+        val x0 = 10f * density; val y0 = height - 10f * density
+        rulerPaint.color = if (dark) Color.WHITE else 0xFF333333.toInt(); rulerPaint.strokeWidth = 2f * density
+        c.drawLine(x0, y0 - 6 * density, x0, y0, rulerPaint); c.drawLine(x0, y0, x0 + px, y0, rulerPaint); c.drawLine(x0 + px, y0 - 6 * density, x0 + px, y0, rulerPaint)
+        rulerText.color = rulerPaint.color; rulerText.textSize = 11f * density
+        c.drawText(label, x0 + 4 * density, y0 - 4 * density, rulerText)
+    }
+
+    // --- Cluster (markerClusterGroup, maxClusterRadius 80) -------------------------------------------------------------
+    private fun cluster() {
+        clusterLayer.removeAllViews()
+        val pts = marks.filter { m -> zones.none { it.view === m.view } }
+        pts.forEach { it.view.visibility = VISIBLE }
+        if (!clusterOn || pts.size < 2 || zoom >= 18) return
+        val r = 80f * density
+        val used = HashSet<Mark>()
+        for (m in pts) {
+            if (m in used) continue
+            val mx = sx(wx(m.lon)); val my = sy(wy(m.lat))
+            val group = pts.filter { o -> o !in used && Math.hypot((sx(wx(o.lon)) - mx).toDouble(), (sy(wy(o.lat)) - my).toDouble()) < r }
+            if (group.size < 2) continue
+            used += group
+            group.forEach { it.view.visibility = INVISIBLE }
+            val gx = group.map { sx(wx(it.lon)) }.average().toFloat(); val gy = group.map { sy(wy(it.lat)) }.average().toFloat()
+            val size = context.dpi(40)
+            val col = Theme.color(arrayOf("primary-color"), C.ACCENT)
+            val bubble = TextView(context).apply {
+                text = group.size.toString(); gravity = Gravity.CENTER; setTextColor(contrasting(col)); haFont("m", 14f)
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(col); setStroke(context.dpi(5), (col and 0x00FFFFFF) or 0x66000000) }
+                elevation = context.dpf(3f)
+                translationX = gx - size / 2f; translationY = gy - size / 2f
+                setOnClickListener {
+                    // in die Gruppe hineinzoomen (spiderfy entfällt)
+                    userMoved = true
+                    cx = group.map { wx(it.lon) }.average(); cy = group.map { wy(it.lat) }.average()
+                    zoomAt(2.0, 0f, 0f, centre = true)
+                }
+            }
+            clusterLayer.addView(bubble, LayoutParams(size, size))
+        }
+    }
+
+    /** Übersichtsliste: Name, Zustand; Tippen zentriert die Karte auf den Eintrag. */
+    fun overview(): View {
+        val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(context.dpi(12), context.dpi(4), context.dpi(12), context.dpi(8)) }
+        listBox = box
+        fillList()
+        return box
+    }
+
+    private fun fillList() {
+        val box = listBox ?: return
+        box.removeAllViews()
+        for (m in marks) {
+            if (zones.any { it.view === m.view }) continue
+            val st = p.state(m.id) ?: continue
+            box.addView(LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, context.dpi(6), 0, context.dpi(6))
+                addView(View(context).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(m.color) } }, LinearLayout.LayoutParams(context.dpi(12), context.dpi(12)).apply { marginEnd = context.dpi(10) })
+                addView(TextView(context).apply { text = Ha.friendly(st, m.id); setTextColor(C.TEXT); haFont("m", 14f) }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                addView(TextView(context).apply { text = Ha.stateText(m.id, st); setTextColor(C.DIM); haFont("s", 13f) })
+                setOnClickListener { userMoved = true; cx = wx(m.lon); cy = wy(m.lat); zoom = max(zoom, 15.0); place(); invalidate() }
+                setOnLongClickListener { MoreInfo.show(p, m.id); true }
+            })
+        }
     }
 
     // --- Konfiguration -------------------------------------------------------------------------------------------
@@ -246,6 +403,8 @@ class MapCardView(ctx: Context, private val p: Panel, private val card: JSONObje
         val cardBgColor = Theme.color(arrayOf("card-background-color"), Color.WHITE)
         for (e in entityConfs()) {
             val id = e.optString("entity"); val st = p.state(id) ?: continue
+            // ab 2.27: Bedingungen je Eintrag
+            e.optJSONArray("conditions")?.let { if (!Visibility.eval(it, p, id)) continue }
             val lat = st.attrs.optDouble("latitude", Double.NaN); val lon = st.attrs.optDouble("longitude", Double.NaN)
             if (lat.isNaN() || lon.isNaN()) continue
             val name = e.optString("name").ifEmpty { null } ?: Ha.friendly(st, id)
@@ -265,7 +424,7 @@ class MapCardView(ctx: Context, private val p: Panel, private val card: JSONObje
                     setOnClickListener { MoreInfo.show(p, id) }
                 }
                 markLayer.addView(zv, LayoutParams(size, size))
-                val radius = if (e.optBoolean("hide_radius")) 0.0 else st.attrs.optDouble("radius", 0.0)
+                val radius = if (e.optBoolean("hide_radius") || !card.optBoolean("show_zone_radius", true)) 0.0 else st.attrs.optDouble("radius", 0.0)
                 zs += Zone(lat, lon, radius, col, zv)
                 ms += Mark(lat, lon, zv, size / 2f, size / 2f)
                 continue
@@ -282,9 +441,11 @@ class MapCardView(ctx: Context, private val p: Panel, private val card: JSONObje
             v.setOnClickListener { MoreInfo.show(p, id) }
             markLayer.addView(v, LayoutParams(c.dpi(48), c.dpi(70)))
             // Ankerpunkt: Mitte des Punkts (floatingMarkerFootprint: Höhe 48 + 8 + 4 + 10, Anker 5 über dem Ende)
-            ms += Mark(lat, lon, v, c.dpf(24f), c.dpf(65f))
+            ms += Mark(lat, lon, v, c.dpf(24f), c.dpf(65f), id, col)
+            appendPath(id, lat, lon)
         }
         zones = zs; marks = ms
+        fillList()
         if (!fitted || (card.optBoolean("auto_fit") && !userMoved)) post { fit() } else place()
         invalidate()
     }
@@ -402,6 +563,7 @@ class MapCardView(ctx: Context, private val p: Panel, private val card: JSONObje
             m.view.translationX = sx(wx(m.lon)) - m.ax
             m.view.translationY = sy(wy(m.lat)) - m.ay
         }
+        cluster()
     }
 
     private fun zoomAt(dz: Double, fx: Float, fy: Float, centre: Boolean = false) {
@@ -446,6 +608,8 @@ class MapCardView(ctx: Context, private val p: Panel, private val card: JSONObje
             zoneStroke.color = z.color
             c.drawCircle(x, y, r, zoneFill); c.drawCircle(x, y, r, zoneStroke)
         }
+        drawPaths(c)
+        drawRuler(c)
     }
 
     /** Während eine Kachel lädt: vergrößerten Ausschnitt einer gröberen Stufe zeigen, falls im Speicher. */

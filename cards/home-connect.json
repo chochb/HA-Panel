@@ -1,0 +1,501 @@
+{
+ "id": "home-connect",
+ "name": "Home Connect appliance cards",
+ "version": "1.0.0",
+ "min_app": "2.27",
+ "description": "Replaces custom:home-connect-*-card with a tile, an entities list of the configured status entities and start/pause/resume/stop buttons.",
+ "cards": {
+  "custom:home-connect-dishwasher-card": {
+   "defaults": {
+    "name": "",
+    "icon": "mdi:dishwasher"
+   },
+   "template": {
+    "type": "vertical-stack",
+    "cards": [
+     {
+      "type": "tile",
+      "entity": "${entity}",
+      "name": "${name}",
+      "icon": "${icon}",
+      "vertical": false
+     },
+     {
+      "type": "entities",
+      "entities": [
+       {
+        "entity": "${status_entity}"
+       },
+       {
+        "entity": "${operating_state_entity}"
+       },
+       {
+        "entity": "${active_program_entity}"
+       },
+       {
+        "entity": "${selected_program_entity}"
+       },
+       {
+        "entity": "${phase_entity}"
+       },
+       {
+        "entity": "${remaining_time_entity}"
+       },
+       {
+        "entity": "${finish_at_entity}"
+       },
+       {
+        "entity": "${progress_entity}"
+       },
+       {
+        "entity": "${door_entity}"
+       },
+       {
+        "entity": "${salt_entity}"
+       },
+       {
+        "entity": "${rinse_aid_entity}"
+       },
+       {
+        "entity": "${energy_entity}"
+       },
+       {
+        "entity": "${water_entity}"
+       }
+      ]
+     },
+     {
+      "type": "grid",
+      "columns": 4,
+      "square": false,
+      "cards": [
+       {
+        "type": "button",
+        "entity": "${start_entity}",
+        "name": "Start",
+        "icon": "mdi:play",
+        "show_state": false,
+        "icon_height": "28px",
+        "tap_action": {
+         "action": "perform-action",
+         "perform_action": "button.press",
+         "target": {
+          "entity_id": "${start_entity}"
+         }
+        }
+       },
+       {
+        "type": "button",
+        "entity": "${pause_entity}",
+        "name": "Pause",
+        "icon": "mdi:pause",
+        "show_state": false,
+        "icon_height": "28px",
+        "tap_action": {
+         "action": "perform-action",
+         "perform_action": "button.press",
+         "target": {
+          "entity_id": "${pause_entity}"
+         }
+        }
+       },
+       {
+        "type": "button",
+        "entity": "${resume_entity}",
+        "name": "Resume",
+        "icon": "mdi:play-pause",
+        "show_state": false,
+        "icon_height": "28px",
+        "tap_action": {
+         "action": "perform-action",
+         "perform_action": "button.press",
+         "target": {
+          "entity_id": "${resume_entity}"
+         }
+        }
+       },
+       {
+        "type": "button",
+        "entity": "${cancel_entity}",
+        "name": "Stop",
+        "icon": "mdi:stop",
+        "show_state": false,
+        "icon_height": "28px",
+        "tap_action": {
+         "action": "perform-action",
+         "perform_action": "button.press",
+         "target": {
+          "entity_id": "${cancel_entity}"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "custom:home-connect-dryer-card": {
+   "defaults": {
+    "name": "",
+    "icon": "mdi:tumble-dryer"
+   },
+   "template": {
+    "type": "vertical-stack",
+    "cards": [
+     {
+      "type": "tile",
+      "entity": "${entity}",
+      "name": "${name}",
+      "icon": "${icon}",
+      "vertical": false
+     },
+     {
+      "type": "entities",
+      "entities": [
+       {
+        "entity": "${status_entity}"
+       },
+       {
+        "entity": "${operating_state_entity}"
+       },
+       {
+        "entity": "${active_program_entity}"
+       },
+       {
+        "entity": "${selected_program_entity}"
+       },
+       {
+        "entity": "${phase_entity}"
+       },
+       {
+        "entity": "${remaining_time_entity}"
+       },
+       {
+        "entity": "${finish_at_entity}"
+       },
+       {
+        "entity": "${progress_entity}"
+       },
+       {
+        "entity": "${door_entity}"
+       }
+      ]
+     },
+     {
+      "type": "grid",
+      "columns": 4,
+      "square": false,
+      "cards": [
+       {
+        "type": "button",
+        "entity": "${start_entity}",
+        "name": "Start",
+        "icon": "mdi:play",
+        "show_state": false,
+        "icon_height": "28px",
+        "tap_action": {
+         "action": "perform-action",
+         "perform_action": "button.press",
+         "target": {
+          "entity_id": "${start_entity}"
+         }
+        }
+       },
+       {
+        "type": "button",
+        "entity": "${pause_entity}",
+        "name": "Pause",
+        "icon": "mdi:pause",
+        "show_state": false,
+        "icon_height": "28px",
+        "tap_action": {
+         "action": "perform-action",
+         "perform_action": "button.press",
+         "target": {
+          "entity_id": "${pause_entity}"
+         }
+        }
+       },
+       {
+        "type": "button",
+        "entity": "${resume_entity}",
+        "name": "Resume",
+        "icon": "mdi:play-pause",
+        "show_state": false,
+        "icon_height": "28px",
+        "tap_action": {
+         "action": "perform-action",
+         "perform_action": "button.press",
+         "target": {
+          "entity_id": "${resume_entity}"
+         }
+        }
+       },
+       {
+        "type": "button",
+        "entity": "${cancel_entity}",
+        "name": "Stop",
+        "icon": "mdi:stop",
+        "show_state": false,
+        "icon_height": "28px",
+        "tap_action": {
+         "action": "perform-action",
+         "perform_action": "button.press",
+         "target": {
+          "entity_id": "${cancel_entity}"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "custom:home-connect-washer-card": {
+   "defaults": {
+    "name": "",
+    "icon": "mdi:washing-machine"
+   },
+   "template": {
+    "type": "vertical-stack",
+    "cards": [
+     {
+      "type": "tile",
+      "entity": "${entity}",
+      "name": "${name}",
+      "icon": "${icon}",
+      "vertical": false
+     },
+     {
+      "type": "entities",
+      "entities": [
+       {
+        "entity": "${status_entity}"
+       },
+       {
+        "entity": "${operating_state_entity}"
+       },
+       {
+        "entity": "${active_program_entity}"
+       },
+       {
+        "entity": "${selected_program_entity}"
+       },
+       {
+        "entity": "${phase_entity}"
+       },
+       {
+        "entity": "${remaining_time_entity}"
+       },
+       {
+        "entity": "${finish_at_entity}"
+       },
+       {
+        "entity": "${progress_entity}"
+       },
+       {
+        "entity": "${door_entity}"
+       }
+      ]
+     },
+     {
+      "type": "grid",
+      "columns": 4,
+      "square": false,
+      "cards": [
+       {
+        "type": "button",
+        "entity": "${start_entity}",
+        "name": "Start",
+        "icon": "mdi:play",
+        "show_state": false,
+        "icon_height": "28px",
+        "tap_action": {
+         "action": "perform-action",
+         "perform_action": "button.press",
+         "target": {
+          "entity_id": "${start_entity}"
+         }
+        }
+       },
+       {
+        "type": "button",
+        "entity": "${pause_entity}",
+        "name": "Pause",
+        "icon": "mdi:pause",
+        "show_state": false,
+        "icon_height": "28px",
+        "tap_action": {
+         "action": "perform-action",
+         "perform_action": "button.press",
+         "target": {
+          "entity_id": "${pause_entity}"
+         }
+        }
+       },
+       {
+        "type": "button",
+        "entity": "${resume_entity}",
+        "name": "Resume",
+        "icon": "mdi:play-pause",
+        "show_state": false,
+        "icon_height": "28px",
+        "tap_action": {
+         "action": "perform-action",
+         "perform_action": "button.press",
+         "target": {
+          "entity_id": "${resume_entity}"
+         }
+        }
+       },
+       {
+        "type": "button",
+        "entity": "${cancel_entity}",
+        "name": "Stop",
+        "icon": "mdi:stop",
+        "show_state": false,
+        "icon_height": "28px",
+        "tap_action": {
+         "action": "perform-action",
+         "perform_action": "button.press",
+         "target": {
+          "entity_id": "${cancel_entity}"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "custom:home-connect-oven-card": {
+   "defaults": {
+    "name": "",
+    "icon": "mdi:stove"
+   },
+   "template": {
+    "type": "vertical-stack",
+    "cards": [
+     {
+      "type": "tile",
+      "entity": "${entity}",
+      "name": "${name}",
+      "icon": "${icon}",
+      "vertical": false
+     },
+     {
+      "type": "entities",
+      "entities": [
+       {
+        "entity": "${status_entity}"
+       },
+       {
+        "entity": "${operating_state_entity}"
+       },
+       {
+        "entity": "${active_program_entity}"
+       },
+       {
+        "entity": "${selected_program_entity}"
+       },
+       {
+        "entity": "${phase_entity}"
+       },
+       {
+        "entity": "${remaining_time_entity}"
+       },
+       {
+        "entity": "${finish_at_entity}"
+       },
+       {
+        "entity": "${progress_entity}"
+       },
+       {
+        "entity": "${door_entity}"
+       },
+       {
+        "entity": "${current_temperature_entity}"
+       },
+       {
+        "entity": "${target_temperature_entity}"
+       },
+       {
+        "entity": "${duration_entity}"
+       },
+       {
+        "entity": "${child_lock_entity}"
+       }
+      ]
+     },
+     {
+      "type": "grid",
+      "columns": 4,
+      "square": false,
+      "cards": [
+       {
+        "type": "button",
+        "entity": "${start_entity}",
+        "name": "Start",
+        "icon": "mdi:play",
+        "show_state": false,
+        "icon_height": "28px",
+        "tap_action": {
+         "action": "perform-action",
+         "perform_action": "button.press",
+         "target": {
+          "entity_id": "${start_entity}"
+         }
+        }
+       },
+       {
+        "type": "button",
+        "entity": "${pause_entity}",
+        "name": "Pause",
+        "icon": "mdi:pause",
+        "show_state": false,
+        "icon_height": "28px",
+        "tap_action": {
+         "action": "perform-action",
+         "perform_action": "button.press",
+         "target": {
+          "entity_id": "${pause_entity}"
+         }
+        }
+       },
+       {
+        "type": "button",
+        "entity": "${resume_entity}",
+        "name": "Resume",
+        "icon": "mdi:play-pause",
+        "show_state": false,
+        "icon_height": "28px",
+        "tap_action": {
+         "action": "perform-action",
+         "perform_action": "button.press",
+         "target": {
+          "entity_id": "${resume_entity}"
+         }
+        }
+       },
+       {
+        "type": "button",
+        "entity": "${cancel_entity}",
+        "name": "Stop",
+        "icon": "mdi:stop",
+        "show_state": false,
+        "icon_height": "28px",
+        "tap_action": {
+         "action": "perform-action",
+         "perform_action": "button.press",
+         "target": {
+          "entity_id": "${cancel_entity}"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

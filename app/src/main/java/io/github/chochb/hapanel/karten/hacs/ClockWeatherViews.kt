@@ -40,6 +40,7 @@ import kotlin.math.roundToInt
 internal class CwHeaderLayout(ctx: Context) : ViewGroup(ctx) {
     var iconPath: String? = null
     var iconSizeDp: Float? = null
+    var animated = false
     private var box = 0; private var bx = 0; private var by = 0
     private val dens = ctx.resources.displayMetrics.density
     init { setWillNotDraw(false) }
@@ -72,17 +73,55 @@ internal class CwHeaderLayout(ctx: Context) : ViewGroup(ctx) {
         val path = iconPath ?: return
         val img = (box * 128f / 96f).roundToInt()
         val bmp = SvgLite.bitmap(context, path, img, C.TEXT) ?: return
-        c.drawBitmap(bmp, bx - box * 16f / 96f, by - box * 16f / 96f, null)
+        val x = bx - box * 16f / 96f; val y = by - box * 16f / 96f
+        if (animated && CwAnim.draw(this, c, path, bmp, x, y)) return
+        c.drawBitmap(bmp, x, y, null)
     }
 }
 
 /** Wettersymbol (Meteocons) als Bitmap in Viewgröße. */
 @SuppressLint("ViewConstructor")
-internal class CwWeatherIcon(ctx: Context, private val path: String) : View(ctx) {
+internal class CwWeatherIcon(ctx: Context, private val path: String, private val animated: Boolean = false) : View(ctx) {
     override fun onDraw(c: Canvas) {
         val s = min(width, height)
         val bmp = SvgLite.bitmap(context, path, s, C.TEXT) ?: return
-        c.drawBitmap(bmp, (width - s) / 2f, (height - s) / 2f, null)
+        val x = (width - s) / 2f; val y = (height - s) / 2f
+        if (animated && CwAnim.draw(this, c, path, bmp, x, y)) return
+        c.drawBitmap(bmp, x, y, null)
+    }
+}
+
+/** HP-055: animierte Wettersymbole – Sonne dreht, Wolken treiben, Regen/Schnee wippt, Gewitter flackert, Nebel/Wind pendelt. */
+internal object CwAnim {
+    private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+    fun draw(v: View, c: Canvas, path: String, bmp: android.graphics.Bitmap, x: Float, y: Float): Boolean {
+        if (!v.isShown) return false
+        val file = path.substringAfterLast('/')
+        val t = (android.os.SystemClock.uptimeMillis() % 60_000L) / 1000.0
+        val w = bmp.width.toFloat(); val h = bmp.height.toFloat()
+        val cx = x + w / 2; val cy = y + h / 2
+        val phase = (2 * Math.PI * t / 4.0)
+        c.save()
+        paint.alpha = 255
+        when {
+            file.startsWith("thunderstorms") -> {
+                val k = (t * 10).toInt() % 40
+                paint.alpha = if (k == 0 || k == 2) 140 else 255
+                c.translate(0f, (Math.sin(phase) * h * 0.02).toFloat())
+            }
+            file.startsWith("clear-day") || file == "sunrise.svg" || file == "sunset.svg" ->
+                c.rotate((t * 12 % 360).toFloat(), cx, cy)
+            file.startsWith("clear-night") -> c.rotate((Math.sin(phase / 2) * 8).toFloat(), cx, cy)
+            file.contains("rain") || file.contains("snow") || file.contains("sleet") || file.contains("hail") || file.contains("drizzle") ->
+                c.translate(0f, (Math.sin(phase * 1.5) * h * 0.03).toFloat())
+            file.contains("cloud") || file.startsWith("fog") || file.startsWith("wind") ->
+                c.translate((Math.sin(phase / 2) * w * 0.04).toFloat(), 0f)
+            else -> { c.restore(); return false }
+        }
+        c.drawBitmap(bmp, x, y, paint)
+        c.restore()
+        v.postInvalidateDelayed(50)
+        return true
     }
 }
 

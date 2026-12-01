@@ -54,6 +54,7 @@ object ClockWeatherCard : CardType {
                 "title",
                 "sun_entity",
                 "weather_icon_type",
+                "animated_icons",
                 "time_zone",
                 "locale",
                 "temperature_unit",
@@ -198,6 +199,7 @@ object ClockWeatherCard : CardType {
 
         private val iconType = s(cfg, "weather_icon_type") ?: "line"
         private val roundAll = b(cfg, "round_temperatures", true)
+        private val anim = b(cfg, "animated_icons", true)
         private val sun = s(cfg, "sun_entity") ?: "sun.sun"
         private val sensor = cfg.optJSONObject("additional_sensors")?.let { s(it, "temperature") }
         private val tempUnit = when (s(cfg, "temperature_unit")) { "fahrenheit" -> "°F"; "celsius" -> "°C"; else -> "°C" }
@@ -423,6 +425,7 @@ object ClockWeatherCard : CardType {
             val headerW = (width - paddingLeft - paddingRight - content.paddingLeft - content.paddingRight).takeIf { it > 0 }?.let { it / ctx.resources.displayMetrics.density }
             val st = p.state(eid)
             val icon = hdr.optString("weather_icon_type").ifEmpty { iconType }
+            header.animated = anim
             header.iconPath = st?.let { iconPath(it.state, isNight(), icon) }
             header.iconSizeDp = len(s(hdr, "weather_icon_size"), REM)
             for (r in 0 until rows.length()) {
@@ -541,12 +544,13 @@ object ClockWeatherCard : CardType {
             val show = b(sg, "show_unit", true)
             val unitOpt = s(sg, "unit")
             val num = (value as? Number)?.toDouble() ?: value.toString().takeIf { it.isNotBlank() }?.toDoubleOrNull()
+            val prec = s(sg, "precision")?.toIntOrNull() ?: (sg.opt("precision") as? Number)?.toInt() ?: Registry.precision(ent)
             if (isTempUnit(unit) && num != null) {
-                val t = fmtNum(convert(num, unit))
+                val t = fmtNum(convert(num, unit), prec)
                 return if (!show) t else if (unitOpt == null) withUnit(t, tempUnit) else t + unitOpt
             }
             val numeric = value is Number || (num != null && (unit != null || attr(ent, "state_class") != null))
-            val text = if (numeric && num != null) fmtNum(num) else value.toString()
+            val text = if (numeric && num != null) fmtNum(num, prec) else value.toString()
             return if (!show) text else if (unitOpt == null) withUnit(text, unit) else text + unitOpt
         }
 
@@ -577,6 +581,21 @@ object ClockWeatherCard : CardType {
             if (box === content.getChildAt(0)) return
             box.addView(View(ctx).apply { setBackgroundColor(Theme.color("divider-color", 0x337F7F7F)) },
                 LayoutParams(MATCH, Math.max(1, Math.round(ctx.dpf(1f)))).apply { topMargin = ctx.dpi(2); bottomMargin = ctx.dpi(2) })
+        }
+
+        /** HP-055: Platzhalter-Balken (pulsierend), solange die Vorhersage lädt. */
+        private fun skeleton(box: LinearLayout, rows: Int, hDp: Float) {
+            divider(box)
+            for (k in 0 until rows) box.addView(View(ctx).apply {
+                background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = ctx.dpf(6f); setColor(C.TEXT and 0x00FFFFFF or 0x1A000000) }
+                val a = android.animation.ObjectAnimator.ofFloat(this, "alpha", 1f, 0.4f).apply {
+                    duration = 900; repeatMode = android.animation.ValueAnimator.REVERSE; repeatCount = android.animation.ValueAnimator.INFINITE
+                }
+                addOnAttachStateChangeListener(object : OnAttachStateChangeListener {
+                    override fun onViewAttachedToWindow(v: View) { a.start() }
+                    override fun onViewDetachedFromWindow(v: View) { a.cancel() }
+                })
+            }, LayoutParams(MATCH, Math.round(ctx.dpf(hDp))).apply { topMargin = Math.round(ctx.dpf(6f)) })
         }
 
         private fun warning(box: LinearLayout, msg: String) {
@@ -624,7 +643,7 @@ object ClockWeatherCard : CardType {
             stripBox.removeAllViews()
             val type = stripType
             if (sourceType(stripEntity, type) == null) { warning(stripBox, "$stripEntity: $type forecast not supported"); return }
-            if (!stripLoaded) return
+            if (!stripLoaded) { skeleton(stripBox, 1, 56f); return }
             val em = len(s(strip, "font_size"), REM) ?: REM
             val iconDp = if (s(strip, "font_size") != null) 2.5f * em else 40f
             val count = i(strip, "count", 24)
@@ -679,7 +698,7 @@ object ClockWeatherCard : CardType {
                 }
                 col.addView(txt(it.label, 0.8f * em, C.TEXT, alpha = 0.7f).apply { maxWidth = ctx.dpi(Math.round(4f * em)) },
                     LayoutParams(WRAP, Math.round(ctx.dpf(0.8f * em))))
-                col.addView(CwWeatherIcon(ctx, iconPath(it.cond, it.night, icType)), LayoutParams(Math.round(ctx.dpf(iconDp)), Math.round(ctx.dpf(iconDp))))
+                col.addView(CwWeatherIcon(ctx, iconPath(it.cond, it.night, icType), anim), LayoutParams(Math.round(ctx.dpf(iconDp)), Math.round(ctx.dpf(iconDp))))
                 if (it.sunKind != null) col.addView(IconView(ctx, Math.round(em), false).apply {
                     set(if (it.sunKind == "sunrise") "mdi:arrow-up" else "mdi:arrow-down", C.TEXT, false)
                 }, LayoutParams(Math.round(ctx.dpf(em)), Math.round(ctx.dpf(ICON_LINE * em))))
@@ -708,7 +727,7 @@ object ClockWeatherCard : CardType {
             listBox.removeAllViews()
             val type = listType
             if (sourceType(listEntity, type) == null) { warning(listBox, "$listEntity: $type forecast not supported"); return }
-            if (!listLoaded) return
+            if (!listLoaded) { skeleton(listBox, 5, 20f); return }
             val em = len(s(list, "font_size"), REM) ?: REM
             val rowH = len(s(list, "row_height") ?: "28px", em) ?: 28f
             val iconDp = if (s(list, "font_size") != null) max(rowH, 2f * em) else rowH
@@ -763,7 +782,7 @@ object ClockWeatherCard : CardType {
             val grid = CwListGrid(ctx, rowH, 8f)
             for (b in bars) {
                 grid.addView(txt(b.r.label, em, weight500 = true).apply { maxWidth = ctx.dpi(Math.round(5f * em)) })
-                grid.addView(CwWeatherIcon(ctx, iconPath(b.r.f.optString("condition"), b.r.night, icType)).apply { tag = iconDp })
+                grid.addView(CwWeatherIcon(ctx, iconPath(b.r.f.optString("condition"), b.r.night, icType), anim).apply { tag = iconDp })
                 grid.addView(txt(b.low ?: "", em, weight500 = true).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL })
                 val bar = CwBarView(ctx, thick, max(14f, thick + 8f))
                 if (b.from != null && b.to != null) {

@@ -189,7 +189,10 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     switchRow(sBox, "mdi:monitor-shimmer", "Bildschirmschoner", { Screen.enabled }) { localScreen("enabled", it) }
     sliderRow(sBox, "mdi:timer-outline", "Bildschirmschoner nach", 5.0, 600.0, 5.0, { Screen.delay.toDouble() },
         { v -> if (v >= 60) "${(v / 60).toInt()}:${"%02d".format((v % 60).toInt())} min" else "${v.toInt()} s" }) { localScreen("delay", it.toInt()) }
-    switchRow(sBox, "mdi:motion-sensor", "Bei Annäherung aufwecken", { Screen.wakeProximity }) { localScreen("wake_proximity", it) }
+    // ab 2.27 (HP-098): Auswahl statt Schalter
+    selectRow(sBox, "mdi:motion-sensor", "Bei Annäherung", { Screen.PROXIMITY_ACTIONS },
+        { when (it) { "none" -> "Nichts"; "wake" -> "Wecken"; else -> "Wecken und Schoner beenden" } },
+        { Screen.proximityAction }) { localScreen("proximity_action", it) }
     switchRow(sBox, "mdi:gesture-tap", "Durch Berührung aufwecken", { Screen.wakeTouch }) { localScreen("wake_touch", it) }
     actionRow(sBox, "mdi:power-sleep", "Bildschirm ausschalten", "Aus") { Screen.setOn(false, "Einstellungen") }
 
@@ -262,6 +265,12 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     // ab 1.78: Leuchtbalken für eingeklappte Live-Aktivitäten
     selectRow(mBox2, "mdi:led-strip-variant", "Live-Balken", { Notifications.GLOW_STYLES }, { Notifications.glowLabel(it) },
         { Notifications.glowStyle() }) { Notifications.setGlowStyle(it) }
+    // ab 2.27b7 (HP-079): Dynamic Badges in der Badge-Leiste der Ansicht
+    switchRow(mBox2, "mdi:shape-rounded-rectangle", "Dynamic Badges", { Notifications.dynEnabled() }) { Notifications.setDynEnabled(it) }
+    selectRow(mBox2, "mdi:view-carousel-outline", "Dynamic Badges zeigen auf", { Notifications.DYN_SCOPES }, { Notifications.dynScopeLabel(it) },
+        { Notifications.dynScope() }) { Notifications.setDynScope(it) }
+    selectRow(mBox2, "mdi:format-horizontal-align-center", "Dynamic Badges einsortieren", { Notifications.DYN_POS }, { Notifications.dynPosLabel(it) },
+        { Notifications.dynPos() }) { Notifications.setDynPos(it) }
     // ab 1.80: Lage und Wischrichtung der Mitteilungen
     selectRow(mBox2, "mdi:dock-top", "Position", { Notifications.POSITIONS }, { Notifications.posLabel(it) },
         { Notifications.position() }) { Notifications.setPosition(it) }

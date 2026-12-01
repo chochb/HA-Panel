@@ -303,7 +303,7 @@ object BtProxy {
         val perm = if (android.os.Build.VERSION.SDK_INT >= 31) "android.permission.BLUETOOTH_SCAN" else "android.permission.ACCESS_FINE_LOCATION"
         if (ctx.checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) { status = "Recht fehlt ($perm)"; return }
         val adapter = (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
-        if (adapter == null || !adapter.isEnabled) { status = "Bluetooth aus"; return }
+        if (adapter == null || !adapter.isEnabled) { status = "Bluetooth aus"; adapter?.let { BleSensor.switchOn(it, "BT-Proxy") }; return }
         val sc = adapter.bluetoothLeScanner ?: run { status = "BLE-Suche nicht verfügbar"; return }
         scanner = sc
         val cb = object : ScanCallback() {
@@ -312,6 +312,7 @@ object BtProxy {
             override fun onScanFailed(errorCode: Int) {
                 AppLog.add("BT-Proxy: Suche fehlgeschlagen ($errorCode)")
                 if (scanCb === this) scanCb = null
+                BleSensor.scanFailed(errorCode, "BT-Proxy", app)
             }
         }
         try {
@@ -324,6 +325,7 @@ object BtProxy {
 
     private fun onResult(r: ScanResult) {
         lastResult.set(System.currentTimeMillis())
+        BleSensor.offer(r)  // ab 2.27 (HP-100): Thermostat-Sensor auch aus der Proxy-Suche (eine Suche reicht)
         val t = scanTarget.get() ?: return
         adCount.incrementAndGet()
         if (t.raw) rawAd(r)?.let { t.addRaw(it) } else ad(r)?.let { t.send(MSG_BLE_AD_RESPONSE, it) }

@@ -1,0 +1,116 @@
+{
+ "version": 1,
+ "photo": {
+  "sunny": [
+   "photo/sunny-1.jpg",
+   "photo/sunny-2.jpg",
+   "photo/sunny-3.jpg",
+   "photo/sunny-4.jpg"
+  ],
+  "clear-night": [
+   "photo/clear-night-1.jpg",
+   "photo/clear-night-2.jpg",
+   "photo/clear-night-3.jpg",
+   "photo/clear-night-4.jpg"
+  ],
+  "partlycloudy": [
+   "photo/partlycloudy-1.jpg",
+   "photo/partlycloudy-2.jpg",
+   "photo/partlycloudy-3.jpg",
+   "photo/partlycloudy-4.jpg"
+  ],
+  "cloudy": [
+   "photo/cloudy-2.jpg",
+   "photo/cloudy-3.jpg",
+   "photo/fog-2.jpg"
+  ],
+  "fog": [
+   "photo/fog-1.jpg",
+   "photo/fog-2.jpg",
+   "photo/fog-3.jpg",
+   "photo/fog-4.jpg"
+  ],
+  "rainy": [
+   "photo/rainy-1.jpg",
+   "photo/rainy-2.jpg",
+   "photo/rainy-3.jpg",
+   "photo/rainy-4.jpg"
+  ],
+  "pouring": [
+   "photo/pouring-1.jpg",
+   "photo/rainy-2.jpg",
+   "photo/lightning-3.jpg"
+  ],
+  "lightning": [
+   "photo/lightning-1.jpg",
+   "photo/lightning-2.jpg",
+   "photo/lightning-3.jpg",
+   "photo/lightning-4.jpg"
+  ],
+  "lightning-rainy": [
+   "photo/lightning-3.jpg",
+   "photo/lightning-2.jpg",
+   "photo/lightning-1.jpg"
+  ],
+  "snowy": [
+   "photo/snowy-1.jpg",
+   "photo/snowy-2.jpg",
+   "photo/snowy-3.jpg",
+   "photo/snowy-4.jpg"
+  ],
+  "snowy-rainy": [
+   "photo/snowy-3.jpg",
+   "photo/rainy-4.jpg",
+   "photo/snowy-2.jpg"
+  ],
+  "hail": [
+   "photo/hail-1.jpg",
+   "photo/rainy-2.jpg"
+  ],
+  "windy": [
+   "photo/windy-1.jpg",
+   "photo/partlycloudy-1.jpg",
+   "photo/partlycloudy-4.jpg"
+  ],
+  "windy-variant": [
+   "photo/windy-1.jpg",
+   "photo/partlycloudy-1.jpg",
+   "photo/partlycloudy-4.jpg"
+  ],
+  "exceptional": [
+   "photo/lightning-3.jpg",
+   "photo/lightning-2.jpg",
+   "photo/lightning-1.jpg"
+  ],
+  "any@dawn": [
+   "photo/any-dawn-1.jpg",
+   "photo/any-dawn-2.jpg",
+   "photo/any-dawn-3.jpg",
+   "photo/any-dawn-4.jpg"
+  ],
+  "any@dusk": [
+   "photo/any-dusk-1.jpg",
+   "photo/any-dusk-2.jpg",
+   "photo/any-dusk-3.jpg",
+   "photo/any-dusk-4.jpg"
+  ],
+  "rainy@night": [
+   "photo/rainy-night-2.jpg",
+   "photo/rainy-night-3.jpg",
+   "photo/rainy-night-4.jpg"
+  ],
+  "cloudy@night": [
+   "photo/cloudy-night-1.jpg",
+   "photo/cloudy-night-2.jpg",
+   "photo/cloudy-night-3.jpg"
+  ],
+  "snowy@night": [
+   "photo/snowy-night-1.jpg",
+   "photo/snowy-night-3.jpg"
+  ],
+  "fog@night": [
+   "photo/fog-night-2.jpg",
+   "photo/fog-night-3.jpg"
+  ]
+ }
+}

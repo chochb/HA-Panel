@@ -18,9 +18,13 @@ object Badges {
                 else -> null
             } ?: continue
             // hui-state-label-badge: wie entity mit show_name (Standard an)
-            if (card.optString("type") == "state-label") card = JSONObject().put("type", "entity").put("entity", card.optString("entity"))
-                .apply { card.optJSONArray("visibility")?.let { put("visibility", it) } }
-                .put("show_name", card.opt("show_name") ?: true).apply { card.optString("color").ifEmpty { null }?.let { put("color", it) } }
+            // ab 2.27 (HP-029): auch name, icon, image und Aktionen (tap/hold/double_tap) übernehmen
+            if (card.optString("type") == "state-label") { val src = card; card = JSONObject().put("type", "entity").put("entity", src.optString("entity"))
+                .apply {
+                    for (k in listOf("visibility", "name", "icon", "image", "tap_action", "hold_action", "double_tap_action", "show_icon", "show_state"))
+                        src.opt(k)?.takeIf { it != JSONObject.NULL }?.let { put(k, it) }
+                }
+                .put("show_name", src.opt("show_name") ?: true).apply { src.optString("color").ifEmpty { null }?.let { put("color", it) } } }
             // hui-entity-filter-badge: passende Entitäten als eigene Badges (Bedingungen wie entity-filter-Karte)
             if (card.optString("type") == "entity-filter") { filterBadges(card, p, flow); continue }
             val v = ThemeCss.build("card-mod-badge", ThemeCss.Host("hui-" + card.optString("type").ifEmpty { "entity" } + "-badge"),
@@ -84,10 +88,10 @@ object Badges {
             val name = iconName.ifEmpty { null } ?: id?.let { Icons.forEntity(it, p.state(it)) }
             if (name == null) icon.visibility = View.GONE else { icon.visibility = View.VISIBLE; icon.set(name, c, false) }
         }
-        Templates.render(p, card.optString("icon"), Templates.mushVars(card)) { iconName = it.trim(); apply() }
-        Templates.render(p, card.optString("color"), Templates.mushVars(card)) { colorName = it.trim(); apply() }
-        Templates.render(p, card.optString("content"), Templates.mushVars(card)) { r -> text.text = r.trim(); text.visibility = if (r.isBlank()) View.GONE else View.VISIBLE }
-        Templates.render(p, card.optString("label"), Templates.mushVars(card)) { r -> label.text = r.trim(); label.visibility = if (r.isBlank()) View.GONE else View.VISIBLE }
+        Templates.renderIds(p, card.optString("icon"), Templates.mushVars(card), card.opt("entity_id")) { iconName = it.trim(); apply() }
+        Templates.renderIds(p, card.optString("color"), Templates.mushVars(card), card.opt("entity_id")) { colorName = it.trim(); apply() }
+        Templates.renderIds(p, card.optString("content"), Templates.mushVars(card), card.opt("entity_id")) { r -> text.text = r.trim(); text.visibility = if (r.isBlank()) View.GONE else View.VISIBLE }
+        Templates.renderIds(p, card.optString("label"), Templates.mushVars(card), card.opt("entity_id")) { r -> label.text = r.trim(); label.visibility = if (r.isBlank()) View.GONE else View.VISIBLE }
         CardMod.watch(card, p) { style = it; apply() }
         if (id != null) p.bind(id) { apply() }
         apply()
@@ -141,7 +145,9 @@ object Badges {
                 val showName = truthy(card.opt("show_name"), dt == "complete")
                 val showState = truthy(card.opt("show_state"), dt != "minimal")
                 // show_entity_picture: Bild der Entität (rund 24) statt Symbol
-                val pic = if (truthy(card.opt("show_entity_picture"), false)) android.widget.ImageView(ctx).apply {
+                // image (state-label, ab 2.27): festes Bild statt Symbol
+                val fixedImage = card.optString("image").ifEmpty { null }
+                val pic = if (fixedImage != null || truthy(card.opt("show_entity_picture"), false)) android.widget.ImageView(ctx).apply {
                     scaleType = android.widget.ImageView.ScaleType.CENTER_CROP; clipToOutline = true
                     background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL }
                     visibility = View.GONE
@@ -164,7 +170,7 @@ object Badges {
                     } ?: if (active) C.PRIMARY else StateColor.INACTIVE
                     icon.set(iconCfg ?: Icons.forEntity(id, st), col, false)
                     if (pic != null) {
-                        val url = st?.attrs?.optString("entity_picture")?.ifEmpty { null }
+                        val url = fixedImage ?: st?.attrs?.optString("entity_picture")?.ifEmpty { null }
                         pic.visibility = if (url != null && showIcon) View.VISIBLE else View.GONE
                         icon.visibility = if (url != null || !showIcon) View.GONE else View.VISIBLE
                         if (url != null && url != lastPic) { lastPic = url; Images.load(url, pic, ctx.dpi(48)) }

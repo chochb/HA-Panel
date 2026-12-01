@@ -55,6 +55,12 @@ object Screen : SensorEventListener {
     var enabled = false; private set
     var delay = 15; private set
     var wakeProximity = true; private set
+    /**
+     * ab 2.27 (HP-098): Verhalten bei Annäherung: „none“ nichts, „wake“ nur wecken (Schoner bleibt), „saver“ wecken und
+     * Bildschirmschoner beenden. [wakeProximity] bleibt für ältere Integrationen (false = none).
+     */
+    var proximityAction = "saver"; private set
+    val PROXIMITY_ACTIONS = listOf("none", "wake", "saver")
     var wakeTouch = true; private set
     var keepAwake = 10; private set
     /** ab 2.02 (HP-090): beim Einschalten des Bildschirms zur Startseite (Schalter der Integration ab 0.51.0) */
@@ -108,6 +114,7 @@ object Screen : SensorEventListener {
         saverAfter = c.optInt("after", 60).coerceIn(5, 3600)
         saverDim = c.optInt("dim", 0).coerceIn(0, 100)
         if (!saverEnabled && saverShown) hideSaver("ausgeschaltet") else rearm()
+        sensors((enabled || saverEnabled) && proximityAction != "none", enabled && autoBrightness)
         if (saverShown && on) fadeTo(level())
         onChange?.invoke()
     }
@@ -141,6 +148,7 @@ object Screen : SensorEventListener {
         val p = a.getSharedPreferences("screen", Context.MODE_PRIVATE)
         enabled = p.getBoolean("enabled", false); delay = p.getInt("delay", 15)
         wakeProximity = p.getBoolean("wake_proximity", true); wakeTouch = p.getBoolean("wake_touch", true)
+        proximityAction = p.getString("prox_action", null) ?: if (wakeProximity) "saver" else "none"
         keepAwake = p.getInt("keep_awake", 10); homeOnWake = p.getBoolean("home_on_wake", false); homeView = p.getString("home_view", "") ?: ""
         autoBrightness = p.getBoolean("auto_brightness", false); minBrightness = p.getInt("min_brightness", 48)
         luxDark = p.getFloat("lux_dark", 1f); luxBright = p.getFloat("lux_bright", 15f)
@@ -256,7 +264,7 @@ object Screen : SensorEventListener {
     private fun save() {
         act?.getSharedPreferences("screen", Context.MODE_PRIVATE)?.edit()
             ?.putBoolean("enabled", enabled)?.putInt("delay", delay)?.putBoolean("wake_proximity", wakeProximity)
-            ?.putBoolean("wake_touch", wakeTouch)?.putInt("keep_awake", keepAwake)?.putBoolean("home_on_wake", homeOnWake)?.putString("home_view", homeView)?.putInt("brightness", brightness)
+            ?.putString("prox_action", proximityAction)?.putBoolean("wake_touch", wakeTouch)?.putInt("keep_awake", keepAwake)?.putBoolean("home_on_wake", homeOnWake)?.putString("home_view", homeView)?.putInt("brightness", brightness)
             ?.putBoolean("auto_brightness", autoBrightness)?.putInt("min_brightness", minBrightness)
             ?.putFloat("lux_dark", luxDark)?.putFloat("lux_bright", luxBright)?.putInt("density", density)?.apply()
     }
@@ -266,7 +274,11 @@ object Screen : SensorEventListener {
         val wasEnabled = enabled
         if (c.has("enabled")) enabled = c.optBoolean("enabled")
         if (c.has("delay")) delay = c.optInt("delay").coerceIn(5, 3600)
-        if (c.has("wake_proximity")) wakeProximity = c.optBoolean("wake_proximity")
+        if (c.has("wake_proximity")) {
+            wakeProximity = c.optBoolean("wake_proximity")
+            if (!c.has("proximity_action")) proximityAction = if (!wakeProximity) "none" else if (proximityAction == "none") "saver" else proximityAction
+        }
+        if (c.has("proximity_action")) c.optString("proximity_action").takeIf { it in PROXIMITY_ACTIONS }?.let { proximityAction = it; wakeProximity = it != "none" }
         if (c.has("wake_touch")) wakeTouch = c.optBoolean("wake_touch")
         if (c.has("keep_awake")) keepAwake = c.optInt("keep_awake").coerceIn(0, 600)
         if (c.has("home_on_wake")) homeOnWake = c.optBoolean("home_on_wake")
@@ -297,7 +309,7 @@ object Screen : SensorEventListener {
     private fun apply(forceOn: Boolean = true) {
         val a = act ?: return
         if (enabled && (on || !windowMode)) a.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else a.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        sensors(enabled && wakeProximity, enabled && autoBrightness)
+        sensors((enabled || saverEnabled) && proximityAction != "none", enabled && autoBrightness)
         if (forceOn && !enabled && !on) setOn(true, "Bildschirmschoner aus")
         rearm()
     }
@@ -419,7 +431,14 @@ object Screen : SensorEventListener {
 
     /** Annäherung erkannt: Bildschirm wecken (Android-Sensor hier, gpio F5 am XL/X2i über Hardware, ab 2.07). */
     fun onNear() {
-        handler.post { if (act != null && enabled && wakeProximity) { if (!on) setOn(true, "Annäherung"); rearm(keepAwake) } }
+        handler.post {
+            if (act == null || proximityAction == "none") return@post
+            if (proximityAction == "saver" && saverShown) hideSaver("Annäherung")
+            // ab 2.27b9 (HP-098): „nur wecken“ weckt aus „aus“ in den Bildschirmschoner (nicht ins Dashboard);
+            // läuft der Schoner schon, beginnt die Zeit bis „aus“ neu
+            if (!on) { if (proximityAction == "wake" && saverEnabled) showSaver("Annäherung") else setOn(true, "Annäherung") }
+            rearm(keepAwake)
+        }
     }
 
     override fun onSensorChanged(e: SensorEvent) {
@@ -456,7 +475,7 @@ object Screen : SensorEventListener {
         .put("auto_brightness", autoBrightness).put("min_brightness", minBrightness).put("lux_dark", luxDark.toDouble()).put("lux_bright", luxBright.toDouble())
         .put("density", density).put("system_density", android.content.res.Resources.getSystem().displayMetrics.densityDpi)
         .put("lux", if (lux >= 0) Math.round(lux * 10) / 10.0 else JSONObject.NULL)
-        .put("delay", delay).put("wake_proximity", wakeProximity).put("wake_touch", wakeTouch).put("keep_awake", keepAwake)
+        .put("delay", delay).put("wake_proximity", wakeProximity).put("proximity_action", proximityAction).put("wake_touch", wakeTouch).put("keep_awake", keepAwake)
         .put("home_on_wake", homeOnWake).put("home_view", homeView)
         .put("saver", saverShown).put("saver_enabled", saverEnabled).put("saver_after", saverAfter)
 }

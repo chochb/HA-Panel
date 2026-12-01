@@ -45,6 +45,48 @@ object Notifications {
     fun setGlowStyle(v: String) { host?.prefs?.edit()?.putString("live_glow", v)?.apply(); refresh() }
     private var bannerBox: FrameLayout? = null
     private var col: LinearLayout? = null
+    /** ab 2.27 (HP-079): Dynamic Badges – weggewischte Live-Aktivitäten als leuchtende Badges unter der Kopfzeile. */
+    private var dynBox: FlowRow? = null
+
+    // --- Dynamic Badges in der Badge-Leiste der Ansicht (ab 2.27b7, HP-079) ---
+    /** Anzeigen (sonst wie vor 2.27 nur Leuchtbalken), auf allen Seiten oder nur der Startseite, Einsortierung. */
+    fun dynEnabled(): Boolean = host?.prefs?.getBoolean("dyn_badges", true) ?: true
+    fun setDynEnabled(v: Boolean) { host?.prefs?.edit()?.putBoolean("dyn_badges", v)?.apply(); host?.render(true); refresh() }
+    val DYN_SCOPES = listOf("all", "home")
+    fun dynScopeLabel(s: String) = if (s == "home") "Nur Startseite" else "Alle Seiten"
+    fun dynScope(): String = host?.prefs?.getString("dyn_scope", "all")?.takeIf { it in DYN_SCOPES } ?: "all"
+    fun setDynScope(v: String) { host?.prefs?.edit()?.putString("dyn_scope", v)?.apply(); host?.render(true); refresh() }
+    val DYN_POS = listOf("center", "start", "end")
+    fun dynPosLabel(s: String) = when (s) { "start" -> "Links vom ersten"; "end" -> "Rechts vom letzten"; else -> "Mittig" }
+    fun dynPos(): String = host?.prefs?.getString("dyn_pos", "center")?.takeIf { it in DYN_POS } ?: "center"
+    fun setDynPos(v: String) { host?.prefs?.edit()?.putString("dyn_pos", v)?.apply(); fillHeaders() }
+    /** Badges dieser Ansicht in die Leiste einsortieren? */
+    fun dynOnView(home: Boolean): Boolean = dynEnabled() && (dynScope() == "all" || home)
+
+    private class Slot(val row: java.lang.ref.WeakReference<FlowRow>, val box: java.lang.ref.WeakReference<View>?)
+    private val slots = ArrayList<Slot>()
+    private val DYN_MARK = Any()
+
+    /** Badge-Leiste einer gebauten Ansicht anmelden; box: Kopf, der nur für Dynamic Badges besteht (leer ausblenden). */
+    fun registerHeader(row: FlowRow, box: View?) {
+        slots.removeAll { it.row.get() == null }
+        val sl = Slot(java.lang.ref.WeakReference(row), box?.let { java.lang.ref.WeakReference(it) })
+        slots += sl
+        fill(sl)
+    }
+
+    private fun fillHeaders() { slots.removeAll { it.row.get() == null }; for (sl in slots) fill(sl) }
+
+    private fun fill(sl: Slot) {
+        val a = host ?: return
+        val row = sl.row.get() ?: return
+        for (i in row.childCount - 1 downTo 0) if (row.getChildAt(i).tag === DYN_MARK) row.removeViewAt(i)
+        val dyn = if (dynEnabled()) items.filter { isLive(it) && it.optString("tag") in collapsed } else emptyList()
+        val fixed = row.childCount
+        var at = when (dynPos()) { "start" -> 0; "end" -> fixed; else -> fixed / 2 }
+        for (n in dyn) row.addView(dynBadge(a, n).apply { tag = DYN_MARK }, at++)
+        sl.box?.get()?.visibility = if (row.childCount == 0) View.GONE else View.VISIBLE
+    }
 
     // --- Lage und Wischrichtung (ab 1.80, Einstellungsseite) ---
     val POSITIONS = listOf("top", "center", "bottom")
@@ -106,6 +148,8 @@ object Notifications {
         liveBox = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
         col.addView(bannerBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         col.addView(liveBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        dynBox = FlowRow(a).apply { align = 0 }
+        col.addView(dynBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(a.dpi(12), a.dpi(8), a.dpi(12), 0) })
         l.addView(col, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
         // Leuchtbalken oben (ab 1.78): Tippen oder nach unten wischen zeigt alle laufenden Aktivitäten
         glow = GlowBar(a) { openAll() }.also { g ->
@@ -119,9 +163,9 @@ object Notifications {
         refresh()
     }
 
-    fun detach(a: MainActivity) { if (host === a) { glow?.stop(); host = null; layer = null; liveBox = null; bannerBox = null; glow = null; col = null } }
+    fun detach(a: MainActivity) { if (host === a) { glow?.stop(); host = null; layer = null; liveBox = null; bannerBox = null; glow = null; col = null; dynBox = null } }
 
-    /** Live-Aktivität nach oben wegwischen: läuft weiter, Leuchtbalken zeigt sie an. */
+    /** Live-Aktivität nach oben wegwischen: läuft weiter, ab 2.27 als Dynamic Badge (vorher Leuchtbalken). */
     fun collapse(tag: String) { collapsed.add(tag); refresh() }
 
     /** Nach unten wischen am oberen Rand: alle laufenden Aktivitäten wieder zeigen. */
@@ -381,6 +425,51 @@ object Notifications {
 
     private fun a0dp(v: View, dp: Float) = v.context.dpf(dp)
 
+    /**
+     * Dynamic Badge (ab 2.27, HP-079): Symbol und Titel der Live-Aktivität (mit Fortschritt in %), Fläche leicht in der
+     * Mitteilungsfarbe leuchtend. Tippen: Details der Bezugs-Entität (entity_id) als Pop-up, ohne Entität die Aktivität
+     * wieder aufklappen.
+     */
+    private fun dynBadge(a: MainActivity, n: JSONObject): View {
+        val d = data(n)
+        val col = accent(d)
+        val tag = n.optString("tag")
+        val pill = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = a.dpi(36); setPadding(a.dpi(10), 0, a.dpi(12), 0)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = a.dpf(18f); setColor(surface()); setStroke(a.dpi(2), HaUi.alpha(col, 0.8f))
+            }
+            elevation = a.dpf(6f)
+            if (android.os.Build.VERSION.SDK_INT >= 28) { outlineAmbientShadowColor = col; outlineSpotShadowColor = col }
+        }
+        pill.addView(IconView(a, 20, false).apply { set(icon(d), col, false); gravity = Gravity.CENTER }, LinearLayout.LayoutParams(a.dpi(20), a.dpi(20)))
+        val max = d.optInt("progress_max", 0)
+        val prog = d.optInt("progress", Int.MIN_VALUE)
+        val pct = if (max > 0 && prog >= 0) " · ${prog.coerceIn(0, max) * 100 / max} %" else ""
+        val title = n.optString("title").ifEmpty { d.optString("subject").ifEmpty { n.optString("message") } }
+        pill.addView(TextView(a).apply {
+            text = title.take(40) + pct; haFont("m", 12f); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = a.dpi(8) })
+        // sanftes Leuchten (Rahmen pulsiert), solange die Aktivität läuft
+        android.animation.ValueAnimator.ofFloat(0.35f, 1f).apply {
+            duration = 1600; repeatMode = android.animation.ValueAnimator.REVERSE; repeatCount = android.animation.ValueAnimator.INFINITE
+            addUpdateListener { v -> (pill.background as? android.graphics.drawable.GradientDrawable)?.setStroke(a.dpi(2), HaUi.alpha(col, v.animatedValue as Float)) }
+            pill.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) { start() }
+                override fun onViewDetachedFromWindow(v: View) { cancel() }
+            })
+        }
+        val ent = d.optString("entity_id").ifEmpty { d.optString("entity") }.ifEmpty { null }
+        pill.isClickable = true
+        pill.setOnClickListener {
+            if (ent != null) { if (a.panelReady) MoreInfo.show(a.panel, ent) else a.openEntity(ent) }
+            else { collapsed.remove(tag); refresh() }
+        }
+        pill.setOnLongClickListener { collapsed.remove(tag); refresh(); true }
+        return pill
+    }
+
     private fun accent(d: JSONObject): Int =
         d.optString("color").ifEmpty { null }?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: C.PRIMARY
 
@@ -581,8 +670,9 @@ object Notifications {
         if (live) {
             // Live-Aktivität (ab 1.83) in voller Größe in der Live-Leiste; Tippen ohne Aktion: nichts
             card.setOnClickListener { runAction(n, false) }
-            // nach oben wischen: einklappen, läuft als Leuchtbalken weiter
-            outer.swipe = SwipeAway(card, under, a.dpf(REVEAL_DP), { swipeDir() }, { collapse(tag) }, { collapse(tag) }, { dismiss(tag) })
+            // nach oben, rechts und ab 2.27b5 auch ganz links: einklappen, läuft als Dynamic Badge weiter;
+            // löschen nur über halbes Wischen nach links und „Löschen“
+            outer.swipe = SwipeAway(card, under, a.dpf(REVEAL_DP), { swipeDir() }, { collapse(tag) }, { collapse(tag) }, { collapse(tag) })
         } else {
             card.setOnClickListener { if (tap != null) tap() else if (runAction(n, false)) hideBanner() else if (!isSticky(n)) hideBanner() }
             // ab 1.85: nach oben/unten bzw. rechts nur ausblenden (Balken/Randwischen zeigt sie wieder), ganz links löscht
@@ -698,7 +788,8 @@ object Notifications {
             collapsed.retainAll(running.map { it.optString("tag") }.toSet())
             val live = running.filter { it.optString("tag") !in collapsed }.takeLast(5)
             // ab 1.83: Balken, solange Mitteilungen offen sind (live oder normal); stummgeschaltete leuchten nicht (1.82)
-            val glowing = items.filter { !muted(it.optString("tag")) }
+            // ab 2.27 (HP-079): eingeklappte Live-Aktivitäten stehen als Dynamic Badge da, der Balken nur für neue Mitteilungen
+            val glowing = items.filter { !muted(it.optString("tag")) && !(dynEnabled() && isLive(it) && it.optString("tag") in collapsed) }
             glow?.let { g ->
                 if (glowing.isEmpty()) { g.stop(); g.visibility = View.GONE }
                 else {
@@ -711,7 +802,10 @@ object Notifications {
             (box.layoutParams as? LinearLayout.LayoutParams)?.let { it.topMargin = if (bannerTag == null && position() == "top") header else 0; box.layoutParams = it }
             for (n in live) box.addView(bannerView(a, n), LinearLayout.LayoutParams(minOf(a.resources.displayMetrics.widthPixels - a.dpi(24), a.dpi(560)),
                 ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = a.dpi(8) })
+            // ab 2.27b7: Dynamic Badges stehen in der Badge-Leiste der Ansicht (fillHeaders), nicht mehr darüber
+            dynBox?.visibility = View.GONE
         }
+        fillHeaders()
         handler.removeCallbacks(expire)
         (items.mapNotNull { if (it.has("expires")) it.optLong("expires") else null } + listOf(mutedUntil()).filter { it > now })
             .minOrNull()?.let { handler.postDelayed(expire, maxOf(500L, it - now)) }

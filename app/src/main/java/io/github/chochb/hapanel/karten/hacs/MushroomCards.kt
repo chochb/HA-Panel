@@ -50,7 +50,7 @@ object MushroomChipsCard : CardType {
                   "weather": {"keys": ["entity", "show_conditions", "show_temperature", $ACT]},
                   "spacer": {"keys": []},
                   "menu": {"keys": ["icon"], "partial": {"tap": {"en": "No sidebar on the display", "de": "Keine Seitenleiste am Display"}}},
-                  "quickbar": {"keys": ["icon"], "superfluous": ["mode"], "partial": {"tap": {"en": "No quick bar on the display", "de": "Keine Schnellsuche am Display"}}},
+                  "quickbar": {"keys": ["icon", "mode"], "partial": {"mode": {"en": "Command mode searches entities on the display", "de": "Befehle: am Display Suche nach Entitäten"}}},
                   "conditional": {"keys": ["chip", "conditions"]}
                 }
               }
@@ -112,6 +112,8 @@ object MushroomChipsCard : CardType {
             "menu", "quickbar" -> {
                 icon.set(c.optString("icon").ifEmpty { if (type == "menu") "mdi:menu" else "mdi:magnify" }, C.TEXT, false)
                 showText(null)
+                // ab 2.27 (HP-029): quickbar öffnet eine Suche am Display (mode entity/device; command → Entitäten)
+                if (type == "quickbar") box.setOnClickListener { QuickBar.show(p, c.optString("mode", "entity")) }
             }
             "action", "back" -> {
                 icon.set(c.optString("icon").ifEmpty { if (type == "back") "mdi:arrow-left" else "mdi:flash" }, named(c.optString("icon_color")) ?: C.TEXT, false)

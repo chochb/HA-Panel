@@ -55,6 +55,7 @@ class MainActivity : Activity(), HaClient.Listener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CrashRestart.install(this)  // ab 1.66 (HP-060): nach Absturz selbst neu starten
+        CardPackages.init(this)  // ab 2.27 (HP-034): Kartenpakete vom letzten Lauf
         // ab 2.23: normaler Start (Startbildschirm, Launcher, am start ohne Extras) beendet einen liegen gebliebenen
         // Stargate-Modus. Sonst startet die App nach dem nächsten Neustart nicht und Stargate bleibt vorn (X2i 29.11.2026)
         if (AdbCtl.stargate(this) && intent?.extras == null) {
@@ -755,6 +756,7 @@ class MainActivity : Activity(), HaClient.Listener {
 
     override fun onReady() {
         val c = client ?: return
+        CardPackages.refresh(this)
         c.request(JSONObject().put("type", "auth/current_user")) { ok, msg ->
             if (ok) { val uid = msg.optJSONObject("result")?.optString("id"); panels().forEach { it.userId = uid; it.tick() } }
         }
