@@ -23,9 +23,10 @@ by hand.
 
 - Lovelace rendered natively: sections and masonry views, tiles with features, entities, buttons, headings,
   badges, areas, grids, stacks, conditional cards, thermostat, weather, calendar, to-do, map, logbook,
-  media control, live camera (HLS via Media3), statistics and energy cards.
+  media control, live camera (HLS via Media3) with full screen, map with history paths and clusters,
+  statistics and energy cards (periods, compare, Sankey in HA's layout).
 - Custom cards: Mushroom (all cards), Bubble Card, button-card, clock-weather-card, vacuum-card,
-  berlin-transport-card.
+  berlin-transport-card; more card types as JSON [card packages](cards/README.md).
 - HA themes, light/dark mode, custom icon sets.
 - Swipe between views with the finger, notch with the target view; zoom in 5 % steps (X2/X2i up to 170 %),
   title bar on/off, start page after waking.
@@ -34,10 +35,15 @@ by hand.
 - Own gestures recorded on the display, assigned to system functions or sent to HA as events.
 - Display hardware in HA: screen, brightness, light/proximity/temperature/humidity sensors, relays, inputs,
   buttons, swipe and gesture events.
-- Screensaver (clock, photos, weather photos, dashboard page), thermostat with Bluetooth sensor that regulates
-  without HA, voice assistant with on-device wake word, Bluetooth proxy.
-- Notifications in Companion App format: banners stacked like on iOS, live activities with progress,
-  countdown and glow bar, mute (15 min to until 7 am), sound, tap/hold actions.
+- Screensaver (clock, photos, dashboard page) with weather images – photos, photos with moving weather or an
+  animated scene, following the time of day – and photo change/transition options.
+- Proximity action: nothing, wake, or wake and end the screensaver.
+- Thermostat with a Bluetooth sensor connected directly to the display that regulates without HA (Bluetooth
+  switched on and restarted automatically), voice assistant with on-device wake word, Bluetooth proxy.
+- Notifications in Companion App format: banners stacked like on iOS, live activities with progress and
+  countdown, mute (15 min to until 7 am), sound, tap/hold actions.
+- **Dynamic badges:** swipe a live activity away and it keeps running as a pulsing badge in the view's badge
+  row (all views or start page only; centre, left or right).
 - Self-healing: watchdog, crash restart without dialog, memory care on long uptimes.
 
 ## Requirements
@@ -65,7 +71,7 @@ The debug build signs with `~/.android/hapanel-signing.keystore` (alias `android
 `.github/workflows/ci.yml`). Password: `HAPANEL_KEYSTORE_PASSWORD`, else `password=` in
 `~/.android/hapanel-signing.properties`, else `android`. Signed releases: push tag `v<versionName>`
 (`.github/workflows/release.yml`).
-JDK 21, Android SDK 36. Card changes per release are listed in [changes.json](changes.json).
+JDK 21, Android SDK 36. Changes per release: [CHANGELOG.md](CHANGELOG.md); per card: [changes.json](changes.json).
 
 ## Support
 
@@ -73,7 +79,8 @@ If HA Panel is useful to you, you can support its development via [GitHub Sponso
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). Weather photos: CC0 / public domain ([credits](weather/CREDITS.md)); animated sky
+colours from [Nimbus Weather Card](https://github.com/maxfok/nimbus-weather-card) (MIT).
 
 ## Disclaimer
 
