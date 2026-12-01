@@ -24,11 +24,13 @@ object Templates {
     /** Variablen wie Mushroom (entity, config, area; user ohne Namen) für die Vorlage. */
     fun mushVars(card: JSONObject, entity: String? = card.optString("entity").ifEmpty { null }): JSONObject = TemplateText.mushVars(card, entity)
 
-    fun render(p: Panel, tpl: String, vars: JSONObject?, onResult: (String) -> Unit) {
+    /** entityIds (ab 2.27, HP-029): mushroom „entity_id“ (Text oder Liste) als entity_ids an render_template. */
+    fun render(p: Panel, tpl: String, vars: JSONObject?, entityIds: Any? = null, onResult: (String) -> Unit) {
         if (!TemplateText.isTemplate(tpl)) { onResult(tpl); return }
         val sn = Theme.snapshot()
+        val ids = when (entityIds) { is String -> entityIds.ifEmpty { null }?.let { org.json.JSONArray().put(it) }; is org.json.JSONArray -> entityIds; else -> null }
         p.subscription { c ->
-            c.subscribe(JSONObject().put("type", "render_template").put("template", tpl).put("strict", false).apply { vars?.let { put("variables", it) } }) { ev ->
+            c.subscribe(JSONObject().put("type", "render_template").put("template", tpl).put("strict", false).apply { vars?.let { put("variables", it) }; ids?.let { put("entity_ids", it) } }) { ev ->
                 if (ev.has("result")) Theme.withScopes(sn) { onResult(ev.opt("result")?.let { jsText(it) } ?: "") }
             }
         }
