@@ -1,0 +1,71 @@
+# Changelog – HA Panel app
+
+Per-card details: [changes.json](changes.json). Integration changes:
+[HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
+
+## 2.27 (2026-12-01)
+
+Changes since 2.26, including the betas 2.27b1–b9. Needs integration **0.58.0** for the new settings in the
+sidebar (proximity action, weather image style, photo change and transition).
+
+### Live activities and dynamic badges
+- **Dynamic badges:** swipe a live activity up, right or fully left and it keeps running as a small, softly
+  pulsing badge in the **badge row of the view** – icon, title and progress in % in the notification colour.
+  If the view has no badge row, it appears just for the badges (b1, b6, b7).
+- Tap a dynamic badge: more-info of the related entity (`entity_id`); without an entity, or on hold, the
+  live activity is shown again.
+- New settings on the display (settings page › Notifications): **Dynamic badges** on/off, **show on** all
+  views or start page only, **position** centre, left of the first or right of the last badge (b7).
+- Deleting a live activity now only via a half swipe left and *Delete*; a full swipe left collapses it (b6).
+- With dynamic badges off, collapsed activities are shown by the glow bar as before.
+
+### Screensaver
+- **Weather images** in three styles: free photos per weather condition from this repository (Openverse only
+  as fallback), photos with **moving weather** (rain, snow, lightning, fog, stars) or a **drawn animated
+  scene** (b1).
+- Weather follows the **time of day** by sun elevation: dawn, day, dusk and night; new photos for dawn, dusk
+  and night, day photos tinted at twilight and night (b3).
+- Animated sky colours follow the sun elevation, rising and setting; colours from the
+  [Nimbus Weather Card](https://github.com/maxfok/nimbus-weather-card) (MIT) (b4).
+- **Photo change:** after a time, on a change of weather or time of day, or off; **transition** fade, Ken Burns
+  (fade with slow zoom) or cut, with adjustable duration (b8).
+
+### Proximity and screen
+- **Proximity action:** nothing, wake, or wake and end the screensaver (b1).
+- *Wake* while the screensaver runs keeps the screensaver, switches the screen on and restarts the
+  screen-off timer (b9).
+
+### Bluetooth and thermostat
+- The Bluetooth temperature sensor stays connected **directly to the display**: the scan restarts after
+  4 min without data, alternates filtered/unfiltered scanning and restarts when Bluetooth comes back;
+  readings received through the Bluetooth proxy count too. HA is only the fallback (b1).
+- Bluetooth is switched on automatically when the thermostat sensor or the Bluetooth proxy needs it
+  (it was off by default on the Wall Display XL) (b2).
+- Bluetooth is restarted when Android stops accepting BLE scans (status 133), at most once an hour (b5).
+
+### Cards
+- **Camera full screen:** tap a camera for a full-screen live view with sound toggle, details and optional
+  action buttons (attribute `hapanel_actions`) (b1).
+- **Energy:** day / week / month / year, *compare with previous period*, `energy-date-selection` card with
+  range chips, moving dots in the distribution card (b1).
+- **Sankey:** Home Assistant's own layout (pass-through nodes, fewer crossings, even spacing, wrapped labels) (b1).
+- **Map:** history paths (`hours_to_show`), marker clusters, scale ruler, `show_zone_radius`, per-entity
+  conditions, overview list (`show_list`) (b1).
+- **Badges:** state/label options, entity picture, Mushroom template badge with `entity_id`, Mushroom quickbar
+  chip opens a search (b1).
+- **button-card:** `custom_fields` (text, template or card), lock with unlock action, PIN/password protection,
+  tooltip, spinner, `live_stream` background, opacity and grayscale; `show_live_stream` with a camera entity (b1, b3).
+- **clock-weather-card:** animated weather icons, loading placeholders, display precision from HA (b1).
+- **picture-entity** fills the section width by default, as in Home Assistant (b3).
+- **Card packages:** unsupported card types can be added as JSON packages from the catalog (`cards/`) or
+  from `/config/www/hapanel/cards/`; first package: Home Connect appliances. `entity-button` and
+  `shopping-list` work as aliases (b1).
+
+### Fixes and build
+- Template rendering no longer overloads on many subscriptions.
+- Release workflow publishes versions with `a`/`b`/`rc` as pre-releases (beta channel).
+- README: *Add to Home Assistant* buttons.
+
+## 2.26 (2026-11-29)
+
+- First public release. Signed releases on GitHub by tag; signing password no longer in the code.
