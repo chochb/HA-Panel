@@ -189,7 +189,10 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     switchRow(sBox, "mdi:monitor-shimmer", "Bildschirmschoner", { Screen.enabled }) { localScreen("enabled", it) }
     sliderRow(sBox, "mdi:timer-outline", "Bildschirmschoner nach", 5.0, 600.0, 5.0, { Screen.delay.toDouble() },
         { v -> if (v >= 60) "${(v / 60).toInt()}:${"%02d".format((v % 60).toInt())} min" else "${v.toInt()} s" }) { localScreen("delay", it.toInt()) }
-    switchRow(sBox, "mdi:motion-sensor", "Bei Annäherung aufwecken", { Screen.wakeProximity }) { localScreen("wake_proximity", it) }
+    // ab 2.27 (HP-098): Auswahl statt Schalter
+    selectRow(sBox, "mdi:motion-sensor", "Bei Annäherung", { Screen.PROXIMITY_ACTIONS },
+        { when (it) { "none" -> "Nichts"; "wake" -> "Wecken"; else -> "Wecken und Schoner beenden" } },
+        { Screen.proximityAction }) { localScreen("proximity_action", it) }
     switchRow(sBox, "mdi:gesture-tap", "Durch Berührung aufwecken", { Screen.wakeTouch }) { localScreen("wake_touch", it) }
     actionRow(sBox, "mdi:power-sleep", "Bildschirm ausschalten", "Aus") { Screen.setOn(false, "Einstellungen") }
 
