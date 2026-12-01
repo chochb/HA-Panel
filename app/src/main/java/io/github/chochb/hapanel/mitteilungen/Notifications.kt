@@ -630,8 +630,9 @@ object Notifications {
         if (live) {
             // Live-Aktivität (ab 1.83) in voller Größe in der Live-Leiste; Tippen ohne Aktion: nichts
             card.setOnClickListener { runAction(n, false) }
-            // nach oben wischen: einklappen, läuft als Leuchtbalken weiter
-            outer.swipe = SwipeAway(card, under, a.dpf(REVEAL_DP), { swipeDir() }, { collapse(tag) }, { collapse(tag) }, { dismiss(tag) })
+            // nach oben, rechts und ab 2.27b5 auch ganz links: einklappen, läuft als Dynamic Badge weiter;
+            // löschen nur über halbes Wischen nach links und „Löschen“
+            outer.swipe = SwipeAway(card, under, a.dpf(REVEAL_DP), { swipeDir() }, { collapse(tag) }, { collapse(tag) }, { collapse(tag) })
         } else {
             card.setOnClickListener { if (tap != null) tap() else if (runAction(n, false)) hideBanner() else if (!isSticky(n)) hideBanner() }
             // ab 1.85: nach oben/unten bzw. rechts nur ausblenden (Balken/Randwischen zeigt sie wieder), ganz links löscht
