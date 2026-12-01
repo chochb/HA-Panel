@@ -7,6 +7,10 @@
 [Deutsch](README.de.md) · [Integration & installation](https://github.com/chochb/HA-Panel-Integration) ·
 [Wiki](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Home.md)
 
+Install the integration first (the app is installed from Home Assistant):
+
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=chochb&repository=HA-Panel-Integration&category=integration)
+
 ![HA Panel on a wall display (drawn illustration)](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/hero.svg)
 
 HA Panel replaces the Shelly app on the display and renders your Lovelace dashboard natively in Android Views:
