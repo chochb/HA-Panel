@@ -102,6 +102,23 @@ object BleSensor {
         try { ctx.registerReceiver(r, android.content.IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)); btReceiver = r } catch (_: Exception) {}
     }
 
+    private var switchedAt = 0L
+
+    /**
+     * Ab 2.27b2 (HP-100): Bluetooth einschalten, wenn es gebraucht wird (am XL war es ab Werk aus, „never enabled“).
+     * Bis Android 12 ohne Rückfrage erlaubt (BLUETOOTH_ADMIN); höchstens einmal je Minute. Die Suche startet über STATE_ON.
+     */
+    @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION")
+    fun switchOn(adapter: BluetoothAdapter, why: String) {
+        if (adapter.isEnabled || android.os.Build.VERSION.SDK_INT >= 33) return
+        val now = System.currentTimeMillis()
+        if (now - switchedAt < 60_000L) return
+        switchedAt = now
+        val ok = runCatching { adapter.enable() }.getOrDefault(false)
+        AppLog.add("BLE: Bluetooth einschalten für $why: ${if (ok) "angefordert" else "abgelehnt"}")
+    }
+
     /** Paket aus einer anderen Suche (BT-Proxy); nur die eigene MAC zählt. */
     fun offer(r: ScanResult) { if (mac.isNotEmpty()) handle(r) }
 
@@ -126,7 +143,7 @@ object BleSensor {
         if (ctx.checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) { setProblem("Recht fehlt ($perm)"); return }
         val adapter: BluetoothAdapter? = (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
         if (adapter == null) { setProblem("kein Bluetooth"); return }
-        if (!adapter.isEnabled) { setProblem("Bluetooth aus"); return }
+        if (!adapter.isEnabled) { setProblem("Bluetooth aus"); switchOn(adapter, "Thermostat-Sensor"); return }
         val scanner = adapter.bluetoothLeScanner ?: run { setProblem("BLE-Suche nicht verfügbar"); return }
         val cb = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, result: ScanResult) = handle(result)
