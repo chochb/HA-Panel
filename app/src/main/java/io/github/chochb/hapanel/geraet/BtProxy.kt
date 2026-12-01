@@ -324,6 +324,7 @@ object BtProxy {
 
     private fun onResult(r: ScanResult) {
         lastResult.set(System.currentTimeMillis())
+        BleSensor.offer(r)  // ab 2.27 (HP-100): Thermostat-Sensor auch aus der Proxy-Suche (eine Suche reicht)
         val t = scanTarget.get() ?: return
         adCount.incrementAndGet()
         if (t.raw) rawAd(r)?.let { t.addRaw(it) } else ad(r)?.let { t.send(MSG_BLE_AD_RESPONSE, it) }

@@ -19,6 +19,10 @@ import android.os.SystemClock
  * 1.95–1.97: Suchfenster (20 s alle 2 min, LOW_POWER). Verpasste am XL (Android 11) jedes Paket des BLU H&T, weil
  * LOW_POWER nur ~10 % der Zeit hört und der Sensor selten sendet. Der Verdacht, die Suche störe das WLAN am X2,
  * ist per A/B-Test (28.11.) widerlegt. Ab 1.98 wieder Dauersuche, Modus BALANCED (wie ShellyElevate: Dauersuche).
+ * Ab 2.27 (HP-100): Am XL kam über die MAC-gefilterte Suche nie ein Wert an, obwohl HA den Sensor über den
+ * BT-Proxy desselben Displays sah (Filter in der Bluetooth-Hardware unzuverlässig). Deshalb: Werte auch aus der
+ * Proxy-Suche ([offer]); Wächter startet die Suche neu, wenn [SILENT_MS] nichts kommt, und wechselt dabei zwischen
+ * gefilterter und ungefilterter Suche (Filter dann in der App); Bluetooth wieder an → Suche neu.
  */
 object BleSensor {
     data class Reading(val temperature: Double?, val humidity: Double?, val battery: Int?)
@@ -39,8 +43,31 @@ object BleSensor {
 
     /** Android stuft Suchen nach 30 min auf „opportunistisch“ herab (liefert dann kaum noch): vorher neu starten. */
     private const val RESTART_MS = 15 * 60_000L
+    /** Ohne Messwert so lange: Suche neu, abwechselnd mit/ohne Hardware-Filter (BTHome sendet ca. alle 1 min). */
+    private const val SILENT_MS = 4 * 60_000L
+    private const val WATCH_MS = 60_000L
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private val restart = Runnable { if (mac.isNotEmpty()) { stopScan(); start() } }
+    /** true: ungefilterte Suche, MAC-Prüfung in [handle] */
+    @Volatile private var unfiltered = false
+    private var scanStart = 0L
+    private var silentRestarts = 0
+    private val watch = object : Runnable {
+        override fun run() {
+            if (mac.isEmpty()) return
+            val now = SystemClock.elapsedRealtime()
+            val last = maxOf(at, scanStart)
+            if (callback == null) start()
+            else if (now - last > SILENT_MS) {
+                silentRestarts++
+                unfiltered = !unfiltered
+                AppLog.add("BLE: ${(now - maxOf(at, scanStart)) / 60_000} min kein Wert von $mac, Suche neu (${if (unfiltered) "ohne" else "mit"} Filter)")
+                stopScan(); start()
+            }
+            main.postDelayed(this, WATCH_MS)
+        }
+    }
+    private var btReceiver: android.content.BroadcastReceiver? = null
 
     private var loggedUnknown = false
     private var mac = ""
@@ -56,8 +83,34 @@ object BleSensor {
         if (m == this.mac && kind == this.kind && (callback != null || m.isEmpty())) return
         stop()
         this.mac = m; this.kind = kind; app = ctx.applicationContext
-        temperature = null; humidity = null; battery = null; at = 0
-        if (m.isNotEmpty()) start()
+        temperature = null; humidity = null; battery = null; at = 0; unfiltered = false; silentRestarts = 0
+        if (m.isNotEmpty()) { start(); registerBt(); main.removeCallbacks(watch); main.postDelayed(watch, WATCH_MS) }
+    }
+
+    /** Bluetooth wieder an: Suche neu (Android beendet laufende Suchen beim Ausschalten ohne Rückmeldung). */
+    private fun registerBt() {
+        val ctx = app ?: return
+        if (btReceiver != null) return
+        val r = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context, i: android.content.Intent) {
+                when (i.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)) {
+                    BluetoothAdapter.STATE_ON -> main.post { if (mac.isNotEmpty()) { AppLog.add("BLE: Bluetooth an, Suche neu"); stopScan(); start() } }
+                    BluetoothAdapter.STATE_OFF -> main.post { callback = null; setProblem("Bluetooth aus") }
+                }
+            }
+        }
+        try { ctx.registerReceiver(r, android.content.IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED)); btReceiver = r } catch (_: Exception) {}
+    }
+
+    /** Paket aus einer anderen Suche (BT-Proxy); nur die eigene MAC zählt. */
+    fun offer(r: ScanResult) { if (mac.isNotEmpty()) handle(r) }
+
+    /** Zustand für Diagnose/Integration. */
+    fun status(): String = when {
+        mac.isEmpty() -> "aus"
+        problem != null -> problem!!
+        at == 0L -> "sucht (${if (unfiltered) "ohne" else "mit"} Filter, ${silentRestarts} Neustarts)"
+        else -> "ok (${ageSeconds()} s)"
     }
 
     /**
@@ -81,10 +134,12 @@ object BleSensor {
             override fun onScanFailed(errorCode: Int) { callback = null; setProblem("Suche fehlgeschlagen ($errorCode)") }
         }
         try {
-            val filter = ScanFilter.Builder().setDeviceAddress(mac).build()
             val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build()
-            scanner.startScan(listOf(filter), settings, cb)
+            // ohne Filter liefert Android bei ausgeschaltetem Bildschirm nichts (ab 8.1): dort leerer Filter statt null
+            val filters = if (unfiltered) listOf(ScanFilter.Builder().build()) else listOf(ScanFilter.Builder().setDeviceAddress(mac).build())
+            scanner.startScan(filters, settings, cb)
             callback = cb
+            scanStart = SystemClock.elapsedRealtime()
             problem = null
             if (at == 0L) AppLog.add("BLE: suche $mac ($kind), Dauersuche")
             main.removeCallbacks(restart)
@@ -96,6 +151,7 @@ object BleSensor {
 
     fun stop() {
         main.removeCallbacks(restart)
+        main.removeCallbacks(watch)
         stopScan()
     }
 
