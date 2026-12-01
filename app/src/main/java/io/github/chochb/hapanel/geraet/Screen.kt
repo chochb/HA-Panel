@@ -434,7 +434,10 @@ object Screen : SensorEventListener {
         handler.post {
             if (act == null || proximityAction == "none") return@post
             if (proximityAction == "saver" && saverShown) hideSaver("Annäherung")
-            if (enabled) { if (!on) setOn(true, "Annäherung"); rearm(keepAwake) }
+            // ab 2.27b9 (HP-098): „nur wecken“ weckt aus „aus“ in den Bildschirmschoner (nicht ins Dashboard);
+            // läuft der Schoner schon, beginnt die Zeit bis „aus“ neu
+            if (!on) { if (proximityAction == "wake" && saverEnabled) showSaver("Annäherung") else setOn(true, "Annäherung") }
+            rearm(keepAwake)
         }
     }
 
