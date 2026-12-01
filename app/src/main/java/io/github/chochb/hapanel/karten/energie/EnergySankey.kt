@@ -152,8 +152,8 @@ object EnergySankeyCardType : CardType {
                     val devs = prefs.optJSONArray("device_consumption")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } ?: emptyList()
                     val start = EnergyData.dayStart()
                     c.request(JSONObject().put("type", "recorder/statistics_during_period").put("start_time", StatsUtil.iso(start))
-                        .put("end_time", StatsUtil.iso(start + 86_400_000)).put("statistic_ids", JSONArray(devs.map { it.optString("stat_consumption") }))
-                        .put("period", "hour").put("units", JSONObject().put("energy", "kWh")).put("types", JSONArray().put("change"))) { ok, msg ->
+                        .put("end_time", StatsUtil.iso(EnergyData.periodEnd())).put("statistic_ids", JSONArray(devs.map { it.optString("stat_consumption") }))
+                        .put("period", EnergyData.statPeriod()).put("units", JSONObject().put("energy", "kWh")).put("types", JSONArray().put("change"))) { ok, msg ->
                         val res = if (ok) msg.optJSONObject("result") ?: JSONObject() else JSONObject()
                         fun dv(id: String): Double { val a = res.optJSONArray(id) ?: return 0.0
                             return (0 until a.length()).sumOf { a.optJSONObject(it)?.optDouble("change", 0.0)?.takeIf { v -> !v.isNaN() } ?: 0.0 } }
@@ -464,7 +464,7 @@ object WaterSankeyCardType : CardType {
                 if (flow) { build(prefs, ids.associateWith { id -> max(0.0, p.state(id)?.state?.toDoubleOrNull() ?: 0.0) }); return@prefs }
                 val start = EnergyData.dayStart()
                 c.request(JSONObject().put("type", "recorder/statistics_during_period").put("start_time", StatsUtil.iso(start))
-                    .put("end_time", StatsUtil.iso(start + 86_400_000)).put("statistic_ids", JSONArray(ids)).put("period", "hour").put("types", JSONArray().put("change"))) { ok, msg ->
+                    .put("end_time", StatsUtil.iso(EnergyData.periodEnd())).put("statistic_ids", JSONArray(ids)).put("period", EnergyData.statPeriod()).put("types", JSONArray().put("change"))) { ok, msg ->
                     val res = if (ok) msg.optJSONObject("result") ?: JSONObject() else JSONObject()
                     build(prefs, ids.associateWith { id -> res.optJSONArray(id)?.let { a -> (0 until a.length()).sumOf { a.optJSONObject(it)?.optDouble("change", 0.0)?.takeIf { v -> !v.isNaN() } ?: 0.0 } } ?: 0.0 })
                 }

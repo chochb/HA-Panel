@@ -22,7 +22,8 @@ import kotlin.math.ceil
  * hui-energy-distribution-card (Tageswerte): Kreise 80 (Rand 2) für Solar (oben), Netz (links), Zuhause (rechts),
  * Batterie (unten), Beschriftung 12, Linien aus dem SVG-Pfad (viewBox 100 × 100, slice) in Quellfarben, Zuhause-Kreis mit
  * Anteilsbögen (Solar, Batterie, Netz). Werte wie formatConsumptionShort in der größten Einheit.
- * Offen: CO₂-Kreis, Gas/Wasser, bewegte Punkte, Link zum Energie-Dashboard (link_dashboard), Tippen auf Kreise.
+ * Ab 2.27 (HP-005, ex HP-066): bewegte Punkte auf den Linien (Richtung Quelle → Ziel, je Fluss mit Wert).
+ * Offen: CO₂-Kreis, Gas/Wasser, Link zum Energie-Dashboard (link_dashboard), Tippen auf Kreise.
  */
 object EnergyDistributionCardType : CardType {
     override val types = setOf("energy-distribution")
@@ -179,11 +180,17 @@ class DistView(ctx: Context) : FrameLayout(ctx) {
         invalidate()
     }
 
+    private val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private var animating = false
+
     override fun dispatchDraw(c: Canvas) {
         val d = data
+        animating = false
         if (d != null && width > 0) drawLines(c, d)
         super.dispatchDraw(c)
         if (d != null) drawHomeArcs(c, d)
+        // ca. 30 Bilder/s, nur solange sichtbar
+        if (animating && isShown && windowVisibility == VISIBLE) postInvalidateDelayed(33)
     }
 
     /** .lines: unten 0 (mit Batterie 100), Höhe 146 (156), Innenabstand 0 16 16; .flow Breite 100 % − 160 (≤ 340), SVG slice. */
@@ -200,24 +207,33 @@ class DistView(ctx: Context) : FrameLayout(ctx) {
         c.save(); c.clipRect(fx, top, fx + fw, top + fh)
         fun X(v: Float) = ox + v * s
         fun Y(v: Float) = oy + v * s
-        fun draw(color: Int, build: Path.() -> Unit) { line.color = color; c.drawPath(Path().apply(build), line) }
+        val phase = (android.os.SystemClock.uptimeMillis() % 4000L) / 4000f
+        val pm = android.graphics.PathMeasure()
+        val pos = FloatArray(2)
+        fun draw(color: Int, moving: Boolean = true, build: Path.() -> Unit) {
+            line.color = color; val path = Path().apply(build); c.drawPath(path, line)
+            if (!moving) return
+            pm.setPath(path, false)
+            if (pm.length > 0f && pm.getPosTan(pm.length * phase, pos, null)) { dot.color = color; c.drawCircle(pos[0], pos[1], 1f * s.coerceAtMost(3f * dp), dot) }
+            animating = true
+        }
         val b = d.hasBattery
         if (d.hasReturn && d.hasSolar) draw(colReturn) {
             val x0 = if (b) 45f else 47f; moveTo(X(x0), Y(0f)); lineTo(X(x0), Y(15f))
             if (b) cubicTo(X(x0), Y(50f), X(x0 - 10), Y(45f), X(x0 - 30), Y(45f)) else cubicTo(X(x0), Y(55f), X(x0 - 10), Y(50f), X(x0 - 30), Y(50f))
             rLineTo(-20 * s, 0f)
         }
-        if (d.hasSolar) draw(colSolar) {
+        if (d.hasSolar) draw(colSolar, d.usedSolar > 0) {
             val x0 = if (b) 55f else 53f; moveTo(X(x0), Y(0f)); lineTo(X(x0), Y(15f))
             if (b) cubicTo(X(x0), Y(50f), X(x0 + 10), Y(45f), X(x0 + 30), Y(45f)) else cubicTo(X(x0), Y(55f), X(x0 + 10), Y(50f), X(x0 + 30), Y(50f))
             rLineTo(20 * s, 0f)
         }
         if (b) {
-            draw(colBatOut) { moveTo(X(55f), Y(100f)); lineTo(X(55f), Y(85f)); cubicTo(X(55f), Y(50f), X(65f), Y(55f), X(85f), Y(55f)); rLineTo(20 * s, 0f) }
+            draw(colBatOut, d.usedBattery > 0) { moveTo(X(55f), Y(100f)); lineTo(X(55f), Y(85f)); cubicTo(X(55f), Y(50f), X(65f), Y(55f), X(85f), Y(55f)); rLineTo(20 * s, 0f) }
             if (d.hasGrid) draw(C.TEXT) { moveTo(X(45f), Y(100f)); lineTo(X(45f), Y(85f)); cubicTo(X(45f), Y(50f), X(35f), Y(55f), X(15f), Y(55f)); rLineTo(-20 * s, 0f) }
             if (d.hasSolar) draw(colBatIn) { moveTo(X(50f), Y(0f)); lineTo(X(50f), Y(100f)) }
         }
-        if (d.hasGrid) draw(colGrid) { val y = if (b) 50f else if (d.hasSolar) 56f else 53f; moveTo(X(0f), Y(y)); lineTo(X(100f), Y(y)) }
+        if (d.hasGrid) draw(colGrid, d.usedGrid > 0) { val y = if (b) 50f else if (d.hasSolar) 56f else 53f; moveTo(X(0f), Y(y)); lineTo(X(100f), Y(y)) }
         c.restore()
     }
 
@@ -268,7 +284,7 @@ object EnergyDevicesGraphCardType : CardType {
                 val ids = org.json.JSONArray(list.map { it.optString("stat_consumption") })
                 val start = EnergyData.dayStart()
                 c.request(JSONObject().put("type", "recorder/statistics_during_period").put("start_time", StatsUtil.iso(start))
-                    .put("end_time", StatsUtil.iso(start + 86_400_000)).put("statistic_ids", ids).put("period", "hour")
+                    .put("end_time", StatsUtil.iso(EnergyData.periodEnd())).put("statistic_ids", ids).put("period", EnergyData.statPeriod())
                     .put("units", JSONObject().put("energy", "kWh")).put("types", org.json.JSONArray().put("change"))) { ok, msg ->
                     if (!ok) return@request
                     val res = msg.optJSONObject("result") ?: JSONObject()
@@ -416,7 +432,7 @@ object EnergySourcesTableCardType : CardType {
                     }
                     val start = EnergyData.dayStart()
                     c.request(JSONObject().put("type", "recorder/statistics_during_period").put("start_time", StatsUtil.iso(start))
-                        .put("end_time", StatsUtil.iso(start + 86_400_000)).put("statistic_ids", org.json.JSONArray(ids.toList())).put("period", "hour")
+                        .put("end_time", StatsUtil.iso(EnergyData.periodEnd())).put("statistic_ids", org.json.JSONArray(ids.toList())).put("period", EnergyData.statPeriod())
                         .put("units", JSONObject().put("energy", "kWh")).put("types", org.json.JSONArray().put("change"))) { ok, msg ->
                         val res = if (ok) msg.optJSONObject("result") ?: JSONObject() else JSONObject()
                         fun has(id: String?) = id != null && (res.optJSONArray(id)?.length() ?: 0) > 0
