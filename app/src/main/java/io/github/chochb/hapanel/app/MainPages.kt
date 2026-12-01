@@ -57,7 +57,9 @@ internal fun MainActivity.buildPageInner(view: JSONObject, p: Panel): LinearLayo
     fun addHead(v: View) { add(v, if (headerFirst) rowGap else 8); headerFirst = false }
 
     // Kopf der Ansicht (hui-view-header): Titelkarte und Badges, ab 2.13 (HP-094) mit allen Optionen
-    viewHeader(view.optJSONObject("header"), view.optJSONArray("badges"), p, wDp)?.let { addHead(it) }
+    // ab 2.27b7 (HP-079): Startseite für „Dynamic Badges nur auf der Startseite“
+    val home = config?.optJSONArray("views")?.let { vs -> wakeView()?.let { vs.optJSONObject(it) } } === view
+    viewHeader(view.optJSONObject("header"), view.optJSONArray("badges"), p, wDp, home)?.let { addHead(it) }
 
     val footers = ArrayList<Pair<View, JSONObject>>()
     p.footerHost = { v, c -> footers += v to c }
@@ -186,7 +188,7 @@ internal fun MainActivity.addStatus(root: FrameLayout) {
  * - badges_wrap: wrap (Standard) | scroll (eine Zeile mit seitlichem Bildlauf; responsive breit wieder Umbruch)
  * Abstände wie .layout (gap 16px senkrecht, 8px waagrecht), Titel höchstens 700 px breit.
  */
-internal fun MainActivity.viewHeader(header: JSONObject?, badges: org.json.JSONArray?, p: Panel, wDp: Int): View? {
+internal fun MainActivity.viewHeader(header: JSONObject?, badges: org.json.JSONArray?, p: Panel, wDp: Int, home: Boolean = false): View? {
     val layout = header?.optString("layout")?.ifEmpty { null } ?: "center"
     val top = header?.optString("badges_position") == "top"
     val scroll = header?.optString("badges_wrap") == "scroll"
@@ -194,9 +196,12 @@ internal fun MainActivity.viewHeader(header: JSONObject?, badges: org.json.JSONA
     val card = header?.optJSONObject("card")?.let { c ->
         Theme.withVars(mapOf("card-text-align" to if (center) "center" else "start")) { Cards.create(c, p) } }
     val hasBadges = badges != null && badges.length() > 0
-    if (card == null && !hasBadges) return null
+    // ab 2.27b7 (HP-079): Dynamic Badges sortieren sich in die Badge-Leiste ein; ohne Leiste wird eine angelegt
+    val dyn = Notifications.dynOnView(home)
+    if (card == null && !hasBadges && !dyn) return null
     val row = layout == "responsive" && card != null && wDp >= 768
-    val flow = if (hasBadges) Badges.row(badges!!, p).also { f -> f.align = if (row) 1 else if (center) 0 else -1; f.nowrap = scroll && !row } else null
+    val flow = if (hasBadges || dyn) (if (hasBadges) Badges.row(badges!!, p) else FlowRow(this))
+        .also { f -> f.align = if (row) 1 else if (center) 0 else -1; f.nowrap = scroll && !row } else null
     val badgeView: View? = flow?.let { f ->
         if (!f.nowrap) f else android.widget.HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER
@@ -220,5 +225,7 @@ internal fun MainActivity.viewHeader(header: JSONObject?, badges: org.json.JSONA
         }
         box.addView(v, lp)
     }
+    // Kopf nur für Dynamic Badges: ohne laufende Aktivität ausgeblendet
+    if (dyn && flow != null) Notifications.registerHeader(flow, if (card == null && !hasBadges) box else null)
     return box
 }

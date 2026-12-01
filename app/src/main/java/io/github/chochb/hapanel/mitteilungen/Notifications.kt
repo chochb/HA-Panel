@@ -48,6 +48,46 @@ object Notifications {
     /** ab 2.27 (HP-079): Dynamic Badges – weggewischte Live-Aktivitäten als leuchtende Badges unter der Kopfzeile. */
     private var dynBox: FlowRow? = null
 
+    // --- Dynamic Badges in der Badge-Leiste der Ansicht (ab 2.27b7, HP-079) ---
+    /** Anzeigen (sonst wie vor 2.27 nur Leuchtbalken), auf allen Seiten oder nur der Startseite, Einsortierung. */
+    fun dynEnabled(): Boolean = host?.prefs?.getBoolean("dyn_badges", true) ?: true
+    fun setDynEnabled(v: Boolean) { host?.prefs?.edit()?.putBoolean("dyn_badges", v)?.apply(); host?.render(true); refresh() }
+    val DYN_SCOPES = listOf("all", "home")
+    fun dynScopeLabel(s: String) = if (s == "home") "Nur Startseite" else "Alle Seiten"
+    fun dynScope(): String = host?.prefs?.getString("dyn_scope", "all")?.takeIf { it in DYN_SCOPES } ?: "all"
+    fun setDynScope(v: String) { host?.prefs?.edit()?.putString("dyn_scope", v)?.apply(); host?.render(true); refresh() }
+    val DYN_POS = listOf("center", "start", "end")
+    fun dynPosLabel(s: String) = when (s) { "start" -> "Links vom ersten"; "end" -> "Rechts vom letzten"; else -> "Mittig" }
+    fun dynPos(): String = host?.prefs?.getString("dyn_pos", "center")?.takeIf { it in DYN_POS } ?: "center"
+    fun setDynPos(v: String) { host?.prefs?.edit()?.putString("dyn_pos", v)?.apply(); fillHeaders() }
+    /** Badges dieser Ansicht in die Leiste einsortieren? */
+    fun dynOnView(home: Boolean): Boolean = dynEnabled() && (dynScope() == "all" || home)
+
+    private class Slot(val row: java.lang.ref.WeakReference<FlowRow>, val box: java.lang.ref.WeakReference<View>?)
+    private val slots = ArrayList<Slot>()
+    private val DYN_MARK = Any()
+
+    /** Badge-Leiste einer gebauten Ansicht anmelden; box: Kopf, der nur für Dynamic Badges besteht (leer ausblenden). */
+    fun registerHeader(row: FlowRow, box: View?) {
+        slots.removeAll { it.row.get() == null }
+        val sl = Slot(java.lang.ref.WeakReference(row), box?.let { java.lang.ref.WeakReference(it) })
+        slots += sl
+        fill(sl)
+    }
+
+    private fun fillHeaders() { slots.removeAll { it.row.get() == null }; for (sl in slots) fill(sl) }
+
+    private fun fill(sl: Slot) {
+        val a = host ?: return
+        val row = sl.row.get() ?: return
+        for (i in row.childCount - 1 downTo 0) if (row.getChildAt(i).tag === DYN_MARK) row.removeViewAt(i)
+        val dyn = if (dynEnabled()) items.filter { isLive(it) && it.optString("tag") in collapsed } else emptyList()
+        val fixed = row.childCount
+        var at = when (dynPos()) { "start" -> 0; "end" -> fixed; else -> fixed / 2 }
+        for (n in dyn) row.addView(dynBadge(a, n).apply { tag = DYN_MARK }, at++)
+        sl.box?.get()?.visibility = if (row.childCount == 0) View.GONE else View.VISIBLE
+    }
+
     // --- Lage und Wischrichtung (ab 1.80, Einstellungsseite) ---
     val POSITIONS = listOf("top", "center", "bottom")
     fun posLabel(s: String) = when (s) { "center" -> "Mitte"; "bottom" -> "Unten"; else -> "Oben" }
@@ -749,7 +789,7 @@ object Notifications {
             val live = running.filter { it.optString("tag") !in collapsed }.takeLast(5)
             // ab 1.83: Balken, solange Mitteilungen offen sind (live oder normal); stummgeschaltete leuchten nicht (1.82)
             // ab 2.27 (HP-079): eingeklappte Live-Aktivitäten stehen als Dynamic Badge da, der Balken nur für neue Mitteilungen
-            val glowing = items.filter { !muted(it.optString("tag")) && !(isLive(it) && it.optString("tag") in collapsed) }
+            val glowing = items.filter { !muted(it.optString("tag")) && !(dynEnabled() && isLive(it) && it.optString("tag") in collapsed) }
             glow?.let { g ->
                 if (glowing.isEmpty()) { g.stop(); g.visibility = View.GONE }
                 else {
@@ -762,15 +802,10 @@ object Notifications {
             (box.layoutParams as? LinearLayout.LayoutParams)?.let { it.topMargin = if (bannerTag == null && position() == "top") header else 0; box.layoutParams = it }
             for (n in live) box.addView(bannerView(a, n), LinearLayout.LayoutParams(minOf(a.resources.displayMetrics.widthPixels - a.dpi(24), a.dpi(560)),
                 ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = a.dpi(8) })
-            dynBox?.let { db ->
-                db.removeAllViews()
-                val dyn = running.filter { it.optString("tag") in collapsed }
-                for (n in dyn) db.addView(dynBadge(a, n))
-                db.visibility = if (dyn.isEmpty()) View.GONE else View.VISIBLE
-                (db.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
-                    lp.topMargin = if (live.isEmpty() && bannerTag == null && position() == "top") header + a.dpi(8) else a.dpi(8); db.layoutParams = lp }
-            }
+            // ab 2.27b7: Dynamic Badges stehen in der Badge-Leiste der Ansicht (fillHeaders), nicht mehr darüber
+            dynBox?.visibility = View.GONE
         }
+        fillHeaders()
         handler.removeCallbacks(expire)
         (items.mapNotNull { if (it.has("expires")) it.optLong("expires") else null } + listOf(mutedUntil()).filter { it > now })
             .minOrNull()?.let { handler.postDelayed(expire, maxOf(500L, it - now)) }

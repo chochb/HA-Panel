@@ -265,6 +265,12 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     // ab 1.78: Leuchtbalken für eingeklappte Live-Aktivitäten
     selectRow(mBox2, "mdi:led-strip-variant", "Live-Balken", { Notifications.GLOW_STYLES }, { Notifications.glowLabel(it) },
         { Notifications.glowStyle() }) { Notifications.setGlowStyle(it) }
+    // ab 2.27b7 (HP-079): Dynamic Badges in der Badge-Leiste der Ansicht
+    switchRow(mBox2, "mdi:shape-rounded-rectangle", "Dynamic Badges", { Notifications.dynEnabled() }) { Notifications.setDynEnabled(it) }
+    selectRow(mBox2, "mdi:view-carousel-outline", "Dynamic Badges zeigen auf", { Notifications.DYN_SCOPES }, { Notifications.dynScopeLabel(it) },
+        { Notifications.dynScope() }) { Notifications.setDynScope(it) }
+    selectRow(mBox2, "mdi:format-horizontal-align-center", "Dynamic Badges einsortieren", { Notifications.DYN_POS }, { Notifications.dynPosLabel(it) },
+        { Notifications.dynPos() }) { Notifications.setDynPos(it) }
     // ab 1.80: Lage und Wischrichtung der Mitteilungen
     selectRow(mBox2, "mdi:dock-top", "Position", { Notifications.POSITIONS }, { Notifications.posLabel(it) },
         { Notifications.position() }) { Notifications.setPosition(it) }
