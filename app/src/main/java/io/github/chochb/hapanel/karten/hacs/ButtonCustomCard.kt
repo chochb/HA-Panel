@@ -86,6 +86,7 @@ object ButtonCustomCard : CardType {
                 "tooltip",
                 "spinner",
                 "live_stream",
+                "show_live_stream",
                 "live_stream_fit_mode"
               ],
               "partial": ["styles", "state", "variables", "hidden"]
@@ -503,7 +504,9 @@ object ButtonCustomCard : CardType {
             }
             // live_stream (ab 2.27): Kamera als Hintergrund, Inhalt darüber
             liveFrame = null
-            str(cfg.opt("live_stream"))?.takeIf { Ha.domain(it) == "camera" }?.let { cam ->
+            // button-card selbst: show_live_stream: true mit Kamera als entity; live_stream: camera.x zusätzlich
+            (str(cfg.opt("live_stream")) ?: str(cfg.opt("entity"))?.takeIf { cfg.optBoolean("show_live_stream") })
+                ?.takeIf { Ha.domain(it) == "camera" }?.let { cam ->
                 val fl = android.widget.FrameLayout(ctx)
                 val iv = ImageView(ctx).apply { scaleType = if (cfg.optString("live_stream_fit_mode") == "contain") ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP }
                 fl.addView(iv, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
