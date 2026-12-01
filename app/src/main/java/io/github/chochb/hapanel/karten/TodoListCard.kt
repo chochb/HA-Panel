@@ -51,7 +51,8 @@ import java.time.temporal.WeekFields
  * Nicht umgesetzt: `theme`.
  */
 object TodoListCard : CardType {
-    override val types = setOf("todo-list")
+    // shopping-list: alter Typ, HA zeigt todo.shopping_list als To-do-Liste
+    override val types = setOf("todo-list", "shopping-list")
 
     /** Was die Prüfung der Integration zu diesem Typ wissen muss (Schlüssel, Werte, überflüssige Optionen). */
     override val specs = mapOf(
@@ -75,6 +76,7 @@ object TodoListCard : CardType {
               "superfluous": ["sort"]
             }
         """.trimIndent(),
+        "shopping-list" to """{"keys": ["title", "theme"]}""",
     )
 
     // TodoListEntityFeature
@@ -91,7 +93,8 @@ object TodoListCard : CardType {
     private val WARNING: Int get() = C.WARNING
 
     override fun create(card: JSONObject, p: Panel): View? {
-        val id = card.optString("entity").takeIf { Ha.domain(it) == "todo" } ?: return null
+        val id = (if (card.optString("type") == "shopping-list") card.optString("entity").ifEmpty { "todo.shopping_list" } else card.optString("entity"))
+            .takeIf { Ha.domain(it) == "todo" } ?: return null
         return TodoListView(p, card, id)
     }
 

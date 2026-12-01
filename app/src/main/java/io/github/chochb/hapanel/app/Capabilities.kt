@@ -10,6 +10,8 @@ object Capabilities {
         caps.put("app", "HA Panel").put("app_version", BuildConfigLite.VERSION)
         val cards = JSONObject()
         for (t in CardRegistry.ALL) for ((type, spec) in t.specs) cards.put(type, JSONObject(spec))
+        // ab 2.27 (HP-034): Typen aus Kartenpaketen
+        for ((type, spec) in CardPackages.specs()) if (!cards.has(type)) cards.put(type, spec)
         caps.put("cards", cards)
         val features = JSONObject()
         for (t in FeatureRegistry.ALL) for ((type, spec) in t.specs) features.put(type, org.json.JSONArray(spec))

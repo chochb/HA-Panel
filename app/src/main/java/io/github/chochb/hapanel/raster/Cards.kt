@@ -34,6 +34,8 @@ object Cards {
         val type = card.optString("type")
         val t = CardRegistry.of(type)
         if (t == null) {
+            // ab 2.27 (HP-034): Kartenpaket setzt den Typ aus vorhandenen Karten zusammen
+            CardPackages.resolve(card)?.takeIf { it.optString("type") != type && CardPackages.types.contains(it.optString("type")).not() }?.let { return create(it, p) }
             // Nicht unterstützt: schlichter Platzhalter an der Stelle der Karte (Layout bleibt wie in HA);
             // gemeldet wird über die Reparaturen der Integration. Sichtbarkeit wie bei echten Karten.
             Log.i(HaClient.TAG, "Karte nicht unterstuetzt: $type")
