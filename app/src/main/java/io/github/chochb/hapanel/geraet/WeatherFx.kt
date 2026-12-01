@@ -18,10 +18,19 @@ import kotlin.random.Random
  * scene = false: nur Effekte über dem Foto (Regen, Schnee, Hagel, Blitz, Nebel, Sterne, Sonnenschein).
  * scene = true: gezeichnetes Bild ohne Foto (Himmelsverlauf, Sonne/Mond, ziehende Wolken) plus Effekte.
  */
-class WeatherFx(ctx: Context, var scene: Boolean) : View(ctx) {
+class WeatherFx(ctx: Context, var scene: Boolean, private val effects: Boolean = true) : View(ctx) {
     var cond: String? = null
         set(v) { if (field != v) { field = v; seed() }; invalidate() }
     var night = false
+        set(v) { field = v; invalidate() }
+    /** Tageszeit (ab 2.27b3): day, dawn, dusk, night; aus der Sonnenhöhe (sun.sun) */
+    var phase = "day"
+        set(v) { field = v; invalidate() }
+    /** Sonnenhöhe in Grad (sun.sun elevation), steuert die Sonnenposition in der Szene */
+    var elevation = 45.0
+        set(v) { field = v; invalidate() }
+    /** Foto passt schon zur Tageszeit (eigenes Nacht-/Dämmerungsfoto): keine Tönung */
+    var photoMatchesPhase = false
         set(v) { field = v; invalidate() }
 
     private class P(var x: Float, var y: Float, var v: Float, var s: Float, var ph: Float)
@@ -37,8 +46,8 @@ class WeatherFx(ctx: Context, var scene: Boolean) : View(ctx) {
     private val hail get() = c == "hail"
     private val storm get() = c == "lightning" || c == "lightning-rainy" || c == "exceptional"
     private val fog get() = c == "fog"
-    private val stars get() = c == "clear-night" || (night && c == "partlycloudy")
-    private val sun get() = c == "sunny" || (!night && c == "partlycloudy")
+    private val stars get() = c == "clear-night" || (night && (c == "partlycloudy" || c == "sunny"))
+    private val sun get() = !night && (c == "sunny" || c == "partlycloudy")
     private val windy get() = c == "windy" || c == "windy-variant"
     private val cloudCount get() = when (c) {
         "partlycloudy" -> 3; "cloudy", "rainy", "snowy", "snowy-rainy", "hail", "fog" -> 6
@@ -62,7 +71,8 @@ class WeatherFx(ctx: Context, var scene: Boolean) : View(ctx) {
         val dt = if (last == 0L) 0f else min(0.1f, (now - last) / 1000f)
         last = now
         val t = now / 1000.0
-        if (scene) drawSky(cv, w, h, t)
+        if (scene) drawSky(cv, w, h, t) else if (!photoMatchesPhase) tint(cv, w, h)
+        if (!effects) return  // Stil „photo“: nur Tageszeit-Tönung, keine Bewegung
         drawClouds(cv, w, h, dt)
         if (sun && !scene) {
             // sanftes Licht oben rechts
@@ -121,29 +131,49 @@ class WeatherFx(ctx: Context, var scene: Boolean) : View(ctx) {
         if (isShown) postInvalidateDelayed(33)
     }
 
-    private fun drawSky(cv: Canvas, w: Float, h: Float, t: Double) {
-        val (top, bottom) = when {
-            storm || c == "pouring" -> 0xFF2B3140.toInt() to 0xFF4A5263.toInt()
-            night || c == "clear-night" -> 0xFF0B1230.toInt() to 0xFF1F2A55.toInt()
-            rain || hail || c == "cloudy" || fog -> 0xFF59657A.toInt() to 0xFF8D97A8.toInt()
-            snow -> 0xFF8E9BB0.toInt() to 0xFFD5DCE6.toInt()
-            else -> 0xFF2F7BD8.toInt() to 0xFF9CCBF5.toInt()
+    /** Tageszeit über dem Foto: Nacht dunkelblau, Morgen/Abend warmer Horizont (Fotos sind meist bei Tag aufgenommen). */
+    private fun tint(cv: Canvas, w: Float, h: Float) {
+        when (phase) {
+            "night" -> { paint.shader = LinearGradient(0f, 0f, 0f, h, Color.argb(170, 6, 10, 32), Color.argb(130, 12, 18, 45), Shader.TileMode.CLAMP) }
+            "dawn" -> { paint.shader = LinearGradient(0f, 0f, 0f, h, Color.argb(90, 40, 50, 110), Color.argb(110, 255, 160, 110), Shader.TileMode.CLAMP) }
+            "dusk" -> { paint.shader = LinearGradient(0f, 0f, 0f, h, Color.argb(110, 40, 30, 90), Color.argb(130, 255, 115, 70), Shader.TileMode.CLAMP) }
+            else -> return
         }
-        paint.shader = LinearGradient(0f, 0f, 0f, h, top, bottom, Shader.TileMode.CLAMP)
         cv.drawRect(0f, 0f, w, h, paint); paint.shader = null
-        val r = min(w, h) * 0.09f
-        val cx = w * 0.78f; val cy = h * 0.22f
-        if (sun || c == "windy" || c == "windy-variant") {
-            if (!night) {
-                paint.shader = RadialGradient(cx, cy, r * 3.2f, Color.argb(110, 255, 220, 120), Color.TRANSPARENT, Shader.TileMode.CLAMP)
-                cv.drawCircle(cx, cy, r * 3.2f, paint); paint.shader = null
-                paint.color = 0xFFFFD45A.toInt()
-                cv.drawCircle(cx, cy, r * (1f + 0.03f * sin(t * 1.2).toFloat()), paint)
+    }
+
+    /** Himmel nach Wetter und Tageszeit (Farbverläufe angelehnt an Wetter-Apps: Blau am Tag, Rosa-Orange am Horizont in der Dämmerung). */
+    private fun drawSky(cv: Canvas, w: Float, h: Float, t: Double) {
+        val grey = storm || c == "pouring" || rain || hail || c == "cloudy" || fog || snow
+        val cols: IntArray = when (phase) {
+            "night" -> if (grey) intArrayOf(0xFF14171F.toInt(), 0xFF262B36.toInt()) else intArrayOf(0xFF050A1F.toInt(), 0xFF0E1A3D.toInt(), 0xFF1F2E5C.toInt())
+            "dawn" -> if (grey) intArrayOf(0xFF4A5063.toInt(), 0xFF8C7F86.toInt()) else intArrayOf(0xFF27396B.toInt(), 0xFF8A6FA6.toInt(), 0xFFF2A07B.toInt(), 0xFFFFD29A.toInt())
+            "dusk" -> if (grey) intArrayOf(0xFF3C3F52.toInt(), 0xFF7E6A6E.toInt()) else intArrayOf(0xFF1C2350.toInt(), 0xFF6B4A8C.toInt(), 0xFFE8735A.toInt(), 0xFFFFB067.toInt())
+            else -> when {
+                storm || c == "pouring" -> intArrayOf(0xFF2B3140.toInt(), 0xFF4A5263.toInt())
+                rain || hail || c == "cloudy" || fog -> intArrayOf(0xFF59657A.toInt(), 0xFF8D97A8.toInt())
+                snow -> intArrayOf(0xFF8E9BB0.toInt(), 0xFFD5DCE6.toInt())
+                else -> intArrayOf(0xFF1F6FD1.toInt(), 0xFF4C97E6.toInt(), 0xFFA8D4F7.toInt())
             }
         }
-        if (night && (stars || c == "partlycloudy" || c == "clear-night")) {
-            paint.color = 0xFFF1EBD0.toInt(); cv.drawCircle(cx, cy, r * 0.8f, paint)
-            paint.color = top; cv.drawCircle(cx + r * 0.35f, cy - r * 0.2f, r * 0.7f, paint)
+        paint.shader = LinearGradient(0f, 0f, 0f, h, cols, null, Shader.TileMode.CLAMP)
+        cv.drawRect(0f, 0f, w, h, paint); paint.shader = null
+        val r = min(w, h) * 0.09f
+        // Sonne wandert mit der Höhe: Horizont (0°) bei 80 % der Höhe, 60° und mehr oben
+        val e = elevation.coerceIn(-8.0, 60.0).toFloat()
+        val cx = w * 0.72f; val cy = h * (0.8f - 0.65f * (e.coerceAtLeast(0f) / 60f))
+        val showSun = phase != "night" && (sun || c == "windy" || c == "windy-variant" || c == "clear-night" || (phase != "day" && !grey))
+        if (showSun) {
+            val warm = phase == "dawn" || phase == "dusk"
+            val glow = if (warm) Color.argb(150, 255, 170, 90) else Color.argb(110, 255, 220, 120)
+            paint.shader = RadialGradient(cx, cy, r * (if (warm) 4.5f else 3.2f), glow, Color.TRANSPARENT, Shader.TileMode.CLAMP)
+            cv.drawCircle(cx, cy, r * 4.5f, paint); paint.shader = null
+            paint.color = if (warm) 0xFFFFB45A.toInt() else 0xFFFFD45A.toInt()
+            cv.drawCircle(cx, cy, r * (1f + 0.03f * sin(t * 1.2).toFloat()), paint)
+        }
+        if (phase == "night" && !grey) {
+            paint.color = 0xFFF1EBD0.toInt(); cv.drawCircle(w * 0.78f, h * 0.22f, r * 0.8f, paint)
+            paint.color = cols[0]; cv.drawCircle(w * 0.78f + r * 0.35f, h * 0.22f - r * 0.2f, r * 0.7f, paint)
         }
     }
 

@@ -183,7 +183,7 @@ object PictureEntityCardType : CardType {
                   "fit_mode", "theme", "tap_action", "hold_action", "double_tap_action", "show_entity_picture"],
          "superfluous": ["state_image", "state_filter"]}
     """.trimIndent())
-    override fun defaultSize(card: JSONObject) = SectionGrid.LP(6, 0)
+    override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
 
     override fun create(card: JSONObject, p: Panel): View? {
         val ctx = p.act

@@ -114,8 +114,9 @@ object Saver {
             r.addView(photoNext, FrameLayout.LayoutParams(-1, -1))
             // ab 2.27 (HP-102): bewegtes Wetter – über dem Foto oder als gezeichnetes Bild
             val style = cfg.optString("weather_style", "photo_fx")
-            if (style != "photo" && cfg.optString("photos").lines().any { it.trim().lowercase() in setOf("wetter", "weather") })
-                fx = WeatherFx(a, style == "animated").also { r.addView(it, FrameLayout.LayoutParams(-1, -1)) }
+            // ab 2.27b3: auch Stil „photo“ bekommt die Ebene (nur Tageszeit-Tönung)
+            if (cfg.optString("photos").lines().any { it.trim().lowercase() in setOf("wetter", "weather") })
+                fx = WeatherFx(a, style == "animated", style != "photo").also { r.addView(it, FrameLayout.LayoutParams(-1, -1)) }
         }
         val col = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
@@ -344,9 +345,11 @@ object Saver {
     private var wxIndex: JSONObject? = null
     private var wxIndexAt = 0L
 
-    private fun repoPhotos(cond: String?, cb: (List<String>) -> Unit) {
-        fun from(ix: JSONObject?) = ix?.optJSONObject("photo")?.optJSONArray(cond ?: "")?.let { a -> (0 until a.length()).map { WX_REPO + a.optString(it) } }.orEmpty()
-        if (wxIndex != null && System.currentTimeMillis() - wxIndexAt < 12 * 3600_000L) { cb(from(wxIndex)); return }
+    /** Erster Schlüssel aus [keys] mit Fotos; cb(schlüssel, urls). */
+    private fun repoPhotos(keys: List<String>, cb: (String?, List<String>) -> Unit) {
+        fun list(ix: JSONObject?, k: String) = ix?.optJSONObject("photo")?.optJSONArray(k)?.let { a -> (0 until a.length()).map { WX_REPO + a.optString(it) } }.orEmpty()
+        fun pick(ix: JSONObject?) { for (k in keys) { val l = list(ix, k); if (l.isNotEmpty()) { cb(k, l); return } }; cb(null, emptyList()) }
+        if (wxIndex != null && System.currentTimeMillis() - wxIndexAt < 12 * 3600_000L) { pick(wxIndex); return }
         Thread {
             val ix = runCatching {
                 val c = java.net.URL(WX_REPO + "index.json").openConnection() as java.net.HttpURLConnection
@@ -354,7 +357,7 @@ object Saver {
                 if (c.responseCode != 200) throw java.io.IOException("HTTP ${c.responseCode}")
                 JSONObject(c.inputStream.bufferedReader().use { it.readText() })
             }.onFailure { AppLog.add("Wetterbilder: ${it.javaClass.simpleName} ${it.message}") }.getOrNull()
-            handler.post { if (ix != null) { wxIndex = ix; wxIndexAt = System.currentTimeMillis() }; cb(from(ix ?: wxIndex)) }
+            handler.post { if (ix != null) { wxIndex = ix; wxIndexAt = System.currentTimeMillis() }; pick(ix ?: wxIndex) }
         }.start()
     }
 
@@ -446,25 +449,45 @@ object Saver {
             val wid = cfg.optString("weather").ifEmpty { null }
             fun pick(slot: String, cond: String?, label: String) {
                 val query = WX_TAGS[cond] ?: "landscape nature"
-                val night = cond == "clear-night" || (slot == "now" && a.panelReady && a.panel.state("sun.sun")?.state == "below_horizon")
+                // ab 2.27b3: Tageszeit aus der Sonnenhöhe (Morgen/Abend = -6° … 8°), Vorhersage-Tage immer Tag
+                val sun = if (slot == "now" && a.panelReady) a.panel.state("sun.sun") else null
+                val elev = sun?.attrs?.optDouble("elevation", Double.NaN)?.takeUnless { it.isNaN() }
+                val phase = when {
+                    slot != "now" -> "day"
+                    elev == null -> if (sun?.state == "below_horizon" || cond == "clear-night") "night" else "day"
+                    elev < -6 -> "night"
+                    elev < 8 -> if (sun.attrs.optBoolean("rising")) "dawn" else "dusk"
+                    else -> "day"
+                }
+                val night = phase == "night" || (slot == "now" && cond == "clear-night")
                 caption?.text = listOf(label, condName(cond)).filter { it.isNotEmpty() }.joinToString(" · ")
                 caption?.visibility = View.VISIBLE
-                fx?.let { f -> f.night = night; f.cond = cond ?: "cloudy" }
+                fx?.let { f -> f.night = night; f.phase = if (night) "night" else phase; f.elevation = elev ?: if (night) -20.0 else 45.0; f.cond = cond ?: "cloudy" }
                 if (fx?.scene == true) {
                     // gezeichnetes Wetterbild: Fotoebenen ausblenden
                     photo?.animate()?.alpha(0f)?.setDuration(800)?.start(); photoNext?.animate()?.alpha(0f)?.setDuration(800)?.start()
                     handler.postDelayed(nextPhoto, cfg.optInt("photo_interval", 30).coerceAtLeast(5) * 1000L)
                     return
                 }
-                fun wxList(cb: (List<String>) -> Unit) = repoPhotos(cond) { rl -> if (rl.isNotEmpty()) cb(rl.shuffled()) else weatherPhotos(query, cb) }
+                // Fotos je Tageszeit: zuerst „zustand@phase“ (z. B. rainy@night), nachts sunny/partlycloudy → clear-night; sonst Tagfoto mit Tönung
+                val ph = if (night) "night" else phase
+                val keys = buildList {
+                    if (ph != "day") add("$cond@$ph")
+                    if (ph == "night" && (cond == "sunny" || cond == "partlycloudy")) add("clear-night")
+                    if (ph != "day" && cond != "clear-night") add("any@$ph")
+                }
+                fun wxList(cb: (List<String>) -> Unit) = repoPhotos(keys + listOfNotNull(cond)) { k, rl ->
+                    fx?.photoMatchesPhase = ph == "day" || (k != null && (k != cond || cond == "clear-night"))
+                    if (rl.isNotEmpty()) cb(rl.shuffled()) else weatherPhotos(query, cb)
+                }
                 wxList { list ->
                     if (photo !== iv && photoNext !== iv) return@wxList
                     if (list.isEmpty()) { handler.postDelayed(nextPhoto, 60_000L); return@wxList }
                     val prev = wxChosen[slot]
                     // gleiches Wetter → gleiches Foto; jetzt und Vorhersage mit gleichem Wetter → verschiedene Fotos
-                    val url = if (prev != null && prev.first == query) prev.second
+                    val url = if (prev != null && prev.first == "$query@$ph") prev.second
                         else list.firstOrNull { u -> wxChosen.values.none { it.second == u } } ?: list.first()
-                    wxChosen[slot] = query to url
+                    wxChosen[slot] = "$query@$ph" to url
                     load(url)
                 }
             }
