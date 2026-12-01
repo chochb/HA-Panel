@@ -139,7 +139,12 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
             // ab 1.76 (HP-074/HP-075): Mitteilungen und Live-Aktivitäten (Integration ab 0.41.0)
             "notify" -> runOnUiThread { Notifications.add(ev.optJSONObject("notification")) }
             "notify_clear" -> runOnUiThread { Notifications.clear(ev.optString("tag")) }
-            "notify_sync" -> runOnUiThread { Notifications.sync(ev.optJSONArray("notifications"), if (ev.has("mute")) ev.optLong("mute") else null) }
+            "notify_sync" -> runOnUiThread {
+                // ab 2.28: Dynamic-Badge-Einstellungen aus der Integration (0.59.0); ältere senden keine
+                Notifications.applyDyn(ev.optJSONObject("badges"))
+                Notifications.sync(ev.optJSONArray("notifications"), if (ev.has("mute")) ev.optLong("mute") else null)
+            }
+            "notify_badges" -> runOnUiThread { Notifications.applyDyn(ev.optJSONObject("badges")) }
             // ab 1.82: Schalter „Mitteilungen stumm“ (Integration ab 0.42.0)
             "notify_mute" -> runOnUiThread { Notifications.setMute(ev.optLong("mute"), report = false) }
             "set_screen" -> runOnUiThread {

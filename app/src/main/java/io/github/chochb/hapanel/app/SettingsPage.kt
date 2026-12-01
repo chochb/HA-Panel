@@ -266,8 +266,7 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
         { Notifications.glowStyle() }) { Notifications.setGlowStyle(it) }
     // ab 2.27b7 (HP-079): Dynamic Badges in der Badge-Leiste der Ansicht
     switchRow(mBox2, "mdi:shape-rounded-rectangle", "Dynamic Badges", { Notifications.dynEnabled() }) { Notifications.setDynEnabled(it) }
-    selectRow(mBox2, "mdi:view-carousel-outline", "Dynamic Badges zeigen auf", { Notifications.DYN_SCOPES }, { Notifications.dynScopeLabel(it) },
-        { Notifications.dynScope() }) { Notifications.setDynScope(it) }
+    switchRow(mBox2, "mdi:view-sequential-outline", "Badge-Leiste einblenden, wenn keine da", { Notifications.dynRow() }) { Notifications.setDynRow(it) }
     selectRow(mBox2, "mdi:format-horizontal-align-center", "Dynamic Badges einsortieren", { Notifications.DYN_POS }, { Notifications.dynPosLabel(it) },
         { Notifications.dynPos() }) { Notifications.setDynPos(it) }
     // ab 1.80: Lage und Wischrichtung der Mitteilungen

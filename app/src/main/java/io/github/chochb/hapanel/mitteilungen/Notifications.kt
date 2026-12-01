@@ -51,17 +51,39 @@ object Notifications {
     // --- Dynamic Badges in der Badge-Leiste der Ansicht (ab 2.27b7, HP-079) ---
     /** Anzeigen (sonst wie vor 2.27 nur Leuchtbalken), auf allen Seiten oder nur der Startseite, Einsortierung. */
     fun dynEnabled(): Boolean = host?.prefs?.getBoolean("dyn_badges", true) ?: true
-    fun setDynEnabled(v: Boolean) { host?.prefs?.edit()?.putBoolean("dyn_badges", v)?.apply(); host?.render(true); refresh() }
-    val DYN_SCOPES = listOf("all", "home")
-    fun dynScopeLabel(s: String) = if (s == "home") "Nur Startseite" else "Alle Seiten"
-    fun dynScope(): String = host?.prefs?.getString("dyn_scope", "all")?.takeIf { it in DYN_SCOPES } ?: "all"
-    fun setDynScope(v: String) { host?.prefs?.edit()?.putString("dyn_scope", v)?.apply(); host?.render(true); refresh() }
+    fun setDynEnabled(v: Boolean) { host?.prefs?.edit()?.putBoolean("dyn_badges", v)?.apply(); dynChanged() }
+    /** ab 2.28: fehlt der Ansicht die Badge-Leiste, eine für Dynamic Badges einblenden (sonst dort keine) */
+    fun dynRow(): Boolean = host?.prefs?.getBoolean("dyn_row", true) ?: true
+    fun setDynRow(v: Boolean) { host?.prefs?.edit()?.putBoolean("dyn_row", v)?.apply(); dynChanged() }
+    /** ab 2.28: Seiten (Pfad oder Nummer), auf denen Dynamic Badges erscheinen; leer = alle (Einstellung in HA) */
+    fun dynViews(): List<String> = host?.prefs?.getString("dyn_views", "")?.split('\n')?.filter { it.isNotEmpty() } ?: emptyList()
     val DYN_POS = listOf("center", "start", "end")
     fun dynPosLabel(s: String) = when (s) { "start" -> "Links vom ersten"; "end" -> "Rechts vom letzten"; else -> "Mittig" }
     fun dynPos(): String = host?.prefs?.getString("dyn_pos", "center")?.takeIf { it in DYN_POS } ?: "center"
-    fun setDynPos(v: String) { host?.prefs?.edit()?.putString("dyn_pos", v)?.apply(); fillHeaders() }
-    /** Badges dieser Ansicht in die Leiste einsortieren? */
-    fun dynOnView(home: Boolean): Boolean = dynEnabled() && (dynScope() == "all" || home)
+    fun setDynPos(v: String) { host?.prefs?.edit()?.putString("dyn_pos", v)?.apply(); fillHeaders(); reportDyn() }
+    /** Badges dieser Ansicht in die Leiste einsortieren? keys: Pfad und Nummer der Ansicht; hasBadges: eigene Badges */
+    fun dynOnView(keys: Collection<String>, hasBadges: Boolean = true): Boolean =
+        dynEnabled() && dynViews().let { v -> v.isEmpty() || keys.any { it in v } } && (hasBadges || dynRow())
+
+    private fun dynChanged(report: Boolean = true) { host?.render(true); refresh(); if (report) reportDyn() }
+
+    /** ab 2.28: Einstellungen auch in der Integration (Seitenleiste); Änderungen am Display melden (op „badges“). */
+    fun dynJson(): JSONObject = JSONObject().put("enabled", dynEnabled()).put("row", dynRow())
+        .put("views", org.json.JSONArray(dynViews())).put("pos", dynPos())
+    private fun reportDyn() { send(JSONObject().put("op", "badges").put("badges", dynJson())) }
+
+    /** Von der Integration (notify_sync / notify_badges): übernehmen, ohne zurückzumelden. */
+    fun applyDyn(b: JSONObject?) {
+        b ?: return
+        val e = host?.prefs?.edit() ?: return
+        if (b.has("enabled")) e.putBoolean("dyn_badges", b.optBoolean("enabled", true))
+        if (b.has("row")) e.putBoolean("dyn_row", b.optBoolean("row", true))
+        b.optJSONArray("views")?.let { a -> e.putString("dyn_views", (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() }.joinToString("\n")) }
+        b.optString("pos").takeIf { it in DYN_POS }?.let { e.putString("dyn_pos", it) }
+        val before = dynJson().toString()
+        e.apply()
+        if (dynJson().toString() != before) dynChanged(report = false)
+    }
 
     private class Slot(val row: java.lang.ref.WeakReference<FlowRow>, val box: java.lang.ref.WeakReference<View>?)
     private val slots = ArrayList<Slot>()

@@ -57,9 +57,10 @@ internal fun MainActivity.buildPageInner(view: JSONObject, p: Panel): LinearLayo
     fun addHead(v: View) { add(v, if (headerFirst) rowGap else 8); headerFirst = false }
 
     // Kopf der Ansicht (hui-view-header): Titelkarte und Badges, ab 2.13 (HP-094) mit allen Optionen
-    // ab 2.27b7 (HP-079): Startseite für „Dynamic Badges nur auf der Startseite“
-    val home = config?.optJSONArray("views")?.let { vs -> wakeView()?.let { vs.optJSONObject(it) } } === view
-    viewHeader(view.optJSONObject("header"), view.optJSONArray("badges"), p, wDp, home)?.let { addHead(it) }
+    // ab 2.28: Pfad und Nummer der Ansicht für „Dynamic Badges auf diesen Seiten“ (Einstellung in HA)
+    val vKeys = config?.optJSONArray("views")?.let { vs -> (0 until vs.length()).firstOrNull { vs.optJSONObject(it) === view } }
+        ?.let { i -> listOfNotNull(i.toString(), view.optString("path").ifEmpty { null }) } ?: listOfNotNull(view.optString("path").ifEmpty { null })
+    viewHeader(view.optJSONObject("header"), view.optJSONArray("badges"), p, wDp, vKeys)?.let { addHead(it) }
 
     val footers = ArrayList<Pair<View, JSONObject>>()
     p.footerHost = { v, c -> footers += v to c }
@@ -188,7 +189,7 @@ internal fun MainActivity.addStatus(root: FrameLayout) {
  * - badges_wrap: wrap (Standard) | scroll (eine Zeile mit seitlichem Bildlauf; responsive breit wieder Umbruch)
  * Abstände wie .layout (gap 16px senkrecht, 8px waagrecht), Titel höchstens 700 px breit.
  */
-internal fun MainActivity.viewHeader(header: JSONObject?, badges: org.json.JSONArray?, p: Panel, wDp: Int, home: Boolean = false): View? {
+internal fun MainActivity.viewHeader(header: JSONObject?, badges: org.json.JSONArray?, p: Panel, wDp: Int, viewKeys: Collection<String> = emptyList()): View? {
     val layout = header?.optString("layout")?.ifEmpty { null } ?: "center"
     val top = header?.optString("badges_position") == "top"
     val scroll = header?.optString("badges_wrap") == "scroll"
@@ -197,7 +198,7 @@ internal fun MainActivity.viewHeader(header: JSONObject?, badges: org.json.JSONA
         Theme.withVars(mapOf("card-text-align" to if (center) "center" else "start")) { Cards.create(c, p) } }
     val hasBadges = badges != null && badges.length() > 0
     // ab 2.27b7 (HP-079): Dynamic Badges sortieren sich in die Badge-Leiste ein; ohne Leiste wird eine angelegt
-    val dyn = Notifications.dynOnView(home)
+    val dyn = Notifications.dynOnView(viewKeys, hasBadges)
     if (card == null && !hasBadges && !dyn) return null
     val row = layout == "responsive" && card != null && wDp >= 768
     val flow = if (hasBadges || dyn) (if (hasBadges) Badges.row(badges!!, p) else FlowRow(this))
