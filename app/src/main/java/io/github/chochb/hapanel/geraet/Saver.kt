@@ -63,6 +63,8 @@ object Saver {
     /** ab 2.20: zweite Ebene zum Überblenden; die Bilder wechseln zwischen [photo] (sichtbar) und [photoNext] */
     private var photoNext: ImageView? = null
     private var caption: TextView? = null
+    /** ab 2.29b3: Abdunklung hinter den Inhalten, Stärke nach Bildhelligkeit */
+    private var scrim: Scrim? = null
     private var photos: MutableList<String> = mutableListOf()
     private var photoIdx = 0
     private var prevView: Int? = null
@@ -200,6 +202,7 @@ object Saver {
             mediaRows += MediaRow(id, row, cv, t)
             targets += row to id
         }
+        if (photosMode) scrim = Scrim(a).also { it.targets = cells.values.toList(); r.addView(it, FrameLayout.LayoutParams(-1, -1)) }
         val grid = SlotGrid(a, cells).apply { setPadding(pad, pad, pad, pad) }
         content = grid
         r.addView(grid, FrameLayout.LayoutParams(-1, -1))
@@ -239,7 +242,7 @@ object Saver {
         val c = act?.client
         watches.forEach { c?.unsubscribe(it) }; watches.clear()
         root?.let { (it.parent as? ViewGroup)?.removeView(it) }
-        root = null; content = null; clockText = null; clockView = null; dateText = null; weatherText = null; weatherIcon = null; photo = null; photoNext = null; caption = null; fx = null
+        root = null; content = null; clockText = null; clockView = null; dateText = null; weatherText = null; weatherIcon = null; photo = null; photoNext = null; caption = null; scrim = null; fx = null
         infoRows.clear(); mediaRows.clear(); targets.clear(); kenBurns?.cancel(); kenBurns = null; shownUrl = null
     }
 
@@ -512,6 +515,7 @@ object Saver {
             Images.load(u, next, size, useCache = false) { ok ->
                 if (!ok) { AppLog.add("Bildschirmschoner: Bild nicht ladbar"); if (mode == "off") handler.postDelayed(nextPhoto, 30_000L); return@load }
                 shownUrl = url
+                scrim?.measure(next)
                 // ab 2.20: weich überblenden, danach tauschen die Ebenen die Rollen; ab 2.27b8 Übergang und Dauer wählbar
                 val old = photo
                 val tr = transition()
@@ -668,6 +672,58 @@ private class SlotGrid(ctx: Context, cells: Map<String, View>) : LinearLayout(ct
             c.pivotX = when (g and Gravity.HORIZONTAL_GRAVITY_MASK) { Gravity.START, Gravity.LEFT -> 0f; Gravity.END, Gravity.RIGHT -> cw.toFloat(); else -> cw / 2f }
             c.pivotY = when (g and Gravity.VERTICAL_GRAVITY_MASK) { Gravity.TOP -> 0f; Gravity.BOTTOM -> ch.toFloat(); else -> ch / 2f }
             c.scaleX = k; c.scaleY = k
+        }
+    }
+}
+
+/**
+ * ab 2.29b3: Lesbarkeit auf hellen Fotos. Hinter jedem belegten Feld ein weicher, runder Verlauf nach Schwarz;
+ * die Stärke folgt der mittleren Helligkeit des Fotos unter dem Feld (dunkle Bilder: fast keine Abdunklung).
+ */
+private class Scrim(ctx: Context) : View(ctx) {
+    var targets: List<View> = emptyList()
+    private val strength = HashMap<View, Float>()
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val me = IntArray(2); private val loc = IntArray(2)
+
+    /** Helligkeit unter jedem Feld aus dem Bild der Ebene (centerCrop) messen. */
+    fun measure(iv: ImageView) {
+        val bmp = (iv.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap ?: return
+        if (bmp.config == android.graphics.Bitmap.Config.HARDWARE || width == 0 || height == 0) return
+        val sc = maxOf(width.toFloat() / bmp.width, height.toFloat() / bmp.height)
+        val ox = (width - bmp.width * sc) / 2f; val oy = (height - bmp.height * sc) / 2f
+        getLocationOnScreen(me)
+        strength.clear()
+        for (t in targets) {
+            if (t.width == 0) continue
+            t.getLocationOnScreen(loc)
+            val x0 = loc[0] - me[0]; val y0 = loc[1] - me[1]
+            var sum = 0f; var n = 0
+            for (i in 0..7) for (j in 0..5) {
+                val bx = ((x0 + t.width * (i + 0.5f) / 8f - ox) / sc).toInt().coerceIn(0, bmp.width - 1)
+                val by = ((y0 + t.height * (j + 0.5f) / 6f - oy) / sc).toInt().coerceIn(0, bmp.height - 1)
+                val c = runCatching { bmp.getPixel(bx, by) }.getOrNull() ?: continue
+                sum += (0.2126f * Color.red(c) + 0.7152f * Color.green(c) + 0.0722f * Color.blue(c)) / 255f; n++
+            }
+            if (n > 0) strength[t] = ((sum / n - 0.25f) / 0.5f).coerceIn(0f, 1f) * 0.6f
+        }
+        invalidate()
+    }
+
+    override fun onDraw(c: android.graphics.Canvas) {
+        getLocationOnScreen(me)
+        for (t in targets) {
+            val s = strength[t] ?: continue
+            if (s < 0.02f || t.width == 0) continue
+            t.getLocationOnScreen(loc)
+            val sx = t.scaleX.takeIf { it > 0f } ?: 1f
+            val w = t.width * sx; val h = t.height * sx
+            val cx = loc[0] - me[0] + w / 2f; val cy = loc[1] - me[1] + h / 2f
+            val rad = maxOf(w, h) * 0.75f + 48f
+            val a = (s * 255).toInt()
+            paint.shader = android.graphics.RadialGradient(cx, cy, rad, intArrayOf(Color.argb(a, 0, 0, 0), Color.argb(a * 6 / 10, 0, 0, 0), Color.TRANSPARENT),
+                floatArrayOf(0f, 0.55f, 1f), android.graphics.Shader.TileMode.CLAMP)
+            c.drawCircle(cx, cy, rad, paint)
         }
     }
 }

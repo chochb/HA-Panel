@@ -38,6 +38,8 @@ object HaUi {
     val DISABLED: Int get() = C.DISABLED
 
     fun alpha(c: Int, a: Float) = (c and 0x00FFFFFF) or ((a * 255).toInt() shl 24)
+    /** ab 2.29b3 (HP-105): Deckkraft wie CSS opacity auf eine Farbe mit eigenem Alpha (z. B. rgba(208,208,208,0.5) × 0,2). */
+    fun mul(c: Int, a: Float) = alpha(c, (c ushr 24) / 255f * a)
 
     /** ha-control-button: --control-button-background-color (Standard disabled-color) mit --control-button-background-opacity (0,2). */
     val BUTTON: Int get() = Theme.color("control-button-background-color", DISABLED)
@@ -284,7 +286,7 @@ class HaSlider(ctx: Context, private val onCommit: (Float) -> Unit) : View(ctx) 
             if (shader == null) shader = LinearGradient(0f, 0f, width.toFloat(), 0f, g, null, Shader.TileMode.CLAMP)
             p.shader = shader; c.drawRect(rect, p); p.shader = null
         } else {
-            p.color = HaUi.alpha(color, 0.2f); c.drawRect(rect, p)
+            p.color = HaUi.mul(color, 0.2f); c.drawRect(rect, p)
             // ha-control-slider .slider-track-bar: Ende gerundet mit min(--control-slider-border-radius, --ha-border-radius-md)
             val br = minOf(rad, context.dpf(Theme.len("var(--ha-border-radius-md)") ?: 8f))
             p.color = color; c.drawRoundRect(-br, 0f, width * frac, height.toFloat(), br, br, p)
@@ -311,7 +313,7 @@ class HaSlider(ctx: Context, private val onCommit: (Float) -> Unit) : View(ctx) 
             if (shader == null) shader = LinearGradient(0f, height.toFloat(), 0f, 0f, g, null, Shader.TileMode.CLAMP)
             p.shader = shader; c.drawRect(rect, p); p.shader = null
         } else {
-            p.color = HaUi.alpha(color, 0.2f); c.drawRect(rect, p)
+            p.color = HaUi.mul(color, 0.2f); c.drawRect(rect, p)
             val br = minOf(rad, context.dpf(Theme.len("var(--ha-border-radius-md)") ?: 8f))
             p.color = color; c.drawRoundRect(0f, top, width.toFloat(), height.toFloat() + br, br, br, p)
         }

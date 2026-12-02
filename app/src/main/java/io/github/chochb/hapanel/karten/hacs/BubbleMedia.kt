@@ -42,8 +42,10 @@ object BubbleMedia {
             val full = card.optBoolean("main_buttons_full_width", card.optString("main_buttons_position") == "bottom")
             val radius = Theme.px("bubble-media-player-border-radius") ?: Theme.px("bubble-border-radius") ?: 28f
             val bg = Theme.color(arrayOf("bubble-media-player-main-background-color", "bubble-main-background-color", "background-color-2", "secondary-background-color"), C.BTN)
+            // bubble-card: .bubble-media-button nur --bubble-media-player-button-background-color (sonst transparent);
+            // die lange Ersatzkette gilt nur für volle Breite unten (.full-width > .bubble-media-button), HP-105
             val btnBg = Theme.colorOrNull("bubble-media-player-button-background-color")
-                ?: Theme.color(arrayOf("bubble-main-buttons-background-color", "bubble-sub-button-background-color", "bubble-icon-background-color", "bubble-secondary-background-color", "card-background-color", "ha-card-background"), C.BTN)
+                ?: if (!(bottom && full)) Color.TRANSPARENT else Theme.color(arrayOf("bubble-main-buttons-background-color", "bubble-sub-button-background-color", "bubble-icon-background-color", "bubble-secondary-background-color", "card-background-color", "ha-card-background"), C.BTN)
             // --bubble-accent-color, sonst --bubble-default-color (bubble-card: 0,7 × rgb(0,145,255) + 0,3 × --primary-background-color);
             // im HA-Vergleich mit Deckkraft 0,5 gezeichnet (21.11.2026)
             val accent = Theme.colorOrNull("bubble-accent-color") ?: run {

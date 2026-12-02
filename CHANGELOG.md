@@ -3,6 +3,16 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.29b3 (beta)
+
+- Screensaver photos: a soft dark gradient behind clock, weather and infos keeps them readable on bright photos;
+  its strength follows the brightness of the photo underneath (dark photos stay untouched).
+- Bubble media player: the main buttons have no background unless the theme sets
+  `--bubble-media-player-button-background-color` (as bubble-card; full-width bottom buttons unchanged) (HP-105).
+- Tile card: the icon background only shows when the icon is tappable (toggle domains or an `icon_tap_action`), as in HA (HP-105).
+- Tile features and sliders: background opacity is applied on top of the colour's own alpha, as CSS opacity does
+  (inactive colours with transparency were drawn too bright) (HP-105).
+
 ## 2.29b2 (beta)
 
 - Dictation uses Android's own speech recognition when the device has one installed, otherwise HA Assist as before
