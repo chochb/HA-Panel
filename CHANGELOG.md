@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.29b5 (beta)
+
+Needs integration **0.61.0b5**.
+- Weather photos from Pixabay instead of Pexels; the images are served by HA (Pixabay forbids hotlinking), the
+  photographer is credited in the caption.
+
 ## 2.29b4 (beta)
 
 Needs integration **0.61.0b4** for Pexels.
