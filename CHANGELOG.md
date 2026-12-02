@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.29b4 (beta)
+
+Needs integration **0.61.0b4** for Pexels.
+- Screensaver weather photos from Pexels when chosen as photo source: the integration searches with your key by
+  condition and time of day; the photographer is credited in the caption. Falls back to the HA Panel photos.
+
 ## 2.29b3 (beta)
 
 - Screensaver photos: a soft dark gradient behind clock, weather and infos keeps them readable on bright photos;

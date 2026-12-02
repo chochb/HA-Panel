@@ -428,6 +428,27 @@ object Saver {
         }.start()
     }
 
+    /** ab 2.29b4: Pexels-Treffer je Suche (Integration speichert 12 h) und Fotograf je Bildadresse (Namensnennung). */
+    private val pxCache = HashMap<String, Pair<Long, List<String>>>()
+    private val pxCredit = HashMap<String, String>()
+
+    private fun pexelsPhotos(a: MainActivity, cond: String, phase: String, cb: (List<String>) -> Unit) {
+        val dm = a.resources.displayMetrics
+        val orient = if (dm.widthPixels >= dm.heightPixels) "landscape" else "portrait"
+        val k = "$cond|$phase|$orient"
+        pxCache[k]?.let { if (System.currentTimeMillis() - it.first < 3 * 3600_000L) { cb(it.second); return } }
+        val c = a.client
+        val req = JSONObject().put("type", "hapanel/device/weather_photos").put("device_id", a.deviceId)
+            .put("condition", cond).put("phase", phase).put("orientation", orient)
+        if (c == null || a.deviceId.isEmpty() || c.request(req) { ok, msg ->
+                val arr = if (ok) msg.optJSONObject("result")?.optJSONArray("photos") else null
+                if (!ok) AppLog.add("Wetterfotos Pexels: ${msg.optJSONObject("error")?.optString("message")}")
+                val list = (0 until (arr?.length() ?: 0)).mapNotNull { i -> arr!!.optJSONObject(i)?.let { o ->
+                    o.optString("url").takeIf { it.startsWith("https://") }?.also { u -> o.optString("by").takeIf { it.isNotEmpty() }?.let { pxCredit[u] = it } } } }
+                handler.post { if (list.isNotEmpty()) pxCache[k] = System.currentTimeMillis() to list.shuffled(); cb(pxCache[k]?.second ?: emptyList()) }
+            } < 0) cb(emptyList())
+    }
+
     /** gewähltes Foto je Platz (now/day) und Suchbegriff: bleibt, bis sich das Wetter ändert */
     private val wxChosen = HashMap<String, Pair<String, String>>()
     private var forecast: Pair<Long, List<JSONObject>>? = null
@@ -579,9 +600,14 @@ object Saver {
                     if (ph == "night" && (cond == "sunny" || cond == "partlycloudy")) add("clear-night")
                     if (ph != "day" && cond != "clear-night") add("any@$ph")
                 }
-                fun wxList(cb: (List<String>) -> Unit) = repoPhotos(keys + listOfNotNull(cond)) { k, rl ->
+                fun repoList(cb: (List<String>) -> Unit) = repoPhotos(keys + listOfNotNull(cond)) { k, rl ->
                     fx?.photoMatchesPhase = ph == "day" || (k != null && (k != cond || cond == "clear-night"))
                     if (rl.isNotEmpty()) cb(rl.shuffled()) else weatherPhotos(query, cb)
+                }
+                // ab 2.29b4: Pexels über die Integration (Schlüssel bleibt in HA); ohne Treffer HA-Panel-Fotos
+                fun wxList(cb: (List<String>) -> Unit) {
+                    if (cfg.optString("weather_source") != "pexels") { repoList(cb); return }
+                    pexelsPhotos(a, cond ?: "cloudy", ph) { list -> if (list.isNotEmpty()) { fx?.photoMatchesPhase = true; cb(list) } else repoList(cb) }
                 }
                 wxList { list ->
                     if (photo !== iv && photoNext !== iv) return@wxList
@@ -591,6 +617,7 @@ object Saver {
                     val url = if (prev != null && prev.first == "$query@$ph") prev.second
                         else list.firstOrNull { u -> wxChosen.values.none { it.second == u } } ?: list.first()
                     wxChosen[slot] = "$query@$ph" to url
+                    pxCredit[url]?.let { by -> caption?.text = listOf(label, condName(cond), "Foto: $by / Pexels").filter { it.isNotEmpty() }.joinToString(" · ") }
                     load(url)
                 }
             }
