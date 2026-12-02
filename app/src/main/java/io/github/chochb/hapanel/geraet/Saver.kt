@@ -428,9 +428,8 @@ object Saver {
         }.start()
     }
 
-    /** ab 2.29b5: Pixabay-Treffer je Suche (Integration speichert 24 h) und Fotograf je Bildadresse (Namensnennung). */
+    /** ab 2.29b5: Pixabay-Treffer je Suche (Integration speichert 24 h); ab 2.29b7 ohne Fotografen-Angabe (privat genutzt). */
     private val pxCache = HashMap<String, Pair<Long, List<String>>>()
-    private val pxCredit = HashMap<String, String>()
 
     private fun onlinePhotos(a: MainActivity, cond: String, phase: String, cb: (List<String>) -> Unit) {
         val dm = a.resources.displayMetrics
@@ -444,7 +443,7 @@ object Saver {
                 val arr = if (ok) msg.optJSONObject("result")?.optJSONArray("photos") else null
                 if (!ok) AppLog.add("Wetterfotos Pixabay: ${msg.optJSONObject("error")?.optString("message")}")
                 val list = (0 until (arr?.length() ?: 0)).mapNotNull { i -> arr!!.optJSONObject(i)?.let { o ->
-                    o.optString("url").takeIf { it.startsWith("/api/hapanel/") }?.also { u -> o.optString("by").takeIf { it.isNotEmpty() }?.let { pxCredit[u] = it } } } }
+                    o.optString("url").takeIf { it.startsWith("/api/hapanel/") } } }
                 handler.post { if (list.isNotEmpty()) pxCache[k] = System.currentTimeMillis() to list.shuffled(); cb(pxCache[k]?.second ?: emptyList()) }
             } < 0) cb(emptyList())
     }
@@ -585,7 +584,8 @@ object Saver {
                 }
                 val night = phase == "night" || (slot == "now" && cond == "clear-night")
                 caption?.text = listOf(label, condName(cond)).filter { it.isNotEmpty() }.joinToString(" · ")
-                caption?.visibility = View.VISIBLE
+                // ab 2.29b7: „Jetzt · Bewölkt“ nicht doppelt, wenn das Wetter ohnehin angezeigt wird (Vorhersage-Bild behält es)
+                caption?.visibility = if (slot == "now" && weatherText != null) View.GONE else View.VISIBLE
                 fx?.let { f -> f.night = night; f.phase = if (night) "night" else phase; f.elevation = elev ?: if (night) -20.0 else 45.0; f.rising = sun?.attrs?.optBoolean("rising", true) ?: true; f.cond = cond ?: "cloudy" }
                 if (fx?.scene == true) {
                     // gezeichnetes Wetterbild: Fotoebenen ausblenden
@@ -617,7 +617,6 @@ object Saver {
                     val url = if (prev != null && prev.first == "$query@$ph") prev.second
                         else list.firstOrNull { u -> wxChosen.values.none { it.second == u } } ?: list.first()
                     wxChosen[slot] = "$query@$ph" to url
-                    pxCredit[url]?.let { by -> caption?.text = listOf(label, condName(cond), "Foto: $by / Pixabay").filter { it.isNotEmpty() }.joinToString(" · ") }
                     load(url)
                 }
             }

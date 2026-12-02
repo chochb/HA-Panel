@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.29b7 (beta)
+
+- Screensaver weather photos: no photographer credit in the caption; the caption ("Now · Cloudy") is hidden when the
+  weather is already shown on the screensaver (forecast photos keep their label).
+- Better matching Pixabay photos with integration 0.61.0b7 (night photos at night).
+
 ## 2.29b6 (beta)
 
 - Capabilities for repairs: state-label badge options (name, icon, image, actions, show_icon/show_state) and
