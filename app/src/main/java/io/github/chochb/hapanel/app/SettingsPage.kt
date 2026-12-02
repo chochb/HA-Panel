@@ -311,7 +311,7 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     val (gestCard, gBox) = card("Gesten", "mdi:gesture")
     for ((i, g) in Gestures.combos.withIndex())
         infoRow(gBox, if (g.action == "ha") "mdi:home-assistant" else "mdi:gesture-tap-hold", g.name,
-            { "${Gestures.label(g.seq)} · ${Gestures.actionLabel(g.action)}" }) { editGesture(i) }
+            { "${Gestures.label(g.seq)} · ${Gestures.actionLabel(g.action)}" + (if (g.target.isNotEmpty()) " ${g.target}" else "") }) { editGesture(i) }
     actionRow(gBox, "mdi:gesture-double-tap", "Neue Geste", "Aufnehmen") { editGesture(-1) }
 
     // --- Wiederherstellung ---

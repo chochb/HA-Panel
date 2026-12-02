@@ -19,6 +19,13 @@ internal fun MainActivity.setupVoice() {
     Voice.onAudio = { b -> sendVoice("audio", JSONObject().put("data", Base64.encodeToString(b, Base64.NO_WRAP))) }
     Voice.onStreamTimeout = { sendVoice("end") }
     Voice.start(applicationContext)
+    // ab 2.29 (HP-106): Spracheingabe für Textfelder
+    Dictate.send = { m ->
+        val c = client
+        if (c == null || !connected || deviceId.isEmpty()) false
+        else { c.request(m.put("device_id", deviceId)) { _, _ -> }; true }
+    }
+    Dictate.notify = { notify(it, 5000) }
 }
 
 private fun MainActivity.sendVoice(op: String, extra: JSONObject = JSONObject()): Boolean {

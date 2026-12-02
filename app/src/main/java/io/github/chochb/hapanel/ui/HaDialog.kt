@@ -146,7 +146,7 @@ class HaDialog(private val ctx: android.app.Activity, title: String, subtitle: S
             val idle = bg(Theme.parse("var(--input-idle-line-color, var(--secondary-text-color))") ?: C.DIM, 1)
             val focus = bg(C.PRIMARY, 2)
             background = idle
-            setOnFocusChangeListener { _, f -> background = if (f) focus else idle }
+            setOnFocusChangeListener { _, f -> background = if (f) focus else idle; Dictate.focus(this, f) }  // ab 2.29: Spracheingabe
         }
 
         /** dialog-box (Bestätigung): Titel, Text, Abbrechen + Bestätigen (danger = Warnfarbe). */

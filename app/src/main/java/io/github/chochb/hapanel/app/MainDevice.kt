@@ -132,7 +132,15 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
             "voice_config" -> runOnUiThread { ev.optJSONObject("config")?.let { Voice.configure(it) } }
             // ab 2.16 (HP-043): Bildschirmschoner (Integration ab 0.55.0)
             "saver_config" -> runOnUiThread { ev.optJSONObject("config")?.let { Saver.configure(this, it) } }
+            // ab 2.29 (HP-108): Gesten-Builder der Integration (ab 0.61.0)
+            "set_gestures" -> runOnUiThread {
+                val a = ev.optJSONArray("gestures") ?: org.json.JSONArray()
+                Gestures.save((0 until a.length()).mapNotNull { Gestures.Combo.of(a.optJSONObject(it)) }, remote = true)
+                if (viewIndex == SETTINGS_INDEX) refreshSettingsPage()
+            }
             "voice_event" -> runOnUiThread { onVoiceEvent(ev) }
+            // ab 2.29 (HP-106): Spracheingabe für Textfelder (Integration ab 0.61.0)
+            "dictate_event" -> runOnUiThread { Dictate.onEvent(ev) }
             "voice_announce" -> runOnUiThread { onVoiceAnnounce(ev) }
             // ab 1.93 (HP-086): in HA abgewählte Funktionen (Integration ab 0.45.0)
             "set_features" -> Hardware.setOff((0 until (ev.optJSONArray("off")?.length() ?: 0)).map { ev.getJSONArray("off").optString(it) })

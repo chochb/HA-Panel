@@ -87,7 +87,9 @@ object Backdrop {
         }
         val raw = Theme.raw("lovelace-background") ?: return parse("")
         val sp = parse(Theme.expand(raw, 0))
-        if (sp.color == null && sp.grad == null && sp.url == null && Theme.expand(raw, 0).isNotBlank()) Theme.noteUnparsed("lovelace-background", raw)
+        // ab 2.29 (HP-109): ungültiges url(…) (z. B. url(''…'')) verwirft auch der Browser – gleiche Wirkung, kein Befund
+        val ex = Theme.expand(raw, 0)
+        if (sp.color == null && sp.grad == null && sp.url == null && ex.isNotBlank() && !ex.contains("url(")) Theme.noteUnparsed("lovelace-background", raw)
         return sp
     }
 

@@ -401,6 +401,7 @@ object TodoListCard : CardType {
                     else enter  // Enter-Loslassen verbrauchen
                 }
             }
+            Dictate.attach(input)  // ab 2.29 (HP-106): Spracheingabe
             field.addView(input, LayoutParams(0, ctx.dpi(56), 1f))
             val plus = IconView(ctx, 24, false).apply {
                 set("mdi:plus", C.TEXT, false); isClickable = true

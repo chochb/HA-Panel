@@ -27,6 +27,8 @@ import java.util.Date
  * Gegen Einbrennen verschiebt sich der Inhalt jede Minute um wenige Pixel.
  */
 object Saver {
+    /** ab 2.29 (HP-110): Stellen im Raster (oben/mitte/unten × links/mitte/rechts) */
+    val SLOTS = setOf("tl", "tc", "tr", "ml", "c", "mr", "bl", "bc", "br")
     private val handler = Handler(Looper.getMainLooper())
     private var cfg = JSONObject()
     private var act: MainActivity? = null
@@ -118,24 +120,36 @@ object Saver {
             if (cfg.optString("photos").lines().any { it.trim().lowercase() in setOf("wetter", "weather") })
                 fx = WeatherFx(a, style == "animated", style != "photo").also { r.addView(it, FrameLayout.LayoutParams(-1, -1)) }
         }
-        val col = LinearLayout(a).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = if (photosMode) Gravity.START else Gravity.CENTER_HORIZONTAL
-            val pad = (minDim * 0.04f).toInt(); setPadding(pad, pad, pad, pad)
+        // ab 2.29 (HP-110): Inhalte im Raster 3×3 (positions), Größe je Inhalt (sizes); gleiche Stelle = untereinander
+        val pos = cfg.optJSONObject("positions") ?: JSONObject()
+        val sizes = cfg.optJSONObject("sizes") ?: JSONObject()
+        val defSlot = if (photosMode) "bl" else "c"
+        fun slot(e: String) = pos.optString(e).takeIf { it in SLOTS } ?: defSlot
+        fun k(e: String) = when (sizes.optString(e)) { "s" -> 0.7f; "l" -> 1.4f; else -> 1f }
+        fun hg(sl: String) = when (sl.last()) { 'l' -> Gravity.START; 'r' -> Gravity.END; else -> Gravity.CENTER_HORIZONTAL }
+        val cells = HashMap<String, LinearLayout>()
+        val pad = (minDim * 0.04f).toInt()
+        fun cell(e: String): LinearLayout = cells.getOrPut(slot(e)) {
+            LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = hg(slot(e)) }
         }
-        fun text(sizePx: Float, color: Int, bold: Boolean = false) = TextView(a).apply {
+        fun text(sizePx: Float, color: Int, e: String, bold: Boolean = false) = TextView(a).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_PX, sizePx); setTextColor(color); includeFontPadding = false
             typeface = Typeface.create(if (bold) "sans-serif-medium" else "sans-serif-light", Typeface.NORMAL)
             if (photosMode) setShadowLayer(sizePx * 0.08f, 0f, sizePx * 0.03f, 0xAA000000.toInt())
-            gravity = if (photosMode) Gravity.START else Gravity.CENTER_HORIZONTAL
+            gravity = hg(slot(e))
+        }
+        fun add(e: String, v: View, top: Float, w: Int = -2, h: Int = -2) {
+            val c = cell(e)
+            c.addView(v, LinearLayout.LayoutParams(w, h).apply { if (c.childCount > 0) topMargin = top.toInt(); gravity = hg(slot(e)) })
         }
         val big = minDim * (if (photosMode) 0.16f else 0.26f)
         val small = minDim * (if (photosMode) 0.045f else 0.055f)
         if (cfg.optString("clock") == "analog") {
-            val clock = AnalogClock(a, JSONObject().put("clock_size", "large").put("face_style", "numbers").put("border", true)
-                .put("ticks", "minute").put("show_seconds", cfg.optBoolean("seconds")), null, null)
+            val clock = AnalogClock(a, JSONObject().put("clock_size", "large").put("face_style", cfg.optString("face_style", "numbers_upright"))
+                .put("border", cfg.optBoolean("border", true)).put("ticks", cfg.optString("ticks", "minute"))
+                .put("seconds_motion", cfg.optString("seconds_motion", "continuous")).put("show_seconds", cfg.optBoolean("seconds")), null, null)
             val box = FrameLayout(a)
-            val want = minDim * (if (photosMode) 0.32f else 0.55f)
+            val want = minDim * (if (photosMode) 0.32f else 0.55f) * k("clock")
             val scale = want / (220 * dm.density)
             clock.scaleX = scale; clock.scaleY = scale
             box.addView(clock, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
@@ -143,30 +157,32 @@ object Saver {
             if (photosMode) box.background = android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.OVAL; setColor((C.BG and 0x00FFFFFF) or 0xCC000000.toInt())
             }
-            col.addView(box, LinearLayout.LayoutParams(want.toInt(), want.toInt()).apply { gravity = if (photosMode) Gravity.START else Gravity.CENTER_HORIZONTAL })
+            add("clock", box, 0f, want.toInt(), want.toInt())
             clockView = clock
         } else {
-            clockText = text(big, fg).also { col.addView(it) }
+            clockText = text(big * k("clock"), fg, "clock").also { add("clock", it, 0f) }
         }
-        if (cfg.optBoolean("date", true)) dateText = text(small * 1.2f, fg).also { col.addView(it, lp(small * 0.3f)) }
+        if (cfg.optBoolean("date", true)) dateText = text(small * 1.2f * k("date"), fg, "date").also { add("date", it, small * 0.3f) }
         if (cfg.optString("weather").isNotEmpty()) {
+            val kw = k("weather")
             val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            weatherIcon = text(small * 1.5f, fg).apply { typeface = Mdi.typeface; setPadding(0, 0, (small * 0.4f).toInt(), 0) }
-            weatherText = text(small * 1.2f, fg)
+            weatherIcon = text(small * 1.5f * kw, fg, "weather").apply { typeface = Mdi.typeface; setPadding(0, 0, (small * 0.4f * kw).toInt(), 0) }
+            weatherText = text(small * 1.2f * kw, fg, "weather")
             row.addView(weatherIcon); row.addView(weatherText)
-            col.addView(row, lp(small * 0.6f).apply { gravity = if (photosMode) Gravity.START else Gravity.CENTER_HORIZONTAL })
+            add("weather", row, small * 0.6f)
             targets += row to cfg.optString("weather")
         }
         val ents = cfg.optJSONArray("entities")
         for (i in 0 until (ents?.length() ?: 0)) {
             val id = ents!!.optString(i)
-            val t = text(small, dim)
-            col.addView(t, lp(if (i == 0) small * 0.9f else small * 0.25f))
+            val t = text(small * k("entities"), dim, "entities")
+            add("entities", t, if (i == 0) small * 0.9f else small * 0.25f)
             infoRows += id to t
         }
         // ab 2.22: Wiedergabe – Cover klein links, Titel/Künstler; ohne Tasten
         val media = cfg.optJSONArray("media")
         val showCover = cfg.optBoolean("media_cover", true)
+        val km = k("media")
         for (i in 0 until (media?.length() ?: 0)) {
             val id = media!!.optString(i)
             val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE }
@@ -174,19 +190,24 @@ object Saver {
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 clipToOutline = true
                 outlineProvider = object : android.view.ViewOutlineProvider() {
-                    override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, small * 0.25f) }
+                    override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, small * 0.25f * km) }
                 }
             } else null
-            val t = text(small, fg).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; maxWidth = (minDim * 0.7f).toInt() }
-            cv?.let { row.addView(it, LinearLayout.LayoutParams((small * 2.6f).toInt(), (small * 2.6f).toInt()).apply { marginEnd = (small * 0.5f).toInt() }) }
+            val t = text(small * km, fg, "media").apply { maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END; maxWidth = (minDim * 0.7f).toInt() }
+            cv?.let { row.addView(it, LinearLayout.LayoutParams((small * 2.6f * km).toInt(), (small * 2.6f * km).toInt()).apply { marginEnd = (small * 0.5f).toInt() }) }
             row.addView(t)
-            col.addView(row, lp(small * 0.6f).apply { gravity = if (photosMode) Gravity.START else Gravity.CENTER_HORIZONTAL })
+            add("media", row, small * 0.6f)
             mediaRows += MediaRow(id, row, cv, t)
             targets += row to id
         }
-        content = col
-        r.addView(col, FrameLayout.LayoutParams(-2, -2, if (photosMode) Gravity.START or Gravity.BOTTOM else Gravity.CENTER))
-        if (photosMode) caption = text(small, fg).apply { visibility = View.GONE }.also {
+        val grid = SlotGrid(a, cells).apply { setPadding(pad, pad, pad, pad) }
+        content = grid
+        r.addView(grid, FrameLayout.LayoutParams(-1, -1))
+        if (photosMode) caption = TextView(a).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, small); setTextColor(fg); includeFontPadding = false
+            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL); setShadowLayer(small * 0.08f, 0f, small * 0.03f, 0xAA000000.toInt())
+            visibility = View.GONE
+        }.also {
             val pad = (minDim * 0.04f).toInt()
             r.addView(it, FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.TOP).apply { setMargins(pad, pad, pad, pad) })
         }
@@ -222,7 +243,7 @@ object Saver {
     private fun update() {
         val a = act ?: return
         val now = Date()
-        clockText?.text = SimpleDateFormat(if (cfg.optBoolean("seconds")) "HH:mm:ss" else "HH:mm", I18n.locale).format(now)
+        clockText?.text = SimpleDateFormat((if (use12h()) "h:mm" else "HH:mm") + (if (cfg.optBoolean("seconds")) ":ss" else ""), I18n.locale).format(now)
         clockView?.invalidate()
         dateText?.text = SimpleDateFormat("EEEE, d. MMMM", I18n.locale).format(now)
         if (!a.panelReady) return
@@ -234,7 +255,7 @@ object Saver {
             val unit = st?.attrs?.optString("temperature_unit")?.ifEmpty { "°C" } ?: "°C"
             weatherText?.text = listOfNotNull(t?.let { "${Ha.fmtNum(it)} $unit" }, st?.let { Ha.stateText(id, it) }).joinToString(" · ")
         }
-        for ((id, t) in infoRows) t.text = info(id, p.state(id))
+        for ((id, t) in infoRows) t.text = infoLine(id, p.state(id))
         for (m in mediaRows) {
             val st = p.state(m.id)
             val playing = st?.state == "playing"
@@ -242,7 +263,14 @@ object Saver {
             if (!playing || st == null) continue
             val title = st.attrs.optString("media_title")
             val artist = st.attrs.optString("media_artist").ifEmpty { st.attrs.optString("media_album_name") }
-            m.text.text = listOf(title.ifEmpty { Ha.friendly(st, m.id) }, artist).filter { it.isNotEmpty() }.joinToString("\n")
+            // ab 2.29 (HP-110): Inhalte nach media_content (title, artist, album, app)
+            val md = listOf("title", "artist")
+            m.text.text = listOfNotNull(
+                if (has("media_content", "title", md)) title.ifEmpty { Ha.friendly(st, m.id) } else null,
+                if (has("media_content", "artist", md)) st.attrs.optString("media_artist") else null,
+                if (has("media_content", "album", md)) st.attrs.optString("media_album_name") else null,
+                if (has("media_content", "app", md)) st.attrs.optString("app_name").ifEmpty { st.attrs.optString("source") } else null,
+            ).filter { it.isNotEmpty() && it != "null" }.joinToString("\n").ifEmpty { Ha.friendly(st, m.id) }
             m.cover?.let { cv ->
                 val pic = st.attrs.optString("entity_picture").takeIf { it.isNotEmpty() && it != "null" }
                 if (pic == null) { cv.visibility = View.GONE } else { cv.visibility = View.VISIBLE; Images.load(pic, cv, (cv.layoutParams.width).coerceAtLeast(64)) }
@@ -259,6 +287,38 @@ object Saver {
     }
 
     /** Zeile einer Info-Entität: Kalender = nächster Termin, To-do = offene Einträge, Wiedergabe = Titel, sonst Zustand. */
+    /** ab 2.29 (HP-110): 12-Stunden-Uhr nach time_format (wie die HA-Uhrkarte; „language“ = Sprache des Displays). */
+    private fun use12h(): Boolean = when (cfg.optString("time_format", "language")) {
+        "12" -> true
+        "24" -> false
+        else -> ((android.icu.text.DateFormat.getTimeInstance(android.icu.text.DateFormat.SHORT, I18n.locale) as? SimpleDateFormat)?.toPattern().orEmpty())
+            .let { it.contains('h') || it.contains('K') }
+    }
+
+    private fun has(key: String, item: String, def: List<String>): Boolean {
+        val a = cfg.optJSONArray(key) ?: return item in def
+        return (0 until a.length()).any { a.optString(it) == item }
+    }
+
+    /** ab 2.29 (HP-110): Zeile nach entity_content (icon, name, state, last_changed) wie die Inhalte der Kachelkarte. */
+    private fun infoLine(id: String, st: EntityState?): CharSequence {
+        val def = listOf("name", "state")
+        val parts = ArrayList<String>()
+        val full = info(id, st)
+        val name = Ha.friendly(st, id)
+        val value = if (full.startsWith("$name: ")) full.removePrefix("$name: ") else if (st == null) "" else full
+        if (has("entity_content", "name", def)) parts += name
+        if (has("entity_content", "state", def) && value.isNotEmpty()) parts += value
+        if (has("entity_content", "last_changed", def) && st != null && st.lc > 0) parts += WeatherMoreInfo.relative(st.lc)
+        val txt = parts.joinToString(if (parts.size == 2 && has("entity_content", "name", def)) ": " else " · ")
+        if (!has("entity_content", "icon", def)) return txt
+        val g = Mdi.glyph(Ha.icon(id, st)) ?: return txt
+        return android.text.SpannableStringBuilder().apply {
+            append(g, android.text.style.TypefaceSpan(Mdi.typeface), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            append("  "); append(txt)
+        }
+    }
+
     private fun info(id: String, st: EntityState?): String {
         val name = Ha.friendly(st, id)
         if (st == null) return name
@@ -549,5 +609,62 @@ object Saver {
                     handler.post { if (photo === iv || photoNext === iv) { if (url.isNullOrEmpty()) handler.postDelayed(nextPhoto, 2000) else load(url) } }
                 }?.let { it >= 0 } != true) handler.postDelayed(nextPhoto, interval)
         } else load(item)
+    }
+}
+
+/**
+ * ab 2.29 (HP-110): Raster 3×3 für die Schoner-Inhalte. Zeilen und Spalten ohne Inhalt geben ihren Platz ab; ist die
+ * Mitte belegt und daneben etwas, teilen sich alle drei gleich (die Mitte bleibt mittig). Jede Stelle bekommt ein
+ * eigenes Feld; was nicht hineinpasst, wird verkleinert – Inhalte überlappen nie.
+ */
+@android.annotation.SuppressLint("ViewConstructor")
+private class SlotGrid(ctx: Context, cells: Map<String, View>) : LinearLayout(ctx) {
+    init {
+        orientation = VERTICAL
+        val rows = listOf("t", "m", "b")
+        val cols = listOf("l", "c", "r")
+        fun key(r: String, c: String) = if (r == "m" && c == "c") "c" else if (r == "m") "m$c" else "$r$c"
+        val usedRow = rows.map { r -> cols.any { c -> cells.containsKey(key(r, c)) } }
+        val evenRows = usedRow[1] && (usedRow[0] || usedRow[2])
+        for ((ri, r) in rows.withIndex()) {
+            val row = LinearLayout(ctx).apply { orientation = HORIZONTAL }
+            val usedCol = cols.map { c -> cells.containsKey(key(r, c)) }
+            val evenCols = usedCol[1] && (usedCol[0] || usedCol[2])
+            for ((ci, c) in cols.withIndex()) {
+                val v = cells[key(r, c)]
+                val vg = when (r) { "t" -> Gravity.TOP; "b" -> Gravity.BOTTOM; else -> Gravity.CENTER_VERTICAL }
+                val hg = when (c) { "l" -> Gravity.START; "r" -> Gravity.END; else -> Gravity.CENTER_HORIZONTAL }
+                val f = Fit(ctx, vg or hg)
+                v?.let { f.addView(it) }
+                val w = if (evenCols || usedCol[ci]) 1f else 0f
+                row.addView(f, LayoutParams(0, LayoutParams.MATCH_PARENT, w))
+            }
+            if (usedCol.none { it }) row.weightSum = 1f
+            val h = if (evenRows || usedRow[ri]) 1f else 0f
+            addView(row, LayoutParams(LayoutParams.MATCH_PARENT, 0, h))
+        }
+    }
+
+    /** Ein Feld: Inhalt in natürlicher Größe, bei Bedarf verkleinert, nach Schwerkraft ausgerichtet. */
+    private class Fit(ctx: Context, private val g: Int) : FrameLayout(ctx) {
+        override fun onMeasure(w: Int, h: Int) {
+            val wd = MeasureSpec.getSize(w); val ht = MeasureSpec.getSize(h)
+            getChildAt(0)?.measure(MeasureSpec.makeMeasureSpec(wd, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            setMeasuredDimension(wd, ht)
+        }
+
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            val c = getChildAt(0) ?: return
+            val wd = r - l; val ht = b - t
+            val cw = c.measuredWidth; val ch = c.measuredHeight
+            if (cw <= 0 || ch <= 0) return
+            val k = minOf(1f, wd.toFloat() / cw, ht.toFloat() / ch)
+            val x = when (g and Gravity.HORIZONTAL_GRAVITY_MASK) { Gravity.START, Gravity.LEFT -> 0; Gravity.END, Gravity.RIGHT -> wd - cw; else -> (wd - cw) / 2 }
+            val y = when (g and Gravity.VERTICAL_GRAVITY_MASK) { Gravity.TOP -> 0; Gravity.BOTTOM -> ht - ch; else -> (ht - ch) / 2 }
+            c.layout(x, y, x + cw, y + ch)
+            c.pivotX = when (g and Gravity.HORIZONTAL_GRAVITY_MASK) { Gravity.START, Gravity.LEFT -> 0f; Gravity.END, Gravity.RIGHT -> cw.toFloat(); else -> cw / 2f }
+            c.pivotY = when (g and Gravity.VERTICAL_GRAVITY_MASK) { Gravity.TOP -> 0f; Gravity.BOTTOM -> ch.toFloat(); else -> ch / 2f }
+            c.scaleX = k; c.scaleY = k
+        }
     }
 }

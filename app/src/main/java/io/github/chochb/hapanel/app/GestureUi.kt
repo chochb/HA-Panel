@@ -20,6 +20,12 @@ internal fun MainActivity.setupGestures() {
         val c = Gestures.match(seq, Gestures.combos)
         if (c != null) runGesture(c) else Gestures.tapEvent(seq)?.let { sendGesture("tap", it) }
     }
+    // ab 2.29 (HP-108): Änderungen in der App an den Gesten-Builder der Integration
+    Gestures.onLocalSave = { list ->
+        val c = client
+        if (c != null && deviceId.isNotEmpty()) c.request(JSONObject().put("type", "hapanel/device/gestures").put("device_id", deviceId)
+            .put("gestures", org.json.JSONArray(list.map { it.json() }))) { _, _ -> }
+    }
     Gestures.onSwipe = { type -> sendGesture("swipe", type) }
     Gestures.ownsMultiTouch = { x, y -> hitMap(window.decorView, x.toInt(), y.toInt()) }
     // geänderte Kombinationen: Ereignistypen der Entität „Geste“ neu melden
@@ -45,6 +51,12 @@ internal fun MainActivity.runGesture(c: Gestures.Combo) {
         "settings" -> { lastSwipeDir = 0; viewIndex = SETTINGS_INDEX; navPending = true; render() }
         "home" -> firstMain()?.let { lastSwipeDir = 0; viewIndex = it; viewExplicit = false; navPending = true; render() }
         "reconnect" -> reconnect()
+        // ab 2.29 (HP-108)
+        "saver" -> Screen.showSaver("Geste")
+        "screen_off" -> Screen.setOn(false, "Geste")
+        "script" -> if (c.target.startsWith("script.")) panel.callEntity("script.turn_on", c.target)
+        "service" -> panel.call(c.target, null, runCatching { JSONObject(c.data) }.getOrElse { JSONObject() })
+        "entity" -> if (c.target.isNotEmpty()) openEntity(c.target)
         else -> sendGesture("combo", c.name)
     }
 }
@@ -91,7 +103,8 @@ internal fun MainActivity.editGesture(index: Int) {
     val name = HaDialog.fieldOf(this, "Name").apply { isSingleLine = true; haFont("m", 14f); setText(old?.name.orEmpty()) }
     d.content.addView(name, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dpi(24), dpi(8), dpi(24), 0) })
     val sel = RowSelect(this)
-    fun setSel() { sel.set("Funktion", act, Gestures.ACTIONS, { Gestures.actionLabel(it) }) { a -> act = a; setSel() } }
+    val acts = Gestures.ACTIONS + listOfNotNull(old?.action?.takeIf { it !in Gestures.ACTIONS })
+    fun setSel() { sel.set("Funktion", act, acts, { Gestures.actionLabel(it) }) { a -> act = a; setSel() } }
     setSel()
     d.content.addView(sel, LinearLayout.LayoutParams(-1, dpi(56)).apply { setMargins(dpi(24), dpi(8), dpi(24), dpi(8)) })
     if (old == null) record() else showSeq(seq, false)
@@ -109,7 +122,8 @@ internal fun MainActivity.editGesture(index: Int) {
             seq.all { it == "tap1" } && seq.size < 3 -> notify("Zu einfach: Tippen allein braucht mindestens 3×")
             Gestures.combos.withIndex().any { (i, c) -> i != index && c.seq == seq } -> notify("Diese Geste ist schon belegt")
             else -> {
-                val c = Gestures.Combo(n, seq, act)
+                // Ziel (Skript, Dienst, Entität) aus dem Gesten-Builder behalten, solange die Funktion gleich bleibt
+                val c = if (old != null && act == old.action) old.copy(name = n, seq = seq) else Gestures.Combo(n, seq, act)
                 val l = Gestures.combos.toMutableList()
                 if (index in l.indices) l[index] = c else l += c
                 Gestures.save(l); d.dismiss(); refreshSettingsPage()

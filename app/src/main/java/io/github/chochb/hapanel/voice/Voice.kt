@@ -79,8 +79,12 @@ object Voice {
     fun permitted(): Boolean = app?.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     /** Mikrofon an/aus nach Einstellung und Recht (auch nach nachträglich erteiltem Recht aufrufen). */
+    /** ab 2.29: Mikrofon kurz für die Spracheingabe (Dictate) abgeben. */
+    @Volatile var paused = false; private set
+    fun pause(on: Boolean) { if (paused != on) { paused = on; apply() } }
+
     fun apply() {
-        val want = enabled && MelFrontend.loaded && permitted()
+        val want = enabled && !paused && MelFrontend.loaded && permitted()
         problem = when {
             !enabled -> null
             !MelFrontend.loaded -> "Mel-Bibliothek fehlt"

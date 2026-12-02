@@ -3,6 +3,23 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.29b1 (beta)
+
+Needs integration **0.61.0b2** for dictation, the gesture builder and the screensaver layout.
+- Screensaver on proximity: the screensaver is drawn before the backlight comes on, so the dashboard no longer
+  flashes up first (HP-107).
+- Dictation: text fields show a microphone while focused. Tap to speak; the text is recognised by the Assist
+  pipeline in HA (speech-to-text only) and inserted at the cursor. A running wake word pauses meanwhile (HP-106).
+- Gestures: combinations can also run a script, a service or open an entity (switches to its page if it is on
+  the dashboard, otherwise a pop-up), show the screensaver or turn the screen off. They are set up in the
+  integration sidebar; changes in the app are reported back (HP-108).
+- Screensaver layout: clock, date, weather, infos and playback each get a position in a 3×3 grid and a size;
+  same position stacks, nothing overlaps, too large content is scaled down. Clock options like the HA clock card
+  (time format; analog face, ticks, border, second hand). Info entities show icon, name, state, last changed as
+  chosen; playback shows title, artist, album, app as chosen (HP-110).
+- Theme check: an invalid `url(…)` in `lovelace-background` (also ignored by browsers) and
+  `card-mod-state-history-charts` (more-info spacing only) are no longer reported as repairs (HP-109).
+
 ## 2.28 (2026-12-01)
 
 Changes since 2.27, including the betas 2.28b1–b2. New screen logic, needs integration **0.59.0**.
