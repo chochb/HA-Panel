@@ -106,6 +106,8 @@ object Saver {
         }
         if (root != null) return
         val photosMode = cfg.optString("content") == "photos"
+        // ab 2.29b9: Hinterlegung auf Fotos: tiles (getönte Kacheln, Standard) | scrim (weicher Verlauf) | none
+        val backdrop = cfg.optString("backdrop", "tiles").takeIf { it in setOf("tiles", "scrim", "none") } ?: "tiles"
         val dm = a.resources.displayMetrics
         val minDim = minOf(dm.widthPixels, dm.heightPixels).toFloat()
         val fg = if (photosMode) Color.WHITE else C.TEXT
@@ -156,7 +158,7 @@ object Saver {
             clock.scaleX = scale; clock.scaleY = scale
             box.addView(clock, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
             // auf Fotos: Zifferblatt auf heller bzw. dunkler Scheibe (Theme-Farben der Uhr), damit es lesbar bleibt
-            if (photosMode) box.background = android.graphics.drawable.GradientDrawable().apply {
+            if (photosMode && backdrop != "tiles") box.background = android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.OVAL; setColor((C.BG and 0x00FFFFFF) or 0xCC000000.toInt())
             }
             add("clock", box, 0f, want.toInt(), want.toInt())
@@ -202,7 +204,7 @@ object Saver {
             mediaRows += MediaRow(id, row, cv, t)
             targets += row to id
         }
-        if (photosMode) scrim = Scrim(a).also { it.targets = cells.values.toList(); r.addView(it, FrameLayout.LayoutParams(-1, -1)) }
+        if (photosMode && backdrop != "none") scrim = Scrim(a, backdrop == "tiles", small * 0.6f).also { it.targets = cells.values.toList(); r.addView(it, FrameLayout.LayoutParams(-1, -1)) }
         val grid = SlotGrid(a, cells).apply { setPadding(pad, pad, pad, pad) }
         content = grid
         r.addView(grid, FrameLayout.LayoutParams(-1, -1))
@@ -250,7 +252,7 @@ object Saver {
         val a = act ?: return
         val now = Date()
         clockText?.text = SimpleDateFormat((if (use12h()) "h:mm" else "HH:mm") + (if (cfg.optBoolean("seconds")) ":ss" else ""), I18n.locale).format(now)
-        clockView?.invalidate()
+        clockView?.invalidate(); scrim?.invalidate()
         dateText?.text = SimpleDateFormat("EEEE, d. MMMM", I18n.locale).format(now)
         if (!a.panelReady) return
         val p = a.panel
@@ -706,7 +708,8 @@ private class SlotGrid(ctx: Context, cells: Map<String, View>) : LinearLayout(ct
  * ab 2.29b3: Lesbarkeit auf hellen Fotos. Hinter jedem belegten Feld ein weicher, runder Verlauf nach Schwarz;
  * die Stärke folgt der mittleren Helligkeit des Fotos unter dem Feld (dunkle Bilder: fast keine Abdunklung).
  */
-private class Scrim(ctx: Context) : View(ctx) {
+private class Scrim(ctx: Context, private val tiles: Boolean = false, private val inset: Float = 24f) : View(ctx) {
+    private val rect = android.graphics.RectF()
     var targets: List<View> = emptyList()
     private val strength = HashMap<View, Float>()
     private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
@@ -739,11 +742,21 @@ private class Scrim(ctx: Context) : View(ctx) {
     override fun onDraw(c: android.graphics.Canvas) {
         getLocationOnScreen(me)
         for (t in targets) {
-            val s = strength[t] ?: continue
-            if (s < 0.02f || t.width == 0) continue
+            if (t.width == 0) continue
+            // ab 2.29b9: Kacheln immer (vor der Messung mittlere Tönung), Verlauf nur bei hellen Bildern
+            val s = strength[t] ?: if (tiles) 0.2f else continue
+            if (!tiles && s < 0.02f) continue
             t.getLocationOnScreen(loc)
             val sx = t.scaleX.takeIf { it > 0f } ?: 1f
             val w = t.width * sx; val h = t.height * sx
+            if (tiles) {
+                val x = (loc[0] - me[0]).toFloat(); val y = (loc[1] - me[1]).toFloat(); val p = inset * sx
+                rect.set(x - p, y - p * 0.8f, x + w + p, y + h + p * 0.8f)
+                paint.shader = null
+                paint.color = Color.argb(((0.32f + s * 0.5f) * 255).toInt(), 0, 0, 0)
+                c.drawRoundRect(rect, p * 1.2f, p * 1.2f, paint)
+                continue
+            }
             val cx = loc[0] - me[0] + w / 2f; val cy = loc[1] - me[1] + h / 2f
             val rad = maxOf(w, h) * 0.75f + 48f
             val a = (s * 255).toInt()

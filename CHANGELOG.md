@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.29b9 (beta)
+
+- Voice input from the keyboard: the app registers as a voice input method, so the microphone key of the
+  on-screen keyboard records, inserts the recognised text and switches back to the keyboard (Android speech
+  recognition if available, otherwise HA speech-to-text; needs integration 0.61.0 or later).
+- Screensaver photos: clock and texts sit on tinted tiles by default (option "Backdrop": tiles, soft gradient,
+  none; integration 0.61.0b8).
+
 ## 2.29b8 (beta)
 
 - Keyboard closes when tapping outside the text field or pressing Done on the keyboard.

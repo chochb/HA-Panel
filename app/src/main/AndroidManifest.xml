@@ -73,5 +73,16 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Wanddisplay-Oberfläche im Vordergrund halten (Kiosk)" />
         </service>
+        <!-- ab 2.29b9 (HP-106): Spracheingabe für die Mikro-Taste der Tastatur -->
+        <service
+            android:name=".VoiceIme"
+            android:label="@string/voice_ime"
+            android:permission="android.permission.BIND_INPUT_METHOD"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/voice_ime" />
+        </service>
     </application>
 </manifest>

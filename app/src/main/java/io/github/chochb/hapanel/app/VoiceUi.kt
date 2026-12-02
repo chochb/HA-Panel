@@ -26,6 +26,7 @@ internal fun MainActivity.setupVoice() {
         else { c.request(m.put("device_id", deviceId)) { _, _ -> }; true }
     }
     Dictate.notify = { notify(it, 5000) }
+    VoiceIme.enable(applicationContext)  // ab 2.29b9: Mikro-Taste der Tastatur
 }
 
 private fun MainActivity.sendVoice(op: String, extra: JSONObject = JSONObject()): Boolean {

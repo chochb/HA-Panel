@@ -46,6 +46,10 @@ object Dictate {
     private var thread: Thread? = null
     /** Laufende Android-Erkennung (null = HA-Weg). */
     private var sr: SpeechRecognizer? = null
+    /** ab 2.29b9: Ziel ist die Tastatur-Spracheingabe (VoiceIme) statt eines eigenen Textfelds. */
+    private var sink: ((String) -> Unit)? = null
+    private var imeEnd: (() -> Unit)? = null
+    private var imeCtx: Context? = null
     private val hideLater = Runnable { if (!recording) dismiss() }
     private val timeout = Runnable { if (recording) finish(false) }
 
@@ -91,8 +95,8 @@ object Dictate {
     private fun android(ctx: Context) = runCatching { SpeechRecognizer.isRecognitionAvailable(ctx) }.getOrDefault(false)
 
     private fun start() {
-        if (!Voice.permitted()) { notify?.invoke(t("Mikrofon-Recht fehlt", "Microphone permission missing")); return }
-        val ctx = target?.context ?: return
+        if (!Voice.permitted()) { notify?.invoke(t("Mikrofon-Recht fehlt", "Microphone permission missing")); imeDone(); return }
+        val ctx = (if (sink != null) imeCtx else target?.context) ?: target?.context ?: return
         if (android(ctx) && startAndroid(ctx)) return
         startHa()
     }
@@ -113,15 +117,16 @@ object Dictate {
                 val text = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
                 endAndroid()
                 if (text.isNotEmpty()) insert(text)
+                imeDone()
             }
             override fun onError(code: Int) {
                 if (sr !== r) return
                 endAndroid()
                 when (code) {
-                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {}
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> imeDone()
                     else -> {
                         AppLog.add("Spracheingabe Android: Fehler $code")
-                        if (send != null) startHa() else notify?.invoke(t("Spracheingabe fehlgeschlagen", "Dictation failed"))
+                        if (send != null) startHa() else { notify?.invoke(t("Spracheingabe fehlgeschlagen", "Dictation failed")); imeDone() }
                     }
                 }
             }
@@ -164,7 +169,7 @@ object Dictate {
     @SuppressLint("MissingPermission")
     private fun startHa() {
         session = UUID.randomUUID().toString()
-        if (send?.invoke(msg("start")) != true) { notify?.invoke(t("Keine Verbindung zu HA", "No connection to HA")); return }
+        if (send?.invoke(msg("start")) != true) { notify?.invoke(t("Keine Verbindung zu HA", "No connection to HA")); imeDone(); return }
         Voice.pause(true)
         busy()
         val sid = session
@@ -228,6 +233,30 @@ object Dictate {
     private fun fail(text: String) {
         finish(true)
         notify?.invoke(text)
+        imeDone()
+    }
+
+    /** ab 2.29b9: Aufnahme für die Tastatur-Spracheingabe (Mikro-Taste der Tastatur); end = zurück zur Tastatur. */
+    fun startIme(ctx: Context, commit: (String) -> Unit, end: () -> Unit) {
+        if (recording) finish(true)
+        sink = commit; imeEnd = end; imeCtx = ctx
+        start()
+    }
+
+    /** Tastatur-Spracheingabe abbrechen (Fenster geschlossen oder „Tastatur“ getippt). */
+    fun cancelIme() {
+        if (sink == null) return
+        if (recording) finish(true)
+        session = ""
+        sink = null; imeEnd = null; imeCtx = null
+    }
+
+    fun imeActive() = sink != null && recording
+
+    private fun imeDone() {
+        val e = imeEnd ?: return
+        sink = null; imeEnd = null; imeCtx = null
+        main.post(e)
     }
 
     /** „dictate_event“ der Integration. */
@@ -240,6 +269,7 @@ object Dictate {
                 val t = ev.optString("text").trim()
                 if (t.isNotEmpty()) insert(t)
                 session = ""
+                imeDone()
             }
             "error" -> {
                 AppLog.add("Spracheingabe: ${ev.optString("code")} ${ev.optString("message")}")
@@ -250,6 +280,7 @@ object Dictate {
     }
 
     private fun insert(text: String) {
+        sink?.let { it(text); return }
         val e = target ?: return
         val ed = e.text ?: return
         val s = maxOf(0, minOf(e.selectionStart, e.selectionEnd)).coerceAtMost(ed.length)
