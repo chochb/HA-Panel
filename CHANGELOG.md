@@ -3,6 +3,11 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.29b6 (beta)
+
+- Capabilities for repairs: state-label badge options (name, icon, image, actions, show_icon/show_state) and
+  `entity_id` of the mushroom template badge are supported; button-card declares `protect` in actions.
+
 ## 2.29b5 (beta)
 
 Needs integration **0.61.0b5**.

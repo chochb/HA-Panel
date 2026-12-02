@@ -89,7 +89,8 @@ object ButtonCustomCard : CardType {
                 "show_live_stream",
                 "live_stream_fit_mode"
               ],
-              "partial": ["styles", "state", "variables", "hidden"]
+              "partial": ["styles", "state", "variables", "hidden"],
+              "action_keys": ["protect"]
             }
         """.trimIndent(),
     )

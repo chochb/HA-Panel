@@ -243,27 +243,27 @@
         "hold_action",
         "double_tap_action",
         "visibility",
-        "area"
-      ],
-      "superfluous": [
+        "area",
         "entity_id"
-      ]
+      ],
+      "superfluous": []
     },
     "state-label": {
       "keys": [
         "entity",
         "color",
         "show_name",
-        "visibility"
-      ],
-      "superfluous": [
-        "double_tap_action",
-        "hold_action",
+        "visibility",
+        "name",
         "icon",
         "image",
-        "name",
-        "tap_action"
-      ]
+        "tap_action",
+        "hold_action",
+        "double_tap_action",
+        "show_icon",
+        "show_state"
+      ],
+      "superfluous": []
     },
     "entity-filter": {
       "keys": [
