@@ -125,6 +125,7 @@ class MainActivity : Activity(), HaClient.Listener {
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
         MemCare.touched()  // ab 2.06 (HP-049): keine Speicherbereinigung während der Bedienung
+        KeyboardOut.onTouch(window, ev)  // ab 2.29b8: Tippen neben ein Textfeld schließt die Tastatur
         when (Screen.onTouch(ev)) {
             Screen.TOUCH_SWALLOW -> return true
             // Tippen, das den Bildschirm geweckt hat: als Abbruch weitergeben (keine Aktion, Ansicht setzt Druckzustand zurück)

@@ -3,6 +3,10 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.29b8 (beta)
+
+- Keyboard closes when tapping outside the text field or pressing Done on the keyboard.
+
 ## 2.29b7 (beta)
 
 - Screensaver weather photos: no photographer credit in the caption; the caption ("Now · Cloudy") is hidden when the
