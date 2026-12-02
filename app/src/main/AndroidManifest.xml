@@ -21,6 +21,12 @@
     <!-- ab 1.94 (HP-085): Sprachassistent (Aktivwort auf dem Display), Mikrofon auch bei aus geschaltetem Bildschirm -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"

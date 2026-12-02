@@ -1,6 +1,12 @@
 package io.github.chochb.hapanel
 
 import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.graphics.Color
 import android.media.AudioFormat
 import android.media.AudioRecord
@@ -20,6 +26,7 @@ import java.util.UUID
  * Tippen nimmt auf (16 kHz mono) und schickt das Audio über „hapanel/device/dictate“ an HA (Integration ab 0.61.0),
  * die nur die Spracherkennung der Assist-Pipeline laufen lässt. Der erkannte Text wird an der Schreibmarke eingefügt.
  * Ein laufender Sprachassistent (Aktivwort) gibt das Mikrofon dafür kurz ab.
+ * 2.29b2: Hat das Gerät eine Android-Spracherkennung (z. B. nachinstalliert), wird diese genutzt; sonst HA.
  */
 object Dictate {
     private const val RATE = 16000
@@ -37,6 +44,8 @@ object Dictate {
     private var session = ""
     @Volatile private var recording = false
     private var thread: Thread? = null
+    /** Laufende Android-Erkennung (null = HA-Weg). */
+    private var sr: SpeechRecognizer? = null
     private val hideLater = Runnable { if (!recording) dismiss() }
     private val timeout = Runnable { if (recording) finish(false) }
 
@@ -50,7 +59,7 @@ object Dictate {
     /** Aus dem Fokus-Listener eines Textfelds. */
     fun focus(e: EditText, has: Boolean) {
         if (has) {
-            if (secret(e) || send == null || !e.isAttachedToWindow) return
+            if (secret(e) || (send == null && !android(e.context)) || !e.isAttachedToWindow) return
             main.removeCallbacks(hideLater)
             if (recording && target !== e) finish(true)
             target = e
@@ -79,16 +88,85 @@ object Dictate {
         target = null
     }
 
-    @SuppressLint("MissingPermission")
+    private fun android(ctx: Context) = runCatching { SpeechRecognizer.isRecognitionAvailable(ctx) }.getOrDefault(false)
+
     private fun start() {
         if (!Voice.permitted()) { notify?.invoke(t("Mikrofon-Recht fehlt", "Microphone permission missing")); return }
-        session = UUID.randomUUID().toString()
-        if (send?.invoke(msg("start")) != true) { notify?.invoke(t("Keine Verbindung zu HA", "No connection to HA")); return }
-        Voice.pause(true)
+        val ctx = target?.context ?: return
+        if (android(ctx) && startAndroid(ctx)) return
+        startHa()
+    }
+
+    private fun busy() {
         recording = true
         mic?.set("mdi:microphone", C.PRIMARY, false)
         mic?.animate()?.alpha(0.4f)?.setDuration(600)?.withEndAction(pulse)?.start()
         main.postDelayed(timeout, MAX_MS)
+    }
+
+    /** Android-eigene Spracherkennung; false = nicht startbar. */
+    private fun startAndroid(ctx: Context): Boolean {
+        val r = runCatching { SpeechRecognizer.createSpeechRecognizer(ctx) }.getOrNull() ?: return false
+        session = ""
+        r.setRecognitionListener(object : RecognitionListener {
+            override fun onResults(b: Bundle?) {
+                val text = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
+                endAndroid()
+                if (text.isNotEmpty()) insert(text)
+            }
+            override fun onError(code: Int) {
+                if (sr !== r) return
+                endAndroid()
+                when (code) {
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {}
+                    else -> {
+                        AppLog.add("Spracheingabe Android: Fehler $code")
+                        if (send != null) startHa() else notify?.invoke(t("Spracheingabe fehlgeschlagen", "Dictation failed"))
+                    }
+                }
+            }
+            override fun onEndOfSpeech() { if (recording && sr === r) stopUi() }
+            override fun onReadyForSpeech(p: Bundle?) {}
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(v: Float) {}
+            override fun onBufferReceived(b: ByteArray?) {}
+            override fun onPartialResults(b: Bundle?) {}
+            override fun onEvent(t: Int, b: Bundle?) {}
+        })
+        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (I18n.de) "de-DE" else "en-US")
+            .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, ctx.packageName)
+        Voice.pause(true)
+        sr = r
+        if (runCatching { r.startListening(i) }.isFailure) { sr = null; runCatching { r.destroy() }; Voice.pause(false); return false }
+        busy()
+        return true
+    }
+
+    private fun endAndroid() {
+        val r = sr ?: return
+        sr = null
+        runCatching { r.destroy() }
+        stopUi()
+    }
+
+    /** Aufnahme-Anzeige zurücksetzen, Aktivwort wieder frei. */
+    private fun stopUi() {
+        if (!recording) return
+        recording = false
+        main.removeCallbacks(timeout)
+        mic?.animate()?.cancel(); mic?.alpha = 1f
+        mic?.set("mdi:microphone", C.DIM, false)
+        main.postDelayed({ Voice.pause(false) }, 300)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun startHa() {
+        session = UUID.randomUUID().toString()
+        if (send?.invoke(msg("start")) != true) { notify?.invoke(t("Keine Verbindung zu HA", "No connection to HA")); return }
+        Voice.pause(true)
+        busy()
         val sid = session
         thread = Thread({ record(sid) }, "hapanel-dictate").also { it.isDaemon = true; it.start() }
     }
@@ -136,15 +214,15 @@ object Dictate {
 
     /** Aufnahme beenden; abort = ohne Ergebnis. */
     private fun finish(abort: Boolean) {
+        sr?.let { r ->
+            if (abort) { runCatching { r.cancel() }; endAndroid() } else { runCatching { r.stopListening() }; stopUi() }
+            return
+        }
         if (!recording) return
-        recording = false
-        main.removeCallbacks(timeout)
         thread?.interrupt(); thread = null
         send?.invoke(msg(if (abort) "stop" else "end"))
         if (abort) session = ""
-        mic?.animate()?.cancel(); mic?.alpha = 1f
-        mic?.set("mdi:microphone", C.DIM, false)
-        main.postDelayed({ Voice.pause(false) }, 300)
+        stopUi()
     }
 
     private fun fail(text: String) {

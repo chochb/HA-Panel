@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.29b2 (beta)
+
+- Dictation uses Android's own speech recognition when the device has one installed, otherwise HA Assist as before
+  (HP-106).
+- Screensaver weather photos stayed black: the HA access token was also sent to other servers (GitHub refused
+  the request). It is now only sent to HA itself.
+- Screensaver: the photo caption ("Now · Cloudy") moves to a free corner instead of overlapping the weather.
+
 ## 2.29b1 (beta)
 
 Needs integration **0.61.0b2** for dictation, the gesture builder and the screensaver layout.

@@ -209,7 +209,10 @@ object Saver {
             visibility = View.GONE
         }.also {
             val pad = (minDim * 0.04f).toInt()
-            r.addView(it, FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.TOP).apply { setMargins(pad, pad, pad, pad) })
+            // ab 2.29b2: Bildbeschriftung in eine freie Ecke (oben rechts kann z. B. das Wetter stehen)
+            val corner = listOf("tr", "br", "tl", "bl").firstOrNull { it !in cells.keys } ?: "tr"
+            val g = (if (corner[0] == 't') Gravity.TOP else Gravity.BOTTOM) or (if (corner[1] == 'r') Gravity.END else Gravity.START)
+            r.addView(it, FrameLayout.LayoutParams(-2, -2, g).apply { setMargins(pad, pad, pad, pad) })
         }
         (a.window.decorView as? ViewGroup)?.addView(r, ViewGroup.LayoutParams(-1, -1)) ?: return
         root = r
