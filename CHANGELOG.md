@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.29b12 (beta)
+
+- Rendered sky: overcast now a dark, moody grey deck with soft noise-based cloud texture instead of a light blue sky
+  with round blobs; cumulus clouds from fractal noise with flat bases; textures scale uniformly, so portrait displays
+  are no longer stretched.
+
 ## 2.29b11 (beta)
 
 - Screensaver weather style "Animated" is now a rendered sky: gradient by sun elevation that turns grey with cloud
