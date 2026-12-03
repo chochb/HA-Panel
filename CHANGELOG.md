@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.29b11 (beta)
+
+- Screensaver weather style "Animated" is now a rendered sky: gradient by sun elevation that turns grey with cloud
+  cover, soft cloud textures in three drifting layers lit by time of day, sun glow, moon with its real phase, stars,
+  fog banks, lightning strikes; rain and snow with depth.
+
 ## 2.29b10 (beta)
 
 - Screensaver: "New photo" and "Doesn't fit" from the integration's settings page; weather photos follow the chosen
