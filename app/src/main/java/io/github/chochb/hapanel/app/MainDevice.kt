@@ -132,6 +132,8 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
             "voice_config" -> runOnUiThread { ev.optJSONObject("config")?.let { Voice.configure(it) } }
             // ab 2.16 (HP-043): Bildschirmschoner (Integration ab 0.55.0)
             "saver_config" -> runOnUiThread { ev.optJSONObject("config")?.let { Saver.configure(this, it) } }
+            // ab 2.29b10: Konfigseite „Neues Bild“ / „Passt nicht“ (Integration ab 0.61.0b9)
+            "saver_next" -> runOnUiThread { Saver.next(ev.optBoolean("ban")) }
             // ab 2.29 (HP-108): Gesten-Builder der Integration (ab 0.61.0)
             "set_gestures" -> runOnUiThread {
                 val a = ev.optJSONArray("gestures") ?: org.json.JSONArray()

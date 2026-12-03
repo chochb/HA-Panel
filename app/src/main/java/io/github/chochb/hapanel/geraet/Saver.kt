@@ -90,6 +90,7 @@ object Saver {
         cfg = c
         a.getSharedPreferences("screen", Context.MODE_PRIVATE).edit().putString("saver", c.toString()).apply()
         photos.clear(); shownUrl = null; kenBurns?.cancel(); kenBurns = null
+        pxCache.clear(); wxChosen.clear()  // ab 2.29b10: neue Einstellungen (z. B. Motiv) sofort wirksam
         val shown = root != null || prevView != null
         if (shown) hide(a, restore = false)
         Screen.configureSaver(c)
@@ -436,11 +437,12 @@ object Saver {
     private fun onlinePhotos(a: MainActivity, cond: String, phase: String, cb: (List<String>) -> Unit) {
         val dm = a.resources.displayMetrics
         val orient = if (dm.widthPixels >= dm.heightPixels) "landscape" else "portrait"
-        val k = "$cond|$phase|$orient"
+        val motif = cfg.optString("photo_motif", "landscape")
+        val k = "$cond|$phase|$orient|$motif"
         pxCache[k]?.let { if (System.currentTimeMillis() - it.first < 3 * 3600_000L) { cb(it.second); return } }
         val c = a.client
         val req = JSONObject().put("type", "hapanel/device/weather_photos").put("device_id", a.deviceId)
-            .put("condition", cond).put("phase", phase).put("orientation", orient)
+            .put("condition", cond).put("phase", phase).put("orientation", orient).put("motif", motif)
         if (c == null || a.deviceId.isEmpty() || c.request(req) { ok, msg ->
                 val arr = if (ok) msg.optJSONObject("result")?.optJSONArray("photos") else null
                 if (!ok) AppLog.add("Wetterfotos Pixabay: ${msg.optJSONObject("error")?.optString("message")}")
@@ -448,6 +450,23 @@ object Saver {
                     o.optString("url").takeIf { it.startsWith("/api/hapanel/") } } }
                 handler.post { if (list.isNotEmpty()) pxCache[k] = System.currentTimeMillis() to list.shuffled(); cb(pxCache[k]?.second ?: emptyList()) }
             } < 0) cb(emptyList())
+    }
+
+    /** ab 2.29b10: nächstes Bild auf Wunsch (Konfigseite); ban = aktuelles Pixabay-Bild der Integration als unpassend melden. */
+    private var forceNew = false
+
+    fun next(ban: Boolean) {
+        val a = act ?: return
+        if (root == null) return
+        val cur = shownUrl
+        if (ban && cur != null && cur.contains("/api/hapanel/pixabay/")) {
+            val path = cur.substring(cur.indexOf("/api/hapanel/"))
+            for ((k, v) in pxCache.toList()) pxCache[k] = v.first to v.second.filter { !cur.endsWith(it) }
+            a.client?.request(JSONObject().put("type", "hapanel/device/photo_ban").put("device_id", a.deviceId).put("url", path)) { _, _ -> }
+            AppLog.add("Bildschirmschoner: Bild aussortiert")
+        }
+        forceNew = true
+        showPhoto()
     }
 
     /** gewähltes Foto je Platz (now/day) und Suchbegriff: bleibt, bis sich das Wetter ändert */
@@ -616,8 +635,10 @@ object Saver {
                     if (list.isEmpty()) { handler.postDelayed(nextPhoto, 60_000L); return@wxList }
                     val prev = wxChosen[slot]
                     // gleiches Wetter → gleiches Foto; jetzt und Vorhersage mit gleichem Wetter → verschiedene Fotos
-                    val url = if (prev != null && prev.first == "$query@$ph") prev.second
+                    val url = if (forceNew) list.filter { u -> u != prev?.second && wxChosen.values.none { it.second == u } }.randomOrNull() ?: list.random()
+                        else if (prev != null && prev.first == "$query@$ph" && list.contains(prev.second)) prev.second
                         else list.firstOrNull { u -> wxChosen.values.none { it.second == u } } ?: list.first()
+                    forceNew = false
                     wxChosen[slot] = "$query@$ph" to url
                     load(url)
                 }

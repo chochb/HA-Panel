@@ -3,6 +3,11 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.29b10 (beta)
+
+- Screensaver: "New photo" and "Doesn't fit" from the integration's settings page; weather photos follow the chosen
+  motif (integration 0.61.0b9) and new settings take effect right away.
+
 ## 2.29b9 (beta)
 
 - Voice input from the keyboard: the app registers as a voice input method, so the microphone key of the
