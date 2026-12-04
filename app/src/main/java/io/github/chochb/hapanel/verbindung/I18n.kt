@@ -7,12 +7,12 @@ import java.util.Locale
 
 /**
  * Sprache der App = Sprache in HA (Profil des Display-Benutzers, sonst Systemsprache, sonst Englisch).
- * Eigene Texte kommen aus den Android-Ressourcen dieser Sprache (values = Englisch, values-de = Deutsch),
+ * Eigene Texte kommen aus den Android-Ressourcen dieser Sprache (values = Englisch, values-de = Deutsch, values-fr = Französisch),
  * Zustände und Modi vorrangig aus den HA-Übersetzungen (siehe [Registry.translateState]).
  */
 object I18n {
-    @Volatile var lang: String = "de"; private set
-    @Volatile var locale: Locale = Locale.GERMANY; private set
+    @Volatile var lang: String = "en"; private set
+    @Volatile var locale: Locale = Locale.ENGLISH; private set
     /** Zeitformat und Zeitzone aus dem HA-Profil (für Uhren): language|system|12|24, local|server. */
     @Volatile var timeFormat: String = "language"
     @Volatile var timeZoneMode: String = "local"
@@ -26,7 +26,9 @@ object I18n {
     /** Beim Start: zuletzt bekannte Sprache, bis HA geantwortet hat. */
     fun init(ctx: Context) {
         app = ctx.applicationContext
-        apply(prefs(ctx).getString("lang", null) ?: Locale.getDefault().toLanguageTag())
+        val p = prefs(ctx)
+        apply(LanguageChoice.resolve(p.getString("lang_forced", null),
+            p.getString("ha_lang", null) ?: p.getString("lang", null), Resources.getSystem().configuration.locales[0].toLanguageTag()))
     }
 
     /** Fest eingestellte Sprache (Startparameter lang), null = Sprache aus HA. */
@@ -35,12 +37,15 @@ object I18n {
     /** Sprache fest einstellen (leer = wieder automatisch aus HA). */
     fun force(l: String) {
         app?.let { prefs(it).edit().apply { if (l.isEmpty()) remove("lang_forced") else putString("lang_forced", l) }.apply() }
-        if (l.isNotEmpty()) setLanguage(l)
+        val profile = app?.let { prefs(it).getString("ha_lang", null) }
+        apply(LanguageChoice.resolve(l, profile, Resources.getSystem().configuration.locales[0].toLanguageTag()))
+        app?.let { prefs(it).edit().putString("lang", lang).apply() }
     }
 
     /** Sprache aus HA übernehmen (außer sie ist fest eingestellt); true = sie hat sich geändert. */
     fun setLanguage(l: String): Boolean {
-        val tag = forced ?: l.ifEmpty { "en" }
+        app?.let { prefs(it).edit().putString("ha_lang", l).apply() }
+        val tag = LanguageChoice.resolve(forced, l, Resources.getSystem().configuration.locales[0].toLanguageTag())
         if (tag == lang && res != null) return false
         apply(tag)
         app?.let { prefs(it).edit().putString("lang", tag).apply() }
