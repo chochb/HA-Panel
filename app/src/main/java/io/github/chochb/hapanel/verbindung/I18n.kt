@@ -65,7 +65,11 @@ object I18n {
         res = ctx.createConfigurationContext(cfg).resources
     }
 
-    fun s(id: Int, vararg args: Any): String = (res ?: app?.resources)?.getString(id, *args) ?: ""
+    fun s(id: Int, vararg args: Any): String {
+        val resources = res ?: app?.resources ?: return ""
+        // Literal percent signs are valid in unformatted UI labels.
+        return if (args.isEmpty()) resources.getString(id) else resources.getString(id, *args)
+    }
 
     fun plural(id: Int, n: Int): String = (res ?: app?.resources)?.getQuantityString(id, n, n) ?: n.toString()
 }
