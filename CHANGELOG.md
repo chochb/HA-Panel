@@ -3,6 +3,33 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.33 (2026-12-05)
+
+Stable release of 2.33b1–2.33b3 (needs integration 1.2.0):
+- Fix: the screensaver now subscribes to `sun.sun` itself – before, the time of day only worked when the dashboard
+  used it, so night showed day photos.
+- Night photos slightly darkened even when they match the night; clouds, haze and fog dark at night.
+- Screensaver clock like the clock card: date inside the clock, all dial styles; analog *Background* is a round disc
+  only.
+- Forecast photo only with the new switch *Forecast image*.
+
+## 2.33b3 (beta)
+
+- Screensaver clock (needs integration 1.2.0b2): date inside the clock like the clock card (analog in the dial, digital
+  below the time), all dial styles of the clock card; *Background* on an analog clock is a round disc only, no tile.
+- Weather photos: the forecast photo only rotates in with the new switch *Forecast image*.
+
+## 2.33b2 (beta)
+
+- Fix: screensaver photos followed the time of day only when the dashboard itself used `sun.sun`; otherwise the
+  screensaver always assumed day (day photos at night, no night tint). The screensaver now subscribes to `sun.sun`.
+
+## 2.33b1 (beta)
+
+- Screensaver at night: photos are always darkened a little, also Pixabay photos that already match the night (many
+  are bright long exposures); lighter at dawn and dusk. Clouds, haze and fog of the moving weather are dark at night
+  instead of light grey, so they no longer brighten the photo.
+
 ## 2.32 (2026-12-05)
 
 Stable release of 2.32b1–2.32b4 (needs integration 1.1.0):

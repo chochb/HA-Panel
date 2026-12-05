@@ -157,6 +157,13 @@ object ClockCard : CardType {
         return fixYear(sb.toString()).ifEmpty { null }
     }
 
+    /** ab 2.33b3 (Schoner-Uhr): Datumsteile als ein ICU-Skelett („EEEE d MMMM“ → „Samstag, 5. Dezember“), null = kein Datum. */
+    internal fun partsPattern(parts: List<String>): String? {
+        val sk = parts.mapNotNull { SKELETON[it] }.joinToString("")
+        if (sk.isEmpty()) return null
+        return fixYear(DateTimePatternGenerator.getInstance(I18n.locale).getBestPattern(sk)).ifEmpty { null }
+    }
+
     /** ICU „y“ = volles Jahr, Android-TextClock macht daraus zweistellig: außerhalb von '…' auf „yyyy“ setzen („yy“ bleibt). */
     private fun fixYear(p: String): String {
         val sb = StringBuilder(); var quoted = false; var i = 0
