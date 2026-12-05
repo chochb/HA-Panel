@@ -3,6 +3,11 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.31b2 (beta)
+
+- Screensaver weather photos: the caption ("Today · Cloudy") is only shown when the screensaver has no weather
+  display of its own; before it appeared twice for the forecast photo.
+
 ## 2.31b1 (beta)
 
 - Card themes (view or card `theme`, card-mod) now also apply to content that loads later, e.g. the forecast of the

@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "2.31b2", "date": "2026-12-05", "kind": "app", "type": "screensaver", "text": "Weather photo caption only when the screensaver shows no weather of its own (was doubled for the forecast photo)."},
     {"version": "2.31b1", "date": "2026-12-05", "kind": "card", "type": "weather-forecast", "text": "View/card theme and card-mod also apply to the forecast (loaded later); Graphite light highs were white on white."},
     {"version": "2.31b1", "date": "2026-12-05", "kind": "app", "type": "screensaver", "text": "Moving weather: fog drawn as soft drifting veils (tileable noise) instead of ellipses."},
     {"version": "2.30b7", "date": "2026-12-05", "kind": "app", "type": "battery", "text": "Tablets with a battery report battery level and charging state to the integration (battery sensor, charging binary sensor); Shelly Wall Displays never."},
