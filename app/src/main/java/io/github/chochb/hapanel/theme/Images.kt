@@ -17,7 +17,29 @@ import java.io.IOException
 
 /** Laedt Bilder aus HA (relative URLs, optional mit Bearer-Token), verkleinert, mit kleinem Cache. */
 object Images {
-    private val http = OkHttpClient()
+    /**
+     * ab 2.30b1: Zugangstoken je Anfrage frisch (Refresh-Token: HA-Zugangstoken gelten 30 min). Bis 2.29 kam das Token nur
+     * beim Verbinden der WebSocket – blieb sie länger offen, lehnte HA Bilder mit 401 ab (Pixabay-Schoner schwarz, 05.12.2026).
+     * Läuft im okhttp-Thread (tokenSource darf blockieren); bei 401 einmal mit erzwungen neuem Token wiederholen.
+     */
+    private val http = OkHttpClient.Builder()
+        .addInterceptor { chain ->
+            val r = chain.request()
+            val src = tokenSource
+            if (src == null || r.header("Authorization") == null) return@addInterceptor chain.proceed(r)
+            val t = try { src(false) } catch (_: Exception) { null }
+            if (!t.isNullOrEmpty()) token = t
+            chain.proceed(if (t.isNullOrEmpty()) r else r.newBuilder().header("Authorization", "Bearer $t").build())
+        }
+        .authenticator { _, resp ->
+            val src = tokenSource
+            if (src == null || resp.priorResponse != null || resp.request.header("Authorization") == null) return@authenticator null
+            val t = try { src(true) } catch (_: Exception) { null }
+            if (t.isNullOrEmpty() || resp.request.header("Authorization") == "Bearer $t") return@authenticator null
+            token = t
+            resp.request.newBuilder().header("Authorization", "Bearer $t").build()
+        }
+        .build()
     private val main = Handler(Looper.getMainLooper())
     // ab 2.13 (HP-096): Größe nach Heap (1/10, 8–20 MB) statt fest 8 MB, damit vorgeladene Bilder (Medien, Bild-Entitäten)
     // nicht gleich wieder verdrängt werden
@@ -93,7 +115,9 @@ object Images {
     }
 
     var baseUrl = ""
-    var token = ""
+    @Volatile var token = ""
+    /** ab 2.30b1: Quelle für frische Zugangstoken (force = neu holen); blockiert, nur im Hintergrund aufrufen. */
+    @Volatile var tokenSource: ((Boolean) -> String?)? = null
 
     fun abs(url: String): String = if (url.startsWith("http")) url else baseUrl.trimEnd('/') + url
 

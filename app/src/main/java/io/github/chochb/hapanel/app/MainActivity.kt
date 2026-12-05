@@ -351,6 +351,7 @@ class MainActivity : Activity(), HaClient.Listener {
     internal fun startClient() {
         if (client != null || !configured) return
         Images.baseUrl = url
+        Images.tokenSource = { force -> auth.accessToken(force) }
         client = HaClient(url, { force -> auth.accessToken(force) }, this).also { c ->
             c.onToken = { t -> Images.token = t }
             c.start()
