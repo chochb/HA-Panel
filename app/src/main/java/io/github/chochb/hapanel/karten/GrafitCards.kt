@@ -250,17 +250,35 @@ class GrafitColumns(ctx: Context, private val maxCols: Int) : ViewGroup(ctx) {
     }
 }
 
-/** Raster der Tasten: Spalten nach Breite (Taste min. 182 dp ab 260 dp Karte, sonst 120), ausgeglichen (7 = 4 + 3). */
-class GKeyGrid(ctx: Context, private val cardPad: Int, private val fixedMin: Int? = null) : ViewGroup(ctx) {
+/**
+ * Raster der Tasten: Spalten nach Breite (Taste min. 182 dp ab 260 dp Karte, sonst 120), ausgeglichen (7 = 4 + 3).
+ * Mit [more] wie roomGrid ohne bekannte Höhe: höchstens 4 Reihen, sonst volle Breite und „+N“ (eine übrige Taste zeigt sich selbst).
+ */
+class GKeyGrid(ctx: Context, private val cardPad: Int, private val fixedMin: Int? = null, private val more: TextView? = null, private val moreText: String = "+{n}") : ViewGroup(ctx) {
     private val gap = ctx.dpi(8)
     private var cols = 1
+    private var shown = 0
+    init { more?.let { addView(it) } }
+    private fun keyCount() = childCount - (if (more != null) 1 else 0)
+    private fun keyAt(i: Int) = getChildAt(if (more != null) i + 1 else i)
     override fun onMeasure(ws: Int, hs: Int) {
         val w = MeasureSpec.getSize(ws)
-        val n = childCount
+        val all = keyCount()
         val cardW = w + 2 * cardPad
         val min = fixedMin ?: context.dpi(if (cardW >= context.dpi(260)) 182 else 120)
         val maxCols = maxOf(1, (w + gap) / (min + gap))
-        cols = if (n > maxCols) Math.ceil(n / Math.ceil(n / maxCols.toDouble())).toInt() else maxOf(1, minOf(maxCols, n))
+        cols = if (all > maxCols) Math.ceil(all / Math.ceil(all / maxCols.toDouble())).toInt() else maxOf(1, minOf(maxCols, all))
+        shown = all
+        if (more != null) {
+            if (Math.ceil(all / cols.toDouble()) > 4) cols = maxCols
+            val cap = cols * 4
+            shown = if (all - cap > 1) cap else all
+            more.visibility = if (shown < all) View.VISIBLE else View.GONE
+            more.text = moreText.replace("{n}", (all - shown).toString())
+        }
+        for (i in shown until all) keyAt(i).visibility = View.GONE
+        for (i in 0 until shown) keyAt(i).visibility = View.VISIBLE
+        val n = shown
         val cw = (w - gap * (cols - 1)) / cols
         var h = 0
         var row = 0
@@ -269,7 +287,7 @@ class GKeyGrid(ctx: Context, private val cardPad: Int, private val fixedMin: Int
             for (c in 0 until cols) {
                 val i = row * cols + c
                 if (i >= n) break
-                val v = getChildAt(i)
+                val v = keyAt(i)
                 v.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
                 rh = maxOf(rh, v.measuredHeight)
             }
@@ -277,11 +295,15 @@ class GKeyGrid(ctx: Context, private val cardPad: Int, private val fixedMin: Int
             for (c in 0 until cols) {
                 val i = row * cols + c
                 if (i >= n) break
-                val v = getChildAt(i)
+                val v = keyAt(i)
                 if (v.measuredHeight != rh) v.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(rh, MeasureSpec.EXACTLY))
             }
             h += (if (row > 0) gap else 0) + rh
             row++
+        }
+        if (more != null && more.visibility == View.VISIBLE) {
+            more.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            h += gap * 2 + more.measuredHeight
         }
         setMeasuredDimension(w, h)
     }
@@ -289,12 +311,12 @@ class GKeyGrid(ctx: Context, private val cardPad: Int, private val fixedMin: Int
         val cw = (r - l - gap * (cols - 1)) / cols
         var y = 0
         var row = 0
-        while (row * cols < childCount) {
+        while (row * cols < shown) {
             var rh = 0
             for (c in 0 until cols) {
                 val i = row * cols + c
-                if (i >= childCount) break
-                val v = getChildAt(i)
+                if (i >= shown) break
+                val v = keyAt(i)
                 val x = c * (cw + gap)
                 v.layout(x, y, x + cw, y + v.measuredHeight)
                 rh = maxOf(rh, v.measuredHeight)
@@ -302,6 +324,7 @@ class GKeyGrid(ctx: Context, private val cardPad: Int, private val fixedMin: Int
             y += rh + gap
             row++
         }
+        if (more != null && more.visibility == View.VISIBLE) { y += gap; more.layout(0, y, r - l, y + more.measuredHeight) }
     }
 }
 
@@ -458,7 +481,9 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
             n.tag == "svg" -> { if (n.text?.contains("class=\"wi") == true) parent.addView(svg(n.text, 40, pal.ink), LayoutParams(ctx.dpi(40), ctx.dpi(40)).apply { topMargin = top }) }
             n.tag == "button" && n.a["data-a"] == "key" -> parent.addView(key(n), lp(top))
             n.has("rm-grid") || n.has("homekeys") || n.has("gk") || (n.has("keys") && n.find { it.a["data-a"] == "key" } != null) -> {
-                val g = GKeyGrid(ctx, ctx.dpi(16), if (n.has("homekeys")) ctx.dpi(150) else null)
+                val room = n.has("rm-grid") && type == "grafit-room" && hp.has("more")
+                val moreV = if (room) moreRow(hp.optString("more")) { action("room-more", card.optString("area")) } else null
+                val g = GKeyGrid(ctx, ctx.dpi(16), if (n.has("homekeys")) ctx.dpi(150) else null, moreV, hp.optString("more", "+{n}"))
                 n.all({ it.tag == "button" && it.a["data-a"] == "key" }).forEach { g.addView(key(it)) }
                 parent.addView(g, lp(top))
             }
@@ -564,6 +589,21 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
         return row
     }
 
+    /** „+N weitere“ der Raumkarte (Text setzt das Raster). */
+    private fun moreRow(text: String, onClick: () -> Unit): TextView = tv(Style(sp = 15f, weight = 600, color = pal.ink)).apply {
+        this.text = text
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = ctx.dpi(48); minHeight = ctx.dpi(48)
+        setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0)
+        background = GradientDrawable().apply { setColor(pal.cap); setStroke(ctx.dpi(1), pal.line); cornerRadius = ctx.dpf(8f) }
+        setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, chevron(), null)
+        setOnClickListener { onClick() }
+    }
+
+    private fun chevron(): android.graphics.drawable.Drawable? =
+        SvgLite.bitmapSrc("<svg viewBox=\"0 0 24 24\"><path fill=\"currentColor\" d=\"M8.59 16.58 13.17 12 8.59 7.41 10 6l6 6-6 6z\"/></svg>", ctx.dpi(20), pal.ink)
+            ?.let { android.graphics.drawable.BitmapDrawable(ctx.resources, it) }
+
     /** „+6 weitere“: Zeile wie eine Taste mit Pfeil. */
     private fun more(n: GHtml.N): View {
         val row = LinearLayout(ctx).apply {
@@ -579,7 +619,11 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
     private fun svg(src: String?, sizeDp: Int, color: Int): View {
         val iv = ImageView(ctx)
         if (src != null) {
-            val s = if (src.contains("stroke=")) src else src.replaceFirst("<svg ", "<svg fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" ")
+            // keys.css: fill none, stroke currentColor 1.75, round caps and joins (only what the root does not set itself)
+            val rootTag = src.substringBefore('>')
+            val add = listOf("fill" to "none", "stroke" to "currentColor", "stroke-width" to "1.75", "stroke-linecap" to "round", "stroke-linejoin" to "round")
+                .filter { (k, _) -> !Regex("\\s$k=").containsMatchIn(rootTag) }.joinToString("") { (k, v) -> "$k=\"$v\" " }
+            val s = src.replaceFirst("<svg ", "<svg $add")
             SvgLite.bitmapSrc(s.replace(" aria-hidden=\"true\"", "").replace(" focusable=\"false\"", ""), ctx.dpi(sizeDp), color)?.let { iv.setImageBitmap(it) }
         }
         return iv
