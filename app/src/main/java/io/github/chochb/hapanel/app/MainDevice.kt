@@ -134,6 +134,8 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
             "saver_config" -> runOnUiThread { ev.optJSONObject("config")?.let { Saver.configure(this, it) } }
             // ab 2.29b10: Konfigseite „Neues Bild“ / „Passt nicht“ (Integration ab 0.61.0b9)
             "saver_next" -> runOnUiThread { Saver.next(ev.optBoolean("ban")) }
+            // ab 2.30b6: Wetter testen (Integration ab 0.63.0b7)
+            "saver_test" -> runOnUiThread { Saver.testWeather(ev.optString("weather")) }
             // ab 2.29 (HP-108): Gesten-Builder der Integration (ab 0.61.0)
             "set_gestures" -> runOnUiThread {
                 val a = ev.optJSONArray("gestures") ?: org.json.JSONArray()
