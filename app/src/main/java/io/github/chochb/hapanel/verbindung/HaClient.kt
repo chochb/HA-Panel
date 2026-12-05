@@ -77,7 +77,9 @@ class HaClient(
     private val pending = HashMap<String, Long>()
     private var entitySubId = -1
     private var lovelaceSubId = -1
-    private val layoutReqs = HashSet<Int>()
+    /** offene Dashboard-Abfragen: id → url_path; resolveReqs = Strategie-Dashboards über die Integration (ab 2.35) */
+    private val layoutReqs = HashMap<Int, String>()
+    private val resolveReqs = HashMap<Int, String>()
     private val callbacks = HashMap<Int, (Boolean, JSONObject) -> Unit>()
     private val eventHandlers = HashMap<Int, (JSONObject) -> Unit>()
 
@@ -176,7 +178,7 @@ class HaClient(
                 authRetried = false
                 backoffMs = 1000L
                 entitySubId = -1
-                callbacks.clear(); eventHandlers.clear(); layoutReqs.clear()
+                callbacks.clear(); eventHandlers.clear(); layoutReqs.clear(); resolveReqs.clear()
                 // Zusatz-Abos legen die Panels nach dem Verbinden neu an (resubscribe), alte Marken gelten nicht mehr
                 extraSubId = -1; extra.clear(); watchTokens.clear(); firstWaiters.clear(); main.removeCallbacks(syncExtras)
                 listener.onConnection(I18n.s(R.string.conn_ok), true)
@@ -209,7 +211,7 @@ class HaClient(
                 eventHandlers[id]?.let { it(ev); return }
                 when (id) {
                     entitySubId, extraSubId -> applyEvent(ev)
-                    lovelaceSubId -> ev.optJSONObject("data")?.optString("url_path")?.let { listener.onLayoutChanged(it) }
+                    lovelaceSubId -> ev.optJSONObject("data")?.let { d -> listener.onLayoutChanged(if (d.isNull("url_path")) "lovelace" else d.optString("url_path")) }
                 }
             }
             "result" -> {
@@ -221,8 +223,18 @@ class HaClient(
                 if (cb != null) {
                     cb(ok, msg)
                     if (failedSub) listener.onSubscriptionFailed(id, msg.optJSONObject("error") ?: JSONObject())
-                } else if (layoutReqs.remove(id)) {
-                    if (ok) msg.optJSONObject("result")?.let { listener.onLayout(it) }
+                } else if (layoutReqs.containsKey(id)) {
+                    val path = layoutReqs.remove(id)!!
+                    val res = msg.optJSONObject("result")
+                    val code = msg.optJSONObject("error")?.optString("code")
+                    // Strategie-Dashboard (nur {strategy}) oder Standard ohne Konfig (= Übersicht): Integration rechnet es aus
+                    if (ok && res != null && res.has("strategy") && !res.has("views")) resolveLayout(path)
+                    else if (!ok && code == "config_not_found") resolveLayout(path)
+                    else if (ok) res?.let { listener.onLayout(it) }
+                    else listener.onError("Dashboard: ${msg.optJSONObject("error")?.optString("message")}")
+                } else if (resolveReqs.containsKey(id)) {
+                    resolveReqs.remove(id)
+                    if (ok) msg.optJSONObject("result")?.optJSONObject("config")?.let { listener.onLayout(it) }
                     else listener.onError("Dashboard: ${msg.optJSONObject("error")?.optString("message")}")
                 } else if (ok && predCalls.remove(id) != null) {
                 } else if (failedSub) {
@@ -397,9 +409,21 @@ class HaClient(
     fun fetchLayout(urlPath: String) {
         val s = ws ?: return
         if (!authOk) return
+        // ab 2.35: Übersicht (Panel home) ist kein Lovelace-Dashboard → direkt über die Integration
+        if (urlPath == "home") { resolveLayout(urlPath); return }
         val id = nextId++
-        layoutReqs += id
-        s.send(JSONObject().put("id", id).put("type", "lovelace/config").put("url_path", urlPath).toString())
+        layoutReqs[id] = urlPath
+        // Standard-Dashboard: HA erwartet url_path null, nicht "lovelace"
+        val p: Any = if (urlPath.isEmpty() || urlPath == "lovelace") JSONObject.NULL else urlPath
+        s.send(JSONObject().put("id", id).put("type", "lovelace/config").put("url_path", p).toString())
+    }
+
+    /** Automatisches Dashboard (Strategie): die Integration führt die Strategie aus und liefert fertige Ansichten (ab 1.4.0). */
+    private fun resolveLayout(urlPath: String) {
+        val s = ws ?: return
+        val id = nextId++
+        resolveReqs[id] = urlPath
+        s.send(JSONObject().put("id", id).put("type", "hapanel/dashboard/resolve").put("url_path", urlPath).put("language", I18n.lang).toString())
     }
 
     /** Aufruf mit beliebigem target-Objekt (wie im Dashboard), z. B. {"entity_id": "..."} */

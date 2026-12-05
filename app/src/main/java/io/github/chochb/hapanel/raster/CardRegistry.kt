@@ -51,6 +51,8 @@ object CardRegistry {
         PictureGlanceCardType, AlarmPanelCardType, EntityFilterCardType, MediaControlCardType, ToggleGroupCardType,
         UpdatesCardType, RepairsCardType, DateCardType, AlertCardType, PlantStatusCardType, LogbookCardType, CalendarCardType,
         HumidifierCardType, PictureElementsCardType,
+        // ab 2.35: eigene Karten automatischer Dashboards (Daten von der Integration)
+        Simon42SummaryCard, Simon42LightsGroupCard, Simon42CoversGroupCard,
     )
 
     private val byType: Map<String, CardType> = buildMap {

@@ -138,6 +138,11 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
             // ab 2.30b6: Wetter testen (Integration ab 0.63.0b7)
             // ab 2.32b3: Tageszeit testen (Integration ab 1.1.0b3, Schlüssel phase)
             "saver_test" -> runOnUiThread { if (ev.has("phase")) Saver.testTimeOfDay(ev.optString("phase")) else Saver.testWeather(ev.optString("weather")) }
+            // ab 2.35: automatisches Dashboard neu berechnet (Integration ab 1.4.0)
+            "dashboard_updated" -> runOnUiThread {
+                val a = ev.optJSONArray("url_paths") ?: org.json.JSONArray()
+                (0 until a.length()).forEach { onLayoutChanged(a.optString(it)) }
+            }
             // ab 2.29 (HP-108): Gesten-Builder der Integration (ab 0.61.0)
             "set_gestures" -> runOnUiThread {
                 val a = ev.optJSONArray("gestures") ?: org.json.JSONArray()
