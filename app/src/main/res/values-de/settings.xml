@@ -190,4 +190,15 @@
     <string name="settings_action_script" formatted="false">Skript ausführen</string>
     <string name="settings_action_service" formatted="false">Dienst ausführen</string>
     <string name="settings_action_entity" formatted="false">Entität öffnen</string>
+    <string name="settings_action_toggle" formatted="false">"Entität umschalten"</string>
+    <string name="settings_action_view" formatted="false">"Ansicht öffnen"</string>
+    <string name="settings_action_dashboard" formatted="false">"Dashboard öffnen"</string>
+    <string name="settings_action_screen" formatted="false">"Bildschirm an/aus"</string>
+    <string name="settings_key_button">"Taste %1$d"</string>
+    <string name="settings_key_power" formatted="false">"Ein/Aus-Taste"</string>
+    <string name="settings_key_input" formatted="false">"Schalteingang"</string>
+    <string name="settings_press_short" formatted="false">"kurz"</string>
+    <string name="settings_press_double" formatted="false">"doppelt"</string>
+    <string name="settings_press_triple" formatted="false">"dreifach"</string>
+    <string name="settings_press_long" formatted="false">"lang"</string>
 </resources>

@@ -190,4 +190,15 @@
     <string name="settings_action_script" formatted="false">"Ejecutar script"</string>
     <string name="settings_action_service" formatted="false">"Ejecutar acción"</string>
     <string name="settings_action_entity" formatted="false">"Abrir entidad"</string>
+    <string name="settings_action_toggle" formatted="false">"Alternar entidad"</string>
+    <string name="settings_action_view" formatted="false">"Abrir vista"</string>
+    <string name="settings_action_dashboard" formatted="false">"Abrir panel"</string>
+    <string name="settings_action_screen" formatted="false">"Pantalla encendida/apagada"</string>
+    <string name="settings_key_button">"Botón %1$d"</string>
+    <string name="settings_key_power" formatted="false">"Botón de encendido"</string>
+    <string name="settings_key_input" formatted="false">"Entrada de interruptor"</string>
+    <string name="settings_press_short" formatted="false">"corto"</string>
+    <string name="settings_press_double" formatted="false">"doble"</string>
+    <string name="settings_press_triple" formatted="false">"triple"</string>
+    <string name="settings_press_long" formatted="false">"largo"</string>
 </resources>

@@ -190,4 +190,15 @@
     <string name="settings_action_script" formatted="false">Exécuter un script</string>
     <string name="settings_action_service" formatted="false">Exécuter une action</string>
     <string name="settings_action_entity" formatted="false">Ouvrir l’entité</string>
+    <string name="settings_action_toggle" formatted="false">"Basculer l’entité"</string>
+    <string name="settings_action_view" formatted="false">"Ouvrir la vue"</string>
+    <string name="settings_action_dashboard" formatted="false">"Ouvrir le tableau de bord"</string>
+    <string name="settings_action_screen" formatted="false">"Écran allumé/éteint"</string>
+    <string name="settings_key_button">"Bouton %1$d"</string>
+    <string name="settings_key_power" formatted="false">"Bouton marche/arrêt"</string>
+    <string name="settings_key_input" formatted="false">"Entrée interrupteur"</string>
+    <string name="settings_press_short" formatted="false">"court"</string>
+    <string name="settings_press_double" formatted="false">"double"</string>
+    <string name="settings_press_triple" formatted="false">"triple"</string>
+    <string name="settings_press_long" formatted="false">"long"</string>
 </resources>

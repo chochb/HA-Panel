@@ -46,18 +46,35 @@ private fun hitMap(v: View, x: Int, y: Int): Boolean {
 
 internal fun MainActivity.runGesture(c: Gestures.Combo) {
     AppLog.add("Geste „${c.name}“ (${GestureText.label(c.seq)}): ${GestureText.action(c.action)}")
-    when (c.action) {
+    if (c.action == "ha") { sendGesture("combo", c.name); return }
+    runAction(c.action, c.target, c.data, "Geste")
+}
+
+/** ab 2.34: Hardware-Taste mit Belegung (das Ereignis an HA ist schon gemeldet). */
+internal fun MainActivity.runKey(src: String, press: String) {
+    val k = Gestures.keyFor(src, press) ?: return
+    AppLog.add("Taste $src $press: ${GestureText.action(k.action)}")
+    runAction(k.action, k.target, "", "Taste")
+}
+
+/** Aktion einer Geste oder Taste (ab 2.34 gemeinsam). */
+internal fun MainActivity.runAction(action: String, target: String, data: String, why: String) {
+    when (action) {
         "restart" -> restartApp(log = false)
         "settings" -> { lastSwipeDir = 0; viewIndex = SETTINGS_INDEX; navPending = true; render() }
-        "home" -> firstMain()?.let { lastSwipeDir = 0; viewIndex = it; viewExplicit = false; navPending = true; render() }
+        "home" -> { if (!leaveTempDashboard()) firstMain()?.let { lastSwipeDir = 0; viewIndex = it; viewExplicit = false; navPending = true; render() } }
         "reconnect" -> reconnect()
         // ab 2.29 (HP-108)
-        "saver" -> Screen.showSaver("Geste")
-        "screen_off" -> Screen.setOn(false, "Geste")
-        "script" -> if (c.target.startsWith("script.")) panel.callEntity("script.turn_on", c.target)
-        "service" -> panel.call(c.target, null, runCatching { JSONObject(c.data) }.getOrElse { JSONObject() })
-        "entity" -> if (c.target.isNotEmpty()) openEntity(c.target)
-        else -> sendGesture("combo", c.name)
+        "saver" -> Screen.showSaver(why)
+        "screen_off" -> Screen.setOn(false, why)
+        "script" -> if (target.startsWith("script.")) panel.callEntity("script.turn_on", target)
+        "service" -> panel.call(target, null, runCatching { JSONObject(data) }.getOrElse { JSONObject() })
+        "entity" -> if (target.isNotEmpty()) openEntity(target)
+        // ab 2.34
+        "screen" -> Screen.setOn(!Screen.on, why)
+        "toggle" -> if (target.contains('.')) panel.toggle(target)
+        "view" -> if (target.isNotEmpty()) { leaveTempDashboard(); navigate("/$dashboard/$target") }
+        "dashboard" -> if (target.isNotEmpty()) openDashboard(target)
     }
 }
 
@@ -146,9 +163,26 @@ internal object GestureText {
         "script" -> I18n.s(R.string.settings_action_script)
         "service" -> I18n.s(R.string.settings_action_service)
         "entity" -> I18n.s(R.string.settings_action_entity)
+        "toggle" -> I18n.s(R.string.settings_action_toggle)
+        "view" -> I18n.s(R.string.settings_action_view)
+        "dashboard" -> I18n.s(R.string.settings_action_dashboard)
+        "screen" -> I18n.s(R.string.settings_action_screen)
         else -> id
     }
     fun label(seq: List<String>) = Gestures.label(seq, ::token)
+    /** ab 2.34: „Taste 1 · kurz“ */
+    fun key(src: String, press: String): String {
+        val s = when {
+            src == "power" -> I18n.s(R.string.settings_key_power)
+            src.startsWith("input_") -> I18n.s(R.string.settings_key_input)
+            else -> I18n.s(R.string.settings_key_button, src.removePrefix("button_").toIntOrNull() ?: 1)
+        }
+        val p = when (press) {
+            "short" -> R.string.settings_press_short; "double" -> R.string.settings_press_double
+            "triple" -> R.string.settings_press_triple; else -> R.string.settings_press_long
+        }
+        return "$s · ${I18n.s(p)}"
+    }
     private fun token(value: String): String {
         val n = value.takeLastWhile { it.isDigit() }.toIntOrNull() ?: 1
         val resource = when (value.dropLastWhile { it.isDigit() }) {

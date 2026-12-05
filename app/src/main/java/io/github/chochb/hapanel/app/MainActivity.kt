@@ -48,7 +48,12 @@ class MainActivity : Activity(), HaClient.Listener {
     /** Schlüssel dieses Displays bei der Integration (Freigabe, ab Integration 0.15.0) – nie ins Log. */
     internal val PANEL_KEY = "panel_key"
     private val url: String get() = prefs.getString("url", "") ?: ""
-    internal val dashboard: String get() = prefs.getString("dashboard", "") ?: ""
+    /** Dashboard des Displays (Auswahl in HA). */
+    internal val homeDashboard: String get() = prefs.getString("dashboard", "") ?: ""
+    /** ab 2.34: vorübergehend gezeigtes anderes Dashboard (Geste/Taste „Dashboard öffnen“), bis Startansicht oder Schoner. */
+    internal var tempDashboard: String? = null
+    private var tempView: String? = null
+    internal val dashboard: String get() = tempDashboard ?: homeDashboard
     internal val auth by lazy { Auth(prefs) }
     internal val configured: Boolean get() = url.isNotBlank() && auth.hasAccess && dashboard.isNotBlank()
 
@@ -69,10 +74,10 @@ class MainActivity : Activity(), HaClient.Listener {
         Notifications.attach(this)  // ab 1.76 (HP-074): Ebene für Mitteilungen über dem Inhalt
         Screen.onDensity = { handler.post { recreate() } }
         // ab 2.02 (HP-090): Bildschirm an → Startseite (erste Ansicht), offene Details schließen
-        Screen.onWake = { handler.post { MoreInfo.current?.dismiss(); wakeView()?.let { if (viewIndex != it) { lastSwipeDir = 0; viewIndex = it; viewExplicit = false; navPending = true; render() } } } }
+        Screen.onWake = { handler.post { MoreInfo.current?.dismiss(); leaveTempDashboard(); wakeView()?.let { if (viewIndex != it) { lastSwipeDir = 0; viewIndex = it; viewExplicit = false; navPending = true; render() } } } }
         // ab 2.16 (HP-043): Bildschirmschoner-Ansicht
         Saver.attach(this)
-        Screen.onSaver = { show -> handler.post { if (show) Saver.show(this) else Saver.hide(this) } }
+        Screen.onSaver = { show -> handler.post { if (show) { leaveTempDashboard(); Saver.show(this) } else Saver.hide(this) } }
         if (Screen.saverShown) handler.post { Saver.show(this) }
         // ab 2.22: Tippen im Schoner auf Wetter/Wiedergabe → Details der Entität
         Screen.saverTarget = { x, y -> Saver.targetAt(x, y) }
@@ -80,7 +85,7 @@ class MainActivity : Activity(), HaClient.Listener {
         Screen.onChange = { handler.removeCallbacks(reportScreen); handler.postDelayed(reportScreen, 300); handler.post { SettingsUi.update() } }
         // ab 1.57 (HP-039/HP-040): Sensoren, Relais, Tasten/Eingang
         Hardware.onChange = { handler.removeCallbacks(reportHw); handler.postDelayed(reportHw, 300) }
-        Hardware.onEvent = { src, press -> handler.post { sendHwEvent(src, press) } }
+        Hardware.onEvent = { src, press -> handler.post { sendHwEvent(src, press); runKey(src, press) } }
         Hardware.start(applicationContext)
         setupGestures()  // ab 1.99 (HP-068): Gesten und Kombinationen
         setupVoice()  // ab 1.94 (HP-085): Sprachassistent
@@ -785,11 +790,44 @@ class MainActivity : Activity(), HaClient.Listener {
         val json = config.toString()
         if (json == configJson && this.config != null) return
         configJson = json
-        prefs.edit().putString("layout", json).apply()
+        if (tempDashboard == null) prefs.edit().putString("layout", json).apply()
         this.config = config
         Perf.log("render", "rebuild=true why=layout")
         render(true)
         subscribeEntities()
+        tempView?.let { v -> tempView = null; navigate("/$dashboard/$v") }
+    }
+
+    /** ab 2.34: anderes Dashboard vorübergehend zeigen; target = url_path oder url_path/ansicht. */
+    internal fun openDashboard(target: String) {
+        val parts = target.trim('/').split('/', limit = 2)
+        val path = parts[0]
+        val view = parts.getOrNull(1)?.ifEmpty { null }
+        if (path.isEmpty()) return
+        if (path == homeDashboard) {
+            leaveTempDashboard()
+            if (view != null) navigate("/$path/$view") else firstMain()?.let { lastSwipeDir = 0; viewIndex = it; viewExplicit = false; navPending = true; render() }
+            return
+        }
+        if (path == tempDashboard) { if (view != null) navigate("/$path/$view"); return }
+        AppLog.add("Dashboard vorübergehend: $path")
+        Bubble.closePopup(); MoreInfo.current?.dismiss()
+        tempDashboard = path; tempView = view
+        lastSwipeDir = 0; viewIndex = 0; viewExplicit = false
+        client?.fetchLayout(path)
+    }
+
+    /** Zurück zum eigenen Dashboard; true, wenn ein anderes gezeigt wurde. */
+    internal fun leaveTempDashboard(): Boolean {
+        if (tempDashboard == null) return false
+        AppLog.add("Dashboard zurück: $homeDashboard")
+        tempDashboard = null; tempView = null
+        loadCache()
+        lastSwipeDir = 0; viewIndex = firstMain() ?: 0; viewExplicit = false; navPending = true
+        render(true)
+        subscribeEntities()
+        client?.fetchLayout(homeDashboard)
+        return true
     }
 
     override fun onSubscriptionFailed(subId: Int, error: JSONObject) {

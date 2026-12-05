@@ -323,6 +323,10 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
         infoRow(gBox, if (g.action == "ha") "mdi:home-assistant" else "mdi:gesture-tap-hold", g.name,
             { "${GestureText.label(g.seq)} · ${GestureText.action(g.action)}" + (if (g.target.isNotEmpty()) " ${g.target}" else "") }) { editGesture(i) }
     actionRow(gBox, "mdi:gesture-double-tap", I18n.s(R.string.settings_new_gesture), I18n.s(R.string.settings_record)) { editGesture(-1) }
+    // ab 2.34: Tastenbelegung (nur Anzeige, Einstellung in HA)
+    for (k in Gestures.keys)
+        infoRow(gBox, "mdi:gesture-tap-button", GestureText.key(k.src, k.press),
+            { GestureText.action(k.action) + (if (k.target.isNotEmpty()) " ${k.target}" else "") })
 
     // --- Wiederherstellung ---
     val (recCard, rBox) = card(I18n.s(R.string.settings_maintenance), "mdi:lifebuoy")
