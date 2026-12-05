@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.32 (2026-12-05)
+
+Stable release of 2.32b1–2.32b4 (needs integration 1.1.0):
+- Screensaver time of day in 6 steps by sun elevation (dawn twilight, sunrise, day, sunset, dusk twilight, night) for
+  weather, Theme and own photos. Own photos follow subfolder or file names (e.g. `Sunrise`, `Night`, `lake_evening.jpg`).
+- *Test time of day* in the sidebar, like *Test weather*.
+- Experimental Sonoff NSPanel Pro 86 (Gen1) profile and a hardware report for adding new displays.
+
 ## 2.32b4 (beta)
 
 - Screensaver time of day in 6 steps by sun elevation (needs integration 1.1.0b4): dawn twilight, sunrise, day,
