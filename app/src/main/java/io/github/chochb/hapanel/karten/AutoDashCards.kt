@@ -87,6 +87,7 @@ object AutoDash {
 /** simon42: Lichter-Gruppe (an / aus / alle). */
 object Simon42LightsGroupCard : CardType {
     override val types = setOf("custom:simon42-lights-group-card")
+    override val specs = mapOf("custom:simon42-lights-group-card" to """{"keys": ["hp", "config", "entities", "group_type", "group_by_floors", "group_by_areas", "nested_groups", "hidden_areas", "sort_by", "heading_label", "heading_icon", "area", "default_expanded", "hide_unavailable_entities", "grid_options", "visibility"]}""")
     override fun create(card: JSONObject, p: Panel): View? {
         val type = card.optString("group_type", "on")
         val hide = AutoDash.hideUnavailable(card)
@@ -104,6 +105,7 @@ object Simon42LightsGroupCard : CardType {
 /** simon42: Rollo-Gruppe (offen / geschlossen / teilweise offen), Regeln wie isCoverRelevantForGroup. */
 object Simon42CoversGroupCard : CardType {
     override val types = setOf("custom:simon42-covers-group-card")
+    override val specs = mapOf("custom:simon42-covers-group-card" to """{"keys": ["hp", "config", "group_type", "show_partially_open", "group_by_floors", "group_by_areas", "device_classes", "hidden_areas", "heading_open", "heading_closed", "heading_partial", "batch_open_text", "batch_close_text", "icon_open", "icon_closed", "icon_partial", "area", "entities", "hide_unavailable_entities", "grid_options", "visibility"]}""")
     private val KNOWN = setOf("open", "opening", "closing", "closed")
 
     fun relevant(state: String, position: Double?, groupType: String, partial: Boolean): Boolean {
@@ -141,6 +143,7 @@ object Simon42CoversGroupCard : CardType {
 /** simon42: Zusammenfassung (Lichter, Rollos, Sicherheit, Batterien, Klima): Symbol + Text, Tippen öffnet die Ansicht. */
 object Simon42SummaryCard : CardType {
     override val types = setOf("custom:simon42-summary-card")
+    override val specs = mapOf("custom:simon42-summary-card" to """{"keys": ["hp", "summary_type", "areas_options", "hidden_areas", "battery_critical_threshold", "hide_unavailable_entities", "config", "grid_options", "visibility"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(3, 0)
 
     fun count(card: JSONObject, p: Panel, ids: List<String>): Int {
