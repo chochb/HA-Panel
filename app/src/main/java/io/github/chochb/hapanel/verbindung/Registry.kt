@@ -247,6 +247,12 @@ object Registry {
         val dev = device(id); val en = entityName[id]
         return listOfNotNull(dev, en?.takeIf { dev == null || !it.startsWith(dev) }).joinToString(" ").ifEmpty { null }
     }
+    /** HA computeEntityNameParts (ohne Elterngerät): eigener Entitätsname ohne Gerätepräfix, Gerät, Bereich. */
+    @Synchronized fun nameParts(id: String): Triple<String?, String?, String?> {
+        val dev = device(id)
+        val en = entityName[id]?.let { n -> if (dev != null && n.startsWith(dev) && n != dev) n.removePrefix(dev).trim() else if (n == dev) null else n }?.ifEmpty { null }
+        return Triple(en, dev, area(id))
+    }
     fun isHidden(id: String) = id in hidden
     /** entity_category: null = keine (Steuer-/Messentität), sonst config/diagnostic. */
     fun categoryOf(id: String): Int? = category[id]

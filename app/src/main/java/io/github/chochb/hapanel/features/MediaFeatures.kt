@@ -106,7 +106,7 @@ object MediaPlayerPlaybackFeature : FeatureType {
             }
             p.bind(id, own) { build() }
             group.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or2, _ ->
-                if (r - l != or2 - ol) { val n = (r - l) / ctx.resources.displayMetrics.density < 200f
+                if (r - l != or2 - ol) { val n = r - l < ctx.dpi(204) /* HA misst clientWidth < 200 am Host; Inline-Spur liegt bei ~200 css, Rundung/Rahmen */
                     if (n != narrow) { narrow = n; group.post { build() } } }
             }
             group
