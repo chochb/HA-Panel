@@ -157,7 +157,7 @@ object EntitiesCard : CardType {
                 p.callEntity(if (locked) "lock.unlock" else "lock.lock", id)
             }.also { b -> p.bind(id) {
                 val st = p.state(id)
-                b.text = if (st?.state == "locked") (if (I18n.de) "Entriegeln" else "Unlock") else (if (I18n.de) "Verriegeln" else "Lock")
+                b.text = if (st?.state == "locked") (I18n.s(R.string.txt_unlock)) else (I18n.s(R.string.txt_lock))
                 b.isEnabled = st?.state != "unavailable"; b.alpha = if (b.isEnabled) 1f else 0.4f
             } }
             // hui-cover-entity-row / ha-cover-controls: Öffnen, Stopp, Schließen

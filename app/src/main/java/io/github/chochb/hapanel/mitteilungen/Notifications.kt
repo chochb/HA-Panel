@@ -301,21 +301,21 @@ object Notifications {
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = a.dpi(16) })
             dlg.content.addView(r, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-        if (tag in mutedTags) entry("mdi:bell-ring-outline", "Diese Mitteilung wieder melden") { mutedTags.remove(tag); refresh() }
-        else entry("mdi:bell-off-outline", "Diese Mitteilung stummschalten") { mutedTags.add(tag); if (bannerTag == tag) hideBanner(); refresh() }
-        if (items.size > 1) entry("mdi:bell-off", "Alle laufenden Mitteilungen stummschalten (${items.size})") {
+        if (tag in mutedTags) entry("mdi:bell-ring-outline", I18n.s(R.string.ntf_unmute_this)) { mutedTags.remove(tag); refresh() }
+        else entry("mdi:bell-off-outline", I18n.s(R.string.ntf_mute_this)) { mutedTags.add(tag); if (bannerTag == tag) hideBanner(); refresh() }
+        if (items.size > 1) entry("mdi:bell-off", I18n.s(R.string.ntf_mute_all_running, items.size)) {
             mutedTags.addAll(items.map { it.optString("tag") }); hideBanner(); refresh()
         }
-        dlg.content.addView(TextView(a).apply { text = "Alle Mitteilungen stummschalten für"; haFont("s", 12f); setTextColor(C.DIM); setPadding(0, a.dpi(12), 0, a.dpi(4)) })
+        dlg.content.addView(TextView(a).apply { text = I18n.s(R.string.ntf_mute_all_for); haFont("s", 12f); setTextColor(C.DIM); setPadding(0, a.dpi(12), 0, a.dpi(4)) })
         val chips = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
-        for ((label, ms) in listOf("15 Min" to 15 * 60_000L, "1 Std" to 3_600_000L, "4 Std" to 4 * 3_600_000L, "Bis 7 Uhr" to -1L)) {
+        for ((label, ms) in listOf(I18n.s(R.string.ntf_15min) to 15 * 60_000L, I18n.s(R.string.ntf_1h) to 3_600_000L, I18n.s(R.string.ntf_4h) to 4 * 3_600_000L, I18n.s(R.string.ntf_until7) to -1L)) {
             chips.addView(dlg.button(label, false) { muteFor(if (ms < 0) untilMorning() else ms); hideBanner(); dlg.dismiss() },
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = a.dpi(6) })
         }
         dlg.content.addView(chips, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         if (allMuted() || mutedTags.isNotEmpty())
-            entry("mdi:bell-ring", "Stummschaltung aufheben (${muteText()})") { unmuteAll() }
-        dlg.footerAction("Abbrechen", false) { dlg.dismiss() }
+            entry("mdi:bell-ring", I18n.s(R.string.ntf_unmute_with, muteText())) { unmuteAll() }
+        dlg.footerAction(I18n.s(R.string.ntf_cancel), false) { dlg.dismiss() }
         dlg.show()
     }
 
@@ -591,8 +591,8 @@ object Notifications {
             minHeight = a.dpi(32); setPadding(a.dpi(14), 0, a.dpi(14), 0)
             background = cardBg(a, surface(), false, 16f); isClickable = true; setOnClickListener { f() }
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = a.dpi(8) })
-        pill("Weniger") { hideBanner() }
-        pill("Alle löschen") { dismissAll() }
+        pill(I18n.s(R.string.ntf_less)) { hideBanner() }
+        pill(I18n.s(R.string.ntf_clear_all)) { dismissAll() }
         inner.addView(head, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = a.dpi(4) })
         for (n in list) inner.addView(bannerView(a, n, inList = true), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = a.dpi(8) })
         val maxH = (dm.heightPixels * 0.8f).toInt()
@@ -723,12 +723,12 @@ object Notifications {
         }
         box.addView(TextView(a).apply { text = I18n.s(R.string.settings_muted); haFont("s", 12f); setTextColor(C.DIM) })
         val r1 = row()
-        if (tag in mutedTags) chip(r1, "Diese wieder melden") { mutedTags.remove(tag); refresh() }
-        else chip(r1, "Diese") { mutedTags.add(tag); if (bannerTag == tag) hideBanner(); refresh() }
-        if (items.size > 1) chip(r1, "Alle laufenden (${items.size})") { mutedTags.addAll(items.map { it.optString("tag") }); hideBanner(); refresh() }
-        if (allMuted() || mutedTags.isNotEmpty()) chip(r1, "Aufheben") { unmuteAll() }
+        if (tag in mutedTags) chip(r1, I18n.s(R.string.ntf_unmute_short)) { mutedTags.remove(tag); refresh() }
+        else chip(r1, I18n.s(R.string.ntf_this)) { mutedTags.add(tag); if (bannerTag == tag) hideBanner(); refresh() }
+        if (items.size > 1) chip(r1, I18n.s(R.string.ntf_all_running, items.size)) { mutedTags.addAll(items.map { it.optString("tag") }); hideBanner(); refresh() }
+        if (allMuted() || mutedTags.isNotEmpty()) chip(r1, I18n.s(R.string.ntf_lift)) { unmuteAll() }
         val r2 = row()
-        for ((label, ms) in listOf("15 Min" to 15 * 60_000L, "1 Std" to 3_600_000L, "4 Std" to 4 * 3_600_000L, "Bis 7:00" to -1L))
+        for ((label, ms) in listOf(I18n.s(R.string.ntf_15min) to 15 * 60_000L, I18n.s(R.string.ntf_1h) to 3_600_000L, I18n.s(R.string.ntf_4h) to 4 * 3_600_000L, I18n.s(R.string.ntf_until7) to -1L))
             chip(r2, label) { muteFor(if (ms < 0) untilMorning() else ms); hideBanner() }
         return box
     }

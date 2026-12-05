@@ -70,14 +70,14 @@ object EnergySankeyCardType : CardType {
                 if (par != "home") { parentOf[id] = par; links += SankeyView.Link(par, id, null) } else untracked -= tot
             } else {
                 val oid = "other_$par"
-                devNodes += SankeyView.Node(oid, if (de) "Andere" else "Other", tot, unavailable, 4)
+                devNodes += SankeyView.Node(oid, I18n.s(R.string.txt_other), tot, unavailable, 4)
                 if (par != "home") { parentOf[oid] = par; links += SankeyView.Link(par, oid, null) } else untracked -= tot
             }
         }
         // nicht erfasst je Elterngerät
         parentOf.values.toSet().forEach { pid -> val pn = devNodes.firstOrNull { it.id == pid } ?: return@forEach
             val rest = pn.value - devNodes.filter { parentOf[it.id] == pid }.sumOf { it.value }
-            if (rest > 0) { val uid = "untracked_$pid"; devNodes += SankeyView.Node(uid, if (de) "Nicht erfasster Verbrauch" else "Untracked consumption", rest, unavailable, 4)
+            if (rest > 0) { val uid = "untracked_$pid"; devNodes += SankeyView.Node(uid, I18n.s(R.string.txt_untracked_consumption), rest, unavailable, 4)
                 parentOf[uid] = pid; links += SankeyView.Link(pid, uid, rest) } }
         // Bereiche (ohne Etagen): Reihenfolge wie HA (Bereiche ohne Etage vorn eingefügt)
         val top = devNodes.filter { it.id !in parentOf }
@@ -116,7 +116,7 @@ object EnergySankeyCardType : CardType {
             remaining = remaining.filter { it !in parentSec }
             links2 = links2.filter { (_, par) -> parentSec.none { it.id == par } }
         }
-        if (untracked > 0) { nodes += SankeyView.Node("untracked", if (de) "Nicht erfasster Verbrauch" else "Untracked consumption", untracked, unavailable, level)
+        if (untracked > 0) { nodes += SankeyView.Node("untracked", I18n.s(R.string.txt_untracked_consumption), untracked, unavailable, level)
             links += SankeyView.Link("home", "untracked", untracked) }
     }
 
@@ -161,26 +161,26 @@ object EnergySankeyCardType : CardType {
                         val nodes = ArrayList<SankeyView.Node>(); val links = ArrayList<SankeyView.Link>()
                         val home = max(0.0, cons.getValue("used_total"))
                         val homeName = src.firstOrNull { it.optString("type") == "home" }?.optString("name")?.ifEmpty { null }
-                            ?: Registry.locationName() ?: (if (de) "Zuhause" else "Home")
+                            ?: Registry.locationName() ?: (I18n.s(R.string.txt_home))
                         nodes += SankeyView.Node("home", homeName, home, primary, 1)
                         val has = { t: String -> src.any { it.optString("type") == t } }
                         if (has("battery")) {
-                            nodes += SankeyView.Node("battery", if (de) "Batterie" else "Battery", d.total["from_battery"] ?: 0.0, Theme.color("energy-battery-out-color", 0xFF4DB6AC.toInt()), 0)
+                            nodes += SankeyView.Node("battery", I18n.s(R.string.txt_battery), d.total["from_battery"] ?: 0.0, Theme.color("energy-battery-out-color", 0xFF4DB6AC.toInt()), 0)
                             links += SankeyView.Link("battery", "home", cons.getValue("used_battery"))
-                            nodes += SankeyView.Node("battery_in", if (de) "Batterie" else "Battery", d.total["to_battery"] ?: 0.0, Theme.color("energy-battery-in-color", 0xFFF06292.toInt()), 1)
+                            nodes += SankeyView.Node("battery_in", I18n.s(R.string.txt_battery), d.total["to_battery"] ?: 0.0, Theme.color("energy-battery-in-color", 0xFFF06292.toInt()), 1)
                             if (cons.getValue("grid_to_battery") > 0) links += SankeyView.Link("grid", "battery_in", cons.getValue("grid_to_battery"))
                             if (cons.getValue("solar_to_battery") > 0) links += SankeyView.Link("solar", "battery_in", cons.getValue("solar_to_battery"))
                         }
                         if (has("grid")) {
-                            nodes += SankeyView.Node("grid", if (de) "Netz" else "Grid", d.total["from_grid"] ?: 0.0, Theme.color("energy-grid-consumption-color", 0xFF488FC2.toInt()), 0)
+                            nodes += SankeyView.Node("grid", I18n.s(R.string.txt_grid), d.total["from_grid"] ?: 0.0, Theme.color("energy-grid-consumption-color", 0xFF488FC2.toInt()), 0)
                             links += SankeyView.Link("grid", "home", cons.getValue("used_grid"))
                         }
                         if (has("solar")) {
-                            nodes += SankeyView.Node("solar", if (de) "PV" else "Solar", d.total["solar"] ?: 0.0, Theme.color("energy-solar-color", 0xFFFF9800.toInt()), 0)
+                            nodes += SankeyView.Node("solar", I18n.s(R.string.txt_solar), d.total["solar"] ?: 0.0, Theme.color("energy-solar-color", 0xFFFF9800.toInt()), 0)
                             links += SankeyView.Link("solar", "home", cons.getValue("used_solar"))
                         }
                         if (src.any { it.optString("type") == "grid" && it.optString("stat_energy_to").isNotEmpty() }) {
-                            nodes += SankeyView.Node("grid_return", if (de) "Netz" else "Grid", d.total["to_grid"] ?: 0.0,
+                            nodes += SankeyView.Node("grid_return", I18n.s(R.string.txt_grid), d.total["to_grid"] ?: 0.0,
                                 Theme.color("energy-grid-return-color", if (Theme.dark) 0xFFA280DB.toInt() else 0xFF8353D1.toInt()), 1)
                             if (cons.getValue("battery_to_grid") > 0) links += SankeyView.Link("battery", "grid_return", cons.getValue("battery_to_grid"))
                             if (cons.getValue("solar_to_grid") > 0) links += SankeyView.Link("solar", "grid_return", cons.getValue("solar_to_grid"))
@@ -260,7 +260,7 @@ class SankeyView(ctx: Context, private val vertical: Boolean) : View(ctx) {
         for (e in out) for (d in e.sd + 1 until e.td) if (d in 0 until nSec) raw[d] += SN(ptId(e.s.id, e.t.id, d), e.v, null, e.s.id, e.t.id)
         links = out
         sections = sortSections(raw, out)
-        message = if (f.isEmpty()) emptyText ?: (if (I18n.de) "Für diesen Zeitraum liegen keine Daten vor." else "There is no data for this period.") else null
+        message = if (f.isEmpty()) emptyText ?: (I18n.s(R.string.txt_there_is_no_data_for_this_period)) else null
         invalidate()
     }
 
@@ -561,15 +561,15 @@ object PowerSankeyCardType : CardType {
             val used = max(0.0, homeRate?.let { Energy.power(p, it) } ?: r.getValue("used_total"))
             val nodes = ArrayList<SankeyView.Node>(); val links = ArrayList<SankeyView.Link>()
             nodes += SankeyView.Node("home", src.firstOrNull { it.optString("type") == "home" }?.optString("name")?.ifEmpty { null } ?: Registry.locationName() ?: "Home", used, primary, 1)
-            nodes += SankeyView.Node("battery", if (de) "Batterie" else "Battery", fromBat, Theme.color("energy-battery-out-color", 0xFF4DB6AC.toInt()), 0)
+            nodes += SankeyView.Node("battery", I18n.s(R.string.txt_battery), fromBat, Theme.color("energy-battery-out-color", 0xFF4DB6AC.toInt()), 0)
             links += SankeyView.Link("battery", "home", r.getValue("used_battery"))
-            nodes += SankeyView.Node("battery_in", if (de) "Batterie" else "Battery", toBat, Theme.color("energy-battery-in-color", 0xFFF06292.toInt()), 1)
+            nodes += SankeyView.Node("battery_in", I18n.s(R.string.txt_battery), toBat, Theme.color("energy-battery-in-color", 0xFFF06292.toInt()), 1)
             links += SankeyView.Link("grid", "battery_in", r.getValue("grid_to_battery")); links += SankeyView.Link("solar", "battery_in", r.getValue("solar_to_battery"))
-            nodes += SankeyView.Node("grid", if (de) "Netz" else "Grid", fromGrid, Theme.color("energy-grid-consumption-color", 0xFF488FC2.toInt()), 0)
+            nodes += SankeyView.Node("grid", I18n.s(R.string.txt_grid), fromGrid, Theme.color("energy-grid-consumption-color", 0xFF488FC2.toInt()), 0)
             links += SankeyView.Link("grid", "home", r.getValue("used_grid"))
-            nodes += SankeyView.Node("solar", if (de) "PV" else "Solar", solar, Theme.color("energy-solar-color", 0xFFFF9800.toInt()), 0)
+            nodes += SankeyView.Node("solar", I18n.s(R.string.txt_solar), solar, Theme.color("energy-solar-color", 0xFFFF9800.toInt()), 0)
             links += SankeyView.Link("solar", "home", r.getValue("used_solar"))
-            nodes += SankeyView.Node("grid_return", if (de) "Netz" else "Grid", toGrid, Theme.color("energy-grid-return-color", if (Theme.dark) 0xFFA280DB.toInt() else 0xFF8353D1.toInt()), 1)
+            nodes += SankeyView.Node("grid_return", I18n.s(R.string.txt_grid), toGrid, Theme.color("energy-grid-return-color", if (Theme.dark) 0xFFA280DB.toInt() else 0xFF8353D1.toInt()), 1)
             links += SankeyView.Link("battery", "grid_return", r.getValue("battery_to_grid")); links += SankeyView.Link("solar", "grid_return", r.getValue("solar_to_grid"))
             EnergySankeyCardType.layoutDevices(p, card, nodes, links, devs, "stat_rate",
                 devs.mapNotNull { it.optString("stat_rate").ifEmpty { null } }.associateWith { max(0.0, pw(it)) }, used, floors, primary, unavailable, de)
@@ -620,8 +620,7 @@ object WaterSankeyCardType : CardType {
         val title = card.optString("title").ifEmpty { null }
         title?.let { root.addView(cardHeader(ctx, it)) }
         val chart = SankeyView(ctx, vertical)
-        if (flow) chart.emptyText = if (de) "Es sind keine Daten zum Anzeigen vorhanden. Es kann bis zu 2 Stunden dauern, bis neue Daten eintreffen, nachdem du dein Energie-Dashboard konfiguriert hast."
-            else "There is no data to show. It can take up to 2 hours for new data to arrive after you configure your energy dashboard."
+        if (flow) chart.emptyText = I18n.s(R.string.energy_no_data_yet)
         chart.autoH = ctx.dpi((if (vertical) 500 else 400) - (if (title != null) 76 else 0) - (if (title != null) 16 else 32))
         root.addView(chart, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply {
             setMargins(ctx.dpi(16), if (title != null) -ctx.dpi(9) else ctx.dpi(16), ctx.dpi(16), ctx.dpi(16)) })

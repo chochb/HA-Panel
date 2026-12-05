@@ -67,9 +67,9 @@ object StdUtil {
         // HA-Format (de): Datum „22. November 2026“, Zeit „7:00“, beides „22. November 2026 um 07:00“
         val de = I18n.de
         return when (fmt) {
-            "date" -> java.text.SimpleDateFormat(if (de) "d. MMMM yyyy" else "MMMM d, yyyy", I18n.locale).format(d)
-            "time" -> java.text.SimpleDateFormat(if (de) "H:mm" else "h:mm a", I18n.locale).format(d)
-            "datetime" -> java.text.SimpleDateFormat(if (de) "d. MMMM yyyy 'um' HH:mm" else "MMMM d, yyyy 'at' h:mm a", I18n.locale).format(d)
+            "date" -> java.text.SimpleDateFormat(I18n.s(R.string.txt_mmmm_d_yyyy), I18n.locale).format(d)
+            "time" -> java.text.SimpleDateFormat(I18n.s(R.string.txt_h_mm_a), I18n.locale).format(d)
+            "datetime" -> java.text.SimpleDateFormat(I18n.s(R.string.txt_mmmm_d_yyyy_at_h_mm_a), I18n.locale).format(d)
             else -> relFuture(d.time / 1000.0)
         }
     }
@@ -78,26 +78,25 @@ object StdUtil {
     fun relFuture(epochSec: Double): String {
         val s = (epochSec - System.currentTimeMillis() / 1000.0).toLong()
         if (s <= 0) return WeatherMoreInfo.relative(epochSec)
-        val de = I18n.de
-        fun f(n: Long, one: String, many: String, oneE: String, manyE: String) = if (de) "In $n ${if (n == 1L) one else many}" else "In $n ${if (n == 1L) oneE else manyE}"
+        fun f(n: Long, one: Int, many: Int) = I18n.s(if (n == 1L) one else many, n)
         return when {
-            s < 60 -> f(s, "Sekunde", "Sekunden", "second", "seconds")
-            s < 3600 -> f(Math.round(s / 60.0), "Minute", "Minuten", "minute", "minutes")
-            s < 86400 -> f(Math.round(s / 3600.0), "Stunde", "Stunden", "hour", "hours")
-            s < 2 * 86400 -> if (de) "Morgen" else "Tomorrow"
-            else -> f(Math.round(s / 86400.0), "Tag", "Tagen", "day", "days")
+            s < 60 -> f(s, R.string.in_second, R.string.in_seconds)
+            s < 3600 -> f(Math.round(s / 60.0), R.string.in_minute, R.string.in_minutes)
+            s < 86400 -> f(Math.round(s / 3600.0), R.string.in_hour, R.string.in_hours)
+            s < 2 * 86400 -> I18n.s(R.string.txt_tomorrow)
+            else -> f(Math.round(s / 86400.0), R.string.in_day, R.string.in_days)
         }
     }
 
     fun relShort(epochSec: Double): String {
         val s = ((System.currentTimeMillis() / 1000.0) - epochSec).toLong().coerceAtLeast(0)
-        val (n, de, en) = when {
-            s < 60 -> Triple(s, "Sek.", "sec.")
-            s < 3600 -> Triple(s / 60, "Min.", "min.")
-            s < 86400 -> Triple(s / 3600, "Std.", "hr.")
-            else -> Triple(s / 86400, "Tg.", "days")
+        val (n, id) = when {
+            s < 60 -> s to R.string.ago_sec
+            s < 3600 -> s / 60 to R.string.ago_min
+            s < 86400 -> s / 3600 to R.string.ago_hr
+            else -> s / 86400 to R.string.ago_days
         }
-        return if (I18n.de) "vor $n $de" else "$n $en ago"
+        return I18n.s(id, n)
     }
 
     /** Textzeile auf CSS-line-height (px) bringen: Rand oben/unten. */

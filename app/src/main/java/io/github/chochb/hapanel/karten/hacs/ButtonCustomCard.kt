@@ -611,12 +611,12 @@ object ButtonCustomCard : CardType {
         }
 
         private fun askSecret(secret: String, numeric: Boolean, onOk: () -> Unit) {
-            val dlg = HaDialog(ctx, if (I18n.de) (if (numeric) "PIN eingeben" else "Passwort eingeben") else (if (numeric) "Enter PIN" else "Enter password"))
+            val dlg = HaDialog(ctx, I18n.s(if (numeric) R.string.enter_pin else R.string.enter_password))
             val f = HaDialog.fieldOf(ctx).apply { inputType = if (numeric) android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD else android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD }
             dlg.content.setPadding(ctx.space(6), ctx.space(4), ctx.space(6), 0)
             dlg.content.addView(f)
             dlg.footerAction(I18n.s(R.string.cancel), false) { dlg.dismiss() }
-            dlg.footerAction("OK", true) { if (f.text.toString() == secret) { dlg.dismiss(); onOk() } else { f.error = if (I18n.de) "Falsch" else "Wrong"; f.setText("") } }
+            dlg.footerAction("OK", true) { if (f.text.toString() == secret) { dlg.dismiss(); onOk() } else { f.error = I18n.s(R.string.txt_wrong); f.setText("") } }
             dlg.show()
         }
 

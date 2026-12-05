@@ -65,8 +65,8 @@ object ToggleGroupCardType : CardType {
         fun update() {
             val on = ids.filter { StateColor.isActive(it, p.state(it)) }
             val label = when (on.size) {
-                0 -> de("Alle aus", "All off"); ids.size -> de("Alle an", "All on")
-                else -> de("${on.size} von ${ids.size} an", "${on.size} of ${ids.size} on")
+                0 -> I18n.s(R.string.txt_all_off); ids.size -> I18n.s(R.string.txt_all_on)
+                else -> I18n.s(R.string.n_of_m_on, on.size, ids.size)
             }
             val col = if (on.isEmpty()) StateColor.INACTIVE else card.optString("color").ifEmpty { null }?.let { StateColor.named(it) ?: Theme.parse(it) }
                 ?: StateColor.stateColor(on[0], p.state(on[0])) ?: C.PRIMARY
@@ -97,8 +97,8 @@ object UpdatesCardType : CardType {
         t.iconFill = false
         // update-Entitäten gehören nicht zu den abonnierten Dashboard-Entitäten: Zustände über get_states zählen (alle 10 min)
         val hideEmpty = card.optBoolean("hide_empty")
-        fun show(n: Int) = t.also { it.root.visibility = if (hideEmpty && n == 0) View.GONE else View.VISIBLE }.set("mdi:package-up", col, de("Updates", "Updates"),
-            if (n > 0) (if (n == 1) de("1 Update verfügbar", "1 update available") else de("$n Updates verfügbar", "$n updates available")) else de("Keine Updates", "No updates"))
+        fun show(n: Int) = t.also { it.root.visibility = if (hideEmpty && n == 0) View.GONE else View.VISIBLE }.set("mdi:package-up", col, I18n.s(R.string.txt_updates),
+            if (n > 0) (if (n == 1) I18n.s(R.string.txt_1_update_available) else I18n.s(R.string.n_updates, n)) else I18n.s(R.string.txt_no_updates))
         show(0)
         fun load() {
             val c = p.client?.takeIf { it.ready } ?: run { t.root.postDelayed({ load() }, 2000); return }
@@ -130,7 +130,7 @@ object RepairsCardType : CardType {
         val t = MiniTile(p, card.optBoolean("vertical"), true)
         val col = Theme.color("warning-color", 0xFFFFA600.toInt())
         t.iconFill = false
-        t.set("mdi:wrench", col, de("Reparaturen", "Repairs"), "…")
+        t.set("mdi:wrench", col, I18n.s(R.string.txt_repairs), "…")
         // wie subscribeRepairsIssueRegistry im Frontend: Liste laden, bei repairs_issue_registry_updated neu laden (ab 1.50)
         fun load(c: HaClient) {
             c.request(JSONObject().put("type", "repairs/list_issues")) { ok, msg ->
@@ -139,7 +139,7 @@ object RepairsCardType : CardType {
                 t.root.post {
                     if (!ok || (n == 0 && card.optBoolean("hide_empty"))) { t.root.visibility = View.GONE; return@post }
                     t.root.visibility = View.VISIBLE
-                    t.set("mdi:wrench", col, de("Reparaturen", "Repairs"), if (n > 0) (if (n == 1) de("1 Problem", "1 issue") else de("$n Probleme", "$n issues")) else de("Keine Probleme", "No issues"))
+                    t.set("mdi:wrench", col, I18n.s(R.string.txt_repairs), if (n > 0) (if (n == 1) I18n.s(R.string.txt_1_issue) else I18n.s(R.string.n_issues, n)) else I18n.s(R.string.txt_no_issues))
                 }
             }
         }
@@ -189,7 +189,7 @@ object DateCardType : CardType {
         val tz = card.optString("time_zone").ifEmpty { null }?.let { java.util.TimeZone.getTimeZone(it) }
         val pattern = ClockCard.datePattern(card.opt("date_format")) ?: "EEEE, d. MMMM"
         fun update() {
-            val f = java.text.SimpleDateFormat(if (card.has("date_format")) pattern else (if (I18n.de) "EEEE, d. MMMM" else "EEEE, MMMM d"), I18n.locale)
+            val f = java.text.SimpleDateFormat(if (card.has("date_format")) pattern else (I18n.s(R.string.txt_eeee_mmmm_d)), I18n.locale)
             tz?.let { f.timeZone = it }
             date.text = f.format(java.util.Date())
             // Mitternacht: neu setzen

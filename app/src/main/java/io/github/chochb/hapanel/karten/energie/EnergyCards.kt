@@ -245,7 +245,7 @@ object EnergyGaugeCardType : CardType {
         val name = StdUtil.text(ctx, 14f, C.TEXT).apply { gravity = Gravity.CENTER }
         // Hinweistext ohne Messgerät: Fließtext im Karteninhalt (HA-Vergleich X2 22.11.2026: 14, Zeile 22, mehrzeilig, linksbündig)
         val msg = StdUtil.text(ctx, 14f, C.TEXT).apply { gravity = Gravity.START; maxLines = Int.MAX_VALUE; ellipsize = null
-            includeFontPadding = false; setPadding(0, ctx.dpi(4), 0, ctx.dpi(4)); setLineSpacing(ctx.dpf(22f) - (paint.fontMetrics.descent - paint.fontMetrics.ascent), 1f); text = if (de) "Wird geladen…" else "Loading..." }
+            includeFontPadding = false; setPadding(0, ctx.dpi(4), 0, ctx.dpi(4)); setLineSpacing(ctx.dpf(22f) - (paint.fontMetrics.descent - paint.fontMetrics.ascent), 1f); text = I18n.s(R.string.txt_loading) }
         col.addView(msg, LinearLayout.LayoutParams(MATCH, WRAP))
         col.addView(gauge, LinearLayout.LayoutParams(MATCH, WRAP).apply { width = MATCH })
         col.addView(name, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(8) })
@@ -265,24 +265,24 @@ object EnergyGaugeCardType : CardType {
                         val fromGrid = d.total["from_grid"] ?: 0.0
                         val used = max(0.0, EnergyData.consumption(d).total.getValue("used_total"))
                         val v = if (used > 0) (1 - min(1.0, fromGrid / used)) * 100 else null
-                        show(v, v?.let { fmt0(it) } ?: "", "%", if (de) "Autarkiegrad" else "Self-sufficiency",
-                            if (de) "Der Autarkiegrad konnte nicht berechnet werden" else "Self-sufficiency couldn't be calculated")
+                        show(v, v?.let { fmt0(it) } ?: "", "%", I18n.s(R.string.txt_self_sufficiency),
+                            I18n.s(R.string.txt_self_sufficiency_couldn_t_be_calculated))
                     }
                     "energy-solar-consumed-gauge" -> {
                         if (!d.total.containsKey("solar")) { root.visibility = View.GONE; return@load }
                         val hasToGrid = d.total.containsKey("to_grid")
                         val v = if (hasToGrid) EnergyData.solarConsumed(d) else null
-                        show(v, v?.let { fmt0(it) } ?: "", "%", if (de) "Selbst verbrauchte Solarenergie" else "Self-consumed solar energy",
-                            if (hasToGrid) (if (de) "Du hast keine Energie per PV erzeugt" else "You have not produced any solar energy")
-                            else (if (de) "Selbst verbrauchte Solarenergie konnte nicht berechnet werden" else "Self-consumed solar energy couldn't be calculated"))
+                        show(v, v?.let { fmt0(it) } ?: "", "%", I18n.s(R.string.txt_self_consumed_solar_energy),
+                            if (hasToGrid) (I18n.s(R.string.txt_you_have_not_produced_any_solar_energy))
+                            else (I18n.s(R.string.txt_self_consumed_solar_energy_couldn_t_be_c)))
                     }
                     else -> {
                         if (!d.total.containsKey("from_grid")) { root.visibility = View.GONE; return@load }
                         val from = d.total["from_grid"] ?: 0.0; val to = d.total["to_grid"] ?: 0.0
                         val v = when { to > from -> (1 - from / to) * -1; to < from -> 1 - to / from; else -> 0.0 }
                         show(v, Energy.fmt(abs(to - from), "", 2), "kWh",
-                            if (to >= from) (if (de) "Netto ins Netz eingespeist" else "Net exported to the grid")
-                            else (if (de) "Netto aus dem Netz bezogen" else "Net imported from the grid"), null)
+                            if (to >= from) (I18n.s(R.string.txt_net_exported_to_the_grid))
+                            else (I18n.s(R.string.txt_net_imported_from_the_grid)), null)
                     }
                 }
             }
@@ -343,15 +343,15 @@ object EnergyUsageGraphCardType : CardType {
                 // Batterie-Reihen tragen in HA den Statistiknamen (statLabels/getStatisticLabel)
                 fun statName(type: String, key: String, def: String): String = Energy.sources(prefsOf(p) ?: JSONObject()).firstOrNull { it.optString("type") == type }
                     ?.optString(key)?.let { id -> p.state(id)?.let { Ha.friendly(it, id) } ?: Registry.registryName(id) } ?: def
-                if (d.series.containsKey("to_battery")) add("to_battery", statName("battery", "stat_energy_to", if (de) "Batterie geladen" else "Battery charged"), batIn, d.series["to_battery"], true)
-                if (d.series.containsKey("to_grid")) add("to_grid", if (de) "Ins Netz eingespeist" else "Exported to grid", gridOut, d.series["to_grid"], true)
-                if (d.series.containsKey("solar")) add("used_solar", if (de) "PV" else "Solar", solar, c.perT["used_solar"])
-                if (d.series.containsKey("from_battery")) add("used_battery", statName("battery", "stat_energy_from", if (de) "Batterie" else "Battery"), batOut, c.perT["used_battery"])
-                if (d.series.containsKey("from_grid")) add("from_grid", if (de) "Netz" else "Grid", gridIn, if (hasBat) c.perT["used_grid"] else d.series["from_grid"])
+                if (d.series.containsKey("to_battery")) add("to_battery", statName("battery", "stat_energy_to", I18n.s(R.string.txt_battery_charged)), batIn, d.series["to_battery"], true)
+                if (d.series.containsKey("to_grid")) add("to_grid", I18n.s(R.string.txt_exported_to_grid), gridOut, d.series["to_grid"], true)
+                if (d.series.containsKey("solar")) add("used_solar", I18n.s(R.string.txt_solar), solar, c.perT["used_solar"])
+                if (d.series.containsKey("from_battery")) add("used_battery", statName("battery", "stat_energy_from", I18n.s(R.string.txt_battery)), batOut, c.perT["used_battery"])
+                if (d.series.containsKey("from_grid")) add("from_grid", I18n.s(R.string.txt_grid), gridIn, if (hasBat) c.perT["used_grid"] else d.series["from_grid"])
                 val day0 = EnergyData.dayStart()
                 chart.t0 = day0; chart.t1 = EnergyData.periodEnd()
                 // no-data nur ohne Datenpunkte; nur Nullwerte: Achse 0–1 wie ECharts
-                chart.message = if (d.timestamps.isEmpty()) (if (de) "Es gibt keine Daten zum Anzeigen." else "There is no data to show.") else null
+                chart.message = if (d.timestamps.isEmpty()) (I18n.s(R.string.txt_there_is_no_data_to_show)) else null
                 val allZero = list.all { s -> s.pts.all { it[1] == 0.0 } }
                 chart.minY = if (allZero) 0.0 else null; chart.maxY = if (allZero) 1.0 else null
                 chart.series = list
@@ -403,7 +403,7 @@ object EnergySolarGraphCardType : CardType {
                             val a = res.optJSONArray(id)
                             val pts = if (a == null) emptyList() else (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { o ->
                                 o.optDouble("change", Double.NaN).takeIf { !it.isNaN() }?.let { doubleArrayOf(o.optDouble("start"), it) } } }
-                            val pn = if (de) "Erzeugung $name" else "Production $name"
+                            val pn = I18n.s(R.string.energy_production, name)
                             list += SeriesChart.Series(id, pn, solar, pts, bar = true, barMs = EnergyData.statMs(), stack = true)
                             leg += pn to solar
                             // Prognose je Konfigurationseintrag, stündlich aufsummiert
@@ -421,7 +421,7 @@ object EnergySolarGraphCardType : CardType {
                                     }
                                 }
                                 if (sum.isNotEmpty()) {
-                                    val fn = if (de) "Prognose $name" else "Forecast $name"
+                                    val fn = I18n.s(R.string.energy_forecast, name)
                                     list += SeriesChart.Series("forecast-$id", fn, C.TEXT, sum.map { (t, v) -> doubleArrayOf((t + 1_800_000).toDouble(), v / 1000) }, dash = true)
                                     leg += fn to C.TEXT
                                 }

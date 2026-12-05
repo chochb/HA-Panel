@@ -584,7 +584,7 @@ class MainActivity : Activity(), HaClient.Listener {
             val frame = SwipeFrame(this) { d -> if (d < 0) { viewIndex = SETTINGS_INDEX; render() } }
             frame.setBackgroundColor(C.BG)
             frame.addView(root)
-            root.addView(makeButton(this, "Einstellungen") { viewIndex = SETTINGS_INDEX; render() },
+            root.addView(makeButton(this, I18n.s(R.string.settings_settings)) { viewIndex = SETTINGS_INDEX; render() },
                 FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply { setMargins(dpi(24), 0, 0, dpi(24)) })
             root.addView(TextView(this).apply {
                 setTextColor(C.TEXT); textSize = 18f
@@ -743,7 +743,7 @@ class MainActivity : Activity(), HaClient.Listener {
             if (wasConnected && !connected) notify("Wieder verbunden", 3000, false) else AppLog.add("verbunden")
             wasConnected = true
         } else if (connected) {
-            notify("Verbindung zu HA getrennt")
+            notify(I18n.s(R.string.conn_lost))
             AppLog.add("Grund: $text")  // ab 1.54: Ursache (z. B. Ping ohne Antwort, Zeitüberschreitung) im Protokoll
         } else if (text != I18n.s(R.string.connecting)) AppLog.add(text)
         connected = ok

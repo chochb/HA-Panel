@@ -339,12 +339,12 @@ object Saver {
                     val d = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT).parse(start)!!
                     val today = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.ROOT)
                     val same = today.format(d) == today.format(Date())
-                    if (a.optBoolean("all_day")) (if (same) (if (I18n.de) "heute" else "today") else SimpleDateFormat("EEE d. MMM", I18n.locale).format(d))
+                    if (a.optBoolean("all_day")) (if (same) (I18n.s(R.string.txt_today)) else SimpleDateFormat("EEE d. MMM", I18n.locale).format(d))
                     else SimpleDateFormat(if (same) "HH:mm" else "EEE d. MMM, HH:mm", I18n.locale).format(d)
                 }.getOrNull()
                 listOfNotNull(whenTxt, msg).joinToString("  ")
-            } ?: if (I18n.de) "keine Termine" else "no events"
-            "todo" -> st.state.toIntOrNull()?.let { if (I18n.de) "$it offen" else "$it open" } ?: st.state
+            } ?: I18n.s(R.string.txt_no_events)
+            "todo" -> st.state.toIntOrNull()?.let { I18n.s(R.string.todo_open, it) } ?: st.state
             "media_player" -> if (st.state == "playing" || st.state == "paused")
                 listOf(a.optString("media_title"), a.optString("media_artist")).filter { it.isNotEmpty() }.joinToString(" – ").ifEmpty { Ha.stateText(id, st) }
                 else Ha.stateText(id, st)
@@ -498,7 +498,7 @@ object Saver {
             runCatching { fmt.format(java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", java.util.Locale.ROOT).parse(f.optString("datetime"))!!) }.getOrNull() == want
                 || f.optString("datetime").startsWith(want)
         } ?: list.getOrNull(if (evening) 1 else 0)
-        val label = if (I18n.de) (if (evening) "Morgen" else "Heute") else (if (evening) "Tomorrow" else "Today")
+        val label = I18n.s(if (evening) R.string.txt_tomorrow else R.string.txt_today_2)
         return hit?.optString("condition")?.ifEmpty { null } to label
     }
 
@@ -645,7 +645,7 @@ object Saver {
             }
             if (item == "wx:now") {
                 val cond = wid?.let { if (a.panelReady) a.panel.state(it)?.state else null }
-                pick("now", cond, if (I18n.de) "Jetzt" else "Now")
+                pick("now", cond, I18n.s(R.string.txt_now))
             } else if (wid != null) daily(a, wid) { list -> val (cond, label) = dayTarget(list); pick("day", cond, label) }
             else handler.postDelayed(nextPhoto, 1000)
             return

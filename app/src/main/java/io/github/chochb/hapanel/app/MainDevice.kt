@@ -52,8 +52,8 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
         result?.optString("key")?.ifEmpty { null }?.let { k -> prefs.edit().putString(PANEL_KEY, k).commit(); AppLog.add("Schluessel von der Integration erhalten") }
         // noch nicht freigegeben: kein Gerät, keine Aufträge – auf das Ereignis „approved“ warten
         if (ok && result?.optBoolean("pending") == true) {
-            val text = if (result.optString("reason") == "key") "Anmeldung ohne gültigen Schlüssel – in Home Assistant unter Einstellungen → Reparaturen freigeben"
-                else "Wartet auf Freigabe in Home Assistant (Einstellungen → Reparaturen)"
+            val text = if (result.optString("reason") == "key") I18n.s(R.string.approve_key)
+                else I18n.s(R.string.approve_wait)
             runOnUiThread { notify(text, 120_000, error = false) }
             return@subscribe
         }

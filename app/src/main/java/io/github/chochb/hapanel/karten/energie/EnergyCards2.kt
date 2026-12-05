@@ -30,7 +30,7 @@ object EnergyGridBalanceCardType : CardType {
         val colOut = Theme.color("energy-grid-return-color", if (Theme.dark) 0xFFA280DB.toInt() else 0xFF8353D1.toInt())
         val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; background = cardBg(ctx) }
         val (tile, sec) = HomeSummaryCardType.tileShell(ctx, JSONObject(), "mdi:transmission-tower", StateColor.INACTIVE,
-            card.optString("title").ifEmpty { null } ?: if (de) "Netzenergiebilanz" else "Grid energy balance")
+            card.optString("title").ifEmpty { null } ?: I18n.s(R.string.txt_grid_energy_balance))
         tile.background = null
         root.addView(tile, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         val bar = FrameLayout(ctx).apply { clipChildren = false; clipToPadding = false }
@@ -110,10 +110,10 @@ object EnergyDateSelectionCardType : CardType {
         val s = java.util.Date(EnergyData.periodStart()); val e = java.util.Date(EnergyData.periodEnd() - 1)
         val de = I18n.de
         return when (EnergyData.range) {
-            "week" -> SimpleDateFormat(if (de) "d. MMM" else "MMM d", I18n.locale).format(s) + " – " + SimpleDateFormat(if (de) "d. MMM yyyy" else "MMM d, yyyy", I18n.locale).format(e)
+            "week" -> SimpleDateFormat(I18n.s(R.string.txt_mmm_d), I18n.locale).format(s) + " – " + SimpleDateFormat(I18n.s(R.string.txt_mmm_d_yyyy), I18n.locale).format(e)
             "month" -> SimpleDateFormat("LLLL yyyy", I18n.locale).format(s)
             "year" -> SimpleDateFormat("yyyy", I18n.locale).format(s)
-            else -> SimpleDateFormat(if (de) "EEE, d. MMM" else "EEE, MMM d", I18n.locale).format(s)
+            else -> SimpleDateFormat(I18n.s(R.string.txt_eee_mmm_d), I18n.locale).format(s)
         }
     }
 
@@ -132,7 +132,7 @@ object EnergyDateSelectionCardType : CardType {
         row.addView(btn("mdi:calendar-today") { EnergyData.offsetDays = 0 }, LinearLayout.LayoutParams(ctx.dpi(48), ctx.dpi(48)))
         box.addView(row)
         val chips = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val names = if (I18n.de) mapOf("day" to "Tag", "week" to "Woche", "month" to "Monat", "year" to "Jahr") else mapOf("day" to "Day", "week" to "Week", "month" to "Month", "year" to "Year")
+        val names = mapOf("day" to I18n.s(R.string.range_day), "week" to I18n.s(R.string.range_week), "month" to I18n.s(R.string.range_month), "year" to I18n.s(R.string.range_year))
         val chipViews = EnergyData.RANGES.map { r ->
             TextView(ctx).apply { text = names[r]; textSize = 13f; typeface = Theme.typeface(500); gravity = Gravity.CENTER; isClickable = true
                 setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0); setOnClickListener { EnergyData.range = r } }
@@ -140,7 +140,7 @@ object EnergyDateSelectionCardType : CardType {
         }
         val cmp = if (card.optBoolean("disable_compare")) null else TextView(ctx).apply {
             textSize = 13f; typeface = Theme.typeface(500); gravity = Gravity.CENTER; isClickable = true; setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0)
-            text = if (I18n.de) "Vergleichen" else "Compare"; setOnClickListener { EnergyData.compare = !EnergyData.compare }
+            text = I18n.s(R.string.txt_compare); setOnClickListener { EnergyData.compare = !EnergyData.compare }
         }.also { chips.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ctx.dpi(32))) }
         box.addView(android.widget.HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; addView(chips) })
         fun chipBg(on: Boolean) = android.graphics.drawable.GradientDrawable().apply { cornerRadius = ctx.dpf(16f)
@@ -174,13 +174,13 @@ object EnergyCarbonGaugeCardType : CardType {
             setLineSpacing(ctx.dpf(22f) - (paint.fontMetrics.descent - paint.fontMetrics.ascent), 1f); setPadding(0, ctx.dpi(4), 0, ctx.dpi(4)) }
         val gauge = GaugeView(ctx, JSONObject().put("min", 0).put("max", 100).put("segments", JSONArray()
             .put(JSONObject().put("from", 0).put("color", "var(--energy-non-fossil-color, #0f9d58)"))))
-        val name = StdUtil.text(ctx, 14f, C.TEXT).apply { gravity = Gravity.CENTER; text = if (de) "CO₂-neutraler Strom verbraucht" else "Non-fossil energy consumed" }
+        val name = StdUtil.text(ctx, 14f, C.TEXT).apply { gravity = Gravity.CENTER; text = I18n.s(R.string.txt_non_fossil_energy_consumed) }
         root.addView(msg, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         root.addView(gauge, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         root.addView(name, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = ctx.dpi(8) })
         gauge.visibility = View.GONE; name.visibility = View.GONE
-        msg.text = if (de) "Wird geladen…" else "Loading..."
-        fun fail() { msg.text = if (de) "Verbrauch von CO₂-neutralem Strom konnte nicht berechnet werden" else "Non-fossil energy consumed couldn't be calculated"; msg.visibility = View.VISIBLE }
+        msg.text = I18n.s(R.string.txt_loading)
+        fun fail() { msg.text = I18n.s(R.string.txt_non_fossil_energy_consumed_couldn_t_be_c); msg.visibility = View.VISIBLE }
         var tries = 0
         fun load() {
             EnergyData.load(p) { d ->
@@ -287,9 +287,9 @@ object PowerSourcesGraphCardType : CardType {
                 val c = p.client?.takeIf { it.ready } ?: run { root.postDelayed({ load() }, 2000); return@prefs }
                 val src = Energy.sources(prefs ?: return@prefs)
                 val groups = linkedMapOf(
-                    "solar" to Triple(if (de) "PV" else "Solar", Theme.color("energy-solar-color", 0xFFFF9800.toInt()), src.filter { it.optString("type") == "solar" }.mapNotNull { it.optString("stat_rate").ifEmpty { null } }),
-                    "grid" to Triple(if (de) "Netz" else "Grid", Theme.color("energy-grid-consumption-color", 0xFF488FC2.toInt()), src.filter { it.optString("type") == "grid" }.mapNotNull { it.optString("stat_rate").ifEmpty { null } }),
-                    "battery" to Triple(if (de) "Batterie" else "Battery", Theme.color("energy-battery-out-color", 0xFF4DB6AC.toInt()), src.filter { it.optString("type") == "battery" }.mapNotNull { it.optString("stat_rate").ifEmpty { null } }))
+                    "solar" to Triple(I18n.s(R.string.txt_solar), Theme.color("energy-solar-color", 0xFFFF9800.toInt()), src.filter { it.optString("type") == "solar" }.mapNotNull { it.optString("stat_rate").ifEmpty { null } }),
+                    "grid" to Triple(I18n.s(R.string.txt_grid), Theme.color("energy-grid-consumption-color", 0xFF488FC2.toInt()), src.filter { it.optString("type") == "grid" }.mapNotNull { it.optString("stat_rate").ifEmpty { null } }),
+                    "battery" to Triple(I18n.s(R.string.txt_battery), Theme.color("energy-battery-out-color", 0xFF4DB6AC.toInt()), src.filter { it.optString("type") == "battery" }.mapNotNull { it.optString("stat_rate").ifEmpty { null } }))
                 val home = src.firstOrNull { it.optString("type") == "home" }?.optString("stat_rate")?.ifEmpty { null }
                 val ids = (groups.values.flatMap { it.third } + listOfNotNull(home)).distinct()
                 if (ids.isEmpty()) return@prefs
@@ -320,7 +320,7 @@ object PowerSourcesGraphCardType : CardType {
                         list += SeriesChart.Series(k, g.first, g.second, pts, width = 1f, area = true); leg += g.first to g.second
                     }
                     val usage = if (home != null) series(home).map { doubleArrayOf(it[0], max(0.0, it[1])) } else sum(sums).map { doubleArrayOf(it[0], max(0.0, it[1])) }
-                    val un = if (de) "Verbrauch" else "Consumption"
+                    val un = I18n.s(R.string.txt_consumption)
                     list += SeriesChart.Series("usage", un, C.TEXT, usage, dash = true); leg += un to C.TEXT
                     chart.post {
                         chart.t0 = start; chart.t1 = end
@@ -355,10 +355,10 @@ object EnergyCompareCardType : CardType {
                 EnergyData.loadCompare(p) { prev ->
                     if (now == null || prev == null) { tv.visibility = View.GONE; return@loadCompare }
                     val a = EnergyData.consumption(now).total.getValue("used_total"); val b = EnergyData.consumption(prev).total.getValue("used_total")
-                    val f = SimpleDateFormat(if (I18n.de) "d. MMM yyyy" else "MMM d, yyyy", I18n.locale)
+                    val f = SimpleDateFormat(I18n.s(R.string.txt_mmm_d_yyyy), I18n.locale)
                     val from = f.format(java.util.Date(EnergyData.periodStart(EnergyData.offsetDays - 1))); val to = f.format(java.util.Date(EnergyData.periodEnd(EnergyData.offsetDays - 1) - 1))
                     val pct = if (b > 0) " (" + (if (a >= b) "+" else "") + Energy.fmt((a - b) / b * 100, "%", 0) + ")" else ""
-                    tv.text = (if (I18n.de) "Vergleich mit $from – $to\nVerbrauch: " else "Compared to $from – $to\nUsage: ") +
+                    tv.text = I18n.s(R.string.energy_compared, from, to) +
                         Energy.fmt(a, "kWh", 1) + " / " + Energy.fmt(b, "kWh", 1) + pct
                     tv.visibility = View.VISIBLE
                 }
@@ -426,7 +426,7 @@ object EnergyDevicesDetailGraphCardType : CardType {
                         // wie HA: positiver Teil = nicht erfasst, negativer Teil = von Geräten mehr gemeldet als verbraucht (nach unten)
                         val untracked = d.timestamps.map { t -> doubleArrayOf(t.toDouble(), (used[t] ?: 0.0) - eff.values.sumOf { it[t] ?: 0.0 }) }
                         val ucol = Theme.color("history-unknown-color", 0xFF606060.toInt())
-                        val un = if (de) "Nicht erfasster Verbrauch" else "Untracked consumption"
+                        val un = I18n.s(R.string.txt_untracked_consumption)
                         list += SeriesChart.Series("untracked", un, ucol, untracked, bar = true, barMs = EnergyData.statMs(), stack = true); leg += un to ucol
                         chart.post {
                             chart.t0 = start; chart.t1 = EnergyData.periodEnd()

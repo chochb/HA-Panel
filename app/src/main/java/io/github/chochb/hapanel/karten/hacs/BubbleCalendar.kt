@@ -66,7 +66,7 @@ object BubbleCalendar {
         else -> Theme.parse("var(--$c-color)") ?: Templates.parseColor(c)
     }
 
-    private val strings get() = if (I18n.de) Triple("Beschäftigt", "Ganztägig", "Keine Termine") else Triple("Busy", "All day", "No events")
+    private val strings get() = Triple(I18n.s(R.string.cal_busy), I18n.s(R.string.cal_all_day), I18n.s(R.string.cal_no_events))
 
     fun create(card: JSONObject, p: Panel): View {
         val ctx = p.act
@@ -146,7 +146,7 @@ object BubbleCalendar {
             val empty = groups.isEmpty()
             if (empty) groups[DAY.format(today)] = ArrayList()
             val dm = ctx.resources.displayMetrics
-            val timeFmt = SimpleDateFormat(if (android.text.format.DateFormat.is24HourFormat(ctx) || I18n.de) "HH:mm" else "h:mm a", I18n.locale)
+            val timeFmt = SimpleDateFormat(if (android.text.format.DateFormat.is24HourFormat(ctx) || !I18n.lang.startsWith("en")) "HH:mm" else "h:mm a", I18n.locale)
             for ((k, list2) in groups.toSortedMap()) {
                 val day = DAY.parse(k)!!
                 val wrap = LinearLayout(ctx).apply {

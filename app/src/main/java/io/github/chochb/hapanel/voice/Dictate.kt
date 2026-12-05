@@ -95,7 +95,7 @@ object Dictate {
     private fun android(ctx: Context) = runCatching { SpeechRecognizer.isRecognitionAvailable(ctx) }.getOrDefault(false)
 
     private fun start() {
-        if (!Voice.permitted()) { notify?.invoke(t("Mikrofon-Recht fehlt", "Microphone permission missing")); imeDone(); return }
+        if (!Voice.permitted()) { notify?.invoke(I18n.s(R.string.txt_microphone_permission_missing)); imeDone(); return }
         val ctx = (if (sink != null) imeCtx else target?.context) ?: target?.context ?: return
         if (android(ctx) && startAndroid(ctx)) return
         startHa()
@@ -126,7 +126,7 @@ object Dictate {
                     SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> imeDone()
                     else -> {
                         AppLog.add("Spracheingabe Android: Fehler $code")
-                        if (send != null) startHa() else { notify?.invoke(t("Spracheingabe fehlgeschlagen", "Dictation failed")); imeDone() }
+                        if (send != null) startHa() else { notify?.invoke(I18n.s(R.string.txt_dictation_failed)); imeDone() }
                     }
                 }
             }
@@ -140,7 +140,7 @@ object Dictate {
         })
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (I18n.de) "de-DE" else "en-US")
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, I18n.s(R.string.txt_en_us))
             .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, ctx.packageName)
         Voice.pause(true)
         sr = r
@@ -169,7 +169,7 @@ object Dictate {
     @SuppressLint("MissingPermission")
     private fun startHa() {
         session = UUID.randomUUID().toString()
-        if (send?.invoke(msg("start")) != true) { notify?.invoke(t("Keine Verbindung zu HA", "No connection to HA")); imeDone(); return }
+        if (send?.invoke(msg("start")) != true) { notify?.invoke(I18n.s(R.string.txt_no_connection_to_ha)); imeDone(); return }
         Voice.pause(true)
         busy()
         val sid = session
@@ -193,7 +193,7 @@ object Dictate {
             val min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             rec = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT, maxOf(min, CHUNK * 4))
-            if (rec.state != AudioRecord.STATE_INITIALIZED) { main.post { fail(t("Mikrofon nicht verfügbar", "Microphone not available")) }; return }
+            if (rec.state != AudioRecord.STATE_INITIALIZED) { main.post { fail(I18n.s(R.string.txt_microphone_not_available)) }; return }
             rec.startRecording()
             val buf = ShortArray(CHUNK)
             val out = ByteArray(CHUNK * 2)
@@ -273,7 +273,7 @@ object Dictate {
             }
             "error" -> {
                 AppLog.add("Spracheingabe: ${ev.optString("code")} ${ev.optString("message")}")
-                fail(t("Spracheingabe: ", "Dictation: ") + ev.optString("message").ifEmpty { "Fehler" })
+                fail(I18n.s(R.string.txt_dictation) + ev.optString("message").ifEmpty { I18n.s(R.string.err_generic) })
                 session = ""
             }
         }

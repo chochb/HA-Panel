@@ -41,7 +41,7 @@ private fun MainActivity.sendVoice(op: String, extra: JSONObject = JSONObject())
 /** Sitzung in HA starten: nach dem Aktivwort (wakeWord) oder für eine Rückfrage/Ansage mit Antwort (null). */
 private fun MainActivity.voiceStart(wakeWord: String?) {
     stopPlayer()
-    if (!connected) { notify("Sprachassistent: keine Verbindung zu HA", 4000); Voice.idle(); return }
+    if (!connected) { notify(I18n.s(R.string.voice_no_connection), 4000); Voice.idle(); return }
     session = UUID.randomUUID().toString()
     keepTalking = false
     answered = false
@@ -49,7 +49,7 @@ private fun MainActivity.voiceStart(wakeWord: String?) {
     Voice.beep()
     if (!sendVoice("start", JSONObject().apply { wakeWord?.let { put("wake_word", it) } })) { Voice.idle(); return }
     Voice.beginStream()
-    notify("Ich höre …", 15_000, false)
+    notify(I18n.s(R.string.voice_listening), 15_000, false)
 }
 
 /** „voice_event“ der Integration (Ereignisse der Assist-Pipeline). */
@@ -68,7 +68,7 @@ internal fun MainActivity.onVoiceEvent(ev: JSONObject) {
         "run-end" -> if (!answered) voiceAfter()
         "error" -> {
             AppLog.add("Sprachassistent: ${data.optString("code")} ${data.optString("message")}")
-            notify("Sprachassistent: ${data.optString("message").ifEmpty { "Fehler" }}", 6000)
+            notify(I18n.s(R.string.voice_error, data.optString("message").ifEmpty { I18n.s(R.string.err_generic) }), 6000)
             Voice.endStream(); answered = true; voiceAfter()
         }
     }

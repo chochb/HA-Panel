@@ -49,7 +49,7 @@ class VoiceIme : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         if (restarting && Dictate.imeActive()) return
-        label?.text = if (I18n.de) "Sprich jetzt …" else "Speak now …"
+        label?.text = I18n.s(R.string.txt_speak_now)
         main.removeCallbacks(guard); main.postDelayed(guard, 30_000L)
         Dictate.startIme(this, { text -> commit(text) }, { back() })
     }

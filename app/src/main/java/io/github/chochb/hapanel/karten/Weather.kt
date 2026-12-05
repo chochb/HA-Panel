@@ -255,7 +255,7 @@ class WeatherCard(private val p: Panel, private val card: JSONObject, private va
     private fun bearing(b: Any): String {
         val d = (b as? Number)?.toDouble() ?: b.toString().toDoubleOrNull() ?: return b.toString()
         val en = listOf("N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW", "N")[((d + 11.25) / 22.5).toInt() % 16]
-        return if (I18n.de) en.replace('E', 'O') else en
+        return when { I18n.de -> en.replace('E', 'O'); I18n.lang.startsWith("fr") -> en.replace('W', 'O'); else -> en }
     }
 
     /** Wie HA: secondary_info_attribute, sonst Hoch/Tief von heute, sonst Niederschlag oder Feuchte. */

@@ -137,7 +137,7 @@ internal fun MainActivity.dragEnd(frame: FrameLayout, page: View, dx: Float, vx:
 
 /** Symbol und Titel einer Ansicht (wie die Reiter der Kopfzeile). */
 internal fun MainActivity.viewInfo(index: Int): Pair<String, String> {
-    if (index == SETTINGS_INDEX) return "mdi:cog" to "Einstellungen"
+    if (index == SETTINGS_INDEX) return "mdi:cog" to I18n.s(R.string.settings_settings)
     val v = config?.optJSONArray("views")?.optJSONObject(index) ?: JSONObject()
     val title = v.optString("title").ifEmpty { v.optString("path") }.ifEmpty { "Ansicht ${index + 1}" }
     return v.optString("icon").ifEmpty { "mdi:view-dashboard" } to title
