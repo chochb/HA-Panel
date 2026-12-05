@@ -202,9 +202,33 @@ object Ha {
                     ?.let { WeatherMoreInfo.parseIso(it)?.time?.let { t -> WeatherMoreInfo.relative(t / 1000.0) } }
                 // formatEntityAttributeValue: Werte mit Übersetzung (state_attributes, z. B. media_content_type „music“ → „Musik“)
                 else -> st.attrs.opt(k)?.takeIf { it != JSONObject.NULL }?.toString()?.takeIf { it.isNotEmpty() }
-                    ?.let { v -> Registry.translateAttr(id, k, v) ?: v }
+                    ?.let { v -> Registry.translateAttr(id, k, v) ?: attrNumber(id, st, k, v) ?: v }
             }
         }.joinToString(sep)
+    }
+
+    /** formatEntityAttributeValue für Zahlen: Zahl im Gebietsschema, Einheit der Wetter-/Klima-Attribute (HA computeAttributeValueDisplay). */
+    private fun attrNumber(id: String, st: EntityState, k: String, v: String): String? {
+        v.toDoubleOrNull() ?: return null
+        val unit = when (domain(id)) {
+            "weather" -> when (k) {
+                "temperature", "apparent_temperature", "dew_point" -> st.attrs.optString("temperature_unit")
+                "pressure" -> st.attrs.optString("pressure_unit")
+                "wind_speed", "wind_gust_speed" -> st.attrs.optString("wind_speed_unit")
+                "visibility" -> st.attrs.optString("visibility_unit")
+                "precipitation" -> st.attrs.optString("precipitation_unit")
+                "humidity", "cloud_coverage", "precipitation_probability" -> "%"
+                else -> ""
+            }
+            "climate", "water_heater" -> when (k) {
+                "current_temperature", "temperature", "target_temp_high", "target_temp_low" -> st.attrs.optString("temperature_unit").ifEmpty { "°C" }
+                "current_humidity", "humidity" -> "%"
+                else -> ""
+            }
+            else -> ""
+        }
+        val n = fmtNum(v)
+        return if (unit.isEmpty() || unit == "null") n else if (unit == "%") "$n %" else "$n $unit"
     }
 
     fun fmtNum(s: String): String {
