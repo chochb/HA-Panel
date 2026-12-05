@@ -453,6 +453,7 @@ object Saver {
 
     /** ab 2.27 (HP-102): freie Wetterfotos aus dem Repository (weather/index.json), je Zustand; Openverse nur als Ersatz */
     private const val WX_REPO = "https://raw.githubusercontent.com/chochb/HA-Panel/main/weather/"
+    private const val TEST_MS = 120_000L
     private var wxIndex: JSONObject? = null
     private var wxIndexAt = 0L
 
@@ -528,6 +529,24 @@ object Saver {
         forceNew = true
         showPhoto()
     }
+
+    /** ab 2.30b6: Wetter testen (Konfigseite): Zustand für 2 Minuten statt des echten Wetters, leer = Ende */
+    private var testCond: String? = null
+    private var testUntil = 0L
+    private val testEnd = Runnable { testCond = null; if (root != null) { forceNew = true; showPhoto() } }
+
+    fun testWeather(cond: String?) {
+        handler.removeCallbacks(testEnd)
+        testCond = cond?.ifEmpty { null }
+        testUntil = System.currentTimeMillis() + TEST_MS
+        if (testCond != null) handler.postDelayed(testEnd, TEST_MS)
+        AppLog.add("Bildschirmschoner: Wetter testen ${testCond ?: "aus"}")
+        if (root == null) return
+        forceNew = true
+        showPhoto()
+    }
+
+    private fun testNow(): String? = testCond?.takeIf { System.currentTimeMillis() < testUntil }
 
     /** gewähltes Foto je Platz (now/day) und Suchbegriff: bleibt, bis sich das Wetter ändert */
     private val wxChosen = HashMap<String, Pair<String, String>>()
@@ -703,7 +722,8 @@ object Saver {
         }
         if (item.startsWith("wx:")) {
             val wid = cfg.optString("weather").ifEmpty { null }
-            fun pick(slot: String, cond: String?, label: String) {
+            fun pick(slot: String, real: String?, label: String) {
+                val cond = testNow() ?: real
                 val query = cond ?: "any"
                 // Vorhersage-Tage immer Tag
                 val phase = if (slot != "now") "day" else phaseNow(a, cond)
