@@ -93,6 +93,13 @@ object Screen : SensorEventListener {
     var onWake: (() -> Unit)? = null
     private const val HOME_AFTER_MS = 10_000L
     private val homeLater = Runnable { if (!on && homeOnWake) onWake?.invoke() }
+    /** ab 2.30b5: auch hinter dem Schoner zur Startseite – seit dem Schoner geht der Bildschirm oft gar nicht mehr aus
+     *  (Automatisch ausschalten aus), dann kam die Startseite nie */
+    // Inhalt „Dashboard-Seite“: die Seite zeigt der Schoner selbst; Startseite erst beim Beenden (Saver.hide)
+    private val homeBehindSaver = Runnable { if (saverShown && homeOnWake) { homedBehindSaver = true; if (!saverIsPage) onWake?.invoke() } }
+    private var saverIsPage = false
+    /** Startseite wurde hinter dem Schoner gesetzt: beim Beenden nicht zur vorigen Seite zurück */
+    var homedBehindSaver = false; private set
     /** Helligkeit für „an“ (0–255), beim ersten Start aus der Datei übernommen. */
     var brightness = 200; private set
     var on = true; private set
@@ -135,6 +142,7 @@ object Screen : SensorEventListener {
         saverEnabled = c.optBoolean("enabled")
         saverAfter = c.optInt("after", 60).coerceIn(5, 3600)
         saverDim = c.optInt("dim", 0).coerceIn(0, 100)
+        saverIsPage = c.optString("content") == "dashboard"
         if (!saverEnabled) saverHold = false
         if (!saverEnabled && saverShown) hideSaver("ausgeschaltet") else rearm()
         sensors(proximityTarget != "none", autoBrightness)
@@ -150,6 +158,8 @@ object Screen : SensorEventListener {
         cause = causeOf(why)
         AppLog.add("Bildschirmschoner an ($why)")
         onSaver?.invoke(true)
+        handler.removeCallbacks(homeBehindSaver); homedBehindSaver = false
+        if (homeOnWake) handler.postDelayed(homeBehindSaver, HOME_AFTER_MS)
         // Licht erst an, wenn die Schoner-Ansicht gezeichnet ist (onSaver läuft über handler.post)
         if (!on) handler.postDelayed({ if (saverShown && !on) setOn(true, why) }, SAVER_FIRST_MS) else fadeTo(level())
         rearm()
@@ -159,6 +169,7 @@ object Screen : SensorEventListener {
     fun hideSaver(why: String) {
         if (!saverShown) return
         saverShown = false
+        handler.removeCallbacks(homeBehindSaver)
         cause = causeOf(why)
         AppLog.add("Bildschirmschoner aus ($why)")
         onSaver?.invoke(false)
