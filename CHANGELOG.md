@@ -3,6 +3,13 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.32b4 (beta)
+
+- Screensaver time of day in 6 steps by sun elevation (needs integration 1.1.0b4): dawn twilight, sunrise, day,
+  sunset, dusk twilight, night. Own photos use folder/file names per step (fallback to the neighbouring step, then
+  photos without a time-of-day word); Theme and Pixabay weather photos are searched per step; HA-Panel weather photos
+  and moving weather keep morning/day/evening/night.
+
 ## 2.32b3 (beta)
 
 - Screensaver: *Test time of day* from the sidebar (needs integration 1.1.0b3) – weather, theme and own photos as at

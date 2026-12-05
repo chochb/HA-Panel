@@ -561,7 +561,7 @@ object Saver {
 
     fun testTimeOfDay(phase: String?) {
         handler.removeCallbacks(testPhaseEnd)
-        testPhase = phase?.takeIf { it in setOf("dawn", "day", "dusk", "night") }
+        testPhase = when (phase) { "dawn" -> "sunrise"; "dusk" -> "sunset"; else -> phase?.takeIf { it in PhotoPhase.PHASES } }
         testPhaseUntil = System.currentTimeMillis() + TEST_MS
         if (testPhase != null) handler.postDelayed(testPhaseEnd, TEST_MS)
         AppLog.add("Bildschirmschoner: Tageszeit testen ${testPhase ?: "aus"}")
@@ -636,17 +636,16 @@ object Saver {
     private var lastChange = 0L
     private var lastKey = ""
 
-    /** ab 2.27b3: Tageszeit aus der Sonnenhöhe (Morgen/Abend = -6° … 8°): day | dawn | dusk | night */
+    /**
+     * ab 2.27b3: Tageszeit aus der Sonnenhöhe; ab 2.32b4 in 6 Stufen ([PhotoPhase.fromSun]):
+     * twilight_am | sunrise | day | sunset | twilight_pm | night. Grob (Wetterfotos/-animation) über [PhotoPhase.coarse].
+     */
     private fun phaseNow(a: MainActivity, cond: String?): String {
         testPhaseNow()?.let { return it }
         val sun = if (a.panelReady) a.panel.state("sun.sun") else null
         val elev = sun?.attrs?.optDouble("elevation", Double.NaN)?.takeUnless { it.isNaN() }
-        return when {
-            elev == null -> if (sun?.state == "below_horizon" || cond == "clear-night") "night" else "day"
-            elev < -6 -> "night"
-            elev < 8 -> if (sun.attrs.optBoolean("rising")) "dawn" else "dusk"
-            else -> "day"
-        }
+        return if (elev == null) (if (sun?.state == "below_horizon" || cond == "clear-night") "night" else "day")
+            else PhotoPhase.fromSun(elev, sun.attrs.optBoolean("rising"))
     }
 
     /** Was die Auslöser Tageszeit/Wetter beobachten; ändert sich der Wert, kommt ein neues Bild. */
@@ -753,8 +752,11 @@ object Saver {
                 val cond = testNow() ?: real
                 val query = cond ?: "any"
                 // Vorhersage-Tage immer Tag
-                val phase = if (slot != "now") "day" else phaseNow(a, cond)
+                val fine = if (slot != "now") "day" else phaseNow(a, cond)
+                val phase = PhotoPhase.coarse(fine)
                 val night = phase == "night" || (slot == "now" && cond == "clear-night")
+                // ab 2.32b4: Pixabay und Bildwahl nach feiner Stufe, HA-Panel-Fotos und Animation grob
+                val fp = if (night) "night" else fine
                 caption?.text = listOf(label, condName(cond)).filter { it.isNotEmpty() }.joinToString(" · ")
                 // ab 2.29b7: „Jetzt · Bewölkt“ nicht doppelt, wenn das Wetter ohnehin angezeigt wird (Vorhersage-Bild behält es)
                 // ab 2.31b2: Bildunterschrift („Heute · Bewölkt“) nur ohne Wetteranzeige im Schoner, sonst doppelt
@@ -774,7 +776,7 @@ object Saver {
                 // ab 2.29b5: Pixabay über die Integration (Schlüssel bleibt in HA, Bilder liefert HA aus); ohne Treffer HA-Panel-Fotos
                 fun wxList(cb: (List<String>) -> Unit) {
                     if (cfg.optString("weather_source") !in setOf("pixabay", "pexels")) { repoList(cb); return }
-                    onlinePhotos(a, cond ?: "cloudy", ph) { list -> if (list.isNotEmpty()) { fx?.photoMatchesPhase = true; cb(list) } else repoList(cb) }
+                    onlinePhotos(a, cond ?: "cloudy", fp) { list -> if (list.isNotEmpty()) { fx?.photoMatchesPhase = true; cb(list) } else repoList(cb) }
                 }
                 wxList { list ->
                     if (photo !== iv && photoNext !== iv) return@wxList
@@ -782,10 +784,10 @@ object Saver {
                     val prev = wxChosen[slot]
                     // gleiches Wetter → gleiches Foto; jetzt und Vorhersage mit gleichem Wetter → verschiedene Fotos
                     val url = if (forceNew) list.filter { u -> u != prev?.second && wxChosen.values.none { it.second == u } }.randomOrNull() ?: list.random()
-                        else if (prev != null && prev.first == "$query@$ph" && list.contains(prev.second)) prev.second
+                        else if (prev != null && prev.first == "$query@$fp" && list.contains(prev.second)) prev.second
                         else list.firstOrNull { u -> wxChosen.values.none { it.second == u } } ?: list.first()
                     forceNew = false
-                    wxChosen[slot] = "$query@$ph" to url
+                    wxChosen[slot] = "$query@$fp" to url
                     load(url)
                 }
             }
