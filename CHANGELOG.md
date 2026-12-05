@@ -3,6 +3,17 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.30b2 (beta)
+
+Screensaver photos restructured (needs integration 0.63.0b1):
+- One photo source: Weather, Theme, Own or Image entities.
+- Theme: Pixabay photos on a topic via the integration; replaces random photos from picsum.photos (which the display
+  loaded directly from the internet).
+- Image entities: rotating with a separate refresh interval for camera stills, or all at once as a grid; fill or show
+  whole.
+- Removed: the drawn "Animated" weather style (rendered sky) and the Openverse fallback for weather photos.
+- Older integrations keep working: the old mixed source list is mapped to one source.
+
 ## 2.30b1 (beta)
 
 - Fix: screensaver photos (Pixabay, media) and other Home Assistant images went black about 30 minutes after

@@ -21,8 +21,9 @@ import java.util.Date
  * Bildschirmschoner (ab 2.16, HP-043; Integration ab 0.55.0, Auftrag saver_config).
  * Zeitsteuerung und Zustand liegen in [Screen] (saverShown); hier nur die Ansicht über allem (decorView):
  * - content „clock“: Uhr (digital/analog), Datum, Wetter, Info-Entitäten auf dem Theme-Hintergrund
- * - „photos“: Diashow (media-source://… über media_source/browse_media + resolve_media, Bild-URLs, ab 2.17 „zufall“,
- *   „wetter“ und image./camera.-Entitäten), Uhr unten links
+ * - „photos“: Diashow aus genau einer Quelle (ab 2.30, photo_source): weather (Wetterfotos HA-Panel/Pixabay, bewegtes
+ *   Wetter), motif (Pixabay nach Thema über die Integration), own (media-source://… und Bild-URLs), entities (image./camera.,
+ *   im Wechsel oder als Raster); Uhr unten links
  * - „dashboard“: keine Ansicht, sondern Wechsel zur Seite [view]; beim Beenden zurück zur vorigen Seite
  * Gegen Einbrennen verschiebt sich der Inhalt jede Minute um wenige Pixel.
  */
@@ -45,8 +46,41 @@ object Saver {
     private val mediaRows = mutableListOf<MediaRow>()
     /** ab 2.22: antippbare Bereiche (Wetter, Wiedergabe) → Entität für die Details */
     private val targets = mutableListOf<Pair<View, String>>()
-    /** ab 2.27 (HP-102): bewegtes Wetter über dem Foto bzw. gezeichnetes Wetterbild */
+    /** ab 2.27 (HP-102): bewegtes Wetter über dem Foto */
     private var fx: WeatherFx? = null
+    /** ab 2.30: Bildentitäten als Raster (Entität → Bildfeld) */
+    private val gridViews = mutableListOf<Pair<String, ImageView>>()
+    private val gridTick = object : Runnable {
+        override fun run() { refreshGrid(); handler.postDelayed(this, refreshMs()) }
+    }
+    /** ab 2.30: Bildentität im Wechsel – gezeigt seit (für „Wechsel nach“, dazwischen nur neues Standbild) */
+    private var entItem: String? = null
+    private var entShownAt = 0L
+
+    /** Schlüsselwörter der alten gemischten Quellenliste (bis 2.29); werden nicht mehr als Bild-URL gelesen */
+    private val LEGACY = setOf("zufall", "random", "picsum", "wetter", "weather")
+
+    /** ab 2.30: Fotoquelle; ohne photo_source (Integration vor 0.63.0) aus der alten Liste abgeleitet */
+    private fun source(): String = cfg.optString("photo_source").takeIf { it in setOf("weather", "motif", "own", "entities") } ?: run {
+        val l = cfg.optString("photos").lines().map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        when {
+            l.any { it == "wetter" || it == "weather" } -> "weather"
+            l.any { it == "zufall" || it == "random" || it == "picsum" } -> "motif"
+            l.isNotEmpty() && l.all { it.startsWith("image.") || it.startsWith("camera.") } -> "entities"
+            else -> "own"
+        }
+    }
+
+    private fun photoEntities(): List<String> {
+        val arr = cfg.optJSONArray("photo_entities")
+        if (arr != null && cfg.has("photo_source")) return (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotEmpty() }
+        return cfg.optString("photos").lines().map { it.trim() }.filter { it.startsWith("image.") || it.startsWith("camera.") }
+    }
+
+    private fun weatherFx(): Boolean = if (cfg.has("weather_fx")) cfg.optBoolean("weather_fx", true) else cfg.optString("weather_style", "photo_fx") != "photo"
+    private fun gridMode(): Boolean = source() == "entities" && cfg.optString("entity_layout") == "grid"
+    private fun refreshMs(): Long = cfg.optInt("entity_refresh", 10).coerceIn(2, 3600) * 1000L
+    private fun scaleType() = if (cfg.optString("photo_fit") == "contain") ImageView.ScaleType.FIT_CENTER else ImageView.ScaleType.CENTER_CROP
 
     /** Entität unter dem Finger (Bildschirmkoordinaten), sonst null. */
     fun targetAt(x: Float, y: Float): String? {
@@ -114,16 +148,31 @@ object Saver {
         val fg = if (photosMode) Color.WHITE else C.TEXT
         val dim = if (photosMode) 0xDDFFFFFF.toInt() else C.DIM
         val r = FrameLayout(a).apply { setBackgroundColor(if (photosMode) Color.BLACK else C.BG); isClickable = true }
-        if (photosMode) {
-            photo = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0f }
-            photoNext = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0f }
+        if (photosMode && gridMode()) {
+            // ab 2.30: alle Bildentitäten gleichzeitig, Spalten nach Anzahl und Ausrichtung
+            val ids = photoEntities()
+            val land = dm.widthPixels >= dm.heightPixels
+            val cols = if (ids.size <= 1) 1 else if (land) Math.ceil(Math.sqrt(ids.size.toDouble())).toInt() else Math.floor(Math.sqrt(ids.size.toDouble())).toInt().coerceAtLeast(1)
+            val gap = (2 * dm.density).toInt()
+            val box = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+            for (rowIds in ids.chunked(cols)) {
+                val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
+                for (id in rowIds) {
+                    val iv = ImageView(a).apply { scaleType = scaleType(); setBackgroundColor(0xFF111111.toInt()) }
+                    row.addView(iv, LinearLayout.LayoutParams(0, -1, 1f).apply { setMargins(gap, gap, gap, gap) })
+                    gridViews += id to iv
+                }
+                repeat(cols - rowIds.size) { row.addView(View(a), LinearLayout.LayoutParams(0, -1, 1f)) }
+                box.addView(row, LinearLayout.LayoutParams(-1, 0, 1f))
+            }
+            r.addView(box, FrameLayout.LayoutParams(-1, -1))
+        } else if (photosMode) {
+            photo = ImageView(a).apply { scaleType = scaleType(); alpha = 0f }
+            photoNext = ImageView(a).apply { scaleType = scaleType(); alpha = 0f }
             r.addView(photo, FrameLayout.LayoutParams(-1, -1))
             r.addView(photoNext, FrameLayout.LayoutParams(-1, -1))
-            // ab 2.27 (HP-102): bewegtes Wetter – über dem Foto oder als gezeichnetes Bild
-            val style = cfg.optString("weather_style", "photo_fx")
-            // ab 2.27b3: auch Stil „photo“ bekommt die Ebene (nur Tageszeit-Tönung)
-            if (cfg.optString("photos").lines().any { it.trim().lowercase() in setOf("wetter", "weather") })
-                fx = WeatherFx(a, style == "animated", style != "photo").also { r.addView(it, FrameLayout.LayoutParams(-1, -1)) }
+            // ab 2.27 (HP-102): Ebene für Wetterfotos – Tageszeit-Tönung, mit „Bewegtes Wetter“ auch Regen, Schnee usw.
+            if (source() == "weather") fx = WeatherFx(a, weatherFx()).also { r.addView(it, FrameLayout.LayoutParams(-1, -1)) }
         }
         // ab 2.29 (HP-110): Inhalte im Raster 3×3 (positions), Größe je Inhalt (sizes); gleiche Stelle = untereinander
         val pos = cfg.optJSONObject("positions") ?: JSONObject()
@@ -241,12 +290,13 @@ object Saver {
     }
 
     private fun removeView() {
-        handler.removeCallbacks(tick); handler.removeCallbacks(nextPhoto)
+        handler.removeCallbacks(tick); handler.removeCallbacks(nextPhoto); handler.removeCallbacks(gridTick)
         val c = act?.client
         watches.forEach { c?.unsubscribe(it) }; watches.clear()
         root?.let { (it.parent as? ViewGroup)?.removeView(it) }
         root = null; content = null; clockText = null; clockView = null; dateText = null; weatherText = null; weatherIcon = null; photo = null; photoNext = null; caption = null; scrim = null; fx = null
         infoRows.clear(); mediaRows.clear(); targets.clear(); kenBurns?.cancel(); kenBurns = null; shownUrl = null
+        gridViews.clear(); entItem = null
     }
 
     private fun update() {
@@ -355,61 +405,38 @@ object Saver {
 
     // --- Fotos ---
 
-    /**
-     * Quellen je Zeile (ab 2.17 auch online): media-source://… (Ordner, auch Immich/Google Fotos über HA),
-     * „zufall“ (picsum.photos), „wetter“ (Fotos passend zum Wetter, Openverse-Suche nach Zustand der Wetter-Entität),
-     * image.* / camera.* (Bild der Entität), sonst Bild-URL. Online-Bilder gehen ohne HA-Token raus (Images.load).
-     */
+    /** ab 2.30: Bildliste je Quelle (photo_source); Medienordner werden erst durchsucht. */
     private fun startPhotos(a: MainActivity, size: Int) {
+        if (gridViews.isNotEmpty()) { gridTick.run(); return }
         if (photos.isNotEmpty()) { showPhoto(); return }
-        val src = cfg.optString("photos").lines().map { it.trim() }.filter { it.isNotEmpty() }
-        for (line in src) {
-            val l = line.lowercase()
-            when {
-                line.startsWith("media-source://") -> {}
-                l == "zufall" || l == "random" || l == "picsum" -> photos += "rnd:"
-                // ab 2.20: genau zwei Wetterfotos im Wechsel: jetzt und Tagesvorhersage (ab 18 Uhr: morgen)
-                // ab 2.27b8: Wechsel „bei Wetteränderung“ zeigt nur das aktuelle Wetter
-                l == "wetter" || l == "weather" -> { photos += "wx:now"; if (changeMode() != "weather") photos += "wx:day" }
-                l.startsWith("image.") || l.startsWith("camera.") -> photos += "ent:$line"
-                else -> photos += line
-            }
+        when (source()) {
+            // genau zwei Wetterfotos im Wechsel: jetzt und Tagesvorhersage (ab 18 Uhr: morgen); „bei Wetteränderung“ nur jetzt
+            "weather" -> { photos += "wx:now"; if (changeMode() != "weather") photos += "wx:day"; showPhoto(); return }
+            "motif" -> { photos += "mo:"; showPhoto(); return }
+            "entities" -> { photos.addAll(photoEntities().map { "ent:$it" }); showPhoto(); return }
         }
+        val src = cfg.optString("photos").lines().map { it.trim() }
+            .filter { it.isNotEmpty() && it.lowercase() !in LEGACY && !it.startsWith("image.") && !it.startsWith("camera.") }
+        photos.addAll(src.filter { !it.startsWith("media-source://") })
         val media = src.filter { it.startsWith("media-source://") }
-        if (media.isEmpty()) { if (photos.any { !it.startsWith("wx:") }) photos.shuffle(); showPhoto(); return }
+        if (media.isEmpty()) { photos.shuffle(); showPhoto(); return }
         var open = media.size
         fun done() { open--; if (open == 0) handler.post { photos.shuffle(); photoIdx = 0; showPhoto() } }
         for (m in media) browse(a, m, 1) { list -> handler.post { photos.addAll(list.map { "ms:$it" }); done() } }
     }
 
-    /** Suchbegriffe für Wetterfotos je Zustand (HA weather); Quelle Openverse (freie Lizenzen, ohne Schlüssel). */
-    private val WX_TAGS = mapOf(
-        "sunny" to "sunny landscape", "clear-night" to "starry night sky", "partlycloudy" to "partly cloudy sky",
-        "cloudy" to "overcast sky", "fog" to "fog landscape", "rainy" to "rain landscape", "pouring" to "heavy rain",
-        "lightning" to "lightning", "lightning-rainy" to "thunderstorm", "snowy" to "snow landscape", "snowy-rainy" to "sleet",
-        "hail" to "hail", "windy" to "windy trees", "windy-variant" to "windy trees", "exceptional" to "thunderstorm",
-    )
-    /** Treffer je Suchbegriff (eine Abfrage je Zustand und App-Lauf) */
-    private val wxCache = HashMap<String, List<String>>()
-
-    private fun weatherPhotos(query: String, cb: (List<String>) -> Unit) {
-        wxCache[query]?.let { cb(it); return }
-        Thread {
-            val list = runCatching {
-                val q = java.net.URLEncoder.encode(query, "UTF-8")
-                val c = java.net.URL("https://api.openverse.org/v1/images/?q=$q&category=photograph&aspect_ratio=wide&page_size=20&page=${(1..3).random()}")
-                    .openConnection() as java.net.HttpURLConnection
-                c.connectTimeout = 10_000; c.readTimeout = 15_000
-                c.setRequestProperty("User-Agent", "HA-Panel")
-                // ab 2.19: ohne Anmeldung höchstens page_size 20 (2.18 fragte 30 an → HTTP 401, keine Bilder)
-                if (c.responseCode != 200) throw java.io.IOException("HTTP ${c.responseCode} ${c.errorStream?.bufferedReader()?.use { it.readText() }?.take(120)}")
-                val body = c.inputStream.bufferedReader().use { it.readText() }
-                val arr = JSONObject(body).optJSONArray("results")
-                (0 until (arr?.length() ?: 0)).mapNotNull { arr!!.optJSONObject(it)?.optString("url")?.takeIf { u -> u.startsWith("https://") } }
-            }.onFailure { AppLog.add("Wetterfotos: ${it.javaClass.simpleName} ${it.message}") }.getOrDefault(emptyList())
-            handler.post { if (list.isNotEmpty()) wxCache[query] = list.shuffled(); cb(wxCache[query] ?: emptyList()) }
-        }.start()
+    /** ab 2.30: Raster – jedes Feld holt das aktuelle Bild seiner Entität (Kamera: neues Standbild). */
+    private fun refreshGrid() {
+        val a = act ?: return
+        if (!a.panelReady) return
+        for ((id, iv) in gridViews) {
+            val pic = a.panel.state(id)?.attrs?.optString("entity_picture").orEmpty()
+            if (pic.isEmpty() || pic == "null") continue
+            val u = pic + (if (pic.contains('?')) "&" else "?") + "_t=${System.currentTimeMillis() / 1000}"
+            Images.load(u, iv, maxOf(iv.width, iv.height, 320), useCache = false)
+        }
     }
+
     /** ab 2.27 (HP-102): freie Wetterfotos aus dem Repository (weather/index.json), je Zustand; Openverse nur als Ersatz */
     private const val WX_REPO = "https://raw.githubusercontent.com/chochb/HA-Panel/main/weather/"
     private var wxIndex: JSONObject? = null
@@ -434,18 +461,31 @@ object Saver {
     /** ab 2.29b5: Pixabay-Treffer je Suche (Integration speichert 24 h); ab 2.29b7 ohne Fotografen-Angabe (privat genutzt). */
     private val pxCache = HashMap<String, Pair<Long, List<String>>>()
 
+    private fun orientation(a: MainActivity): String = a.resources.displayMetrics.let { if (it.widthPixels >= it.heightPixels) "landscape" else "portrait" }
+
     private fun onlinePhotos(a: MainActivity, cond: String, phase: String, cb: (List<String>) -> Unit) {
-        val dm = a.resources.displayMetrics
-        val orient = if (dm.widthPixels >= dm.heightPixels) "landscape" else "portrait"
+        val orient = orientation(a)
         val motif = cfg.optString("photo_motif", "landscape")
-        val k = "$cond|$phase|$orient|$motif"
-        pxCache[k]?.let { if (System.currentTimeMillis() - it.first < 3 * 3600_000L) { cb(it.second); return } }
+        pixabay(a, "$cond|$phase|$orient|$motif", "Wetterfotos Pixabay", JSONObject().put("type", "hapanel/device/weather_photos")
+            .put("condition", cond).put("phase", phase).put("orientation", orient).put("motif", motif), cb)
+    }
+
+    /** ab 2.30: Quelle „Motiv“ – Pixabay-Fotos zu einem Thema (ersetzt die Zufallsfotos von picsum.photos). */
+    private fun motifPhotos(a: MainActivity, cb: (List<String>) -> Unit) {
+        val orient = orientation(a)
+        val topic = cfg.optString("motif_topic", "nature")
+        pixabay(a, "topic|$topic|$orient", "Motiv-Fotos Pixabay", JSONObject().put("type", "hapanel/device/motif_photos")
+            .put("topic", topic).put("orientation", orient), cb)
+    }
+
+    /** Pixabay-Treffer über die Integration (Schlüssel bleibt in HA, Bilder liefert HA aus), 3 h zwischengespeichert. */
+    private fun pixabay(a: MainActivity, k: String, label: String, req: JSONObject, cb: (List<String>) -> Unit) {
+        pxCache[k]?.let { if (System.currentTimeMillis() - it.first < 3 * 3600_000L && it.second.isNotEmpty()) { cb(it.second); return } }
         val c = a.client
-        val req = JSONObject().put("type", "hapanel/device/weather_photos").put("device_id", a.deviceId)
-            .put("condition", cond).put("phase", phase).put("orientation", orient).put("motif", motif)
+        req.put("device_id", a.deviceId)
         if (c == null || a.deviceId.isEmpty() || c.request(req) { ok, msg ->
                 val arr = if (ok) msg.optJSONObject("result")?.optJSONArray("photos") else null
-                if (!ok) AppLog.add("Wetterfotos Pixabay: ${msg.optJSONObject("error")?.optString("message")}")
+                if (!ok) AppLog.add("$label: ${msg.optJSONObject("error")?.optString("message")}")
                 val list = (0 until (arr?.length() ?: 0)).mapNotNull { i -> arr!!.optJSONObject(i)?.let { o ->
                     o.optString("url").takeIf { it.startsWith("/api/hapanel/") } } }
                 handler.post { if (list.isNotEmpty()) pxCache[k] = System.currentTimeMillis() to list.shuffled(); cb(pxCache[k]?.second ?: emptyList()) }
@@ -538,14 +578,19 @@ object Saver {
         val a = act ?: return
         val iv = photo ?: return
         if (photos.isEmpty()) return
-        val item = photos[photoIdx % photos.size]
-        photoIdx = (photoIdx + 1) % photos.size
+        // ab 2.30: Bildentitäten im Wechsel – bis „Wechsel nach“ abgelaufen ist, nur ein neues Standbild derselben Entität
+        val ents = source() == "entities"
+        val now = System.currentTimeMillis()
+        val every = cfg.optInt("photo_interval", 30).coerceAtLeast(5) * 1000L
+        val stay = ents && !forceNew && entItem != null && entItem in photos && now - entShownAt < every
+        val item = if (stay) entItem!! else photos[photoIdx % photos.size].also { photoIdx = (photoIdx + 1) % photos.size }
+        if (ents) { if (!stay) { entItem = item; entShownAt = now }; forceNew = false }
         val dm = a.resources.displayMetrics
         val size = maxOf(dm.widthPixels, dm.heightPixels)
-        val mode = changeMode()
+        val mode = if (ents) "interval" else changeMode()
         // weather: jede Minute prüfen, ob Wetter oder Tageszeit ein anderes Bild ergeben; off: kein Wechsel
-        val interval = if (mode == "weather") 60_000L else cfg.optInt("photo_interval", 30).coerceAtLeast(5) * 1000L
-        val dynamic = item == "rnd:" || item.startsWith("ent:")
+        val interval = if (mode == "weather") 60_000L else if (ents) minOf(every, refreshMs(), every - (now - entShownAt)).coerceAtLeast(2000L) else every
+        val dynamic = item.startsWith("ent:")
         fun load(url: String) {
             val next = photoNext ?: return
             next.tag = null
@@ -559,7 +604,7 @@ object Saver {
                 scrim?.measure(next)
                 // ab 2.20: weich überblenden, danach tauschen die Ebenen die Rollen; ab 2.27b8 Übergang und Dauer wählbar
                 val old = photo
-                val tr = transition()
+                val tr = if (stay) "cut" else transition()
                 val dur = if (tr == "cut") 0L else transitionMs()
                 next.animate().cancel(); old?.animate()?.cancel()
                 next.scaleX = 1f; next.scaleY = 1f; next.translationX = 0f; next.translationY = 0f
@@ -587,12 +632,20 @@ object Saver {
             }
             if (mode != "off") handler.postDelayed(nextPhoto, interval)
         }
-        val w = dm.widthPixels; val h = dm.heightPixels
-        if (item == "rnd:") { load("https://picsum.photos/$w/$h"); return }
+        if (item == "mo:") {
+            caption?.visibility = View.GONE
+            motifPhotos(a) { list ->
+                if (photo !== iv && photoNext !== iv) return@motifPhotos
+                if (list.isEmpty()) { handler.postDelayed(nextPhoto, 60_000L); return@motifPhotos }
+                forceNew = false
+                load(list.filter { it != shownUrl }.randomOrNull() ?: list.first())
+            }
+            return
+        }
         if (item.startsWith("wx:")) {
             val wid = cfg.optString("weather").ifEmpty { null }
             fun pick(slot: String, cond: String?, label: String) {
-                val query = WX_TAGS[cond] ?: "landscape nature"
+                val query = cond ?: "any"
                 // ab 2.27b3: Tageszeit aus der Sonnenhöhe (Morgen/Abend = -6° … 8°), Vorhersage-Tage immer Tag
                 val sun = if (slot == "now" && a.panelReady) a.panel.state("sun.sun") else null
                 val elev = sun?.attrs?.optDouble("elevation", Double.NaN)?.takeUnless { it.isNaN() }
@@ -607,13 +660,7 @@ object Saver {
                 caption?.text = listOf(label, condName(cond)).filter { it.isNotEmpty() }.joinToString(" · ")
                 // ab 2.29b7: „Jetzt · Bewölkt“ nicht doppelt, wenn das Wetter ohnehin angezeigt wird (Vorhersage-Bild behält es)
                 caption?.visibility = if (slot == "now" && weatherText != null) View.GONE else View.VISIBLE
-                fx?.let { f -> f.night = night; f.phase = if (night) "night" else phase; f.elevation = elev ?: if (night) -20.0 else 45.0; f.rising = sun?.attrs?.optBoolean("rising", true) ?: true; f.cond = cond ?: "cloudy" }
-                if (fx?.scene == true) {
-                    // gezeichnetes Wetterbild: Fotoebenen ausblenden
-                    photo?.animate()?.alpha(0f)?.setDuration(800)?.start(); photoNext?.animate()?.alpha(0f)?.setDuration(800)?.start()
-                    handler.postDelayed(nextPhoto, cfg.optInt("photo_interval", 30).coerceAtLeast(5) * 1000L)
-                    return
-                }
+                fx?.let { f -> f.night = night; f.phase = if (night) "night" else phase; f.cond = cond ?: "cloudy" }
                 // Fotos je Tageszeit: zuerst „zustand@phase“ (z. B. rainy@night), nachts sunny/partlycloudy → clear-night; sonst Tagfoto mit Tönung
                 val ph = if (night) "night" else phase
                 val keys = buildList {
@@ -623,7 +670,7 @@ object Saver {
                 }
                 fun repoList(cb: (List<String>) -> Unit) = repoPhotos(keys + listOfNotNull(cond)) { k, rl ->
                     fx?.photoMatchesPhase = ph == "day" || (k != null && (k != cond || cond == "clear-night"))
-                    if (rl.isNotEmpty()) cb(rl.shuffled()) else weatherPhotos(query, cb)
+                    cb(rl.shuffled())
                 }
                 // ab 2.29b5: Pixabay über die Integration (Schlüssel bleibt in HA, Bilder liefert HA aus); ohne Treffer HA-Panel-Fotos
                 fun wxList(cb: (List<String>) -> Unit) {
