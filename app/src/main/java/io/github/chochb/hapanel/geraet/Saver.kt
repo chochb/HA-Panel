@@ -286,6 +286,8 @@ object Saver {
         removeView()
         val pv = prevView
         prevView = null
+        // ab 2.30b5: mit „Startseite beim Einschalten“ nicht zur vorigen Seite zurück, sondern zur Startseite
+        if (restore && Screen.homedBehindSaver) { a.wakeView()?.let { a.showView(it) }; return }
         if (restore && pv != null && !(Screen.homeOnWake && !Screen.on)) a.showView(pv)
     }
 

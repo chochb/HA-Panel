@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.30b5 (beta)
+
+- Fix: "Home page on wake" did nothing when the screen went to the screensaver instead of turning off (e.g. with
+  "Turn off automatically" off). The home page is now also set after 10 s of screensaver; with the content
+  "Dashboard page" the screensaver returns to the home page instead of the previous page.
+
 ## 2.30b4 (beta)
 
 - Screensaver weather photos from Pixabay: several motifs at once (needs integration 0.63.0b3).
