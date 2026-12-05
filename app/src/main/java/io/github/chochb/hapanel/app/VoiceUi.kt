@@ -19,6 +19,14 @@ internal fun MainActivity.setupVoice() {
     Voice.onAudio = { b -> sendVoice("audio", JSONObject().put("data", Base64.encodeToString(b, Base64.NO_WRAP))) }
     Voice.onStreamTimeout = { sendVoice("end") }
     Voice.start(applicationContext)
+    // ab 2.29 (HP-106): Spracheingabe für Textfelder
+    Dictate.send = { m ->
+        val c = client
+        if (c == null || !connected || deviceId.isEmpty()) false
+        else { c.request(m.put("device_id", deviceId)) { _, _ -> }; true }
+    }
+    Dictate.notify = { notify(it, 5000) }
+    VoiceIme.enable(applicationContext)  // ab 2.29b9: Mikro-Taste der Tastatur
 }
 
 private fun MainActivity.sendVoice(op: String, extra: JSONObject = JSONObject()): Boolean {
@@ -33,7 +41,7 @@ private fun MainActivity.sendVoice(op: String, extra: JSONObject = JSONObject())
 /** Sitzung in HA starten: nach dem Aktivwort (wakeWord) oder für eine Rückfrage/Ansage mit Antwort (null). */
 private fun MainActivity.voiceStart(wakeWord: String?) {
     stopPlayer()
-    if (!connected) { notify("Sprachassistent: keine Verbindung zu HA", 4000); Voice.idle(); return }
+    if (!connected) { notify(I18n.s(R.string.voice_no_connection), 4000); Voice.idle(); return }
     session = UUID.randomUUID().toString()
     keepTalking = false
     answered = false
@@ -41,7 +49,7 @@ private fun MainActivity.voiceStart(wakeWord: String?) {
     Voice.beep()
     if (!sendVoice("start", JSONObject().apply { wakeWord?.let { put("wake_word", it) } })) { Voice.idle(); return }
     Voice.beginStream()
-    notify("Ich höre …", 15_000, false)
+    notify(I18n.s(R.string.voice_listening), 15_000, false)
 }
 
 /** „voice_event“ der Integration (Ereignisse der Assist-Pipeline). */
@@ -60,7 +68,7 @@ internal fun MainActivity.onVoiceEvent(ev: JSONObject) {
         "run-end" -> if (!answered) voiceAfter()
         "error" -> {
             AppLog.add("Sprachassistent: ${data.optString("code")} ${data.optString("message")}")
-            notify("Sprachassistent: ${data.optString("message").ifEmpty { "Fehler" }}", 6000)
+            notify(I18n.s(R.string.voice_error, data.optString("message").ifEmpty { I18n.s(R.string.err_generic) }), 6000)
             Voice.endStream(); answered = true; voiceAfter()
         }
     }

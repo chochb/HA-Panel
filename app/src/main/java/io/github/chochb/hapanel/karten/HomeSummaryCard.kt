@@ -43,13 +43,11 @@ object HomeSummaryCardType : CardType {
         else -> emptyList()
     }
 
-    private fun label(summary: String): String = if (I18n.de) when (summary) {
-        // Texte wie HA de (Vergleich X2 22.11.2026)
-        "light" -> "Beleuchtung"; "climate" -> "Raumklima"; "security" -> "Sicherheit"; "maintenance" -> "Wartung"
-        "alerts" -> "Warnmeldungen"; "media_players" -> "Mediaplayer"; "energy" -> "Heutige Energie"; "persons" -> "Anwesenheit"; else -> summary
-    } else when (summary) {
-        "light" -> "Lights"; "climate" -> "Climate"; "security" -> "Security"; "maintenance" -> "Maintenance"
-        "alerts" -> "Alerts"; "media_players" -> "Media players"; "energy" -> "Today's energy"; "persons" -> "Presence"; else -> summary
+    // Texte wie HA (de: Vergleich X2 22.11.2026)
+    private fun label(summary: String): String = when (summary) {
+        "light" -> I18n.s(R.string.sum_light); "climate" -> I18n.s(R.string.sum_climate); "security" -> I18n.s(R.string.sum_security)
+        "maintenance" -> I18n.s(R.string.sum_maintenance); "alerts" -> I18n.s(R.string.sum_alerts); "media_players" -> I18n.s(R.string.sum_media_players)
+        "energy" -> I18n.s(R.string.sum_energy); "persons" -> I18n.s(R.string.sum_persons); else -> summary
     }
 
     private fun alertActive(st: EntityState?): Boolean = st != null && st.state in setOf("on", "open", "unlocked", "triggered", "jammed", "problem", "opening")
@@ -109,11 +107,11 @@ object HomeSummaryCardType : CardType {
         fun update() {
             when (summary) {
                 "light" -> { val n = ids("light").count { p.state(it)?.state == "on" }
-                    set(if (n > 0) count(n, if (de) "ein" else "on") else if (de) "Alle aus" else "All off") }
+                    set(if (n > 0) count(n, I18n.s(R.string.txt_on)) else I18n.s(R.string.txt_all_off)) }
                 "media_players" -> { val n = ids("media_players").count { p.state(it)?.state == "playing" }
-                    set(if (n > 0) count(n, if (de) "spielt" else "playing", if (de) "spielen" else "playing") else if (de) "Keine Wiedergabe" else "No media playing") }
+                    set(if (n > 0) count(n, I18n.s(R.string.txt_playing), I18n.s(R.string.txt_playing_2)) else I18n.s(R.string.txt_no_media_playing)) }
                 "persons" -> { val n = ids("persons").count { p.state(it)?.state == "home" }
-                    set(if (n > 0) (if (de) count(n, "Person", "Personen") + " zuhause" else count(n, "person", "people") + " home") else if (de) "Niemand zuhause" else "No one home") }
+                    set(if (n > 0) I18n.s(if (n == 1) R.string.sum_persons_home_one else R.string.sum_persons_home, n) else I18n.s(R.string.txt_no_one_home)) }
                 "climate" -> {
                     val v = ids("climate").mapNotNull { p.state(it)?.state?.toDoubleOrNull() }
                     if (v.isEmpty()) set("") else {
@@ -125,21 +123,21 @@ object HomeSummaryCardType : CardType {
                     val all = ids("security")
                     val locks = all.filter { Ha.domain(it) == "lock" }; val alarms = all.filter { Ha.domain(it) == "alarm_control_panel" }
                     val warn = alertIds.count { alertActive(p.state(it)) }
-                    val warnText = if (warn > 0) count(warn, if (de) "Warnung" else "warning", if (de) "Warnungen" else "warnings") else null
+                    val warnText = if (warn > 0) count(warn, I18n.s(R.string.txt_warning), I18n.s(R.string.txt_warnings)) else null
                     if (locks.isEmpty() && alarms.isEmpty()) { set(warnText ?: ""); return }
                     val unlocked = locks.count { p.state(it)?.state in setOf("unlocked", "jammed", "open") }
                     val disarmed = alarms.count { p.state(it)?.state == "disarmed" }
                     val status = when {
-                        unlocked > 0 -> count(unlocked, if (de) "entriegelt" else "unlocked")
-                        disarmed > 0 -> count(disarmed, if (de) "deaktiviert" else "disarmed")
+                        unlocked > 0 -> count(unlocked, I18n.s(R.string.txt_unlocked))
+                        disarmed > 0 -> count(disarmed, I18n.s(R.string.txt_disarmed))
                         warnText != null -> null
-                        else -> if (de) "Alles sicher" else "All secure"
+                        else -> I18n.s(R.string.txt_all_secure)
                     }
                     set(listOfNotNull(warnText, status).joinToString(", "))
                 }
                 "alerts" -> {
                     val n = alertIds.count { alertActive(p.state(it)) }
-                    set(if (n > 0) count(n, if (de) "aktiv" else "active") else "")
+                    set(if (n > 0) count(n, I18n.s(R.string.txt_active)) else "")
                     // ha-card.alert: Fläche in Alarmfarbe (0,3)
                     root.background = android.graphics.drawable.LayerDrawable(arrayOf(cardBg(ctx), GradientDrawable().apply {
                         cornerRadius = ctx.dpf(Theme.cardRadius()); setColor(HaUi.alpha(col, 0.3f)) }))
@@ -185,13 +183,13 @@ object DiscoveredDevicesCardType : CardType {
         val ctx = p.act
         val de = I18n.de
         val (root, sec) = HomeSummaryCardType.tileShell(ctx, card, "mdi:devices", Theme.color("info-color", 0xFF039BE5.toInt()),
-            if (de) "Erkannte Geräte" else "Devices discovered")
+            I18n.s(R.string.txt_devices_discovered))
         root.visibility = View.GONE
         val flows = LinkedHashMap<String, Boolean>()
         fun show() {
             val n = flows.values.count { it }
-            sec.text = if (n > 0) (if (de) "$n ${if (n == 1) "Gerät" else "Geräte"} hinzuzufügen" else "$n ${if (n == 1) "device" else "devices"} to add")
-                else if (de) "Keine Geräte hinzuzufügen" else "No devices to add"
+            sec.text = if (n > 0) I18n.s(if (n == 1) R.string.disc_one else R.string.disc_many, n)
+                else I18n.s(R.string.txt_no_devices_to_add)
             root.visibility = if (card.optBoolean("hide_empty") && n == 0) View.GONE else View.VISIBLE
         }
         p.client?.request(JSONObject().put("type", "auth/current_user")) { ok, msg ->

@@ -37,7 +37,10 @@ class HaDialog(private val ctx: android.app.Activity, title: String, subtitle: S
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val r = ctx.dpf(Theme.len("var(--ha-dialog-border-radius, var(--ha-border-radius-3xl))") ?: 24f)
         val bg = Theme.color(arrayOf("ha-dialog-surface-background", "mdc-theme-surface", "card-background-color", "ha-color-surface-default"), C.DIALOG)
-        val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; background = Backdrop.dialogSurface(bg, FloatArray(8) { r }) }
+        // ab 2.29b8: Tippen neben ein Textfeld schließt die Tastatur
+        val root = object : LinearLayout(ctx) {
+            override fun onInterceptTouchEvent(ev: android.view.MotionEvent): Boolean { KeyboardOut.onTouch(dialog.window, ev); return false }
+        }.apply { orientation = LinearLayout.VERTICAL; background = Backdrop.dialogSurface(bg, FloatArray(8) { r }) }
         // Kopf
         val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.space(2), 0, ctx.space(2), 0) }
         navView = plainIcon("mdi:close") { navAction() } as TextView
@@ -146,7 +149,10 @@ class HaDialog(private val ctx: android.app.Activity, title: String, subtitle: S
             val idle = bg(Theme.parse("var(--input-idle-line-color, var(--secondary-text-color))") ?: C.DIM, 1)
             val focus = bg(C.PRIMARY, 2)
             background = idle
-            setOnFocusChangeListener { _, f -> background = if (f) focus else idle }
+            setOnFocusChangeListener { _, f -> background = if (f) focus else idle; Dictate.focus(this, f) }  // ab 2.29: Spracheingabe
+            // ab 2.29b8: „Fertig“ schließt die Tastatur (Aufrufer können einen eigenen Listener setzen)
+            imeOptions = imeOptions or android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+            setOnEditorActionListener { v, id, _ -> KeyboardOut.done(v as android.widget.EditText, id) }
         }
 
         /** dialog-box (Bestätigung): Titel, Text, Abbrechen + Bestätigen (danger = Warnfarbe). */

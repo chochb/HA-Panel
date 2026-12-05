@@ -56,7 +56,7 @@ object CalendarCardType : CardType {
         head.addView(prev, LinearLayout.LayoutParams(ctx.dpi(48), ctx.dpi(48))); head.addView(next, LinearLayout.LayoutParams(ctx.dpi(48), ctx.dpi(48)))
         root.addView(head)
         val bar = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(16), ctx.dpi(8), ctx.dpi(16), ctx.dpi(12)) }
-        val today = StdUtil.text(ctx, 14f, C.PRIMARY, 500).apply { text = if (I18n.de) "Heute" else "Today"; setPadding(ctx.dpi(12), ctx.dpi(8), ctx.dpi(12), ctx.dpi(8)) }
+        val today = StdUtil.text(ctx, 14f, C.PRIMARY, 500).apply { text = I18n.s(R.string.txt_today_2); setPadding(ctx.dpi(12), ctx.dpi(8), ctx.dpi(12), ctx.dpi(8)) }
         bar.addView(today); bar.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
         val toggle = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; background = GradientDrawable().apply { cornerRadius = ctx.dpf(18f); setColor(HaUi.alpha(C.PRIMARY, 0.4f)) } }
         val views = listOf("dayGridMonth" to "mdi:view-module", "dayGridDay" to "mdi:view-agenda", "listWeek" to "mdi:view-day")
@@ -87,9 +87,9 @@ object CalendarCardType : CardType {
             val (s, e) = range()
             period.text = when (view) {
                 "dayGridMonth" -> SimpleDateFormat("LLLL yyyy", loc).format(s)
-                "dayGridDay" -> SimpleDateFormat(if (I18n.de) "d. MMMM yyyy" else "MMMM d, yyyy", loc).format(s)
+                "dayGridDay" -> SimpleDateFormat(I18n.s(R.string.txt_mmmm_d_yyyy), loc).format(s)
                 else -> { val last = Date(e.time - 86_400_000)
-                    SimpleDateFormat("d.", loc).format(s) + "–" + SimpleDateFormat(if (I18n.de) "d. MMM yyyy" else "MMM d, yyyy", loc).format(last) }
+                    SimpleDateFormat("d.", loc).format(s) + "–" + SimpleDateFormat(I18n.s(R.string.txt_mmm_d_yyyy), loc).format(last) }
             }
             toggle.removeAllViews()
             for ((v, ic) in views) toggle.addView(IconView(ctx, 20, false).apply {
@@ -151,12 +151,12 @@ object CalendarCardType : CardType {
                 any = true
                 val hdr = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; setPadding(ctx.dpi(12), ctx.dpi(8), ctx.dpi(12), ctx.dpi(8)); setBackgroundColor(0x66000000) }
                 hdr.addView(StdUtil.text(ctx, 16f, C.TEXT).apply { text = SimpleDateFormat("EEEE", loc).format(d0) }, LinearLayout.LayoutParams(0, WRAP, 1f))
-                hdr.addView(StdUtil.text(ctx, 16f, C.TEXT).apply { text = SimpleDateFormat(if (I18n.de) "d. MMMM yyyy" else "MMMM d, yyyy", loc).format(d0) })
+                hdr.addView(StdUtil.text(ctx, 16f, C.TEXT).apply { text = SimpleDateFormat(I18n.s(R.string.txt_mmmm_d_yyyy), loc).format(d0) })
                 body.addView(hdr, LinearLayout.LayoutParams(MATCH, WRAP).apply { leftMargin = ctx.dpi(8); rightMargin = ctx.dpi(8) })
                 for (ev in evs) {
                     val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(12), ctx.dpi(12), ctx.dpi(12), ctx.dpi(12)) }
                     row.addView(StdUtil.text(ctx, 14f, C.TEXT).apply {
-                        text = if (ev.allDay) (if (I18n.de) "ganztägig" else "all-day") else timeF.format(ev.start) + " - " + timeF.format(ev.end)
+                        text = if (ev.allDay) (I18n.s(R.string.txt_all_day)) else timeF.format(ev.start) + " - " + timeF.format(ev.end)
                     }, LinearLayout.LayoutParams(ctx.dpi(108), WRAP))
                     row.addView(dot(ev.color), LinearLayout.LayoutParams(ctx.dpi(10), ctx.dpi(10)).apply { leftMargin = ctx.dpi(8); rightMargin = ctx.dpi(16) })
                     row.addView(StdUtil.text(ctx, 14f, C.TEXT).apply { text = ev.title }, LinearLayout.LayoutParams(0, WRAP, 1f))
@@ -164,7 +164,7 @@ object CalendarCardType : CardType {
                     body.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply { leftMargin = ctx.dpi(8); rightMargin = ctx.dpi(8) })
                 }
             }
-            if (!any) body.addView(StdUtil.text(ctx, 14f, C.DIM).apply { text = if (I18n.de) "Keine Termine" else "No events to display"; gravity = Gravity.CENTER; setPadding(0, ctx.dpi(24), 0, ctx.dpi(24)) },
+            if (!any) body.addView(StdUtil.text(ctx, 14f, C.DIM).apply { text = I18n.s(R.string.txt_no_events_to_display); gravity = Gravity.CENTER; setPadding(0, ctx.dpi(24), 0, ctx.dpi(24)) },
                 LinearLayout.LayoutParams(MATCH, WRAP))
         }
 

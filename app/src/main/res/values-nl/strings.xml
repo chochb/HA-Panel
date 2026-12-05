@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Eigene Texte der App (Englisch = Standard). Zustände und Modi kommen aus den HA-Übersetzungen. -->
+<resources>
+    <string name="unavailable">"Niet beschikbaar"</string>
+    <string name="unknown">"Onbekend"</string>
+    <string name="on">"Aan"</string>
+    <string name="off">"Uit"</string>
+    <string name="press">"Indrukken"</string>
+    <string name="run">"Uitvoeren"</string>
+    <string name="activate">"Activeren"</string>
+    <string name="install">"Installeren"</string>
+    <string name="open_door">"Deur openen"</string>
+    <string name="ok">"OK"</string>
+    <string name="yes">"Ja"</string>
+    <string name="no">"Nee"</string>
+    <string name="cancel">"Annuleren"</string>
+    <string name="close">"Sluiten"</string>
+    <string name="confirm_action">"Weet je het zeker?"</string>
+    <string name="connecting">"Verbinden …"</string>
+    <string name="log_title">"HA Panel – Logboek"</string>
+    <string name="mode">"Modus"</string>
+    <string name="operation_mode">"Bedrijfsmodus"</string>
+    <string name="fan_mode">"Ventilatormodus"</string>
+    <string name="preset">"Preset"</string>
+    <string name="swing_mode">"Zwenkmodus"</string>
+    <string name="swing_horizontal_mode">"Horizontale zwenkmodus"</string>
+    <string name="effect">"Effect"</string>
+    <string name="source">"Bron"</string>
+    <string name="sound_mode">"Geluidsmodus"</string>
+    <string name="fan_speed">"Ventilatorsnelheid"</string>
+    <string name="option">"Optie"</string>
+    <string name="forward">"Vooruit"</string>
+    <string name="reverse">"Achteruit"</string>
+    <string name="pressure">"Luchtdruk"</string>
+    <string name="humidity">"Luchtvochtigheid"</string>
+    <string name="wind_speed">"Windsnelheid"</string>
+    <string name="visibility">"Zicht"</string>
+    <string name="daily">"Dagelijks"</string>
+    <string name="hourly">"Elk uur"</string>
+    <string name="twice_daily">"Twee keer per dag"</string>
+    <string name="day">"Dag"</string>
+    <string name="night">"Nacht"</string>
+    <string name="yesterday">"Gisteren"</string>
+    <plurals name="ago_seconds">
+        <item quantity="one">"%d seconde geleden"</item>
+        <item quantity="other">"%d seconden geleden"</item>
+    </plurals>
+    <plurals name="ago_minutes">
+        <item quantity="one">"%d minuut geleden"</item>
+        <item quantity="other">"%d minuten geleden"</item>
+    </plurals>
+    <plurals name="ago_hours">
+        <item quantity="one">"%d uur geleden"</item>
+        <item quantity="other">"%d uur geleden"</item>
+    </plurals>
+    <plurals name="ago_days">
+        <item quantity="one">"%d dag geleden"</item>
+        <item quantity="other">"%d dagen geleden"</item>
+    </plurals>
+    <plurals name="unsupported_cards">
+        <item quantity="one">"%d kaart nog niet ondersteund"</item>
+        <item quantity="other">"%d kaarten nog niet ondersteund"</item>
+    </plurals>
+    <!-- To-do-Liste (Texte wie HA-Frontend) -->
+    <string name="todo_unchecked">"Actief"</string>
+    <string name="todo_no_unchecked">"Je hebt geen taken!"</string>
+    <string name="todo_checked">"Voltooid"</string>
+    <string name="todo_no_status">"Geen status"</string>
+    <string name="todo_clear">"Voltooide items verwijderen"</string>
+    <string name="todo_add_item">"Item toevoegen"</string>
+    <string name="todo_today">"Vandaag"</string>
+    <string name="todo_delete_item">"Item verwijderen"</string>
+    <string name="todo_delete_confirm_title">"Voltooide items verwijderen?"</string>
+    <plurals name="todo_delete_confirm_text">
+        <item quantity="one">"%d item wordt permanent van de takenlijst verwijderd."</item>
+        <item quantity="other">"%d items worden permanent van de takenlijst verwijderd."</item>
+    </plurals>
+    <string name="todo_summary">"Taaknaam"</string>
+    <string name="todo_description">"Beschrijving"</string>
+    <string name="todo_due">"Vervaldatum"</string>
+    <string name="todo_edit_item">"Item bewerken"</string>
+    <string name="todo_save_item">"Item opslaan"</string>
+    <string name="todo_confirm_delete">"Wil je dit item verwijderen?"</string>
+    <string name="todo_not_all_required">"Niet alle verplichte velden zijn ingevuld"</string>
+    <string name="todo_reorder_items">"Items herschikken"</string>
+    <string name="todo_exit_reorder">"Herschikmodus verlaten"</string>
+    <string name="delete">"Verwijderen"</string>
+
+    <!-- Detail-Dialog (HA ui.dialogs.more_info_control / history_charts / logbook) -->
+    <string name="mi_history">"Geschiedenis"</string>
+    <string name="mi_logbook">"Activiteit"</string>
+    <string name="mi_attributes">"Attributen"</string>
+    <string name="history_loading">"Statusgeschiedenis laden…"</string>
+    <string name="history_error">"Kan geschiedenis niet laden"</string>
+    <string name="history_none">"Geen statusgeschiedenis gevonden."</string>
+    <string name="logbook_none">"Geen activiteit gevonden."</string>
+    <string name="mi_back">"Terug naar info"</string>
+    <string name="mi_increment">"Verhogen"</string>
+    <string name="mi_decrement">"Verlagen"</string>
+    <string name="mi_reset">"Resetten"</string>
+    <string name="mi_run">"Uitvoeren"</string>
+    <string name="mi_cancel_all">"Alles annuleren"</string>
+    <string name="mi_running">"Wordt uitgevoerd…"</string>
+    <string name="mi_running_n">"%1$d worden uitgevoerd…"</string>
+    <string name="mi_idle">"Inactief"</string>
+    <string name="mi_open_door">"Deur openen"</string>
+    <string name="mi_open_door_confirm">"Echt openen?"</string>
+    <string name="mi_open_door_done">"Klaar"</string>
+    <string name="mi_lock">"Vergrendelen"</string>
+    <string name="mi_unlock">"Ontgrendelen"</string>
+    <string name="mi_current_temperature">"Huidige temperatuur"</string>
+    <string name="mi_current_humidity">"Huidige luchtvochtigheid"</string>
+    <string name="mi_vac_start">"Starten"</string>
+    <string name="mi_vac_pause">"Pauzeren"</string>
+    <string name="mi_vac_stop">"Stoppen"</string>
+    <string name="mi_vac_home">"Terug naar basis"</string>
+    <string name="mi_vac_locate">"Lokaliseren"</string>
+    <string name="mi_vac_spot">"Plek reinigen"</string>
+    <string name="browse_media">"Media bladeren"</string>
+    <string name="join_media">"Speakers"</string>
+    <string name="join_title">"Speakers groeperen"</string>
+    <string name="browse_empty">"Geen items"</string>
+    <string name="apply">"Toepassen"</string>
+    <string name="select_all">"Alles selecteren"</string>
+    <string name="media_players">"Mediaspelers"</string>
+    <string name="date_picker_title">"Datum selecteren"</string>
+    <string name="time_picker_title">"Tijd selecteren"</string>
+    <string name="script_run_title">"Script uitvoeren"</string>
+    <string name="date_set">"Datum instellen"</string>
+    <string name="timer_presets">"Presets"</string>
+    <string name="voice_ime">"HA Panel spraakinvoer"</string>
+</resources>

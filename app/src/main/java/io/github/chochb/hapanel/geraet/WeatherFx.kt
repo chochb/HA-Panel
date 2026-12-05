@@ -39,6 +39,8 @@ class WeatherFx(ctx: Context, var scene: Boolean, private val effects: Boolean =
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var last = 0L
     private var flash = 0f
+    /** ab 2.29b11: gerenderter Himmel für scene = true */
+    private val sky by lazy { SkyRenderer(resources.displayMetrics.density) }
 
     private val c get() = cond ?: ""
     private val rain get() = c == "rainy" || c == "pouring" || c == "lightning-rainy" || c == "snowy-rainy" || c == "exceptional"
@@ -71,9 +73,12 @@ class WeatherFx(ctx: Context, var scene: Boolean, private val effects: Boolean =
         val dt = if (last == 0L) 0f else min(0.1f, (now - last) / 1000f)
         last = now
         val t = now / 1000.0
-        if (scene) drawSky(cv, w, h, t) else if (!photoMatchesPhase) tint(cv, w, h)
+        if (scene) {
+            sky.cond = c; sky.elevation = elevation; sky.rising = rising; sky.now = System.currentTimeMillis()
+            sky.draw(cv, w, h, t, dt)
+        } else if (!photoMatchesPhase) tint(cv, w, h)
         if (!effects) return  // Stil „photo“: nur Tageszeit-Tönung, keine Bewegung
-        drawClouds(cv, w, h, dt)
+        if (!scene) drawClouds(cv, w, h, dt)
         if (sun && !scene) {
             // sanftes Licht oben rechts
             paint.shader = RadialGradient(w * 0.85f, h * 0.1f, w * 0.5f, Color.argb((40 + 20 * sin(t * 0.8)).toInt(), 255, 230, 160), Color.TRANSPARENT, Shader.TileMode.CLAMP)
@@ -83,15 +88,16 @@ class WeatherFx(ctx: Context, var scene: Boolean, private val effects: Boolean =
         val dens = resources.displayMetrics.density
         for (p in parts) {
             when {
+                stars && scene -> {}
                 stars -> {
                     val a = (0.5 + 0.5 * sin(t * 1.5 * p.v + p.ph)).toFloat()
                     paint.color = Color.argb((a * 220).toInt(), 255, 255, 255)
                     cv.drawCircle(p.x * w, p.y * h * 0.6f, dens * (0.6f + p.s), paint)
                 }
                 snow && (!rain || p.ph < 3.14f) -> {
-                    p.y += dt * 0.08f * p.v; p.x += dt * 0.02f * sin(t + p.ph).toFloat()
+                    p.y += dt * 0.08f * p.v * p.s; p.x += dt * 0.02f * p.s * sin(t + p.ph).toFloat()
                     if (p.y > 1.02f) { p.y = -0.02f; p.x = Random.nextFloat() }
-                    paint.color = Color.argb(220, 255, 255, 255)
+                    paint.color = Color.argb((120 + 100 * (p.s - 0.5f)).toInt().coerceIn(90, 235), 255, 255, 255)
                     cv.drawCircle(p.x * w, p.y * h, dens * (1.2f + p.s * 1.6f), paint)
                 }
                 hail -> {
@@ -102,10 +108,10 @@ class WeatherFx(ctx: Context, var scene: Boolean, private val effects: Boolean =
                 }
                 rain -> {
                     val sp = if (c == "pouring") 1.6f else 1.1f
-                    p.y += dt * sp * p.v; p.x += dt * 0.08f * p.v
+                    p.y += dt * sp * p.v * p.s; p.x += dt * 0.08f * p.v * p.s
                     if (p.y > 1.02f) { p.y = -0.05f; p.x = Random.nextFloat() - 0.05f }
-                    paint.color = Color.argb(150, 200, 220, 255); paint.strokeWidth = dens * (0.8f + p.s * 0.6f)
-                    val len = h * 0.03f * p.v
+                    paint.color = Color.argb((60 + 110 * (p.s - 0.5f)).toInt().coerceIn(40, 190), 200, 220, 255); paint.strokeWidth = dens * (0.5f + p.s * 0.8f)
+                    val len = h * 0.035f * p.v * p.s
                     cv.drawLine(p.x * w, p.y * h, p.x * w + len * 0.08f, p.y * h + len, paint)
                 }
                 windy -> {
@@ -121,7 +127,7 @@ class WeatherFx(ctx: Context, var scene: Boolean, private val effects: Boolean =
             paint.shader = LinearGradient(0f, h * 0.4f, 0f, h, Color.TRANSPARENT, Color.argb(120, 220, 220, 225), Shader.TileMode.CLAMP)
             cv.drawRect(0f, 0f, w, h, paint); paint.shader = null
         }
-        if (storm) {
+        if (storm && !scene) {
             if (flash <= 0f && Random.nextFloat() < dt / 6f) flash = 1f
             if (flash > 0f) {
                 cv.drawColor(Color.argb((flash * flash * 170).toInt(), 255, 255, 255))

@@ -127,4 +127,5 @@
     <string name="script_run_title">Skript ausführen</string>
     <string name="date_set">Datum festlegen</string>
     <string name="timer_presets">Voreinstellungen</string>
+    <string name="voice_ime">HA Panel Spracheingabe</string>
 </resources>

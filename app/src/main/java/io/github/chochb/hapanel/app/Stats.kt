@@ -79,6 +79,7 @@ object Stats {
         return org.json.JSONObject().put("provides", org.json.JSONArray(provides))
             .put("model", hw.optString("model")).put("relays", hw.optInt("relays")).put("buttons", hw.optJSONArray("buttons"))
             .put("gestures", org.json.JSONArray(Gestures.haNames()))
+            .put("gesture_combos", Gestures.json())  // ab 2.29 (HP-108): Gesten-Builder übernimmt sie beim ersten Kontakt
     }
 
     /** Funktionen, die HA Panel gerade selbst übernimmt. */

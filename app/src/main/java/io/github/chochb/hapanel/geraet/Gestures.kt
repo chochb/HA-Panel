@@ -26,25 +26,31 @@ object Gestures {
     const val CAPTURE_AFTER = 3
     const val RECORD_END_MS = 1500L
 
-    /** Systemfunktionen (Wert von action); "ha" = als Ereignis „Geste“ an HA senden. */
-    val ACTIONS = listOf("ha", "restart", "settings", "home", "reconnect")
+    /** Systemfunktionen (Wert von action); "ha" = als Ereignis „Geste“ an HA senden. Ab 2.29 (HP-108) auch Schoner,
+     *  Bildschirm aus und – nur über den Gesten-Builder der Integration – Skript, Dienst, Entität öffnen. */
+    val ACTIONS = listOf("ha", "restart", "settings", "home", "reconnect", "saver", "screen_off")
+    val HA_ACTIONS = listOf("script", "service", "entity")
     fun actionLabel(a: String) = when (a) {
         "ha" -> "An HA senden"; "restart" -> "App neu starten"; "settings" -> "Einstellungen öffnen"
-        "home" -> "Startansicht"; "reconnect" -> "Neu verbinden"; else -> a
+        "home" -> "Startansicht"; "reconnect" -> "Neu verbinden"; "saver" -> "Bildschirmschoner"; "screen_off" -> "Bildschirm aus"
+        "script" -> "Skript ausführen"; "service" -> "Dienst ausführen"; "entity" -> "Entität öffnen"; else -> a
     }
 
     /** Werkseinstellung: Notfall-Neustart wie im Auftrag (5× Tippen, dann nach unten wischen). */
     val DEFAULTS = listOf(Combo("Notfall-Neustart", listOf("tap1", "tap1", "tap1", "tap1", "tap1", "down1"), "restart"))
 
-    data class Combo(val name: String, val seq: List<String>, val action: String) {
-        fun json(): JSONObject = JSONObject().put("name", name).put("seq", seq.joinToString(",")).put("action", action)
+    data class Combo(val name: String, val seq: List<String>, val action: String, val target: String = "", val data: String = "") {
+        fun json(): JSONObject = JSONObject().put("name", name).put("seq", seq.joinToString(",")).put("action", action).apply {
+            if (target.isNotEmpty()) put("target", target)
+            if (data.isNotEmpty()) runCatching { put("data", JSONObject(data)) }
+        }
         companion object {
             fun of(o: JSONObject?): Combo? {
                 o ?: return null
                 val seq = parse(o.optString("seq"))
                 val name = o.optString("name").trim()
                 if (seq.isEmpty() || name.isEmpty()) return null
-                return Combo(name, seq, o.optString("action").ifEmpty { "ha" })
+                return Combo(name, seq, o.optString("action").ifEmpty { "ha" }, o.optString("target"), o.optJSONObject("data")?.toString().orEmpty())
             }
         }
     }
@@ -75,11 +81,11 @@ object Gestures {
     }
 
     /** Lesbar: „5× Tippen + Wischen ↓ (2 Finger)“. */
-    fun label(seq: List<String>): String {
+    fun label(seq: List<String>, tokenText: (String) -> String = ::tokenLabel): String {
         if (seq.isEmpty()) return "–"
         val parts = ArrayList<Pair<String, Int>>()
         for (t in seq) if (parts.isNotEmpty() && parts.last().first == t) parts[parts.size - 1] = t to parts.last().second + 1 else parts += t to 1
-        return parts.joinToString(" + ") { (t, k) -> (if (k > 1) "$k× " else "") + tokenLabel(t) }
+        return parts.joinToString(" + ") { (t, k) -> (if (k > 1) "$k× " else "") + tokenText(t) }
     }
 
     fun tokenLabel(t: String): String {
@@ -145,11 +151,18 @@ object Gestures {
         } catch (e: Exception) { DEFAULTS }
     }
 
-    fun save(list: List<Combo>) {
+    /** ab 2.29: in der App geänderte Liste an die Integration (setzt MainActivity). */
+    var onLocalSave: ((List<Combo>) -> Unit)? = null
+
+    /** remote = von der Integration (Gesten-Builder), nicht zurückmelden. */
+    fun save(list: List<Combo>, remote: Boolean = false) {
         combos = list
         prefs?.edit()?.putString("gestures", JSONArray(list.map { it.json() }).toString())?.apply()
         onChange?.invoke()
+        if (!remote) onLocalSave?.invoke(list)
     }
+
+    fun json(): JSONArray = JSONArray(combos.map { it.json() })
 
     /** Namen der Kombinationen, die an HA gehen (Ereignistypen der Entität „Geste“). */
     fun haNames(): List<String> = combos.filter { it.action == "ha" }.map { it.name }.distinct()

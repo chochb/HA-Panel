@@ -94,6 +94,8 @@ object TileCard : CardType {
             minimumHeight = ctx.dpi(56)
             if (vertical) setPadding(ctx.space(2), ctx.dpi(10), ctx.space(2), ctx.dpi(10)) else setPadding(ctx.dpi(10), 0, ctx.dpi(10), 0)
         }
+        val iconInteractive = card.optJSONObject("icon_tap_action")?.optString("action")?.let { it.isNotEmpty() && it != "none" }
+            ?: (Ha.domain(id) in setOf("fan", "input_boolean", "light", "switch", "group", "automation", "humidifier", "valve"))
         val iconBg = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL }
         val icon = IconView(ctx, 36, false).apply { setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 24f); background = iconBg }
         val name = TextView(ctx).apply {
@@ -182,7 +184,7 @@ object TileCard : CardType {
                 val err = Theme.color("error-color", 0xFFDB4437.toInt())
                 android.animation.ValueAnimator.ofArgb(base, err, base).apply {
                     duration = 500; repeatCount = 1; interpolator = android.view.animation.AccelerateDecelerateInterpolator()
-                    addUpdateListener { a -> val c2 = a.animatedValue as Int; icon.setTextColor(c2); iconBg.setColor(HaUi.alpha(c2, 0.2f)); icon.invalidate() }
+                    addUpdateListener { a -> val c2 = a.animatedValue as Int; icon.setTextColor(c2); if (iconInteractive) iconBg.setColor(HaUi.mul(c2, 0.2f)); icon.invalidate() }
                     start()
                 }
             }
@@ -197,7 +199,8 @@ object TileCard : CardType {
             name.text = Ha.cardName(card, "name", st, id)
             val col = StateColor.tileColor(id, st, cfgColor)
             icon.set(iconCfg ?: Icons.forEntity(id, st), col, false)
-            iconBg.setColor(HaUi.alpha(col, 0.2f))
+            // ha-tile-icon: Hintergrund nur bei interaktivem Symbol (Standard: toggle-fähige Domänen wie HA DOMAINS_TOGGLE), HP-105
+            iconBg.setColor(if (iconInteractive) HaUi.mul(col, 0.2f) else android.graphics.Color.TRANSPARENT)
             val b = TileBadge.of(id, st)
             if (b == null) badge.visibility = View.GONE
             else { badge.visibility = View.VISIBLE; badge.text = Mdi.glyph(b.first); badgeBg.setColor(b.second) }

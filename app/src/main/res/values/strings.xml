@@ -128,4 +128,5 @@
     <string name="script_run_title">Run script</string>
     <string name="date_set">Set date</string>
     <string name="timer_presets">Presets</string>
+    <string name="voice_ime">HA Panel voice input</string>
 </resources>

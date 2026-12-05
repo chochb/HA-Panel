@@ -58,7 +58,7 @@ class HaClient(
             val silent = SystemClock.elapsedRealtime() - lastRx
             if (silent > SILENT_MS) {
                 ws = null; s.cancel()
-                dropped("keine Daten seit ${silent / 1000} s")
+                dropped(I18n.s(R.string.conn_silent, silent / 1000))
                 return
             }
             // HA-Ping (Antwort „pong“ zählt als Lebenszeichen, wenn sonst nichts kommt)
@@ -114,7 +114,7 @@ class HaClient(
             val t = try { tokenSource(force) } catch (e: Exception) { null }
             main.post {
                 if (stopped) return@post
-                if (t.isNullOrEmpty()) { dropped("kein gültiger Zugang"); return@post }
+                if (t.isNullOrEmpty()) { dropped(I18n.s(R.string.conn_no_token)); return@post }
                 token = t
                 onToken?.invoke(t)
                 open()
@@ -137,7 +137,7 @@ class HaClient(
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                main.post { if (webSocket === ws) dropped("Fehler: ${t.message}") }
+                main.post { if (webSocket === ws) dropped(I18n.s(R.string.conn_error, t.message.orEmpty())) }
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
@@ -150,7 +150,7 @@ class HaClient(
         ws = null
         main.removeCallbacks(watchdog)
         if (stopped) return
-        listener.onConnection("$why – neu in ${backoffMs / 1000} s", false)
+        listener.onConnection(I18n.s(R.string.conn_retry, why, backoffMs / 1000), false)
         main.postDelayed({ connect() }, backoffMs)
         backoffMs = (backoffMs * 2).coerceAtMost(30_000L)
     }
@@ -179,7 +179,7 @@ class HaClient(
                 callbacks.clear(); eventHandlers.clear(); layoutReqs.clear()
                 // Zusatz-Abos legen die Panels nach dem Verbinden neu an (resubscribe), alte Marken gelten nicht mehr
                 extraSubId = -1; extra.clear(); watchTokens.clear(); firstWaiters.clear(); main.removeCallbacks(syncExtras)
-                listener.onConnection("verbunden", true)
+                listener.onConnection(I18n.s(R.string.conn_ok), true)
                 lovelaceSubId = nextId++
                 socket.send(
                     JSONObject().put("id", lovelaceSubId).put("type", "subscribe_events")
@@ -194,11 +194,11 @@ class HaClient(
                     forceToken = true
                     ws = null
                     socket.close(1000, null)
-                    listener.onConnection("Token abgelehnt – neue Anmeldung", false)
+                    listener.onConnection(I18n.s(R.string.conn_token_rejected), false)
                     main.postDelayed({ connect() }, 1000)
                 } else {
                     stopped = true
-                    listener.onConnection("Token ungültig: ${msg.optString("message")}", false)
+                    listener.onConnection(I18n.s(R.string.conn_token_invalid, msg.optString("message")), false)
                     socket.close(1000, null)
                 }
             }

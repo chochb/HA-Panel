@@ -296,10 +296,8 @@ object AlarmPanelCardType : CardType {
     private val ICON = mapOf("disarmed" to "mdi:shield-off", "armed_home" to "mdi:shield-home", "armed_away" to "mdi:shield-lock",
         "armed_night" to "mdi:shield-moon", "armed_vacation" to "mdi:shield-airplane", "armed_custom_bypass" to "mdi:security",
         "pending" to "mdi:shield-outline", "arming" to "mdi:shield-outline", "triggered" to "mdi:bell-ring", "disarming" to "mdi:shield-off")
-    private val ACT_DE = mapOf("arm_home" to "Aktivieren (Zuhause)", "arm_away" to "Aktivieren (Abwesend)", "arm_night" to "Aktivieren (Nacht)",
-        "arm_vacation" to "Aktivieren (Urlaub)", "arm_custom_bypass" to "Benutzerdefiniert", "disarm" to "Deaktivieren")
-    private val ACT_EN = mapOf("arm_home" to "Arm home", "arm_away" to "Arm away", "arm_night" to "Arm night",
-        "arm_vacation" to "Arm vacation", "arm_custom_bypass" to "Custom bypass", "disarm" to "Disarm")
+    private val ALARM_ACT = mapOf("arm_home" to R.string.alarm_arm_home, "arm_away" to R.string.alarm_arm_away, "arm_night" to R.string.alarm_arm_night,
+        "arm_vacation" to R.string.alarm_arm_vacation, "arm_custom_bypass" to R.string.alarm_custom_bypass, "disarm" to R.string.alarm_disarm)
 
     override fun create(card: JSONObject, p: Panel): View? {
         val ctx = p.act
@@ -331,7 +329,7 @@ object AlarmPanelCardType : CardType {
             val warn = Theme.color("warning-color", 0xFFFFA600.toInt())
             for (a in list) {
                 val b = StdUtil.text(ctx, 14f, warn, 500).apply {
-                    text = (if (I18n.de) ACT_DE else ACT_EN)[a] ?: a
+                    text = ALARM_ACT[a]?.let { I18n.s(it) } ?: a
                     gravity = Gravity.CENTER; setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0)
                     background = GradientDrawable().apply { cornerRadius = ctx.dpf(16f); setColor(HaUi.alpha(warn, 0.3f)) }
                     setOnClickListener {

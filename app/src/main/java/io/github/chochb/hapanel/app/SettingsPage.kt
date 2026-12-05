@@ -146,7 +146,7 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
         val bar = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dpi((side - 12).coerceAtLeast(4)), dpi(4), 0, 0) }
         bar.addView(IconView(ctx, 48, false).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_DIP, 24f); gravity = Gravity.CENTER; set("mdi:arrow-left", C.TEXT, false)
-            background = HaUi.pressable(ctx, C.TEXT, 0f); isClickable = true; contentDescription = "Zurück"; setOnClickListener { closeSub() }
+            background = HaUi.pressable(ctx, C.TEXT, 0f); isClickable = true; contentDescription = I18n.s(R.string.settings_back); setOnClickListener { closeSub() }
         }, LinearLayout.LayoutParams(dpi(48), dpi(48)))
         bar.addView(TextView(ctx).apply { text = title; haFont("m", 20f); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END },
             LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = dpi(12) })
@@ -179,52 +179,62 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     }
 
     // --- Bildschirm ---
-    val (screenCard, sBox) = card("Bildschirm", "mdi:tablet-dashboard")
-    sliderRow(sBox, "mdi:brightness-6", "Helligkeit", 1.0, 255.0, 1.0, { Screen.brightness.toDouble() }, ::pct) { v ->
+    val (screenCard, sBox) = card(I18n.s(R.string.settings_screen), "mdi:tablet-dashboard")
+    sliderRow(sBox, "mdi:brightness-6", I18n.s(R.string.settings_brightness), 1.0, 255.0, 1.0, { Screen.brightness.toDouble() }, ::pct) { v ->
         // Helligkeit von Hand schaltet die Automatik aus (wie Licht „Bildschirm“ der Integration)
         localSettings(JSONObject().put("screen", JSONObject().put("brightness", v.toInt()).put("auto_brightness", false).put("on", true)))
     }
-    switchRow(sBox, "mdi:brightness-auto", "Automatische Helligkeit", { Screen.autoBrightness }) { localScreen("auto_brightness", it) }
-    sliderRow(sBox, "mdi:brightness-4", "Minimale Helligkeit", 1.0, 255.0, 1.0, { Screen.minBrightness.toDouble() }, ::pct) { localScreen("min_brightness", it.toInt()) }
-    switchRow(sBox, "mdi:timer-off-outline", "Automatisch ausschalten", { Screen.enabled }) { localScreen("enabled", it) }
-    sliderRow(sBox, "mdi:timer-outline", "Zeit bis Aus", 5.0, 600.0, 5.0, { Screen.delay.toDouble() },
+    switchRow(sBox, "mdi:brightness-auto", I18n.s(R.string.settings_auto_brightness), { Screen.autoBrightness }) { localScreen("auto_brightness", it) }
+    sliderRow(sBox, "mdi:brightness-4", I18n.s(R.string.settings_min_brightness), 1.0, 255.0, 1.0, { Screen.minBrightness.toDouble() }, ::pct) { localScreen("min_brightness", it.toInt()) }
+    switchRow(sBox, "mdi:timer-off-outline", I18n.s(R.string.settings_auto_off), { Screen.enabled }) { localScreen("enabled", it) }
+    sliderRow(sBox, "mdi:timer-outline", I18n.s(R.string.settings_off_delay), 5.0, 600.0, 5.0, { Screen.delay.toDouble() },
         { v -> if (v >= 60) "${(v / 60).toInt()}:${"%02d".format((v % 60).toInt())} min" else "${v.toInt()} s" }) { localScreen("delay", it.toInt()) }
     // ab 2.27 (HP-098): Auswahl statt Schalter
-    selectRow(sBox, "mdi:motion-sensor", "Bei Annäherung", { Screen.TARGETS }, { Notifications.targetLabel(it) },
+    selectRow(sBox, "mdi:motion-sensor", I18n.s(R.string.settings_proximity), { Screen.TARGETS }, { Notifications.targetLabel(it) },
         { Screen.proximityTarget }) { localScreen("proximity_target", it) }
-    switchRow(sBox, "mdi:gesture-tap", "Durch Berührung aufwecken", { Screen.wakeTouch }) { localScreen("wake_touch", it) }
-    actionRow(sBox, "mdi:power-sleep", "Bildschirm ausschalten", "Aus") { Screen.setOn(false, "Einstellungen") }
+    switchRow(sBox, "mdi:gesture-tap", I18n.s(R.string.settings_touch_wake), { Screen.wakeTouch }) { localScreen("wake_touch", it) }
+    actionRow(sBox, "mdi:power-sleep", I18n.s(R.string.settings_screen_off), I18n.s(R.string.settings_off)) { Screen.setOn(false, I18n.s(R.string.settings_settings)) }
 
     // --- Darstellung ---
-    val (lookCard, lBox) = card("Darstellung", "mdi:palette-outline")
-    selectRow(lBox, "mdi:theme-light-dark", "Modus", { listOf("auto", "light", "dark") },
-        { when (it) { "light" -> "Hell"; "dark" -> "Dunkel"; else -> "Automatisch" } },
+    val (lookCard, lBox) = card(I18n.s(R.string.settings_appearance), "mdi:palette-outline")
+    selectRow(lBox, "mdi:translate", I18n.s(R.string.settings_language),
+        { listOf("") + LanguageChoice.LANGUAGES.map { it.first } },
+        { code -> LanguageChoice.LANGUAGES.firstOrNull { it.first == code }?.second ?: I18n.s(R.string.settings_follow_ha) },
+        { I18n.forced.orEmpty() }) { language ->
+        I18n.force(language)
+        render(rebuild = true)
+        client?.takeIf { connected }?.let { c ->
+            Registry.load(c) { runOnUiThread { if (config != null) render(rebuild = true) } }
+        }
+    }
+    selectRow(lBox, "mdi:theme-light-dark", I18n.s(R.string.settings_mode), { listOf("auto", "light", "dark") },
+        { when (it) { "light" -> I18n.s(R.string.settings_light); "dark" -> I18n.s(R.string.settings_dark); else -> I18n.s(R.string.settings_automatic) } },
         { prefs.getString("mode", null) ?: "auto" }) { localSettings(JSONObject().put("mode", it)) }
-    selectRow(lBox, "mdi:palette", "Theme", { listOf("") + Theme.names() }, { it.ifEmpty { "Wie Profil" } },
+    selectRow(lBox, "mdi:palette", I18n.s(R.string.settings_theme), { listOf("") + Theme.names() }, { it.ifEmpty { I18n.s(R.string.settings_profile) } },
         { prefs.getString("profile_theme", null).orEmpty() }) { localSettings(JSONObject().put("theme", it)) }
-    switchRow(lBox, "mdi:weather-night", "Dunkelmodus (bei Automatisch)", { prefs.getBoolean("night", false) }) { localSettings(JSONObject().put("night", it)) }
+    switchRow(lBox, "mdi:weather-night", I18n.s(R.string.settings_night), { prefs.getBoolean("night", false) }) { localSettings(JSONObject().put("night", it)) }
     val px = resources.displayMetrics.widthPixels
     val sysDpi = android.content.res.Resources.getSystem().displayMetrics.densityDpi
-    selectRow(lBox, "mdi:magnify-plus-outline", "Zoom",
+    selectRow(lBox, "mdi:magnify-plus-outline", I18n.s(R.string.settings_zoom),
         { val cur = zoomPercent(Screen.density, sysDpi)
           (zoomPercents(px, sysDpi) + listOfNotNull(cur)).distinct().sorted().map { if (it == 100) "system" else "$it %" } },
-        { if (it == "system") "100 % (System)" else it },
+        { if (it == "system") I18n.s(R.string.settings_system_zoom) else it },
         { zoomPercent(Screen.density, sysDpi)?.let { "$it %" } ?: "system" }) { o ->
         val d = if (o == "system") 0 else Math.round(sysDpi * (o.substringBefore(' ').toIntOrNull() ?: return@selectRow) / 100f)
         localScreen("density", d)
     }
-    switchRow(lBox, "mdi:page-layout-header", "Titelleiste", { prefs.getBoolean("header", true) }) { localSettings(JSONObject().put("header", it)) }
+    switchRow(lBox, "mdi:page-layout-header", I18n.s(R.string.settings_header), { prefs.getBoolean("header", true) }) { localSettings(JSONObject().put("header", it)) }
 
     // --- Verbindung ---
-    val (connCard, cBox) = card("Verbindung", "mdi:home-assistant")
-    infoRow(cBox, "mdi:lan-connect", "Status", { if (!configured) "Nicht eingerichtet" else if (connected) "Verbunden" else "Getrennt" })
+    val (connCard, cBox) = card(I18n.s(R.string.settings_connection), "mdi:home-assistant")
+    infoRow(cBox, "mdi:lan-connect", I18n.s(R.string.settings_status), { if (!configured) I18n.s(R.string.settings_not_configured) else if (connected) I18n.s(R.string.settings_connected) else I18n.s(R.string.settings_disconnected) })
     infoRow(cBox, "mdi:web", "Home Assistant", { prefs.getString("url", "").orEmpty().ifEmpty { "–" } }) { editUrl() }
-    infoRow(cBox, "mdi:view-dashboard-outline", "Dashboard", { dashboard.ifEmpty { "–" } })
-    infoRow(cBox, "mdi:ip-network-outline", "IP-Adresse", { Stats.network().optString("ip").ifEmpty { "–" } })
-    infoRow(cBox, "mdi:information-outline", "Version", { "HA Panel ${BuildConfigLite.VERSION} · ${android.os.Build.MODEL}" })
+    infoRow(cBox, "mdi:view-dashboard-outline", I18n.s(R.string.settings_dashboard), { dashboard.ifEmpty { "–" } })
+    infoRow(cBox, "mdi:ip-network-outline", I18n.s(R.string.settings_ip), { Stats.network().optString("ip").ifEmpty { "–" } })
+    infoRow(cBox, "mdi:information-outline", I18n.s(R.string.settings_version), { "HA Panel ${BuildConfigLite.VERSION} · ${android.os.Build.MODEL}" })
 
     // --- Mitteilungen (ab 1.76, HP-074): offene aus notify.hapanel_<display>, wegwischen = löschen ---
-    val (msgCard, mBox) = card("Mitteilungen", "mdi:message-badge-outline")
+    val (msgCard, mBox) = card(I18n.s(R.string.settings_notifications), "mdi:message-badge-outline")
     val mList = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
     mBox.addRow(mList)
     var mShown = ""
@@ -234,7 +244,7 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
             mShown = sig
             mList.removeAllViews()
             if (Notifications.items.isEmpty()) {
-                val (l, _) = line("mdi:check-circle-outline", "Keine offenen Mitteilungen")
+                val (l, _) = line("mdi:check-circle-outline", I18n.s(R.string.settings_no_notifications))
                 mList.addView(l)
             }
             for (n in Notifications.items.asReversed()) {
@@ -252,93 +262,93 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
             }
         }
     }
-    actionRow(mBox, "mdi:notification-clear-all", "Alle Mitteilungen", "Löschen") { Notifications.dismissAll() }
+    actionRow(mBox, "mdi:notification-clear-all", I18n.s(R.string.settings_all_notifications), I18n.s(R.string.settings_delete)) { Notifications.dismissAll() }
     // ab 1.81: Stummschaltung (Halten an einer Mitteilung); Tippen hebt sie auf
-    infoRow(mBox, "mdi:bell-off-outline", "Stumm", { Notifications.muteText() }) { Notifications.unmuteAll(); SettingsUi.update() }
+    infoRow(mBox, "mdi:bell-off-outline", I18n.s(R.string.settings_muted), { Notifications.muteText() }) { Notifications.unmuteAll(); SettingsUi.update() }
     // ab 2.20: Feineinstellungen auf der Unterseite „Mitteilungen“
-    val (msgSetCard, mBox2) = card("Darstellung und Ton", "mdi:message-cog-outline")
+    val (msgSetCard, mBox2) = card(I18n.s(R.string.settings_appearance_sound), "mdi:message-cog-outline")
     // ab 1.87: Ton bei Mitteilungen (je Mitteilung übersteuerbar mit data.sound)
-    selectRow(mBox2, "mdi:volume-high", "Ton", { Notifications.SOUNDS }, { Notifications.soundLabel(it) },
+    selectRow(mBox2, "mdi:volume-high", I18n.s(R.string.settings_sound), { Notifications.SOUNDS }, { Notifications.soundLabel(it) },
         { Notifications.soundSetting() }) { Notifications.setSound(it) }
-    actionRow(mBox2, "mdi:play-circle-outline", "Ton testen", "Abspielen") { Notifications.playSound() }
+    actionRow(mBox2, "mdi:play-circle-outline", I18n.s(R.string.settings_test_sound), I18n.s(R.string.settings_play)) { Notifications.playSound() }
     // ab 1.78: Leuchtbalken für eingeklappte Live-Aktivitäten
-    selectRow(mBox2, "mdi:led-strip-variant", "Live-Balken", { Notifications.GLOW_STYLES }, { Notifications.glowLabel(it) },
+    selectRow(mBox2, "mdi:led-strip-variant", I18n.s(R.string.settings_live_bar), { Notifications.GLOW_STYLES }, { Notifications.glowLabel(it) },
         { Notifications.glowStyle() }) { Notifications.setGlowStyle(it) }
     // ab 2.27b7 (HP-079): Dynamic Badges in der Badge-Leiste der Ansicht
-    switchRow(mBox2, "mdi:shape-rounded-rectangle", "Dynamic Badges", { Notifications.dynEnabled() }) { Notifications.setDynEnabled(it) }
-    switchRow(mBox2, "mdi:view-sequential-outline", "Badge-Leiste einblenden, wenn keine da", { Notifications.dynRow() }) { Notifications.setDynRow(it) }
-    selectRow(mBox2, "mdi:format-horizontal-align-center", "Dynamic Badges einsortieren", { Notifications.DYN_POS }, { Notifications.dynPosLabel(it) },
+    switchRow(mBox2, "mdi:shape-rounded-rectangle", I18n.s(R.string.settings_dynamic_badges), { Notifications.dynEnabled() }) { Notifications.setDynEnabled(it) }
+    switchRow(mBox2, "mdi:view-sequential-outline", I18n.s(R.string.settings_show_badge_row), { Notifications.dynRow() }) { Notifications.setDynRow(it) }
+    selectRow(mBox2, "mdi:format-horizontal-align-center", I18n.s(R.string.settings_badge_position), { Notifications.DYN_POS }, { Notifications.dynPosLabel(it) },
         { Notifications.dynPos() }) { Notifications.setDynPos(it) }
     // ab 1.80: Lage und Wischrichtung der Mitteilungen
-    selectRow(mBox2, "mdi:dock-top", "Position", { Notifications.POSITIONS }, { Notifications.posLabel(it) },
+    selectRow(mBox2, "mdi:dock-top", I18n.s(R.string.settings_position), { Notifications.POSITIONS }, { Notifications.posLabel(it) },
         { Notifications.position() }) { Notifications.setPosition(it) }
-    sliderRow(mBox2, "mdi:arrow-expand-vertical", "Abstand zum Rand", 0.0, 400.0, 8.0, { Notifications.offsetDp().toDouble() },
+    sliderRow(mBox2, "mdi:arrow-expand-vertical", I18n.s(R.string.settings_edge_offset), 0.0, 400.0, 8.0, { Notifications.offsetDp().toDouble() },
         { "${it.toInt()} dp" }) { Notifications.setOffsetDp(it.toInt()) }
-    selectRow(mBox2, "mdi:gesture-swipe-vertical", "Wegschieben", { Notifications.SWIPES }, { Notifications.swipeLabel(it) },
+    selectRow(mBox2, "mdi:gesture-swipe-vertical", I18n.s(R.string.settings_dismiss_direction), { Notifications.SWIPES }, { Notifications.swipeLabel(it) },
         { Notifications.swipeSetting() }) { Notifications.setSwipe(it) }
-    selectRow(mBox2, "mdi:gesture-swipe-horizontal", "Zur Seite wegschieben", { Notifications.SIDES }, { Notifications.sideLabel(it) },
+    selectRow(mBox2, "mdi:gesture-swipe-horizontal", I18n.s(R.string.settings_side_dismiss), { Notifications.SIDES }, { Notifications.sideLabel(it) },
         { Notifications.sideSetting() }) { Notifications.setSide(it) }
     // ab 1.93 (HP-077): Wecken und Anzeigedauer
     // ab 2.28: Ziel statt immer/wichtige/nie; wichtige Mitteilungen wecken immer ins Dashboard
-    selectRow(mBox2, "mdi:monitor-eye", "Bei Mitteilung", { Screen.TARGETS }, { Notifications.targetLabel(it) },
+    selectRow(mBox2, "mdi:monitor-eye", I18n.s(R.string.settings_on_notification), { Screen.TARGETS }, { Notifications.targetLabel(it) },
         { Screen.notifTarget }) { localScreen("notif_target", it) }
-    sliderRow(mBox2, "mdi:timer-outline", "Anzeigedauer Banner", 2.0, 60.0, 1.0, { Notifications.bannerSeconds().toDouble() },
+    sliderRow(mBox2, "mdi:timer-outline", I18n.s(R.string.settings_banner_duration), 2.0, 60.0, 1.0, { Notifications.bannerSeconds().toDouble() },
         { "${it.toInt()} s" }) { Notifications.setBannerSeconds(it.toInt()) }
 
-    navRow(mBox, "mdi:message-cog-outline", "Weitere Einstellungen", { Notifications.soundLabel(Notifications.soundSetting()) },
-        subPage("Mitteilungen", msgSetCard))
+    navRow(mBox, "mdi:message-cog-outline", I18n.s(R.string.settings_more_settings), { Notifications.soundLabel(Notifications.soundSetting()) },
+        subPage(I18n.s(R.string.settings_notifications), msgSetCard))
 
     // --- Update (ab 1.93, HP-077): bereitgestellte Version aus HA, Installation über den Update-Eintrag ---
-    val (updCard, uBox) = card("Update", "mdi:package-up")
-    infoRow(uBox, "mdi:cellphone-check", "Installiert", { BuildConfigLite.VERSION })
-    infoRow(uBox, "mdi:package-variant", "Bereitgestellt", { UpdateInfo.latestText() })
+    val (updCard, uBox) = card(I18n.s(R.string.settings_update), "mdi:package-up")
+    infoRow(uBox, "mdi:cellphone-check", I18n.s(R.string.settings_installed), { BuildConfigLite.VERSION })
+    infoRow(uBox, "mdi:package-variant", I18n.s(R.string.settings_available), { UpdateInfo.latestText() })
     val notes = TextView(ctx).apply { haFont("m", 14f); setTextColor(C.DIM); maxLines = 12; ellipsize = TextUtils.TruncateAt.END; setPadding(dpi(56), 0, 0, 0) }
     uBox.addRow(notes)
     refreshers += { notes.text = UpdateInfo.notes(); notes.visibility = if (notes.text.isEmpty()) View.GONE else View.VISIBLE }
-    actionRow(uBox, "mdi:refresh", "Nach Update suchen", "Prüfen") { checkUpdate(false) }
-    actionRow(uBox, "mdi:download", "Update installieren (App startet neu)", "Installieren") { checkUpdate(true) }
+    actionRow(uBox, "mdi:refresh", I18n.s(R.string.settings_check_updates), I18n.s(R.string.settings_check)) { checkUpdate(false) }
+    actionRow(uBox, "mdi:download", I18n.s(R.string.settings_install_update), I18n.s(R.string.settings_install)) { checkUpdate(true) }
 
     // --- Thermostat (ab 1.93, HP-083): nur wenn in HA eingeschaltet ---
-    val (thermoCard, tBox) = card("Thermostat", "mdi:thermostat")
-    infoRow(tBox, "mdi:thermometer", "Jetzt", { LocalThermostat.current()?.let { "%.1f °C".format(it.value) } ?: "–" })
-    infoRow(tBox, "mdi:target", "Soll", { if (LocalThermostat.mode == "off") "Aus" else LocalThermostat.target()?.let { "%.1f °C".format(it) } ?: "–" })
-    infoRow(tBox, "mdi:fire", "Heizung", { when (LocalThermostat.action()) { "heating" -> "heizt"; "idle" -> "aus (Soll erreicht)"; else -> "aus" } })
-    actionRow(tBox, "mdi:tune-variant", "Thermostat", "Öffnen") { showThermostat() }
-    actionRow(tBox, "mdi:calendar-clock", "Zeitplan und Voreinstellungen", "Bearbeiten") { showScheduleEditor() }
+    val (thermoCard, tBox) = card(I18n.s(R.string.settings_thermostat), "mdi:thermostat")
+    infoRow(tBox, "mdi:thermometer", I18n.s(R.string.settings_now), { LocalThermostat.current()?.let { "%.1f °C".format(it.value) } ?: "–" })
+    infoRow(tBox, "mdi:target", I18n.s(R.string.settings_target), { if (LocalThermostat.mode == "off") I18n.s(R.string.settings_off) else LocalThermostat.target()?.let { "%.1f °C".format(it) } ?: "–" })
+    infoRow(tBox, "mdi:fire", I18n.s(R.string.settings_heating), { when (LocalThermostat.action()) { "heating" -> I18n.s(R.string.settings_heating_active); "idle" -> I18n.s(R.string.settings_target_reached); else -> I18n.s(R.string.settings_heating_off) } })
+    actionRow(tBox, "mdi:tune-variant", I18n.s(R.string.settings_thermostat), I18n.s(R.string.settings_open)) { showThermostat() }
+    actionRow(tBox, "mdi:calendar-clock", I18n.s(R.string.settings_schedule_presets), I18n.s(R.string.settings_edit)) { showScheduleEditor() }
     refreshers += { thermoCard.visibility = if (LocalThermostat.enabled) View.VISIBLE else View.GONE }
 
     // --- Gesten (ab 1.99, HP-068): Kombinationen für Systemfunktionen oder als Ereignis „Geste“ an HA ---
-    val (gestCard, gBox) = card("Gesten", "mdi:gesture")
+    val (gestCard, gBox) = card(I18n.s(R.string.settings_gestures), "mdi:gesture")
     for ((i, g) in Gestures.combos.withIndex())
         infoRow(gBox, if (g.action == "ha") "mdi:home-assistant" else "mdi:gesture-tap-hold", g.name,
-            { "${Gestures.label(g.seq)} · ${Gestures.actionLabel(g.action)}" }) { editGesture(i) }
-    actionRow(gBox, "mdi:gesture-double-tap", "Neue Geste", "Aufnehmen") { editGesture(-1) }
+            { "${GestureText.label(g.seq)} · ${GestureText.action(g.action)}" + (if (g.target.isNotEmpty()) " ${g.target}" else "") }) { editGesture(i) }
+    actionRow(gBox, "mdi:gesture-double-tap", I18n.s(R.string.settings_new_gesture), I18n.s(R.string.settings_record)) { editGesture(-1) }
 
     // --- Wiederherstellung ---
-    val (recCard, rBox) = card("Wartung", "mdi:lifebuoy")
-    actionRow(rBox, "mdi:connection", "Neu verbinden", "Verbinden") { reconnect() }
-    actionRow(rBox, "mdi:restart", "App neu starten", "Neustart") {
-        HaDialog.confirm(this, "App neu starten?", "HA Panel startet neu und verbindet sich danach wieder.", "Neustart") { restartApp() }
+    val (recCard, rBox) = card(I18n.s(R.string.settings_maintenance), "mdi:lifebuoy")
+    actionRow(rBox, "mdi:connection", I18n.s(R.string.settings_reconnect), I18n.s(R.string.settings_connect)) { reconnect() }
+    actionRow(rBox, "mdi:restart", I18n.s(R.string.settings_restart_app), I18n.s(R.string.settings_restart)) {
+        HaDialog.confirm(this, I18n.s(R.string.settings_restart_question), I18n.s(R.string.settings_restart_message), I18n.s(R.string.settings_restart)) { restartApp() }
     }
-    actionRow(rBox, "mdi:database-refresh-outline", "Zwischenspeicher leeren (Dashboard, Register, Symbole)", "Leeren") { clearCaches() }
-    actionRow(rBox, "mdi:magnify-remove-outline", "Zoom und Theme zurücksetzen", "Zurücksetzen") {
+    actionRow(rBox, "mdi:database-refresh-outline", I18n.s(R.string.settings_clear_cache), I18n.s(R.string.settings_clear)) { clearCaches() }
+    actionRow(rBox, "mdi:magnify-remove-outline", I18n.s(R.string.settings_reset_appearance), I18n.s(R.string.settings_reset)) {
         localSettings(JSONObject().put("mode", "auto").put("theme", "").put("header", true).put("screen", JSONObject().put("density", 0)))
     }
-    val (advCard, aBox) = card("Erweitert", "mdi:cog-outline")
-    switchRow(aBox, "mdi:android-debug-bridge", "adb (Netzwerk)", { AdbCtl.enabled(ctx) }) { on ->
+    val (advCard, aBox) = card(I18n.s(R.string.settings_advanced), "mdi:cog-outline")
+    switchRow(aBox, "mdi:android-debug-bridge", I18n.s(R.string.settings_adb), { AdbCtl.enabled(ctx) }) { on ->
         val ok = AdbCtl.set(ctx, on)
-        AppLog.add("adb " + (if (on) "ein" else "aus") + " (Einstellungen)" + (if (ok) "" else " – nicht erlaubt"))
-        if (!ok) notify("adb lässt sich nicht schalten (Berechtigung fehlt)")
+        AppLog.add("adb " + (if (on) "ein" else I18n.s(R.string.settings_heating_off)) + " (Einstellungen)" + (if (ok) "" else " – nicht erlaubt"))
+        if (!ok) notify(I18n.s(R.string.settings_adb_denied))
         handler.postDelayed({ reportAdb(); SettingsUi.update() }, 500)
     }
-    actionRow(aBox, "mdi:text-box-search-outline", "Protokoll", "Anzeigen") { showLog() }
+    actionRow(aBox, "mdi:text-box-search-outline", I18n.s(R.string.settings_log), I18n.s(R.string.settings_show)) { showLog() }
 
     // --- System (ab 2.20): selten Gebrauchtes auf Unterseiten ---
-    val (sysCard, yBox) = card("System", "mdi:cog")
-    navRow(yBox, "mdi:home-assistant", "Verbindung und Info", { if (!configured) "Nicht eingerichtet" else if (connected) "Verbunden" else "Getrennt" },
-        subPage("Verbindung und Info", connCard))
-    navRow(yBox, "mdi:package-up", "Update", { UpdateInfo.latestText() }, subPage("Update", updCard))
-    navRow(yBox, "mdi:wrench-outline", "Wartung und Erweitert", null, subPage("Wartung und Erweitert", recCard, advCard))
+    val (sysCard, yBox) = card(I18n.s(R.string.settings_system), "mdi:cog")
+    navRow(yBox, "mdi:home-assistant", I18n.s(R.string.settings_connection_info), { if (!configured) I18n.s(R.string.settings_not_configured) else if (connected) I18n.s(R.string.settings_connected) else I18n.s(R.string.settings_disconnected) },
+        subPage(I18n.s(R.string.settings_connection_info), connCard))
+    navRow(yBox, "mdi:package-up", I18n.s(R.string.settings_update), { UpdateInfo.latestText() }, subPage(I18n.s(R.string.settings_update), updCard))
+    navRow(yBox, "mdi:wrench-outline", I18n.s(R.string.settings_maintenance_advanced), null, subPage(I18n.s(R.string.settings_maintenance_advanced), recCard, advCard))
 
     // Karten wie Abschnitte nebeneinander (zeilenweise, oben bündig)
     val cards = listOf(screenCard, lookCard, thermoCard, msgCard, gestCard, sysCard)
@@ -373,7 +383,7 @@ internal fun MainActivity.localScreen(key: String, value: Any) = localSettings(J
  * Schlüssel: screen {…}, mode (auto/light/dark), theme ("" = Profil), header, night.
  */
 internal fun MainActivity.localSettings(s: JSONObject) {
-    applySettings(s, "Einstellungen")
+    applySettings(s, I18n.s(R.string.settings_settings))
     // vormerken (Bildschirm zusammenführen, „on“ ist Zustand und wird nicht gemerkt)
     val pend = pendingSettings()
     for (k in s.keys()) {
@@ -409,14 +419,14 @@ internal fun MainActivity.applySettings(s: JSONObject, source: String) {
         val show = s.optBoolean("header", true)
         if (prefs.getBoolean("header", true) != show || !prefs.contains("header")) {
             prefs.edit().putBoolean("header", show).apply()
-            AppLog.add("Titelleiste ($source): ${if (show) "an" else "aus"}")
+            AppLog.add("Titelleiste ($source): ${if (show) "an" else I18n.s(R.string.settings_heating_off)}")
             requestRender("titelleiste", rebuild = false)
         }
     }
     if (s.has("night")) {
         val dark = s.optBoolean("night")
         prefs.edit().putBoolean("night", dark).apply()
-        if (Theme.setNight(dark)) { AppLog.add("Dunkelmodus ($source): ${if (dark) "an" else "aus"}"); reportTheme(); requestRender("nacht") }
+        if (Theme.setNight(dark)) { AppLog.add("Dunkelmodus ($source): ${if (dark) "an" else I18n.s(R.string.settings_heating_off)}"); reportTheme(); requestRender("nacht") }
     }
 }
 
@@ -490,7 +500,7 @@ internal fun MainActivity.clearCaches() {
 
 /** Adresse von Home Assistant ändern (z. B. neue IP), danach neu verbinden. */
 internal fun MainActivity.editUrl() {
-    val d = HaDialog(this, "Home Assistant-Adresse")
+    val d = HaDialog(this, I18n.s(R.string.settings_ha_url))
     val e = HaDialog.fieldOf(this).apply {
         isSingleLine = true; haFont("m", 14f); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
         setText(prefs.getString("url", "").orEmpty().ifEmpty { "http://" }); setSelection(text.length)
@@ -499,7 +509,7 @@ internal fun MainActivity.editUrl() {
     d.footerAction(I18n.s(R.string.cancel), false) { d.dismiss() }
     d.footerAction(I18n.s(R.string.ok), true) {
         val u = e.text.toString().trim().trimEnd('/')
-        if (!u.startsWith("http://") && !u.startsWith("https://")) { notify("Adresse muss mit http:// oder https:// beginnen"); return@footerAction }
+        if (!u.startsWith("http://") && !u.startsWith("https://")) { notify(I18n.s(R.string.settings_invalid_url)); return@footerAction }
         d.dismiss()
         if (u != prefs.getString("url", "")) {
             prefs.edit().putString("url", u).commit()
@@ -520,16 +530,16 @@ internal object UpdateInfo {
     fun latestText(): String = when {
         error != null -> error!!
         !checked -> "–"
-        latest == null -> "keine bereitgestellt"
-        latest == BuildConfigLite.VERSION -> "$latest (aktuell)"
-        else -> "$latest verfügbar"
+        latest == null -> I18n.s(R.string.settings_no_update)
+        latest == BuildConfigLite.VERSION -> I18n.s(R.string.settings_version_current, latest!!)
+        else -> I18n.s(R.string.settings_version_available, latest!!)
     }
     fun notes(): String = if (latest != null && latest != BuildConfigLite.VERSION) summary else ""
 }
 
 internal fun MainActivity.checkUpdate(install: Boolean) {
     val c = client
-    if (c == null || !registered || deviceId.isEmpty()) { notify("Keine Verbindung zu Home Assistant"); return }
+    if (c == null || !registered || deviceId.isEmpty()) { notify(I18n.s(R.string.settings_ha_disconnected)); return }
     c.request(JSONObject().put("type", "hapanel/device/update").put("device_id", deviceId).put("install", install)) { ok, msg ->
         runOnUiThread {
             val r = msg.optJSONObject("result")
@@ -537,11 +547,11 @@ internal fun MainActivity.checkUpdate(install: Boolean) {
                 UpdateInfo.checked = true; UpdateInfo.error = null
                 UpdateInfo.latest = r.optString("latest").ifEmpty { null }
                 UpdateInfo.summary = r.optString("notes").ifEmpty { r.optString("summary") }
-                if (install) { AppLog.add("Update ${UpdateInfo.latest} aus den Einstellungen gestartet"); notify("Update ${UpdateInfo.latest} wird installiert – die App startet gleich neu", 8000, error = false) }
+                if (install) { AppLog.add("Update ${UpdateInfo.latest} aus den Einstellungen gestartet"); notify(I18n.s(R.string.settings_update_installing, UpdateInfo.latest ?: ""), 8000, error = false) }
             } else {
                 val m = msg.optJSONObject("error")?.optString("message").orEmpty()
-                if (install) notify(if (m.isNotEmpty()) "Update: $m" else "Update nicht möglich")
-                else UpdateInfo.error = if (msg.optJSONObject("error")?.optString("code") == "unknown_command") "Integration zu alt (ab 0.45.0)" else m.ifEmpty { "nicht abrufbar" }
+                if (install) notify(if (m.isNotEmpty()) I18n.s(R.string.settings_update_error, m) else I18n.s(R.string.settings_update_failed))
+                else UpdateInfo.error = if (msg.optJSONObject("error")?.optString("code") == "unknown_command") I18n.s(R.string.settings_integration_old) else m.ifEmpty { I18n.s(R.string.settings_unavailable) }
             }
             SettingsUi.update()
         }

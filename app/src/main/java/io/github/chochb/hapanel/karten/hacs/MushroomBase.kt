@@ -154,7 +154,7 @@ class MushCard(val p: Panel, val card: JSONObject, val id: String?) {
         if (st == null && id != null && p.client?.ready == true) {
             paintIcon("mdi:help", false, null)
             primary.text = id; primary.visibility = View.VISIBLE
-            secondary.text = if (I18n.de) "Entität nicht gefunden" else "Entity not found"; secondary.visibility = View.VISIBLE
+            secondary.text = I18n.s(R.string.txt_entity_not_found); secondary.visibility = View.VISIBLE
             setBadge("mdi:exclamation-thick", Theme.parse("rgb(var(--mush-rgb-danger))") ?: Mush.color("red")!!); unavailBadge = true
             pic.visibility = View.GONE; icon.visibility = View.VISIBLE
             return

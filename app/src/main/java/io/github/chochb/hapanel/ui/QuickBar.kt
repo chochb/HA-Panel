@@ -24,9 +24,9 @@ object QuickBar {
             states.keys.groupBy { Registry.device(it) ?: "" }.filterKeys { it.isNotEmpty() }
                 .map { (dev, ids) -> Triple(ids.sorted().first(), dev, Registry.area(ids.first())) }.sortedBy { it.second.lowercase() }
         } else states.map { (id, st) -> Triple(id, Ha.friendly(st, id), Registry.area(id) ?: Registry.device(id)) }.sortedBy { it.second.lowercase() }
-        val dlg = HaDialog(act, if (byDevice) (if (I18n.de) "Geräte suchen" else "Search devices") else (if (I18n.de) "Entitäten suchen" else "Search entities"), heightFraction = 0.8f)
+        val dlg = HaDialog(act, if (byDevice) (I18n.s(R.string.txt_search_devices)) else (I18n.s(R.string.txt_search_entities)), heightFraction = 0.8f)
         dlg.content.setPadding(act.space(4), act.space(2), act.space(4), 0)
-        val field = HaDialog.fieldOf(act, if (I18n.de) "Suchen" else "Search")
+        val field = HaDialog.fieldOf(act, I18n.s(R.string.txt_search))
         dlg.content.addView(field, LinearLayout.LayoutParams(MATCH, LinearLayout.LayoutParams.WRAP_CONTENT))
         val list = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
         dlg.content.addView(ScrollView(act).apply { addView(list) }, LinearLayout.LayoutParams(MATCH, 0, 1f))
@@ -48,7 +48,7 @@ object QuickBar {
                 row.addView(info, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = act.space(4) })
                 list.addView(row, LinearLayout.LayoutParams(MATCH, LinearLayout.LayoutParams.WRAP_CONTENT))
             }
-            if (hits.isEmpty()) list.addView(TextView(act).apply { text = if (I18n.de) "Keine Treffer" else "No results"; haFont("m", 14f); setTextColor(C.DIM); setPadding(0, act.space(4), 0, 0) })
+            if (hits.isEmpty()) list.addView(TextView(act).apply { text = I18n.s(R.string.txt_no_results); haFont("m", 14f); setTextColor(C.DIM); setPadding(0, act.space(4), 0, 0) })
         }
         field.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}

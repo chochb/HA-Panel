@@ -104,19 +104,19 @@ object LogbookCardType : CardType {
         val de = I18n.de
         val d = Ha.domain(id)
         return when {
-            s == "on" && d != "binary_sensor" -> if (de) "wurde eingeschaltet" else "turned on"
-            s == "off" && d != "binary_sensor" -> if (de) "wurde ausgeschaltet" else "turned off"
-            s == "unavailable" -> if (de) "wurde nicht verfügbar" else "became unavailable"
-            s == "open" -> if (de) "wurde geöffnet" else "was opened"
-            s == "closed" -> if (de) "wurde geschlossen" else "was closed"
-            s == "locked" -> if (de) "wurde verriegelt" else "was locked"
-            s == "unlocked" -> if (de) "wurde entriegelt" else "was unlocked"
-            s == "home" -> if (de) "ist zu Hause angekommen" else "arrived home"
-            s == "not_home" -> if (de) "ist weggegangen" else "left home"
+            s == "on" && d != "binary_sensor" -> I18n.s(R.string.txt_turned_on)
+            s == "off" && d != "binary_sensor" -> I18n.s(R.string.txt_turned_off)
+            s == "unavailable" -> I18n.s(R.string.txt_became_unavailable)
+            s == "open" -> I18n.s(R.string.txt_was_opened)
+            s == "closed" -> I18n.s(R.string.txt_was_closed)
+            s == "locked" -> I18n.s(R.string.txt_was_locked)
+            s == "unlocked" -> I18n.s(R.string.txt_was_unlocked)
+            s == "home" -> I18n.s(R.string.txt_arrived_home)
+            s == "not_home" -> I18n.s(R.string.txt_left_home)
             else -> {
                 val st = EntityState(s, JSONObject().apply { p0?.state(id)?.attrs?.let { a -> a.keys().forEach { k -> put(k, a.opt(k)) } } })
                 val txt = Ha.stateText(id, st)
-                if (de) "hat sich zu $txt geändert" else "changed to $txt"
+                I18n.s(R.string.log_changed_to, txt)
             }
         }
     }
@@ -138,14 +138,14 @@ object LogbookCardType : CardType {
         val list = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, ctx.dpi(8)); clipChildren = false }
         val scroll = android.widget.ScrollView(ctx).apply { isVerticalScrollBarEnabled = false; addView(list) }
         root.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
-        val empty = TextView(ctx).apply { text = if (I18n.de) "Keine Einträge" else "No entries"; setTextColor(C.DIM); gravity = Gravity.CENTER; setPadding(0, ctx.dpi(16), 0, ctx.dpi(16)) }
+        val empty = TextView(ctx).apply { text = I18n.s(R.string.txt_no_entries); setTextColor(C.DIM); gravity = Gravity.CENTER; setPadding(0, ctx.dpi(16), 0, ctx.dpi(16)) }
         val events = ArrayList<JSONObject>()
         val nameDetail = card.optString("name_detail", "auto").let { if (it == "auto") (if (ents.size <= 1) "none" else "area") else it }
         fun render() {
             list.removeAllViews()
             if (events.isEmpty()) { list.addView(empty, LinearLayout.LayoutParams(MATCH, WRAP)); return }
             var lastDay = ""
-            val dayF = java.text.SimpleDateFormat(if (I18n.de) "d. MMMM yyyy" else "MMMM d, yyyy", I18n.locale)
+            val dayF = java.text.SimpleDateFormat(I18n.s(R.string.txt_mmmm_d_yyyy), I18n.locale)
             val today = dayF.format(java.util.Date()); val yesterday = dayF.format(java.util.Date(System.currentTimeMillis() - 86_400_000))
             val sorted = events.sortedByDescending { it.optDouble("when") }.take(100)
             sorted.forEachIndexed { i, ev ->
@@ -154,8 +154,8 @@ object LogbookCardType : CardType {
                 val newDay = day != lastDay
                 if (newDay) {
                     // Tageskopf wie HA 2026: „Heute · 22. November 2026“ (16 medium), der oberste mit dunklem Band
-                    val label = when (day) { today -> if (I18n.de) "Heute · $day" else "Today · $day"; yesterday -> if (I18n.de) "Gestern · $day" else "Yesterday · $day"
-                        else -> java.text.SimpleDateFormat(if (I18n.de) "EEEE · d. MMMM yyyy" else "EEEE · MMMM d, yyyy", I18n.locale).format(java.util.Date(whenMs)) }
+                    val label = when (day) { today -> I18n.s(R.string.log_today, day); yesterday -> I18n.s(R.string.log_yesterday, day)
+                        else -> java.text.SimpleDateFormat(I18n.s(R.string.txt_eeee_mmmm_d_yyyy), I18n.locale).format(java.util.Date(whenMs)) }
                     val h = StdUtil.text(ctx, 16f, C.TEXT, 500).apply { text = label; setPadding(ctx.dpi(16), ctx.dpi(10), ctx.dpi(16), ctx.dpi(10)) }
                     if (lastDay.isEmpty()) h.setBackgroundColor(0x40000000)
                     list.addView(h, LinearLayout.LayoutParams(MATCH, WRAP).apply { if (lastDay.isNotEmpty()) topMargin = ctx.dpi(12) })
@@ -282,7 +282,7 @@ object DistributionCardType : CardType {
         content.addView(bar, LinearLayout.LayoutParams(MATCH, ctx.dpi(12)).apply { topMargin = ctx.dpi(2); bottomMargin = ctx.dpi(2) })
         // keine Segmente: Hinweis statt Balken (empty-state)
         val empty = StdUtil.text(ctx, 16f, C.TEXT).apply { gravity = Gravity.CENTER; visibility = View.GONE; setPadding(ctx.dpi(16), ctx.dpi(16), ctx.dpi(16), ctx.dpi(16))
-            text = if (I18n.de) "Keine Daten zum Anzeigen. Alle Entitäten sind versteckt oder haben den Wert Null." else "No data to show. All entities are hidden or have a value of zero." }
+            text = I18n.s(R.string.txt_no_data_to_show_all_entities_are_hidden) }
         content.addView(empty, LinearLayout.LayoutParams(MATCH, WRAP))
         val legend = WrapRow(ctx, ctx.dpi(12), ctx.dpi(12))
         content.addView(legend, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(12) })

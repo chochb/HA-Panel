@@ -20,6 +20,12 @@ internal fun MainActivity.setupGestures() {
         val c = Gestures.match(seq, Gestures.combos)
         if (c != null) runGesture(c) else Gestures.tapEvent(seq)?.let { sendGesture("tap", it) }
     }
+    // ab 2.29 (HP-108): Änderungen in der App an den Gesten-Builder der Integration
+    Gestures.onLocalSave = { list ->
+        val c = client
+        if (c != null && deviceId.isNotEmpty()) c.request(JSONObject().put("type", "hapanel/device/gestures").put("device_id", deviceId)
+            .put("gestures", org.json.JSONArray(list.map { it.json() }))) { _, _ -> }
+    }
     Gestures.onSwipe = { type -> sendGesture("swipe", type) }
     Gestures.ownsMultiTouch = { x, y -> hitMap(window.decorView, x.toInt(), y.toInt()) }
     // geänderte Kombinationen: Ereignistypen der Entität „Geste“ neu melden
@@ -39,12 +45,18 @@ private fun hitMap(v: View, x: Int, y: Int): Boolean {
 }
 
 internal fun MainActivity.runGesture(c: Gestures.Combo) {
-    AppLog.add("Geste „${c.name}“ (${Gestures.label(c.seq)}): ${Gestures.actionLabel(c.action)}")
+    AppLog.add("Geste „${c.name}“ (${GestureText.label(c.seq)}): ${GestureText.action(c.action)}")
     when (c.action) {
         "restart" -> restartApp(log = false)
         "settings" -> { lastSwipeDir = 0; viewIndex = SETTINGS_INDEX; navPending = true; render() }
         "home" -> firstMain()?.let { lastSwipeDir = 0; viewIndex = it; viewExplicit = false; navPending = true; render() }
         "reconnect" -> reconnect()
+        // ab 2.29 (HP-108)
+        "saver" -> Screen.showSaver("Geste")
+        "screen_off" -> Screen.setOn(false, "Geste")
+        "script" -> if (c.target.startsWith("script.")) panel.callEntity("script.turn_on", c.target)
+        "service" -> panel.call(c.target, null, runCatching { JSONObject(c.data) }.getOrElse { JSONObject() })
+        "entity" -> if (c.target.isNotEmpty()) openEntity(c.target)
         else -> sendGesture("combo", c.name)
     }
 }
@@ -67,13 +79,13 @@ internal fun MainActivity.refreshSettingsPage() {
 /** Geste aufnehmen bzw. bearbeiten (index -1 = neu): Feld zum Ausführen, Name, Funktion. */
 internal fun MainActivity.editGesture(index: Int) {
     val old = Gestures.combos.getOrNull(index)
-    val d = HaDialog(this, if (old == null) "Neue Geste" else "Geste bearbeiten")
+    val d = HaDialog(this, if (old == null) I18n.s(R.string.settings_new_gesture) else I18n.s(R.string.settings_gesture_edit))
     var seq: List<String> = old?.seq ?: emptyList()
     var act = old?.action ?: "ha"
     val shown = TextView(this).apply { haFont("m", 14f); setTextColor(C.TEXT); gravity = Gravity.CENTER; setPadding(dpi(8), dpi(8), dpi(8), dpi(8)) }
     fun showSeq(s: List<String>, live: Boolean) {
-        shown.text = if (s.isEmpty()) "Hier die Geste ausführen (Tippen, lang drücken, wischen, auch mit 2–3 Fingern)"
-            else Gestures.label(s) + if (live) " …" else ""
+        shown.text = if (s.isEmpty()) I18n.s(R.string.settings_gesture_instruction)
+            else GestureText.label(s) + if (live) " …" else ""
     }
     val pad = object : LinearLayout(this) {
         override fun onTouchEvent(e: MotionEvent): Boolean { Gestures.onTouch(e); return true }
@@ -88,28 +100,30 @@ internal fun MainActivity.editGesture(index: Int) {
         Gestures.startRecording({ s -> showSeq(s, true) }) { s -> seq = s; showSeq(s, false) }
     }
     d.content.addView(pad, LinearLayout.LayoutParams(-1, dpi(220)).apply { setMargins(dpi(24), dpi(8), dpi(24), dpi(8)) })
-    val name = HaDialog.fieldOf(this, "Name").apply { isSingleLine = true; haFont("m", 14f); setText(old?.name.orEmpty()) }
+    val name = HaDialog.fieldOf(this, I18n.s(R.string.settings_name)).apply { isSingleLine = true; haFont("m", 14f); setText(old?.name.orEmpty()) }
     d.content.addView(name, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dpi(24), dpi(8), dpi(24), 0) })
     val sel = RowSelect(this)
-    fun setSel() { sel.set("Funktion", act, Gestures.ACTIONS, { Gestures.actionLabel(it) }) { a -> act = a; setSel() } }
+    val acts = Gestures.ACTIONS + listOfNotNull(old?.action?.takeIf { it !in Gestures.ACTIONS })
+    fun setSel() { sel.set(I18n.s(R.string.settings_function), act, acts, { GestureText.action(it) }) { a -> act = a; setSel() } }
     setSel()
     d.content.addView(sel, LinearLayout.LayoutParams(-1, dpi(56)).apply { setMargins(dpi(24), dpi(8), dpi(24), dpi(8)) })
     if (old == null) record() else showSeq(seq, false)
     d.onDismiss = { Gestures.stopRecording() }
-    if (old != null) d.footerAction("Löschen", false, danger = true, start = true) {
+    if (old != null) d.footerAction(I18n.s(R.string.settings_delete), false, danger = true, start = true) {
         Gestures.save(Gestures.combos.filterIndexed { i, _ -> i != index }); d.dismiss(); refreshSettingsPage()
     }
-    d.footerAction("Neu aufnehmen", false) { record() }
+    d.footerAction(I18n.s(R.string.settings_record_again), false) { record() }
     d.footerAction(I18n.s(R.string.cancel), false) { d.dismiss() }
-    d.footerAction("Speichern", true) {
+    d.footerAction(I18n.s(R.string.settings_save), true) {
         val n = name.text.toString().trim()
         when {
-            seq.isEmpty() -> notify("Erst eine Geste ausführen")
-            n.isEmpty() -> notify("Name fehlt")
-            seq.all { it == "tap1" } && seq.size < 3 -> notify("Zu einfach: Tippen allein braucht mindestens 3×")
-            Gestures.combos.withIndex().any { (i, c) -> i != index && c.seq == seq } -> notify("Diese Geste ist schon belegt")
+            seq.isEmpty() -> notify(I18n.s(R.string.settings_gesture_first))
+            n.isEmpty() -> notify(I18n.s(R.string.settings_name_required))
+            seq.all { it == "tap1" } && seq.size < 3 -> notify(I18n.s(R.string.settings_gesture_simple))
+            Gestures.combos.withIndex().any { (i, c) -> i != index && c.seq == seq } -> notify(I18n.s(R.string.settings_gesture_taken))
             else -> {
-                val c = Gestures.Combo(n, seq, act)
+                // Ziel (Skript, Dienst, Entität) aus dem Gesten-Builder behalten, solange die Funktion gleich bleibt
+                val c = if (old != null && act == old.action) old.copy(name = n, seq = seq) else Gestures.Combo(n, seq, act)
                 val l = Gestures.combos.toMutableList()
                 if (index in l.indices) l[index] = c else l += c
                 Gestures.save(l); d.dismiss(); refreshSettingsPage()
@@ -117,4 +131,35 @@ internal fun MainActivity.editGesture(index: Int) {
         }
     }
     d.show()
+}
+
+/** Localized labels; stored gesture tokens, names and action IDs stay unchanged. */
+internal object GestureText {
+    fun action(id: String): String = when (id) {
+        "ha" -> I18n.s(R.string.settings_send_ha)
+        "restart" -> I18n.s(R.string.settings_restart)
+        "settings" -> I18n.s(R.string.settings_open_settings)
+        "home" -> I18n.s(R.string.settings_home_view)
+        "reconnect" -> I18n.s(R.string.settings_reconnect)
+        "saver" -> I18n.s(R.string.settings_action_saver)
+        "screen_off" -> I18n.s(R.string.settings_action_screen_off)
+        "script" -> I18n.s(R.string.settings_action_script)
+        "service" -> I18n.s(R.string.settings_action_service)
+        "entity" -> I18n.s(R.string.settings_action_entity)
+        else -> id
+    }
+    fun label(seq: List<String>) = Gestures.label(seq, ::token)
+    private fun token(value: String): String {
+        val n = value.takeLastWhile { it.isDigit() }.toIntOrNull() ?: 1
+        val resource = when (value.dropLastWhile { it.isDigit() }) {
+            "tap" -> R.string.settings_tap; "long" -> R.string.settings_hold
+            "left" -> R.string.settings_swipe_left; "right" -> R.string.settings_swipe_right
+            "up" -> R.string.settings_swipe_up; "down" -> R.string.settings_swipe_down
+            "fromleft" -> R.string.settings_from_left; "fromright" -> R.string.settings_from_right
+            "fromtop" -> R.string.settings_from_top; "frombottom" -> R.string.settings_from_bottom
+            else -> return value
+        }
+        val label = I18n.s(resource)
+        return if (n > 1) I18n.s(R.string.settings_fingers, label, n) else label
+    }
 }

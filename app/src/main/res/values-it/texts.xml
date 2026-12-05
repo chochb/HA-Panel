@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App texts outside the settings page. One file per language (values-<code>/texts.xml). -->
+<resources>
+    <string name="txt_today" formatted="false">"oggi"</string>
+    <string name="txt_no_events" formatted="false">"nessun evento"</string>
+    <string name="txt_now" formatted="false">"Ora"</string>
+    <string name="txt_entity_not_found" formatted="false">"Entità non trovata"</string>
+    <string name="txt_power_usage" formatted="false">"Consumo di potenza"</string>
+    <string name="txt_gas_flow_rate" formatted="false">"Portata del gas"</string>
+    <string name="txt_water_flow_rate" formatted="false">"Portata dell'acqua"</string>
+    <string name="txt_today_2" formatted="false">"Oggi"</string>
+    <string name="txt_mmmm_d_yyyy" formatted="false">"d MMMM yyyy"</string>
+    <string name="txt_mmm_d_yyyy" formatted="false">"d MMM yyyy"</string>
+    <string name="txt_all_day" formatted="false">"tutto il giorno"</string>
+    <string name="txt_no_events_to_display" formatted="false">"Nessun evento da visualizzare"</string>
+    <string name="txt_unlock" formatted="false">"Sblocca"</string>
+    <string name="txt_lock" formatted="false">"Blocca"</string>
+    <string name="txt_on" formatted="false">"acceso"</string>
+    <string name="txt_all_off" formatted="false">"Tutto spento"</string>
+    <string name="txt_playing" formatted="false">"in riproduzione"</string>
+    <string name="txt_playing_2" formatted="false">"in riproduzione"</string>
+    <string name="txt_no_media_playing" formatted="false">"Nessun contenuto in riproduzione"</string>
+    <string name="txt_no_one_home" formatted="false">"Nessuno in casa"</string>
+    <string name="txt_warning" formatted="false">"avviso"</string>
+    <string name="txt_warnings" formatted="false">"avvisi"</string>
+    <string name="txt_unlocked" formatted="false">"sbloccato"</string>
+    <string name="txt_disarmed" formatted="false">"disattivato"</string>
+    <string name="txt_all_secure" formatted="false">"Tutto protetto"</string>
+    <string name="txt_active" formatted="false">"attivo"</string>
+    <string name="txt_devices_discovered" formatted="false">"Dispositivi rilevati"</string>
+    <string name="txt_no_devices_to_add" formatted="false">"Nessun dispositivo da aggiungere"</string>
+    <string name="txt_h_mm_a" formatted="false">"HH:mm"</string>
+    <string name="txt_mmmm_d_yyyy_at_h_mm_a" formatted="false">"d MMMM yyyy 'alle' HH:mm"</string>
+    <string name="txt_tomorrow" formatted="false">"Domani"</string>
+    <string name="txt_eeee_mmmm_d" formatted="false">"EEEE d MMMM"</string>
+    <string name="txt_all_on" formatted="false">"Tutto acceso"</string>
+    <string name="txt_updates" formatted="false">"Aggiornamenti"</string>
+    <string name="txt_1_update_available" formatted="false">"1 aggiornamento disponibile"</string>
+    <string name="txt_no_updates" formatted="false">"Nessun aggiornamento"</string>
+    <string name="txt_repairs" formatted="false">"Riparazioni"</string>
+    <string name="txt_1_issue" formatted="false">"1 problema"</string>
+    <string name="txt_no_issues" formatted="false">"Nessun problema"</string>
+    <string name="txt_turned_on" formatted="false">"acceso"</string>
+    <string name="txt_turned_off" formatted="false">"spento"</string>
+    <string name="txt_became_unavailable" formatted="false">"è diventato non disponibile"</string>
+    <string name="txt_was_opened" formatted="false">"è stato aperto"</string>
+    <string name="txt_was_closed" formatted="false">"è stato chiuso"</string>
+    <string name="txt_was_locked" formatted="false">"è stato bloccato"</string>
+    <string name="txt_was_unlocked" formatted="false">"è stato sbloccato"</string>
+    <string name="txt_arrived_home" formatted="false">"è arrivato a casa"</string>
+    <string name="txt_left_home" formatted="false">"è uscito di casa"</string>
+    <string name="txt_no_entries" formatted="false">"Nessuna voce"</string>
+    <string name="txt_eeee_mmmm_d_yyyy" formatted="false">"EEEE · d MMMM yyyy"</string>
+    <string name="txt_no_data_to_show_all_entities_are_hidden" formatted="false">"Nessun dato da mostrare. Tutte le entità sono nascoste o hanno valore zero."</string>
+    <string name="txt_loading" formatted="false">"Caricamento..."</string>
+    <string name="txt_self_sufficiency" formatted="false">"Autosufficienza"</string>
+    <string name="txt_self_sufficiency_couldn_t_be_calculated" formatted="false">"Impossibile calcolare l'autosufficienza"</string>
+    <string name="txt_self_consumed_solar_energy" formatted="false">"Energia solare autoconsumata"</string>
+    <string name="txt_you_have_not_produced_any_solar_energy" formatted="false">"Non hai prodotto energia solare"</string>
+    <string name="txt_self_consumed_solar_energy_couldn_t_be_c" formatted="false">"Impossibile calcolare l'energia solare autoconsumata"</string>
+    <string name="txt_net_exported_to_the_grid" formatted="false">"Esportazione netta verso la rete"</string>
+    <string name="txt_net_imported_from_the_grid" formatted="false">"Importazione netta dalla rete"</string>
+    <string name="txt_battery_charged" formatted="false">"Batteria caricata"</string>
+    <string name="txt_exported_to_grid" formatted="false">"Esportata in rete"</string>
+    <string name="txt_solar" formatted="false">"Solare"</string>
+    <string name="txt_battery" formatted="false">"Batteria"</string>
+    <string name="txt_grid" formatted="false">"Rete"</string>
+    <string name="txt_there_is_no_data_to_show" formatted="false">"Non ci sono dati da mostrare."</string>
+    <string name="txt_grid_energy_balance" formatted="false">"Bilancio energetico della rete"</string>
+    <string name="txt_mmm_d" formatted="false">"d MMM"</string>
+    <string name="txt_eee_mmm_d" formatted="false">"EEE d MMM"</string>
+    <string name="txt_compare" formatted="false">"Confronta"</string>
+    <string name="txt_non_fossil_energy_consumed" formatted="false">"Energia non fossile consumata"</string>
+    <string name="txt_non_fossil_energy_consumed_couldn_t_be_c" formatted="false">"Impossibile calcolare l'energia non fossile consumata"</string>
+    <string name="txt_consumption" formatted="false">"Consumo"</string>
+    <string name="txt_untracked_consumption" formatted="false">"Consumo non monitorato"</string>
+    <string name="txt_solar_total" formatted="false">"Totale solare"</string>
+    <string name="txt_battery_total" formatted="false">"Totale batteria"</string>
+    <string name="txt_grid_total" formatted="false">"Totale rete"</string>
+    <string name="txt_source" formatted="false">"Sorgente"</string>
+    <string name="txt_energy" formatted="false">"Energia"</string>
+    <string name="txt_cost" formatted="false">"Costo"</string>
+    <string name="txt_other" formatted="false">"Altro"</string>
+    <string name="txt_home" formatted="false">"Casa"</string>
+    <string name="txt_there_is_no_data_for_this_period" formatted="false">"Non ci sono dati per questo periodo."</string>
+    <string name="txt_wrong" formatted="false">"Errato"</string>
+    <string name="txt_search_devices" formatted="false">"Cerca dispositivi"</string>
+    <string name="txt_search_entities" formatted="false">"Cerca entità"</string>
+    <string name="txt_search" formatted="false">"Cerca"</string>
+    <string name="txt_no_results" formatted="false">"Nessun risultato"</string>
+    <string name="txt_en_us" formatted="false">"it-IT"</string>
+    <string name="txt_microphone_permission_missing" formatted="false">"Autorizzazione microfono mancante"</string>
+    <string name="txt_dictation_failed" formatted="false">"Dettatura non riuscita"</string>
+    <string name="txt_no_connection_to_ha" formatted="false">"Nessuna connessione a HA"</string>
+    <string name="txt_microphone_not_available" formatted="false">"Microfono non disponibile"</string>
+    <string name="txt_dictation" formatted="false">"Dettatura: "</string>
+    <string name="txt_speak_now" formatted="false">"Parla ora…"</string>
+    <string name="sum_light" formatted="false">"Luci"</string>
+    <string name="sum_climate" formatted="false">"Clima"</string>
+    <string name="sum_security" formatted="false">"Sicurezza"</string>
+    <string name="sum_maintenance" formatted="false">"Manutenzione"</string>
+    <string name="sum_alerts" formatted="false">"Avvisi"</string>
+    <string name="sum_media_players" formatted="false">"Lettori multimediali"</string>
+    <string name="sum_energy" formatted="false">"Energia di oggi"</string>
+    <string name="sum_persons" formatted="false">"Presenza"</string>
+    <string name="sum_persons_home_one" formatted="false">"%1$d persona in casa"</string>
+    <string name="sum_persons_home" formatted="false">"%1$d persone in casa"</string>
+    <string name="disc_one" formatted="false">"%1$d dispositivo da aggiungere"</string>
+    <string name="disc_many" formatted="false">"%1$d dispositivi da aggiungere"</string>
+    <string name="log_changed_to" formatted="false">"cambiato in %1$s"</string>
+    <string name="log_today" formatted="false">"Oggi · %1$s"</string>
+    <string name="log_yesterday" formatted="false">"Ieri · %1$s"</string>
+    <string name="in_second" formatted="false">"Tra %1$d secondo"</string>
+    <string name="in_seconds" formatted="false">"Tra %1$d secondi"</string>
+    <string name="in_minute" formatted="false">"Tra %1$d minuto"</string>
+    <string name="in_minutes" formatted="false">"Tra %1$d minuti"</string>
+    <string name="in_hour" formatted="false">"Tra %1$d ora"</string>
+    <string name="in_hours" formatted="false">"Tra %1$d ore"</string>
+    <string name="in_day" formatted="false">"Tra %1$d giorno"</string>
+    <string name="in_days" formatted="false">"Tra %1$d giorni"</string>
+    <string name="ago_sec" formatted="false">"%1$d s fa"</string>
+    <string name="ago_min" formatted="false">"%1$d min fa"</string>
+    <string name="ago_hr" formatted="false">"%1$d h fa"</string>
+    <string name="ago_days" formatted="false">"%1$d giorni fa"</string>
+    <string name="n_of_m_on" formatted="false">"%1$d di %2$d accesi"</string>
+    <string name="n_updates" formatted="false">"%1$d aggiornamenti disponibili"</string>
+    <string name="n_issues" formatted="false">"%1$d problemi"</string>
+    <string name="cal_busy" formatted="false">"Occupato"</string>
+    <string name="cal_all_day" formatted="false">"Tutto il giorno"</string>
+    <string name="cal_no_events" formatted="false">"Nessun evento"</string>
+    <string name="enter_pin" formatted="false">"Inserisci PIN"</string>
+    <string name="enter_password" formatted="false">"Inserisci password"</string>
+    <string name="range_day" formatted="false">"Giorno"</string>
+    <string name="range_week" formatted="false">"Settimana"</string>
+    <string name="range_month" formatted="false">"Mese"</string>
+    <string name="range_year" formatted="false">"Anno"</string>
+    <string name="energy_compared" formatted="false">"Rispetto a %1$s – %2$s\nConsumo: "</string>
+    <string name="energy_no_data_yet" formatted="false">"Non ci sono dati da mostrare. Possono essere necessarie fino a 2 ore prima che arrivino nuovi dati dopo aver configurato la plancia energia."</string>
+    <string name="energy_production" formatted="false">"Produzione %1$s"</string>
+    <string name="energy_forecast" formatted="false">"Previsione %1$s"</string>
+    <string name="todo_open" formatted="false">"%1$d aperti"</string>
+    <string name="alarm_arm_home" formatted="false">"Attiva in casa"</string>
+    <string name="alarm_arm_away" formatted="false">"Attiva fuori casa"</string>
+    <string name="alarm_arm_night" formatted="false">"Attiva notte"</string>
+    <string name="alarm_arm_vacation" formatted="false">"Attiva vacanza"</string>
+    <string name="alarm_custom_bypass" formatted="false">"Esclusione personalizzata"</string>
+    <string name="alarm_disarm" formatted="false">"Disattiva"</string>
+    <string name="ntf_unmute_this" formatted="false">"Avvisami di nuovo per questa"</string>
+    <string name="ntf_mute_this" formatted="false">"Silenzia questa notifica"</string>
+    <string name="ntf_mute_all_running" formatted="false">"Silenzia tutte le notifiche attuali (%1$d)"</string>
+    <string name="ntf_mute_all_for" formatted="false">"Silenzia tutte le notifiche per"</string>
+    <string name="ntf_15min" formatted="false">"15 min"</string>
+    <string name="ntf_1h" formatted="false">"1 h"</string>
+    <string name="ntf_4h" formatted="false">"4 h"</string>
+    <string name="ntf_until7" formatted="false">"Fino alle 7:00"</string>
+    <string name="ntf_unmute_with" formatted="false">"Riattiva (%1$s)"</string>
+    <string name="ntf_cancel" formatted="false">"Annulla"</string>
+    <string name="ntf_less" formatted="false">"Meno"</string>
+    <string name="ntf_clear_all" formatted="false">"Cancella tutto"</string>
+    <string name="ntf_unmute_short" formatted="false">"Avvisa di nuovo"</string>
+    <string name="ntf_this" formatted="false">"Questa"</string>
+    <string name="ntf_all_running" formatted="false">"Tutte le attuali (%1$d)"</string>
+    <string name="ntf_lift" formatted="false">"Revoca"</string>
+    <string name="err_generic" formatted="false">"Errore"</string>
+    <string name="voice_no_connection" formatted="false">"Assistente vocale: nessuna connessione a HA"</string>
+    <string name="voice_listening" formatted="false">"In ascolto…"</string>
+    <string name="voice_error" formatted="false">"Assistente vocale: %1$s"</string>
+    <string name="approve_key" formatted="false">"Accesso senza una chiave valida: approvala in Home Assistant in Impostazioni → Riparazioni"</string>
+    <string name="approve_wait" formatted="false">"In attesa di approvazione in Home Assistant (Impostazioni → Riparazioni)"</string>
+    <string name="conn_lost" formatted="false">"Connessione a HA persa"</string>
+    <string name="conn_silent" formatted="false">"nessun dato da %1$d s"</string>
+    <string name="conn_no_token" formatted="false">"nessun accesso valido"</string>
+    <string name="conn_error" formatted="false">"Errore: %1$s"</string>
+    <string name="conn_retry" formatted="false">"%1$s – nuovo tentativo tra %2$d s"</string>
+    <string name="conn_ok" formatted="false">"connesso"</string>
+    <string name="conn_token_rejected" formatted="false">"Token rifiutato: nuovo accesso in corso"</string>
+    <string name="conn_token_invalid" formatted="false">"Token non valido: %1$s"</string>
+</resources>

@@ -84,7 +84,7 @@ object EnergyDistributionCardType : CardType {
                     battery = listOf("↓" to fmtShort(batIn, unit), "↑" to fmtShort(batOut, unit)),
                     soc = soc?.let { Energy.fmt(it, "%", 0) }, socVal = soc,
                     usedSolar = usedSolar, usedBattery = usedBat, usedGrid = usedGrid,
-                    labels = listOf(if (de) "Netz" else "Grid", if (de) "PV" else "Solar", "Home", if (de) "Batterie" else "Battery")))
+                    labels = listOf(I18n.s(R.string.txt_grid), I18n.s(R.string.txt_solar), "Home", I18n.s(R.string.txt_battery))))
             }
         }
         StatsUtil.every(root, 5 * 60 * 1000L) { load() }
@@ -458,7 +458,7 @@ object EnergySourcesTableCardType : CardType {
                         if ("solar" in types) src.filter { it.optString("type") == "solar" }.takeIf { it.isNotEmpty() }?.let { list ->
                             var tot = 0.0
                             list.forEach { s -> val id = s.optString("stat_energy_from"); if (!has(id)) return@forEach; tot += sum(id); if (!onlyTotals) add(colSolar, name(s, id), kwh(sum(id)), null) }
-                            add(if (onlyTotals) colSolar else null, if (de) "PV gesamt" else "Solar total", kwh(tot), null, true)
+                            add(if (onlyTotals) colSolar else null, I18n.s(R.string.txt_solar_total), kwh(tot), null, true)
                         }
                         if ("battery" in types) src.filter { it.optString("type") == "battery" }.takeIf { it.isNotEmpty() }?.let { list ->
                             var tot = 0.0
@@ -466,7 +466,7 @@ object EnergySourcesTableCardType : CardType {
                                 if (!has(f) && !has(t)) return@forEach
                                 tot += sum(f) - sum(t)
                                 if (!onlyTotals) { add(colBatOut, name(s, f), kwh(sum(f)), null); add(colBatIn, name(s, t), kwh(-sum(t)), null) } }
-                            add(if (onlyTotals) colBatOut else null, if (de) "Batterie gesamt" else "Battery total", kwh(tot), null, true)
+                            add(if (onlyTotals) colBatOut else null, I18n.s(R.string.txt_battery_total), kwh(tot), null, true)
                         }
                         if ("grid" in types && grids.isNotEmpty()) {
                             var tot = 0.0; var totCost = 0.0; var anyCost = false
@@ -482,11 +482,11 @@ object EnergySourcesTableCardType : CardType {
                                         if (cv != null) { anyCost = true; totCost -= cv }
                                         if (!onlyTotals) add(colRet, name(s, t), kwh(-sum(t)), cv?.let { money(-it) }) } }
                             }
-                            add(if (onlyTotals) colGrid else null, if (de) "Netz gesamt" else "Grid total", kwh(tot), if (anyCost) money(totCost) else null, true)
+                            add(if (onlyTotals) colGrid else null, I18n.s(R.string.txt_grid_total), kwh(tot), if (anyCost) money(totCost) else null, true)
                         }
                         root.post {
                             table.removeAllViews()
-                            table.addView(row(null, if (de) "Quelle" else "Source", if (de) "Energie" else "Energy", if (de) "Kosten" else "Cost", showCost, header = true))
+                            table.addView(row(null, I18n.s(R.string.txt_source), I18n.s(R.string.txt_energy), I18n.s(R.string.txt_cost), showCost, header = true))
                             items.forEachIndexed { i, (b, l, ec) ->
                                 table.addView(row(b, l, ec.first, ec.second, showCost, total = i in totals && !onlyTotals, last = i == items.size - 1))
                             }

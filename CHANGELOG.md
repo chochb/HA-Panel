@@ -3,6 +3,93 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.29b12 (beta)
+
+- Rendered sky: overcast now a dark, moody grey deck with soft noise-based cloud texture instead of a light blue sky
+  with round blobs; cumulus clouds from fractal noise with flat bases; textures scale uniformly, so portrait displays
+  are no longer stretched.
+
+## 2.29b11 (beta)
+
+- Screensaver weather style "Animated" is now a rendered sky: gradient by sun elevation that turns grey with cloud
+  cover, soft cloud textures in three drifting layers lit by time of day, sun glow, moon with its real phase, stars,
+  fog banks, lightning strikes; rain and snow with depth.
+
+## 2.29b10 (beta)
+
+- Screensaver: "New photo" and "Doesn't fit" from the integration's settings page; weather photos follow the chosen
+  motif (integration 0.61.0b9) and new settings take effect right away.
+
+## 2.29b9 (beta)
+
+- Voice input from the keyboard: the app registers as a voice input method, so the microphone key of the
+  on-screen keyboard records, inserts the recognised text and switches back to the keyboard (Android speech
+  recognition if available, otherwise HA speech-to-text; needs integration 0.61.0 or later).
+- Screensaver photos: clock and texts sit on tinted tiles by default (option "Backdrop": tiles, soft gradient,
+  none; integration 0.61.0b8).
+
+## 2.29b8 (beta)
+
+- Keyboard closes when tapping outside the text field or pressing Done on the keyboard.
+
+## 2.29b7 (beta)
+
+- Screensaver weather photos: no photographer credit in the caption; the caption ("Now · Cloudy") is hidden when the
+  weather is already shown on the screensaver (forecast photos keep their label).
+- Better matching Pixabay photos with integration 0.61.0b7 (night photos at night).
+
+## 2.29b6 (beta)
+
+- Capabilities for repairs: state-label badge options (name, icon, image, actions, show_icon/show_state) and
+  `entity_id` of the mushroom template badge are supported; button-card declares `protect` in actions.
+
+## 2.29b5 (beta)
+
+Needs integration **0.61.0b5**.
+- Weather photos from Pixabay instead of Pexels; the images are served by HA (Pixabay forbids hotlinking), the
+  photographer is credited in the caption.
+
+## 2.29b4 (beta)
+
+Needs integration **0.61.0b4** for Pexels.
+- Screensaver weather photos from Pexels when chosen as photo source: the integration searches with your key by
+  condition and time of day; the photographer is credited in the caption. Falls back to the HA Panel photos.
+
+## 2.29b3 (beta)
+
+- Screensaver photos: a soft dark gradient behind clock, weather and infos keeps them readable on bright photos;
+  its strength follows the brightness of the photo underneath (dark photos stay untouched).
+- Bubble media player: the main buttons have no background unless the theme sets
+  `--bubble-media-player-button-background-color` (as bubble-card; full-width bottom buttons unchanged) (HP-105).
+- Tile card: the icon background only shows when the icon is tappable (toggle domains or an `icon_tap_action`), as in HA (HP-105).
+- Tile features and sliders: background opacity is applied on top of the colour's own alpha, as CSS opacity does
+  (inactive colours with transparency were drawn too bright) (HP-105).
+
+## 2.29b2 (beta)
+
+- Dictation uses Android's own speech recognition when the device has one installed, otherwise HA Assist as before
+  (HP-106).
+- Screensaver weather photos stayed black: the HA access token was also sent to other servers (GitHub refused
+  the request). It is now only sent to HA itself.
+- Screensaver: the photo caption ("Now · Cloudy") moves to a free corner instead of overlapping the weather.
+
+## 2.29b1 (beta)
+
+Needs integration **0.61.0b2** for dictation, the gesture builder and the screensaver layout.
+- Screensaver on proximity: the screensaver is drawn before the backlight comes on, so the dashboard no longer
+  flashes up first (HP-107).
+- Dictation: text fields show a microphone while focused. Tap to speak; the text is recognised by the Assist
+  pipeline in HA (speech-to-text only) and inserted at the cursor. A running wake word pauses meanwhile (HP-106).
+- Gestures: combinations can also run a script, a service or open an entity (switches to its page if it is on
+  the dashboard, otherwise a pop-up), show the screensaver or turn the screen off. They are set up in the
+  integration sidebar; changes in the app are reported back (HP-108).
+- Screensaver layout: clock, date, weather, infos and playback each get a position in a 3×3 grid and a size;
+  same position stacks, nothing overlaps, too large content is scaled down. Clock options like the HA clock card
+  (time format; analog face, ticks, border, second hand). Info entities show icon, name, state, last changed as
+  chosen; playback shows title, artist, album, app as chosen (HP-110).
+- Theme check: an invalid `url(…)` in `lovelace-background` (also ignored by browsers) and
+  `card-mod-state-history-charts` (more-info spacing only) are no longer reported as repairs (HP-109).
+
 ## 2.28 (2026-12-01)
 
 Changes since 2.27, including the betas 2.28b1–b2. New screen logic, needs integration **0.59.0**.

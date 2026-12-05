@@ -52,8 +52,8 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
         result?.optString("key")?.ifEmpty { null }?.let { k -> prefs.edit().putString(PANEL_KEY, k).commit(); AppLog.add("Schluessel von der Integration erhalten") }
         // noch nicht freigegeben: kein Gerät, keine Aufträge – auf das Ereignis „approved“ warten
         if (ok && result?.optBoolean("pending") == true) {
-            val text = if (result.optString("reason") == "key") "Anmeldung ohne gültigen Schlüssel – in Home Assistant unter Einstellungen → Reparaturen freigeben"
-                else "Wartet auf Freigabe in Home Assistant (Einstellungen → Reparaturen)"
+            val text = if (result.optString("reason") == "key") I18n.s(R.string.approve_key)
+                else I18n.s(R.string.approve_wait)
             runOnUiThread { notify(text, 120_000, error = false) }
             return@subscribe
         }
@@ -132,7 +132,17 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
             "voice_config" -> runOnUiThread { ev.optJSONObject("config")?.let { Voice.configure(it) } }
             // ab 2.16 (HP-043): Bildschirmschoner (Integration ab 0.55.0)
             "saver_config" -> runOnUiThread { ev.optJSONObject("config")?.let { Saver.configure(this, it) } }
+            // ab 2.29b10: Konfigseite „Neues Bild“ / „Passt nicht“ (Integration ab 0.61.0b9)
+            "saver_next" -> runOnUiThread { Saver.next(ev.optBoolean("ban")) }
+            // ab 2.29 (HP-108): Gesten-Builder der Integration (ab 0.61.0)
+            "set_gestures" -> runOnUiThread {
+                val a = ev.optJSONArray("gestures") ?: org.json.JSONArray()
+                Gestures.save((0 until a.length()).mapNotNull { Gestures.Combo.of(a.optJSONObject(it)) }, remote = true)
+                if (viewIndex == SETTINGS_INDEX) refreshSettingsPage()
+            }
             "voice_event" -> runOnUiThread { onVoiceEvent(ev) }
+            // ab 2.29 (HP-106): Spracheingabe für Textfelder (Integration ab 0.61.0)
+            "dictate_event" -> runOnUiThread { Dictate.onEvent(ev) }
             "voice_announce" -> runOnUiThread { onVoiceAnnounce(ev) }
             // ab 1.93 (HP-086): in HA abgewählte Funktionen (Integration ab 0.45.0)
             "set_features" -> Hardware.setOff((0 until (ev.optJSONArray("off")?.length() ?: 0)).map { ev.getJSONArray("off").optString(it) })

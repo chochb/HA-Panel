@@ -144,13 +144,14 @@ object Screen : SensorEventListener {
 
     /** Schoner zeigen (Wartezeit oder Auftrag „Bildschirmzustand: Bildschirmschoner“); weckt bei Bedarf. */
     fun showSaver(why: String) {
-        if (!on) setOn(true, why)
-        if (saverShown) { rearm(); return }
+        if (saverShown) { if (!on) setOn(true, why) else rearm(); return }
+        // ab 2.29 (HP-107): Schoner vor dem Einschalten zeigen, sonst blitzt kurz das Dashboard auf
         saverShown = true
         cause = causeOf(why)
         AppLog.add("Bildschirmschoner an ($why)")
         onSaver?.invoke(true)
-        fadeTo(level())
+        // Licht erst an, wenn die Schoner-Ansicht gezeichnet ist (onSaver läuft über handler.post)
+        if (!on) handler.postDelayed({ if (saverShown && !on) setOn(true, why) }, SAVER_FIRST_MS) else fadeTo(level())
         rearm()
         onChange?.invoke()
     }
@@ -375,6 +376,7 @@ object Screen : SensorEventListener {
         onChange?.invoke()
     }
 
+    private const val SAVER_FIRST_MS = 150L
     const val TOUCH_PASS = 0
     const val TOUCH_SWALLOW = 1
     const val TOUCH_CANCEL = 2

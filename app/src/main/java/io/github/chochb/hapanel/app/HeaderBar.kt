@@ -97,7 +97,7 @@ class HeaderBar(
                 val tabs = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
                 // ab 1.72: Reiter der Einstellungsseite (Zahnrad) vor der ersten Ansicht, wie ihre Lage beim Wischen
                 val onSettings = current == SETTINGS_INDEX
-                tabs.addView(tab(ctx, JSONObject().put("icon", "mdi:cog").put("title", "Einstellungen"), onSettings) { if (!onSettings) onSelect(SETTINGS_INDEX) },
+                tabs.addView(tab(ctx, JSONObject().put("icon", "mdi:cog").put("title", I18n.s(R.string.settings_settings)), onSettings) { if (!onSettings) onSelect(SETTINGS_INDEX) },
                     LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
                 for (i in 0 until views.length()) {
                     val v = views.optJSONObject(i) ?: continue
@@ -113,7 +113,7 @@ class HeaderBar(
             }
             else -> {
                 val onSettings = current == SETTINGS_INDEX
-                row.addView(title(ctx, if (onSettings) "Einstellungen" else views.optJSONObject(0)?.optString("title")?.ifEmpty { null } ?: dashboardTitle ?: "Home Assistant"),
+                row.addView(title(ctx, if (onSettings) I18n.s(R.string.settings_settings) else views.optJSONObject(0)?.optString("title")?.ifEmpty { null } ?: dashboardTitle ?: "Home Assistant"),
                     LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = ctx.dpi(8) })
                 row.addView(button(ctx, if (onSettings) "mdi:view-dashboard" else "mdi:cog") { onSelect(if (onSettings) 0 else SETTINGS_INDEX) },
                     LinearLayout.LayoutParams(ctx.dpi(48), ctx.dpi(48)))

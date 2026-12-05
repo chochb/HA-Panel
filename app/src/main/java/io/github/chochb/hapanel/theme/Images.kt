@@ -63,7 +63,7 @@ object Images {
         val k = key(full)
         inflight[k]?.let { if (useCache) { it += cb; return } }
         val req = try {
-            Request.Builder().url(full).apply { if (!url.contains("token=") && !url.contains("authSig=")) header("Authorization", "Bearer $token") }.build()
+            Request.Builder().url(full).apply { if (ownHost(full) && !url.contains("token=") && !url.contains("authSig=")) header("Authorization", "Bearer $token") }.build()
         } catch (e: IllegalArgumentException) {
             Log.w(HaClient.TAG, "Bildadresse ungültig: $url"); cb(null); return
         }
@@ -85,6 +85,13 @@ object Images {
             }
         })
     }
+    /** ab 2.29b2: HA-Token nur an HA selbst (fremde Server wie GitHub antworten mit Token 404). */
+    private fun ownHost(full: String): Boolean {
+        val h = full.toHttpUrlOrNull() ?: return false
+        val b = baseUrl.toHttpUrlOrNull() ?: return !full.startsWith("http")
+        return h.host == b.host && h.port == b.port
+    }
+
     var baseUrl = ""
     var token = ""
 

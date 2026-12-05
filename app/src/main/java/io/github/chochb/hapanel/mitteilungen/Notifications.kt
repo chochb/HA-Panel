@@ -40,7 +40,7 @@ object Notifications {
 
     /** Darstellung des Leuchtbalkens (Einstellungsseite, Prefs „live_glow“). */
     val GLOW_STYLES = listOf("pulse", "glow", "line", "off")
-    fun glowLabel(s: String) = when (s) { "pulse" -> "Pulsieren"; "glow" -> "Leuchten"; "line" -> "Linie"; else -> "Aus" }
+    fun glowLabel(s: String) = when (s) { "pulse" -> I18n.s(R.string.settings_pulse); "glow" -> I18n.s(R.string.settings_glow); "line" -> I18n.s(R.string.settings_line); else -> I18n.s(R.string.settings_off) }
     fun glowStyle(): String = host?.prefs?.getString("live_glow", "pulse")?.takeIf { it in GLOW_STYLES } ?: "pulse"
     fun setGlowStyle(v: String) { host?.prefs?.edit()?.putString("live_glow", v)?.apply(); refresh() }
     private var bannerBox: FrameLayout? = null
@@ -58,7 +58,7 @@ object Notifications {
     /** ab 2.28: Seiten (Pfad oder Nummer), auf denen Dynamic Badges erscheinen; leer = alle (Einstellung in HA) */
     fun dynViews(): List<String> = host?.prefs?.getString("dyn_views", "")?.split('\n')?.filter { it.isNotEmpty() } ?: emptyList()
     val DYN_POS = listOf("center", "start", "end")
-    fun dynPosLabel(s: String) = when (s) { "start" -> "Links vom ersten"; "end" -> "Rechts vom letzten"; else -> "Mittig" }
+    fun dynPosLabel(s: String) = when (s) { "start" -> I18n.s(R.string.settings_before_first); "end" -> I18n.s(R.string.settings_after_last); else -> I18n.s(R.string.settings_centered) }
     fun dynPos(): String = host?.prefs?.getString("dyn_pos", "center")?.takeIf { it in DYN_POS } ?: "center"
     fun setDynPos(v: String) { host?.prefs?.edit()?.putString("dyn_pos", v)?.apply(); fillHeaders(); reportDyn() }
     /** Badges dieser Ansicht in die Leiste einsortieren? keys: Pfad und Nummer der Ansicht; hasBadges: eigene Badges */
@@ -112,17 +112,17 @@ object Notifications {
 
     // --- Lage und Wischrichtung (ab 1.80, Einstellungsseite) ---
     val POSITIONS = listOf("top", "center", "bottom")
-    fun posLabel(s: String) = when (s) { "center" -> "Mitte"; "bottom" -> "Unten"; else -> "Oben" }
+    fun posLabel(s: String) = when (s) { "center" -> I18n.s(R.string.settings_center); "bottom" -> I18n.s(R.string.settings_bottom); else -> I18n.s(R.string.settings_top) }
     fun position(): String = host?.prefs?.getString("notif_pos", "top")?.takeIf { it in POSITIONS } ?: "top"
     fun setPosition(v: String) { host?.prefs?.edit()?.putString("notif_pos", v)?.apply(); applyLayout(); refresh() }
     fun offsetDp(): Int = host?.prefs?.getInt("notif_offset", 0) ?: 0
     fun setOffsetDp(v: Int) { host?.prefs?.edit()?.putInt("notif_offset", v)?.apply(); applyLayout() }
     val SWIPES = listOf("auto", "up", "down")
-    fun swipeLabel(s: String) = when (s) { "up" -> "Nach oben"; "down" -> "Nach unten"; else -> "Zum nächsten Rand" }
+    fun swipeLabel(s: String) = when (s) { "up" -> I18n.s(R.string.settings_up); "down" -> I18n.s(R.string.settings_down); else -> I18n.s(R.string.settings_nearest_edge) }
     fun swipeSetting(): String = host?.prefs?.getString("notif_swipe", "auto")?.takeIf { it in SWIPES } ?: "auto"
     fun setSwipe(v: String) { host?.prefs?.edit()?.putString("notif_swipe", v)?.apply(); applyLayout(); refresh() }
     val SIDES = listOf("both", "left", "right", "off")
-    fun sideLabel(s: String) = when (s) { "left" -> "Nach links"; "right" -> "Nach rechts"; "off" -> "Aus"; else -> "Links und rechts" }
+    fun sideLabel(s: String) = when (s) { "left" -> I18n.s(R.string.settings_left); "right" -> I18n.s(R.string.settings_right); "off" -> I18n.s(R.string.settings_off); else -> I18n.s(R.string.settings_both_sides) }
     fun sideSetting(): String = host?.prefs?.getString("notif_side", "both")?.takeIf { it in SIDES } ?: "both"
     fun setSide(v: String) { host?.prefs?.edit()?.putString("notif_side", v)?.apply() }
     /** Seitliches Wegschieben in Richtung dx erlaubt? */
@@ -264,10 +264,10 @@ object Notifications {
     fun muteText(): String {
         val until = mutedUntil()
         val parts = ArrayList<String>()
-        if (until == -1L) parts += "Alle (Schalter in HA)"
-        else if (until > System.currentTimeMillis()) parts += "Alle bis " + android.text.format.DateFormat.format("HH:mm", until)
-        if (mutedTags.isNotEmpty()) parts += "${mutedTags.size} einzeln"
-        return parts.joinToString(", ").ifEmpty { "Aus" }
+        if (until == -1L) parts += I18n.s(R.string.settings_all_muted)
+        else if (until > System.currentTimeMillis()) parts += I18n.s(R.string.settings_muted_until, android.text.format.DateFormat.format("HH:mm", until))
+        if (mutedTags.isNotEmpty()) parts += I18n.s(R.string.settings_muted_count, mutedTags.size)
+        return parts.joinToString(", ").ifEmpty { I18n.s(R.string.settings_off) }
     }
 
     fun unmuteAll() { mutedTags.clear(); AppLog.add("Mitteilungen: Stumm aufgehoben"); setMute(0L) }
@@ -288,7 +288,7 @@ object Notifications {
     private fun muteMenu(n: JSONObject) {
         val a = host ?: return
         val tag = n.optString("tag")
-        val dlg = HaDialog(a, "Stumm", n.optString("title").ifEmpty { n.optString("message") }.take(60))
+        val dlg = HaDialog(a, I18n.s(R.string.settings_muted), n.optString("title").ifEmpty { n.optString("message") }.take(60))
         dlg.content.setPadding(a.space(6), a.space(4), a.space(6), a.space(2))
         fun entry(icon: String, text: String, f: () -> Unit) {
             val r = LinearLayout(a).apply {
@@ -301,21 +301,21 @@ object Notifications {
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = a.dpi(16) })
             dlg.content.addView(r, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-        if (tag in mutedTags) entry("mdi:bell-ring-outline", "Diese Mitteilung wieder melden") { mutedTags.remove(tag); refresh() }
-        else entry("mdi:bell-off-outline", "Diese Mitteilung stummschalten") { mutedTags.add(tag); if (bannerTag == tag) hideBanner(); refresh() }
-        if (items.size > 1) entry("mdi:bell-off", "Alle laufenden Mitteilungen stummschalten (${items.size})") {
+        if (tag in mutedTags) entry("mdi:bell-ring-outline", I18n.s(R.string.ntf_unmute_this)) { mutedTags.remove(tag); refresh() }
+        else entry("mdi:bell-off-outline", I18n.s(R.string.ntf_mute_this)) { mutedTags.add(tag); if (bannerTag == tag) hideBanner(); refresh() }
+        if (items.size > 1) entry("mdi:bell-off", I18n.s(R.string.ntf_mute_all_running, items.size)) {
             mutedTags.addAll(items.map { it.optString("tag") }); hideBanner(); refresh()
         }
-        dlg.content.addView(TextView(a).apply { text = "Alle Mitteilungen stummschalten für"; haFont("s", 12f); setTextColor(C.DIM); setPadding(0, a.dpi(12), 0, a.dpi(4)) })
+        dlg.content.addView(TextView(a).apply { text = I18n.s(R.string.ntf_mute_all_for); haFont("s", 12f); setTextColor(C.DIM); setPadding(0, a.dpi(12), 0, a.dpi(4)) })
         val chips = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL }
-        for ((label, ms) in listOf("15 Min" to 15 * 60_000L, "1 Std" to 3_600_000L, "4 Std" to 4 * 3_600_000L, "Bis 7 Uhr" to -1L)) {
+        for ((label, ms) in listOf(I18n.s(R.string.ntf_15min) to 15 * 60_000L, I18n.s(R.string.ntf_1h) to 3_600_000L, I18n.s(R.string.ntf_4h) to 4 * 3_600_000L, I18n.s(R.string.ntf_until7) to -1L)) {
             chips.addView(dlg.button(label, false) { muteFor(if (ms < 0) untilMorning() else ms); hideBanner(); dlg.dismiss() },
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = a.dpi(6) })
         }
         dlg.content.addView(chips, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         if (allMuted() || mutedTags.isNotEmpty())
-            entry("mdi:bell-ring", "Stummschaltung aufheben (${muteText()})") { unmuteAll() }
-        dlg.footerAction("Abbrechen", false) { dlg.dismiss() }
+            entry("mdi:bell-ring", I18n.s(R.string.ntf_unmute_with, muteText())) { unmuteAll() }
+        dlg.footerAction(I18n.s(R.string.ntf_cancel), false) { dlg.dismiss() }
         dlg.show()
     }
 
@@ -400,7 +400,7 @@ object Notifications {
         Screen.wake(if (loud(d)) "on" else Screen.notifTarget, "Mitteilung")
     }
 
-    fun targetLabel(s: String) = when (s) { "none" -> "Nichts"; "saver" -> "Bildschirmschoner"; else -> "Dashboard" }
+    fun targetLabel(s: String) = when (s) { "none" -> I18n.s(R.string.settings_nothing); "saver" -> I18n.s(R.string.settings_screensaver); else -> I18n.s(R.string.settings_dashboard) }
 
     /** ab 1.93 (HP-077): Anzeigedauer des Banners in s (Prefs „notif_banner_s“); data.timeout kürzt weiter. */
     fun bannerSeconds(): Int = host?.prefs?.getInt("notif_banner_s", (BANNER_MS / 1000).toInt())?.coerceIn(2, 120) ?: (BANNER_MS / 1000).toInt()
@@ -410,7 +410,7 @@ object Notifications {
 
     /** Ton bei Mitteilungen (ab 1.87, Prefs „notif_sound“): aus, nur wichtige (importance high), immer. */
     val SOUNDS = listOf("off", "important", "all")
-    fun soundLabel(s: String) = when (s) { "off" -> "Aus"; "all" -> "Immer"; else -> "Nur wichtige" }
+    fun soundLabel(s: String) = when (s) { "off" -> I18n.s(R.string.settings_off); "all" -> I18n.s(R.string.settings_always); else -> I18n.s(R.string.settings_important_only) }
     fun soundSetting(): String = host?.prefs?.getString("notif_sound", "important")?.takeIf { it in SOUNDS } ?: "important"
     fun setSound(v: String) { host?.prefs?.edit()?.putString("notif_sound", v)?.apply() }
 
@@ -591,8 +591,8 @@ object Notifications {
             minHeight = a.dpi(32); setPadding(a.dpi(14), 0, a.dpi(14), 0)
             background = cardBg(a, surface(), false, 16f); isClickable = true; setOnClickListener { f() }
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = a.dpi(8) })
-        pill("Weniger") { hideBanner() }
-        pill("Alle löschen") { dismissAll() }
+        pill(I18n.s(R.string.ntf_less)) { hideBanner() }
+        pill(I18n.s(R.string.ntf_clear_all)) { dismissAll() }
         inner.addView(head, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = a.dpi(4) })
         for (n in list) inner.addView(bannerView(a, n, inList = true), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = a.dpi(8) })
         val maxH = (dm.heightPixels * 0.8f).toInt()
@@ -721,14 +721,14 @@ object Notifications {
                 setOnClickListener { f() }
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = a.dpi(6) })
         }
-        box.addView(TextView(a).apply { text = "Stumm"; haFont("s", 12f); setTextColor(C.DIM) })
+        box.addView(TextView(a).apply { text = I18n.s(R.string.settings_muted); haFont("s", 12f); setTextColor(C.DIM) })
         val r1 = row()
-        if (tag in mutedTags) chip(r1, "Diese wieder melden") { mutedTags.remove(tag); refresh() }
-        else chip(r1, "Diese") { mutedTags.add(tag); if (bannerTag == tag) hideBanner(); refresh() }
-        if (items.size > 1) chip(r1, "Alle laufenden (${items.size})") { mutedTags.addAll(items.map { it.optString("tag") }); hideBanner(); refresh() }
-        if (allMuted() || mutedTags.isNotEmpty()) chip(r1, "Aufheben") { unmuteAll() }
+        if (tag in mutedTags) chip(r1, I18n.s(R.string.ntf_unmute_short)) { mutedTags.remove(tag); refresh() }
+        else chip(r1, I18n.s(R.string.ntf_this)) { mutedTags.add(tag); if (bannerTag == tag) hideBanner(); refresh() }
+        if (items.size > 1) chip(r1, I18n.s(R.string.ntf_all_running, items.size)) { mutedTags.addAll(items.map { it.optString("tag") }); hideBanner(); refresh() }
+        if (allMuted() || mutedTags.isNotEmpty()) chip(r1, I18n.s(R.string.ntf_lift)) { unmuteAll() }
         val r2 = row()
-        for ((label, ms) in listOf("15 Min" to 15 * 60_000L, "1 Std" to 3_600_000L, "4 Std" to 4 * 3_600_000L, "Bis 7:00" to -1L))
+        for ((label, ms) in listOf(I18n.s(R.string.ntf_15min) to 15 * 60_000L, I18n.s(R.string.ntf_1h) to 3_600_000L, I18n.s(R.string.ntf_4h) to 4 * 3_600_000L, I18n.s(R.string.ntf_until7) to -1L))
             chip(r2, label) { muteFor(if (ms < 0) untilMorning() else ms); hideBanner() }
         return box
     }
@@ -749,8 +749,8 @@ object Notifications {
             box.addView(b, LinearLayout.LayoutParams(a.dpi(80), ViewGroup.LayoutParams.MATCH_PARENT).apply { marginStart = a.dpi(8); topMargin = a.dpi(4); bottomMargin = a.dpi(4) })
         }
         val tag = n.optString("tag")
-        btn(if (tag in mutedTags) "mdi:bell-ring-outline" else "mdi:bell-off-outline", "Stumm", 0xFF6E6E73.toInt()) { onMute() }
-        btn("mdi:trash-can-outline", "Löschen", 0xFFE5484D.toInt()) { dismiss(tag) }
+        btn(if (tag in mutedTags) "mdi:bell-ring-outline" else "mdi:bell-off-outline", I18n.s(R.string.settings_muted), 0xFF6E6E73.toInt()) { onMute() }
+        btn("mdi:trash-can-outline", I18n.s(R.string.settings_delete), 0xFFE5484D.toInt()) { dismiss(tag) }
         return box
     }
 

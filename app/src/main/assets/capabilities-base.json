@@ -243,27 +243,27 @@
         "hold_action",
         "double_tap_action",
         "visibility",
-        "area"
-      ],
-      "superfluous": [
+        "area",
         "entity_id"
-      ]
+      ],
+      "superfluous": []
     },
     "state-label": {
       "keys": [
         "entity",
         "color",
         "show_name",
-        "visibility"
-      ],
-      "superfluous": [
-        "double_tap_action",
-        "hold_action",
+        "visibility",
+        "name",
         "icon",
         "image",
-        "name",
-        "tap_action"
-      ]
+        "tap_action",
+        "hold_action",
+        "double_tap_action",
+        "show_icon",
+        "show_state"
+      ],
+      "superfluous": []
     },
     "entity-filter": {
       "keys": [
@@ -824,6 +824,11 @@
       "card-mod-badge": {
         "en": "Partly applied: CSS variables plus background, box-shadow, border and backdrop-filter per card type (also ::before); other properties and selectors with :has, attributes or deeper descendants are not",
         "de": "Teilweise: CSS-Variablen sowie background, box-shadow, border und backdrop-filter je Kartentyp (auch ::before); andere Eigenschaften und Selektoren mit :has, Attributen oder tieferen Nachfahren nicht",
+        "level": "hint"
+      },
+      "card-mod-state-history-charts": {
+        "en": "Only spacing of the history chart in the more-info dialog – no visible effect on the display",
+        "de": "Nur Abstände des Verlaufsdiagramms im Mehr-Infos-Dialog – auf dem Display ohne sichtbare Wirkung",
         "level": "hint"
       },
       "card-mod-root": {

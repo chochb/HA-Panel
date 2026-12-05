@@ -187,7 +187,7 @@ object Badges {
                     // ab 2.13 (HP-094) wie hui-entity-badge: unbekannte Entität = Fehler-Badge (Bezeichnung ID, rotes Symbol)
                     if (st == null && id.isNotEmpty()) {
                         lab.text = id; lab.visibility = View.VISIBLE
-                        text.text = if (I18n.de) "Entität nicht gefunden" else "Entity not found"; text.visibility = View.VISIBLE
+                        text.text = I18n.s(R.string.txt_entity_not_found); text.visibility = View.VISIBLE
                         icon.visibility = View.VISIBLE; pic?.visibility = View.GONE
                         icon.set("mdi:alert-circle", Theme.color("red-color", 0xFFF44336.toInt()), false)
                     } else if (!showIcon) icon.visibility = View.GONE
@@ -239,9 +239,9 @@ object Badges {
                 icon.set(ic, col, false)
                 lab.text = card.optString("title").ifEmpty {
                     when (type) {
-                        "power-total" -> if (I18n.de) "Stromverbrauch" else "Power usage"
-                        "gas-total" -> if (I18n.de) "Gasdurchfluss" else "Gas flow rate"
-                        else -> if (I18n.de) "Wasserdurchfluss" else "Water flow rate"
+                        "power-total" -> I18n.s(R.string.txt_power_usage)
+                        "gas-total" -> I18n.s(R.string.txt_gas_flow_rate)
+                        else -> I18n.s(R.string.txt_water_flow_rate)
                     }
                 }
                 lab.visibility = View.VISIBLE

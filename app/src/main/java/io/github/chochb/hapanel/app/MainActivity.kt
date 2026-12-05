@@ -125,6 +125,7 @@ class MainActivity : Activity(), HaClient.Listener {
 
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
         MemCare.touched()  // ab 2.06 (HP-049): keine Speicherbereinigung während der Bedienung
+        KeyboardOut.onTouch(window, ev)  // ab 2.29b8: Tippen neben ein Textfeld schließt die Tastatur
         when (Screen.onTouch(ev)) {
             Screen.TOUCH_SWALLOW -> return true
             // Tippen, das den Bildschirm geweckt hat: als Abbruch weitergeben (keine Aktion, Ansicht setzt Druckzustand zurück)
@@ -583,7 +584,7 @@ class MainActivity : Activity(), HaClient.Listener {
             val frame = SwipeFrame(this) { d -> if (d < 0) { viewIndex = SETTINGS_INDEX; render() } }
             frame.setBackgroundColor(C.BG)
             frame.addView(root)
-            root.addView(makeButton(this, "Einstellungen") { viewIndex = SETTINGS_INDEX; render() },
+            root.addView(makeButton(this, I18n.s(R.string.settings_settings)) { viewIndex = SETTINGS_INDEX; render() },
                 FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply { setMargins(dpi(24), 0, 0, dpi(24)) })
             root.addView(TextView(this).apply {
                 setTextColor(C.TEXT); textSize = 18f
@@ -742,7 +743,7 @@ class MainActivity : Activity(), HaClient.Listener {
             if (wasConnected && !connected) notify("Wieder verbunden", 3000, false) else AppLog.add("verbunden")
             wasConnected = true
         } else if (connected) {
-            notify("Verbindung zu HA getrennt")
+            notify(I18n.s(R.string.conn_lost))
             AppLog.add("Grund: $text")  // ab 1.54: Ursache (z. B. Ping ohne Antwort, Zeitüberschreitung) im Protokoll
         } else if (text != I18n.s(R.string.connecting)) AppLog.add(text)
         connected = ok
