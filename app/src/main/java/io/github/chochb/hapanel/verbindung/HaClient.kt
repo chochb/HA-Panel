@@ -228,7 +228,7 @@ class HaClient(
                     val res = msg.optJSONObject("result")
                     val code = msg.optJSONObject("error")?.optString("code")
                     // Strategie-Dashboard (nur {strategy}) oder Standard ohne Konfig (= Übersicht): Integration rechnet es aus
-                    if (ok && res != null && res.has("strategy") && !res.has("views")) resolveLayout(path)
+                    if (ok && res != null && needsResolve(res)) resolveLayout(path)
                     else if (!ok && code == "config_not_found") resolveLayout(path)
                     else if (ok) res?.let { listener.onLayout(it) }
                     else listener.onError("Dashboard: ${msg.optJSONObject("error")?.optString("message")}")
@@ -416,6 +416,19 @@ class HaClient(
         // Standard-Dashboard: HA erwartet url_path null, nicht "lovelace"
         val p: Any = if (urlPath.isEmpty() || urlPath == "lovelace") JSONObject.NULL else urlPath
         s.send(JSONObject().put("id", id).put("type", "lovelace/config").put("url_path", p).toString())
+    }
+
+    /** Strategie auf Dashboard-, Ansichts- oder Abschnittsebene (automatische Ansichten/Abschnitte, ab 2.35b2). */
+    private fun needsResolve(cfg: JSONObject): Boolean {
+        if (cfg.has("strategy") && !cfg.has("views")) return true
+        val views = cfg.optJSONArray("views") ?: return false
+        for (i in 0 until views.length()) {
+            val v = views.optJSONObject(i) ?: continue
+            if (v.has("strategy")) return true
+            val secs = v.optJSONArray("sections") ?: continue
+            for (j in 0 until secs.length()) if (secs.optJSONObject(j)?.has("strategy") == true) return true
+        }
+        return false
     }
 
     /** Automatisches Dashboard (Strategie): die Integration führt die Strategie aus und liefert fertige Ansichten (ab 1.4.0). */
