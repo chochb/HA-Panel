@@ -123,6 +123,7 @@ object Hardware : SensorEventListener {
         s?.getDefaultSensor(Sensor.TYPE_PROXIMITY)?.let { hasProxSensor = s.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
         readClimate()
         startInput()
+        startBattery(ctx.applicationContext)
         off = prefs()?.getStringSet("off", null)?.toSet() ?: emptySet()
         // ab 1.89 (HP-082): der Eingang meldet nur Flanken; Startwert = zuletzt gemerkter Pegel, sonst offen
         if (keyNodes > 0 && (model?.inputs ?: 0) > 0 && inputLevel == null) inputLevel = prefs()?.getBoolean("input", false) ?: false
@@ -133,6 +134,38 @@ object Hardware : SensorEventListener {
     }
 
     private fun prefs() = app?.getSharedPreferences("hw", Context.MODE_PRIVATE)
+
+    // --- Akku (ab 2.30b7, GitHub #8): Tablets melden Ladestand und Laden; Shelly-Displays (bekanntes Modell) nie ---
+    @Volatile var batteryLevel: Int? = null; private set
+    @Volatile var charging: Boolean? = null; private set
+    private var batReceiver: android.content.BroadcastReceiver? = null
+
+    private fun startBattery(ctx: Context) {
+        if (model != null) return
+        val r = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context?, i: android.content.Intent?) { i?.let { onBattery(it) } }
+        }
+        batReceiver = r
+        // sticky: liefert den aktuellen Stand sofort
+        val first = try { ctx.registerReceiver(r, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)) } catch (_: Exception) { null }
+        first?.let { onBattery(it) }
+    }
+
+    private fun onBattery(i: android.content.Intent) {
+        val bm = android.os.BatteryManager.EXTRA_PRESENT
+        if (!i.getBooleanExtra(bm, false)) { if (batteryLevel != null) { batteryLevel = null; charging = null; changed() }; return }
+        val level = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1)
+        val scale = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100).takeIf { it > 0 } ?: 100
+        if (level < 0) return
+        val pct = (level * 100 + scale / 2) / scale
+        val status = i.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1)
+        val chg = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING || status == android.os.BatteryManager.BATTERY_STATUS_FULL
+        if (pct == batteryLevel && chg == charging) return
+        val first = batteryLevel == null
+        batteryLevel = pct; charging = chg
+        if (first) AppLog.add("Akku: $pct %, lädt $chg")
+        changed()
+    }
 
     /** HP-070: noch kein Lux-Wert → Lichtsensor einmal ab- und wieder anmelden. */
     private val reRegister = Runnable {
@@ -178,6 +211,7 @@ object Hardware : SensorEventListener {
         main.removeCallbacks(reRegister); main.removeCallbacks(fallback)
         remember()
         try { sm?.unregisterListener(this) } catch (_: Exception) {}
+        batReceiver?.let { r -> try { app?.unregisterReceiver(r) } catch (_: Exception) {} }; batReceiver = null
         running = false
         readers.forEach { it.interrupt() }
         readers.clear()
@@ -395,6 +429,7 @@ object Hardware : SensorEventListener {
         if (temperature != null) "temperature" else null,
         if (humidity != null) "humidity" else null,
         if (relayCount() > 0) "relay" else null,
+        if (batteryLevel != null) "battery" else null,
         if (keyNodes > 0 && buttonIds.isNotEmpty()) "input" else null,
     )
 
@@ -414,6 +449,7 @@ object Hardware : SensorEventListener {
         if (n > 0) o.put("relays", JSONArray((0 until n).map { if ("relay_${it + 1}" in off) JSONObject.NULL else relay(it) ?: JSONObject.NULL }))
         if ((model?.inputs ?: 0) > 0) o.put("inputs", JSONArray(listOf(if ("input_1" in off) JSONObject.NULL else inputLevel ?: JSONObject.NULL)))
         LocalThermostat.state()?.let { o.put("thermo", it) }
+        batteryLevel?.let { o.put("battery", it); o.put("charging", charging == true) }
         return o
     }
 }

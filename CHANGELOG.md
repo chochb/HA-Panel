@@ -3,6 +3,17 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.30b7 (beta)
+
+- Photos are shown upright according to their EXIF orientation (portrait phone photos no longer lie sideways),
+  in the screensaver and in cards ([#9](https://github.com/chochb/HA-Panel/issues/9)).
+- Screensaver media cover uses `entity_picture_local` (Home Assistant proxy) like the HA frontend, so covers from
+  players with self-signed certificates (e.g. WiiM) appear
+  ([Integration #11](https://github.com/chochb/HA-Panel-Integration/issues/11)).
+- Tablets with a battery report battery level and charging state; the integration creates a battery sensor and a
+  charging binary sensor (needs integration 0.63.0b8). Shelly Wall Displays get no battery entities
+  ([#8](https://github.com/chochb/HA-Panel/issues/8)).
+
 ## 2.30b6 (beta)
 
 - Screensaver: "Test weather" in the sidebar shows photo and weather animation for a chosen condition for two
