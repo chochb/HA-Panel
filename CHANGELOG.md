@@ -3,6 +3,13 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.30b3 (beta)
+
+Needs integration 0.63.0b2.
+- Screensaver photo change triggers combine: after a time, on a time-of-day change, on a weather change. Without a
+  due trigger the photo stays.
+- Theme: several topics; with the time-of-day trigger the photos match morning, day, evening or night.
+
 ## 2.30b2 (beta)
 
 Screensaver photos restructured (needs integration 0.63.0b1):
