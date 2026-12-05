@@ -276,6 +276,8 @@ class GKeyGrid(ctx: Context, private val cardPad: Int, private val fixedMin: Int
             more.visibility = if (shown < all) View.VISIBLE else View.GONE
             more.text = moreText.replace("{n}", (all - shown).toString())
         }
+        // home keys: a name must not break inside a word nor need more than two lines; take one column off at a time (Grafit homeRowKeys)
+        if (fixedMin != null) while (cols > 1 && !namesFit((w - gap * (cols - 1)) / cols, all)) cols--
         for (i in shown until all) keyAt(i).visibility = View.GONE
         for (i in 0 until shown) keyAt(i).visibility = View.VISIBLE
         val n = shown
@@ -306,6 +308,22 @@ class GKeyGrid(ctx: Context, private val cardPad: Int, private val fixedMin: Int
             h += gap * 2 + more.measuredHeight
         }
         setMeasuredDimension(w, h)
+    }
+    private fun namesFit(cw: Int, n: Int): Boolean {
+        for (i in 0 until n) {
+            val v = keyAt(i)
+            v.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            val tv = v.findViewWithTag<TextView>("kn") ?: continue
+            val lay = tv.layout ?: continue
+            if (lay.lineCount > 2) return false
+            val t = tv.text
+            for (l in 0 until lay.lineCount - 1) {
+                val e = lay.getLineEnd(l)
+                if (e in 1..t.length && !t[e - 1].isWhitespace() && t[e - 1] != '-') return false
+            }
+            if (lay.getEllipsisCount(lay.lineCount - 1) > 0) return false
+        }
+        return true
     }
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         val cw = (r - l - gap * (cols - 1)) / cols
@@ -483,7 +501,7 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
             n.has("rm-grid") || n.has("homekeys") || n.has("gk") || (n.has("keys") && n.find { it.a["data-a"] == "key" } != null) -> {
                 val room = n.has("rm-grid") && type == "grafit-room" && hp.has("more")
                 val moreV = if (room) moreRow(hp.optString("more")) { action("room-more", card.optString("area")) } else null
-                val g = GKeyGrid(ctx, ctx.dpi(16), if (n.has("homekeys")) ctx.dpi(150) else null, moreV, hp.optString("more", "+{n}"))
+                val g = GKeyGrid(ctx, ctx.dpi(16), if (n.has("homekeys")) ctx.dpi(80) else null, moreV, hp.optString("more", "+{n}"))
                 n.all({ it.tag == "button" && it.a["data-a"] == "key" }).forEach { g.addView(key(it)) }
                 parent.addView(g, lp(top))
             }
@@ -662,7 +680,7 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
         val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         val name = n.byClass("kn")?.txt()?.trim() ?: ""
         val state = if (armed == id) hp.optJSONObject("taps")?.optJSONObject(id)?.optString("confirm") ?: "" else n.byClass("ks")?.txt()?.trim() ?: ""
-        texts.addView(tv(Style(sp = 16f, weight = 600, color = pal.ink, lines = 3)).apply { text = name })
+        texts.addView(tv(Style(sp = 16f, weight = 600, color = pal.ink, lines = 3)).apply { text = name; tag = "kn" })
         if (state.isNotEmpty()) texts.addView(tv(Style(sp = 14.7f, color = if (on || armed == id) pal.ink else pal.gr, lines = 2)).apply { text = state }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = ctx.dpi(1) })
         v.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = ctx.dpi(6); rightMargin = ctx.dpi(7) })
         if (n.find { it.has("led") } != null) v.addView(Led(ctx, pal, on), LinearLayout.LayoutParams(ctx.dpi(16), ctx.dpi(16)))
