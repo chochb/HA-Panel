@@ -2,7 +2,7 @@
 
 [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors)](https://github.com/sponsors/chochb)
 
-**Native Home Assistant dashboard for Shelly Wall Displays (X2, X2i, XL).**
+**Native Home Assistant dashboard for wall displays.** Built for Shelly Wall Displays – more Android wall panels are coming.
 
 [Deutsch](README.de.md) · [Integration & installation](https://github.com/chochb/HA-Panel-Integration) ·
 [Wiki](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Home.md)
@@ -11,7 +11,8 @@ Install the integration first (the app is installed from Home Assistant):
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=chochb&repository=HA-Panel-Integration&category=integration)
 
-![HA Panel on a wall display (drawn illustration)](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/hero.svg)
+![HA Panel on a Shelly Wall Display XL: native dashboard with tiles, weather forecast, chips and media](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/screens/hero-xl.jpg)
+<sub>Screenshot from a Shelly Wall Display XL.</sub>
 
 HA Panel replaces the Shelly app on the display and renders your Lovelace dashboard natively in Android Views:
 no WebView, no browser, fast on the X2's small CPU – and much quicker than the HA Companion App, which runs on
@@ -45,12 +46,36 @@ by hand.
   countdown, mute (15 min to until 7 am), sound, tap/hold actions.
 - **Dynamic badges:** swipe a live activity away and it keeps running as a pulsing badge in the view's badge
   row (all views or start page only; centre, left or right).
+- **Voice typing:** the microphone key of the on-screen keyboard dictates into any text field (Android speech
+  recognition, otherwise the speech-to-text of your Assist pipeline).
 - Self-healing: watchdog, crash restart without dialog, memory care on long uptimes.
 
-## Requirements
+## Screenshots
 
-- Shelly Wall Display X2 (Android 8.1), X2i or XL (Android 11)
-- Home Assistant with the HA Panel integration
+Taken on our own displays (Shelly Wall Display XL) with a neutral test view – more in the
+[integration README](https://github.com/chochb/HA-Panel-Integration#screenshots).
+
+![The same dashboard in the themes visionOS, Graphite and Liquid Glass, each light and dark](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/screens/themes.jpg)
+
+![Left: two live activities with progress and countdown; right: the same activities as live badges in the badge row](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/screens/live-activities.jpg)
+
+![Screensaver: digital clock, weather photo with analog clock, snow animation, thunderstorm with rain and lightning](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/screens/screensaver.jpg)
+
+![Overview of the supported cards in coloured groups](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/screens/cards-overview.png)
+
+## Supported devices
+
+| Device | Status |
+|---|---|
+| Shelly Wall Display **X2** (Android 8.1), **X2i** and **XL** (Android 11) | ✅ tested, in daily use – stable |
+| Shelly Wall Display **X1** and **X1i** | 🟡 compatible, not tested yet – [please report](https://github.com/chochb/HA-Panel-Integration/issues/new) how it works |
+| Sonoff **NSPanel Pro** | 🔜 coming soon |
+| Other Android wall panels | 🔜 planned |
+
+Own an X1 or X1i? Please try HA Panel and open an issue *“Device report: X1”* (or *X1i*) – what works, what
+doesn't, with a screenshot if possible.
+
+You also need Home Assistant with the HA Panel integration.
 
 ## Install
 
