@@ -65,7 +65,8 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
         val dt = if (last == 0L) 0f else min(0.1f, (now - last) / 1000f)
         last = now
         val t = now / 1000.0
-        if (!photoMatchesPhase) tint(cv, w, h)
+        // ab 2.33b1: passende Nacht-/Dämmerungsfotos (Pixabay) auch leicht abdunkeln – viele sind hell belichtet
+        tint(cv, w, h, light = photoMatchesPhase)
         if (!effects) return  // Stil „photo“: nur Tageszeit-Tönung, keine Bewegung
         drawClouds(cv, w, h, dt)
         if (sun) {
@@ -123,11 +124,14 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
     }
 
     /** Tageszeit über dem Foto: Nacht dunkelblau, Morgen/Abend warmer Horizont (Fotos sind meist bei Tag aufgenommen). */
-    private fun tint(cv: Canvas, w: Float, h: Float) {
+    private fun tint(cv: Canvas, w: Float, h: Float, light: Boolean = false) {
         when (phase) {
-            "night" -> { paint.shader = LinearGradient(0f, 0f, 0f, h, Color.argb(170, 6, 10, 32), Color.argb(130, 12, 18, 45), Shader.TileMode.CLAMP) }
-            "dawn" -> { paint.shader = LinearGradient(0f, 0f, 0f, h, Color.argb(90, 40, 50, 110), Color.argb(110, 255, 160, 110), Shader.TileMode.CLAMP) }
-            "dusk" -> { paint.shader = LinearGradient(0f, 0f, 0f, h, Color.argb(110, 40, 30, 90), Color.argb(130, 255, 115, 70), Shader.TileMode.CLAMP) }
+            "night" -> { paint.shader = if (light) LinearGradient(0f, 0f, 0f, h, Color.argb(120, 4, 6, 20), Color.argb(90, 6, 10, 28), Shader.TileMode.CLAMP)
+                else LinearGradient(0f, 0f, 0f, h, Color.argb(170, 6, 10, 32), Color.argb(130, 12, 18, 45), Shader.TileMode.CLAMP) }
+            "dawn" -> { paint.shader = if (light) LinearGradient(0f, 0f, 0f, h, Color.argb(50, 10, 14, 40), Color.argb(30, 20, 16, 30), Shader.TileMode.CLAMP)
+                else LinearGradient(0f, 0f, 0f, h, Color.argb(90, 40, 50, 110), Color.argb(110, 255, 160, 110), Shader.TileMode.CLAMP) }
+            "dusk" -> { paint.shader = if (light) LinearGradient(0f, 0f, 0f, h, Color.argb(60, 10, 10, 36), Color.argb(40, 20, 12, 28), Shader.TileMode.CLAMP)
+                else LinearGradient(0f, 0f, 0f, h, Color.argb(110, 40, 30, 90), Color.argb(130, 255, 115, 70), Shader.TileMode.CLAMP) }
             else -> return
         }
         cv.drawRect(0f, 0f, w, h, paint); paint.shader = null
@@ -147,8 +151,9 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
         val dark = night || phase == "night"
         // Schleier: Grundtrübung, Richtung Boden dichter
         paint.shader = LinearGradient(0f, 0f, 0f, h,
-            if (dark) Color.argb(70, 70, 78, 96) else Color.argb(80, 205, 208, 212),
-            if (dark) Color.argb(120, 90, 98, 116) else Color.argb(140, 220, 222, 225), Shader.TileMode.CLAMP)
+            // ab 2.33b1: nachts dunkler Dunst statt grauem Schleier (hellte dunkle Fotos auf)
+            if (dark) Color.argb(70, 30, 34, 46) else Color.argb(80, 205, 208, 212),
+            if (dark) Color.argb(110, 40, 46, 60) else Color.argb(140, 220, 222, 225), Shader.TileMode.CLAMP)
         cv.drawRect(0f, 0f, w, h, paint); paint.shader = null
         val speeds = floatArrayOf(0.006f, 0.014f)   // Bildbreiten pro Sekunde
         val alphas = intArrayOf(if (dark) 120 else 170, if (dark) 140 else 200)
@@ -163,7 +168,7 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
             sh.setLocalMatrix(fogM)
             fogPaint.shader = sh
             fogPaint.alpha = alphas[i]
-            fogPaint.colorFilter = if (dark) android.graphics.PorterDuffColorFilter(Color.rgb(120, 128, 146), android.graphics.PorterDuff.Mode.MULTIPLY) else null
+            fogPaint.colorFilter = if (dark) android.graphics.PorterDuffColorFilter(Color.rgb(64, 70, 86), android.graphics.PorterDuff.Mode.MULTIPLY) else null
             cv.drawRect(0f, 0f, w, h, fogPaint)
         }
         fogPaint.shader = null
@@ -213,7 +218,13 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
             if (k.x > 1.3f) k.x = -0.4f
             val cw = w * 0.28f * k.s; val ch = cw * 0.38f
             val x = k.x * w; val y = k.y * h
-            val col = if (dark) Color.argb(110, 90, 95, 110) else Color.argb(90, 245, 247, 250)
+            // ab 2.33b1: nachts dunkle Wolken (vorher fast weiß), in der Dämmerung gedämpft
+            val col = when {
+                night || phase == "night" -> Color.argb(100, 38, 42, 56)
+                dark -> Color.argb(110, 90, 95, 110)
+                phase == "dawn" || phase == "dusk" -> Color.argb(85, 170, 165, 175)
+                else -> Color.argb(90, 245, 247, 250)
+            }
             paint.color = col
             cv.drawOval(x, y, x + cw, y + ch, paint)
             cv.drawCircle(x + cw * 0.35f, y + ch * 0.25f, ch * 0.55f, paint)

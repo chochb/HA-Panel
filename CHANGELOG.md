@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.33b1 (beta)
+
+- Screensaver at night: photos are always darkened a little, also Pixabay photos that already match the night (many
+  are bright long exposures); lighter at dawn and dusk. Clouds, haze and fog of the moving weather are dark at night
+  instead of light grey, so they no longer brighten the photo.
+
 ## 2.32 (2026-12-05)
 
 Stable release of 2.32b1–2.32b4 (needs integration 1.1.0):
