@@ -284,7 +284,9 @@ object Saver {
         (a.window.decorView as? ViewGroup)?.addView(r, ViewGroup.LayoutParams(-1, -1)) ?: return
         root = r
         // Entitäten außerhalb des Dashboards beobachten (gemeinsames Zusatz-Abo)
-        val ids = infoRows.map { it.first } + mediaRows.map { it.id } + listOfNotNull(cfg.optString("weather").ifEmpty { null })
+        // ab 2.33b2: sun.sun für die Tageszeit mit beobachten – ohne Sonnen-Entität im Dashboard war die Phase immer „Tag“
+        val ids = infoRows.map { it.first } + mediaRows.map { it.id } + listOfNotNull(cfg.optString("weather").ifEmpty { null }) +
+            listOfNotNull(if (photosMode) "sun.sun" else null)
         for (id in ids) a.client?.watch(id) { handler.post { update() } }?.takeIf { it >= 0 }?.let { watches += it }
         lastShift = -1L
         tick.run()

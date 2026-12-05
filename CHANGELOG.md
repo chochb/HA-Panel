@@ -3,6 +3,11 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.33b2 (beta)
+
+- Fix: screensaver photos followed the time of day only when the dashboard itself used `sun.sun`; otherwise the
+  screensaver always assumed day (day photos at night, no night tint). The screensaver now subscribes to `sun.sun`.
+
 ## 2.33b1 (beta)
 
 - Screensaver at night: photos are always darkened a little, also Pixabay photos that already match the night (many
