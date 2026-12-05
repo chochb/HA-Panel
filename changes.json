@@ -1,6 +1,11 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "2.35b1", "date": "2026-12-05", "kind": "app", "type": "dashboard", "text": "Automatic dashboards: the Overview (home) and strategy dashboards (Areas, Map, original states, custom strategies like simon42) load via the integration (needs integration 1.4.0b1); refresh when the integration reports a change."},
+    {"version": "2.35b1", "date": "2026-12-05", "kind": "app", "type": "dashboard", "text": "Fix: default dashboard requested with url_path null instead of \"lovelace\"."},
+    {"version": "2.35b1", "date": "2026-12-05", "kind": "card", "type": "custom:simon42-summary-card", "text": "New: native, counts and texts computed by the strategy's own code (integration), live states in the app."},
+    {"version": "2.35b1", "date": "2026-12-05", "kind": "card", "type": "custom:simon42-lights-group-card", "text": "New: native heading with all on/off and tiles of the matching lights, newest change first."},
+    {"version": "2.35b1", "date": "2026-12-05", "kind": "card", "type": "custom:simon42-covers-group-card", "text": "New: native heading with open/close all and tiles of the matching covers (open, closed, partially open)."},
     {"version": "2.33b3", "date": "2026-12-05", "kind": "app", "type": "screensaver", "text": "Clock: date inside the clock (clock_date), round background only for analog; forecast photo only with forecast_photo."},
     {"version": "2.33b2", "date": "2026-12-05", "kind": "app", "type": "screensaver", "text": "Fix: time of day always 'day' when the dashboard did not use sun.sun; screensaver now subscribes to it."},
     {"version": "2.33b1", "date": "2026-12-05", "kind": "app", "type": "screensaver", "text": "Night photos darkened slightly even when they match the night; moving clouds/haze/fog dark at night."},

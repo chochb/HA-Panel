@@ -3,6 +3,15 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.35b1 (beta)
+
+Needs integration 1.4.0b1:
+- Automatic dashboards: the Overview (`home`) and strategy dashboards (Areas, Map, original states, custom strategies
+  such as simon42) now work. The integration runs the strategy and sends ready views; the panel reloads only when
+  something really changed.
+- simon42 cards drawn natively: summary, lights group, covers group.
+- Fix: the default dashboard is requested correctly (`url_path` null instead of "lovelace").
+
 ## 2.33 (2026-12-05)
 
 Stable release of 2.33b1–2.33b3 (needs integration 1.2.0):
