@@ -81,11 +81,11 @@ object Gestures {
     }
 
     /** Lesbar: „5× Tippen + Wischen ↓ (2 Finger)“. */
-    fun label(seq: List<String>): String {
+    fun label(seq: List<String>, tokenText: (String) -> String = ::tokenLabel): String {
         if (seq.isEmpty()) return "–"
         val parts = ArrayList<Pair<String, Int>>()
         for (t in seq) if (parts.isNotEmpty() && parts.last().first == t) parts[parts.size - 1] = t to parts.last().second + 1 else parts += t to 1
-        return parts.joinToString(" + ") { (t, k) -> (if (k > 1) "$k× " else "") + tokenLabel(t) }
+        return parts.joinToString(" + ") { (t, k) -> (if (k > 1) "$k× " else "") + tokenText(t) }
     }
 
     fun tokenLabel(t: String): String {
