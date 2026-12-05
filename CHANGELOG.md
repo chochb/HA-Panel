@@ -3,6 +3,17 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.30 (2026-12-05)
+
+Stable release of 2.30b1–2.30b7:
+- Screensaver photos restructured (needs integration 0.64.0): one source (Weather, Theme, Own, Image entities),
+  Pixabay themes, image entities rotating or as a grid, combinable image-change triggers, "Test weather"; the drawn
+  "Animated" weather style, random picsum photos and the Openverse fallback were removed.
+- Photos shown upright according to EXIF orientation (#9); media covers via `entity_picture_local` (Integration #11);
+  battery level and charging state on tablets with a battery (#8).
+- Fixes: screensaver photos no longer go black after about 30 minutes (fresh access token per image); "Home page on
+  wake" also works with the screensaver. Details in the beta entries below.
+
 ## 2.30b7 (beta)
 
 - Photos are shown upright according to their EXIF orientation (portrait phone photos no longer lie sideways),
