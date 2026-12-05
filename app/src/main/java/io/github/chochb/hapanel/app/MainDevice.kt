@@ -24,9 +24,10 @@ import org.json.JSONObject
 internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, level: Int = if (withCaps) 5 else 0) {
     val dm = resources.displayMetrics
     val id = android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: "unbekannt"
-    val name = prefs.getString("name", "")?.ifEmpty { null } ?: "${android.os.Build.MODEL} · $dashboard"
+    // ab 2.32: profile name instead of the Android model (NSPanel Pro reports the board name „px30_evb“)
+    val name = prefs.getString("name", "")?.ifEmpty { null } ?: "${Hardware.modelId} · $dashboard"
     val payload = JSONObject().put("type", "hapanel/device/subscribe").put("device_id", id).put("name", name)
-        .put("model", android.os.Build.MODEL).put("width", dm.widthPixels).put("height", dm.heightPixels)
+        .put("model", Hardware.modelId).put("width", dm.widthPixels).put("height", dm.heightPixels)
         .put("density", dm.density.toDouble()).put("app_version", BuildConfigLite.VERSION).put("dashboard", dashboard)
     deviceId = id
     if (withCaps) payload.put("theme", Theme.stateJson())   // ab Integration 0.7.0; aeltere lehnt ab -> ohne erneut
@@ -135,7 +136,8 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
             // ab 2.29b10: Konfigseite „Neues Bild“ / „Passt nicht“ (Integration ab 0.61.0b9)
             "saver_next" -> runOnUiThread { Saver.next(ev.optBoolean("ban")) }
             // ab 2.30b6: Wetter testen (Integration ab 0.63.0b7)
-            "saver_test" -> runOnUiThread { Saver.testWeather(ev.optString("weather")) }
+            // ab 2.32b3: Tageszeit testen (Integration ab 1.1.0b3, Schlüssel phase)
+            "saver_test" -> runOnUiThread { if (ev.has("phase")) Saver.testTimeOfDay(ev.optString("phase")) else Saver.testWeather(ev.optString("weather")) }
             // ab 2.29 (HP-108): Gesten-Builder der Integration (ab 0.61.0)
             "set_gestures" -> runOnUiThread {
                 val a = ev.optJSONArray("gestures") ?: org.json.JSONArray()
@@ -147,6 +149,16 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
             "dictate_event" -> runOnUiThread { Dictate.onEvent(ev) }
             "voice_announce" -> runOnUiThread { onVoiceAnnounce(ev) }
             // ab 1.93 (HP-086): in HA abgewählte Funktionen (Integration ab 0.45.0)
+            // ab 2.32: threshold of a reflectance proximity sensor (NSPanel Pro; Integration ab 1.1.0)
+            "set_proximity" -> {
+                Hardware.setProximityDelta(ev.optInt("delta", Reflectance.DEFAULT_DELTA))
+                ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", true)) { _, _ -> } }
+            }
+            // ab 2.32: hardware report for new devices (Integration ab 1.1.0: diagnostics download)
+            "hw_report" -> {
+                val rep = try { HwReport.build(this) } catch (e: Exception) { JSONObject().put("error", e.toString()) }
+                ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", true).put("report", rep)) { _, _ -> } }
+            }
             "set_features" -> Hardware.setOff((0 until (ev.optJSONArray("off")?.length() ?: 0)).map { ev.getJSONArray("off").optString(it) })
             // ab 1.76 (HP-074/HP-075): Mitteilungen und Live-Aktivitäten (Integration ab 0.41.0)
             "notify" -> runOnUiThread { Notifications.add(ev.optJSONObject("notification")) }

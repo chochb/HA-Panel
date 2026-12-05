@@ -3,6 +3,41 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.32 (2026-12-05)
+
+Stable release of 2.32b1–2.32b4 (needs integration 1.1.0):
+- Screensaver time of day in 6 steps by sun elevation (dawn twilight, sunrise, day, sunset, dusk twilight, night) for
+  weather, Theme and own photos. Own photos follow subfolder or file names (e.g. `Sunrise`, `Night`, `lake_evening.jpg`).
+- *Test time of day* in the sidebar, like *Test weather*.
+- Experimental Sonoff NSPanel Pro 86 (Gen1) profile and a hardware report for adding new displays.
+
+## 2.32b4 (beta)
+
+- Screensaver time of day in 6 steps by sun elevation (needs integration 1.1.0b4): dawn twilight, sunrise, day,
+  sunset, dusk twilight, night. Own photos use folder/file names per step (fallback to the neighbouring step, then
+  photos without a time-of-day word); Theme and Pixabay weather photos are searched per step; HA-Panel weather photos
+  and moving weather keep morning/day/evening/night.
+
+## 2.32b3 (beta)
+
+- Screensaver: *Test time of day* from the sidebar (needs integration 1.1.0b3) – weather, theme and own photos as at
+  morning, day, evening or night for 2 minutes.
+
+## 2.32b2 (beta)
+
+- Screensaver › Own photos by time of day (needs integration 1.1.0b2): with the trigger *On time-of-day change*, only
+  photos whose subfolder or file name says morning, day, evening or night (also sunrise/sunset, in the panel
+  languages) are shown for the current sun position; photos without such a word are the fallback.
+
+## 2.32b1 (beta)
+
+- Experimental support for the Sonoff NSPanel Pro 86 (Gen1, needs integration 1.1.0b1). Device profile from public
+  reports, not yet tested on a real unit: two relays, light sensor, proximity as reflectance with a learned resting
+  level and adjustable threshold, brightness via system settings, display off via timeout and wake on touch.
+- Device profiles carry vendor and name, so HA shows "Sonoff NSPanel Pro" instead of the board name.
+- New hardware report (diagnostics download in HA): sensors, backlight/LED/GPIO/input nodes and home apps, without
+  network addresses or serial numbers. Helps to add new displays without having one.
+
 ## 2.31 (2026-12-05)
 
 Stable release of 2.31b1–2.31b2:

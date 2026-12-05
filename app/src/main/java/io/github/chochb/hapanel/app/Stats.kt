@@ -78,6 +78,7 @@ object Stats {
         val hw = Hardware.info()
         return org.json.JSONObject().put("provides", org.json.JSONArray(provides))
             .put("model", hw.optString("model")).put("relays", hw.optInt("relays")).put("buttons", hw.optJSONArray("buttons"))
+            .put("vendor", hw.optString("vendor")).put("title", hw.optString("title"))   // ab 2.32: device profile
             .put("gestures", org.json.JSONArray(Gestures.haNames()))
             .put("gesture_combos", Gestures.json())  // ab 2.29 (HP-108): Gesten-Builder übernimmt sie beim ersten Kontakt
     }

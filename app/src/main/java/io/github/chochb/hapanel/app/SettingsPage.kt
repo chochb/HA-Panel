@@ -231,7 +231,7 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     infoRow(cBox, "mdi:web", "Home Assistant", { prefs.getString("url", "").orEmpty().ifEmpty { "–" } }) { editUrl() }
     infoRow(cBox, "mdi:view-dashboard-outline", I18n.s(R.string.settings_dashboard), { dashboard.ifEmpty { "–" } })
     infoRow(cBox, "mdi:ip-network-outline", I18n.s(R.string.settings_ip), { Stats.network().optString("ip").ifEmpty { "–" } })
-    infoRow(cBox, "mdi:information-outline", I18n.s(R.string.settings_version), { "HA Panel ${BuildConfigLite.VERSION} · ${android.os.Build.MODEL}" })
+    infoRow(cBox, "mdi:information-outline", I18n.s(R.string.settings_version), { "HA Panel ${BuildConfigLite.VERSION} · ${Hardware.modelId}" })
 
     // --- Mitteilungen (ab 1.76, HP-074): offene aus notify.hapanel_<display>, wegwischen = löschen ---
     val (msgCard, mBox) = card(I18n.s(R.string.settings_notifications), "mdi:message-badge-outline")
