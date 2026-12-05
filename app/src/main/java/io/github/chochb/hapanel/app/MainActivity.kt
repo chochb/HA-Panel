@@ -759,6 +759,10 @@ class MainActivity : Activity(), HaClient.Listener {
         thermoConnection(ok)
     }
 
+    /** Name des HA-Benutzers (auth/current_user), gemerkt für den nächsten Start. */
+    var userName: String? = null
+        get() = field ?: prefs.getString("user_name", null)
+
     /** Fehler beim Laden des Dashboards, solange keins angezeigt wird (statt endlos „Lade …“, ab 2.35b2). */
     private var layoutError: String? = null
 
@@ -771,7 +775,10 @@ class MainActivity : Activity(), HaClient.Listener {
         val c = client ?: return
         CardPackages.refresh(this)
         c.request(JSONObject().put("type", "auth/current_user")) { ok, msg ->
-            if (ok) { val uid = msg.optJSONObject("result")?.optString("id"); panels().forEach { it.userId = uid; it.tick() } }
+            if (ok) { val uid = msg.optJSONObject("result")?.optString("id"); panels().forEach { it.userId = uid; it.tick() }
+                // Name für die Variable `user` (Markdown); bei Änderung Seiten mit Vorlage neu aufbauen
+                val un = msg.optJSONObject("result")?.optString("name")?.ifEmpty { null }
+                if (un != userName) { userName = un; prefs.edit().putString("user_name", un).apply(); if (config?.toString()?.let { Regex("\\{\\{-?\\s*user\\b").containsMatchIn(it) } == true) render(true) } }
         }
         Icons.load(c)
         NavInfo.load(c)

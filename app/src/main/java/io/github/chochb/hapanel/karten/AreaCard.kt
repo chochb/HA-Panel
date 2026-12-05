@@ -30,9 +30,14 @@ object AreaCard : CardType {
     private fun displayType(c: JSONObject) = c.optString("display_type").ifEmpty { if (c.optBoolean("show_camera")) "camera" else "picture" }
     private fun featureRows(c: JSONObject) = c.optJSONArray("features")?.length() ?: 0
 
-    override fun defaultSize(card: JSONObject) = SectionGrid.LP(if (card.optString("features_position") == "inline" && featureRows(card) > 0) 12 else 6,
-        1 + featureRows(card) + (if (displayType(card) != "compact") 2 else 0))
-    override fun minSize(card: JSONObject) = SectionGrid.LP(6, 1 + featureRows(card) + (if (displayType(card) != "compact") 2 else 0))
+    /** vertical gilt nur bei display_type compact (hui-area-card setConfig); dann Funktionen immer unten. */
+    private fun vertical(c: JSONObject) = displayType(c) == "compact" && c.optBoolean("vertical")
+    private fun inline(c: JSONObject) = !vertical(c) && c.optString("features_position") == "inline"
+    private fun rows(c: JSONObject) = 1 + featureRows(c) + (if (vertical(c)) 1 else 0) +
+        (if (displayType(c) != "compact") (if (inline(c) && featureRows(c) > 0) 3 else 2) else 0)
+
+    override fun defaultSize(card: JSONObject) = SectionGrid.LP(if (inline(card) && featureRows(card) > 0) 12 else 6, rows(card))
+    override fun minSize(card: JSONObject) = SectionGrid.LP(if (vertical(card)) 3 else if (inline(card) && featureRows(card) > 0) 12 else 6, rows(card))
 
     /** Entitäten des Bereichs (eigener Bereich oder der des Geräts), ohne ausgeblendete und ohne exclude_entities. */
     fun areaEntities(p: Panel, area: String, exclude: Set<String>): List<String> =
@@ -77,7 +82,13 @@ object AreaCard : CardType {
             if (imgAct != null || card.has("tap_action") || card.has("navigation_path")) attachActions(media, p, if (imgAct != null) JSONObject().put("tap_action", imgAct) else actions(card), null, "none")
         }
         // Kachelzeile
-        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(56); setPadding(ctx.dpi(10), 0, ctx.dpi(10), 0) }
+        val vert = vertical(card)
+        // vertical (ha-tile-container): Symbol über Name und Sensoren, mittig, Kachel füllt die Kartenhöhe
+        val row = LinearLayout(ctx).apply {
+            orientation = if (vert) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+            gravity = if (vert) Gravity.CENTER else Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(56)
+            if (vert) setPadding(ctx.space(2), ctx.dpi(10), ctx.space(2), ctx.dpi(10)) else setPadding(ctx.dpi(10), 0, ctx.dpi(10), 0)
+        }
         val color = card.optString("color").takeIf { it.isNotEmpty() }?.let { StateColor.named(it) ?: Theme.parse(it) } ?: C.PRIMARY
         val iconBox = FrameLayout(ctx)
         iconBox.addView(IconView(ctx, 24, false).apply {
@@ -94,22 +105,24 @@ object AreaCard : CardType {
             haFont("var(--ha-tile-info-primary-font-size, var(--ha-font-size-m))", 14f); typeface = Theme.typeface(500); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
         }
         val sensors = TextView(ctx).apply { haFont("var(--ha-tile-info-secondary-font-size, var(--ha-font-size-s))", 12f); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-        val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(name); addView(sensors) }
-        row.addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(10) })
-        val bottom = LinearLayout(ctx).apply { orientation = if (card.optString("features_position") == "inline") LinearLayout.HORIZONTAL else LinearLayout.VERTICAL }
-        bottom.addView(row, if (card.optString("features_position") == "inline") LinearLayout.LayoutParams(0, WRAP, 1f) else LinearLayout.LayoutParams(MATCH, WRAP))
+        if (vert) { name.gravity = Gravity.CENTER; sensors.gravity = Gravity.CENTER }
+        val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(name, LinearLayout.LayoutParams(MATCH, WRAP)); addView(sensors, LinearLayout.LayoutParams(MATCH, WRAP)) }
+        if (vert) row.addView(texts, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(10) })
+        else row.addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(10) })
+        val bottom = LinearLayout(ctx).apply { orientation = if (inline(card)) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL }
+        bottom.addView(row, if (inline(card)) LinearLayout.LayoutParams(0, WRAP, 1f) else LinearLayout.LayoutParams(MATCH, if (vert) 0 else WRAP, if (vert) 1f else 0f))
         attachActions(row, p, actions(card), null, "none")
         // Funktionen (area-controls u. a.) mit Bereich als „Entität“ area.<id>
         card.optJSONArray("features")?.let { fs ->
             val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(ctx.dpi(12), 0, ctx.dpi(12), ctx.dpi(12)) }
             for (i in 0 until fs.length()) {
                 val f = fs.optJSONObject(i) ?: continue
-                val fv = (if (f.optString("type") == "area-controls") AreaControlsFeature.build(f, area, exclude, p, card.optString("features_position") == "inline") else null) ?: continue
+                val fv = (if (f.optString("type") == "area-controls") AreaControlsFeature.build(f, area, exclude, p, inline(card)) else null) ?: continue
                 col.addView(fv, LinearLayout.LayoutParams(MATCH, ctx.dpi(42)).apply { if (col.childCount > 0) topMargin = ctx.dpi(12) })
             }
-            if (col.childCount > 0) bottom.addView(col, if (card.optString("features_position") == "inline") LinearLayout.LayoutParams(WRAP, WRAP).apply { gravity = Gravity.CENTER_VERTICAL } else LinearLayout.LayoutParams(MATCH, WRAP))
+            if (col.childCount > 0) bottom.addView(col, if (inline(card)) LinearLayout.LayoutParams(WRAP, WRAP).apply { gravity = Gravity.CENTER_VERTICAL } else LinearLayout.LayoutParams(MATCH, WRAP))
         }
-        root.addView(bottom, LinearLayout.LayoutParams(MATCH, WRAP))
+        root.addView(bottom, LinearLayout.LayoutParams(MATCH, if (vert) 0 else WRAP, if (vert) 1f else 0f))
 
         // Sensoren und Warnungen – über alle Entitäten des Bereichs (wie HA _computeSensorsDisplay/_computeActiveAlertStates)
         val sensorClasses = card.optJSONArray("sensor_classes").toList()
