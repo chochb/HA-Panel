@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.31 (2026-12-05)
+
+Stable release of 2.31b1–2.31b2:
+- View and card themes also apply to content that loads later (Graphite light: forecast highs no longer white on
+  white).
+- Screensaver: fog drawn as soft, drifting veils; weather photo caption only without the screensaver's own weather
+  display.
+
 ## 2.31b2 (beta)
 
 - Screensaver weather photos: the caption ("Today · Cloudy") is only shown when the screensaver has no weather
