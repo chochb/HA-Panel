@@ -72,7 +72,8 @@ object SvgLite {
         val s = minOf(sizePx / d.vb.width(), sizePx / d.vb.height())
         c.translate((sizePx - d.vb.width() * s) / 2f, (sizePx - d.vb.height() * s) / 2f)
         c.scale(s, s); c.translate(-d.vb.left, -d.vb.top)
-        try { R(d, current).group(c, d.root, Style()) } catch (e: Exception) { android.util.Log.w(HaClient.TAG, "SVG: ${e.message}") }
+        // the root's own presentation attributes (fill, stroke …) apply to its children
+        try { R(d, current).node(c, d.root, Style()) } catch (e: Exception) { android.util.Log.w(HaClient.TAG, "SVG: ${e.message}") }
         bitmaps.put(key, bmp)
         return bmp
     }

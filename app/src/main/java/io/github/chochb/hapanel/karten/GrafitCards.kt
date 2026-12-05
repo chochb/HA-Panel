@@ -409,7 +409,7 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
             "gn" -> st.copy(weight = 600, color = pal.ink)
             "gv", "ks" -> st.copy(sp = st.sp * 0.92f, weight = 400, color = pal.gr)
             "gv-alarm" -> st.copy(color = pal.alarm, weight = 650)
-            "mast" -> st.copy(sp = 17f, color = pal.ink)
+            "mast" -> st.copy(sp = 17f, color = pal.gr)
             "dl" -> st.copy(sp = 21f, weight = 500, color = pal.ink)
             "t" -> st.copy(sp = 34f, weight = 300, color = pal.ink)
             "kn" -> st.copy(weight = 600, color = pal.ink, lines = 3)
@@ -490,7 +490,7 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
             n.has("rm-more") || n.has("gm") -> parent.addView(more(n), lp(ctx.dpi(8)))
             n.has("rm-title") || n.has("gh") -> parent.addView(tv(s).apply { text = n.txt().trim() }, lp(top))
             n.has("digits") -> {
-                val c = tv(Style(sp = 64f, weight = 250, color = pal.ink))
+                val c = tv(Style(sp = 56f, weight = 290, color = pal.ink))
                 c.letterSpacing = -0.035f
                 clock = c
                 c.text = n.txt().trim()
