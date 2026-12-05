@@ -3,6 +3,17 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.29 (2026-12-05)
+
+Stable release of 2.29b1–2.29b14:
+- Display language: Automatic (Home Assistant), English, Deutsch, Français, Nederlands, Español, Italiano, Polski
+  (Appearance → Language). All app texts are translated (settings, cards, dialogs, notifications, connection status).
+  Language selection contributed by @jf2020 (#7); translations generated with AI, corrections welcome.
+- Screensaver: weather photos from Pixabay (own key), backdrop tiles/soft gradient, "new image" / "doesn't fit",
+  rendered animated weather sky.
+- Voice input on the on-screen keyboard (microphone key), gesture actions for screensaver, screen off, script, action
+  and entity, plus the other board items HP-105 to HP-110. Details in the beta entries below.
+
 ## 2.29b12 (beta)
 
 - Rendered sky: overcast now a dark, moody grey deck with soft noise-based cloud texture instead of a light blue sky
