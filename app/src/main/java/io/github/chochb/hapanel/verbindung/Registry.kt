@@ -224,6 +224,8 @@ object Registry {
     /** Bereich einer Entität: eigener, sonst der ihres Geräts (HA). */
     fun areaIdOf(id: String): String? = entityArea[id] ?: entityDevice[id]?.let { deviceArea[it] }
     fun areaName(areaId: String): String? = areaName[areaId]
+    /** Alle Entitäten des Registers in diesem Bereich (eigener oder Gerätebereich), auch ohne Abo. */
+    @Synchronized fun entitiesInArea(areaId: String): List<String> = entityName.keys.filter { areaIdOf(it) == areaId }
     fun areaEntry(areaId: String): JSONObject? = areaInfo[areaId]
     @Synchronized fun areaEntries(): List<JSONObject> = areaInfo.values.toList()
     /** get_config: location_name und currency (für Energiekarten). */

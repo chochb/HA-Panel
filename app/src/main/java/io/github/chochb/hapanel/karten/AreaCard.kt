@@ -41,7 +41,13 @@ object AreaCard : CardType {
 
     /** Entitäten des Bereichs (eigener Bereich oder der des Geräts), ohne ausgeblendete und ohne exclude_entities. */
     fun areaEntities(p: Panel, area: String, exclude: Set<String>): List<String> =
-        (p.client?.states?.keys ?: emptySet<String>()).filter { Registry.areaIdOf(it) == area && !Registry.isHidden(it) && it !in exclude }
+        (Registry.entitiesInArea(area) + (p.client?.states?.keys ?: emptySet<String>()).filter { Registry.areaIdOf(it) == area })
+            .distinct().filter { !Registry.isHidden(it) && it !in exclude }
+
+    /** Entität abonnieren, falls sie noch nicht im Abo des Dashboards ist (Bereichs-Entitäten stehen nicht in der Konfiguration). */
+    fun ensure(p: Panel, id: String, onFirst: () -> Unit) {
+        if (p.state(id) == null) p.subscription { c -> c.watch(id) { onFirst() } }
+    }
 
     private val SENSOR_UNIT_CLIMATE = mapOf("temperature" to "current_temperature", "humidity" to "current_humidity")
 
@@ -89,11 +95,12 @@ object AreaCard : CardType {
             gravity = if (vert) Gravity.CENTER else Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(56)
             if (vert) setPadding(ctx.space(2), ctx.dpi(10), ctx.space(2), ctx.dpi(10)) else setPadding(ctx.dpi(10), 0, ctx.dpi(10), 0)
         }
-        val color = card.optString("color").takeIf { it.isNotEmpty() }?.let { StateColor.named(it) ?: Theme.parse(it) } ?: C.PRIMARY
+        // --tile-color: color der Karte, sonst --state-icon-color; ha-tile-icon ohne „interactive“ → kein Kreis dahinter
+        val color = card.optString("color").takeIf { it.isNotEmpty() }?.let { StateColor.named(it) ?: Theme.parse(it) }
+            ?: Theme.parse("var(--state-icon-color)") ?: C.PRIMARY
         val iconBox = FrameLayout(ctx)
         iconBox.addView(IconView(ctx, 24, false).apply {
             set(entry?.optString("icon")?.takeIf { it.isNotEmpty() && it != "null" } ?: "mdi:texture-box", color, false); gravity = Gravity.CENTER
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(HaUi.alpha(color, 0.2f)) }
         }, FrameLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)))
         val badge = IconView(ctx, 10, false).apply { visibility = View.GONE; gravity = Gravity.CENTER; translationX = ctx.dpf(3f); translationY = -ctx.dpf(3f)
             background = GradientDrawable().apply { cornerRadius = ctx.dpf(8f); setColor(Theme.parse("var(--warning-color)") ?: C.WARNING) } }
@@ -163,7 +170,12 @@ object AreaCard : CardType {
                 }, LinearLayout.LayoutParams(ctx.dpi(32), ctx.dpi(32)).apply { marginEnd = ctx.space(2) })
             }
         }
-        if (watch.isEmpty()) update() else for (w in watch) p.bind(w) { update() }
+        // Bereichsfühler aus dem Bereich (temperature_entity_id …) zählen mit, auch wenn sie woanders zugeordnet sind
+        val fixedIds = sensorClasses.mapNotNull { cls -> entry?.optString("${cls}_entity_id")?.takeIf { it.isNotEmpty() && it != "null" } }
+        val all = (watch + fixedIds).distinct()
+        val refresh = { root.post { update() } }
+        for (w in all) ensure(p, w) { refresh() }
+        if (all.isEmpty()) update() else for (w in all) p.bind(w) { update() }
         return root
     }
 
@@ -227,7 +239,7 @@ object AreaControlsFeature : FeatureType {
                 val svc = if (d == "cover") (if (on) "cover.close_cover" else "cover.open_cover") else if (ctl == "entity") "$d.toggle" else (if (on) "$d.turn_off" else "$d.turn_on")
                 p.call(svc, JSONObject().put("entity_id", JSONArray(ids)))
             }
-            for (id in ids) p.bind(id) {
+            val paint = {
                 val on = ids.any { Ha.isActive(p.state(it)) }
                 val first = ids.first()
                 val col = Ha.activeColor(Ha.domain(first), p.state(ids.firstOrNull { Ha.isActive(p.state(it)) } ?: first))
@@ -235,6 +247,7 @@ object AreaControlsFeature : FeatureType {
                 b.setTextColor(if (on) col else C.TEXT)
                 b.background = HaUi.pressable(ctx, if (on) col else HaUi.BUTTON, if (on) 0.2f else HaUi.BUTTON_A)
             }
+            for (id in ids) { AreaCard.ensure(p, id) { b.post { paint() } }; p.bind(id) { paint() } }
             b
         }
         val g = HaUi.group(ctx, buttons)
