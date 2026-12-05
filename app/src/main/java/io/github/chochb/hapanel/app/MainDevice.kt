@@ -149,7 +149,10 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
             "voice_announce" -> runOnUiThread { onVoiceAnnounce(ev) }
             // ab 1.93 (HP-086): in HA abgewählte Funktionen (Integration ab 0.45.0)
             // ab 2.32: threshold of a reflectance proximity sensor (NSPanel Pro; Integration ab 1.1.0)
-            "set_proximity" -> Hardware.setProximityDelta(ev.optInt("delta", Reflectance.DEFAULT_DELTA))
+            "set_proximity" -> {
+                Hardware.setProximityDelta(ev.optInt("delta", Reflectance.DEFAULT_DELTA))
+                ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", true)) { _, _ -> } }
+            }
             // ab 2.32: hardware report for new devices (Integration ab 1.1.0: diagnostics download)
             "hw_report" -> {
                 val rep = try { HwReport.build(this) } catch (e: Exception) { JSONObject().put("error", e.toString()) }
