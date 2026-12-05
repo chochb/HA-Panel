@@ -345,7 +345,7 @@ object Saver {
                 if (has("media_content", "app", md)) st.attrs.optString("app_name").ifEmpty { st.attrs.optString("source") } else null,
             ).filter { it.isNotEmpty() && it != "null" }.joinToString("\n").ifEmpty { Ha.friendly(st, m.id) }
             m.cover?.let { cv ->
-                val pic = st.attrs.optString("entity_picture").takeIf { it.isNotEmpty() && it != "null" }
+                val pic = picture(st.attrs).takeIf { it.isNotEmpty() }
                 if (pic == null) { cv.visibility = View.GONE } else { cv.visibility = View.VISIBLE; Images.load(pic, cv, (cv.layoutParams.width).coerceAtLeast(64)) }
             }
         }
@@ -439,12 +439,18 @@ object Saver {
         for (m in media) browse(a, m, 1) { list -> handler.post { photos.addAll(list.map { "ms:$it" }); done() } }
     }
 
+    /**
+     * Bildadresse wie im HA-Frontend: entity_picture_local (HA-Proxy) vor entity_picture. Sonst lädt z. B. ein WiiM-Player
+     * sein Cover direkt vom Gerät mit selbstsigniertem Zertifikat und es bleibt leer (GitHub Integration#11).
+     */
+    private fun picture(a: JSONObject): String = Ha.str(a, "entity_picture_local").ifEmpty { Ha.str(a, "entity_picture") }
+
     /** ab 2.30: Raster – jedes Feld holt das aktuelle Bild seiner Entität (Kamera: neues Standbild). */
     private fun refreshGrid() {
         val a = act ?: return
         if (!a.panelReady) return
         for ((id, iv) in gridViews) {
-            val pic = a.panel.state(id)?.attrs?.optString("entity_picture").orEmpty()
+            val pic = a.panel.state(id)?.attrs?.let { picture(it) }.orEmpty()
             if (pic.isEmpty() || pic == "null") continue
             val u = pic + (if (pic.contains('?')) "&" else "?") + "_t=${System.currentTimeMillis() / 1000}"
             Images.load(u, iv, maxOf(iv.width, iv.height, 320), useCache = false)
@@ -772,7 +778,7 @@ object Saver {
         fx?.cond = null
         if (item.startsWith("ent:")) {
             val st = if (a.panelReady) a.panel.state(item.removePrefix("ent:")) else null
-            val pic = st?.attrs?.optString("entity_picture").orEmpty()
+            val pic = st?.attrs?.let { picture(it) }.orEmpty()
             if (pic.isEmpty()) { a.client?.watch(item.removePrefix("ent:")) {}?.takeIf { it >= 0 }?.let { watches += it }; handler.postDelayed(nextPhoto, 3000); return }
             load(pic); return
         }

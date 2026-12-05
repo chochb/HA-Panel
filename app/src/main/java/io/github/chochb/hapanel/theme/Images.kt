@@ -160,6 +160,39 @@ object Images {
         BitmapFactory.decodeByteArray(b, 0, b.size, o)
         var s = 1
         while (o.outWidth / (s * 2) >= size && o.outHeight / (s * 2) >= size) s *= 2
-        return BitmapFactory.decodeByteArray(b, 0, b.size, BitmapFactory.Options().apply { inSampleSize = s })
+        val bmp = BitmapFactory.decodeByteArray(b, 0, b.size, BitmapFactory.Options().apply { inSampleSize = s }) ?: return null
+        return rotated(bmp, exifOrientation(b))
+    }
+
+    /** ab 2.30b7 (GitHub #9): EXIF-Ausrichtung (nur JPEG), z. B. Hochkantfotos vom Handy; 1 = normal. */
+    private fun exifOrientation(b: ByteArray): Int {
+        if (b.size < 4 || b[0] != 0xFF.toByte() || b[1] != 0xD8.toByte()) return 1
+        return try {
+            android.media.ExifInterface(java.io.ByteArrayInputStream(b))
+                .getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, android.media.ExifInterface.ORIENTATION_NORMAL)
+        } catch (_: Exception) { 1 }
+    }
+
+    /** Bild nach EXIF-Ausrichtung drehen/spiegeln (2–8); sonst unverändert. */
+    private fun rotated(bmp: Bitmap, orientation: Int): Bitmap {
+        val m = exifMatrix(orientation) ?: return bmp
+        return try {
+            Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true).also { if (it !== bmp) bmp.recycle() }
+        } catch (_: OutOfMemoryError) { bmp }
+    }
+
+    internal fun exifMatrix(orientation: Int): android.graphics.Matrix? {
+        val m = android.graphics.Matrix()
+        when (orientation) {
+            2 -> m.setScale(-1f, 1f)
+            3 -> m.setRotate(180f)
+            4 -> m.setScale(1f, -1f)
+            5 -> { m.setRotate(90f); m.postScale(-1f, 1f) }
+            6 -> m.setRotate(90f)
+            7 -> { m.setRotate(-90f); m.postScale(-1f, 1f) }
+            8 -> m.setRotate(-90f)
+            else -> return null
+        }
+        return m
     }
 }
