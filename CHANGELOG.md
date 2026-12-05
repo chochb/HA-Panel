@@ -11,6 +11,7 @@ Per-card details: [changes.json](changes.json). Integration changes:
 - Device profiles carry vendor and name, so HA shows "Sonoff NSPanel Pro" instead of the board name.
 - New hardware report (diagnostics download in HA): sensors, backlight/LED/GPIO/input nodes and home apps, without
   network addresses or serial numbers. Helps to add new displays without having one.
+
 ## 2.31 (2026-12-05)
 
 Stable release of 2.31b1–2.31b2:
