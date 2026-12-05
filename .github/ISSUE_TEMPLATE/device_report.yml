@@ -1,0 +1,55 @@
+name: Device report
+description: Tell us how HA Panel runs on your display (new or untested models, e.g. Sonoff NSPanel Pro)
+title: "Device report: "
+labels: ["device-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing! Please attach the **hardware report**: device page in Home Assistant › ⋮ ›
+        **Download diagnostics**. It contains no IP/MAC addresses, keys or tokens – but have a quick look before uploading.
+  - type: dropdown
+    id: model
+    attributes:
+      label: Display
+      options:
+        - Sonoff NSPanel Pro 86 (Gen1)
+        - Sonoff NSPanel Pro 120 (Gen1)
+        - Sonoff NSPanel Pro Gen2
+        - Sonoff NSPanel Pro Gen2 with relays
+        - Shelly Wall Display X1 / X1i
+        - Other (please name it below)
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: App, integration and display firmware, e.g. 2.32b1 / 1.1.0b1 / 4.0.0
+    validations:
+      required: true
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works?
+      options:
+        - label: Installation from Home Assistant (adb)
+        - label: Dashboard shows and reacts quickly
+        - label: Brightness (light entity "Screen")
+        - label: Screen off after the delay, wake by touch
+        - label: Proximity wakes the screen (no false wakes)
+        - label: Light sensor (lux)
+        - label: Relays switch (if your model has them)
+        - label: App starts again after a reboot of the panel
+  - type: textarea
+    id: notes
+    attributes:
+      label: What did not work or felt odd?
+      description: Proximity threshold you ended up with, screen/touch issues, anything else.
+  - type: textarea
+    id: report
+    attributes:
+      label: Hardware report
+      description: Drop the diagnostics file here.
+    validations:
+      required: true
