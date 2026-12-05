@@ -54,6 +54,18 @@ class TranslationResourcesTest {
         }
     }
 
+    @Test fun luxeTranslationsKeepKeysAndPlaceholders() {
+        val base = messages("values", "luxe")
+        for (language in listOf("fr", "de")) {
+            val translated = messages("values-$language", "luxe")
+            assertEquals(base.keys, translated.keys)
+            for ((key, value) in translated) {
+                assertTrue(value.isNotBlank())
+                assertEquals(base.getValue(key).contains("%1\$s"), value.contains("%1\$s"))
+            }
+        }
+    }
+
     @Test fun gestureFormattingAcceptsLocalizedLabelsWithoutChangingTokens() {
         val tokens = listOf("tap1", "tap1", "down2")
         assertEquals("2× Appuyer + Bas (2 doigts)", Gestures.label(tokens) {

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="luxe_presentation">Darstellung</string>
+    <string name="luxe_classic">Klassisch</string>
+    <string name="luxe_offline">Offline · Verbindung wird hergestellt</string>
+    <string name="luxe_unavailable">Nicht verfügbar</string>
+    <string name="luxe_processing">Wird verarbeitet…</string>
+    <string name="luxe_answering">Antwort wird gesprochen…</string>
+    <string name="luxe_voice_ready">Assistent bereit · Mikrofon antippen</string>
+    <string name="luxe_voice_disabled">Sprachassistent zuerst in Home Assistant aktivieren</string>
+    <string name="luxe_talk">Mit dem Assistenten sprechen</string>
+    <string name="luxe_settings">Einstellungen</string>
+    <string name="luxe_play_pause">Wiedergabe oder Pause</string>
+    <string name="luxe_humidity">Luftfeuchte %1$s</string>
+    <string name="luxe_current">Aktuell %1$s</string>
+    <string name="luxe_cooler">Temperatur senken</string>
+    <string name="luxe_warmer">Temperatur erhöhen</string>
+    <string name="luxe_state_clear_night">Klare Nacht</string>
+    <string name="luxe_state_cloudy">Bewölkt</string>
+    <string name="luxe_state_exceptional">Außergewöhnlich</string>
+    <string name="luxe_state_fog">Nebel</string>
+    <string name="luxe_state_hail">Hagel</string>
+    <string name="luxe_state_lightning">Gewitter</string>
+    <string name="luxe_state_lightning_rainy">Gewitterregen</string>
+    <string name="luxe_state_partlycloudy">Teilweise bewölkt</string>
+    <string name="luxe_state_pouring">Starkregen</string>
+    <string name="luxe_state_rainy">Regen</string>
+    <string name="luxe_state_snowy">Schnee</string>
+    <string name="luxe_state_snowy_rainy">Schneeregen</string>
+    <string name="luxe_state_sunny">Sonnig</string>
+    <string name="luxe_state_windy">Windig</string>
+    <string name="luxe_state_windy_variant">Windig und bewölkt</string>
+    <string name="luxe_state_on">An</string>
+    <string name="luxe_state_off">Aus</string>
+    <string name="luxe_state_playing">Wiedergabe</string>
+    <string name="luxe_state_paused">Pausiert</string>
+    <string name="luxe_state_idle">Bereit</string>
+    <string name="luxe_state_buffering">Puffern</string>
+    <string name="luxe_state_heat">Heizen</string>
+    <string name="luxe_state_cool">Kühlen</string>
+    <string name="luxe_state_auto">Automatisch</string>
+    <string name="luxe_state_heat_cool">Heizen / Kühlen</string>
+    <string name="luxe_state_dry">Entfeuchten</string>
+    <string name="luxe_state_fan_only">Nur Lüfter</string>
+</resources>

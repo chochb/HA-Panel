@@ -88,6 +88,7 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
             "set_mode" -> applyMode(ev.optString("mode"))
             "set_header" -> applyHeader(ev.optBoolean("show", true))
             "set_theme" -> applyProfileTheme(ev.optString("theme"))
+            "luxe_config" -> runOnUiThread { ev.optJSONObject("config")?.let { applyLuxe(it, fromServer = true) } }
             // neuer Zugang (Refresh-Token) von der Integration; die laufende Verbindung bleibt, die nächste nutzt ihn
             "set_login" -> {
                 val rt = ev.optString("refresh_token"); val cid = ev.optString("client_id")

@@ -8,6 +8,7 @@ object Capabilities {
     fun build(ctx: Context): JSONObject {
         val caps = JSONObject(ctx.assets.open("capabilities-base.json").bufferedReader().use { it.readText() })
         caps.put("app", "HA Panel").put("app_version", BuildConfigLite.VERSION)
+        caps.put("presentation", JSONObject().put("luxe", JSONObject().put("version", 1)))
         val cards = JSONObject()
         for (t in CardRegistry.ALL) for ((type, spec) in t.specs) cards.put(type, JSONObject(spec))
         // ab 2.27 (HP-034): Typen aus Kartenpaketen

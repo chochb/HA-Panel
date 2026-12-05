@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="luxe_presentation">Presentation</string>
+    <string name="luxe_classic">Classic</string>
+    <string name="luxe_offline">Offline · waiting for Home Assistant</string>
+    <string name="luxe_unavailable">Unavailable</string>
+    <string name="luxe_processing">Processing…</string>
+    <string name="luxe_answering">Answering…</string>
+    <string name="luxe_voice_ready">Voice ready · tap microphone to talk</string>
+    <string name="luxe_voice_disabled">Enable the voice assistant in Home Assistant first</string>
+    <string name="luxe_talk">Talk to your assistant</string>
+    <string name="luxe_settings">Settings</string>
+    <string name="luxe_play_pause">Play or pause</string>
+    <string name="luxe_humidity">Humidity %1$s</string>
+    <string name="luxe_current">Currently %1$s</string>
+    <string name="luxe_cooler">Decrease temperature</string>
+    <string name="luxe_warmer">Increase temperature</string>
+    <string name="luxe_state_clear_night">Clear night</string>
+    <string name="luxe_state_cloudy">Cloudy</string>
+    <string name="luxe_state_exceptional">Exceptional</string>
+    <string name="luxe_state_fog">Fog</string>
+    <string name="luxe_state_hail">Hail</string>
+    <string name="luxe_state_lightning">Lightning</string>
+    <string name="luxe_state_lightning_rainy">Thunderstorm</string>
+    <string name="luxe_state_partlycloudy">Partly cloudy</string>
+    <string name="luxe_state_pouring">Pouring</string>
+    <string name="luxe_state_rainy">Rain</string>
+    <string name="luxe_state_snowy">Snow</string>
+    <string name="luxe_state_snowy_rainy">Sleet</string>
+    <string name="luxe_state_sunny">Sunny</string>
+    <string name="luxe_state_windy">Windy</string>
+    <string name="luxe_state_windy_variant">Windy and cloudy</string>
+    <string name="luxe_state_on">On</string>
+    <string name="luxe_state_off">Off</string>
+    <string name="luxe_state_playing">Playing</string>
+    <string name="luxe_state_paused">Paused</string>
+    <string name="luxe_state_idle">Idle</string>
+    <string name="luxe_state_buffering">Buffering</string>
+    <string name="luxe_state_heat">Heating</string>
+    <string name="luxe_state_cool">Cooling</string>
+    <string name="luxe_state_auto">Automatic</string>
+    <string name="luxe_state_heat_cool">Heat / cool</string>
+    <string name="luxe_state_dry">Drying</string>
+    <string name="luxe_state_fan_only">Fan only</string>
+</resources>

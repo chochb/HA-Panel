@@ -13,6 +13,14 @@ private var session = ""
 private var player: MediaPlayer? = null
 private var keepTalking = false
 private var answered = false
+internal val MainActivity.luxeAnswering: Boolean get() = player != null
+
+internal fun MainActivity.startLuxeVoice() {
+    if (!Voice.enabled || !Voice.permitted() || Voice.state == Voice.State.OFF) {
+        notify(I18n.s(R.string.luxe_voice_disabled)); return
+    }
+    if (Voice.state == Voice.State.LISTEN) voiceStart(null)
+}
 
 internal fun MainActivity.setupVoice() {
     Voice.onWake = { ww -> voiceStart(ww) }
@@ -58,11 +66,12 @@ internal fun MainActivity.onVoiceEvent(ev: JSONObject) {
     val data = ev.optJSONObject("data") ?: JSONObject()
     val text = data.optString("text").takeIf { it.isNotEmpty() && it != "null" }
     when (ev.optString("event")) {
-        "stt-vad-end" -> Voice.endStream()
+        "stt-vad-end" -> { Voice.endStream(); notify(I18n.s(R.string.luxe_processing), 15_000, false) }
         "stt-end" -> { Voice.endStream(); text?.let { notify("„$it“", 10_000, false) } }
         "intent-end" -> { keepTalking = data.optBoolean("continue"); text?.let { notify(it, 15_000, false) } }
         "tts-end" -> data.optString("url").takeIf { it.isNotEmpty() && it != "null" }?.let { url ->
             answered = true
+            notify(I18n.s(R.string.luxe_answering), 5000, false)
             play(listOf(url)) { voiceAfter() }
         }
         "run-end" -> if (!answered) voiceAfter()

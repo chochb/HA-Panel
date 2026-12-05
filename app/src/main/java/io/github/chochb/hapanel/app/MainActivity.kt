@@ -92,6 +92,10 @@ class MainActivity : Activity(), HaClient.Listener {
         setupThermostat()  // ab 1.93 (HP-083): Thermostat auf dem Display
         Warmup.start(this)  // Symbolschrift und ICU im Hintergrund
         I18n.init(this)
+        Images.baseUrl = url
+        Images.tokenSource = { force -> auth.accessToken(force) }
+        Images.init(this)
+        Luxe.init(this)
         // Register (Namen, Bereiche, Übersetzungen) aus dem Zwischenspeicher, damit der erste Aufbau vollständig ist
         Registry.init(this); Registry.restoreAsync(this)
         AppLog.init(this)
@@ -366,10 +370,11 @@ class MainActivity : Activity(), HaClient.Listener {
     private fun entityIds(): Set<String> {
         val out = HashSet<String>()
         Visibility.collectEntities(config, out)
+        if (Luxe.config.mode == "luxe") out.addAll(Luxe.config.entities())
         return out
     }
 
-    private fun subscribeEntities() {
+    internal fun subscribeEntities() {
         val ids = entityIds()
         if (ids == subscribedIds || ids.isEmpty()) return
         subscribedIds = ids
@@ -488,6 +493,7 @@ class MainActivity : Activity(), HaClient.Listener {
 
     private fun neighboursOf(index: Int): List<Int> {
         val views = config?.optJSONArray("views") ?: return emptyList()
+        Luxe.config.preloadNeighbours(views, index, dashboardId(), ::viewVisible)?.let { return it }
         // Einstellungsseite: links der ersten sichtbaren Hauptansicht
         if (index == SETTINGS_INDEX) return listOfNotNull(firstMain())
         if (views.optJSONObject(index)?.optBoolean("subview") == true)
@@ -615,8 +621,9 @@ class MainActivity : Activity(), HaClient.Listener {
         Backdrop.prepare(this, bgSpec)
         val frame = SwipeFrame(this) { swipe(it) }
         frame.background = Backdrop.page(frame, bgSpec)
-        frame.swipeEnabled = view.optBoolean("subview") != true
-        // vorgebaute Seite nehmen, sonst jetzt bauen; Seiten außerhalb von aktuell ± 1 freigeben
+        val luxe = !settings && Luxe.room(this, view) != null
+        frame.swipeEnabled = !luxe && view.optBoolean("subview") != true
+        // Reuse the current page and bounded preload set; release all other pages.
         if (navPending) { navPending = false; Debug.page(view.optString("path").ifEmpty { viewIndex.toString() }, pages[viewIndex] != null) }
         if (!settings && !view.optBoolean("subview")) lastMain = viewIndex
         val built = pages[viewIndex] ?: buildFor(viewIndex, view).also { pages[viewIndex] = it }
@@ -635,7 +642,7 @@ class MainActivity : Activity(), HaClient.Listener {
         frame.onPrime = { d -> dragPrime(frame, page, d) }
         frame.onRelease = { dragUnprime(frame, page) }
         // Kopfzeile wie HA (Schalter „Titelleiste“ der Integration, Dashboard kiosk_mode.hide_header)
-        if (HeaderBar.wanted(cfg, prefs.getBoolean("header", true))) {
+        if (!luxe && HeaderBar.wanted(cfg, prefs.getBoolean("header", true))) {
             val hh = dpf(HeaderBar.heightDp()).toInt()
             page.setPadding(0, hh, 0, 0)
             // Titel wie hui-root: config.title, sonst Titel des Dashboards (Seitenleiste, get_panels)
@@ -652,7 +659,7 @@ class MainActivity : Activity(), HaClient.Listener {
                     override fun onViewDetachedFromWindow(v: View) { v.viewTreeObserver.removeOnScrollChangedListener(l) }
                 })
             }
-        } else page.setPadding(0, 0, 0, 0)
+        } else if (!luxe) page.setPadding(0, 0, 0, 0)
         addStatus(frame)
         Debug.attach(frame)
         val tRender = android.os.SystemClock.uptimeMillis()
@@ -677,7 +684,9 @@ class MainActivity : Activity(), HaClient.Listener {
     /** Seite einer Ansicht aufbauen (sichtbare Ansicht und Vorschau nutzen denselben Code). */
     private fun buildPage(view: JSONObject, p: Panel): LinearLayout =
         // Option `theme` an der Ansicht (hui-view): Variablen für alles darin
-        Theme.withVars(Theme.themeVars(view.optString("theme"))) { buildPageInner(view, p) }
+        Theme.withVars(Theme.themeVars(view.optString("theme"))) {
+            Luxe.room(this, view)?.let { LuxePage(p, view, it) } ?: buildPageInner(view, p)
+        }
 
     /** Kurze Meldung (verschwindet nach ms), immer auch ins Log. */
     fun notify(text: String, ms: Long = 6000, error: Boolean = true) {

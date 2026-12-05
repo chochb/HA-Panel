@@ -106,6 +106,12 @@ class Slider(ctx: Context, private val onCommit: (Float) -> Unit) : View(ctx) {
     private val radius = ctx.dpf(10f)
     private val pTrack = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = C.BTN }
     private val pFill = Paint(Paint.ANTI_ALIAS_FLAG)
+    var trackColor: Int
+        get() = pTrack.color
+        set(value) { pTrack.color = value; invalidate() }
+    var showPercent = false
+    var textColor = C.TEXT
+    private val pLabel = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = ctx.resources.displayMetrics.scaledDensity * 13f }
 
     fun set(f: Float) {
         if (dragging) return
@@ -121,6 +127,10 @@ class Slider(ctx: Context, private val onCommit: (Float) -> Unit) : View(ctx) {
             pFill.color = color; pFill.alpha = 200
             c.drawRect(0f, 0f, width * frac, height.toFloat(), pFill)
             c.restore()
+        }
+        if (showPercent) {
+            pLabel.color = textColor
+            c.drawText("${(frac * 100).toInt()}%", width / 2f, height / 2f - (pLabel.ascent() + pLabel.descent()) / 2f, pLabel)
         }
     }
 
@@ -154,10 +164,11 @@ class Slider(ctx: Context, private val onCommit: (Float) -> Unit) : View(ctx) {
  */
 @SuppressLint("ClickableViewAccessibility")
 fun attachActions(v: View, p: Panel, card: JSONObject, entity: String?, defTap: String, prefix: String = "", defHold: String = "more-info",
-                  onTap: (() -> Unit)? = null) {
+                  onTap: (() -> Unit)? = null, canRun: ((JSONObject?, String) -> Boolean)? = null) {
+    fun run(action: JSONObject?, fallback: String) { if (canRun?.invoke(action, fallback) != false) p.run(action, entity, fallback) }
     val tap = card.optJSONObject(prefix + "tap_action")
     // onTap: eigenes Standard-Tippen (z. B. Auswahlliste), nur ohne konfigurierte tap_action
-    val tapFn: () -> Unit = if (onTap != null && tap == null) onTap else { { p.run(tap, entity, defTap) } }
+    val tapFn: () -> Unit = if (onTap != null && tap == null) onTap else { { run(tap, defTap) } }
     val hold = card.optJSONObject(prefix + "hold_action")
     val dbl = card.optJSONObject(prefix + "double_tap_action")
     val hasDbl = p.actionOf(dbl, "none") != "none"
@@ -172,11 +183,11 @@ fun attachActions(v: View, p: Panel, card: JSONObject, entity: String?, defTap: 
             return true
         }
         override fun onDoubleTap(e: MotionEvent): Boolean {
-            if (hasDbl) p.run(dbl, entity, "none")
+            if (hasDbl) run(dbl, "none")
             return true
         }
         override fun onLongPress(e: MotionEvent) {
-            p.run(hold, entity, defHold)
+            run(hold, defHold)
         }
     })
     v.isClickable = true

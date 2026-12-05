@@ -22,7 +22,23 @@ object Images {
      * beim Verbinden der WebSocket – blieb sie länger offen, lehnte HA Bilder mit 401 ab (Pixabay-Schoner schwarz, 05.12.2026).
      * Läuft im okhttp-Thread (tokenSource darf blockieren); bei 401 einmal mit erzwungen neuem Token wiederholen.
      */
-    private val http = OkHttpClient.Builder()
+    private object StaticArtwork
+    private var http = OkHttpClient.Builder()
+        .addInterceptor { chain ->
+            val original = chain.request()
+            val r = if (original.tag(StaticArtwork::class.java) == null) original.newBuilder().cacheControl(okhttp3.CacheControl.FORCE_NETWORK).build() else original
+            try { chain.proceed(r) } catch (e: IOException) {
+                if (r.tag(StaticArtwork::class.java) == null) throw e
+                // Configured artwork remains available during HA/network outages.
+                chain.proceed(r.newBuilder().cacheControl(okhttp3.CacheControl.FORCE_CACHE).build())
+            }
+        }
+        .addNetworkInterceptor { chain ->
+            val response = chain.proceed(chain.request())
+            if (chain.request().tag(StaticArtwork::class.java) != null && response.isSuccessful)
+                response.newBuilder().header("Cache-Control", "private, max-age=3600").build()
+            else response.newBuilder().header("Cache-Control", "no-store").build()
+        }
         .addInterceptor { chain ->
             val r = chain.request()
             val src = tokenSource
@@ -40,6 +56,11 @@ object Images {
             resp.request.newBuilder().header("Authorization", "Bearer $t").build()
         }
         .build()
+    /** Bounded private cache for configured artwork only; no media streams or camera frames. */
+    fun init(context: android.content.Context) {
+        if (http.cache == null) http = http.newBuilder()
+            .cache(okhttp3.Cache(java.io.File(context.cacheDir, "artwork"), 24L * 1024 * 1024)).build()
+    }
     private val main = Handler(Looper.getMainLooper())
     // ab 2.13 (HP-096): Größe nach Heap (1/10, 8–20 MB) statt fest 8 MB, damit vorgeladene Bilder (Medien, Bild-Entitäten)
     // nicht gleich wieder verdrängt werden
@@ -85,7 +106,9 @@ object Images {
         val k = key(full)
         inflight[k]?.let { if (useCache) { it += cb; return } }
         val req = try {
-            Request.Builder().url(full).apply { if (ownHost(full) && !url.contains("token=") && !url.contains("authSig=")) header("Authorization", "Bearer $token") }.build()
+            Request.Builder().url(full).apply {
+                if (useCache && Luxe.isArtwork(url)) tag(StaticArtwork::class.java, StaticArtwork)
+                if (ownHost(full) && !url.contains("token=") && !url.contains("authSig=")) header("Authorization", "Bearer $token") }.build()
         } catch (e: IllegalArgumentException) {
             Log.w(HaClient.TAG, "Bildadresse ungültig: $url"); cb(null); return
         }
@@ -111,7 +134,7 @@ object Images {
     private fun ownHost(full: String): Boolean {
         val h = full.toHttpUrlOrNull() ?: return false
         val b = baseUrl.toHttpUrlOrNull() ?: return !full.startsWith("http")
-        return h.host == b.host && h.port == b.port
+        return h.scheme == b.scheme && h.host == b.host && h.port == b.port
     }
 
     var baseUrl = ""

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="luxe_presentation">Présentation</string>
+    <string name="luxe_classic">Classique</string>
+    <string name="luxe_offline">Hors ligne · connexion en attente</string>
+    <string name="luxe_unavailable">Indisponible</string>
+    <string name="luxe_processing">Traitement…</string>
+    <string name="luxe_answering">Réponse…</string>
+    <string name="luxe_voice_ready">Assistant prêt · toucher le microphone</string>
+    <string name="luxe_voice_disabled">Activez l’assistant vocal dans Home Assistant</string>
+    <string name="luxe_talk">Parler à votre assistant</string>
+    <string name="luxe_settings">Réglages</string>
+    <string name="luxe_play_pause">Lecture ou pause</string>
+    <string name="luxe_humidity">Humidité %1$s</string>
+    <string name="luxe_current">Actuellement %1$s</string>
+    <string name="luxe_cooler">Baisser la température</string>
+    <string name="luxe_warmer">Augmenter la température</string>
+    <string name="luxe_state_clear_night">Nuit dégagée</string>
+    <string name="luxe_state_cloudy">Nuageux</string>
+    <string name="luxe_state_exceptional">Exceptionnel</string>
+    <string name="luxe_state_fog">Brouillard</string>
+    <string name="luxe_state_hail">Grêle</string>
+    <string name="luxe_state_lightning">Orages</string>
+    <string name="luxe_state_lightning_rainy">Pluie orageuse</string>
+    <string name="luxe_state_partlycloudy">Éclaircies</string>
+    <string name="luxe_state_pouring">Pluie forte</string>
+    <string name="luxe_state_rainy">Pluie</string>
+    <string name="luxe_state_snowy">Neige</string>
+    <string name="luxe_state_snowy_rainy">Pluie et neige</string>
+    <string name="luxe_state_sunny">Ensoleillé</string>
+    <string name="luxe_state_windy">Venteux</string>
+    <string name="luxe_state_windy_variant">Vent et nuages</string>
+    <string name="luxe_state_on">Allumé</string>
+    <string name="luxe_state_off">Éteint</string>
+    <string name="luxe_state_playing">Lecture en cours</string>
+    <string name="luxe_state_paused">En pause</string>
+    <string name="luxe_state_idle">Au repos</string>
+    <string name="luxe_state_buffering">Chargement</string>
+    <string name="luxe_state_heat">Chauffage</string>
+    <string name="luxe_state_cool">Climatisation</string>
+    <string name="luxe_state_auto">Automatique</string>
+    <string name="luxe_state_heat_cool">Chauffage / climatisation</string>
+    <string name="luxe_state_dry">Déshumidification</string>
+    <string name="luxe_state_fan_only">Ventilation</string>
+</resources>

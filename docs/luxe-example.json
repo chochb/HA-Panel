@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "mode": "luxe",
+  "dashboard": "wall-panel",
+  "rooms": {
+    "living-room": {
+      "image": "/local/luxe/living-room.webp",
+      "image_on": "/local/luxe/living-room-on.webp",
+      "image_night": "/local/luxe/living-room-night.webp",
+      "light": "light.living_room",
+      "shortcuts": [
+        "light.living_room"
+      ],
+      "tiles": [
+        {
+          "entity": "weather.home",
+          "name": "Weather"
+        },
+        {
+          "entity": "light.living_room",
+          "name": "Living room",
+          "image": "/local/luxe/light-off.webp",
+          "image_on": "/local/luxe/light-on.webp"
+        },
+        {
+          "entity": "media_player.living_room"
+        },
+        {
+          "entity": "climate.living_room"
+        }
+      ]
+    }
+  }
+}

@@ -197,6 +197,9 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
 
     // --- Darstellung ---
     val (lookCard, lBox) = card(I18n.s(R.string.settings_appearance), "mdi:palette-outline")
+    selectRow(lBox, "mdi:view-dashboard-outline", I18n.s(R.string.luxe_presentation),
+        { listOf("classic", "luxe") }, { if (it == "luxe") "Luxe" else I18n.s(R.string.luxe_classic) },
+        { Luxe.config.mode }) { localSettings(JSONObject().put("luxe_mode", it)) }
     selectRow(lBox, "mdi:translate", I18n.s(R.string.settings_language),
         { listOf("") + LanguageChoice.LANGUAGES.map { it.first } },
         { code -> LanguageChoice.LANGUAGES.firstOrNull { it.first == code }?.second ?: I18n.s(R.string.settings_follow_ha) },
@@ -408,6 +411,7 @@ internal fun MainActivity.pendingSettings(): JSONObject =
 
 /** Einstellungen anwenden (von der Seite oder vorgemerkt bei der Anmeldung). */
 internal fun MainActivity.applySettings(s: JSONObject, source: String) {
+    if (s.has("luxe_mode")) applyLuxe(Luxe.withMode(s.optString("luxe_mode")))
     s.optJSONObject("screen")?.let { Screen.configure(it) }
     if (s.has("mode")) {
         val m = s.optString("mode")
