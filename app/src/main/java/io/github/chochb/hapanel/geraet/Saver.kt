@@ -123,7 +123,7 @@ object Saver {
         act = a
         cfg = c
         a.getSharedPreferences("screen", Context.MODE_PRIVATE).edit().putString("saver", c.toString()).apply()
-        photos.clear(); shownUrl = null; kenBurns?.cancel(); kenBurns = null
+        photos.clear(); shownUrl = null; kenBurns?.cancel(); kenBurns = null; lastKey = ""; lastChange = 0L
         pxCache.clear(); wxChosen.clear()  // ab 2.29b10: neue Einstellungen (z. B. Motiv) sofort wirksam
         val shown = root != null || prevView != null
         if (shown) hide(a, restore = false)
@@ -411,7 +411,7 @@ object Saver {
         if (photos.isNotEmpty()) { showPhoto(); return }
         when (source()) {
             // genau zwei Wetterfotos im Wechsel: jetzt und Tagesvorhersage (ab 18 Uhr: morgen); „bei Wetteränderung“ nur jetzt
-            "weather" -> { photos += "wx:now"; if (changeMode() != "weather") photos += "wx:day"; showPhoto(); return }
+            "weather" -> { photos += "wx:now"; if (changeTimer()) photos += "wx:day"; showPhoto(); return }
             "motif" -> { photos += "mo:"; showPhoto(); return }
             "entities" -> { photos.addAll(photoEntities().map { "ent:$it" }); showPhoto(); return }
         }
@@ -473,9 +473,13 @@ object Saver {
     /** ab 2.30: Quelle „Motiv“ – Pixabay-Fotos zu einem Thema (ersetzt die Zufallsfotos von picsum.photos). */
     private fun motifPhotos(a: MainActivity, cb: (List<String>) -> Unit) {
         val orient = orientation(a)
-        val topic = cfg.optString("motif_topic", "nature")
-        pixabay(a, "topic|$topic|$orient", "Motiv-Fotos Pixabay", JSONObject().put("type", "hapanel/device/motif_photos")
-            .put("topic", topic).put("orientation", orient), cb)
+        // ab 2.30b3: mehrere Themen; mit Auslöser Tageszeit passende Fotos zu Morgen, Tag, Abend, Nacht
+        val arr = cfg.optJSONArray("motif_topics")
+        val topics = (0 until (arr?.length() ?: 0)).map { arr!!.optString(it) }.filter { it.isNotEmpty() }.ifEmpty { listOf(cfg.optString("motif_topic", "nature")) }
+        val phase = if (changePhase()) phaseNow(a, null) else null
+        val req = JSONObject().put("type", "hapanel/device/motif_photos").put("topics", org.json.JSONArray(topics)).put("orientation", orient)
+        phase?.let { req.put("phase", it) }
+        pixabay(a, "topic|${topics.joinToString(",")}|$orient|$phase", "Motiv-Fotos Pixabay", req, cb)
     }
 
     /** Pixabay-Treffer über die Integration (Schlüssel bleibt in HA, Bilder liefert HA aus), 3 h zwischengespeichert. */
@@ -566,6 +570,30 @@ object Saver {
 
     /** ab 2.27b8: Bildwechsel interval (alle N s) | weather (nur bei Wetter-/Tageszeitwechsel) | off (erstes Bild bleibt). */
     private fun changeMode(): String = cfg.optString("photo_change", "interval").takeIf { it in setOf("interval", "weather", "off") } ?: "interval"
+    /** ab 2.30b3: Auslöser kombinierbar (Integration 0.63.0b2); ohne die Schlüssel aus photo_change abgeleitet */
+    private fun changeTimer(): Boolean = if (cfg.has("change_timer")) cfg.optBoolean("change_timer", true) else changeMode() == "interval"
+    private fun changePhase(): Boolean = if (cfg.has("change_phase")) cfg.optBoolean("change_phase") else changeMode() == "weather"
+    private fun changeWeather(): Boolean = if (cfg.has("change_weather")) cfg.optBoolean("change_weather") else changeMode() == "weather"
+    private var lastChange = 0L
+    private var lastKey = ""
+
+    /** ab 2.27b3: Tageszeit aus der Sonnenhöhe (Morgen/Abend = -6° … 8°): day | dawn | dusk | night */
+    private fun phaseNow(a: MainActivity, cond: String?): String {
+        val sun = if (a.panelReady) a.panel.state("sun.sun") else null
+        val elev = sun?.attrs?.optDouble("elevation", Double.NaN)?.takeUnless { it.isNaN() }
+        return when {
+            elev == null -> if (sun?.state == "below_horizon" || cond == "clear-night") "night" else "day"
+            elev < -6 -> "night"
+            elev < 8 -> if (sun.attrs.optBoolean("rising")) "dawn" else "dusk"
+            else -> "day"
+        }
+    }
+
+    /** Was die Auslöser Tageszeit/Wetter beobachten; ändert sich der Wert, kommt ein neues Bild. */
+    private fun triggerKey(a: MainActivity): String {
+        val cond = cfg.optString("weather").ifEmpty { null }?.let { if (a.panelReady) a.panel.state(it)?.state else null }
+        return listOf(if (changePhase()) phaseNow(a, cond) else "", if (changeWeather()) cond.orEmpty() else "").joinToString("|")
+    }
     /** Übergang fade | kenburns (überblenden + langsamer Zoom) | cut, Dauer in ms. */
     private fun transition(): String = cfg.optString("photo_transition", "fade").takeIf { it in setOf("fade", "kenburns", "cut") } ?: "fade"
     private fun transitionMs(): Long = cfg.optInt("transition_ms", 1500).coerceIn(200, 5000).toLong()
@@ -582,14 +610,29 @@ object Saver {
         val ents = source() == "entities"
         val now = System.currentTimeMillis()
         val every = cfg.optInt("photo_interval", 30).coerceAtLeast(5) * 1000L
+        // ab 2.30b3: Auslöser Zeit, Tageszeit, Wetter (kombinierbar); ohne fälligen Auslöser bleibt das Bild
+        val timer = ents || changeTimer()
+        val watch = !ents && (changePhase() || changeWeather())
+        val key = if (watch) triggerKey(a) else ""
+        if (!ents && shownUrl != null && !forceNew) {
+            val due = timer && now - lastChange >= every - 500
+            val fired = watch && key != lastKey
+            if (!due && !fired) {
+                val wait = listOfNotNull(if (timer) (every - (now - lastChange)).coerceAtLeast(1000L) else null, if (watch) 60_000L else null).minOrNull()
+                if (wait != null) handler.postDelayed(nextPhoto, wait)
+                return
+            }
+        }
+        if (!ents) { lastChange = now; lastKey = key }
         val stay = ents && !forceNew && entItem != null && entItem in photos && now - entShownAt < every
         val item = if (stay) entItem!! else photos[photoIdx % photos.size].also { photoIdx = (photoIdx + 1) % photos.size }
         if (ents) { if (!stay) { entItem = item; entShownAt = now }; forceNew = false }
         val dm = a.resources.displayMetrics
         val size = maxOf(dm.widthPixels, dm.heightPixels)
-        val mode = if (ents) "interval" else changeMode()
-        // weather: jede Minute prüfen, ob Wetter oder Tageszeit ein anderes Bild ergeben; off: kein Wechsel
-        val interval = if (mode == "weather") 60_000L else if (ents) minOf(every, refreshMs(), every - (now - entShownAt)).coerceAtLeast(2000L) else every
+        val mode = if (timer) "interval" else if (watch) "weather" else "off"
+        // Auslöser Tageszeit/Wetter: jede Minute prüfen; off: kein Wechsel
+        val interval = if (ents) minOf(every, refreshMs(), every - (now - entShownAt)).coerceAtLeast(2000L)
+            else if (timer && watch) minOf(every, 60_000L) else if (timer) every else 60_000L
         val dynamic = item.startsWith("ent:")
         fun load(url: String) {
             val next = photoNext ?: return
@@ -646,16 +689,8 @@ object Saver {
             val wid = cfg.optString("weather").ifEmpty { null }
             fun pick(slot: String, cond: String?, label: String) {
                 val query = cond ?: "any"
-                // ab 2.27b3: Tageszeit aus der Sonnenhöhe (Morgen/Abend = -6° … 8°), Vorhersage-Tage immer Tag
-                val sun = if (slot == "now" && a.panelReady) a.panel.state("sun.sun") else null
-                val elev = sun?.attrs?.optDouble("elevation", Double.NaN)?.takeUnless { it.isNaN() }
-                val phase = when {
-                    slot != "now" -> "day"
-                    elev == null -> if (sun?.state == "below_horizon" || cond == "clear-night") "night" else "day"
-                    elev < -6 -> "night"
-                    elev < 8 -> if (sun.attrs.optBoolean("rising")) "dawn" else "dusk"
-                    else -> "day"
-                }
+                // Vorhersage-Tage immer Tag
+                val phase = if (slot != "now") "day" else phaseNow(a, cond)
                 val night = phase == "night" || (slot == "now" && cond == "clear-night")
                 caption?.text = listOf(label, condName(cond)).filter { it.isNotEmpty() }.joinToString(" · ")
                 // ab 2.29b7: „Jetzt · Bewölkt“ nicht doppelt, wenn das Wetter ohnehin angezeigt wird (Vorhersage-Bild behält es)
