@@ -80,8 +80,7 @@ Wenn dir HA Panel hilft, kannst du die Entwicklung über [GitHub Sponsors](https
 
 ## Lizenz
 
-MIT, siehe [LICENSE](LICENSE). Wetterfotos: CC0 / gemeinfrei ([Nachweise](weather/CREDITS.md));
-Himmelsfarben der Animation aus der [Nimbus Weather Card](https://github.com/maxfok/nimbus-weather-card) (MIT).
+MIT, siehe [LICENSE](LICENSE). Wetterfotos: CC0 / gemeinfrei ([Nachweise](weather/CREDITS.md)).
 
 ## Hinweis
 
