@@ -1,6 +1,8 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "2.30b7", "date": "2026-12-05", "kind": "app", "type": "battery", "text": "Tablets with a battery report battery level and charging state to the integration (battery sensor, charging binary sensor); Shelly Wall Displays never."},
+    {"version": "2.30b7", "date": "2026-12-05", "kind": "app", "type": "screensaver", "text": "Media cover prefers entity_picture_local (HA proxy) like the HA frontend; photos follow EXIF orientation."},
     {"version": "2.30b6", "date": "2026-12-05", "kind": "app", "type": "screensaver", "text": "Test weather: the sidebar can show photo and weather animation for a chosen condition for two minutes."},
     {"version": "2.30b3", "date": "2026-12-05", "kind": "app", "type": "screensaver", "text": "Photo change triggers can be combined (time, time of day, weather); Theme takes several topics and, with the time-of-day trigger, photos matching morning, day, evening or night."},
     {"version": "2.30b2", "date": "2026-12-05", "kind": "app", "type": "screensaver", "text": "Screensaver photos have exactly one source: weather photos (optional moving weather), Theme (Pixabay topic via the integration, replaces random picsum.photos images), own media folders/URLs, or image/camera entities (rotating with refresh interval, or a grid; fill or show whole). The drawn Animated weather style and the Openverse fallback are removed."},
