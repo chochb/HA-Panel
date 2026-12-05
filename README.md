@@ -26,6 +26,8 @@ by hand.
   badges, areas, grids, stacks, conditional cards, thermostat, weather, calendar, to-do, map, logbook,
   media control, live camera (HLS via Media3) with full screen, map with history paths and clusters,
   statistics and energy cards (periods, compare, Sankey in HA's layout).
+- **Automatic dashboards:** the HA Overview, Areas, Map and strategy dashboards such as simon42 and Grafit – the
+  integration runs the strategy and sends ready views ([compatibility list](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Automatic-Dashboards.md)).
 - Custom cards: Mushroom (all cards), Bubble Card, button-card, clock-weather-card, vacuum-card,
   berlin-transport-card; more card types as JSON [card packages](cards/README.md).
 - HA themes, light/dark mode, custom icon sets.
