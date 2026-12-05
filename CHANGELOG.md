@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.32b2 (beta)
+
+- Screensaver › Own photos by time of day (needs integration 1.1.0b2): with the trigger *On time-of-day change*, only
+  photos whose subfolder or file name says morning, day, evening or night (also sunrise/sunset, in the panel
+  languages) are shown for the current sun position; photos without such a word are the fallback.
+
 ## 2.32b1 (beta)
 
 - Experimental support for the Sonoff NSPanel Pro 86 (Gen1, needs integration 1.1.0b1). Device profile from public

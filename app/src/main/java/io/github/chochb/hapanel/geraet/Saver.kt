@@ -666,6 +666,8 @@ object Saver {
         }
         if (!ents) { lastChange = now; lastKey = key }
         val stay = ents && !forceNew && entItem != null && entItem in photos && now - entShownAt < every
+        // ab 2.32b2: eigene Fotos mit Auslöser Tageszeit nur aus dem passenden Ordner/Namen (PhotoPhase)
+        if (!stay && source() == "own" && changePhase()) photoIdx = PhotoPhase.next(photos, phaseNow(a, null), photoIdx)
         val item = if (stay) entItem!! else photos[photoIdx % photos.size].also { photoIdx = (photoIdx + 1) % photos.size }
         if (ents) { if (!stay) { entItem = item; entShownAt = now }; forceNew = false }
         val dm = a.resources.displayMetrics
