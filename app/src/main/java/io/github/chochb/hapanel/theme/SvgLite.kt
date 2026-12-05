@@ -61,6 +61,22 @@ object SvgLite {
         return bmp
     }
 
+    /** Symbol aus SVG-Quelltext (z. B. Grafit-Glyphen aus der Integration), sonst wie [bitmap]. */
+    fun bitmapSrc(src: String, sizePx: Int, current: Int): Bitmap? {
+        if (sizePx <= 0) return null
+        val key = "src:${src.hashCode()}|${src.length}|$sizePx|$current"
+        bitmaps.get(key)?.let { return it }
+        val d = synchronized(docs) { docs.getOrPut("src:${src.hashCode()}|${src.length}") { try { parse(src) } catch (e: Exception) { null } } } ?: return null
+        val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val s = minOf(sizePx / d.vb.width(), sizePx / d.vb.height())
+        c.translate((sizePx - d.vb.width() * s) / 2f, (sizePx - d.vb.height() * s) / 2f)
+        c.scale(s, s); c.translate(-d.vb.left, -d.vb.top)
+        try { R(d, current).group(c, d.root, Style()) } catch (e: Exception) { android.util.Log.w(HaClient.TAG, "SVG: ${e.message}") }
+        bitmaps.put(key, bmp)
+        return bmp
+    }
+
     fun parse(src: String): Doc {
         val xp = Xml.newPullParser()
         xp.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)

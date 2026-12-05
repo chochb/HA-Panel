@@ -139,6 +139,8 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
             // ab 2.32b3: Tageszeit testen (Integration ab 1.1.0b3, Schlüssel phase)
             "saver_test" -> runOnUiThread { if (ev.has("phase")) Saver.testTimeOfDay(ev.optString("phase")) else Saver.testWeather(ev.optString("weather")) }
             // ab 2.35: automatisches Dashboard neu berechnet (Integration ab 1.4.0)
+            // ab 2.35b3: nur Live-Karten (Grafit) eines Dashboards neu (Integration ab 1.4.0b4)
+            "dashboard_live" -> runOnUiThread { ev.optJSONObject("cards")?.let { Grafit.update(ev.optString("url_path"), it) } }
             "dashboard_updated" -> runOnUiThread {
                 val a = ev.optJSONArray("url_paths") ?: org.json.JSONArray()
                 (0 until a.length()).forEach { onLayoutChanged(a.optString(it)) }
