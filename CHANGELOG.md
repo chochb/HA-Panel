@@ -3,6 +3,11 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.30b6 (beta)
+
+- Screensaver: "Test weather" in the sidebar shows photo and weather animation for a chosen condition for two
+  minutes (needs integration 0.63.0b7).
+
 ## 2.30b5 (beta)
 
 - Fix: "Home page on wake" did nothing when the screen went to the screensaver instead of turning off (e.g. with
