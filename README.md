@@ -80,8 +80,7 @@ If HA Panel is useful to you, you can support its development via [GitHub Sponso
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Weather photos: CC0 / public domain ([credits](weather/CREDITS.md)); animated sky
-colours from [Nimbus Weather Card](https://github.com/maxfok/nimbus-weather-card) (MIT).
+MIT, see [LICENSE](LICENSE). Weather photos: CC0 / public domain ([credits](weather/CREDITS.md)).
 
 ## Disclaimer
 

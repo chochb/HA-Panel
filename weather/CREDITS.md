@@ -55,8 +55,3 @@ Free images (CC0 / Public Domain) found via Openverse, resized to 1280 px. Used 
 | photo/snowy-night-3.jpg | Night Dark | Hide Obara | CC0 | https://stocksnap.io/photo/night-dark-CAFBCCFF6D |
 | photo/fog-night-2.jpg | Night Dark | Robin%20R%F6cker | CC0 | https://stocksnap.io/photo/night-dark-F97C70F16D |
 | photo/fog-night-3.jpg | Mountain Valley | Connor Vercueil | CC0 | https://stocksnap.io/photo/mountain-valley-07IZQQ96PG |
-
-## Animated sky
-
-The sky colours of the animated screensaver style (sun-elevation gradients, condition backgrounds and sun glow) are taken from
-[Nimbus Weather Card](https://github.com/maxfok/nimbus-weather-card), (c) 2024 Gerasimos Fokaefs, MIT License (see LICENSE-nimbus-weather-card.txt).
