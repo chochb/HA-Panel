@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_back" formatted="false">"Indietro"</string>
+    <string name="settings_screen" formatted="false">"Schermo"</string>
+    <string name="settings_brightness" formatted="false">"Luminosità"</string>
+    <string name="settings_auto_brightness" formatted="false">"Luminosità automatica"</string>
+    <string name="settings_min_brightness" formatted="false">"Luminosità minima"</string>
+    <string name="settings_auto_off" formatted="false">"Spegni automaticamente"</string>
+    <string name="settings_off_delay" formatted="false">"Tempo fino allo spegnimento dello schermo"</string>
+    <string name="settings_proximity" formatted="false">"All'avvicinamento"</string>
+    <string name="settings_touch_wake" formatted="false">"Riattiva al tocco"</string>
+    <string name="settings_screen_off" formatted="false">"Spegni schermo"</string>
+    <string name="settings_off" formatted="false">"Spento"</string>
+    <string name="settings_settings" formatted="false">"Impostazioni"</string>
+    <string name="settings_appearance" formatted="false">"Aspetto"</string>
+    <string name="settings_mode" formatted="false">"Modalità"</string>
+    <string name="settings_light" formatted="false">"Chiaro"</string>
+    <string name="settings_dark" formatted="false">"Scuro"</string>
+    <string name="settings_automatic" formatted="false">"Automatico"</string>
+    <string name="settings_theme" formatted="false">"Tema"</string>
+    <string name="settings_profile" formatted="false">"Segui il profilo"</string>
+    <string name="settings_night" formatted="false">"Modalità scura (in automatico)"</string>
+    <string name="settings_zoom" formatted="false">"Zoom"</string>
+    <string name="settings_system_zoom" formatted="false">"100 % (sistema)"</string>
+    <string name="settings_header" formatted="false">"Barra del titolo"</string>
+    <string name="settings_connection" formatted="false">"Connessione"</string>
+    <string name="settings_status" formatted="false">"Stato"</string>
+    <string name="settings_not_configured" formatted="false">"Non configurato"</string>
+    <string name="settings_connected" formatted="false">"Connesso"</string>
+    <string name="settings_disconnected" formatted="false">"Disconnesso"</string>
+    <string name="settings_dashboard" formatted="false">"Plancia"</string>
+    <string name="settings_ip" formatted="false">"Indirizzo IP"</string>
+    <string name="settings_version" formatted="false">"Versione"</string>
+    <string name="settings_notifications" formatted="false">"Notifiche"</string>
+    <string name="settings_no_notifications" formatted="false">"Nessuna notifica in sospeso"</string>
+    <string name="settings_all_notifications" formatted="false">"Tutte le notifiche"</string>
+    <string name="settings_delete" formatted="false">"Elimina"</string>
+    <string name="settings_muted" formatted="false">"Silenziato"</string>
+    <string name="settings_appearance_sound" formatted="false">"Aspetto e suono"</string>
+    <string name="settings_sound" formatted="false">"Suono"</string>
+    <string name="settings_test_sound" formatted="false">"Prova suono"</string>
+    <string name="settings_play" formatted="false">"Riproduci"</string>
+    <string name="settings_live_bar" formatted="false">"Barra attività live"</string>
+    <string name="settings_dynamic_badges" formatted="false">"Badge dinamici"</string>
+    <string name="settings_show_badge_row" formatted="false">"Mostra riga badge se assente"</string>
+    <string name="settings_badge_position" formatted="false">"Posizione badge dinamici"</string>
+    <string name="settings_position" formatted="false">"Posizione"</string>
+    <string name="settings_edge_offset" formatted="false">"Distanza dal bordo"</string>
+    <string name="settings_dismiss_direction" formatted="false">"Scorri per chiudere"</string>
+    <string name="settings_side_dismiss" formatted="false">"Scorri lateralmente"</string>
+    <string name="settings_on_notification" formatted="false">"Alla notifica"</string>
+    <string name="settings_banner_duration" formatted="false">"Durata del banner"</string>
+    <string name="settings_more_settings" formatted="false">"Altre impostazioni"</string>
+    <string name="settings_update" formatted="false">"Aggiornamento"</string>
+    <string name="settings_installed" formatted="false">"Installata"</string>
+    <string name="settings_available" formatted="false">"Disponibile"</string>
+    <string name="settings_check_updates" formatted="false">"Controlla aggiornamenti"</string>
+    <string name="settings_check" formatted="false">"Controlla"</string>
+    <string name="settings_install_update" formatted="false">"Installa aggiornamento (l'app si riavvia)"</string>
+    <string name="settings_install" formatted="false">"Installa"</string>
+    <string name="settings_thermostat" formatted="false">"Termostato"</string>
+    <string name="settings_now" formatted="false">"Attuale"</string>
+    <string name="settings_target" formatted="false">"Obiettivo"</string>
+    <string name="settings_heating" formatted="false">"Riscaldamento"</string>
+    <string name="settings_heating_active" formatted="false">"Riscaldamento"</string>
+    <string name="settings_target_reached" formatted="false">"Spento (obiettivo raggiunto)"</string>
+    <string name="settings_heating_off" formatted="false">"Spento"</string>
+    <string name="settings_open" formatted="false">"Apri"</string>
+    <string name="settings_schedule_presets" formatted="false">"Programma e preimpostazioni"</string>
+    <string name="settings_edit" formatted="false">"Modifica"</string>
+    <string name="settings_gestures" formatted="false">"Gesti"</string>
+    <string name="settings_new_gesture" formatted="false">"Nuovo gesto"</string>
+    <string name="settings_record" formatted="false">"Registra"</string>
+    <string name="settings_maintenance" formatted="false">"Manutenzione"</string>
+    <string name="settings_reconnect" formatted="false">"Riconnetti"</string>
+    <string name="settings_connect" formatted="false">"Connetti"</string>
+    <string name="settings_restart_app" formatted="false">"Riavvia app"</string>
+    <string name="settings_restart" formatted="false">"Riavvia"</string>
+    <string name="settings_restart_question" formatted="false">"Riavviare l'app?"</string>
+    <string name="settings_restart_message" formatted="false">"HA Panel si riavvierà e si riconnetterà."</string>
+    <string name="settings_clear_cache" formatted="false">"Svuota cache (plancia, registro, icone)"</string>
+    <string name="settings_clear" formatted="false">"Svuota"</string>
+    <string name="settings_reset_appearance" formatted="false">"Ripristina zoom e tema"</string>
+    <string name="settings_reset" formatted="false">"Ripristina"</string>
+    <string name="settings_advanced" formatted="false">"Avanzate"</string>
+    <string name="settings_adb" formatted="false">"ADB (rete)"</string>
+    <string name="settings_adb_denied" formatted="false">"Impossibile modificare ADB (autorizzazione mancante)"</string>
+    <string name="settings_log" formatted="false">"Registro"</string>
+    <string name="settings_show" formatted="false">"Mostra"</string>
+    <string name="settings_system" formatted="false">"Sistema"</string>
+    <string name="settings_connection_info" formatted="false">"Connessione e informazioni"</string>
+    <string name="settings_maintenance_advanced" formatted="false">"Manutenzione e avanzate"</string>
+    <string name="settings_ha_url" formatted="false">"Indirizzo di Home Assistant"</string>
+    <string name="settings_invalid_url" formatted="false">"L'indirizzo deve iniziare con http:// o https://"</string>
+    <string name="settings_no_update" formatted="false">"Nessuno disponibile"</string>
+    <string name="settings_ha_disconnected" formatted="false">"Non connesso a Home Assistant"</string>
+    <string name="settings_update_failed" formatted="false">"Aggiornamento non riuscito"</string>
+    <string name="settings_integration_old" formatted="false">"Richiesta integrazione 0.45.0 o successiva"</string>
+    <string name="settings_unavailable" formatted="false">"Non disponibile"</string>
+    <string name="settings_pulse" formatted="false">"Pulsazione"</string>
+    <string name="settings_glow" formatted="false">"Bagliore"</string>
+    <string name="settings_line" formatted="false">"Linea"</string>
+    <string name="settings_before_first" formatted="false">"Prima del primo"</string>
+    <string name="settings_after_last" formatted="false">"Dopo l'ultimo"</string>
+    <string name="settings_centered" formatted="false">"Centrato"</string>
+    <string name="settings_center" formatted="false">"Centro"</string>
+    <string name="settings_bottom" formatted="false">"In basso"</string>
+    <string name="settings_top" formatted="false">"In alto"</string>
+    <string name="settings_up" formatted="false">"Su"</string>
+    <string name="settings_down" formatted="false">"Giù"</string>
+    <string name="settings_nearest_edge" formatted="false">"Verso il bordo più vicino"</string>
+    <string name="settings_left" formatted="false">"Sinistra"</string>
+    <string name="settings_right" formatted="false">"Destra"</string>
+    <string name="settings_both_sides" formatted="false">"Sinistra e destra"</string>
+    <string name="settings_nothing" formatted="false">"Niente"</string>
+    <string name="settings_screensaver" formatted="false">"Salvaschermo"</string>
+    <string name="settings_always" formatted="false">"Sempre"</string>
+    <string name="settings_important_only" formatted="false">"Solo importanti"</string>
+    <string name="settings_all_muted" formatted="false">"Tutte (interruttore di Home Assistant)"</string>
+    <string name="settings_gesture_edit" formatted="false">"Modifica gesto"</string>
+    <string name="settings_gesture_instruction" formatted="false">"Esegui qui il gesto (tocco, pressione prolungata o scorrimento, anche con 2–3 dita)"</string>
+    <string name="settings_name" formatted="false">"Nome"</string>
+    <string name="settings_function" formatted="false">"Azione"</string>
+    <string name="settings_record_again" formatted="false">"Registra di nuovo"</string>
+    <string name="settings_save" formatted="false">"Salva"</string>
+    <string name="settings_gesture_first" formatted="false">"Esegui prima un gesto"</string>
+    <string name="settings_name_required" formatted="false">"Il nome è obbligatorio"</string>
+    <string name="settings_gesture_simple" formatted="false">"Troppo semplice: usa almeno tre tocchi"</string>
+    <string name="settings_gesture_taken" formatted="false">"Questo gesto è già assegnato"</string>
+    <string name="settings_send_ha" formatted="false">"Invia a Home Assistant"</string>
+    <string name="settings_open_settings" formatted="false">"Apri impostazioni"</string>
+    <string name="settings_home_view" formatted="false">"Vista iniziale"</string>
+    <string name="settings_tap" formatted="false">"Tocco"</string>
+    <string name="settings_hold" formatted="false">"Pressione prolungata"</string>
+    <string name="settings_swipe_left" formatted="false">"Scorri ←"</string>
+    <string name="settings_swipe_right" formatted="false">"Scorri →"</string>
+    <string name="settings_swipe_up" formatted="false">"Scorri ↑"</string>
+    <string name="settings_swipe_down" formatted="false">"Scorri ↓"</string>
+    <string name="settings_from_left" formatted="false">"Dal bordo sinistro"</string>
+    <string name="settings_from_right" formatted="false">"Dal bordo destro"</string>
+    <string name="settings_from_top" formatted="false">"Dal bordo superiore"</string>
+    <string name="settings_from_bottom" formatted="false">"Dal bordo inferiore"</string>
+    <string name="settings_thermostat_disabled" formatted="false">"Il termostato è disattivato in Home Assistant (barra laterale HA Panel)"</string>
+    <string name="settings_thermostat_offline" formatted="false">"Home Assistant è offline: il display controlla il riscaldamento localmente"</string>
+    <string name="settings_ha_sensor" formatted="false">"Sensore di Home Assistant"</string>
+    <string name="settings_display_sensor" formatted="false">"Sensore del display"</string>
+    <string name="settings_no_measurement" formatted="false">"Nessuna lettura: il riscaldamento resta spento"</string>
+    <string name="settings_schedule" formatted="false">"Programma"</string>
+    <string name="settings_monday" formatted="false">"Lunedì"</string>
+    <string name="settings_tuesday" formatted="false">"Martedì"</string>
+    <string name="settings_wednesday" formatted="false">"Mercoledì"</string>
+    <string name="settings_thursday" formatted="false">"Giovedì"</string>
+    <string name="settings_friday" formatted="false">"Venerdì"</string>
+    <string name="settings_saturday" formatted="false">"Sabato"</string>
+    <string name="settings_sunday" formatted="false">"Domenica"</string>
+    <string name="settings_schedule_helper" formatted="false">"Il programma proviene da un aiutante di Home Assistant; qui si possono modificare solo le preimpostazioni"</string>
+    <string name="settings_outside_blocks" formatted="false">"Al di fuori dei periodi programmati"</string>
+    <string name="settings_day" formatted="false">"Giorno"</string>
+    <string name="settings_preset" formatted="false">"Preimpostazione"</string>
+    <string name="settings_add_block" formatted="false">"+ Periodo"</string>
+    <string name="settings_weekdays" formatted="false">"→ Lun–Ven"</string>
+    <string name="settings_copied_weekdays" formatted="false">"Copiato su lunedì–venerdì"</string>
+    <string name="settings_all_days" formatted="false">"→ tutti i giorni"</string>
+    <string name="settings_copied_days" formatted="false">"Copiato su tutti i giorni"</string>
+    <string name="settings_language" formatted="false">"Lingua"</string>
+    <string name="settings_follow_ha" formatted="false">"Automatico (Home Assistant)"</string>
+    <string name="settings_version_current">"%1$s (aggiornata)"</string>
+    <string name="settings_version_available">"%1$s disponibile"</string>
+    <string name="settings_update_installing">"Installazione aggiornamento %1$s: l'app si riavvierà a breve"</string>
+    <string name="settings_update_error">"Aggiornamento: %1$s"</string>
+    <string name="settings_muted_until">"Tutte fino alle %1$s"</string>
+    <string name="settings_muted_count">"%1$d silenziate singolarmente"</string>
+    <string name="settings_fingers">"%1$s (%2$d dita)"</string>
+    <string name="settings_comfort">"Comfort"</string>
+    <string name="settings_eco">"Eco"</string>
+    <string name="settings_sleep">"Notte"</string>
+    <string name="settings_away">"Fuori casa"</string>
+    <string name="settings_bluetooth_sensor">"Sensore Bluetooth"</string>
+    <string name="settings_sensor_age">"%1$s (%2$s fa)"</string>
+    <string name="settings_measurement">"Lettura: %1$s"</string>
+    <string name="settings_today_schedule">"Oggi: %1$s"</string>
+    <string name="settings_all_day">"%1$s tutto il giorno"</string>
+    <string name="settings_otherwise">", altrimenti %1$s"</string>
+    <string name="settings_from">"Da"</string>
+    <string name="settings_to">"A"</string>
+    <string name="settings_empty_block">"%1$s: %2$s–%3$s è vuoto"</string>
+    <string name="settings_overlap">"%1$s: %2$s e %3$s si sovrappongono"</string>
+    <string name="settings_action_saver" formatted="false">"Salvaschermo"</string>
+    <string name="settings_action_screen_off" formatted="false">"Schermo spento"</string>
+    <string name="settings_action_script" formatted="false">"Esegui script"</string>
+    <string name="settings_action_service" formatted="false">"Esegui azione"</string>
+    <string name="settings_action_entity" formatted="false">"Apri entità"</string>
+</resources>

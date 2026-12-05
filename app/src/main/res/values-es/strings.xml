@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Eigene Texte der App (Englisch = Standard). Zustände und Modi kommen aus den HA-Übersetzungen. -->
+<resources>
+    <string name="unavailable">"No disponible"</string>
+    <string name="unknown">"Desconocido"</string>
+    <string name="on">"Encendido"</string>
+    <string name="off">"Apagado"</string>
+    <string name="press">"Pulsar"</string>
+    <string name="run">"Ejecutar"</string>
+    <string name="activate">"Activar"</string>
+    <string name="install">"Instalar"</string>
+    <string name="open_door">"Abrir puerta"</string>
+    <string name="ok">"Aceptar"</string>
+    <string name="yes">"Sí"</string>
+    <string name="no">"No"</string>
+    <string name="cancel">"Cancelar"</string>
+    <string name="close">"Cerrar"</string>
+    <string name="confirm_action">"¿Estás seguro?"</string>
+    <string name="connecting">"Conectando…"</string>
+    <string name="log_title">"HA Panel – Registro"</string>
+    <string name="mode">"Modo"</string>
+    <string name="operation_mode">"Modo de funcionamiento"</string>
+    <string name="fan_mode">"Modo del ventilador"</string>
+    <string name="preset">"Preajuste"</string>
+    <string name="swing_mode">"Modo de oscilación"</string>
+    <string name="swing_horizontal_mode">"Modo de oscilación horizontal"</string>
+    <string name="effect">"Efecto"</string>
+    <string name="source">"Fuente"</string>
+    <string name="sound_mode">"Modo de sonido"</string>
+    <string name="fan_speed">"Potencia de succión"</string>
+    <string name="option">"Opción"</string>
+    <string name="forward">"Hacia delante"</string>
+    <string name="reverse">"Hacia atrás"</string>
+    <string name="pressure">"Presión atmosférica"</string>
+    <string name="humidity">"Humedad"</string>
+    <string name="wind_speed">"Velocidad del viento"</string>
+    <string name="visibility">"Visibilidad"</string>
+    <string name="daily">"Diario"</string>
+    <string name="hourly">"Por hora"</string>
+    <string name="twice_daily">"Dos veces al día"</string>
+    <string name="day">"Día"</string>
+    <string name="night">"Noche"</string>
+    <string name="yesterday">"Ayer"</string>
+    <plurals name="ago_seconds">
+        <item quantity="one">"Hace %d segundo"</item>
+        <item quantity="other">"Hace %d segundos"</item>
+    </plurals>
+    <plurals name="ago_minutes">
+        <item quantity="one">"Hace %d minuto"</item>
+        <item quantity="other">"Hace %d minutos"</item>
+    </plurals>
+    <plurals name="ago_hours">
+        <item quantity="one">"Hace %d hora"</item>
+        <item quantity="other">"Hace %d horas"</item>
+    </plurals>
+    <plurals name="ago_days">
+        <item quantity="one">"Hace %d día"</item>
+        <item quantity="other">"Hace %d días"</item>
+    </plurals>
+    <plurals name="unsupported_cards">
+        <item quantity="one">"%d tarjeta aún no compatible"</item>
+        <item quantity="other">"%d tarjetas aún no compatibles"</item>
+    </plurals>
+    <!-- To-do-Liste (Texte wie HA-Frontend) -->
+    <string name="todo_unchecked">"Activas"</string>
+    <string name="todo_no_unchecked">"¡No tienes tareas pendientes!"</string>
+    <string name="todo_checked">"Completadas"</string>
+    <string name="todo_no_status">"Sin estado"</string>
+    <string name="todo_clear">"Eliminar elementos completados"</string>
+    <string name="todo_add_item">"Añadir elemento"</string>
+    <string name="todo_today">"Hoy"</string>
+    <string name="todo_delete_item">"Eliminar elemento"</string>
+    <string name="todo_delete_confirm_title">"¿Eliminar elementos completados?"</string>
+    <plurals name="todo_delete_confirm_text">
+        <item quantity="one">"%d elemento se eliminará permanentemente de la lista de tareas."</item>
+        <item quantity="other">"%d elementos se eliminarán permanentemente de la lista de tareas."</item>
+    </plurals>
+    <string name="todo_summary">"Nombre de la tarea"</string>
+    <string name="todo_description">"Descripción"</string>
+    <string name="todo_due">"Fecha de vencimiento"</string>
+    <string name="todo_edit_item">"Editar elemento"</string>
+    <string name="todo_save_item">"Guardar elemento"</string>
+    <string name="todo_confirm_delete">"¿Quieres eliminar este elemento?"</string>
+    <string name="todo_not_all_required">"No se han rellenado todos los campos obligatorios"</string>
+    <string name="todo_reorder_items">"Reordenar elementos"</string>
+    <string name="todo_exit_reorder">"Salir del modo de reordenación"</string>
+    <string name="delete">"Eliminar"</string>
+
+    <!-- Detail-Dialog (HA ui.dialogs.more_info_control / history_charts / logbook) -->
+    <string name="mi_history">"Historial"</string>
+    <string name="mi_logbook">"Actividad"</string>
+    <string name="mi_attributes">"Atributos"</string>
+    <string name="history_loading">"Cargando historial de estados…"</string>
+    <string name="history_error">"No se puede cargar el historial"</string>
+    <string name="history_none">"No se ha encontrado historial de estados."</string>
+    <string name="logbook_none">"No se ha encontrado actividad."</string>
+    <string name="mi_back">"Volver a la información"</string>
+    <string name="mi_increment">"Incrementar"</string>
+    <string name="mi_decrement">"Disminuir"</string>
+    <string name="mi_reset">"Restablecer"</string>
+    <string name="mi_run">"Ejecutar"</string>
+    <string name="mi_cancel_all">"Cancelar todo"</string>
+    <string name="mi_running">"Ejecutando…"</string>
+    <string name="mi_running_n">"%1$d en ejecución…"</string>
+    <string name="mi_idle">"Inactivo"</string>
+    <string name="mi_open_door">"Abrir puerta"</string>
+    <string name="mi_open_door_confirm">"¿Abrir de verdad?"</string>
+    <string name="mi_open_door_done">"Hecho"</string>
+    <string name="mi_lock">"Bloquear"</string>
+    <string name="mi_unlock">"Desbloquear"</string>
+    <string name="mi_current_temperature">"Temperatura actual"</string>
+    <string name="mi_current_humidity">"Humedad actual"</string>
+    <string name="mi_vac_start">"Iniciar"</string>
+    <string name="mi_vac_pause">"Pausar"</string>
+    <string name="mi_vac_stop">"Detener"</string>
+    <string name="mi_vac_home">"Volver a la base"</string>
+    <string name="mi_vac_locate">"Localizar"</string>
+    <string name="mi_vac_spot">"Limpiar zona"</string>
+    <string name="browse_media">"Explorar multimedia"</string>
+    <string name="join_media">"Altavoces"</string>
+    <string name="join_title">"Agrupar altavoces"</string>
+    <string name="browse_empty">"No hay elementos"</string>
+    <string name="apply">"Aplicar"</string>
+    <string name="select_all">"Seleccionar todo"</string>
+    <string name="media_players">"Reproductores multimedia"</string>
+    <string name="date_picker_title">"Seleccionar fecha"</string>
+    <string name="time_picker_title">"Seleccionar hora"</string>
+    <string name="script_run_title">"Ejecutar script"</string>
+    <string name="date_set">"Establecer fecha"</string>
+    <string name="timer_presets">"Preajustes"</string>
+    <string name="voice_ime">"Entrada de voz de HA Panel"</string>
+</resources>

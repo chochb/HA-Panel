@@ -29,7 +29,7 @@ class TranslationResourcesTest {
     @Test fun settingsHaveCompleteTranslationsAndMatchingFormatArguments() {
         val base = messages("values", "settings")
         val placeholders = Regex("%(?:[0-9]+\\$)?[dsf]")
-        for (language in listOf("de", "fr")) {
+        for (language in LanguageChoice.LANGUAGES.map { it.first } - "en") {
             val translated = messages("values-$language", "settings")
             assertEquals(base.keys, translated.keys)
             for ((key, value) in translated) {
@@ -40,8 +40,18 @@ class TranslationResourcesTest {
         }
     }
 
-    @Test fun commonDialogsHaveCompleteFrenchTranslations() {
-        assertEquals(messages("values", "strings").keys, messages("values-fr", "strings").keys)
+    @Test fun allTextsHaveCompleteTranslationsAndMatchingFormatArguments() {
+        val placeholders = Regex("%(?:[0-9]+\\$)?[dsf]")
+        for (file in listOf("strings", "texts")) {
+            val base = messages("values", file)
+            for (language in LanguageChoice.LANGUAGES.map { it.first } - "en") {
+                val translated = messages("values-$language", file)
+                assertEquals("$language/$file", base.keys, translated.keys)
+                for ((key, value) in translated) assertEquals("$language/$file:$key",
+                    placeholders.findAll(base.getValue(key)).map { it.value }.sorted().toList(),
+                    placeholders.findAll(value).map { it.value }.sorted().toList())
+            }
+        }
     }
 
     @Test fun gestureFormattingAcceptsLocalizedLabelsWithoutChangingTokens() {

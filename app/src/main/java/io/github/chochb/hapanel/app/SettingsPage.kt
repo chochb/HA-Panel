@@ -198,8 +198,8 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     // --- Darstellung ---
     val (lookCard, lBox) = card(I18n.s(R.string.settings_appearance), "mdi:palette-outline")
     selectRow(lBox, "mdi:translate", I18n.s(R.string.settings_language),
-        { listOf("", "en", "fr", "de") },
-        { when (it) { "en" -> "English"; "fr" -> "Français"; "de" -> "Deutsch"; else -> I18n.s(R.string.settings_follow_ha) } },
+        { listOf("") + LanguageChoice.LANGUAGES.map { it.first } },
+        { code -> LanguageChoice.LANGUAGES.firstOrNull { it.first == code }?.second ?: I18n.s(R.string.settings_follow_ha) },
         { I18n.forced.orEmpty() }) { language ->
         I18n.force(language)
         render(rebuild = true)

@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_back" formatted="false">"Terug"</string>
+    <string name="settings_screen" formatted="false">"Scherm"</string>
+    <string name="settings_brightness" formatted="false">"Helderheid"</string>
+    <string name="settings_auto_brightness" formatted="false">"Automatische helderheid"</string>
+    <string name="settings_min_brightness" formatted="false">"Minimale helderheid"</string>
+    <string name="settings_auto_off" formatted="false">"Automatisch uitschakelen"</string>
+    <string name="settings_off_delay" formatted="false">"Tijd tot scherm uit"</string>
+    <string name="settings_proximity" formatted="false">"Bij nadering"</string>
+    <string name="settings_touch_wake" formatted="false">"Wekken bij aanraking"</string>
+    <string name="settings_screen_off" formatted="false">"Scherm uitschakelen"</string>
+    <string name="settings_off" formatted="false">"Uit"</string>
+    <string name="settings_settings" formatted="false">"Instellingen"</string>
+    <string name="settings_appearance" formatted="false">"Weergave"</string>
+    <string name="settings_mode" formatted="false">"Modus"</string>
+    <string name="settings_light" formatted="false">"Licht"</string>
+    <string name="settings_dark" formatted="false">"Donker"</string>
+    <string name="settings_automatic" formatted="false">"Automatisch"</string>
+    <string name="settings_theme" formatted="false">"Thema"</string>
+    <string name="settings_profile" formatted="false">"Profiel volgen"</string>
+    <string name="settings_night" formatted="false">"Donkere modus (bij automatisch)"</string>
+    <string name="settings_zoom" formatted="false">"Zoom"</string>
+    <string name="settings_system_zoom" formatted="false">"100 % (systeem)"</string>
+    <string name="settings_header" formatted="false">"Titelbalk"</string>
+    <string name="settings_connection" formatted="false">"Verbinding"</string>
+    <string name="settings_status" formatted="false">"Status"</string>
+    <string name="settings_not_configured" formatted="false">"Niet geconfigureerd"</string>
+    <string name="settings_connected" formatted="false">"Verbonden"</string>
+    <string name="settings_disconnected" formatted="false">"Verbinding verbroken"</string>
+    <string name="settings_dashboard" formatted="false">"Dashboard"</string>
+    <string name="settings_ip" formatted="false">"IP-adres"</string>
+    <string name="settings_version" formatted="false">"Versie"</string>
+    <string name="settings_notifications" formatted="false">"Meldingen"</string>
+    <string name="settings_no_notifications" formatted="false">"Geen openstaande meldingen"</string>
+    <string name="settings_all_notifications" formatted="false">"Alle meldingen"</string>
+    <string name="settings_delete" formatted="false">"Verwijderen"</string>
+    <string name="settings_muted" formatted="false">"Gedempt"</string>
+    <string name="settings_appearance_sound" formatted="false">"Weergave en geluid"</string>
+    <string name="settings_sound" formatted="false">"Geluid"</string>
+    <string name="settings_test_sound" formatted="false">"Testgeluid"</string>
+    <string name="settings_play" formatted="false">"Afspelen"</string>
+    <string name="settings_live_bar" formatted="false">"Live-activiteitenbalk"</string>
+    <string name="settings_dynamic_badges" formatted="false">"Dynamische badges"</string>
+    <string name="settings_show_badge_row" formatted="false">"Badgerij tonen indien afwezig"</string>
+    <string name="settings_badge_position" formatted="false">"Plaatsing dynamische badges"</string>
+    <string name="settings_position" formatted="false">"Positie"</string>
+    <string name="settings_edge_offset" formatted="false">"Afstand tot rand"</string>
+    <string name="settings_dismiss_direction" formatted="false">"Vegen om te sluiten"</string>
+    <string name="settings_side_dismiss" formatted="false">"Zijwaarts vegen"</string>
+    <string name="settings_on_notification" formatted="false">"Bij melding"</string>
+    <string name="settings_banner_duration" formatted="false">"Duur van banner"</string>
+    <string name="settings_more_settings" formatted="false">"Meer instellingen"</string>
+    <string name="settings_update" formatted="false">"Update"</string>
+    <string name="settings_installed" formatted="false">"Geïnstalleerd"</string>
+    <string name="settings_available" formatted="false">"Beschikbaar"</string>
+    <string name="settings_check_updates" formatted="false">"Controleren op updates"</string>
+    <string name="settings_check" formatted="false">"Controleren"</string>
+    <string name="settings_install_update" formatted="false">"Update installeren (app herstart)"</string>
+    <string name="settings_install" formatted="false">"Installeren"</string>
+    <string name="settings_thermostat" formatted="false">"Thermostaat"</string>
+    <string name="settings_now" formatted="false">"Huidig"</string>
+    <string name="settings_target" formatted="false">"Doel"</string>
+    <string name="settings_heating" formatted="false">"Verwarmen"</string>
+    <string name="settings_heating_active" formatted="false">"Verwarmen"</string>
+    <string name="settings_target_reached" formatted="false">"Uit (doel bereikt)"</string>
+    <string name="settings_heating_off" formatted="false">"Uit"</string>
+    <string name="settings_open" formatted="false">"Openen"</string>
+    <string name="settings_schedule_presets" formatted="false">"Schema en presets"</string>
+    <string name="settings_edit" formatted="false">"Bewerken"</string>
+    <string name="settings_gestures" formatted="false">"Gebaren"</string>
+    <string name="settings_new_gesture" formatted="false">"Nieuw gebaar"</string>
+    <string name="settings_record" formatted="false">"Opnemen"</string>
+    <string name="settings_maintenance" formatted="false">"Onderhoud"</string>
+    <string name="settings_reconnect" formatted="false">"Opnieuw verbinden"</string>
+    <string name="settings_connect" formatted="false">"Verbinden"</string>
+    <string name="settings_restart_app" formatted="false">"App herstarten"</string>
+    <string name="settings_restart" formatted="false">"Herstarten"</string>
+    <string name="settings_restart_question" formatted="false">"App herstarten?"</string>
+    <string name="settings_restart_message" formatted="false">"HA Panel wordt herstart en maakt opnieuw verbinding."</string>
+    <string name="settings_clear_cache" formatted="false">"Cache wissen (dashboard, register, pictogrammen)"</string>
+    <string name="settings_clear" formatted="false">"Wissen"</string>
+    <string name="settings_reset_appearance" formatted="false">"Zoom en thema resetten"</string>
+    <string name="settings_reset" formatted="false">"Resetten"</string>
+    <string name="settings_advanced" formatted="false">"Geavanceerd"</string>
+    <string name="settings_adb" formatted="false">"ADB (netwerk)"</string>
+    <string name="settings_adb_denied" formatted="false">"ADB kan niet worden gewijzigd (toestemming ontbreekt)"</string>
+    <string name="settings_log" formatted="false">"Logboek"</string>
+    <string name="settings_show" formatted="false">"Tonen"</string>
+    <string name="settings_system" formatted="false">"Systeem"</string>
+    <string name="settings_connection_info" formatted="false">"Verbinding en informatie"</string>
+    <string name="settings_maintenance_advanced" formatted="false">"Onderhoud en geavanceerd"</string>
+    <string name="settings_ha_url" formatted="false">"Home Assistant-adres"</string>
+    <string name="settings_invalid_url" formatted="false">"Adres moet beginnen met http:// of https://"</string>
+    <string name="settings_no_update" formatted="false">"Geen beschikbaar"</string>
+    <string name="settings_ha_disconnected" formatted="false">"Niet verbonden met Home Assistant"</string>
+    <string name="settings_update_failed" formatted="false">"Update mislukt"</string>
+    <string name="settings_integration_old" formatted="false">"Integratie 0.45.0 of hoger vereist"</string>
+    <string name="settings_unavailable" formatted="false">"Niet beschikbaar"</string>
+    <string name="settings_pulse" formatted="false">"Pulseren"</string>
+    <string name="settings_glow" formatted="false">"Gloed"</string>
+    <string name="settings_line" formatted="false">"Lijn"</string>
+    <string name="settings_before_first" formatted="false">"Vóór de eerste"</string>
+    <string name="settings_after_last" formatted="false">"Na de laatste"</string>
+    <string name="settings_centered" formatted="false">"Gecentreerd"</string>
+    <string name="settings_center" formatted="false">"Midden"</string>
+    <string name="settings_bottom" formatted="false">"Onder"</string>
+    <string name="settings_top" formatted="false">"Boven"</string>
+    <string name="settings_up" formatted="false">"Omhoog"</string>
+    <string name="settings_down" formatted="false">"Omlaag"</string>
+    <string name="settings_nearest_edge" formatted="false">"Naar dichtstbijzijnde rand"</string>
+    <string name="settings_left" formatted="false">"Links"</string>
+    <string name="settings_right" formatted="false">"Rechts"</string>
+    <string name="settings_both_sides" formatted="false">"Links en rechts"</string>
+    <string name="settings_nothing" formatted="false">"Niets"</string>
+    <string name="settings_screensaver" formatted="false">"Schermbeveiliging"</string>
+    <string name="settings_always" formatted="false">"Altijd"</string>
+    <string name="settings_important_only" formatted="false">"Alleen belangrijke"</string>
+    <string name="settings_all_muted" formatted="false">"Alle (Home Assistant-schakelaar)"</string>
+    <string name="settings_gesture_edit" formatted="false">"Gebaar bewerken"</string>
+    <string name="settings_gesture_instruction" formatted="false">"Voer het gebaar hier uit (tikken, vasthouden of vegen, ook met 2–3 vingers)"</string>
+    <string name="settings_name" formatted="false">"Naam"</string>
+    <string name="settings_function" formatted="false">"Actie"</string>
+    <string name="settings_record_again" formatted="false">"Opnieuw opnemen"</string>
+    <string name="settings_save" formatted="false">"Opslaan"</string>
+    <string name="settings_gesture_first" formatted="false">"Voer eerst een gebaar uit"</string>
+    <string name="settings_name_required" formatted="false">"Naam is verplicht"</string>
+    <string name="settings_gesture_simple" formatted="false">"Te eenvoudig: gebruik minstens drie tikken"</string>
+    <string name="settings_gesture_taken" formatted="false">"Dit gebaar is al toegewezen"</string>
+    <string name="settings_send_ha" formatted="false">"Naar Home Assistant sturen"</string>
+    <string name="settings_open_settings" formatted="false">"Instellingen openen"</string>
+    <string name="settings_home_view" formatted="false">"Startweergave"</string>
+    <string name="settings_tap" formatted="false">"Tikken"</string>
+    <string name="settings_hold" formatted="false">"Vasthouden"</string>
+    <string name="settings_swipe_left" formatted="false">"Vegen ←"</string>
+    <string name="settings_swipe_right" formatted="false">"Vegen →"</string>
+    <string name="settings_swipe_up" formatted="false">"Vegen ↑"</string>
+    <string name="settings_swipe_down" formatted="false">"Vegen ↓"</string>
+    <string name="settings_from_left" formatted="false">"Vanaf linkerrand"</string>
+    <string name="settings_from_right" formatted="false">"Vanaf rechterrand"</string>
+    <string name="settings_from_top" formatted="false">"Vanaf bovenrand"</string>
+    <string name="settings_from_bottom" formatted="false">"Vanaf onderrand"</string>
+    <string name="settings_thermostat_disabled" formatted="false">"Thermostaat is uitgeschakeld in Home Assistant (HA Panel-zijbalk)"</string>
+    <string name="settings_thermostat_offline" formatted="false">"Home Assistant is offline — het display regelt de verwarming lokaal"</string>
+    <string name="settings_ha_sensor" formatted="false">"Home Assistant-sensor"</string>
+    <string name="settings_display_sensor" formatted="false">"Displaysensor"</string>
+    <string name="settings_no_measurement" formatted="false">"Geen meting — verwarming blijft uit"</string>
+    <string name="settings_schedule" formatted="false">"Schema"</string>
+    <string name="settings_monday" formatted="false">"Maandag"</string>
+    <string name="settings_tuesday" formatted="false">"Dinsdag"</string>
+    <string name="settings_wednesday" formatted="false">"Woensdag"</string>
+    <string name="settings_thursday" formatted="false">"Donderdag"</string>
+    <string name="settings_friday" formatted="false">"Vrijdag"</string>
+    <string name="settings_saturday" formatted="false">"Zaterdag"</string>
+    <string name="settings_sunday" formatted="false">"Zondag"</string>
+    <string name="settings_schedule_helper" formatted="false">"Schema komt van een Home Assistant-helper; hier kunnen alleen presets worden bewerkt"</string>
+    <string name="settings_outside_blocks" formatted="false">"Buiten geplande periodes"</string>
+    <string name="settings_day" formatted="false">"Dag"</string>
+    <string name="settings_preset" formatted="false">"Preset"</string>
+    <string name="settings_add_block" formatted="false">"+ Periode"</string>
+    <string name="settings_weekdays" formatted="false">"→ ma–vr"</string>
+    <string name="settings_copied_weekdays" formatted="false">"Gekopieerd naar maandag–vrijdag"</string>
+    <string name="settings_all_days" formatted="false">"→ alle dagen"</string>
+    <string name="settings_copied_days" formatted="false">"Gekopieerd naar alle dagen"</string>
+    <string name="settings_language" formatted="false">"Taal"</string>
+    <string name="settings_follow_ha" formatted="false">"Automatisch (Home Assistant)"</string>
+    <string name="settings_version_current">"%1$s (up-to-date)"</string>
+    <string name="settings_version_available">"%1$s beschikbaar"</string>
+    <string name="settings_update_installing">"Update %1$s wordt geïnstalleerd — de app herstart zo meteen"</string>
+    <string name="settings_update_error">"Update: %1$s"</string>
+    <string name="settings_muted_until">"Alle tot %1$s"</string>
+    <string name="settings_muted_count">"%1$d afzonderlijk gedempt"</string>
+    <string name="settings_fingers">"%1$s (%2$d vingers)"</string>
+    <string name="settings_comfort">"Comfort"</string>
+    <string name="settings_eco">"Eco"</string>
+    <string name="settings_sleep">"Nacht"</string>
+    <string name="settings_away">"Afwezig"</string>
+    <string name="settings_bluetooth_sensor">"Bluetooth-sensor"</string>
+    <string name="settings_sensor_age">"%1$s (%2$s geleden)"</string>
+    <string name="settings_measurement">"Meting: %1$s"</string>
+    <string name="settings_today_schedule">"Vandaag: %1$s"</string>
+    <string name="settings_all_day">"%1$s de hele dag"</string>
+    <string name="settings_otherwise">", anders %1$s"</string>
+    <string name="settings_from">"Van"</string>
+    <string name="settings_to">"Tot"</string>
+    <string name="settings_empty_block">"%1$s: %2$s–%3$s is leeg"</string>
+    <string name="settings_overlap">"%1$s: %2$s en %3$s overlappen"</string>
+    <string name="settings_action_saver" formatted="false">"Schermbeveiliging"</string>
+    <string name="settings_action_screen_off" formatted="false">"Scherm uit"</string>
+    <string name="settings_action_script" formatted="false">"Script uitvoeren"</string>
+    <string name="settings_action_service" formatted="false">"Actie uitvoeren"</string>
+    <string name="settings_action_entity" formatted="false">"Entiteit openen"</string>
+</resources>

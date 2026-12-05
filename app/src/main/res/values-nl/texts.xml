@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App texts outside the settings page. One file per language (values-<code>/texts.xml). -->
+<resources>
+    <string name="txt_today" formatted="false">"vandaag"</string>
+    <string name="txt_no_events" formatted="false">"geen afspraken"</string>
+    <string name="txt_now" formatted="false">"Nu"</string>
+    <string name="txt_entity_not_found" formatted="false">"Entiteit niet gevonden"</string>
+    <string name="txt_power_usage" formatted="false">"Stroomverbruik"</string>
+    <string name="txt_gas_flow_rate" formatted="false">"Gasdebiet"</string>
+    <string name="txt_water_flow_rate" formatted="false">"Waterdebiet"</string>
+    <string name="txt_today_2" formatted="false">"Vandaag"</string>
+    <string name="txt_mmmm_d_yyyy" formatted="false">"d MMMM yyyy"</string>
+    <string name="txt_mmm_d_yyyy" formatted="false">"d MMM yyyy"</string>
+    <string name="txt_all_day" formatted="false">"hele dag"</string>
+    <string name="txt_no_events_to_display" formatted="false">"Geen afspraken om weer te geven"</string>
+    <string name="txt_unlock" formatted="false">"Ontgrendelen"</string>
+    <string name="txt_lock" formatted="false">"Vergrendelen"</string>
+    <string name="txt_on" formatted="false">"aan"</string>
+    <string name="txt_all_off" formatted="false">"Alles uit"</string>
+    <string name="txt_playing" formatted="false">"speelt"</string>
+    <string name="txt_playing_2" formatted="false">"speelt"</string>
+    <string name="txt_no_media_playing" formatted="false">"Er speelt geen media"</string>
+    <string name="txt_no_one_home" formatted="false">"Niemand thuis"</string>
+    <string name="txt_warning" formatted="false">"waarschuwing"</string>
+    <string name="txt_warnings" formatted="false">"waarschuwingen"</string>
+    <string name="txt_unlocked" formatted="false">"ontgrendeld"</string>
+    <string name="txt_disarmed" formatted="false">"uitgeschakeld"</string>
+    <string name="txt_all_secure" formatted="false">"Alles beveiligd"</string>
+    <string name="txt_active" formatted="false">"actief"</string>
+    <string name="txt_devices_discovered" formatted="false">"Apparaten ontdekt"</string>
+    <string name="txt_no_devices_to_add" formatted="false">"Geen apparaten om toe te voegen"</string>
+    <string name="txt_h_mm_a" formatted="false">"HH:mm"</string>
+    <string name="txt_mmmm_d_yyyy_at_h_mm_a" formatted="false">"d MMMM yyyy 'om' HH:mm"</string>
+    <string name="txt_tomorrow" formatted="false">"Morgen"</string>
+    <string name="txt_eeee_mmmm_d" formatted="false">"EEEE d MMMM"</string>
+    <string name="txt_all_on" formatted="false">"Alles aan"</string>
+    <string name="txt_updates" formatted="false">"Updates"</string>
+    <string name="txt_1_update_available" formatted="false">"1 update beschikbaar"</string>
+    <string name="txt_no_updates" formatted="false">"Geen updates"</string>
+    <string name="txt_repairs" formatted="false">"Reparaties"</string>
+    <string name="txt_1_issue" formatted="false">"1 probleem"</string>
+    <string name="txt_no_issues" formatted="false">"Geen problemen"</string>
+    <string name="txt_turned_on" formatted="false">"ingeschakeld"</string>
+    <string name="txt_turned_off" formatted="false">"uitgeschakeld"</string>
+    <string name="txt_became_unavailable" formatted="false">"werd onbeschikbaar"</string>
+    <string name="txt_was_opened" formatted="false">"werd geopend"</string>
+    <string name="txt_was_closed" formatted="false">"werd gesloten"</string>
+    <string name="txt_was_locked" formatted="false">"werd vergrendeld"</string>
+    <string name="txt_was_unlocked" formatted="false">"werd ontgrendeld"</string>
+    <string name="txt_arrived_home" formatted="false">"kwam thuis"</string>
+    <string name="txt_left_home" formatted="false">"ging van huis"</string>
+    <string name="txt_no_entries" formatted="false">"Geen items"</string>
+    <string name="txt_eeee_mmmm_d_yyyy" formatted="false">"EEEE · d MMMM yyyy"</string>
+    <string name="txt_no_data_to_show_all_entities_are_hidden" formatted="false">"Geen gegevens om weer te geven. Alle entiteiten zijn verborgen of hebben een waarde van nul."</string>
+    <string name="txt_loading" formatted="false">"Laden..."</string>
+    <string name="txt_self_sufficiency" formatted="false">"Zelfvoorziening"</string>
+    <string name="txt_self_sufficiency_couldn_t_be_calculated" formatted="false">"Zelfvoorziening kon niet worden berekend"</string>
+    <string name="txt_self_consumed_solar_energy" formatted="false">"Zelf verbruikte zonne-energie"</string>
+    <string name="txt_you_have_not_produced_any_solar_energy" formatted="false">"Je hebt geen zonne-energie geproduceerd"</string>
+    <string name="txt_self_consumed_solar_energy_couldn_t_be_c" formatted="false">"Zelf verbruikte zonne-energie kon niet worden berekend"</string>
+    <string name="txt_net_exported_to_the_grid" formatted="false">"Netto teruggeleverd aan het net"</string>
+    <string name="txt_net_imported_from_the_grid" formatted="false">"Netto afgenomen van het net"</string>
+    <string name="txt_battery_charged" formatted="false">"Batterij geladen"</string>
+    <string name="txt_exported_to_grid" formatted="false">"Teruggeleverd aan het net"</string>
+    <string name="txt_solar" formatted="false">"Zon"</string>
+    <string name="txt_battery" formatted="false">"Batterij"</string>
+    <string name="txt_grid" formatted="false">"Net"</string>
+    <string name="txt_there_is_no_data_to_show" formatted="false">"Er zijn geen gegevens om weer te geven."</string>
+    <string name="txt_grid_energy_balance" formatted="false">"Energiebalans net"</string>
+    <string name="txt_mmm_d" formatted="false">"d MMM"</string>
+    <string name="txt_eee_mmm_d" formatted="false">"EEE d MMM"</string>
+    <string name="txt_compare" formatted="false">"Vergelijken"</string>
+    <string name="txt_non_fossil_energy_consumed" formatted="false">"Niet-fossiele energie verbruikt"</string>
+    <string name="txt_non_fossil_energy_consumed_couldn_t_be_c" formatted="false">"Verbruikte niet-fossiele energie kon niet worden berekend"</string>
+    <string name="txt_consumption" formatted="false">"Verbruik"</string>
+    <string name="txt_untracked_consumption" formatted="false">"Niet-gemeten verbruik"</string>
+    <string name="txt_solar_total" formatted="false">"Zon totaal"</string>
+    <string name="txt_battery_total" formatted="false">"Batterij totaal"</string>
+    <string name="txt_grid_total" formatted="false">"Net totaal"</string>
+    <string name="txt_source" formatted="false">"Bron"</string>
+    <string name="txt_energy" formatted="false">"Energie"</string>
+    <string name="txt_cost" formatted="false">"Kosten"</string>
+    <string name="txt_other" formatted="false">"Overig"</string>
+    <string name="txt_home" formatted="false">"Thuis"</string>
+    <string name="txt_there_is_no_data_for_this_period" formatted="false">"Er zijn geen gegevens voor deze periode."</string>
+    <string name="txt_wrong" formatted="false">"Fout"</string>
+    <string name="txt_search_devices" formatted="false">"Apparaten zoeken"</string>
+    <string name="txt_search_entities" formatted="false">"Entiteiten zoeken"</string>
+    <string name="txt_search" formatted="false">"Zoeken"</string>
+    <string name="txt_no_results" formatted="false">"Geen resultaten"</string>
+    <string name="txt_en_us" formatted="false">"nl-NL"</string>
+    <string name="txt_microphone_permission_missing" formatted="false">"Microfoontoestemming ontbreekt"</string>
+    <string name="txt_dictation_failed" formatted="false">"Dicteren mislukt"</string>
+    <string name="txt_no_connection_to_ha" formatted="false">"Geen verbinding met HA"</string>
+    <string name="txt_microphone_not_available" formatted="false">"Microfoon niet beschikbaar"</string>
+    <string name="txt_dictation" formatted="false">"Dicteren: "</string>
+    <string name="txt_speak_now" formatted="false">"Spreek nu …"</string>
+    <string name="sum_light" formatted="false">"Lampen"</string>
+    <string name="sum_climate" formatted="false">"Klimaat"</string>
+    <string name="sum_security" formatted="false">"Beveiliging"</string>
+    <string name="sum_maintenance" formatted="false">"Onderhoud"</string>
+    <string name="sum_alerts" formatted="false">"Waarschuwingen"</string>
+    <string name="sum_media_players" formatted="false">"Mediaspelers"</string>
+    <string name="sum_energy" formatted="false">"Energie vandaag"</string>
+    <string name="sum_persons" formatted="false">"Aanwezigheid"</string>
+    <string name="sum_persons_home_one" formatted="false">"%1$d persoon thuis"</string>
+    <string name="sum_persons_home" formatted="false">"%1$d personen thuis"</string>
+    <string name="disc_one" formatted="false">"%1$d apparaat om toe te voegen"</string>
+    <string name="disc_many" formatted="false">"%1$d apparaten om toe te voegen"</string>
+    <string name="log_changed_to" formatted="false">"gewijzigd naar %1$s"</string>
+    <string name="log_today" formatted="false">"Vandaag · %1$s"</string>
+    <string name="log_yesterday" formatted="false">"Gisteren · %1$s"</string>
+    <string name="in_second" formatted="false">"Over %1$d seconde"</string>
+    <string name="in_seconds" formatted="false">"Over %1$d seconden"</string>
+    <string name="in_minute" formatted="false">"Over %1$d minuut"</string>
+    <string name="in_minutes" formatted="false">"Over %1$d minuten"</string>
+    <string name="in_hour" formatted="false">"Over %1$d uur"</string>
+    <string name="in_hours" formatted="false">"Over %1$d uur"</string>
+    <string name="in_day" formatted="false">"Over %1$d dag"</string>
+    <string name="in_days" formatted="false">"Over %1$d dagen"</string>
+    <string name="ago_sec" formatted="false">"%1$d sec. geleden"</string>
+    <string name="ago_min" formatted="false">"%1$d min. geleden"</string>
+    <string name="ago_hr" formatted="false">"%1$d uur geleden"</string>
+    <string name="ago_days" formatted="false">"%1$d dagen geleden"</string>
+    <string name="n_of_m_on" formatted="false">"%1$d van %2$d aan"</string>
+    <string name="n_updates" formatted="false">"%1$d updates beschikbaar"</string>
+    <string name="n_issues" formatted="false">"%1$d problemen"</string>
+    <string name="cal_busy" formatted="false">"Bezet"</string>
+    <string name="cal_all_day" formatted="false">"Hele dag"</string>
+    <string name="cal_no_events" formatted="false">"Geen afspraken"</string>
+    <string name="enter_pin" formatted="false">"Voer pincode in"</string>
+    <string name="enter_password" formatted="false">"Voer wachtwoord in"</string>
+    <string name="range_day" formatted="false">"Dag"</string>
+    <string name="range_week" formatted="false">"Week"</string>
+    <string name="range_month" formatted="false">"Maand"</string>
+    <string name="range_year" formatted="false">"Jaar"</string>
+    <string name="energy_compared" formatted="false">"Vergeleken met %1$s – %2$s\nVerbruik: "</string>
+    <string name="energy_no_data_yet" formatted="false">"Er zijn geen gegevens om weer te geven. Het kan tot 2 uur duren voordat nieuwe gegevens binnenkomen nadat je je energiedashboard hebt geconfigureerd."</string>
+    <string name="energy_production" formatted="false">"Productie %1$s"</string>
+    <string name="energy_forecast" formatted="false">"Voorspelling %1$s"</string>
+    <string name="todo_open" formatted="false">"%1$d open"</string>
+    <string name="alarm_arm_home" formatted="false">"Inschakelen thuis"</string>
+    <string name="alarm_arm_away" formatted="false">"Inschakelen afwezig"</string>
+    <string name="alarm_arm_night" formatted="false">"Inschakelen nacht"</string>
+    <string name="alarm_arm_vacation" formatted="false">"Inschakelen vakantie"</string>
+    <string name="alarm_custom_bypass" formatted="false">"Aangepast overbruggen"</string>
+    <string name="alarm_disarm" formatted="false">"Uitschakelen"</string>
+    <string name="ntf_unmute_this" formatted="false">"Meld me dit weer"</string>
+    <string name="ntf_mute_this" formatted="false">"Deze melding dempen"</string>
+    <string name="ntf_mute_all_running" formatted="false">"Alle huidige meldingen dempen (%1$d)"</string>
+    <string name="ntf_mute_all_for" formatted="false">"Alle meldingen dempen voor"</string>
+    <string name="ntf_15min" formatted="false">"15 min"</string>
+    <string name="ntf_1h" formatted="false">"1 u"</string>
+    <string name="ntf_4h" formatted="false">"4 u"</string>
+    <string name="ntf_until7" formatted="false">"Tot 7:00"</string>
+    <string name="ntf_unmute_with" formatted="false">"Dempen opheffen (%1$s)"</string>
+    <string name="ntf_cancel" formatted="false">"Annuleren"</string>
+    <string name="ntf_less" formatted="false">"Minder"</string>
+    <string name="ntf_clear_all" formatted="false">"Alles wissen"</string>
+    <string name="ntf_unmute_short" formatted="false">"Weer melden"</string>
+    <string name="ntf_this" formatted="false">"Deze"</string>
+    <string name="ntf_all_running" formatted="false">"Alle huidige (%1$d)"</string>
+    <string name="ntf_lift" formatted="false">"Opheffen"</string>
+    <string name="err_generic" formatted="false">"Fout"</string>
+    <string name="voice_no_connection" formatted="false">"Spraakassistent: geen verbinding met HA"</string>
+    <string name="voice_listening" formatted="false">"Luisteren …"</string>
+    <string name="voice_error" formatted="false">"Spraakassistent: %1$s"</string>
+    <string name="approve_key" formatted="false">"Aangemeld zonder geldige sleutel – keur deze goed in Home Assistant onder Instellingen → Reparaties"</string>
+    <string name="approve_wait" formatted="false">"Wachten op goedkeuring in Home Assistant (Instellingen → Reparaties)"</string>
+    <string name="conn_lost" formatted="false">"Verbinding met HA verbroken"</string>
+    <string name="conn_silent" formatted="false">"geen gegevens sinds %1$d s"</string>
+    <string name="conn_no_token" formatted="false">"geen geldige toegang"</string>
+    <string name="conn_error" formatted="false">"Fout: %1$s"</string>
+    <string name="conn_retry" formatted="false">"%1$s – nieuwe poging over %2$d s"</string>
+    <string name="conn_ok" formatted="false">"verbonden"</string>
+    <string name="conn_token_rejected" formatted="false">"Token geweigerd – opnieuw aanmelden"</string>
+    <string name="conn_token_invalid" formatted="false">"Token ongeldig: %1$s"</string>
+</resources>
