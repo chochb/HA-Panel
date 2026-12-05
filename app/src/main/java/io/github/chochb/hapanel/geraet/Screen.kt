@@ -43,6 +43,8 @@ object Screen : SensorEventListener {
         "/sys/devices/platform/leds-mt65xx/leds/lcd-backlight/brightness",
         "/sys/devices/platform/sprd_backlight/backlight/sprd_backlight/brightness",
         "/sys/devices/platform/backlight/backlight/backlight/brightness",
+        // ab 2.32: Rockchip (NSPanel Pro); root-only there → system brightness and timeout like the X2i
+        "/sys/class/backlight/backlight/brightness",
     )
     private val handler = Handler(Looper.getMainLooper())
     private var act: Activity? = null
@@ -480,6 +482,18 @@ object Screen : SensorEventListener {
         else if (!light && lightRegistered) { sm.getDefaultSensor(Sensor.TYPE_LIGHT)?.let { sm.unregisterListener(this, it) }; lightRegistered = false; lux = -1f }
     }
 
+    /**
+     * ab 2.32: touch on the raw touchscreen node (Hardware, NSPanel Pro). Only while Android has switched the display
+     * off (timeout): then no MotionEvent reaches the view, so wake like a touch would.
+     */
+    fun onRawTouch() {
+        val a = act ?: return
+        if (on || !wakeTouch) return
+        val pm = a.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager ?: return
+        if (pm.isInteractive) return
+        setOn(true, "Berührung")
+    }
+
     /** Annäherung erkannt: Bildschirm wecken (Android-Sensor hier, gpio F5 am XL/X2i über Hardware, ab 2.07). */
     fun onNear() {
         handler.post { if (act != null) wake(proximityTarget, "Annäherung") }
@@ -500,6 +514,8 @@ object Screen : SensorEventListener {
     override fun onSensorChanged(e: SensorEvent) {
         when (e.sensor.type) {
             Sensor.TYPE_PROXIMITY -> {
+                // ab 2.32: reflectance sensors (NSPanel Pro) are evaluated by Hardware, which calls onNear()
+                if (Hardware.reflectance) return
                 val near = e.values[0] < e.sensor.maximumRange
                 if (near) onNear()
             }

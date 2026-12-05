@@ -40,10 +40,17 @@ import java.nio.ByteOrder
  * Näherung sonst „frei“. Der nächste echte Messwert ersetzt ihn.
  */
 object Hardware : SensorEventListener {
-    /** Modell wie ShellyElevate `DeviceModel` (Codename bzw. SKU in Build.MODEL/DEVICE/PRODUCT). */
+    /**
+     * Device profile (codename or SKU in Build.MODEL/DEVICE/PRODUCT). Ab 2.32 not only Shelly: [vendor] and [title]
+     * for the device name in HA, own relay nodes ([relayFiles], null = Shelly nodes), proximity as raw reflectance
+     * ([reflectance]) and a world-readable touchscreen node ([touchNode]) that wakes a display switched off by Android.
+     */
     data class Model(val name: String, val sku: String, val tempOffset: Double, val humOffset: Double,
                      val buttons: Int, val inputs: Int, val relays: Int, val invertRelay: Boolean = false,
-                     val power: Boolean = false, val invertProximity: Boolean = false)
+                     val power: Boolean = false, val invertProximity: Boolean = false,
+                     val vendor: String = "Shelly", val title: String = "",
+                     val relayFiles: List<List<String>>? = null, val reflectance: Boolean = false,
+                     val touchNode: String? = null)
 
     private val MODELS = listOf(
         Model("Stargate", "SAWD-0A1XX10EU1", -2.7, 7.0, 0, 1, 1),
@@ -54,12 +61,22 @@ object Hardware : SensorEventListener {
         Model("Jenna", "SAWD-5A1XX10EU0", 0.0, 0.0, 0, 1, 2, invertProximity = true),  // X2i ohne Ein/Aus-Taste (HP-082)
         Model("Cally", "SAWD-6A1XX10EU0", 0.0, 0.0, 4, 1, 2, power = true),
         Model("Dayna", "SAWD-6A0XX0EU0", 0.0, 0.0, 0, 0, 0, power = true),
+        // ab 2.32: Sonoff NSPanel Pro 86 (Gen1, Rockchip PX30, Android 8.1). Values from public reports of other
+        // projects, not measured here: relays on GPIO 114/115 (sysfs, app-writable; never touch GPIO 113), no buttons,
+        // no climate sensor, proximity = reflectance, backlight root-only (Screen: system brightness + timeout),
+        // touchscreen event1 readable.
+        Model("NSPanelPro", "px30_evb", 0.0, 0.0, 0, 0, 2, vendor = "Sonoff", title = "NSPanel Pro",
+            relayFiles = listOf(listOf("/sys/class/gpio/gpio114/value"), listOf("/sys/class/gpio/gpio115/value")),
+            reflectance = true, touchNode = "/dev/input/event1"),
     )
 
     val model: Model? by lazy {
         val f = listOf(Build.MODEL, Build.DEVICE, Build.PRODUCT).map { (it ?: "").trim().lowercase() }
         MODELS.firstOrNull { m -> m.name.lowercase() == f[0] || f.any { it.isNotEmpty() && it == m.sku.lowercase() } }
     }
+
+    /** Model name for HA: profile name for non-Shelly profiles (NSPanel Pro reports a board name), otherwise Android model. */
+    val modelId: String get() = model?.takeIf { it.vendor != "Shelly" }?.name ?: (Build.MODEL ?: "")
 
     private const val SHT3X = "/sys/devices/platform/sht3x-user/sht3x_access"
     private val RELAY_FILES = listOf(
@@ -125,6 +142,8 @@ object Hardware : SensorEventListener {
         startInput()
         startBattery(ctx.applicationContext)
         off = prefs()?.getStringSet("off", null)?.toSet() ?: emptySet()
+        prefs()?.getInt("prox_delta", -1)?.takeIf { it > 0 }?.let { reflect.delta = it }
+        startTouchWake()
         // ab 1.89 (HP-082): der Eingang meldet nur Flanken; Startwert = zuletzt gemerkter Pegel, sonst offen
         if (keyNodes > 0 && (model?.inputs ?: 0) > 0 && inputLevel == null) inputLevel = prefs()?.getBoolean("input", false) ?: false
         AppLog.add("Hardware: Modell ${model?.name ?: "unbekannt (${Build.MODEL})"}, Lux ${hasLight}, Naeherung ${hasProxSensor}/gpio ${gpioProximity}, " +
@@ -233,6 +252,7 @@ object Hardware : SensorEventListener {
             }
             Sensor.TYPE_PROXIMITY -> {
                 val v = e.values[0]
+                if (reflectance) { reflectNear(v); return }
                 val n = if (model?.invertProximity == true) v > 0f else v < e.sensor.maximumRange
                 nearMeasured = true
                 setNear(n)
@@ -243,6 +263,32 @@ object Hardware : SensorEventListener {
     override fun onAccuracyChanged(s: Sensor?, a: Int) {}
 
     private fun setNear(n: Boolean) { if (near != n) { near = n; changed() } }
+
+    // --- Reflectance proximity (ab 2.32, NSPanel Pro) ---
+
+    /** Proximity sensor reports reflectance; Screen then leaves waking to Hardware. */
+    val reflectance: Boolean get() = model?.reflectance == true
+    private val reflect = Reflectance()
+    @Volatile var proximityRaw: Float = -1f; private set
+
+    /** Threshold above the resting level (5–500), from HA (set_proximity), kept in prefs „hw“. */
+    fun setProximityDelta(d: Int) {
+        val v = d.coerceIn(Reflectance.MIN_DELTA, Reflectance.MAX_DELTA)
+        if (v == reflect.delta) return
+        reflect.delta = v
+        prefs()?.edit()?.putInt("prox_delta", v)?.apply()
+        AppLog.add("Naeherung: Schwelle $v")
+        changed()
+    }
+
+    private fun reflectNear(v: Float) {
+        proximityRaw = v
+        val was = near
+        val n = reflect.feed(v, SystemClock.elapsedRealtime())
+        nearMeasured = true
+        setNear(n)
+        if (n && was != true) Screen.onNear()
+    }
 
     /** ab 2.07: Näherung über gpio (XL/X2i) weckt den Bildschirm; Android-Sensoren hört Screen selbst ab. */
     private fun gpioNear(n: Boolean) {
@@ -270,13 +316,16 @@ object Hardware : SensorEventListener {
 
     // --- Relais (HP-040) ---
 
+    private val relayFiles: List<List<String>> get() = model?.relayFiles ?: RELAY_FILES
+
     private fun relayFile(i: Int): File? {
-        val max = model?.relays ?: RELAY_FILES.size
-        if (i < 0 || i >= max || i >= RELAY_FILES.size) return null
-        return RELAY_FILES[i].map { File(it) }.firstOrNull { it.exists() }
+        val files = relayFiles
+        val max = model?.relays ?: files.size
+        if (i < 0 || i >= max || i >= files.size) return null
+        return files[i].map { File(it) }.firstOrNull { it.exists() }
     }
 
-    fun relayCount(): Int = (0 until RELAY_FILES.size).count { relayFile(it)?.canWrite() == true }
+    fun relayCount(): Int = (0 until relayFiles.size).count { relayFile(it)?.canWrite() == true }
 
     fun relay(i: Int): Boolean? = relayFile(i)?.let { f ->
         try { f.readText().contains("1") xor (model?.invertRelay == true) } catch (_: Exception) { null }
@@ -355,6 +404,36 @@ object Hardware : SensorEventListener {
             }, "hw-input").apply { isDaemon = true; start() }
             readers.add(t)
         }
+    }
+
+    /**
+     * ab 2.32: wake from a display switched off by Android (NSPanel Pro): the touchscreen node is readable, so any
+     * touch event while Android is not interactive wakes the screen (Screen.onRawTouch). Events while the display is
+     * on are ignored here; the view handles those.
+     */
+    private fun startTouchWake() {
+        val path = model?.touchNode ?: return
+        if (!File(path).canRead()) { AppLog.add("Hardware: Touch-Knoten $path nicht lesbar"); return }
+        running = true
+        val size = if (android.os.Process.is64Bit()) 24 else 16
+        val t = Thread({
+            try {
+                DataInputStream(FileInputStream(path)).use { inp ->
+                    val buf = ByteArray(size)
+                    var last = 0L
+                    while (running) {
+                        inp.readFully(buf)
+                        val now = SystemClock.elapsedRealtime()
+                        if (now - last < 1000) continue
+                        last = now
+                        main.post { Screen.onRawTouch() }
+                    }
+                }
+            } catch (e: Exception) {
+                if (running) AppLog.add("Touch $path beendet: ${e.message}")
+            }
+        }, "hw-touch").apply { isDaemon = true; start() }
+        readers.add(t)
     }
 
     private val buttonIds: List<String> get() {
@@ -436,6 +515,8 @@ object Hardware : SensorEventListener {
     /** Ausstattung für die Integration (Anzahl Relais, Tasten/Eingänge als Ereignisquellen). */
     fun info(): JSONObject = JSONObject().put("model", model?.name ?: "").put("relays", relayCount())
         .put("buttons", JSONArray(if (keyNodes > 0) buttonIds else emptyList<String>()))
+        .put("vendor", model?.vendor ?: "").put("title", model?.title ?: "")
+        .apply { if (reflectance && (hasProxSensor || gpioProximity)) put("proximity_delta", reflect.delta) }
 
     /** Aktueller Zustand („hw“ in device/state). */
     fun state(): JSONObject {
@@ -450,6 +531,7 @@ object Hardware : SensorEventListener {
         if ((model?.inputs ?: 0) > 0) o.put("inputs", JSONArray(listOf(if ("input_1" in off) JSONObject.NULL else inputLevel ?: JSONObject.NULL)))
         LocalThermostat.state()?.let { o.put("thermo", it) }
         batteryLevel?.let { o.put("battery", it); o.put("charging", charging == true) }
+        if (reflectance && "proximity" !in off) { o.put("proximity_delta", reflect.delta); reflect.baseline.takeIf { !it.isNaN() }?.let { o.put("proximity_base", Math.round(it).toInt()) } }
         return o
     }
 }

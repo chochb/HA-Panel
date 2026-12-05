@@ -3,6 +3,15 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.32b1 (beta)
+
+- Experimental support for the Sonoff NSPanel Pro 86 (Gen1, needs integration 1.1.0b1). Device profile from public
+  reports, not yet tested on a real unit: two relays, light sensor, proximity as reflectance with a learned resting
+  level and adjustable threshold, brightness via system settings, display off via timeout and wake on touch.
+- Device profiles carry vendor and name, so HA shows "Sonoff NSPanel Pro" instead of the board name.
+- New hardware report (diagnostics download in HA): sensors, backlight/LED/GPIO/input nodes and home apps, without
+  network addresses or serial numbers. Helps to add new displays without having one.
+
 ## 2.30 (2026-12-05)
 
 Stable release of 2.30b1–2.30b7:
