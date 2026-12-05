@@ -37,6 +37,7 @@ class Auth(private val prefs: SharedPreferences) {
     }
 
     /** Zugangstoken für die Verbindung. Blockiert (Netz) – nicht im Hauptthread aufrufen. */
+    @Synchronized
     fun accessToken(force: Boolean = false): String? {
         if (!usesRefresh) {
             problem = if (longLived.isEmpty()) "kein Zugang eingerichtet" else null
