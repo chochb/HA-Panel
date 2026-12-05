@@ -143,6 +143,13 @@ object Saver {
         val photosMode = cfg.optString("content") == "photos"
         // ab 2.29b9: Hinterlegung auf Fotos: tiles (getönte Kacheln, Standard) | scrim (weicher Verlauf) | none
         val backdrop = cfg.optString("backdrop", "tiles").takeIf { it in setOf("tiles", "scrim", "none") } ?: "tiles"
+        val clockBackdrop = cfg.optBoolean("clock_backdrop", false)
+        fun hasElement(e: String) = when (e) {
+            "weather" -> cfg.optString("weather").isNotEmpty()
+            "entities" -> (cfg.optJSONArray("entities")?.length() ?: 0) > 0
+            "media" -> (cfg.optJSONArray("media")?.length() ?: 0) > 0
+            else -> true
+        }
         val dm = a.resources.displayMetrics
         val minDim = minOf(dm.widthPixels, dm.heightPixels).toFloat()
         val fg = if (photosMode) Color.WHITE else C.TEXT
@@ -208,7 +215,7 @@ object Saver {
             clock.scaleX = scale; clock.scaleY = scale
             box.addView(clock, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
             // auf Fotos: Zifferblatt auf heller bzw. dunkler Scheibe (Theme-Farben der Uhr), damit es lesbar bleibt
-            if (photosMode && backdrop != "tiles") box.background = android.graphics.drawable.GradientDrawable().apply {
+            if (photosMode && clockBackdrop && backdrop != "tiles") box.background = android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.OVAL; setColor((C.BG and 0x00FFFFFF) or 0xCC000000.toInt())
             }
             add("clock", box, 0f, want.toInt(), want.toInt())
@@ -254,7 +261,12 @@ object Saver {
             mediaRows += MediaRow(id, row, cv, t)
             targets += row to id
         }
-        if (photosMode && backdrop != "none") scrim = Scrim(a, backdrop == "tiles", small * 0.6f).also { it.targets = cells.values.toList(); r.addView(it, FrameLayout.LayoutParams(-1, -1)) }
+        // ab 2.30b5: die Uhr steht frei auf dem Foto (Schatten); Hinterlegung nur mit „Hintergrund“ der Uhr (clock_backdrop)
+        val clockCell = cells[slot("clock")]
+        // Feld der Uhr ohne Hinterlegung, solange dort nur Uhr und Datum stehen
+        val onlyClock = clockCell != null && listOf("weather", "entities", "media").none { slot(it) == slot("clock") && hasElement(it) }
+        if (photosMode && backdrop != "none") scrim = Scrim(a, backdrop == "tiles", small * 0.6f).also {
+            it.targets = cells.values.filter { c -> clockBackdrop || !onlyClock || c !== clockCell }; r.addView(it, FrameLayout.LayoutParams(-1, -1)) }
         val grid = SlotGrid(a, cells).apply { setPadding(pad, pad, pad, pad) }
         content = grid
         r.addView(grid, FrameLayout.LayoutParams(-1, -1))

@@ -8,6 +8,8 @@ Per-card details: [changes.json](changes.json). Integration changes:
 - Fix: "Home page on wake" did nothing when the screen went to the screensaver instead of turning off (e.g. with
   "Turn off automatically" off). The home page is now also set after 10 s of screensaver; with the content
   "Dashboard page" the screensaver returns to the home page instead of the previous page.
+- Screensaver on photos: the clock has no background tile or disc by default (text shadow only); "Background" in the
+  clock editor turns it on (integration 0.63.0b5).
 
 ## 2.30b4 (beta)
 
