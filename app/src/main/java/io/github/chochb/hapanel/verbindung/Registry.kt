@@ -219,6 +219,7 @@ object Registry {
     @Synchronized fun idsIn(domains: Set<String>): List<String> = entityName.keys.filter { it.substringBefore('.') in domains }
 
     fun device(id: String) = entityDevice[id]?.let { deviceName[it] }
+    fun deviceOf(id: String): String? = entityDevice[id]
     fun area(id: String) = areaIdOf(id)?.let { areaName[it] }
 
     /** Bereich einer Entität: eigener, sonst der ihres Geräts (HA). */

@@ -28,16 +28,20 @@ object AreaCard : CardType {
     """.trimIndent())
 
     private fun displayType(c: JSONObject) = c.optString("display_type").ifEmpty { if (c.optBoolean("show_camera")) "camera" else "picture" }
-    private fun featureRows(c: JSONObject) = c.optJSONArray("features")?.length() ?: 0
+    /** computeCardFeatureRows: inline steht die erste Funktion in der Zeile, weitere darunter (bis 2 je Zeile). */
+    private fun featureRows(c: JSONObject): Int { val n = c.optJSONArray("features")?.length() ?: 0
+        return if (inline(c)) (n - 1).coerceAtLeast(0).let { b -> if (b == 0) 0 else Math.ceil(b / minOf(b, 2).toDouble()).toInt() } else n }
 
     /** vertical gilt nur bei display_type compact (hui-area-card setConfig); dann Funktionen immer unten. */
     private fun vertical(c: JSONObject) = displayType(c) == "compact" && c.optBoolean("vertical")
     private fun inline(c: JSONObject) = !vertical(c) && c.optString("features_position") == "inline"
+    private fun featureCount(c: JSONObject) = c.optJSONArray("features")?.length() ?: 0
     private fun rows(c: JSONObject) = 1 + featureRows(c) + (if (vertical(c)) 1 else 0) +
-        (if (displayType(c) != "compact") (if (inline(c) && featureRows(c) > 0) 3 else 2) else 0)
+        (if (displayType(c) != "compact") (if (inline(c) && featureCount(c) > 0) 3 else 2) else 0)
 
-    override fun defaultSize(card: JSONObject) = SectionGrid.LP(if (inline(card) && featureRows(card) > 0) 12 else 6, rows(card))
-    override fun minSize(card: JSONObject) = SectionGrid.LP(if (vertical(card)) 3 else if (inline(card) && featureRows(card) > 0) 12 else 6, rows(card))
+    // getGridOptions: inline mit Funktionen 12 Spalten, vertical min 3
+    override fun defaultSize(card: JSONObject) = SectionGrid.LP(if (inline(card) && featureCount(card) > 0) 12 else 6, rows(card))
+    override fun minSize(card: JSONObject) = SectionGrid.LP(if (inline(card) && featureCount(card) > 0) 12 else if (vertical(card)) 3 else 6, rows(card))
 
     /** Entitäten des Bereichs (eigener Bereich oder der des Geräts), ohne ausgeblendete und ohne exclude_entities. */
     fun areaEntities(p: Panel, area: String, exclude: Set<String>): List<String> =
@@ -49,7 +53,9 @@ object AreaCard : CardType {
         if (p.state(id) == null) p.subscription { c -> c.watch(id) { onFirst() } }
     }
 
-    private val SENSOR_UNIT_CLIMATE = mapOf("temperature" to "current_temperature", "humidity" to "current_humidity")
+    private val ATTR_SOURCES = mapOf("temperature" to listOf("climate" to "current_temperature"),
+        "humidity" to listOf("climate" to "current_humidity", "humidifier" to "current_humidity"))
+    private val SUM_CLASSES = setOf("power", "apparent_power", "reactive_power", "energy", "reactive_energy", "current", "gas", "monetary", "volume", "water")
 
     override fun create(card: JSONObject, p: Panel): View? {
         val ctx = p.act
@@ -124,7 +130,7 @@ object AreaCard : CardType {
             val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(ctx.dpi(12), 0, ctx.dpi(12), ctx.dpi(12)) }
             for (i in 0 until fs.length()) {
                 val f = fs.optJSONObject(i) ?: continue
-                val fv = (if (f.optString("type") == "area-controls") AreaControlsFeature.build(f, area, exclude, p, inline(card)) else null) ?: continue
+                val fv = (if (f.optString("type") == "area-controls") AreaControlsFeature.build(f, area, exclude, p, inline(card), card.optJSONObject("hp")?.optJSONObject("controls")) else null) ?: continue
                 col.addView(fv, LinearLayout.LayoutParams(MATCH, ctx.dpi(42)).apply { if (col.childCount > 0) topMargin = ctx.dpi(12) })
             }
             if (col.childCount > 0) bottom.addView(col, if (inline(card)) LinearLayout.LayoutParams(WRAP, WRAP).apply { gravity = Gravity.CENTER_VERTICAL } else LinearLayout.LayoutParams(MATCH, WRAP))
@@ -137,22 +143,46 @@ object AreaCard : CardType {
         val ents = areaEntities(p, area, exclude)
         val watch = ents.filter { Ha.domain(it) in setOf("sensor", "binary_sensor", "climate", "humidifier") }
         val update = {
-            // Sensoren: Bereichsfühler (temperature_entity_id/humidity_entity_id) zuerst, sonst Mittel gleicher Einheit
+            // wie hui-area-card _computeSensorsDisplay (HA 2026.12): Bereichsfühler (temperature/humidity_entity_id) mit
+            // formatEntityState, sonst Sensoren gleicher Einheit im Bereich (+ Klima-/Befeuchter-Attribute von Geräten ohne
+            // eigenen Sensor), Summe bei Leistung/Energie …, sonst Median; höchstens eine Nachkommastelle
             val parts = ArrayList<String>()
             for (cls in sensorClasses) {
-                val fixed = entry?.optString("${cls}_entity_id")?.takeIf { it.isNotEmpty() && it != "null" }
-                val ids = if (fixed != null) listOf(fixed) else ents.filter { Ha.domain(it) == "sensor" && p.state(it)?.attrs?.optString("device_class") == cls && Registry.categoryOf(it) == null }
-                val vals = ids.mapNotNull { e -> p.state(e)?.let { s -> s.state.toDoubleOrNull()?.let { it to s.attrs.optString("unit_of_measurement") } } }
-                if (vals.isNotEmpty()) {
-                    val unit = vals.first().second
-                    val same = vals.filter { it.second == unit }
-                    val avg = same.sumOf { it.first } / same.size
-                    val dp = if (fixed != null) Registry.precision(fixed) ?: 1 else 1
-                    parts += String.format(I18n.locale, "%.${dp}f", avg).let { if (dp > 0) it.trimEnd('0').trimEnd(',', '.') else it } + if (unit.isNotEmpty()) " $unit" else ""
-                } else SENSOR_UNIT_CLIMATE[cls]?.let { attr ->
-                    ents.firstOrNull { Ha.domain(it) in setOf("climate", "humidifier") && p.state(it)?.attrs?.has(attr) == true }?.let { e ->
-                        p.state(e)?.attrs?.optDouble(attr)?.let { v -> parts += String.format(I18n.locale, "%.1f", v).trimEnd('0').trimEnd(',', '.') + if (cls == "temperature") " °C" else " %" }
+                val fixed = entry?.optString("${cls}_entity_id")?.takeIf { cls in setOf("temperature", "humidity") && it.isNotEmpty() && it != "null" }
+                if (fixed != null) {
+                    val st = p.state(fixed)
+                    if (st != null && st.state != "unavailable" && st.state != "unknown") parts += Ha.stateText(fixed, st)
+                    continue
+                }
+                val vals = ArrayList<Double>(); var uom: String? = null; val devs = HashSet<String>()
+                for (e in ents) {
+                    if (Ha.domain(e) != "sensor" || Registry.categoryOf(e) != null) continue
+                    val st = p.state(e) ?: continue
+                    if (st.attrs.optString("device_class") != cls) continue
+                    val v = st.state.toDoubleOrNull() ?: continue
+                    val u = st.attrs.optString("unit_of_measurement")
+                    if (uom == null) uom = u
+                    if (u == uom) { vals += v; Registry.deviceOf(e)?.let { devs += it } }
+                }
+                ATTR_SOURCES[cls]?.let { srcs ->
+                    for (e in ents) {
+                        val src = srcs.firstOrNull { it.first == Ha.domain(e) } ?: continue
+                        if (Registry.categoryOf(e) != null) continue
+                        if (Registry.deviceOf(e)?.let { it in devs } == true) continue
+                        val v = p.state(e)?.attrs?.opt(src.second)?.toString()?.toDoubleOrNull() ?: continue
+                        if (uom == null) uom = if (cls == "humidity") "%" else if (cls == "temperature") "°C" else ""
+                        vals += v
                     }
+                }
+                if (vals.isEmpty()) continue
+                val v = if (cls in SUM_CLASSES) vals.sum() else vals.sorted().let { l -> if (l.size % 2 == 0) (l[l.size / 2] + l[l.size / 2 - 1]) / 2 else l[l.size / 2] }
+                val num = java.text.NumberFormat.getNumberInstance(I18n.locale).apply { maximumFractionDigits = 1; minimumFractionDigits = 0 }.format(v)
+                val u = uom.orEmpty()
+                parts += when {
+                    u.isEmpty() -> num
+                    u == "°" -> num + u
+                    u == "%" -> if (I18n.locale.language in setOf("cs", "de", "fi", "fr", "sk", "sv")) "$num\u00A0%" else "$num%"
+                    else -> "$num\u00A0$u"
                 }
             }
             sensors.text = parts.joinToString(" · ")
@@ -172,7 +202,9 @@ object AreaCard : CardType {
         }
         // Bereichsfühler aus dem Bereich (temperature_entity_id …) zählen mit, auch wenn sie woanders zugeordnet sind
         val fixedIds = sensorClasses.mapNotNull { cls -> entry?.optString("${cls}_entity_id")?.takeIf { it.isNotEmpty() && it != "null" } }
-        val all = (watch + fixedIds).distinct()
+        val hpIds = card.optJSONObject("hp")?.optJSONArray("entities")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
+            .filter { Ha.domain(it) in setOf("sensor", "binary_sensor", "climate", "humidifier") }
+        val all = (if (hpIds.isNotEmpty()) hpIds + fixedIds else watch + fixedIds).distinct()
         val refresh = { root.post { update() } }
         for (w in all) ensure(p, w) { refresh() }
         if (all.isEmpty()) update() else for (w in all) p.bind(w) { update() }
@@ -213,10 +245,11 @@ object AreaControlsFeature : FeatureType {
         else -> COVER_ICON[ctl.removePrefix("cover-")]?.let { if (on) it.first else it.second } ?: "mdi:window-shutter"
     }
 
-    fun build(f: JSONObject, area: String, exclude: Set<String>, p: Panel, inline: Boolean): View? {
+    fun build(f: JSONObject, area: String, exclude: Set<String>, p: Panel, inline: Boolean, hpControls: JSONObject? = null): View? {
         val ctx = p.act
         val ents = AreaCard.areaEntities(p, area, exclude).filter { Registry.categoryOf(it) == null }
-        fun members(ctl: String): List<String> = ents.filter { e ->
+        // automatische Dashboards: Mitglieder je Steuerung rechnet die Integration (Geräteklasse der Abdeckungen ohne Abo bekannt)
+        fun members(ctl: String): List<String> = hpControls?.optJSONArray(ctl)?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it !in exclude } } ?: ents.filter { e ->
             if (ctl.startsWith("cover-")) Ha.domain(e) == "cover" && p.state(e)?.attrs?.optString("device_class") == ctl.removePrefix("cover-")
             else Ha.domain(e) == ctl
         }
