@@ -61,7 +61,10 @@ class Panel(val act: MainActivity) : StateSource {
     }
 
     /** Abo, das bei jedem (Neu-)Verbinden neu angelegt wird. */
-    fun subscription(make: (HaClient) -> Int) {
+    fun subscription(make0: (HaClient) -> Int) {
+        // Theme-Ebenen der Karte merken: Neuanlage nach Reconnect läuft sonst ohne Karten-/Ansichts-Theme
+        val sn = Theme.snapshot()
+        val make: (HaClient) -> Int = if (sn.empty) make0 else ({ c -> Theme.withScopes(sn) { make0(c) } })
         val sc = scope
         if (sc != null) {
             // Pop-up: nur solange offen, ohne Neuanlage nach Reconnect

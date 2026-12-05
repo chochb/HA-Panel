@@ -11,6 +11,24 @@ Per-card details: [changes.json](changes.json). Integration changes:
 - Device profiles carry vendor and name, so HA shows "Sonoff NSPanel Pro" instead of the board name.
 - New hardware report (diagnostics download in HA): sensors, backlight/LED/GPIO/input nodes and home apps, without
   network addresses or serial numbers. Helps to add new displays without having one.
+## 2.31 (2026-12-05)
+
+Stable release of 2.31b1–2.31b2:
+- View and card themes also apply to content that loads later (Graphite light: forecast highs no longer white on
+  white).
+- Screensaver: fog drawn as soft, drifting veils; weather photo caption only without the screensaver's own weather
+  display.
+
+## 2.31b2 (beta)
+
+- Screensaver weather photos: the caption ("Today · Cloudy") is only shown when the screensaver has no weather
+  display of its own; before it appeared twice for the forecast photo.
+
+## 2.31b1 (beta)
+
+- Card themes (view or card `theme`, card-mod) now also apply to content that loads later, e.g. the forecast of the
+  weather forecast card: with Graphite light the high temperatures were white on white.
+- Screensaver "Moving weather": fog is now made of soft, slowly drifting veils instead of coarse ellipses.
 
 ## 2.30 (2026-12-05)
 

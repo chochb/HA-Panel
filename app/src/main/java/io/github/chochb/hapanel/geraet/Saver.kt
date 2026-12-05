@@ -736,7 +736,8 @@ object Saver {
                 val night = phase == "night" || (slot == "now" && cond == "clear-night")
                 caption?.text = listOf(label, condName(cond)).filter { it.isNotEmpty() }.joinToString(" · ")
                 // ab 2.29b7: „Jetzt · Bewölkt“ nicht doppelt, wenn das Wetter ohnehin angezeigt wird (Vorhersage-Bild behält es)
-                caption?.visibility = if (slot == "now" && weatherText != null) View.GONE else View.VISIBLE
+                // ab 2.31b2: Bildunterschrift („Heute · Bewölkt“) nur ohne Wetteranzeige im Schoner, sonst doppelt
+                caption?.visibility = if (weatherText != null) View.GONE else View.VISIBLE
                 fx?.let { f -> f.night = night; f.phase = if (night) "night" else phase; f.cond = cond ?: "cloudy" }
                 // Fotos je Tageszeit: zuerst „zustand@phase“ (z. B. rainy@night), nachts sunny/partlycloudy → clear-night; sonst Tagfoto mit Tönung
                 val ph = if (night) "night" else phase

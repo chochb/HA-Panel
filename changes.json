@@ -3,6 +3,9 @@
   "changes": [
     {"version": "2.32b1", "date": "2026-12-05", "kind": "app", "type": "device", "text": "Experimental Sonoff NSPanel Pro 86 profile (relays GPIO 114/115, reflectance proximity with threshold, system brightness, wake on touch); device profiles report vendor and name."},
     {"version": "2.32b1", "date": "2026-12-05", "kind": "app", "type": "diagnostics", "text": "Hardware report on request (hw_report) for adding new displays; no network addresses or serial numbers."},
+    {"version": "2.31b2", "date": "2026-12-05", "kind": "app", "type": "screensaver", "text": "Weather photo caption only when the screensaver shows no weather of its own (was doubled for the forecast photo)."},
+    {"version": "2.31b1", "date": "2026-12-05", "kind": "card", "type": "weather-forecast", "text": "View/card theme and card-mod also apply to the forecast (loaded later); Graphite light highs were white on white."},
+    {"version": "2.31b1", "date": "2026-12-05", "kind": "app", "type": "screensaver", "text": "Moving weather: fog drawn as soft drifting veils (tileable noise) instead of ellipses."},
     {"version": "2.30b7", "date": "2026-12-05", "kind": "app", "type": "battery", "text": "Tablets with a battery report battery level and charging state to the integration (battery sensor, charging binary sensor); Shelly Wall Displays never."},
     {"version": "2.30b7", "date": "2026-12-05", "kind": "app", "type": "screensaver", "text": "Media cover prefers entity_picture_local (HA proxy) like the HA frontend; photos follow EXIF orientation."},
     {"version": "2.30b6", "date": "2026-12-05", "kind": "app", "type": "screensaver", "text": "Test weather: the sidebar can show photo and weather animation for a chosen condition for two minutes."},

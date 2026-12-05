@@ -1,7 +1,10 @@
 package io.github.chochb.hapanel
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -51,7 +54,6 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
         val r = Random(c.hashCode())
         val n = when { c == "pouring" -> 220; rain -> 130; snow -> 110; hail -> 90; stars -> 90; windy -> 40; else -> 0 }
         repeat(n) { parts += P(r.nextFloat(), r.nextFloat(), 0.6f + r.nextFloat() * 0.8f, 0.5f + r.nextFloat(), r.nextFloat() * 6.28f) }
-        if (fog) repeat(5) { clouds += P(r.nextFloat(), 0.05f + r.nextFloat() * 0.35f, 0.4f + r.nextFloat() * 0.6f, 0.7f + r.nextFloat() * 0.8f, 0f) }
         last = 0L
     }
 
@@ -109,10 +111,7 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
                 }
             }
         }
-        if (fog) {
-            paint.shader = LinearGradient(0f, h * 0.4f, 0f, h, Color.TRANSPARENT, Color.argb(120, 220, 220, 225), Shader.TileMode.CLAMP)
-            cv.drawRect(0f, 0f, w, h, paint); paint.shader = null
-        }
+        if (fog) drawFog(cv, w, h, t)
         if (storm) {
             if (flash <= 0f && Random.nextFloat() < dt / 6f) flash = 1f
             if (flash > 0f) {
@@ -134,6 +133,78 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
         cv.drawRect(0f, 0f, w, h, paint); paint.shader = null
     }
 
+    // ---- Nebel (2.31b1): weiche Schwaden aus kachelbarem fBm-Rauschen statt Ellipsen ----
+
+    private var fogLayers: List<Bitmap>? = null
+    private val fogPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val fogM = Matrix()
+
+    /** Zwei Schwaden-Ebenen (fern/nah) mit eigener Drift, darüber ein gleichmäßiger Schleier, unten dichter. */
+    private fun drawFog(cv: Canvas, w: Float, h: Float, t: Double) {
+        val layers = fogLayers ?: listOf(
+            fogBitmap(11, 256, 192, 3, 4, 0.30f, 0.85f),
+            fogBitmap(23, 256, 192, 2, 3, 0.05f, 1.0f)).also { fogLayers = it }
+        val dark = night || phase == "night"
+        // Schleier: Grundtrübung, Richtung Boden dichter
+        paint.shader = LinearGradient(0f, 0f, 0f, h,
+            if (dark) Color.argb(70, 70, 78, 96) else Color.argb(80, 205, 208, 212),
+            if (dark) Color.argb(120, 90, 98, 116) else Color.argb(140, 220, 222, 225), Shader.TileMode.CLAMP)
+        cv.drawRect(0f, 0f, w, h, paint); paint.shader = null
+        val speeds = floatArrayOf(0.006f, 0.014f)   // Bildbreiten pro Sekunde
+        val alphas = intArrayOf(if (dark) 120 else 170, if (dark) 140 else 200)
+        for ((i, bm) in layers.withIndex()) {
+            // gleichmäßig auf 1,6 × längere Seite vergrößern (Schwaden flach, auch im Hochformat), unten bündig,
+            // waagerecht wiederholen und driften, senkrecht leicht wiegen
+            val k = maxOf(w, h) * 1.6f / bm.width
+            val dx = ((t * speeds[i] * w * (if (i == 0) 1 else -1)) % (bm.width * k)).toFloat()
+            val dy = h - bm.height * k + (sin(t * 0.05 + i * 2.0) * h * 0.015).toFloat()
+            fogM.setScale(k, k); fogM.postTranslate(dx, dy)
+            val sh = BitmapShader(bm, Shader.TileMode.REPEAT, Shader.TileMode.CLAMP)
+            sh.setLocalMatrix(fogM)
+            fogPaint.shader = sh
+            fogPaint.alpha = alphas[i]
+            fogPaint.colorFilter = if (dark) android.graphics.PorterDuffColorFilter(Color.rgb(120, 128, 146), android.graphics.PorterDuff.Mode.MULTIPLY) else null
+            cv.drawRect(0f, 0f, w, h, fogPaint)
+        }
+        fogPaint.shader = null
+    }
+
+    /**
+     * Weißes Rauschbild mit Deckkraft aus fBm (waagerecht nahtlos kachelbar), sanft weichgezeichnet durch die
+     * Vergrößerung. [top]/[bottom]: Dichte oben/unten.
+     */
+    private fun fogBitmap(seed: Int, bw: Int, bh: Int, px: Int, py: Int, top: Float, bottom: Float): Bitmap {
+        val oct = 5
+        val pix = IntArray(bw * bh)
+        val r = Random(seed)
+        val grids = List(oct) { o -> val gx = px shl o; val gy = py shl o; Triple(gx, gy, FloatArray(gx * (gy + 1)) { r.nextFloat() }) }
+        for (j in 0 until bh) {
+            val v = j / (bh - 1f)
+            val dens = top + (bottom - top) * v * v * (3 - 2 * v)
+            for (i in 0 until bw) {
+                val u = i / bw.toFloat()
+                var sum = 0f; var amp = 1f; var tot = 0f
+                for ((gx, gy, g) in grids) {
+                    val x = u * gx; val y = v * gy
+                    val x0 = x.toInt(); val y0 = y.toInt().coerceAtMost(gy - 1)
+                    val fx = x - x0; val fy = y - y0
+                    val ax = fx * fx * (3 - 2 * fx); val ay = fy * fy * (3 - 2 * fy)
+                    val x1 = (x0 + 1) % gx; val xa = x0 % gx
+                    val a = g[y0 * gx + xa]; val b = g[y0 * gx + x1]
+                    val c = g[(y0 + 1) * gx + xa]; val d = g[(y0 + 1) * gx + x1]
+                    sum += amp * ((a + (b - a) * ax) + ((c + (d - c) * ax) - (a + (b - a) * ax)) * ay)
+                    tot += amp; amp *= 0.5f
+                }
+                // Kontrast anheben, dann weich auslaufen lassen: Schwaden mit Lücken
+                val n = ((sum / tot - 0.5f) * 2.2f + 0.5f).coerceIn(0f, 1f)
+                val s = n * n * (3 - 2 * n)
+                val al = (s * dens).coerceIn(0f, 1f)
+                pix[j * bw + i] = Color.argb((al * 255).toInt(), 255, 255, 255)
+            }
+        }
+        return Bitmap.createBitmap(pix, bw, bh, Bitmap.Config.ARGB_8888)
+    }
+
     private fun drawClouds(cv: Canvas, w: Float, h: Float, dt: Float) {
         if (clouds.isEmpty()) return
         val dark = storm || c == "pouring"
@@ -142,7 +213,7 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
             if (k.x > 1.3f) k.x = -0.4f
             val cw = w * 0.28f * k.s; val ch = cw * 0.38f
             val x = k.x * w; val y = k.y * h
-            val col = when { fog -> Color.argb(70, 230, 230, 235); dark -> Color.argb(110, 90, 95, 110); else -> Color.argb(90, 245, 247, 250) }
+            val col = if (dark) Color.argb(110, 90, 95, 110) else Color.argb(90, 245, 247, 250)
             paint.color = col
             cv.drawOval(x, y, x + cw, y + ch, paint)
             cv.drawCircle(x + cw * 0.35f, y + ch * 0.25f, ch * 0.55f, paint)
