@@ -167,7 +167,8 @@ object GrafitCardType : CardType {
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun create(card: JSONObject, p: Panel): View? {
         val hp = card.optJSONObject("hp")?.takeIf { it.has("regions") } ?: return null
-        return GrafitView(p, card, hp)
+        // a region the reader does not know must never take the app down: the card stays a placeholder then
+        return try { GrafitView(p, card, hp) } catch (e: Exception) { AppLog.add("Grafit ${card.optString("type")}: $e"); null }
     }
 }
 
@@ -304,6 +305,8 @@ class GKeyGrid(ctx: Context, private val cardPad: Int, private val fixedMin: Int
     }
 }
 
+private val G_INLINE = setOf("#t", "span", "b", "strong", "i", "em", "u", "small", "sup", "sub", "time", "abbr", "bdi", "label")
+
 /** Eine Grafit-Karte. */
 class GrafitView(private val p: Panel, private val card: JSONObject, private var hp: JSONObject) : LinearLayout(p.act) {
     private val ctx = p.act
@@ -332,7 +335,7 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
 
     fun bind(n: JSONObject) {
         hp = n
-        rebuild()
+        try { rebuild() } catch (e: Exception) { AppLog.add("Grafit live: $e") }
     }
 
     private fun regionOrder(): List<String> {
@@ -366,9 +369,7 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
     /** Textstil, der an Kinder weitergeht (Größe dp, Stärke, Farbe, Großschrift, Zeilen). */
     private data class Style(val sp: Float = 16f, val weight: Int = 400, val color: Int = 0, val caps: Boolean = false, val lines: Int = 0, val gravity: Int = Gravity.START)
 
-    private val INLINE = setOf("#t", "span", "b", "strong", "i", "em", "u", "small", "sup", "sub", "time", "abbr", "bdi", "label")
-
-    private fun isInline(n: GHtml.N): Boolean = n.tag in INLINE && n.kids.all { isInline(it) } && !n.has("led") && !n.has("gd")
+    private fun isInline(n: GHtml.N): Boolean = n.tag in G_INLINE && n.kids.all { isInline(it) } && !n.has("led") && !n.has("gd")
 
     private fun styleOf(n: GHtml.N, s: Style): Style {
         var st = if (s.color == 0) s.copy(color = pal.ink) else s
