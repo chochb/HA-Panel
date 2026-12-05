@@ -597,7 +597,7 @@ class MainActivity : Activity(), HaClient.Listener {
                 setPadding(dpi(24), dpi(24), dpi(24), dpi(24))
                 text = if (!configured) "Nicht konfiguriert.\n\nadb shell am start -n $packageName/.MainActivity " +
                     "--es url http://<ha>:8123 --es token <token> --es dashboard <url_path>"
-                else "Lade Dashboard „$dashboard“ …"
+                else layoutError?.let { "Dashboard „$dashboard“ lässt sich nicht laden:\n$it" } ?: "Lade Dashboard „$dashboard“ …"
             })
             addStatus(root)
             setContentView(frame)
@@ -759,7 +759,13 @@ class MainActivity : Activity(), HaClient.Listener {
         thermoConnection(ok)
     }
 
-    override fun onError(text: String) = notify(text)
+    /** Fehler beim Laden des Dashboards, solange keins angezeigt wird (statt endlos „Lade …“, ab 2.35b2). */
+    private var layoutError: String? = null
+
+    override fun onError(text: String) {
+        notify(text)
+        if (text.startsWith("Dashboard:") && config == null) { layoutError = text.removePrefix("Dashboard:").trim(); render() }
+    }
 
     override fun onReady() {
         val c = client ?: return
@@ -790,6 +796,7 @@ class MainActivity : Activity(), HaClient.Listener {
         val json = config.toString()
         if (json == configJson && this.config != null) return
         configJson = json
+        layoutError = null
         if (tempDashboard == null) prefs.edit().putString("layout", json).apply()
         this.config = config
         Perf.log("render", "rebuild=true why=layout")
