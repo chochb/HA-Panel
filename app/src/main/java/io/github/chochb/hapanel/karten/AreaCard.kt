@@ -127,7 +127,8 @@ object AreaCard : CardType {
         attachActions(row, p, actions(card), null, "none")
         // Funktionen (area-controls u. a.) mit Bereich als „Entität“ area.<id>
         card.optJSONArray("features")?.let { fs ->
-            val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(ctx.dpi(12), 0, ctx.dpi(12), ctx.dpi(12)) }
+            // inline (ha-tile-container features-inline): rechts in der Kachelzeile, senkrecht mittig, Rand nur rechts
+            val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; if (inline(card)) setPadding(0, 0, ctx.dpi(10), 0) else setPadding(ctx.dpi(12), 0, ctx.dpi(12), ctx.dpi(12)) }
             for (i in 0 until fs.length()) {
                 val f = fs.optJSONObject(i) ?: continue
                 val fv = (if (f.optString("type") == "area-controls") AreaControlsFeature.build(f, area, exclude, p, inline(card), card.optJSONObject("hp")?.optJSONObject("controls")) else null) ?: continue
@@ -135,7 +136,10 @@ object AreaCard : CardType {
             }
             if (col.childCount > 0) bottom.addView(col, if (inline(card)) LinearLayout.LayoutParams(WRAP, WRAP).apply { gravity = Gravity.CENTER_VERTICAL } else LinearLayout.LayoutParams(MATCH, WRAP))
         }
-        root.addView(bottom, LinearLayout.LayoutParams(MATCH, if (vert) 0 else WRAP, if (vert) 1f else 0f))
+        // compact: Kachelzeile füllt die Karte (Inhalt senkrecht mittig wie ha-tile-container)
+        val fill = vert || type == "compact"
+        if (fill && !vert) bottom.gravity = Gravity.CENTER_VERTICAL
+        root.addView(bottom, LinearLayout.LayoutParams(MATCH, if (fill) 0 else WRAP, if (fill) 1f else 0f))
 
         // Sensoren und Warnungen – über alle Entitäten des Bereichs (wie HA _computeSensorsDisplay/_computeActiveAlertStates)
         val sensorClasses = card.optJSONArray("sensor_classes").toList()
