@@ -3,6 +3,11 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.32b3 (beta)
+
+- Screensaver: *Test time of day* from the sidebar (needs integration 1.1.0b3) – weather, theme and own photos as at
+  morning, day, evening or night for 2 minutes.
+
 ## 2.32b2 (beta)
 
 - Screensaver › Own photos by time of day (needs integration 1.1.0b2): with the trigger *On time-of-day change*, only

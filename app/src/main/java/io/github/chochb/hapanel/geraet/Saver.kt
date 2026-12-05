@@ -499,7 +499,7 @@ object Saver {
         // ab 2.30b3: mehrere Themen; mit Auslöser Tageszeit passende Fotos zu Morgen, Tag, Abend, Nacht
         val arr = cfg.optJSONArray("motif_topics")
         val topics = (0 until (arr?.length() ?: 0)).map { arr!!.optString(it) }.filter { it.isNotEmpty() }.ifEmpty { listOf(cfg.optString("motif_topic", "nature")) }
-        val phase = if (changePhase()) phaseNow(a, null) else null
+        val phase = if (changePhase() || testPhaseNow() != null) phaseNow(a, null) else null
         val req = JSONObject().put("type", "hapanel/device/motif_photos").put("topics", org.json.JSONArray(topics)).put("orientation", orient)
         phase?.let { req.put("phase", it) }
         pixabay(a, "topic|${topics.joinToString(",")}|$orient|$phase", "Motiv-Fotos Pixabay", req, cb)
@@ -553,6 +553,24 @@ object Saver {
     }
 
     private fun testNow(): String? = testCond?.takeIf { System.currentTimeMillis() < testUntil }
+
+    /** ab 2.32b3: Tageszeit testen (Konfigseite): dawn|day|dusk|night für 2 Minuten statt des Sonnenstands, leer = Ende */
+    private var testPhase: String? = null
+    private var testPhaseUntil = 0L
+    private val testPhaseEnd = Runnable { testPhase = null; if (root != null) { forceNew = true; showPhoto() } }
+
+    fun testTimeOfDay(phase: String?) {
+        handler.removeCallbacks(testPhaseEnd)
+        testPhase = phase?.takeIf { it in setOf("dawn", "day", "dusk", "night") }
+        testPhaseUntil = System.currentTimeMillis() + TEST_MS
+        if (testPhase != null) handler.postDelayed(testPhaseEnd, TEST_MS)
+        AppLog.add("Bildschirmschoner: Tageszeit testen ${testPhase ?: "aus"}")
+        if (root == null) return
+        forceNew = true
+        showPhoto()
+    }
+
+    private fun testPhaseNow(): String? = testPhase?.takeIf { System.currentTimeMillis() < testPhaseUntil }
 
     /** gewähltes Foto je Platz (now/day) und Suchbegriff: bleibt, bis sich das Wetter ändert */
     private val wxChosen = HashMap<String, Pair<String, String>>()
@@ -620,6 +638,7 @@ object Saver {
 
     /** ab 2.27b3: Tageszeit aus der Sonnenhöhe (Morgen/Abend = -6° … 8°): day | dawn | dusk | night */
     private fun phaseNow(a: MainActivity, cond: String?): String {
+        testPhaseNow()?.let { return it }
         val sun = if (a.panelReady) a.panel.state("sun.sun") else null
         val elev = sun?.attrs?.optDouble("elevation", Double.NaN)?.takeUnless { it.isNaN() }
         return when {
@@ -667,7 +686,7 @@ object Saver {
         if (!ents) { lastChange = now; lastKey = key }
         val stay = ents && !forceNew && entItem != null && entItem in photos && now - entShownAt < every
         // ab 2.32b2: eigene Fotos mit Auslöser Tageszeit nur aus dem passenden Ordner/Namen (PhotoPhase)
-        if (!stay && source() == "own" && changePhase()) photoIdx = PhotoPhase.next(photos, phaseNow(a, null), photoIdx)
+        if (!stay && source() == "own" && (changePhase() || testPhaseNow() != null)) photoIdx = PhotoPhase.next(photos, phaseNow(a, null), photoIdx)
         val item = if (stay) entItem!! else photos[photoIdx % photos.size].also { photoIdx = (photoIdx + 1) % photos.size }
         if (ents) { if (!stay) { entItem = item; entShownAt = now }; forceNew = false }
         val dm = a.resources.displayMetrics
