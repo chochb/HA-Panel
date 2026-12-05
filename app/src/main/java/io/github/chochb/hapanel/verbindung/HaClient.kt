@@ -366,7 +366,8 @@ class HaClient(
         val s = ws ?: return -1
         if (!authOk) return -1
         val id = nextId++
-        callbacks[id] = cb
+        val sn = Theme.snapshot()
+        callbacks[id] = if (sn.empty) cb else ({ ok, r -> Theme.withScopes(sn) { cb(ok, r) } })
         s.send(payload.put("id", id).toString())
         return id
     }
@@ -376,8 +377,10 @@ class HaClient(
         val s = ws ?: return -1
         if (!authOk) return -1
         val id = nextId++
-        eventHandlers[id] = onEvent
-        if (onResult != null) callbacks[id] = onResult
+        // Element-Variablen (Karten-/Ansichts-Theme, card-mod) gelten auch in späteren Ereignissen (2.31b1)
+        val sn = Theme.snapshot()
+        eventHandlers[id] = if (sn.empty) onEvent else ({ ev -> Theme.withScopes(sn) { onEvent(ev) } })
+        if (onResult != null) callbacks[id] = if (sn.empty) onResult else ({ ok, r -> Theme.withScopes(sn) { onResult(ok, r) } })
         s.send(payload.put("id", id).toString())
         return id
     }
