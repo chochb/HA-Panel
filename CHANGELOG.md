@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.30b1 (beta)
+
+- Fix: screensaver photos (Pixabay, media) and other Home Assistant images went black about 30 minutes after
+  connecting. Images now use a fresh access token for every request and retry once on 401 (before, the token was only
+  updated when the WebSocket reconnected).
+
 ## 2.29 (2026-12-05)
 
 Stable release of 2.29b1–2.29b14:
