@@ -190,4 +190,15 @@
     <string name="settings_action_script" formatted="false">"Uruchom skrypt"</string>
     <string name="settings_action_service" formatted="false">"Wykonaj akcję"</string>
     <string name="settings_action_entity" formatted="false">"Otwórz encję"</string>
+    <string name="settings_action_toggle" formatted="false">"Przełącz encję"</string>
+    <string name="settings_action_view" formatted="false">"Otwórz widok"</string>
+    <string name="settings_action_dashboard" formatted="false">"Otwórz pulpit"</string>
+    <string name="settings_action_screen" formatted="false">"Ekran wł./wył."</string>
+    <string name="settings_key_button">"Przycisk %1$d"</string>
+    <string name="settings_key_power" formatted="false">"Przycisk zasilania"</string>
+    <string name="settings_key_input" formatted="false">"Wejście przełącznika"</string>
+    <string name="settings_press_short" formatted="false">"krótko"</string>
+    <string name="settings_press_double" formatted="false">"podwójnie"</string>
+    <string name="settings_press_triple" formatted="false">"potrójnie"</string>
+    <string name="settings_press_long" formatted="false">"długo"</string>
 </resources>

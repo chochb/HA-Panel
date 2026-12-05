@@ -28,7 +28,7 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
     val name = prefs.getString("name", "")?.ifEmpty { null } ?: "${Hardware.modelId} · $dashboard"
     val payload = JSONObject().put("type", "hapanel/device/subscribe").put("device_id", id).put("name", name)
         .put("model", Hardware.modelId).put("width", dm.widthPixels).put("height", dm.heightPixels)
-        .put("density", dm.density.toDouble()).put("app_version", BuildConfigLite.VERSION).put("dashboard", dashboard)
+        .put("density", dm.density.toDouble()).put("app_version", BuildConfigLite.VERSION).put("dashboard", homeDashboard)
     deviceId = id
     if (withCaps) payload.put("theme", Theme.stateJson())   // ab Integration 0.7.0; aeltere lehnt ab -> ohne erneut
     if (level >= 2) payload.put("network", Stats.network()).put("takes_over", org.json.JSONArray(Stats.takesOver(this)))   // ab Integration 0.9.0
@@ -142,6 +142,8 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
             "set_gestures" -> runOnUiThread {
                 val a = ev.optJSONArray("gestures") ?: org.json.JSONArray()
                 Gestures.save((0 until a.length()).mapNotNull { Gestures.Combo.of(a.optJSONObject(it)) }, remote = true)
+                // ab 2.34: Tastenbelegung (Integration ab 1.3.0)
+                ev.optJSONArray("keys")?.let { k -> Gestures.saveKeys((0 until k.length()).mapNotNull { Gestures.KeyBind.of(k.optJSONObject(it)) }) }
                 if (viewIndex == SETTINGS_INDEX) refreshSettingsPage()
             }
             "voice_event" -> runOnUiThread { onVoiceEvent(ev) }
@@ -291,6 +293,7 @@ internal fun MainActivity.setDashboard(ev: JSONObject) {
     c.request(res.put("ok", true).put("dashboard", path)) { _, _ -> }
     AppLog.add("Dashboard von der Integration: $path")
     handler.postDelayed({
+        tempDashboard = null
         prefs.edit().putString("dashboard", path).remove("layout").apply()
         stopClient()
         subscribedIds = emptySet()

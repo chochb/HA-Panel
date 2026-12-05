@@ -190,4 +190,15 @@
     <string name="settings_action_script" formatted="false">"Script uitvoeren"</string>
     <string name="settings_action_service" formatted="false">"Actie uitvoeren"</string>
     <string name="settings_action_entity" formatted="false">"Entiteit openen"</string>
+    <string name="settings_action_toggle" formatted="false">"Entiteit schakelen"</string>
+    <string name="settings_action_view" formatted="false">"Weergave openen"</string>
+    <string name="settings_action_dashboard" formatted="false">"Dashboard openen"</string>
+    <string name="settings_action_screen" formatted="false">"Scherm aan/uit"</string>
+    <string name="settings_key_button">"Knop %1$d"</string>
+    <string name="settings_key_power" formatted="false">"Aan/uit-knop"</string>
+    <string name="settings_key_input" formatted="false">"Schakelaaringang"</string>
+    <string name="settings_press_short" formatted="false">"kort"</string>
+    <string name="settings_press_double" formatted="false">"dubbel"</string>
+    <string name="settings_press_triple" formatted="false">"drievoudig"</string>
+    <string name="settings_press_long" formatted="false">"lang"</string>
 </resources>

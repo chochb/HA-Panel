@@ -190,4 +190,15 @@
     <string name="settings_action_script" formatted="false">Run script</string>
     <string name="settings_action_service" formatted="false">Run action</string>
     <string name="settings_action_entity" formatted="false">Open entity</string>
+    <string name="settings_action_toggle" formatted="false">"Toggle entity"</string>
+    <string name="settings_action_view" formatted="false">"Open view"</string>
+    <string name="settings_action_dashboard" formatted="false">"Open dashboard"</string>
+    <string name="settings_action_screen" formatted="false">"Screen on/off"</string>
+    <string name="settings_key_button">"Button %1$d"</string>
+    <string name="settings_key_power" formatted="false">"Power button"</string>
+    <string name="settings_key_input" formatted="false">"Switch input"</string>
+    <string name="settings_press_short" formatted="false">"short"</string>
+    <string name="settings_press_double" formatted="false">"double"</string>
+    <string name="settings_press_triple" formatted="false">"triple"</string>
+    <string name="settings_press_long" formatted="false">"long"</string>
 </resources>

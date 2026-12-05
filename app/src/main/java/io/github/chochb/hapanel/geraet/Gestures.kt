@@ -29,11 +29,12 @@ object Gestures {
     /** Systemfunktionen (Wert von action); "ha" = als Ereignis „Geste“ an HA senden. Ab 2.29 (HP-108) auch Schoner,
      *  Bildschirm aus und – nur über den Gesten-Builder der Integration – Skript, Dienst, Entität öffnen. */
     val ACTIONS = listOf("ha", "restart", "settings", "home", "reconnect", "saver", "screen_off")
-    val HA_ACTIONS = listOf("script", "service", "entity")
+    val HA_ACTIONS = listOf("script", "service", "entity", "toggle", "view", "dashboard", "screen")
     fun actionLabel(a: String) = when (a) {
         "ha" -> "An HA senden"; "restart" -> "App neu starten"; "settings" -> "Einstellungen öffnen"
         "home" -> "Startansicht"; "reconnect" -> "Neu verbinden"; "saver" -> "Bildschirmschoner"; "screen_off" -> "Bildschirm aus"
-        "script" -> "Skript ausführen"; "service" -> "Dienst ausführen"; "entity" -> "Entität öffnen"; else -> a
+        "script" -> "Skript ausführen"; "service" -> "Dienst ausführen"; "entity" -> "Entität öffnen"
+        "toggle" -> "Entität umschalten"; "view" -> "Ansicht öffnen"; "dashboard" -> "Dashboard öffnen"; "screen" -> "Bildschirm an/aus"; else -> a
     }
 
     /** Werkseinstellung: Notfall-Neustart wie im Auftrag (5× Tippen, dann nach unten wischen). */
@@ -54,6 +55,25 @@ object Gestures {
             }
         }
     }
+
+    /**
+     * ab 2.34: Belegung einer Hardware-Taste (Quelle button_1…button_4, power, input_1; Druck short, double, triple, long).
+     * Aktionen wie bei Gesten; das Ereignis „Taste“ an HA geht immer zusätzlich.
+     */
+    data class KeyBind(val src: String, val press: String, val action: String, val target: String = "") {
+        fun json(): JSONObject = JSONObject().put("source", src).put("press", press).put("action", action).apply {
+            if (target.isNotEmpty()) put("target", target)
+        }
+        companion object {
+            fun of(o: JSONObject?): KeyBind? {
+                o ?: return null
+                val src = o.optString("source"); val press = o.optString("press"); val action = o.optString("action")
+                if (src.isEmpty() || press !in PRESSES || action.isEmpty() || action == "ha") return null
+                return KeyBind(src, press, action, o.optString("target"))
+            }
+        }
+    }
+    val PRESSES = listOf("short", "double", "triple", "long")
 
     // --- reine Logik (Unit-Tests) ---
 
@@ -149,7 +169,21 @@ object Gestures {
         combos = if (raw == null) DEFAULTS else try {
             val a = JSONArray(raw); (0 until a.length()).mapNotNull { Combo.of(a.optJSONObject(it)) }
         } catch (e: Exception) { DEFAULTS }
+        keys = try {
+            val a = JSONArray(p.getString("keys", "[]")); (0 until a.length()).mapNotNull { KeyBind.of(a.optJSONObject(it)) }
+        } catch (e: Exception) { emptyList() }
     }
+
+    /** ab 2.34: Tastenbelegung (nur aus der Integration, Prefs „keys“). */
+    var keys: List<KeyBind> = emptyList()
+        private set
+
+    fun saveKeys(list: List<KeyBind>) {
+        keys = list
+        prefs?.edit()?.putString("keys", JSONArray(list.map { it.json() }).toString())?.apply()
+    }
+
+    fun keyFor(src: String, press: String): KeyBind? = keys.firstOrNull { it.src == src && it.press == press }
 
     /** ab 2.29: in der App geänderte Liste an die Integration (setzt MainActivity). */
     var onLocalSave: ((List<Combo>) -> Unit)? = null
