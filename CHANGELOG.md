@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.33b3 (beta)
+
+- Screensaver clock (needs integration 1.2.0b2): date inside the clock like the clock card (analog in the dial, digital
+  below the time), all dial styles of the clock card; *Background* on an analog clock is a round disc only, no tile.
+- Weather photos: the forecast photo only rotates in with the new switch *Forecast image*.
+
 ## 2.33b2 (beta)
 
 - Fix: screensaver photos followed the time of day only when the dashboard itself used `sun.sun`; otherwise the

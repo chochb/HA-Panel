@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "2.33b3", "date": "2026-12-05", "kind": "app", "type": "screensaver", "text": "Clock: date inside the clock (clock_date), round background only for analog; forecast photo only with forecast_photo."},
     {"version": "2.33b2", "date": "2026-12-05", "kind": "app", "type": "screensaver", "text": "Fix: time of day always 'day' when the dashboard did not use sun.sun; screensaver now subscribes to it."},
     {"version": "2.33b1", "date": "2026-12-05", "kind": "app", "type": "screensaver", "text": "Night photos darkened slightly even when they match the night; moving clouds/haze/fog dark at night."},
     {"version": "2.32b4", "date": "2026-12-05", "kind": "app", "type": "screensaver", "text": "Time of day in 6 steps by sun elevation (dawn twilight, sunrise, day, sunset, dusk twilight, night)."},

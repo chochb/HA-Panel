@@ -38,6 +38,7 @@ object Saver {
     private var clockText: TextView? = null
     private var clockView: View? = null
     private var dateText: TextView? = null
+    private var clockDateText: TextView? = null
     private var weatherText: TextView? = null
     private var weatherIcon: TextView? = null
     private val infoRows = mutableListOf<Pair<String, TextView>>()
@@ -205,23 +206,30 @@ object Saver {
         }
         val big = minDim * (if (photosMode) 0.16f else 0.26f)
         val small = minDim * (if (photosMode) 0.045f else 0.055f)
-        if (cfg.optString("clock") == "analog") {
+        // ab 2.33b3: Datum in der Uhr wie bei der Uhr-Karte (Wochentag, Tag, Monat, Jahr; clock_date)
+        val cdParts = cfg.optJSONArray("clock_date")?.let { j -> (0 until j.length()).map { j.optString(it) } }.orEmpty()
+        val clockDate = ClockCard.partsPattern(cdParts)
+        val analog = cfg.optString("clock") == "analog"
+        if (analog) {
             val clock = AnalogClock(a, JSONObject().put("clock_size", "large").put("face_style", cfg.optString("face_style", "numbers_upright"))
                 .put("border", cfg.optBoolean("border", true)).put("ticks", cfg.optString("ticks", "minute"))
-                .put("seconds_motion", cfg.optString("seconds_motion", "continuous")).put("show_seconds", cfg.optBoolean("seconds")), null, null)
+                .put("seconds_motion", cfg.optString("seconds_motion", "continuous")).put("show_seconds", cfg.optBoolean("seconds"))
+                .put("date_format", org.json.JSONArray(cdParts)), null, clockDate)
             val box = FrameLayout(a)
             val want = minDim * (if (photosMode) 0.32f else 0.55f) * k("clock")
             val scale = want / (220 * dm.density)
             clock.scaleX = scale; clock.scaleY = scale
             box.addView(clock, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
-            // auf Fotos: Zifferblatt auf heller bzw. dunkler Scheibe (Theme-Farben der Uhr), damit es lesbar bleibt
-            if (photosMode && clockBackdrop && backdrop != "tiles") box.background = android.graphics.drawable.GradientDrawable().apply {
+            // auf Fotos: Zifferblatt auf heller bzw. dunkler Scheibe (Theme-Farben der Uhr), damit es lesbar bleibt;
+            // ab 2.33b3 immer rund (auch bei Kacheln), ohne eckigen Rahmen
+            if (photosMode && clockBackdrop) box.background = android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.OVAL; setColor((C.BG and 0x00FFFFFF) or 0xCC000000.toInt())
             }
             add("clock", box, 0f, want.toInt(), want.toInt())
             clockView = clock
         } else {
             clockText = text(big * k("clock"), fg, "clock").also { add("clock", it, 0f) }
+            clockDate?.let { pat -> clockDateText = text(small * 1.2f * k("clock"), fg, "clock").also { it.tag = pat; add("clock", it, 0f) } }
         }
         if (cfg.optBoolean("date", true)) dateText = text(small * 1.2f * k("date"), fg, "date").also { add("date", it, small * 0.3f) }
         if (cfg.optString("weather").isNotEmpty()) {
@@ -266,7 +274,8 @@ object Saver {
         // Feld der Uhr ohne Hinterlegung, solange dort nur Uhr und Datum stehen
         val onlyClock = clockCell != null && listOf("weather", "entities", "media").none { slot(it) == slot("clock") && hasElement(it) }
         if (photosMode && backdrop != "none") scrim = Scrim(a, backdrop == "tiles", small * 0.6f).also {
-            it.targets = cells.values.filter { c -> clockBackdrop || !onlyClock || c !== clockCell }; r.addView(it, FrameLayout.LayoutParams(-1, -1)) }
+            // ab 2.33b3: Analoguhr mit Hintergrund bekommt nur die runde Scheibe, keine Kachel
+            it.targets = cells.values.filter { c -> !onlyClock || c !== clockCell || (clockBackdrop && !analog) }; r.addView(it, FrameLayout.LayoutParams(-1, -1)) }
         val grid = SlotGrid(a, cells).apply { setPadding(pad, pad, pad, pad) }
         content = grid
         r.addView(grid, FrameLayout.LayoutParams(-1, -1))
@@ -310,7 +319,7 @@ object Saver {
         val c = act?.client
         watches.forEach { c?.unsubscribe(it) }; watches.clear()
         root?.let { (it.parent as? ViewGroup)?.removeView(it) }
-        root = null; content = null; clockText = null; clockView = null; dateText = null; weatherText = null; weatherIcon = null; photo = null; photoNext = null; caption = null; scrim = null; fx = null
+        root = null; content = null; clockText = null; clockView = null; dateText = null; clockDateText = null; weatherText = null; weatherIcon = null; photo = null; photoNext = null; caption = null; scrim = null; fx = null
         infoRows.clear(); mediaRows.clear(); targets.clear(); kenBurns?.cancel(); kenBurns = null; shownUrl = null
         gridViews.clear(); entItem = null
     }
@@ -321,6 +330,7 @@ object Saver {
         clockText?.text = SimpleDateFormat((if (use12h()) "h:mm" else "HH:mm") + (if (cfg.optBoolean("seconds")) ":ss" else ""), I18n.locale).format(now)
         clockView?.invalidate(); scrim?.invalidate()
         dateText?.text = SimpleDateFormat("EEEE, d. MMMM", I18n.locale).format(now)
+        clockDateText?.let { v -> v.text = SimpleDateFormat(v.tag as String, I18n.locale).format(now) }
         if (!a.panelReady) return
         val p = a.panel
         cfg.optString("weather").ifEmpty { null }?.let { id ->
@@ -427,7 +437,8 @@ object Saver {
         if (photos.isNotEmpty()) { showPhoto(); return }
         when (source()) {
             // genau zwei Wetterfotos im Wechsel: jetzt und Tagesvorhersage (ab 18 Uhr: morgen); „bei Wetteränderung“ nur jetzt
-            "weather" -> { photos += "wx:now"; if (changeTimer()) photos += "wx:day"; showPhoto(); return }
+            // ab 2.33b3: Vorhersage-Bild nur mit Schalter forecast_photo (vorher immer mit „Nach Zeit“)
+            "weather" -> { photos += "wx:now"; if (changeTimer() && cfg.optBoolean("forecast_photo", false)) photos += "wx:day"; showPhoto(); return }
             "motif" -> { photos += "mo:"; showPhoto(); return }
             "entities" -> { photos.addAll(photoEntities().map { "ent:$it" }); showPhoto(); return }
         }
