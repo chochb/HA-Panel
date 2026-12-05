@@ -3,6 +3,10 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.30b4 (beta)
+
+- Screensaver weather photos from Pixabay: several motifs at once (needs integration 0.63.0b3).
+
 ## 2.30b3 (beta)
 
 Needs integration 0.63.0b2.

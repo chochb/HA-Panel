@@ -465,9 +465,11 @@ object Saver {
 
     private fun onlinePhotos(a: MainActivity, cond: String, phase: String, cb: (List<String>) -> Unit) {
         val orient = orientation(a)
-        val motif = cfg.optString("photo_motif", "landscape")
-        pixabay(a, "$cond|$phase|$orient|$motif", "Wetterfotos Pixabay", JSONObject().put("type", "hapanel/device/weather_photos")
-            .put("condition", cond).put("phase", phase).put("orientation", orient).put("motif", motif), cb)
+        // ab 2.30b4: mehrere Motive (Integration 0.63.0b3: photo_motifs), sonst das eine aus photo_motif
+        val arr = cfg.optJSONArray("photo_motifs")
+        val motifs = (0 until (arr?.length() ?: 0)).map { arr!!.optString(it) }.filter { it.isNotEmpty() }.ifEmpty { listOf(cfg.optString("photo_motif", "landscape")) }
+        pixabay(a, "$cond|$phase|$orient|${motifs.joinToString(",")}", "Wetterfotos Pixabay", JSONObject().put("type", "hapanel/device/weather_photos")
+            .put("condition", cond).put("phase", phase).put("orientation", orient).put("motif", motifs.first()).put("motifs", org.json.JSONArray(motifs)), cb)
     }
 
     /** ab 2.30: Quelle „Motiv“ – Pixabay-Fotos zu einem Thema (ersetzt die Zufallsfotos von picsum.photos). */
