@@ -76,7 +76,8 @@ Aufgenommen an unseren eigenen Displays (Shelly Wall Display XL) mit einer neutr
 | Gerät | Stand |
 |---|---|
 | Shelly Wall Display **X2** (Android 8.1), **X2i** und **XL** (Android 11) | ✅ getestet, täglich im Einsatz – stabil |
-| Shelly Wall Display **X1** und **X1i** | 🟡 kompatibel, noch nicht getestet – [bitte melden](https://github.com/chochb/HA-Panel-Integration/issues/new), wie es läuft |
+| Shelly Wall Display **X1i** | ✅ Nutzer-Rückmeldung ([#16](https://github.com/chochb/HA-Panel-Integration/issues/16)) |
+| Shelly Wall Display **X1** | 🟡 erste Nutzer-Rückmeldung, läuft – [bitte melden](https://github.com/chochb/HA-Panel-Integration/issues/new), wie es läuft |
 | Sonoff **NSPanel Pro** | 🔜 kommt bald |
 | Weitere Android-Wandpanels | 🔜 geplant |
 
