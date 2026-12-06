@@ -78,6 +78,7 @@ class MainActivity : Activity(), HaClient.Listener {
         Screen.attach(this)
         Notifications.attach(this)  // ab 1.76 (HP-074): Ebene für Mitteilungen über dem Inhalt
         Screen.onDensity = { handler.post { recreate() } }
+        Screen.onPrebuild = { handler.post { while (prebuiltSubs.size > subPrebuildMax) prebuiltSubs.remove(prebuiltSubs.last()); val keep = neighbours().toSet() + viewIndex + recentSubs + prebuiltSubs; for (k in pages.keys.toList()) if (k !in keep) pages.remove(k)?.panel?.clear(); handler.removeCallbacks(subPrebuild); handler.postDelayed(subPrebuild, 500) } }
         // ab 2.02 (HP-090): Bildschirm an → Startseite (erste Ansicht), offene Details schließen
         Screen.onWake = { handler.post { MoreInfo.current?.dismiss(); leaveTempDashboard(); wakeView()?.let { if (viewIndex != it) { lastSwipeDir = 0; viewIndex = it; viewExplicit = false; navPending = true; render() } } } }
         // ab 2.16 (HP-043): Bildschirmschoner-Ansicht
@@ -568,6 +569,13 @@ class MainActivity : Activity(), HaClient.Listener {
             if (viewIndex == SETTINGS_INDEX || isFinishing) return
             if (MemCare.idleMs() < SUB_IDLE_MS) { handler.postDelayed(this, SUB_IDLE_MS - MemCare.idleMs() + 200); return }
             if (prebuiltSubs.size >= subPrebuildMax) return
+            // ab 2.35b8: a page costs ~10 MB Java heap; stop while the heap is 60 % full (X2: 128 MB) instead of risking OOM
+            val rt = Runtime.getRuntime()
+            fun heapUsed() = rt.totalMemory() - rt.freeMemory()
+            if (heapUsed() > rt.maxMemory() * 6 / 10) {
+                rt.gc()
+                if (heapUsed() > rt.maxMemory() * 6 / 10) { Perf.log("prebuild", "stop heap=${heapUsed() shr 20}/${rt.maxMemory() shr 20} MB pages=${prebuiltSubs.size}"); return }
+            }
             val todo = linkedSubs(views.optJSONObject(viewIndex)).firstOrNull { it !in pages } ?: return
             val v = views.optJSONObject(todo) ?: return
             Perf.log("prebuild", "sub view=$todo")

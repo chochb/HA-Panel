@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.35b8 (beta)
+
+- Preloaded pages: up to 16, and a changed value takes effect at once (before, only after the next page change).
+  A page costs about 10 MB of app memory; pre-building stops when the app memory is 60 % full, so a high value
+  cannot make small displays run out of memory.
+
 ## 2.35b7 (beta)
 
 - The number of pre-built sub pages can be set per display in the HA Panel sidebar (Dashboard › Advanced ›

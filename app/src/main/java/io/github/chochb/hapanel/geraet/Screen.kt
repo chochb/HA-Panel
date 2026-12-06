@@ -120,6 +120,9 @@ object Screen : SensorEventListener {
     /** Anzeigedichte nur für HA Panel (dpi, 0 = Systemwert); Änderung → Activity neu aufbauen. */
     var density = 0; private set
     var onDensity: (() -> Unit)? = null
+    /** ab 2.35b8: number of pre-built pages changed (MainActivity rebuilds/trims at once). */
+    var onPrebuild: (() -> Unit)? = null
+    const val PREBUILD_MAX = 16
     /** Rückmeldung an die Integration (Zustand geändert). */
     var onChange: (() -> Unit)? = null
 
@@ -330,7 +333,7 @@ object Screen : SensorEventListener {
         if (c.has("keep_awake")) keepAwake = c.optInt("keep_awake").coerceIn(0, 600)
         if (c.has("home_on_wake")) homeOnWake = c.optBoolean("home_on_wake")
         if (c.has("home_view")) homeView = c.optString("home_view")
-        if (c.has("prebuild_pages")) prebuildPages = c.optInt("prebuild_pages", -1).coerceIn(-1, 8)
+        if (c.has("prebuild_pages")) c.optInt("prebuild_pages", -1).coerceIn(-1, PREBUILD_MAX).let { if (it != prebuildPages) { prebuildPages = it; onPrebuild?.invoke() } }
         if (c.has("brightness")) brightness = c.optInt("brightness").coerceIn(1, 255)
         if (c.has("auto_brightness")) autoBrightness = c.optBoolean("auto_brightness")
         if (c.has("min_brightness")) minBrightness = c.optInt("min_brightness").coerceIn(1, 255)
