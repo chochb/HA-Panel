@@ -145,7 +145,7 @@ object M3AquariumCard : CardType {
                     addView(M3.text(ctx, 14f, 700).apply { text = name; ellipsize = android.text.TextUtils.TruncateAt.END })
                     addView(M3.text(ctx, 11f, 400).apply { text = statusLine; alpha = 0.6f; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = ctx.dpi(2) }) }, LinearLayout.LayoutParams(0, -2, 1f))
                 if (wVal != null && !wUnav) head.addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END
-                    addView(M3.text(ctx, 21f, 700, accent).apply { includeFontPadding = false; text = android.text.SpannableStringBuilder(nf(wVal, 1, 1)).apply { val s0 = length; append(unit); setSpan(android.text.style.AbsoluteSizeSpan(ctx.dpi(12)), s0, length, 0) } })
+                    addView(M3.text(ctx, 21f, 700, accent).apply { includeFontPadding = false; text = android.text.SpannableStringBuilder(nf(wVal, 1, 1)).apply { val s0 = length; append(unit); setSpan(android.text.style.AbsoluteSizeSpan(ctx.dpi(12)), s0, length, 0) } }, LinearLayout.LayoutParams(-2, -2))
                     addView(M3.text(ctx, 9f, 400).apply { text = t("aquarium_water_label"); alpha = 0.5f }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = ctx.dpi(2) })
                     setOnClickListener { MoreInfo.show(p, wId!!) } })
                 f.add(head)
@@ -157,7 +157,7 @@ object M3AquariumCard : CardType {
                     val pnt = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
                     override fun onDraw(c: android.graphics.Canvas) { val d = resources.displayMetrics.density; val w = width.toFloat(); val h = height.toFloat(); val th = 16 * d; val top = (h - th) / 2
                         val nx = w * nowMin / 1440f; val gap = 6 * d; val mw = 4 * d
-                        pnt.color = HaUi.alpha(C.TEXT, 0.09f); c.drawRoundRect(0f, top, w, top + th, 8 * d, 8 * d, pnt)
+                        pnt.color = HaUi.alpha(Color.WHITE, 0.09f); c.drawRoundRect(0f, top, w, top + th, 8 * d, 8 * d, pnt)
                         c.save(); c.clipRect(0f, 0f, nx - gap, h); for (ph in phases) { pnt.color = HaUi.alpha(ph.col, if (nowMin >= ph.s && nowMin < ph.e) 0.85f else 0.5f); c.drawRoundRect(w * ph.s / 1440f, top, w * ph.e / 1440f, top + th, 8 * d, 8 * d, pnt) }; c.restore()
                         c.save(); c.clipRect(nx + gap + mw, 0f, w, h); for (ph in phases) { pnt.color = HaUi.alpha(ph.col, if (nowMin >= ph.s && nowMin < ph.e) 0.85f else 0.5f); c.drawRoundRect(w * ph.s / 1440f, top, w * ph.e / 1440f, top + th, 8 * d, 8 * d, pnt) }; c.restore()
                         pnt.color = C.TEXT; c.drawRoundRect(nx, 0f, nx + mw, h, 2 * d, 2 * d, pnt) } }, LinearLayout.LayoutParams(-1, ctx.dpi(28)))
