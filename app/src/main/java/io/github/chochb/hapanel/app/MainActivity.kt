@@ -625,7 +625,7 @@ class MainActivity : Activity(), HaClient.Listener {
         Backdrop.prepare(this, bgSpec)
         val frame = SwipeFrame(this) { swipe(it) }
         frame.background = Backdrop.page(frame, bgSpec)
-        frame.swipeEnabled = view.optBoolean("subview") != true
+        frame.swipeEnabled = true   // ab 2.35b4: in a sub page swiping right goes back (MainSwipe.backSwipe)
         // vorgebaute Seite nehmen, sonst jetzt bauen; Seiten außerhalb von aktuell ± 1 freigeben
         if (navPending) { navPending = false; Debug.page(view.optString("path").ifEmpty { viewIndex.toString() }, pages[viewIndex] != null) }
         if (!settings && !view.optBoolean("subview")) lastMain = viewIndex
