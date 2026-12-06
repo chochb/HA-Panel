@@ -138,7 +138,7 @@ object M3CameraCard : CardType {
         fun confirm(title: String, text: String?, ok: String, run: () -> Unit) { val d = HaDialog(ctx, title); text?.let { d.content.addView(d.text(it)) }
             d.footerAction(t("camera_cancel"), false) { d.dismiss() }; d.footerAction(ok, true) { d.dismiss(); run() }; d.show() }
         fun openDoor(i: Int, door: JSONObject) {
-            val go = { M3.run(p, door.optJSONObject("tap_action"), null); doorState[i] = System.currentTimeMillis() + 3000; render(); f.postDelayed({ render() }, 3100) }
+            val go = { M3.run(p, door.optJSONObject("tap_action"), null); doorState[i] = System.currentTimeMillis() + 3000; render(); f.postDelayed({ render() }, 3100); Unit }
             if (door.optBoolean("confirmation", true) == false || door.optString("style") == "slide") go()
             else confirm(M3.str(door, "name") ?: t("camera_door_confirm_title"), t("camera_door_confirm_text", "camera" to (M3.str(cam().o, "name") ?: p.state(cam().camera ?: "")?.attrs?.optString("friendly_name") ?: "")), M3.str(door, "name") ?: t("camera_open_door"), go)
         }
@@ -234,7 +234,7 @@ object M3CameraCard : CardType {
                         if (open) M3.tint(M3.OK, 22f) else M3.tint(C.TEXT, 8f), if (open) M3.ink(M3.OK, M3.tint(M3.OK, 22f)) else C.TEXT) { openDoor(i, d) } }
                 for (a in c.actions().sortedByDescending { it.optBoolean("primary") }) { val on = M3.str(a, "entity")?.let { p.state(it)?.state in setOf("on", "open", "unlocked", "playing", "home") } == true
                     icons += round(M3.str(a, "icon") ?: "mdi:gesture-tap", M3.str(a, "name") ?: "", if (on) M3.tint(M3.OK, 22f) else M3.tint(C.TEXT, 8f), C.TEXT) {
-                        val go = { M3.run(p, a.optJSONObject("tap_action"), M3.str(a, "entity")) }
+                        val go = { M3.run(p, a.optJSONObject("tap_action"), M3.str(a, "entity")); Unit }
                         if (a.opt("confirmation").let { it == true || it is JSONObject }) confirm(a.optJSONObject("confirmation")?.let { M3.str(it, "text") } ?: t("camera_confirm_title", "name" to (M3.str(a, "name") ?: "")), null, t("camera_confirm_ok"), go) else go() } }
                 for (v in icons.take(3)) addRound(v)
             }
