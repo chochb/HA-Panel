@@ -59,7 +59,9 @@ object Hardware : SensorEventListener {
         Model("Blake", "SAWD-3A1XE10EU2", -1.2, 7.0, 4, 1, 2, invertRelay = true, power = true),
         Model("Maverick", "SAWD-4A1XE10US0", 0.0, 0.0, 0, 1, 1, power = true),
         Model("Jenna", "SAWD-5A1XX10EU0", 0.0, 0.0, 0, 1, 2, invertProximity = true),  // X2i ohne Ein/Aus-Taste (HP-082)
-        Model("Cally", "SAWD-6A1XX10EU0", 0.0, 0.0, 4, 1, 2, power = true),
+        // X1i: touch only, no buttons and no power button (datasheet, device report #16). Relay 2 only with the optional
+        // 2-output power base (both relay nodes exist either way; unused relay 2 can be switched off in HA).
+        Model("Cally", "SAWD-6A1XX10EU0", 0.0, 0.0, 0, 1, 2),
         Model("Dayna", "SAWD-6A0XX0EU0", 0.0, 0.0, 0, 0, 0, power = true),
         // ab 2.32: Sonoff NSPanel Pro 86 (Gen1, Rockchip PX30, Android 8.1). Values from public reports of other
         // projects, not measured here: relays on GPIO 114/115 (sysfs, app-writable; never touch GPIO 113), no buttons,
