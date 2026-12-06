@@ -172,7 +172,7 @@ object M3TodoCard : CardType {
                 val openNames = open.map { it.summary.lowercase() }.toSet()
                 val cands = when (card.optString("quick_add_mode")) { "fixed" -> strs("quick_add"); "recent" -> done.reversed().map { it.summary }; else -> emptyList() }
                 val chips = cands.map { it.trim() }.filter { it.isNotEmpty() && it.lowercase() !in openNames }.distinctBy { it.lowercase() }.take(card.optInt("max_quick_add", 4))
-                if (chips.isNotEmpty()) f.add(M3Flow(ctx, 6, 6, 0, 0).apply { for (c in chips) addView(M3.text(ctx, 12f, 500).apply {
+                if (chips.isNotEmpty()) f.add(M3Flow(ctx, ctx.dpi(6), ctx.dpi(6), 0, 0).apply { for (c in chips) addView(M3.text(ctx, 12f, 500).apply {
                     text = android.text.SpannableStringBuilder().apply { append("+", android.text.style.ForegroundColorSpan(HaUi.alpha(C.TEXT, 0.5f)), 0); append(" "); append(c) }
                     gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0); background = M3.rounded(M3.tint(C.TEXT, 7f), 15f, ctx)
                     height = ctx.dpi(30); setOnClickListener { add(c) } }) })
