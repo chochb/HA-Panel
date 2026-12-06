@@ -3,6 +3,18 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.41b6 (beta)
+
+- M3 Cards wave 5 (security, presence, climate), drawn natively: multi graph (smooth curves per room, scrubbing,
+  ranges up to a week from long-term statistics), alarm (connected mode buttons, keypad, countdown, open sensors),
+  lock (single and several locks, confirm before opening, code entry), openings (open doors and windows with real
+  duration and outdoor temperature), leak (all dry banner, shut-off valve, battery), occupancy (rooms with 3 hour
+  timeline), presence (avatars with zone and distance), heating (tiles per room, hold and drag to set, arrows),
+  humidifier (wave slider, modes, fan steps, tank), climate overview (rooms by area, comparison scale, outlier
+  chip, trends), lights overview (rooms or single lights, toggle per room, brightness tiles) and check-in
+  (segmented, status and swipe style, confirmation, people on one card).
+- Cards that discover their entities themselves now also find entities the dashboard does not subscribe to.
+
 ## 2.41b5 (beta)
 
 - M3 Cards wave 4 (energy), drawn natively: power list, top consumers, power summary (grid balance, self

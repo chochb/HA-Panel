@@ -1,6 +1,18 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "2.41b6", "date": "2026-12-06", "kind": "card", "type": "custom:m3-multi-graph-card", "text": "M3 Cards: drawn natively (wave 5)"},
+    {"version": "2.41b6", "date": "2026-12-06", "kind": "card", "type": "custom:m3-alarm-card", "text": "M3 Cards: drawn natively (wave 5)"},
+    {"version": "2.41b6", "date": "2026-12-06", "kind": "card", "type": "custom:m3-lock-card", "text": "M3 Cards: drawn natively (wave 5)"},
+    {"version": "2.41b6", "date": "2026-12-06", "kind": "card", "type": "custom:m3-openings-card", "text": "M3 Cards: drawn natively (wave 5)"},
+    {"version": "2.41b6", "date": "2026-12-06", "kind": "card", "type": "custom:m3-leak-card", "text": "M3 Cards: drawn natively (wave 5)"},
+    {"version": "2.41b6", "date": "2026-12-06", "kind": "card", "type": "custom:m3-occupancy-card", "text": "M3 Cards: drawn natively (wave 5)"},
+    {"version": "2.41b6", "date": "2026-12-06", "kind": "card", "type": "custom:m3-presence-card", "text": "M3 Cards: drawn natively (wave 5)"},
+    {"version": "2.41b6", "date": "2026-12-06", "kind": "card", "type": "custom:m3-heating-card", "text": "M3 Cards: drawn natively (wave 5)"},
+    {"version": "2.41b6", "date": "2026-12-06", "kind": "card", "type": "custom:m3-humidifier-card", "text": "M3 Cards: drawn natively (wave 5)"},
+    {"version": "2.41b6", "date": "2026-12-06", "kind": "card", "type": "custom:m3-climate-overview-card", "text": "M3 Cards: drawn natively (wave 5)"},
+    {"version": "2.41b6", "date": "2026-12-06", "kind": "card", "type": "custom:m3-lights-overview-card", "text": "M3 Cards: drawn natively (wave 5)"},
+    {"version": "2.41b6", "date": "2026-12-06", "kind": "card", "type": "custom:m3-checkin-card", "text": "M3 Cards: drawn natively (wave 5)"},
     {"version": "2.41b5", "date": "2026-12-06", "kind": "card", "type": "custom:m3-power-list-card", "text": "M3 Cards: drawn natively (wave 4)"},
     {"version": "2.41b5", "date": "2026-12-06", "kind": "card", "type": "custom:m3-top-consumers-card", "text": "M3 Cards: drawn natively (wave 4)"},
     {"version": "2.41b5", "date": "2026-12-06", "kind": "card", "type": "custom:m3-power-summary-card", "text": "M3 Cards: drawn natively (wave 4)"},
