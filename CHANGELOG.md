@@ -3,6 +3,11 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.39 (2026-12-06)
+
+Stable release of 2.39b1: cover details with the drawn cover from HA 2026.12 and the HA 2026.12 camera player controls
+in the camera full screen.
+
 ## 2.39b1 (beta)
 
 - Covers: new details view as in HA 2026.12. The cover is drawn by its device class (roller shade, shutter, venetian
