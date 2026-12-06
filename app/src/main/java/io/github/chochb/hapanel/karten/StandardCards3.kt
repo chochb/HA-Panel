@@ -115,7 +115,10 @@ object UpdatesCardType : CardType {
             }
         }
         StatsUtil.every(t.root, 600_000L) { load() }
-        attachActions(t.root, p, card, null, "none", defHold = "none")
+        // ab 2.37: HA opens /config/updates; the display shows the list as a popup
+        if (MaintenanceSheets.wantsPopup(card, "updates"))
+            attachActions(t.root, p, MaintenanceSheets.withoutTap(card), null, "none", defHold = "none", onTap = { MaintenanceSheets.showUpdates(p) })
+        else attachActions(t.root, p, card, null, "none", defHold = "none")
         return t.root
     }
 }
@@ -151,7 +154,10 @@ object RepairsCardType : CardType {
                 t.root.removeCallbacks(reload); t.root.postDelayed(reload, 500)
             }
         }
-        attachActions(t.root, p, card, null, "none", defHold = "none")
+        // ab 2.37: HA opens /config/repairs; the display shows the open issues as a popup
+        if (MaintenanceSheets.wantsPopup(card, "repairs"))
+            attachActions(t.root, p, MaintenanceSheets.withoutTap(card), null, "none", defHold = "none", onTap = { MaintenanceSheets.showRepairs(p) })
+        else attachActions(t.root, p, card, null, "none", defHold = "none")
         return t.root
     }
 }
