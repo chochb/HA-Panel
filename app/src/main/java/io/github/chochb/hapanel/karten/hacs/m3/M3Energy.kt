@@ -76,6 +76,22 @@ object M3Energy {
     fun change(p: Panel, ids: List<String>, start: Long, end: Long, period: String, cb: (Map<String, Double>?) -> Unit) =
         stats(p, ids, start, end, period) { r -> cb(r?.let { res -> ids.associateWith { id -> sumOf(res.optJSONArray(id)) } }) }
 
+    fun dayKey(ms: Long): String = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date(ms))
+
+    fun rowStart(o: JSONObject): Long = when (val v = o.opt("start")) { is Number -> v.toLong(); is String -> (WeatherMoreInfo.parseIso(v)?.time ?: 0L); else -> 0L }
+
+    /** fetchDaySeries: Tageswerte (change/mean/…) summiert über ids, Schlüssel yyyy-MM-dd. */
+    fun daySeries(p: Panel, ids: List<String>, start: Long, end: Long, type: String, cb: (Map<String, Double>?) -> Unit) =
+        stats(p, ids, start, end, "day", listOf(type)) { r ->
+            if (r == null) { cb(null); return@stats }
+            val out = HashMap<String, Double>()
+            for (id in ids) r.optJSONArray(id)?.let { a -> for (i in 0 until a.length()) { val o = a.optJSONObject(i) ?: continue
+                if (!o.has(type) || o.isNull(type)) continue; val k = dayKey(rowStart(o)); out[k] = (out[k] ?: 0.0) + o.optDouble(type) } }
+            cb(out)
+        }
+
+    fun startOfDay(ms: Long): Long = Calendar.getInstance().apply { timeInMillis = ms; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+
     fun sumOf(a: JSONArray?): Double { var s = 0.0; if (a != null) for (i in 0 until a.length()) a.optJSONObject(i)?.let { o -> if (o.has("change") && !o.isNull("change")) s += o.optDouble("change") }; return s }
 
     /** resolveCurrentPrice: fixed / input_number (ct erkannt). */
