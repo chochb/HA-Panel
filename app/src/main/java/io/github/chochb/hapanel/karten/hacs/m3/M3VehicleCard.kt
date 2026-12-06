@@ -42,7 +42,7 @@ object M3VehicleCard : CardType {
             val warn = num != null && ((c.has("warn_below") && num < c.optDouble("warn_below")) || (c.has("warn_above") && num > c.optDouble("warn_above")))
             return Reading(true, raw.trim(), num, unit, id, st, warn) }
         fun readsOn(r: Reading?) = if (r?.ok != true || r.raw == null) null else r.raw.lowercase() in ON_LIKE
-        fun since(ms: Long) = M3OpeningsCard.heldFor(ctx, ms)
+        fun since(ms: Long) = M3Held.heldFor(ctx, ms)
         fun condMet(c: JSONObject, fb: String?, now: Long): Boolean {
             if (c.has("template")) { val tp = c.optString("template"); if (tp.contains("{{") || tp.contains("{%")) return false
                 if (tp.trim().lowercase() in setOf("", "false", "0", "off", "no", "none")) return false
