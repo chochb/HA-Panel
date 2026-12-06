@@ -34,7 +34,7 @@ class M3Bars(ctx: Context) : View(ctx) {
         active = if (active == i) -1 else i; removeCallbacks(hide); if (active >= 0) postDelayed(hide, 2000); invalidate()
     }
     private fun ext(b: Bar) = if (b.future) b.forecast ?: 0.0 else if (b.current) maxOf(b.value, b.forecast ?: 0.0) else b.value
-    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), ((maxH + 26) * d).toInt())
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), ((maxH + 2) * d).toInt())
     override fun onDraw(c: Canvas) {
         val n = bars.size; if (n == 0) return
         val bottom = height.toFloat()
@@ -57,7 +57,7 @@ class M3Bars(ctx: Context) : View(ctx) {
             val t = fmt(v); p.style = Paint.Style.FILL; p.textSize = 11 * d; p.typeface = Theme.typeface(600)
             val tw = p.measureText(t) + 16 * d; val cx = active * (w + g) + w / 2
             val left = (cx - tw / 2).coerceIn(0f, width - tw)
-            val top = bottom - (minH + (maxH - minH) * (ext(b) / mx)).toFloat() * d - 26 * d
+            val top = maxOf(0f, bottom - (minH + (maxH - minH) * (ext(b) / mx)).toFloat() * d - 26 * d)
             p.color = C.TEXT; r.set(left, top, left + tw, top + 20 * d); c.drawRoundRect(r, 8 * d, 8 * d, p)
             p.color = M3.surface; p.textAlign = Paint.Align.CENTER; c.drawText(t, left + tw / 2, top + 14 * d, p); p.textAlign = Paint.Align.LEFT
         }
@@ -108,7 +108,7 @@ object M3EnergyCard : CardType {
         f.add(header); f.add(chips, LinearLayout.LayoutParams(-1, ctx.dpi(28))); f.add(valuesRow); f.add(bars)
         f.add(labels, LinearLayout.LayoutParams(-1, -2).apply { topMargin = -ctx.dpi(6) }); f.add(legend)
 
-        val nf = { v: Double -> java.text.NumberFormat.getNumberInstance(I18n.locale).apply { maximumFractionDigits = if (Math.abs(v) >= 100) 0 else if (Math.abs(v) >= 10) 1 else 2 }.format(v) }
+        val nf = { v: Double -> java.text.NumberFormat.getNumberInstance(I18n.locale).apply { maximumFractionDigits = 2 }.format(v) }
         var past: List<Double> = emptyList(); var cur = 0.0; var realMonths = 0
         var solarHours: Map<Long, Double> = emptyMap(); var forecast: Map<Long, Double>? = null; var pastDays: List<Double> = emptyList()
         var solarIds: List<String> = listOfNotNull(ent); var noDash = false
@@ -137,9 +137,9 @@ object M3EnergyCard : CardType {
                     for (i in n downTo 1) { list += M3Bars.Bar(past.getOrElse(n - i) { 0.0 }); lbls += hf.format(java.util.Date(h0 - i * H)) to false }
                     list += M3Bars.Bar(cur, current = true); lbls += M3.t(ctx, "energy_hour_now") to true }
                 "month" -> { val mf = java.text.SimpleDateFormat("LLL", I18n.locale); val c = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1) }
-                    past.forEachIndexed { i, v -> list += M3Bars.Bar(v); lbls += mf.format((c.clone() as Calendar).apply { add(Calendar.MONTH, -(past.size - i)) }.time) to false }
+                    past.forEachIndexed { i, v -> list += M3Bars.Bar(v); lbls += mf.format((c.clone() as Calendar).apply { add(Calendar.MONTH, -(past.size - i)) }.time).removeSuffix(".") to false }
                     val proj = cur / now.get(Calendar.DAY_OF_MONTH) * now.getActualMaximum(Calendar.DAY_OF_MONTH)
-                    list += M3Bars.Bar(cur, current = true, forecast = if (M3.bool(card, "show_projection", true)) proj else null); lbls += mf.format(c.time) to true }
+                    list += M3Bars.Bar(cur, current = true, forecast = if (M3.bool(card, "show_projection", true)) proj else null); lbls += mf.format(c.time).removeSuffix(".") to true }
                 "solar" -> { val mid = M3Energy.startOfDay(now.timeInMillis); val ch = now.get(Calendar.HOUR_OF_DAY)
                     val e = (0 until 24).map { h -> Triple(h, if (h == ch) cur else solarHours[mid + h * H] ?: 0.0, forecast?.get(mid + h * H)) }
                     var s = 0; var en = 23
@@ -149,7 +149,7 @@ object M3EnergyCard : CardType {
                     for (h in s..en) { val (_, a, fc) = e[h]; list += M3Bars.Bar(if (h > ch) 0.0 else a, current = h == ch, future = h > ch, forecast = fc)
                         lbls += (if (h == ch) M3.t(ctx, "energy_hour_now") else if (h % (if (dense) 4 else 3) == 0) hf.format(java.util.Date(mid + h * H)).replace(":00", "") else "") to (h == ch) } }
                 else -> { val n = card.optInt("days", 7).coerceIn(3, 14); val df = java.text.SimpleDateFormat("EEE", I18n.locale); val mid = M3Energy.startOfDay(now.timeInMillis)
-                    for (i in n downTo 1) { list += M3Bars.Bar(past.getOrElse(n - i) { 0.0 }); lbls += df.format(java.util.Date(mid - i * 86_400_000L + 12 * H)) to false }
+                    for (i in n downTo 1) { list += M3Bars.Bar(past.getOrElse(n - i) { 0.0 }); lbls += df.format(java.util.Date(mid - i * 86_400_000L + 12 * H)).removeSuffix(".") to false }
                     list += M3Bars.Bar(cur, current = true); lbls += M3.t(ctx, "energy_weekday_today") to true }
             }
             if (period != "solar" && list.size > 12) lbls.forEachIndexed { i, l -> if ((lbls.size - 1 - i) % 2 != 0) lbls[i] = "" to l.second }
@@ -221,7 +221,7 @@ object M3EnergyCard : CardType {
                 "hour" -> { val n = card.optInt("hours", 6).coerceIn(3, 24); val h0 = now - now % H
                     series(listOf(ent!!), h0 - n * H, h0, "hour", type) { m -> past = (n downTo 1).map { m[h0 - it * H] ?: 0.0 }
                         liveOrChange(listOf(ent), h0) { cur = it; render() } } }
-                "month" -> { val n = card.optInt("months", 12).coerceIn(3, 24)
+                "month" -> { val n = card.optInt("months", 12).coerceIn(3, 24) - 1
                     val m0 = Calendar.getInstance().apply { timeInMillis = mid; set(Calendar.DAY_OF_MONTH, 1) }
                     val ms = (1..n).map { (m0.clone() as Calendar).apply { add(Calendar.MONTH, -it) }.timeInMillis }.reversed()
                     series(listOf(ent!!), ms.first(), m0.timeInMillis, "month", type) { m ->

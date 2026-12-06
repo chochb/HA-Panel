@@ -94,13 +94,8 @@ object M3Energy {
     /** fetchTodayChangeSum: Änderung seit Mitternacht (volle Stunden + 5-Minuten-Werte der laufenden Stunde), je id. */
     fun todayChange(p: Panel, ids: List<String>, cb: (Map<String, Double>?) -> Unit) {
         if (ids.isEmpty()) { cb(emptyMap()); return }
-        val now = System.currentTimeMillis(); val mid = startOfDay(now); val h0 = now - now % 3_600_000L
-        stats(p, ids, mid, h0, "hour") { a ->
-            if (a == null) { cb(null); return@stats }
-            stats(p, ids, h0, now, "5minute") { b ->
-                cb(ids.associateWith { sumOf(a.optJSONArray(it)) + (b?.let { r -> sumOf(r.optJSONArray(it)) } ?: 0.0) })
-            }
-        }
+        val now = System.currentTimeMillis()
+        stats(p, ids, startOfDay(now), now, "day") { a -> cb(a?.let { r -> ids.associateWith { id -> r.optJSONArray(id)?.let { arr -> arr.optJSONObject(arr.length() - 1)?.optDouble("change", 0.0) } ?: 0.0 } }) }
     }
 
     fun startOfDay(ms: Long): Long = Calendar.getInstance().apply { timeInMillis = ms; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
