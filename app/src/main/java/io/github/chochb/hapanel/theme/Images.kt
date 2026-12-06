@@ -111,7 +111,8 @@ object Images {
     private fun ownHost(full: String): Boolean {
         val h = full.toHttpUrlOrNull() ?: return false
         val b = baseUrl.toHttpUrlOrNull() ?: return !full.startsWith("http")
-        return h.host == b.host && h.port == b.port
+        // Same scheme too, so the HA token is never sent over http when HA runs on https (from #16, thanks @jf2020)
+        return h.scheme == b.scheme && h.host == b.host && h.port == b.port
     }
 
     var baseUrl = ""
