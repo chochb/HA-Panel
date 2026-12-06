@@ -3,6 +3,13 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.41b1 (beta)
+
+- M3 Cards (j0sp0r/m3-cards) drawn natively, wave 1: `m3-light-card`, `m3-button-card`, `m3-chip-buttons-card`,
+  `m3-heading-card`, `m3-badge`, `m3-cover-card` (+ mini, group mode, switch pairs), `m3-climate-card` (tiles style;
+  expressive is shown as tiles for now) and `m3-climate-card-mini`. Texts in the card's own translations. The other
+  M3 cards follow in later betas and are still shown via the web fallback until then.
+
 ## 2.40 (2026-12-06)
 
 Stable release of 2.40b1 (integration 2.2.0 recommended): Sonoff NSPanel Pro 86/120 Gen1 profiles without relays.

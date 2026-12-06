@@ -1,6 +1,15 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "2.41b1", "date": "2026-12-06", "kind": "badge", "type": "custom:m3-badge", "text": "M3 Cards: badge drawn natively"},
+    {"version": "2.41b1", "date": "2026-12-06", "kind": "card", "type": "custom:m3-light-card", "text": "M3 Cards: drawn natively (wave 1)"},
+    {"version": "2.41b1", "date": "2026-12-06", "kind": "card", "type": "custom:m3-button-card", "text": "M3 Cards: drawn natively (wave 1)"},
+    {"version": "2.41b1", "date": "2026-12-06", "kind": "card", "type": "custom:m3-chip-buttons-card", "text": "M3 Cards: drawn natively (wave 1)"},
+    {"version": "2.41b1", "date": "2026-12-06", "kind": "card", "type": "custom:m3-heading-card", "text": "M3 Cards: drawn natively (wave 1)"},
+    {"version": "2.41b1", "date": "2026-12-06", "kind": "card", "type": "custom:m3-cover-card", "text": "M3 Cards: drawn natively (wave 1)"},
+    {"version": "2.41b1", "date": "2026-12-06", "kind": "card", "type": "custom:m3-cover-card-mini", "text": "M3 Cards: drawn natively (wave 1)"},
+    {"version": "2.41b1", "date": "2026-12-06", "kind": "card", "type": "custom:m3-climate-card", "text": "M3 Cards: drawn natively (wave 1)"},
+    {"version": "2.41b1", "date": "2026-12-06", "kind": "card", "type": "custom:m3-climate-card-mini", "text": "M3 Cards: drawn natively (wave 1)"},
     {"version": "2.40b1", "date": "2026-12-06", "kind": "app", "type": "device-profile", "text": "Sonoff NSPanel Pro: Gen1 86 without relays (no GPIO written), new profile NSPanel Pro 120 (Gen1, by screen size, no relays); Pro 86 Gen2 generic until hardware report."},
     {"version": "2.39b1", "date": "2026-12-06", "kind": "app", "type": "more-info-cover", "text": "Cover details as in HA 2026.12: the cover is drawn per device class (shade, shutter, blind, curtain, awning, garage, gate, plain panel; slats in tilt mode) and is the control (tap = go there, drag = move, open/close-only = swipe past halfway); labeled Open/Stop/Close buttons, position/tilt switch, favorite positions."},
     {"version": "2.39b1", "date": "2026-12-06", "kind": "app", "type": "camera-fullscreen", "text": "Camera full screen as the HA 2026.12 camera player: pinch/double-tap zoom with minimap and reset, stream badge with connection info, sound button only with audio, controls hide after 3 s."},
