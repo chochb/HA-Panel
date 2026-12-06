@@ -143,7 +143,7 @@ object M3ApplianceCard : CardType {
                     val col = M3.color(sc.opt("color")) ?: accent
                     val sl = M3Wave(ctx) { fr -> val nv = (Math.round((min + fr * (max - min)) / step) * step).coerceIn(min, max); drag[id] = nv
                         val dom = id.substringBefore('.'); p.call("$dom.set_value", JSONObject().put("entity_id", id), JSONObject().put("value", nv)); f.postDelayed({ drag.remove(id) }, 2500) }.apply {
-                        accent = col; track = HaUi.alpha(C.TEXT, 0.12f); heightDp = 44f; stroke = 11f; handleH = 26f; wavy = card.optString("wave_style", "wavy") != "flat"
+                        this.accent = col; track = HaUi.alpha(C.TEXT, 0.12f); heightDp = 44f; stroke = 11f; handleH = 26f; wavy = card.optString("wave_style", "wavy") != "flat"
                         animate = card.optString("animation", "auto") != "off"; set(((v - min) / (max - min)).toFloat(), true) }
                     sl.onMove = { fr -> ((lbl.getChildAt(lbl.childCount - 1)) as? android.widget.TextView)?.text = fmt((Math.round((min + fr * (max - min)) / step) * step).coerceIn(min, max)) }
                     f.add(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(lbl); addView(sl, LinearLayout.LayoutParams(-1, ctx.dpi(44)).apply { topMargin = ctx.dpi(4) }) })
