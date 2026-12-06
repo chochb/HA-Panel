@@ -63,21 +63,33 @@ object Hardware : SensorEventListener {
         // 2-output power base (both relay nodes exist either way; unused relay 2 can be switched off in HA).
         Model("Cally", "SAWD-6A1XX10EU0", 0.0, 0.0, 0, 1, 2),
         Model("Dayna", "SAWD-6A0XX0EU0", 0.0, 0.0, 0, 0, 0, power = true),
-        // ab 2.32: Sonoff NSPanel Pro 86 (Gen1, Rockchip PX30, Android 8.1). Values from public reports of other
-        // projects, not measured here: relays on GPIO 114/115 (sysfs, app-writable; never touch GPIO 113), no buttons,
-        // no climate sensor, proximity = reflectance, backlight root-only (Screen: system brightness + timeout),
-        // touchscreen event1 readable.
-        Model("NSPanelPro", "px30_evb", 0.0, 0.0, 0, 0, 2, vendor = "Sonoff", title = "NSPanel Pro",
-            relayFiles = listOf(listOf("/sys/class/gpio/gpio114/value"), listOf("/sys/class/gpio/gpio115/value")),
-            reflectance = true, touchNode = "/dev/input/event1"),
+        // ab 2.32: Sonoff NSPanel Pro 86 (Gen1, Rockchip PX30, Android 8.1, 480×480). Values from public reports of other
+        // projects, not measured here: no buttons, no climate sensor, proximity = reflectance, backlight root-only
+        // (Screen: system brightness + timeout), touchscreen event1 readable.
+        // ab 2.40: no relays on Gen1 (tester report #15, Sonoff datasheet); only the Pro 86 Gen2 has two. Earlier betas
+        // switched GPIO 114/115, which drive nothing on Gen1 – no GPIO is written any more.
+        Model("NSPanelPro", "px30_evb", 0.0, 0.0, 0, 0, 0, vendor = "Sonoff", title = "NSPanel Pro 86",
+            relayFiles = emptyList(), reflectance = true, touchNode = "/dev/input/event1"),
+        // ab 2.40: NSPanel Pro 120 (Gen1, same PX30 board name, 4.7" 750×1334 portrait, no relays). Told apart from the 86
+        // by the screen size ([PRO120_MIN_SHORT]); sensors and touch node like the 86 until a hardware report says otherwise.
+        Model("NSPanelPro120", "px30_evb", 0.0, 0.0, 0, 0, 0, vendor = "Sonoff", title = "NSPanel Pro 120",
+            relayFiles = emptyList(), reflectance = true, touchNode = "/dev/input/event1"),
+        // NSPanel Pro 86 Gen2 (RK3326-S, 480×480, 2 relays): board name and relay nodes still unknown → runs as a generic
+        // display until a tester's hardware report (#15) gives them.
     )
 
     val model: Model? by lazy {
         // ab 2.38: emulator tests simulate a profile (HwSim, never on real hardware)
         HwSim.profile?.let { p -> return@lazy MODELS.firstOrNull { it.name.equals(p, true) } }
         val f = listOf(Build.MODEL, Build.DEVICE, Build.PRODUCT).map { (it ?: "").trim().lowercase() }
-        MODELS.firstOrNull { m -> m.name.lowercase() == f[0] || f.any { it.isNotEmpty() && it == m.sku.lowercase() } }
+        val m = MODELS.firstOrNull { m -> m.name.lowercase() == f[0] || f.any { it.isNotEmpty() && it == m.sku.lowercase() } }
+        // ab 2.40: NSPanel Pro 86 and 120 (Gen1) share the board name px30_evb → screen size decides
+        if (m?.name == "NSPanelPro" && shortSide() >= PRO120_MIN_SHORT) MODELS.first { it.name == "NSPanelPro120" } else m
     }
+
+    /** Shorter screen side in px (real size, independent of orientation); 120 = 750, 86 = 480. */
+    private const val PRO120_MIN_SHORT = 600
+    private fun shortSide(): Int = android.content.res.Resources.getSystem().displayMetrics.let { minOf(it.widthPixels, it.heightPixels) }
 
     /** Model name for HA: profile name for non-Shelly profiles (NSPanel Pro reports a board name), otherwise Android model. */
     val modelId: String get() = model?.takeIf { it.vendor != "Shelly" || HwSim.active }?.name ?: (Build.MODEL ?: "")
