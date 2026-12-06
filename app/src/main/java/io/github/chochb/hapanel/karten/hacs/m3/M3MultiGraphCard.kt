@@ -402,7 +402,7 @@ object M3MultiGraphCard : CardType {
                     addView(M3Dot(ctx).apply { color = M3.fill(r.color) }, LinearLayout.LayoutParams(ctx.dpi(10), ctx.dpi(10)))
                     addView(M3.text(ctx, 14f, 400).apply { text = r.name }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(7) })
                     addView(M3.text(ctx, 14f, 600).apply { text = v?.let { short(it) } ?: "–" }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(7) })
-                    layoutParams = android.view.ViewGroup.LayoutParams(-2, ctx.dpi(34))
+                    minimumHeight = ctx.dpi(34)
                     setOnClickListener { if (focusId != r.e.id) { focusId = r.e.id; render() } }
                 })
             }
@@ -452,29 +452,88 @@ object M3MultiGraphCard : CardType {
         return f
     }
 
-    /** Je Bereich ein Sensor der Klasse (zuerst einer mit Zahlwert); Treffer werden zusätzlich abonniert. */
+    /** Sensoren in Zustandsreihenfolge (get_states), je Klasse; 10 min geteilt. Lokal liegen nur abonnierte Zustände. */
+    class Cand(val id: String, val state: String, val measurement: Boolean, val friendly: String)
+    private var statesCache: Pair<Long, JSONArray>? = null
+    private val statesWaiting = ArrayList<(JSONArray?) -> Unit>()
+    private fun allStates(p: Panel, cb: (JSONArray?) -> Unit) {
+        statesCache?.takeIf { System.currentTimeMillis() - it.first < 10 * 60_000L }?.let { cb(it.second); return }
+        val c = p.client?.takeIf { it.ready } ?: run { cb(null); return }
+        synchronized(statesWaiting) { statesWaiting += cb; if (statesWaiting.size > 1) return }
+        val rid = c.request(JSONObject().put("type", "get_states")) { ok, msg ->
+            val a = if (ok) msg.optJSONArray("result") else null
+            if (a != null) statesCache = System.currentTimeMillis() to a
+            val l = synchronized(statesWaiting) { statesWaiting.toList().also { statesWaiting.clear() } }
+            l.forEach { it(a) }
+        }
+        if (rid < 0) { val l = synchronized(statesWaiting) { statesWaiting.toList().also { statesWaiting.clear() } }; l.forEach { it(null) } }
+    }
+
+    private val TIER = listOf(
+        "group" to Regex("HmIP-HEATING|heizgruppe|heating[ _-]?group|versatile_thermostat|better_thermostat|generic_thermostat|climate[ _-]?group", RegexOption.IGNORE_CASE),
+        "wall" to Regex("HmIP-STHD|HmIP-WTH|wandthermostat|wall[ _-]?thermostat", RegexOption.IGNORE_CASE),
+        "valve" to Regex("HmIP-eTRV|eTRV|TRV|ventil|radiator[ _-]?valve", RegexOption.IGNORE_CASE))
+
+    /**
+     * Wie discoverClimateRooms (Temperatur/Feuchte: je Bereich der erste Sensor in Zustandsreihenfolge, Temperatur nach
+     * Stufe Gruppe > frei > Wand > Ventil) bzw. discoverAreaSensors (sonst: Zahlwert + measurement bevorzugt, ohne
+     * Kategorie). Nur Sensoren mit Bereich (außer include_entities); Filter include/exclude_area/_entities.
+     */
     private fun discover(p: Panel, view: View, cls: String, card: JSONObject, onList: (List<Pair<String, String>>) -> Unit) {
         fun strs(k: String) = card.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
-        val incA = strs("include_area"); val excA = strs("exclude_area"); val incE = strs("include_entities"); val excE = strs("exclude_entities")
-        val js = { l: List<String> -> JSONArray(l).toString() }
-        val tpl = "{% set ns = namespace(o=[]) %}{% set incA = ${js(incA)} %}{% set excA = ${js(excA)} %}{% set excE = ${js(excE)} %}" +
-            "{% for a in areas() %}{% if (not incA or a in incA) and a not in excA %}" +
-            "{% set s = area_entities(a) | select('match','sensor[.]') | select('is_state_attr','device_class','$cls') | reject('in', excE) | list %}" +
-            "{% set ok = s | reject('is_state', ['unavailable','unknown']) | list %}" +
-            "{% if ok or s %}{% set ns.o = ns.o + [[(ok or s)[0], area_name(a)]] %}{% endif %}{% endif %}{% endfor %}" +
-            "{% for e in ${js(incE)} %}{% if e not in (ns.o | map('first') | list) %}{% set ns.o = ns.o + [[e, state_attr(e,'friendly_name') or e]] %}{% endif %}{% endfor %}" +
-            "{{ ns.o | tojson }}"
+        val incA = strs("include_area"); val excA = strs("exclude_area"); val incE = strs("include_entities").toSet(); val excE = strs("exclude_entities").toSet()
         val tokens = HashMap<String, Int>()
         view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {}
             override fun onViewDetachedFromWindow(v: View) { tokens.values.forEach { p.client?.unsubscribe(it) }; tokens.clear() } })
-        M3.templateList(p, tpl) { a ->
-            val list = (0 until a.length()).mapNotNull { a.optJSONArray(it) }.map { it.optString(0) to it.optString(1) }.filter { it.first.isNotEmpty() }
+        lateinit var go: () -> Unit
+        go = { allStates(p) { arr ->
+            if (arr == null) { view.postDelayed({ if (view.isAttachedToWindow || view.parent == null) go() }, 3000); return@allStates }
+            val cands = ArrayList<Cand>()
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val id = o.optString("entity_id"); if (!id.startsWith("sensor.")) continue
+                val at = o.optJSONObject("attributes") ?: continue
+                if (at.optString("device_class") != cls) continue
+                cands += Cand(id, o.optString("state"), at.optString("state_class") == "measurement", at.optString("friendly_name").ifEmpty { id })
+            }
+            val climate = cls == "temperature" || cls == "humidity"
+            val byKey = LinkedHashMap<String, Pair<String, String>>()   // Bereich -> (id, Name)
+            val tiers = HashMap<String, HashMap<String, String>>()
+            val score = HashMap<String, Int>()
+            for (cd in cands) {
+                val named = cd.id in incE
+                if (!named && Registry.isHidden(cd.id)) continue
+                if (cd.id in excE) continue
+                if (!climate && Registry.categoryOf(cd.id) != null) continue
+                val area = Registry.areaIdOf(cd.id)
+                if (area != null && ((incA.isNotEmpty() && area !in incA) || area in excA)) continue
+                if (area == null && !named) continue
+                val key = area ?: "solo:${cd.id}"
+                val name = area?.let { Registry.areaName(it) } ?: cd.friendly
+                if (climate && cls == "temperature") {
+                    val hay = listOf(Registry.device(cd.id) ?: "", Registry.platformOf(cd.id) ?: "", cd.id, cd.friendly).joinToString(" ")
+                    val tier = TIER.firstOrNull { it.second.containsMatchIn(hay) }?.first ?: "plain"
+                    val m = tiers.getOrPut(key) { HashMap() }; if (tier !in m) m[tier] = cd.id
+                    if (key !in byKey) byKey[key] = "" to name
+                } else if (climate) {
+                    if (key !in byKey) byKey[key] = cd.id to name
+                } else {
+                    val sc = (if (numeric(cd.state) != null) 2 else 0) + (if (cd.measurement) 1 else 0)
+                    if (key !in byKey || sc > (score[key] ?: -1)) { byKey[key] = cd.id to name; score[key] = sc }
+                }
+            }
+            if (cls == "temperature") for ((k, v) in byKey.entries.toList()) {
+                val m = tiers[k] ?: continue
+                byKey[k] = (listOf("group", "plain", "wall", "valve").firstNotNullOfOrNull { m[it] } ?: "") to v.second
+            }
+            val list = byKey.values.filter { it.first.isNotEmpty() }
             view.post {
                 for ((id, _) in list) if (id !in tokens && p.state(id) == null) p.client?.watch(id) { view.post { onList(list) } }?.takeIf { it >= 0 }?.let { tokens[id] = it }
                 onList(list)
             }
-        }
+        } }
+        go()
     }
 
     /** Kurvenfläche mit Achse; Wischen liest einen Zeitpunkt. */
