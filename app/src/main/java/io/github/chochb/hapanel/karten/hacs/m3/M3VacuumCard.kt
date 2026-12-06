@@ -37,11 +37,22 @@ object M3VacuumCard : CardType {
         var cleaningMode: String? = null; var progress: String? = null; var area: String? = null; var time: String? = null; var status: String? = null
         var dockError: String? = null; var vacuumError: String? = null; var battery: String? = null; var sensors: List<String> = emptyList()
         val binary = HashMap<String, String>()
-        fun all() = listOfNotNull(map, mopMode, mopIntensity, cleaningMode, progress, area, time, status, dockError, vacuumError, battery) + binary.values + sensors }
+        val consumables = LinkedHashMap<String, String>(); val resets = HashMap<String, String>(); val switches = LinkedHashMap<String, String>(); val totals = HashMap<String, String>()
+        var volume: String? = null; var childLock: String? = null; var dnd: String? = null
+        fun all() = listOfNotNull(map, mopMode, mopIntensity, cleaningMode, progress, area, time, status, dockError, vacuumError, battery) + binary.values + sensors + consumables.values + switches.values + totals.values + listOfNotNull(volume, childLock, dnd) }
 
     private val BINARY = mapOf("mop_attached" to listOf("mop_attached"), "mop_drying" to listOf("mop_drying_status", "mop_drying"),
         "water_shortage" to listOf("water_shortage"), "clean_water_box" to listOf("clean_box_empty", "clean_water_box"),
         "dirty_water_box" to listOf("dirty_box_full", "dirty_water_box"))
+
+    private val CONSUMABLE = linkedMapOf("main_brush" to listOf("main_brush_time_left", "main_brush_left", "main_brush"), "side_brush" to listOf("side_brush_time_left", "side_brush_left", "side_brush"),
+        "filter" to listOf("filter_time_left", "filter_left", "filter"), "sensor" to listOf("sensor_time_left", "sensor_dirty_left", "sensor_left"),
+        "strainer" to listOf("strainer_time_left", "strainer_left"), "maintenance_brush" to listOf("cleaning_brush_time_left", "maintenance_brush_time_left", "maintenance_brush_left"))
+    private val RESET = mapOf("main_brush" to listOf("reset_main_brush_consumable", "reset_main_brush", "main_brush_reset"), "side_brush" to listOf("reset_side_brush_consumable", "reset_side_brush", "side_brush_reset"),
+        "filter" to listOf("reset_air_filter_consumable", "reset_filter_consumable", "reset_filter", "filter_reset"), "sensor" to listOf("reset_sensor_consumable", "reset_sensor", "sensor_reset"),
+        "strainer" to listOf("reset_strainer_consumable", "reset_strainer", "strainer_reset"), "maintenance_brush" to listOf("reset_cleaning_brush_consumable", "reset_maintenance_brush_consumable", "cleaning_brush_reset"))
+    private val SWITCH = linkedMapOf("dust_emptying" to listOf("dust_emptying"), "mop_washing" to listOf("mop_washing"), "mop_drying" to listOf("mop_drying"), "status_indicator" to listOf("status_indicator_light", "status_indicator"))
+    private val TOTAL = mapOf("total_time" to listOf("total_cleaning_time"), "total_area" to listOf("total_cleaning_area"), "total_count" to listOf("total_cleaning_count"))
 
     /** discoverVacuum: Geschwister am selben Gerät (und an der Station mit via_device). */
     fun discover(reg: JSONArray, vac: String, p: Panel): Found {
@@ -67,6 +78,11 @@ object M3VacuumCard : CardType {
         for ((k, keys) in BINARY) pick("binary_sensor", keys)?.let { f.binary[k] = it }
         inDomain("binary_sensor").firstOrNull { it.optString("original_device_class") == "battery_charging" || it.optString("device_class") == "battery_charging" }?.let { f.binary["charging"] = it.optString("entity_id") }
         f.battery = inDomain("sensor").firstOrNull { (it.optString("original_device_class").ifEmpty { it.optString("device_class") }) == "battery" }?.optString("entity_id")
+        for ((k, keys) in CONSUMABLE) pick("sensor", keys)?.let { f.consumables[k] = it }
+        for ((k, keys) in RESET) pick("button", keys)?.let { f.resets[k] = it }
+        for ((k, keys) in SWITCH) pick("switch", keys)?.let { f.switches[k] = it }
+        for ((k, keys) in TOTAL) pick("sensor", keys)?.let { f.totals[k] = it }
+        f.volume = pick("number", listOf("volume")); f.childLock = pick("switch", listOf("child_lock")); f.dnd = pick("switch", listOf("dnd_switch", "do_not_disturb"))
         if (f.battery == null) f.sensors = inDomain("sensor").map { it.optString("entity_id") }
         return f
     }
