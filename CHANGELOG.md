@@ -9,6 +9,22 @@ Per-card details: [changes.json](changes.json). Integration changes:
   display). Repairs lists the open issues with the integration's own title and severity; updates lists the available
   updates with installed → latest version, an install button and live progress; tapping an update opens its details.
 
+## 2.37 (2026-12-06)
+
+Stable release of 2.37b1 (needs integration 2.1.0). Camera motion is **experimental**: not yet tested on a tablet with a
+camera, reports welcome.
+
+## 2.37b1 (beta)
+
+Needs integration 2.1.0b1.
+- **Camera as motion sensor** (tablets with a camera, replaces Fully Kiosk motion detection): opt-in per display
+  (switch „Camera motion“, off by default), sensitivity 1–100. Runs only while HA Panel is in front, purely on the
+  device: small grey frames are compared, no image leaves the tablet. Motion wakes the screen like proximity (same
+  target). A green dot top right shows while the camera runs.
+- Brightness estimate from the camera's exposure (sensor „Illuminance (camera)“); on devices without a light sensor it
+  drives automatic brightness.
+- Shelly displays have no camera: nothing changes there.
+
 ## 2.36 (2026-12-06)
 
 Stable release of 2.36b1 (needs integration 2.0.0, 2.0.1 recommended for X1/X1i).

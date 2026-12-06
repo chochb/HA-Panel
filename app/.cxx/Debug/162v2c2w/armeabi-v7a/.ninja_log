@@ -1,0 +1,20 @@
+# ninja log v5
+2	88	1796569070608668141	CMakeFiles/hapanelmel.dir/microfrontend/window_util.c.o	a9b4f1c7991dff57
+0	101	1796569070626668483	CMakeFiles/hapanelmel.dir/microfrontend/frontend.c.o	fe728495c680378f
+32	113	1796569070639668730	CMakeFiles/hapanelmel.dir/microfrontend/log_scale.c.o	eb3945448e93df50
+1	114	1796569070639668730	CMakeFiles/hapanelmel.dir/microfrontend/window.c.o	6aab34d35f5afc0f
+27	114	1796569070636668673	CMakeFiles/hapanelmel.dir/microfrontend/noise_reduction.c.o	e48cd64080074826
+30	123	1796569070644668825	CMakeFiles/hapanelmel.dir/microfrontend/pcan_gain_control.c.o	8fa7d31889bc2663
+0	130	1796569070652668977	CMakeFiles/hapanelmel.dir/microfrontend/frontend_util.c.o	c03f4f08100b10c1
+31	132	1796569070650668939	CMakeFiles/hapanelmel.dir/microfrontend/noise_reduction_util.c.o	87886c9852a9ceaa
+101	132	1796569070659669110	CMakeFiles/hapanelmel.dir/microfrontend/log_lut.c.o	bfe6d106877e5035
+26	146	1796569070662669167	CMakeFiles/hapanelmel.dir/microfrontend/filterbank_util.c.o	1d5beef2ed3ac446
+89	147	1796569070673669376	CMakeFiles/hapanelmel.dir/microfrontend/log_scale_util.c.o	9e90ebd211b9f00e
+19	157	1796569070683669565	CMakeFiles/hapanelmel.dir/microfrontend/filterbank.c.o	adcf10081f557915
+33	158	1796569070681669528	CMakeFiles/hapanelmel.dir/microfrontend/pcan_gain_control_util.c.o	301e55bb0349e8da
+114	182	1796569070709670059	CMakeFiles/hapanelmel.dir/microfrontend/kiss_fftr.c.o	95130f1dec3b227b
+6	203	1796569070729670439	CMakeFiles/hapanelmel.dir/microfrontend/fft_util.cc.o	35e9e6560966fdf2
+113	216	1796569070741670667	CMakeFiles/hapanelmel.dir/microfrontend/kiss_fft.c.o	adaf00931890295b
+3	220	1796569070746670762	CMakeFiles/hapanelmel.dir/microfrontend/fft.cc.o	94ca4cc9577d7
+0	1217	1796569071734689521	CMakeFiles/hapanelmel.dir/mel_jni.cpp.o	284a8e284d064701
+1218	1256	1796569071781690414	/src/app/build/intermediates/cxx/Debug/162v2c2w/obj/armeabi-v7a/libhapanelmel.so	85b3672bf3673b1a

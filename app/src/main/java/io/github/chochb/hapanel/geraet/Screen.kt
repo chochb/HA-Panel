@@ -505,6 +505,11 @@ object Screen : SensorEventListener {
         handler.post { if (act != null) wake(proximityTarget, "Annäherung") }
     }
 
+    /** ab 2.37b1: camera motion wakes like proximity (same target „Bei Annäherung“). */
+    fun onMotion() {
+        handler.post { if (act != null) wake(proximityTarget, "Bewegung") }
+    }
+
     /**
      * ab 2.28: Wecken auf ein Ziel. Hebt nur an (Aus < Schoner < Dashboard), nie ab; die Wartezeiten beginnen neu.
      * „saver“ ohne eingeschalteten Schoner weckt ins Dashboard.
@@ -525,19 +530,22 @@ object Screen : SensorEventListener {
                 val near = e.values[0] < e.sensor.maximumRange
                 if (near) onNear()
             }
-            Sensor.TYPE_LIGHT -> {
-                val first = lux < 0
-                lux = e.values[0].coerceAtLeast(0f)
-                if (!(autoBrightness && on)) return
-                val want = level()
-                if (first) { fadeTo(want); return }
-                // Wartezeit 3 s gegen Flackern, erst ab 3 Stufen Abweichung
-                if (pending >= 0 && Math.abs(want - pending) < 3) return
-                if (pending < 0 && Math.abs(want - current) < 3) return
-                pending = want
-                handler.removeCallbacks(applyAuto); handler.postDelayed(applyAuto, 3000)
-            }
+            Sensor.TYPE_LIGHT -> feedLux(e.values[0])
         }
+    }
+
+    /** Light value (Android light sensor; ab 2.37b1 also the camera's estimate on devices without one). Main thread. */
+    fun feedLux(v: Float) {
+        val first = lux < 0
+        lux = v.coerceAtLeast(0f)
+        if (!(autoBrightness && on)) return
+        val want = level()
+        if (first) { fadeTo(want); return }
+        // Wartezeit 3 s gegen Flackern, erst ab 3 Stufen Abweichung
+        if (pending >= 0 && Math.abs(want - pending) < 3) return
+        if (pending < 0 && Math.abs(want - current) < 3) return
+        pending = want
+        handler.removeCallbacks(applyAuto); handler.postDelayed(applyAuto, 3000)
     }
 
     override fun onAccuracyChanged(s: Sensor?, a: Int) {}

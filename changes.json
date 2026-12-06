@@ -3,6 +3,7 @@
   "changes": [
     {"version": "2.38b1", "date": "2026-12-06", "kind": "card", "type": "repairs", "text": "Tap opens a popup with the open issues (HA: /config/repairs)."},
     {"version": "2.38b1", "date": "2026-12-06", "kind": "card", "type": "updates", "text": "Tap opens a popup with the available updates and an install button (HA: /config/updates)."},
+    {"version": "2.37b1", "date": "2026-12-06", "kind": "app", "type": "camera", "text": "Camera as motion sensor on tablets (opt-in, local frame comparison, wakes like proximity, green dot while active); brightness estimate from exposure."},
     {"version": "2.36b1", "date": "2026-12-06", "kind": "app", "type": "hardware", "text": "Shelly Wall Display X1i (Cally): no buttons and no power button (touch only, #16)."},
     {"version": "2.35", "date": "2026-12-06", "kind": "app", "type": "images", "text": "Security: the HA token is only attached to image requests with the same scheme, host and port as HA (no token over http when HA uses https). Thanks @jf2020."},
     {"version": "2.35b1", "date": "2026-12-05", "kind": "app", "type": "dashboard", "text": "Automatic dashboards: the Overview (home) and strategy dashboards (Areas, Map, original states, custom strategies like simon42) load via the integration (needs integration 1.4.0b1); refresh when the integration reports a change."},

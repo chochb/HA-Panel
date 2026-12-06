@@ -3,7 +3,7 @@
 [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors)](https://github.com/sponsors/chochb)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/chochb)
 
-**Native Home Assistant dashboard for wall displays.** Built for Shelly Wall Displays – more Android wall panels are coming.
+**Native Home Assistant dashboard for wall displays.** Built for Shelly Wall Displays – also runs on Android tablets.
 
 [Deutsch](README.de.md) · [Integration & installation](https://github.com/chochb/HA-Panel-Integration) ·
 [Wiki](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Home.md)
@@ -78,8 +78,9 @@ Taken on our own displays (Shelly Wall Display XL) with a neutral test view – 
 | Shelly Wall Display **X2** (Android 8.1), **X2i** and **XL** (Android 11) | ✅ tested, in daily use – stable |
 | Shelly Wall Display **X1i** | ✅ user report ([#16](https://github.com/chochb/HA-Panel-Integration/issues/16)) |
 | Shelly Wall Display **X1** | 🟡 first user report, runs – [please report](https://github.com/chochb/HA-Panel-Integration/issues/new) how it works |
-| Sonoff **NSPanel Pro** | 🔜 coming soon |
-| Other Android wall panels | 🔜 planned |
+| Sonoff **NSPanel Pro** (86, Gen1) | 🧪 experimental – [testers wanted](https://github.com/chochb/HA-Panel/issues/15) |
+| Android tablets (Android 7.0 or newer), e.g. **Teclast T65** | ✅ reported working by users – battery level and charging sensor; camera as motion sensor (experimental, opt-in) |
+| Other Android wall panels | 🟡 should work – please report |
 
 Own an X1 or X1i? Please try HA Panel and open an issue *“Device report: X1”* (or *X1i*) – what works, what
 doesn't, with a screenshot if possible.

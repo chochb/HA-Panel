@@ -1,0 +1,27 @@
+{
+  "buildFiles": [
+    "/src/app/src/main/cpp/CMakeLists.txt"
+  ],
+  "cleanCommandsComponents": [
+    [
+      "/opt/android-sdk-linux/cmake/3.22.1/bin/ninja",
+      "-C",
+      "/src/app/.cxx/Debug/162v2c2w/arm64-v8a",
+      "clean"
+    ]
+  ],
+  "buildTargetsCommandComponents": [
+    "/opt/android-sdk-linux/cmake/3.22.1/bin/ninja",
+    "-C",
+    "/src/app/.cxx/Debug/162v2c2w/arm64-v8a",
+    "{LIST_OF_TARGETS_TO_BUILD}"
+  ],
+  "libraries": {
+    "hapanelmel::@6890427a1f51a3e7e1df": {
+      "artifactName": "hapanelmel",
+      "abi": "arm64-v8a",
+      "output": "/src/app/build/intermediates/cxx/Debug/162v2c2w/obj/arm64-v8a/libhapanelmel.so",
+      "runtimeFiles": []
+    }
+  }
+}
