@@ -195,7 +195,7 @@ object M3VehicleCard : CardType {
                         if (c.has("warn_below")) st.put(JSONObject().put("below", c.optDouble("warn_below")).put("color", "#f0a24a"))
                         if (c.has("warn_above")) st.put(JSONObject().put("above", c.optDouble("warn_above")).put("color", "#f0a24a"))
                         c.optJSONArray("states")?.let { a -> for (i in 0 until a.length()) st.put(a.get(i)) }; put("states", st) } }
-                    M3ApplianceCard.infoChips(p, card, mapped)?.let { f.add(it) } }
+                    M3ApplianceCard.infoChips(p, card, mapped, accent)?.let { f.add(it) } }
                 "actions" -> { val all = card.optJSONArray("actions")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } ?: emptyList()
                     val first = all.firstOrNull(); val shown = all.filter { allMet(it.opt("visible"), M3.str(it, "entity") ?: primaryEntity, now) }
                     val prim = if (first != null && first.optBoolean("primary") && shown.firstOrNull() === first) first else null
