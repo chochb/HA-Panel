@@ -235,7 +235,7 @@ object M3PrinterCard : CardType {
                             when (intent) { "pause" -> act("pause_action")?.let { M3.run(p, it, entity) } ?: pressOr(d?.get("pauseButton"))
                                 "resume" -> act("resume_action")?.let { M3.run(p, it, entity) } ?: pressOr(d?.get("resumeButton"))
                                 else -> act("start_action")?.let { M3.run(p, it, entity) } ?: moreInfo(entity) } }
-                        }.apply { bind(accent, ink, icon, label, 20f); label.textSize = 15f; label.typeface = Theme.typeface(700); alpha = if (pending) 0.62f else 1f }, LinearLayout.LayoutParams(0, ctx.dpi(50), 2f)) }
+                        }.apply { bind(accent, ink, icon, label, 20f); this.label.textSize = 15f; this.label.typeface = Theme.typeface(700); alpha = if (pending) 0.62f else 1f }, LinearLayout.LayoutParams(0, ctx.dpi(50), 2f)) }
                     for (a in secs) { val (icon, key) = when (a) { "stop" -> "mdi:stop" to "printer_stop"; "files" -> "mdi:file-document-outline" to "printer_files"; "filament" -> "mdi:swap-horizontal" to "printer_filament"; else -> "mdi:fire" to "printer_preheat" }
                         val stop = a == "stop"; val bg = if (stop) M3.tint(M3.HEAT, 18f) else M3.tint(C.TEXT, 8f); val fg = if (stop) M3.HEAT else HaUi.alpha(C.TEXT, 0.7f)
                         addView(M3Button(ctx, 25f, 12f) {
