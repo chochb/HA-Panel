@@ -3,6 +3,11 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.38b2 (beta)
+
+- Dashboard check: the Overview's sidebar (`sidebar` in the view) and the visibility condition `view_columns` are
+  reported as supported – the app has handled both since 2.35; the check flagged them as errors.
+
 ## 2.38b1 (beta)
 
 - Overview: the repairs and updates cards open a popup instead of the HA settings pages (which don't exist on the

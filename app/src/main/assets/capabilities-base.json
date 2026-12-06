@@ -24,7 +24,8 @@
       "max_columns",
       "background",
       "visible",
-      "theme"
+      "theme",
+      "sidebar"
     ],
     "superfluous": [
       "dense_section_placement",
@@ -148,6 +149,11 @@
       "state_not",
       "entity_id",
       "attribute"
+    ],
+    "view_columns": [
+      "condition",
+      "min",
+      "max"
     ],
     "numeric_state": [
       "condition",
