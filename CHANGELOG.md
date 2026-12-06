@@ -3,6 +3,13 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.35b9 (beta)
+
+- Going back from another dashboard or HA page (e.g. Overview › Lights) is instant: the own dashboard's pages,
+  including pre-built sub pages, stay built meanwhile. Before, the Overview was rebuilt on every return.
+- Sub pages are pre-built after 10 s without touch (was 5 s), since building one blocks touches for 1–3 s on small
+  displays.
+
 ## 2.35b8 (beta)
 
 - Preloaded pages: up to 16, and a changed value takes effect at once (before, only after the next page change).

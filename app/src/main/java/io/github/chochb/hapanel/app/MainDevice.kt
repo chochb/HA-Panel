@@ -303,6 +303,7 @@ internal fun MainActivity.setDashboard(ev: JSONObject) {
     AppLog.add("Dashboard von der Integration: $path")
     handler.postDelayed({
         tempDashboard = null
+        homeStash?.pages?.values?.forEach { it.panel.clear() }; homeStash = null
         prefs.edit().putString("dashboard", path).remove("layout").apply()
         stopClient()
         subscribedIds = emptySet()

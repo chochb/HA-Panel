@@ -469,9 +469,13 @@ class MainActivity : Activity(), HaClient.Listener {
      */
     internal class Built(val panel: Panel, val page: LinearLayout, val popups: Map<String, JSONObject>)
     internal val pages = HashMap<Int, Built>()
+    internal class HomeStash(val config: JSONObject?, val json: String, val pages: HashMap<Int, Built>, val viewIndex: Int, val lastMain: Int,
+                             val recent: LinkedHashSet<Int>, val prebuilt: LinkedHashSet<Int>, val theme: String)
+    internal var homeStash: HomeStash? = null
 
     /** Alle lebenden Panels (aktuelle und vorgebaute Seiten). */
-    internal fun panels(): List<Panel> = (pages.values.map { it.panel } + panel).distinct()
+
+    internal fun panels(): List<Panel> = (pages.values.map { it.panel } + panel + (homeStash?.pages?.values?.map { it.panel } ?: emptyList())).distinct()
 
     private fun invalidatePages() {
         for (b in pages.values) b.panel.clear()
@@ -555,7 +559,7 @@ class MainActivity : Activity(), HaClient.Listener {
      * ab 2.35b5: sub pages the current view links to (area pages of the Overview …) are built ahead while the display is
      * quiet, one per pass, at most [subPrebuildMax] (fewer on small devices); a touch postpones the next one.
      */
-    private val SUB_IDLE_MS = 5_000L
+    private val SUB_IDLE_MS = 10_000L   // ab 2.35b9: 10 s (a page takes 1–3 s on the X2 and blocks touches meanwhile)
     internal val prebuiltSubs = LinkedHashSet<Int>()
     private val subPrebuildAuto: Int by lazy {
         val mc = (getSystemService(ACTIVITY_SERVICE) as? android.app.ActivityManager)?.memoryClass ?: 128
@@ -902,6 +906,13 @@ class MainActivity : Activity(), HaClient.Listener {
         if (path == tempDashboard) { if (view != null) navigate("/$path/$view"); return }
         AppLog.add("Dashboard vorübergehend: $path")
         Bubble.closePopup(); MoreInfo.current?.dismiss()
+        // ab 2.35b9: keep the own dashboard's built pages while another one is shown, so going back is instant
+        // (before, the Overview and all pre-built sub pages were rebuilt on every return: 2 s and more on the X2)
+        if (tempDashboard == null && config != null) {
+            homeStash = HomeStash(config, configJson, HashMap(pages), viewIndex, lastMain, LinkedHashSet(recentSubs), LinkedHashSet(prebuiltSubs), Theme.dashboardTheme())
+            pages.clear(); recentSubs.clear(); prebuiltSubs.clear()
+            handler.removeCallbacks(subPrebuild)
+        }
         tempDashboard = path; tempView = view
         lastSwipeDir = 0; viewIndex = 0; viewExplicit = false
         client?.fetchLayout(path)
@@ -922,9 +933,21 @@ class MainActivity : Activity(), HaClient.Listener {
         if (tempDashboard == null) return false
         AppLog.add("Dashboard zurück: $homeDashboard")
         tempDashboard = null; tempView = null
-        loadCache()
-        lastSwipeDir = 0; viewIndex = firstMain() ?: 0; viewExplicit = false; navPending = true
-        render(true)
+        val st = homeStash; homeStash = null
+        if (st != null && st.config != null) {
+            invalidatePages()
+            config = st.config; configJson = st.json
+            Theme.setDashboardTheme(st.theme)
+            pages.putAll(st.pages); recentSubs.addAll(st.recent); prebuiltSubs.addAll(st.prebuilt)
+            lastMain = st.lastMain
+            lastSwipeDir = 0; viewIndex = st.viewIndex; viewExplicit = false; navPending = true
+            Perf.log("render", "restore home pages=${st.pages.size}")
+            render(false)
+        } else {
+            loadCache()
+            lastSwipeDir = 0; viewIndex = firstMain() ?: 0; viewExplicit = false; navPending = true
+            render(true)
+        }
         subscribeEntities()
         client?.fetchLayout(homeDashboard)
         return true
