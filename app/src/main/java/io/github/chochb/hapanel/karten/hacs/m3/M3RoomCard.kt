@@ -104,14 +104,14 @@ object M3RoomCard : CardType {
                 else -> state == "on"
             }
         }
-        fun singleBadge(domain: String, s: EntityState): String {
+        fun singleBadge(domain: String, s: EntityState, eid: String): String {
             val state = s.state; val a = s.attrs; val off = M3.t(ctx, "room_state_off")
             return when (domain) {
                 "fan" -> if (state != "on") off else a.optString("preset_mode").takeIf { it.isNotEmpty() && it != "null" } ?: run {
                     val pct = a.optDouble("percentage", Double.NaN); val step = a.optDouble("percentage_step", Double.NaN)
                     when { pct.isNaN() -> M3.t(ctx, "room_state_on"); !step.isNaN() && step > 0 && step < 100 -> M3.t(ctx, "room_fan_step").replace("{n}", (pct / step).roundToInt().toString()); else -> "${pct.roundToInt()} %" } }
                 "humidifier" -> if (state != "on") off else a.optDouble("humidity", Double.NaN).let { if (it.isNaN()) M3.t(ctx, "room_state_on") else "${it.roundToInt()} %" }
-                "climate" -> if (state == "off") off else a.optDouble("temperature", Double.NaN).let { if (it.isNaN()) Ha.stateText(s.id, s) else "${M3.fmt(it)}°" }
+                "climate" -> if (state == "off") off else a.optDouble("temperature", Double.NaN).let { if (it.isNaN()) Ha.stateText(eid, s) else "${M3.fmt(it)}°" }
                 "media_player" -> when (state) {
                     "off", "standby" -> off
                     "idle" -> M3.t(ctx, "room_state_idle")
@@ -119,8 +119,8 @@ object M3RoomCard : CardType {
                         ?.let { if (it.length > 16) it.take(15) + "…" else it } ?: M3.t(ctx, "room_state_on")
                 }
                 "cover" -> { val pos = a.optDouble("current_position", Double.NaN)
-                    if (state == "closed" || pos == 0.0) M3.t(ctx, "room_state_closed") else if (!pos.isNaN() && pos < 100) "${pos.roundToInt()} %" else Ha.stateText(s.id, s) }
-                "vacuum" -> Ha.stateText(s.id, s)
+                    if (state == "closed" || pos == 0.0) M3.t(ctx, "room_state_closed") else if (!pos.isNaN() && pos < 100) "${pos.roundToInt()} %" else Ha.stateText(eid, s) }
+                "vacuum" -> Ha.stateText(eid, s)
                 "lock" -> M3.t(ctx, if (state == "locked") "room_state_locked" else "room_state_unlocked")
                 else -> if (state == "on") M3.t(ctx, "room_state_on") else off
             }
@@ -152,7 +152,7 @@ object M3RoomCard : CardType {
                     mode == "none" -> ""
                     live.isEmpty() -> "—"
                     mode == "count" || (mode == "auto" && ents.size > 1) -> "$active/${ents.size}"
-                    else -> st(live[0])?.let { singleBadge(domain, it) } ?: "—"
+                    else -> st(live[0])?.let { singleBadge(domain, it, live[0]) } ?: "—"
                 }
                 out += Cat(def, name, icon, color, ents, live, active, badge, o?.optJSONObject("tap_action"))
             }
@@ -287,7 +287,7 @@ object M3RoomCard : CardType {
                         addView(IconView(ctx, 18, false).apply { gravity = Gravity.CENTER; set(M3.icon(JSONObject(), id, s, cat.icon), if (on) inkOn(wb) else M3.ink(C.TEXT, wb), false) }, FrameLayout.LayoutParams(-1, -1)) },
                         LinearLayout.LayoutParams(ctx.dpi(32), ctx.dpi(32)))
                     addView(M3.text(ctx, 13f, 600).apply { text = s?.attrs?.optString("friendly_name")?.ifEmpty { null } ?: id }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(10) })
-                    addView(M3.text(ctx, 12f, if (on) 600 else 400, if (on) M3.ink(cat.color, rowBg, 4.5) else C.TEXT).apply { alpha = if (on) 1f else 0.6f; text = s?.let { singleBadge(cat.def.domain, it) } ?: "—" })
+                    addView(M3.text(ctx, 12f, if (on) 600 else 400, if (on) M3.ink(cat.color, rowBg, 4.5) else C.TEXT).apply { alpha = if (on) 1f else 0.6f; text = s?.let { singleBadge(cat.def.domain, it, id) } ?: "—" })
                     setOnClickListener { if (s != null && s.state !in DEAD) p.callEntity(svc, id) }
                 }, LinearLayout.LayoutParams(-1, ctx.dpi(52)).apply { topMargin = ctx.dpi(6) })
             }
