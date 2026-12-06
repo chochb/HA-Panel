@@ -61,11 +61,14 @@ object M3ClimateCard : CardType {
             }
             val disp = LinearLayout(context).apply { orientation = VERTICAL; gravity = Gravity.CENTER
                 background = M3.rounded(M3.mix(M3.surface, C.TEXT, 0.04f), small, context); setPadding(context.dpi(8), 0, context.dpi(8), 0)
-                addView(value, M3.lp(-1, -2)); addView(caption, M3.lp(-1, -2)) }
+                addView(value, M3.lp(-1, if (mini) -2 else context.dpi(30))); addView(caption, M3.lp(-1, -2)) }
             addView(minus, LayoutParams(0, -1, 1f))
             addView(disp, LayoutParams(0, -1, if (mini) 1.3f else 1f).apply { marginStart = context.dpi(2); marginEnd = context.dpi(2) })
             addView(plus, LayoutParams(0, -1, 1f))
-            value.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or_, _ -> if (r - l != or_ - ol) post { fit() } }
+            if (!mini && android.os.Build.VERSION.SDK_INT >= 26) {
+                value.ellipsize = null
+                value.setAutoSizeTextTypeUniformWithConfiguration(14, 21, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            } else value.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or_, _ -> if (r - l != or_ - ol) post { fit() } }
             minus.setOnClickListener { stepBy(-1) }; plus.setOnClickListener { stepBy(1) }
         }
         fun stepBy(dir: Int) {
@@ -98,7 +101,7 @@ object M3ClimateCard : CardType {
         /** Schrift wie clamp(14px, 28cqi, 21px): kleiner, bis der Wert in die Anzeige passt. */
         private fun fit() {
             val w = value.width - value.paddingLeft - value.paddingRight
-            if (w <= 0 || mini) return
+            if (w <= 0 || mini || android.os.Build.VERSION.SDK_INT >= 26) return
             val d = resources.displayMetrics.scaledDensity
             var sz = 21f
             value.paint.textSize = sz * d
