@@ -34,6 +34,8 @@ import kotlin.math.sin
  * Tönungen (tintOn): Farbe x % über der Kartenfläche; Schrift darauf mit Mindestkontrast 3 (foregroundOn).
  */
 object M3 {
+    /** >0 während m3-group-card ihre Kinder baut: M3-Rahmen der Kinder ohne Fläche/Rand/Innenabstand. */
+    var groupDepth = 0
     /** 12-hour display like HA (uses12Hour): card time_format, else profile time_format, else locale pattern. */
     fun use12h(card: JSONObject, ctx: Context): Boolean = when (card.optString("time_format").takeIf { it.isNotEmpty() && it != "auto" } ?: I18n.timeFormat) {
         "12" -> true
@@ -99,6 +101,19 @@ object M3 {
         "button", "input_button" -> JSONObject().put("action", "perform-action").put("perform_action", "$d.press")
         "light", "switch", "fan", "input_boolean", "lock", "cover", "siren" -> JSONObject().put("action", "toggle")
         else -> JSONObject().put("action", "more-info")
+    }
+
+    /** remainingMinutes (shared/appliance.ts): Zahl (min/s/h), Uhr "h:mm[:ss]" oder Fertig-Zeitstempel. */
+    fun remainingMinutes(raw: String?, attrs: JSONObject?, now: Long = System.currentTimeMillis()): Double? {
+        val s = raw?.trim()?.takeIf { it.isNotEmpty() && it != "unavailable" && it != "unknown" } ?: return null
+        Regex("^(\\d+):([0-5]\\d)(?::([0-5]\\d))?$").find(s)?.let { m ->
+            return m.groupValues[1].toDouble() * 60 + m.groupValues[2].toDouble() + (m.groupValues[3].toDoubleOrNull() ?: 0.0) / 60 }
+        if (Regex("^-?[\\d.]+$").matches(s)) s.toDoubleOrNull()?.let { n ->
+            val u = attrs?.optString("unit_of_measurement")?.lowercase() ?: ""
+            return max(0.0, if (u.startsWith("s")) n / 60 else if (u.startsWith("h")) n * 60 else n) }
+        if (attrs?.optString("device_class") == "timestamp" || Regex("\\d{4}-\\d{2}-\\d{2}").containsMatchIn(s))
+            WeatherMoreInfo.parseIso(s)?.let { return max(0.0, (it.time - now) / 60000.0) }
+        return null
     }
 
     /** Aktion ausführen; perform-action ohne target bekommt die Entität. */
@@ -257,10 +272,11 @@ class M3Frame(val p: Panel, val card: JSONObject, defRadius: Float = M3.R_CARD, 
     val radii = M3.radii(context, card, defRadius)
     private val fillColor: Int
     private val glassOn: Boolean
+    val grouped = M3.groupDepth > 0
 
     init {
         orientation = VERTICAL
-        val pad = context.dpi(padDp)
+        val pad = if (grouped) 0 else context.dpi(padDp)
         setPadding(pad, pad, pad, pad)
         val custom = M3.color(card.opt("card_background"))
         val glass = M3.bool(card, "glass_background", true)
@@ -273,6 +289,7 @@ class M3Frame(val p: Panel, val card: JSONObject, defRadius: Float = M3.R_CARD, 
         outlineProvider = object : android.view.ViewOutlineProvider() {
             override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, radii[0]) }
         }
+        if (grouped) { background = null; clipToOutline = false }
     }
 
     /** Block anhängen (Abstand davor, wenn schon etwas sichtbar ist). */
@@ -298,6 +315,7 @@ class M3Frame(val p: Panel, val card: JSONObject, defRadius: Float = M3.R_CARD, 
     private var surfFill: Int? = null
     private var surfBorder: Int? = null
     private fun applyBg() {
+        if (grouped) return
         val fc = surfFill?.let { if (glassOn) HaUi.alpha(it, 0.55f) else it } ?: fillColor
         background = CardSurface(fc, radii[0], 1, surfBorder ?: 0x40646464, emptyList(), resources.displayMetrics.density, glassOn)
     }
