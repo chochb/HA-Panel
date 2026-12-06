@@ -1,6 +1,7 @@
 # HA Panel – Android-App
 
 [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors)](https://github.com/sponsors/chochb)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/chochb)
 
 **Natives Home-Assistant-Dashboard für Wanddisplays.** Gebaut für Shelly Wall Displays – weitere Android-Wandpanels folgen.
 
@@ -101,7 +102,7 @@ JDK 21, Android SDK 36. Änderungen je Release: [CHANGELOG.md](CHANGELOG.md); je
 
 ## Unterstützen
 
-Wenn dir HA Panel hilft, kannst du die Entwicklung über [GitHub Sponsors](https://github.com/sponsors/chochb) unterstützen.
+Wenn dir HA Panel hilft, kannst du die Entwicklung über [GitHub Sponsors](https://github.com/sponsors/chochb) oder [Buy Me a Coffee](https://buymeacoffee.com/chochb) unterstützen.
 
 ## Lizenz
 

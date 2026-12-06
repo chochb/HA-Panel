@@ -1,6 +1,7 @@
 # HA Panel – Android app
 
 [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors)](https://github.com/sponsors/chochb)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/chochb)
 
 **Native Home Assistant dashboard for wall displays.** Built for Shelly Wall Displays – more Android wall panels are coming.
 
@@ -101,7 +102,7 @@ JDK 21, Android SDK 36. Changes per release: [CHANGELOG.md](CHANGELOG.md); per c
 
 ## Support
 
-If HA Panel is useful to you, you can support its development via [GitHub Sponsors](https://github.com/sponsors/chochb).
+If HA Panel is useful to you, you can support its development via [GitHub Sponsors](https://github.com/sponsors/chochb) or [Buy Me a Coffee](https://buymeacoffee.com/chochb).
 
 ## License
 
