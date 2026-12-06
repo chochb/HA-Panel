@@ -9,7 +9,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * ab 2.37: Repairs and updates from the Overview as a popup. HA opens /config/repairs and /config/updates there; the
+ * ab 2.38: Repairs and updates from the Overview as a popup. HA opens /config/repairs and /config/updates there; the
  * display has no HA settings pages, so the repairs and updates cards open these lists instead (Christoph 06.12.).
  * Repairs: open issues (not ignored) with the integration's own title and severity; fixing stays in HA.
  * Updates: available updates (not skipped) with installed → latest version and an install button (update.install).
@@ -74,8 +74,8 @@ object MaintenanceSheets {
                         val ph = i.optJSONObject("translation_placeholders")
                         var title = tr["component.$dom.issues.$key.title"] ?: key.replace('_', ' ').replaceFirstChar { it.uppercase() }
                         ph?.keys()?.forEach { k -> title = title.replace("{$k}", ph.optString(k)) }
-                        val idom = i.optString("issue_domain").ifEmpty { dom }
-                        val integ = tr["component.$idom.title"] ?: idom
+                        val idom = Ha.str(i, "issue_domain").ifEmpty { dom }
+                        val integ = tr["component.$idom.title"] ?: idom.replace('_', ' ').replaceFirstChar { it.uppercase() }
                         val sev = i.optString("severity")
                         val col = if (sev == "error" || sev == "critical") Theme.parse("var(--error-color)") ?: 0xFFDB4437.toInt()
                             else Theme.color("warning-color", 0xFFFFA600.toInt())
@@ -110,7 +110,7 @@ object MaintenanceSheets {
                     val a = o.optJSONObject("attributes") ?: JSONObject()
                     o.optString("entity_id").startsWith("update.") && o.optString("state") == "on" &&
                         (a.isNull("skipped_version") || a.optString("skipped_version") != a.optString("latest_version"))
-                }.sortedBy { it.optJSONObject("attributes")?.optString("friendly_name")?.lowercase() }
+                }.sortedBy { it.optJSONObject("attributes")?.let { a -> Ha.str(a, "friendly_name") }?.lowercase() }
                 list.post {
                     if (!open) return@post
                     list.removeAllViews()
@@ -118,7 +118,8 @@ object MaintenanceSheets {
                     var busy = false
                     for (o in ups) {
                         val id = o.optString("entity_id"); val a = o.optJSONObject("attributes") ?: JSONObject()
-                        val name = a.optString("title").takeIf { it.isNotEmpty() && !a.isNull("title") } ?: a.optString("friendly_name").ifEmpty { id }
+                        // friendly_name names the device (several displays share the title "HA Panel")
+                        val name = Ha.str(a, "friendly_name").ifEmpty { Ha.str(a, "title") }.ifEmpty { id }
                         val inst = Ha.str(a, "installed_version"); val latest = Ha.str(a, "latest_version")
                         val progress = a.opt("in_progress")
                         val running = progress == true || progress is Number
