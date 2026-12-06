@@ -95,10 +95,9 @@ object Shadows {
         val rr = minOf(r, rect.width() / 2f, rect.height() / 2f)
         val key = "${rect.width().toInt()}x${rect.height().toInt()}r${rr.toInt()}|" + outer.joinToString(";") { "${it.x},${it.y},${it.blur},${it.spread},${it.color}" }
         val bmp = bitmaps.get(key) ?: render(rect.width(), rect.height(), rr, outer, density, ext).also { bitmaps.put(key, it) }
-        c.save()
-        @Suppress("DEPRECATION") c.clipPath(shape, Region.Op.DIFFERENCE)
+        // ab 2.35b10: the card area is cut out of the bitmap itself (render) – a clipPath per card and frame made the GPU of
+        // the X2/X2i stutter on long pages
         c.drawBitmap(bmp, null, RectF(rect.left - ext, rect.top - ext, rect.right + ext, rect.bottom + ext), bmpPaint)
-        c.restore()
     }
 
     private fun render(w: Float, h: Float, r: Float, outer: List<Shadow>, density: Float, ext: Float): android.graphics.Bitmap {
@@ -119,6 +118,10 @@ object Shadows {
             val rad = (r + sp).coerceAtLeast(0f)
             sc.drawRoundRect(box, rad, rad, p)
         }
+        p.maskFilter = null
+        p.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+        box.set(ext, ext, ext + w, ext + h)
+        sc.drawRoundRect(box, r, r, p)
         return bmp
     }
 
@@ -192,7 +195,8 @@ class CardSurface(
         }
         if (glass && v != null) Backdrop.drawGlass(c, v, path, bounds, paint)
         paint.style = Paint.Style.FILL; paint.color = fill
-        if (Color.alpha(fill) > 0) c.drawPath(path, paint)
+        // ab 2.35b10: drawRoundRect statt drawPath – Skia tessellierte den Pfad sonst je Bild neu (X2/X2i: Ruckeln)
+        if (Color.alpha(fill) > 0) c.drawRoundRect(rect, radius, radius, paint)
         Shadows.drawInset(c, rect, radius, shadows, density, paint, path)
         if (strokePx > 0) {
             paint.style = Paint.Style.STROKE; paint.strokeWidth = strokePx.toFloat(); paint.color = stroke
@@ -231,7 +235,13 @@ class ShadowHost(ctx: android.content.Context) : android.widget.LinearLayout(ctx
     override fun onAttachedToWindow() { super.onAttachedToWindow(); viewTreeObserver.addOnGlobalLayoutListener(relayout) }
     override fun onDetachedFromWindow() { viewTreeObserver.removeOnGlobalLayoutListener(relayout); super.onDetachedFromWindow() }
 
+    private val clip = android.graphics.Rect()
+
     override fun dispatchDraw(c: Canvas) {
+        // ab 2.35b10: only shadows of cards in (or near) the visible part – long pages (Overview: 60+ cards) drew all of
+        // them in every scroll frame, the X2 then stuttered
+        val clipped = c.getClipBounds(clip)
+        val m = (48 * resources.displayMetrics.density).toInt()
         val it = cards.entries.iterator()
         while (it.hasNext()) {
             val (v, s) = it.next()
@@ -246,6 +256,7 @@ class ShadowHost(ctx: android.content.Context) : android.widget.LinearLayout(ctx
                 cur = p
             }
             if (!ok) { it.remove(); continue }
+            if (clipped && (y + v.height < clip.top - m || y > clip.bottom + m || x + v.width < clip.left - m || x > clip.right + m)) continue
             c.save(); c.translate(x, y); s.drawOuterOnly(c, v.width, v.height); c.restore()
         }
         super.dispatchDraw(c)

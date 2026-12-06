@@ -219,11 +219,14 @@ object Registry {
     @Synchronized fun idsIn(domains: Set<String>): List<String> = entityName.keys.filter { it.substringBefore('.') in domains }
 
     fun device(id: String) = entityDevice[id]?.let { deviceName[it] }
+    fun deviceOf(id: String): String? = entityDevice[id]
     fun area(id: String) = areaIdOf(id)?.let { areaName[it] }
 
     /** Bereich einer Entität: eigener, sonst der ihres Geräts (HA). */
     fun areaIdOf(id: String): String? = entityArea[id] ?: entityDevice[id]?.let { deviceArea[it] }
     fun areaName(areaId: String): String? = areaName[areaId]
+    /** Alle Entitäten des Registers in diesem Bereich (eigener oder Gerätebereich), auch ohne Abo. */
+    @Synchronized fun entitiesInArea(areaId: String): List<String> = entityName.keys.filter { areaIdOf(it) == areaId }
     fun areaEntry(areaId: String): JSONObject? = areaInfo[areaId]
     @Synchronized fun areaEntries(): List<JSONObject> = areaInfo.values.toList()
     /** get_config: location_name und currency (für Energiekarten). */
@@ -243,6 +246,12 @@ object Registry {
         if (!entityName.containsKey(id)) return null
         val dev = device(id); val en = entityName[id]
         return listOfNotNull(dev, en?.takeIf { dev == null || !it.startsWith(dev) }).joinToString(" ").ifEmpty { null }
+    }
+    /** HA computeEntityNameParts (ohne Elterngerät): eigener Entitätsname ohne Gerätepräfix, Gerät, Bereich. */
+    @Synchronized fun nameParts(id: String): Triple<String?, String?, String?> {
+        val dev = device(id)
+        val en = entityName[id]?.let { n -> if (dev != null && n.startsWith(dev) && n != dev) n.removePrefix(dev).trim() else if (n == dev) null else n }?.ifEmpty { null }
+        return Triple(en, dev, area(id))
     }
     fun isHidden(id: String) = id in hidden
     /** entity_category: null = keine (Steuer-/Messentität), sonst config/diagnostic. */

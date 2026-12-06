@@ -18,7 +18,18 @@ object LockCommandsFeature : FeatureType {
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
-            buttons(listOf("mdi:lock" to { call("lock.lock") }, "mdi:lock-open-variant" to { call("lock.unlock") }))
+            // canLock/canUnlock (data/lock.ts): gesperrt → Abschließen aus, offen → Aufschließen aus, während Wartens beide aus
+            val g = buttons(listOf("mdi:lock" to { call("lock.lock") }, "mdi:lock-open-variant" to { call("lock.unlock") }))
+            fun paint() {
+                val st = st(); val s = st?.state
+                val assumed = st?.attrs?.optBoolean("assumed_state") == true
+                val waiting = s in setOf("opening", "unlocking", "locking")
+                val canLock = s != null && s != "unavailable" && (assumed || (s != "locked" && !waiting))
+                val canUnlock = s != null && s != "unavailable" && (assumed || (s != "unlocked" && !waiting))
+                (g as? android.view.ViewGroup)?.let { vg -> vg.getChildAt(0)?.let { setDisabled(it, !canLock) }; vg.getChildAt(1)?.let { setDisabled(it, !canUnlock) } }
+            }
+            p.bind(id, own) { paint() }
+            g
     } }
 }
 

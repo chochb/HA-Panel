@@ -96,7 +96,7 @@ object LogbookCardType : CardType {
     override val specs = mapOf("logbook" to """
         {"keys": ["entities", "target", "title", "hours_to_show", "theme", "state_filter", "name_detail"]}
     """.trimIndent())
-    override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 5)
+    override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 6)
 
     private fun message(id: String, ev: JSONObject): String {
         ev.optString("message").ifEmpty { null }?.let { return it }
@@ -140,7 +140,12 @@ object LogbookCardType : CardType {
         root.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
         val empty = TextView(ctx).apply { text = I18n.s(R.string.txt_no_entries); setTextColor(C.DIM); gravity = Gravity.CENTER; setPadding(0, ctx.dpi(16), 0, ctx.dpi(16)) }
         val events = ArrayList<JSONObject>()
-        val nameDetail = card.optString("name_detail", "auto").let { if (it == "auto") (if (ents.size <= 1) "none" else "area") else it }
+        // name_detail auto wie HA 2026.12 _getAutoNameDetail: eine Entität → none, gleiches Gerät → entity, gleicher Bereich → device, sonst area
+        val nameDetail = card.optString("name_detail", "auto").let { nd ->
+            if (nd != "auto") nd else if (ents.size <= 1) "none" else {
+                val devs = ents.map { Registry.deviceOf(it) }.toSet(); val areas = ents.map { Registry.areaIdOf(it) }.toSet()
+                if (devs.size == 1 && null !in devs) "entity" else if (areas.size == 1 && null !in areas) "device" else "area"
+            } }
         fun render() {
             list.removeAllViews()
             if (events.isEmpty()) { list.addView(empty, LinearLayout.LayoutParams(MATCH, WRAP)); return }
@@ -182,13 +187,18 @@ object LogbookCardType : CardType {
                 row.addView(line, LinearLayout.LayoutParams(ctx.dpi(16), MATCH))
                 row.clipChildren = false
                 val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-                val name = ev.optString("name").ifEmpty { p.state(id)?.let { Ha.friendly(it, id) } ?: id }
+                // entityDisplay: primär eigener Entitätsname oder Gerät, sekundär Bereich ▸ Gerät (Gerät nur, wenn die Entität einen eigenen Namen hat)
+                val (enName, devName, areaNm) = Registry.nameParts(id)
+                val name = enName ?: devName ?: ev.optString("name").ifEmpty { p.state(id)?.let { Ha.friendly(it, id) } ?: id }
+                val devQ = if (enName != null) devName else null
+                val secondary = when (nameDetail) { "device" -> listOfNotNull(devQ); "area" -> listOfNotNull(areaNm, devQ); else -> emptyList() }
+                    .joinToString(" ▸ ").ifEmpty { null }
                 val stTxt = ev.optString("message").ifEmpty { null } ?: Ha.stateText(id, st)
                 // name_detail (auto: eine Entität → none, sonst Name; area zusätzlich Bereich)
                 if (nameDetail == "none") texts.addView(StdUtil.text(ctx, 16f, C.TEXT).apply { text = stTxt })
                 else {
                     texts.addView(StdUtil.text(ctx, 16f, C.TEXT, 500).apply { text = name })
-                    if (nameDetail == "area") Registry.area(id)?.let { a -> texts.addView(StdUtil.text(ctx, 14f, C.DIM).apply { text = a; setPadding(0, ctx.dpi(8), 0, 0) }) }
+                    secondary?.let { a -> texts.addView(StdUtil.text(ctx, 14f, C.DIM).apply { text = a; setPadding(0, ctx.dpi(8), 0, 0) }) }
                 }
                 row.addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = ctx.dpi(20) })
                 val right = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }

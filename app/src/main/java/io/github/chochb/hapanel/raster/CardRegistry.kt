@@ -47,10 +47,14 @@ object CardRegistry {
         MushroomLockCard, MushroomAlarmCard, MushroomSelectCard, MushroomNumberCard, MushroomHumidifierCard, MushroomVacuumCard, MushroomUpdateCard,
         MushroomTitleCard, MushroomLegacyTemplateCard, BubbleCard, PictureCard,
         EntitiesCard, ConditionalCard, TodoListCard, BerlinTransportCard, VacuumCard, ClockWeatherCard, ButtonCustomCard, StatisticsGraphCard, HistoryGraphCard, StatisticCard, AreaCard,
-        EntityCardType, SensorCardType, GlanceCardType, GaugeCardType, LightCardType, PictureEntityCardType, DistributionCardType, ShortcutCardType, MapCardType, EnergyGaugeCardType, HomeSummaryCardType, EnergyUsageGraphCardType, DiscoveredDevicesCardType, EnergyDistributionCardType, EnergyDevicesGraphCardType, EnergySolarGraphCardType, EnergySourcesTableCardType, EnergyGridBalanceCardType, EnergyDateSelectionCardType, EnergyCarbonGaugeCardType, EnergyFlowGraphCardType, PowerSourcesGraphCardType, EnergyCompareCardType, EnergyDevicesDetailGraphCardType, EnergySankeyCardType, PowerSankeyCardType, WaterSankeyCardType,
+        EntityCardType, SensorCardType, GlanceCardType, GaugeCardType, LightCardType, PictureEntityCardType, DistributionCardType, ShortcutCardType, MapCardType, EnergyGaugeCardType, HomeSummaryCardType, EnergyUsageGraphCardType, DiscoveredDevicesCardType, EmptyStateCardType, EnergyDistributionCardType, EnergyDevicesGraphCardType, EnergySolarGraphCardType, EnergySourcesTableCardType, EnergyGridBalanceCardType, EnergyDateSelectionCardType, EnergyCarbonGaugeCardType, EnergyFlowGraphCardType, PowerSourcesGraphCardType, EnergyCompareCardType, EnergyDevicesDetailGraphCardType, EnergySankeyCardType, PowerSankeyCardType, WaterSankeyCardType,
         PictureGlanceCardType, AlarmPanelCardType, EntityFilterCardType, MediaControlCardType, ToggleGroupCardType,
         UpdatesCardType, RepairsCardType, DateCardType, AlertCardType, PlantStatusCardType, LogbookCardType, CalendarCardType,
         HumidifierCardType, PictureElementsCardType,
+        // ab 2.35: eigene Karten automatischer Dashboards (Daten von der Integration)
+        Simon42SummaryCard, Simon42LightsGroupCard, Simon42CoversGroupCard,
+        // ab 2.35b3: Grafit nativ (Regionen und Tastenaktionen von der Integration, live per dashboard_live)
+        GrafitCardType, GrafitColumnsType,
     )
 
     private val byType: Map<String, CardType> = buildMap {

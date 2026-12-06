@@ -40,6 +40,10 @@ object Icons {
     private fun pick(o: JSONObject?, st: EntityState?): String? {
         if (o == null) return null
         st?.let { s -> o.optJSONObject("state")?.optString(s.state)?.takeIf { it.isNotEmpty() }?.let { return it } }
+        // HA getIconFromRange: größte Schwelle <= Zahlenwert (z. B. sensor.battery 0 → battery-alert … 100 → battery)
+        st?.state?.toDoubleOrNull()?.let { v -> o.optJSONObject("range")?.let { r ->
+            r.keys().asSequence().mapNotNull { k -> k.toDoubleOrNull()?.let { it to r.optString(k) } }.filter { it.first <= v }
+                .maxByOrNull { it.first }?.second?.ifEmpty { null }?.let { return it } } }
         return o.optString("default").ifEmpty { null }
     }
 

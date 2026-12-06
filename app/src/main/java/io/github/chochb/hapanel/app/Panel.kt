@@ -9,11 +9,14 @@ import org.json.JSONObject
 class Panel(val act: MainActivity) : StateSource {
     val client: HaClient? get() = act.client
     override var userId: String? = null
+    /** Name des HA-Benutzers (auth/current_user), Variable `user` der Markdown-Vorlagen wie hui-markdown-card. */
+    val userName: String? get() = act.userName
     override val screenWidthDp: Int get() = act.resources.displayMetrics.let { (it.widthPixels / it.density).toInt() }
+    override var viewColumns: Int? = null
     var unsupported = 0
 
     private val binders = HashMap<String, MutableList<() -> Unit>>()
-    private class Vis(val view: View, val conds: JSONArray, val entity: String?)
+    private class Vis(val view: View, val conds: JSONArray, val entity: String?, val cols: Int?)
     private val visibles = ArrayList<Vis>()
     private val subMakers = ArrayList<(HaClient) -> Int>()
     private val subIds = ArrayList<Int>()
@@ -48,14 +51,17 @@ class Panel(val act: MainActivity) : StateSource {
 
     fun visibility(view: View, conds: JSONArray?, entity: String?) {
         if (conds == null || conds.length() == 0) return
-        val v = Vis(view, conds, entity)
+        val v = Vis(view, conds, entity, viewColumns)
         visibles += v
         scope?.add { visibles.remove(v) }
         apply(v)
     }
 
     private fun apply(v: Vis) {
-        val ok = visibles.filter { it.view === v.view }.all { Visibility.eval(it.conds, this, it.entity) }
+        val ok = visibles.filter { it.view === v.view }.all { x ->
+            // Spaltenzahl der Ansicht, in der die Karte steht (view_columns)
+            val src = if (x.cols == viewColumns) this else object : StateSource by this { override val viewColumns = x.cols }
+            Visibility.eval(x.conds, src, x.entity) }
         val vis = if (ok) View.VISIBLE else View.GONE
         if (v.view.visibility != vis) v.view.visibility = vis
     }

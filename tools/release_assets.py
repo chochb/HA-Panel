@@ -24,13 +24,15 @@ def sha(p: str) -> str:
     return hashlib.sha256(open(p, "rb").read()).hexdigest()
 
 
-uni = os.path.join(out, "app-universal-debug.apk")
+# ab 2.35b10: release-Build (Ordner …/apk/release); Debug-Namen bleiben als Rückfall
+variant = "release" if os.path.isfile(os.path.join(out, "app-universal-release.apk")) or os.path.isfile(os.path.join(out, "app-release.apk")) else "debug"
+uni = os.path.join(out, f"app-universal-{variant}.apk")
 if not os.path.isfile(uni):
-    uni = os.path.join(out, "app-debug.apk")
+    uni = os.path.join(out, f"app-{variant}.apk")
 shutil.copyfile(uni, os.path.join(dest, "hapanel.apk"))
 abis = {}
 for abi in ("armeabi-v7a", "arm64-v8a"):
-    src = os.path.join(out, f"app-{abi}-debug.apk")
+    src = os.path.join(out, f"app-{abi}-{variant}.apk")
     if os.path.isfile(src):
         shutil.copyfile(src, os.path.join(dest, f"hapanel-{abi}.apk"))
         abis[abi] = sha(src)

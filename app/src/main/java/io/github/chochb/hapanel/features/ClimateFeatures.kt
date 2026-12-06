@@ -20,7 +20,9 @@ object ClimateHvacModesFeature : FeatureType {
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
             modes(I18n.s(R.string.mode), "hvac_modes", { st()?.state }, "hvac_modes", true, Ha.HVAC_ICON,
             mapOf("off" to "Aus", "heat" to "Heizen", "cool" to "Kühlen", "heat_cool" to "Heizen/Kühlen", "auto" to "Auto", "dry" to "Entfeuchten", "fan_only" to "Nur Lüften"),
-            "mdi:thermostat", { m -> StateColor.stateColor(id, EntityState(m, a())) ?: col() }) { call("climate.set_hvac_mode", JSONObject().put("hvac_mode", it)) }
+            "mdi:thermostat", { m -> StateColor.stateColor(id, EntityState(m, a())) ?: col() },
+            // hui-climate-hvac-modes: HVAC_MODES-Reihenfolge umgekehrt (off zuerst)
+            listOf("auto", "heat_cool", "heat", "cool", "dry", "fan_only", "off").reversed()) { call("climate.set_hvac_mode", JSONObject().put("hvac_mode", it)) }
     } }
 }
 

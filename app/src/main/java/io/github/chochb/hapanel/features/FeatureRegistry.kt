@@ -35,13 +35,15 @@ class FeatureCtx(val f: JSONObject, val id: String, val p: Panel, val own: Mutab
     /** Modusauswahl: Segmente (style icons) oder Liste (dropdown). */
     fun modes(title: String, listAttr: String, curOf: () -> String?, cfgKey: String, defIcons: Boolean,
               icons: Map<String, String>, texts: Map<String, String>, fallbackIcon: String,
-              colorOf: (String) -> Int = { col() }, set: (String) -> Unit): View {
+              colorOf: (String) -> Int = { col() }, order: List<String>? = null, set: (String) -> Unit): View {
         val iconsStyle = f.optString("style").let { if (it.isEmpty()) defIcons else it == "icons" }
         val seg = HaSegmented(ctx); val menu = HaSelectMenu(ctx, title)
         val v: View = if (iconsStyle) seg else menu
         p.bind(id, own) {
             val avail = a().optJSONArray(listAttr).toList()
-            val list = (cfgList(cfgKey) ?: avail).filter { avail.isEmpty() || it in avail }
+            // ohne eigene Liste: Reihenfolge der Domäne (z. B. HVAC_MODES), sonst wie vom Gerät
+            val sorted = order?.let { o -> avail.sortedBy { o.indexOf(it).let { i -> if (i < 0) Int.MAX_VALUE else i } } } ?: avail
+            val list = (cfgList(cfgKey) ?: sorted).filter { avail.isEmpty() || it in avail }
             val opts = list.map { Triple(it, icons[it] ?: fallbackIcon, labelFor(listAttr, it) ?: (if (I18n.de) texts[it] else null) ?: Features.cap(it)) }
             if (iconsStyle) seg.set(opts, curOf(), colorOf, set) else menu.set(opts, curOf(), fallbackIcon, set)
         }
