@@ -3,6 +3,13 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.38b1 (beta)
+
+- Overview: the repairs and updates cards open a popup instead of the HA settings pages (which don't exist on the
+  display). Repairs lists the open issues with the integration's own title and severity; updates lists the available
+  updates with installed → latest version, an install button and live progress; tapping an update opens its details.
+- Release/CI: Gradle cache and one retry when Maven Central answers 429.
+
 ## 2.37 (2026-12-06)
 
 Stable release of 2.37b1 (needs integration 2.1.0). Camera motion is **experimental**: not yet tested on a tablet with a
