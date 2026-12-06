@@ -3,6 +3,10 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.36 (2026-12-06)
+
+Stable release of 2.36b1 (needs integration 2.0.0, 2.0.1 recommended for X1/X1i).
+
 ## 2.36b1 (beta)
 
 - Shelly Wall Display X1i: hardware profile without buttons and power button (touch only, #16, thanks @deichy). HA no
