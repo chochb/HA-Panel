@@ -216,6 +216,9 @@ object M3 {
     /** fillColor: volle Fläche auf hellem Grund auf 3:1 abgedunkelt, auf dunklem unverändert. */
     fun fill(c: Int, target: Double = 3.0): Int = if (lum(surface) <= 0.5) c else ink(c, surface, target)
 
+    /** inkOn: Schrift auf gefüllter Fläche (dunkel oder weiß, was mehr Kontrast hat). */
+    fun on(fill: Int): Int = if (contrast(0xFF1C1B1F.toInt(), fill) >= contrast(Color.WHITE, fill)) 0xFF1C1B1F.toInt() else Color.WHITE
+
     fun lum(c: Int): Double {
         fun ch(v: Int): Double { val s = v / 255.0; return if (s <= 0.03928) s / 12.92 else Math.pow((s + 0.055) / 1.055, 2.4) }
         return 0.2126 * ch(Color.red(c)) + 0.7152 * ch(Color.green(c)) + 0.0722 * ch(Color.blue(c))

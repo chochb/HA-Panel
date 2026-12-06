@@ -232,7 +232,7 @@ object M3MultiGraphCard : CardType {
 
         val header = M3Header(ctx)
         val heroN = M3.text(ctx, 40f, 500, heroColor).apply { includeFontPadding = false; gravity = Gravity.END }
-        val heroL = M3.text(ctx, 12f, 400, sec).apply { gravity = Gravity.END }
+        val heroL = M3.text(ctx, 12f, 400, sec).apply { gravity = Gravity.END; includeFontPadding = false }
         header.right.addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END
             addView(heroN, M3.lp(-2)); addView(heroL, M3.lp(-2).apply { topMargin = ctx.dpi(4); gravity = Gravity.END }) })
         val chips = FlowRow(ctx).apply { align = -1 }
