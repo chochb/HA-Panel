@@ -456,7 +456,7 @@ object M3MultiGraphCard : CardType {
     class Cand(val id: String, val state: String, val measurement: Boolean, val friendly: String)
     private var statesCache: Pair<Long, JSONArray>? = null
     private val statesWaiting = ArrayList<(JSONArray?) -> Unit>()
-    private fun allStates(p: Panel, cb: (JSONArray?) -> Unit) {
+    fun allStates(p: Panel, cb: (JSONArray?) -> Unit) {
         statesCache?.takeIf { System.currentTimeMillis() - it.first < 10 * 60_000L }?.let { cb(it.second); return }
         val c = p.client?.takeIf { it.ready } ?: run { cb(null); return }
         synchronized(statesWaiting) { statesWaiting += cb; if (statesWaiting.size > 1) return }
@@ -469,7 +469,7 @@ object M3MultiGraphCard : CardType {
         if (rid < 0) { val l = synchronized(statesWaiting) { statesWaiting.toList().also { statesWaiting.clear() } }; l.forEach { it(null) } }
     }
 
-    private val TIER = listOf(
+    val TIER = listOf(
         "group" to Regex("HmIP-HEATING|heizgruppe|heating[ _-]?group|versatile_thermostat|better_thermostat|generic_thermostat|climate[ _-]?group", RegexOption.IGNORE_CASE),
         "wall" to Regex("HmIP-STHD|HmIP-WTH|wandthermostat|wall[ _-]?thermostat", RegexOption.IGNORE_CASE),
         "valve" to Regex("HmIP-eTRV|eTRV|TRV|ventil|radiator[ _-]?valve", RegexOption.IGNORE_CASE))
