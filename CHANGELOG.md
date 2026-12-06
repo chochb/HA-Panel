@@ -3,6 +3,10 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.40 (2026-12-06)
+
+Stable release of 2.40b1 (integration 2.2.0 recommended): Sonoff NSPanel Pro 86/120 Gen1 profiles without relays.
+
 ## 2.40b1 (beta)
 
 - Sonoff NSPanel Pro device profiles (tester report #15): the NSPanel Pro 86 Gen1 has no relays – the relay switches
