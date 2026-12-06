@@ -19,6 +19,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+
 import org.json.JSONObject
 import java.lang.ref.WeakReference
 
@@ -354,6 +355,7 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
     private val pal = Grafit.Pal(Theme.dark)
     private val type = hp.optString("grafit")
     private var armed: String? = null
+    private var mediaSel: String? = null
     private var clock: TextView? = null
     private val tick = object : Runnable {
         override fun run() {
@@ -496,6 +498,7 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
     private fun element(n: GHtml.N, parent: LinearLayout, s: Style) {
         val top = if (parent.childCount > 0) ctx.dpi(8) else 0
         when {
+            n.tag == "main" && n.has("mu") -> parent.addView(media(n), lp(top))
             n.tag == "svg" -> { if (n.text?.contains("class=\"wi") == true) parent.addView(svg(n.text, 40, pal.ink), LayoutParams(ctx.dpi(40), ctx.dpi(40)).apply { topMargin = top }) }
             n.tag == "button" && n.a["data-a"] == "key" -> parent.addView(key(n), lp(top))
             n.has("rm-grid") || n.has("homekeys") || n.has("gk") || (n.has("keys") && n.find { it.a["data-a"] == "key" } != null) -> {
@@ -707,6 +710,208 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
         }
     }
 
+    // ---------- grafit-media (musik.css .v-media) ----------
+
+    private fun player(): String? = mediaSel
+    private fun mState(id: String?) = id?.let { p.state(it) }
+    private fun pname(id: String) = p.state(id)?.let { Ha.friendly(it, id) } ?: Registry.registryName(id) ?: id
+
+    /** Musikkarte: Gerade (Titel, Transport, Modi), Musik-Player (Liste), Lautstärke (Zahl, Regler, Stufen, Aus). Breit ab 600 dp: zwei Spalten. */
+    private fun media(n: GHtml.N): View {
+        val np = n.find { it.has("np") }
+        val pcol = n.find { it.has("pcol") }
+        val vcol = n.find { it.has("vcol") }
+        val htmlSel = pcol?.find { it.has("it") && it.has("on") }?.a?.get("data-p") ?: vcol?.find { it.has("slider") }?.a?.get("data-slider")
+        if (mediaSel == null) mediaSel = htmlSel
+        val left = LinearLayout(ctx).apply { orientation = VERTICAL }
+        val right = LinearLayout(ctx).apply { orientation = VERTICAL }
+        if (np != null) left.addView(mNow(np, htmlSel), lp(0))
+        val vBox = vcol?.let { mVol(it) }
+        val pBox = pcol?.let { mPlayers(it) }
+        return object : ViewGroup(ctx) {
+            val gap = ctx.dpi(32)
+            var wide = false
+            init { addView(left); addView(right) }
+            fun place(w: Boolean) {
+                if (w == wide && (left.childCount + right.childCount) > 1) return
+                wide = w
+                listOfNotNull(vBox, pBox).forEach { (it.parent as? ViewGroup)?.removeView(it) }
+                if (wide) { vBox?.let { left.addView(it, lp(ctx.dpi(12))) }; pBox?.let { right.addView(it, lp(0)) } }
+                else { pBox?.let { left.addView(it, lp(ctx.dpi(12))) }; vBox?.let { left.addView(it, lp(ctx.dpi(12))) } }
+                (pBox?.getChildAt(0) as? View)?.visibility = View.VISIBLE
+            }
+            init { place(false); wide = false; place(false) }
+            override fun onMeasure(ws: Int, hs: Int) {
+                val w = MeasureSpec.getSize(ws)
+                place(w >= ctx.dpi(600))
+                val cw = if (wide) (w - gap) / 2 else w
+                val un = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+                left.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), un)
+                right.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), un)
+                val h = if (wide) maxOf(left.measuredHeight, right.measuredHeight) else left.measuredHeight
+                if (!wide) right.visibility = View.GONE else right.visibility = View.VISIBLE
+                setMeasuredDimension(w, h)
+            }
+            override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+                left.layout(0, 0, left.measuredWidth, left.measuredHeight)
+                if (wide) { val x = left.measuredWidth + gap; right.layout(x, 0, x + right.measuredWidth, right.measuredHeight) }
+            }
+        }
+    }
+
+    private fun mHead(n: GHtml.N?): View? {
+        val caps = n?.all({ it.has("cap") })?.map { it.txt().trim() }?.filter { it.isNotEmpty() } ?: return null
+        if (caps.isEmpty()) return null
+        val row = LinearLayout(ctx).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        caps.forEachIndexed { i, c ->
+            val t = if (i == 0) tv(Style(sp = 12f, weight = 560, caps = true, color = pal.gr)) else tv(Style(sp = 14f, weight = 500, color = pal.ink, lines = 1))
+            t.text = c
+            row.addView(t, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { if (i > 0) leftMargin = ctx.dpi(8) })
+        }
+        return row
+    }
+
+    private fun mNow(np: GHtml.N, htmlSel: String?): View {
+        val box = LinearLayout(ctx).apply { orientation = VERTICAL }
+        val sel = player()
+        val st = if (sel != null && sel != htmlSel) mState(sel) else null
+        mHead(np.find { it.has("hd") })?.let { box.addView(it, lp(0)) }
+        val title: String
+        val by: String
+        if (st != null) {
+            val playing = st.state == "playing" || st.state == "paused"
+            title = if (playing) st.attrs.optString("media_title").ifEmpty { pname(sel!!) } else pname(sel!!)
+            by = if (playing) st.attrs.optString("media_artist") else ""
+        } else {
+            title = np.find { it.tag == "h2" }?.txt()?.trim() ?: ""
+            by = np.find { it.has("by") || it.has("calm") }?.txt()?.trim() ?: ""
+        }
+        if (title.isNotEmpty()) box.addView(tv(Style(sp = 24f, weight = 650, color = pal.ink)).apply { text = title }, lp(ctx.dpi(12)))
+        if (by.isNotEmpty()) box.addView(tv(Style(sp = 15.5f, color = pal.gr)).apply { text = by }, lp(ctx.dpi(4)))
+        val keys = np.all({ it.tag == "button" && it.has("key") })
+        if (keys.isNotEmpty()) {
+            val g = GEqualRow(ctx, if (keys.size >= 4) 4 else keys.size)
+            keys.forEach { k -> g.addView(mKey(k, st)) }
+            box.addView(g, lp(ctx.dpi(16)))
+        }
+        return box
+    }
+
+    private fun mPlayers(pc: GHtml.N): LinearLayout {
+        val box = LinearLayout(ctx).apply { orientation = VERTICAL }
+        mHead(pc.find { it.has("hd") })?.let { box.addView(it, lp(0)) }
+        val sel = player()
+        pc.all({ it.has("it") }).forEach { it ->
+            val id = it.a["data-p"] ?: return@forEach
+            val on = id == sel
+            val row = LinearLayout(ctx).apply {
+                orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(48)
+                setPadding(0, ctx.dpi(6), 0, ctx.dpi(6))
+                setOnClickListener { mediaSel = id; rebuild() }
+                setOnLongClickListener { MoreInfo.show(p, id); true }
+            }
+            row.addView(Led(ctx, pal, on), LayoutParams(ctx.dpi(12), ctx.dpi(12)))
+            row.addView(tv(Style(sp = 16f, weight = if (on) 680 else 520, color = pal.ink)).apply { text = it.find { c -> c.tag == "b" }?.txt()?.trim() ?: "" },
+                LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = ctx.dpi(12); rightMargin = ctx.dpi(12) })
+            row.addView(tv(Style(sp = 14.7f, color = if (on) pal.ink else pal.gr)).apply { text = it.byClass("lv")?.txt()?.trim() ?: "" })
+            box.addView(row, lp(if (box.childCount > 1) ctx.dpi(8) else ctx.dpi(4)))
+            box.addView(View(ctx).apply { setBackgroundColor(pal.lineS) }, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(1)).apply { topMargin = ctx.dpi(4) })
+        }
+        pc.find { it.has("pmore") }?.let { m -> box.addView(tv(Style(sp = 16f, weight = 600, color = pal.gr)).apply { text = m.txt().trim(); minHeight = ctx.dpi(48); gravity = Gravity.CENTER_VERTICAL }, lp(ctx.dpi(4))) }
+        return box
+    }
+
+    private fun mVol(vc: GHtml.N): LinearLayout {
+        val box = LinearLayout(ctx).apply { orientation = VERTICAL }
+        val sel = player()
+        val st = mState(sel)
+        val head = vc.find { it.has("hd") }
+        val row = LinearLayout(ctx).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        row.addView(tv(Style(sp = 12f, weight = 560, caps = true, color = pal.gr)).apply { text = head?.all({ it.has("cap") })?.firstOrNull()?.txt()?.trim() ?: "" })
+        row.addView(tv(Style(sp = 14f, weight = 500, color = pal.ink, lines = 1)).apply { text = sel?.let { pname(it) } ?: "" }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = ctx.dpi(8) })
+        box.addView(row, lp(0))
+        val vol0 = st?.attrs?.optDouble("volume_level", Double.NaN)?.takeIf { !it.isNaN() }
+            ?: vc.find { it.has("slider") }?.a?.get("aria-valuenow")?.toDoubleOrNull()?.div(100) ?: 0.0
+        val vrow = LinearLayout(ctx).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(48) }
+        val num = tv(Style(sp = 16f, weight = 600, color = pal.ink)).apply { text = "${Math.round(vol0 * 100)} %" }
+        vrow.addView(num, LayoutParams(ctx.dpi(52), LayoutParams.WRAP_CONTENT))
+        vrow.addView(GSlider(ctx, pal, vol0.toFloat(), { v -> num.text = "${Math.round(v * 100)} %" }) { v ->
+            sel?.let { p.call("media_player.volume_set", JSONObject().put("entity_id", it), JSONObject().put("volume_level", Math.round(v * 100) / 100.0)) }
+        }, LayoutParams(0, ctx.dpi(48), 1f).apply { leftMargin = ctx.dpi(12) })
+        box.addView(vrow, lp(ctx.dpi(12)))
+        box.addView(View(ctx).apply { setBackgroundColor(pal.lineS) }, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(1)).apply { topMargin = ctx.dpi(12) })
+        val both = vc.find { it.has("both") }
+        if (both != null) {
+            both.find { it.has("stp") }?.find { it.has("cap") }?.let { box.addView(tv(Style(sp = 12f, weight = 560, caps = true, color = pal.gr)).apply { text = it.txt().trim() }, lp(ctx.dpi(12))) }
+            val g = GEqualRow(ctx, 3)
+            both.all({ it.tag == "button" && it.has("key") }).forEach { k -> g.addView(mKey(k, st)) }
+            box.addView(g, lp(ctx.dpi(12)))
+        }
+        return box
+    }
+
+    /** Taste der Musikkarte: Glyphe über Beschriftung, 1-dp-Rand; pri = Tintenfläche, busy = grau, Modus an = Signalrand. */
+    private fun mKey(k: GHtml.N, stOverride: EntityState?): View {
+        val sel = player()
+        val st = stOverride ?: mState(sel)
+        val a = k.a["data-a"] ?: k.a["data-k"]?.removePrefix("tr-") ?: ""
+        val pri = k.has("pri")
+        var busy = k.has("busy")
+        var label = k.find { it.tag == "span" }?.txt()?.trim() ?: k.a["aria-label"] ?: ""
+        var svgSrc = k.find { it.tag == "svg" }?.text
+        var modeOn = k.a["aria-pressed"] == "true"
+        if (stOverride != null) {
+            // another player than the card's: state from the display's own copy
+            busy = st == null || st.state in setOf("off", "unavailable", "unknown")
+            if (a == "play") {
+                val playing = st?.state == "playing"
+                label = if (playing) I18n.s(R.string.mi_vac_pause) else label
+                if (playing) svgSrc = "<svg viewBox=\"0 0 24 24\"><path d=\"M14,19H18V5H14M6,19H10V5H6V19Z\"/></svg>"
+            }
+            if (a == "shuffle") modeOn = st?.attrs?.optBoolean("shuffle") == true
+            if (a == "repeat") modeOn = (st?.attrs?.optString("repeat") ?: "off") != "off"
+        }
+        val fg = when { pri && !busy -> pal.cap; busy -> pal.gr; else -> pal.ink }
+        val v = LinearLayout(ctx).apply {
+            orientation = VERTICAL; gravity = Gravity.CENTER
+            minimumHeight = ctx.dpi(56)
+            setPadding(ctx.dpi(4), ctx.dpi(6), ctx.dpi(4), ctx.dpi(6))
+            background = GradientDrawable().apply {
+                cornerRadius = ctx.dpf(8f)
+                setColor(if (pri && !busy) pal.ink else pal.cap)
+                setStroke(ctx.dpi(if (modeOn) 2 else 1), if (modeOn) pal.signal else pal.line)
+            }
+        }
+        val src = svgSrc?.let { if (Regex("^<svg[^>]*\\sfill=").containsMatchIn(it)) it else it.replaceFirst("<svg ", "<svg fill=\"currentColor\" ") }
+        val iv = ImageView(ctx)
+        src?.let { SvgLite.bitmapSrc(it, ctx.dpi(24), fg)?.let { b -> iv.setImageBitmap(b) } }
+        v.addView(iv, LayoutParams(ctx.dpi(24), ctx.dpi(24)))
+        if (label.isNotEmpty()) v.addView(tv(Style(sp = 13.5f, weight = 600, color = fg, lines = 1, gravity = Gravity.CENTER)).apply { text = label; tag = "lb" },
+            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = ctx.dpi(2) })
+        v.setOnClickListener {
+            val id = sel ?: return@setOnClickListener
+            val t = JSONObject().put("entity_id", id)
+            when (a) {
+                "play" -> p.call("media_player.media_play_pause", t)
+                "next" -> p.call("media_player.media_next_track", t)
+                "prev" -> p.call("media_player.media_previous_track", t)
+                "shuffle" -> p.call("media_player.shuffle_set", t, JSONObject().put("shuffle", !modeOn))
+                "repeat" -> {
+                    val cur = st?.attrs?.optString("repeat") ?: "off"
+                    p.call("media_player.repeat_set", t, JSONObject().put("repeat", when (cur) { "off" -> "all"; "all" -> "one"; else -> "off" }))
+                }
+                "vol" -> {
+                    val step = (k.a["data-p"]?.toIntOrNull() ?: 1) * 0.03
+                    val cur = st?.attrs?.optDouble("volume_level", 0.0) ?: 0.0
+                    p.call("media_player.volume_set", t, JSONObject().put("volume_level", Math.round((cur + step).coerceIn(0.0, 1.0) * 100) / 100.0))
+                }
+                "music-off" -> p.call("media_player.turn_off", t)
+                else -> MoreInfo.show(p, id)
+            }
+        }
+        return v
+    }
+
     // ---------- actions ----------
 
     /** Tippen wie die Karte: Bestätigung (zweimal tippen in 3 s), Dienst, Navigation oder Blatt (HA-Details). */
@@ -749,5 +954,67 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
             path.startsWith("/") -> {}   // HA pages (/config/…) do not exist on the display
             else -> p.act.navigate("/$dash/${path.substringAfterLast('/')}")
         }
+    }
+}
+
+/** Gleich breite Spalten (Musikkarte: Transport/Modi, Stufen + Aus); Beschriftungen alle oder keine (Grafit: 6em je Taste). */
+class GEqualRow(ctx: Context, private val cols: Int) : ViewGroup(ctx) {
+    private val gap = ctx.dpi(8)
+    override fun onMeasure(ws: Int, hs: Int) {
+        val w = MeasureSpec.getSize(ws)
+        val n = childCount
+        val c = if (cols >= 4 && w < ctx().dpi(250)) 2 else cols
+        val cw = (w - gap * (c - 1)) / c
+        val labels = cw >= ctx().dpi(84)
+        for (i in 0 until n) (getChildAt(i) as? ViewGroup)?.findViewWithTag<View>("lb")?.visibility = if (labels) View.VISIBLE else View.GONE
+        var h = 0; var rh = 0
+        for (i in 0 until n) {
+            val v = getChildAt(i)
+            v.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            rh = maxOf(rh, v.measuredHeight)
+        }
+        for (i in 0 until n) getChildAt(i).measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(rh, MeasureSpec.EXACTLY))
+        val rows = (n + c - 1) / c
+        h = rows * rh + (rows - 1).coerceAtLeast(0) * gap
+        tagCols = c
+        setMeasuredDimension(w, h)
+    }
+    private var tagCols = cols
+    private fun ctx() = context
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val c = tagCols
+        val cw = (r - l - gap * (c - 1)) / c
+        // a lone Aus in the step row: the steps fill the first tracks, Aus the last
+        for (i in 0 until childCount) {
+            val v = getChildAt(i)
+            val col = i % c; val row = i / c
+            val x = col * (cw + gap); val y = row * (v.measuredHeight + gap)
+            v.layout(x, y, x + cw, y + v.measuredHeight)
+        }
+    }
+}
+
+/** Lautstärkeregler (musik.css .slider): 6-dp-Spur, Tintenfüllung, 20-dp-Knopf; ziehen zeigt, loslassen setzt. */
+class GSlider(ctx: Context, private val pal: Grafit.Pal, private var value: Float, private val onMove: (Float) -> Unit, private val onSet: (Float) -> Unit) : View(ctx) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val d = ctx.resources.displayMetrics.density
+    override fun onDraw(c: Canvas) {
+        val r = 10 * d; val cy = height / 2f
+        val x0 = r; val x1 = width - r
+        val x = x0 + (x1 - x0) * value.coerceIn(0f, 1f)
+        paint.color = pal.gr; paint.alpha = 153
+        c.drawRoundRect(x0, cy - 3 * d, x1, cy + 3 * d, 3 * d, 3 * d, paint)
+        paint.color = pal.ink; paint.alpha = 255
+        c.drawRoundRect(x0, cy - 3 * d, x, cy + 3 * d, 3 * d, 3 * d, paint)
+        c.drawCircle(x, cy, r, paint)
+    }
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+        val r = 10 * d
+        value = ((e.x - r) / (width - 2 * r)).coerceIn(0f, 1f)
+        parent?.requestDisallowInterceptTouchEvent(true)
+        onMove(value); invalidate()
+        if (e.actionMasked == android.view.MotionEvent.ACTION_UP) onSet(value)
+        return true
     }
 }
