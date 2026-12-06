@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "2.41b2", "date": "2026-12-06", "kind": "card", "type": "custom:m3-climate-card-mini", "text": "One-row header on short cards, stepper at the bottom; M3 tints/ink on light themes as in the original."},
     {"version": "2.41b1", "date": "2026-12-06", "kind": "badge", "type": "custom:m3-badge", "text": "M3 Cards: badge drawn natively"},
     {"version": "2.41b1", "date": "2026-12-06", "kind": "card", "type": "custom:m3-light-card", "text": "M3 Cards: drawn natively (wave 1)"},
     {"version": "2.41b1", "date": "2026-12-06", "kind": "card", "type": "custom:m3-button-card", "text": "M3 Cards: drawn natively (wave 1)"},

@@ -3,6 +3,13 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.41b2 (beta)
+
+- M3 Cards fine-tuning after a side-by-side check against Home Assistant: tints and ink on light themes now keep the
+  accent's hue like the original (light card wells, chips, cover position chip), a chip without an entity stays
+  inactive, cover preview frame/stacked buttons/group rows match, climate mini switches to its one-row header on short
+  cards and keeps the stepper at the bottom, and the target temperature shrinks to fit instead of being cut off.
+
 ## 2.41b1 (beta)
 
 - M3 Cards (j0sp0r/m3-cards) drawn natively, wave 1: `m3-light-card`, `m3-button-card`, `m3-chip-buttons-card`,
