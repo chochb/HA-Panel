@@ -28,6 +28,15 @@ object M3AvailabilityCard : CardType {
         "switch_as_x", "history_stats", "counter", "compensation")
     private val PRIMARY = listOf("light", "switch", "climate", "cover", "media_player", "lock", "fan", "vacuum", "camera", "sensor", "binary_sensor")
 
+    private val NAMES = mapOf("zigbee2mqtt" to "Zigbee2MQTT", "mqtt" to "MQTT", "zha" to "ZHA", "zwave_js" to "Z-Wave", "shelly" to "Shelly", "frigate" to "Frigate",
+        "esphome" to "ESPHome", "tapo_control" to "Tapo", "tapo" to "Tapo", "tplink" to "TP-Link", "hue" to "Hue", "tradfri" to "IKEA", "matter" to "Matter",
+        "homekit_controller" to "HomeKit", "sonos" to "Sonos", "cast" to "Google Cast", "tuya" to "Tuya", "xiaomi_miio" to "Xiaomi", "roborock" to "Roborock",
+        "ecoflow_cloud" to "EcoFlow", "better_thermostat" to "Better Thermostat", "fritz" to "FRITZ!Box", "unifi" to "UniFi", "remote_homeassistant" to "Remote HA",
+        "mobile_app" to "Companion", "bambu_lab" to "Bambu Lab", "motioneye" to "motionEye", "tasmota" to "Tasmota", "tuya_local" to "Tuya Local",
+        "midea_ac_lan" to "Midea AC LAN", "smartthings" to "SmartThings", "home_connect" to "Home Connect", "petkit" to "PetKit", "glances" to "Glances", "wled" to "WLED",
+        "reolink" to "Reolink", "octoprint" to "OctoPrint", "google_cast" to "Google Cast", "androidtv_remote" to "Android TV", "samsungtv" to "Samsung TV",
+        "spotify" to "Spotify", "synology_dsm" to "Synology", "ipp" to "IPP")
+
     private class Dev(val key: String, val name: String, val area: String?, val integration: String?, val entities: List<String>, val primary: String)
     private class Flag(val unit: Dev, val since: Long)
 
@@ -45,6 +54,7 @@ object M3AvailabilityCard : CardType {
         }
         val out = ArrayList<Dev>()
         for ((dev, ents) in Registry.deviceEntities()) {
+            if (Registry.isServiceDevice(dev)) continue
             val all = ents.filter { entOk(it) }
             if (all.isEmpty()) continue
             val own = all.filter { Registry.platformOf(it)?.let { pl -> pl !in HELPERS } ?: true }
@@ -79,6 +89,7 @@ object M3AvailabilityCard : CardType {
         val maxItems = card.optInt("max_items", 10)
         var filter = "all"; var showAll = false; var mutedOpen = false
         var units: List<Dev> = emptyList(); var lastIndex = 0L
+        val realSince = HashMap<String, Long>(); val asked = HashSet<String>()
         var unav: Map<String, Long>? = null   // unavailable-Entitäten → last_changed (ms), aus HA-Vorlage
 
         fun mutes(): JSONObject = try { JSONObject(prefs.getString("avail_mutes", "{}")!!) } catch (_: Exception) { JSONObject() }
@@ -87,7 +98,7 @@ object M3AvailabilityCard : CardType {
         fun dur(ms: Long): String { val m = (ms / 60_000).toInt()
             return when { m < 60 -> M3.t(ctx, "avail_dur_minutes").replace("{n}", "${maxOf(1, m)}"); m < 1440 -> M3.t(ctx, "avail_dur_hours").replace("{n}", "${m / 60}")
                 m < 2880 -> M3.t(ctx, "avail_dur_day"); else -> M3.t(ctx, "avail_dur_days").replace("{n}", "${m / 1440}") } }
-        fun integName(i: String?) = i?.split('_')?.joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } } ?: ""
+        fun integName(i: String?) = i?.let { NAMES[it] ?: it.replaceFirstChar { c -> c.uppercase() }.replace('_', ' ') } ?: ""
 
         // Kopf
         val headBg = GradientDrawable().apply { cornerRadius = ctx.dpf(16f) }
@@ -179,11 +190,38 @@ object M3AvailabilityCard : CardType {
                 else Flag(u, u.entities.maxOf { ua[it] ?: 0L }.takeIf { it > 0 } ?: now)
             }
             val off = flagged.map { it.unit.key }.toSet()
+            asked.retainAll(off); realSince.keys.retainAll(off)
+            val ask = flagged.filter { it.unit.key !in asked }
+            if (ask.isNotEmpty()) p.client?.takeIf { it.ready }?.let { c ->
+                ask.forEach { asked += it.unit.key }
+                val ws = now - 30L * 86_400_000
+                c.request(JSONObject().put("type", "history/history_during_period").put("start_time", Prefetch.iso(ws))
+                    .put("entity_ids", org.json.JSONArray(ask.map { it.unit.primary })).put("minimal_response", true).put("no_attributes", true)
+                    .put("significant_changes_only", false)) { okR, msg ->
+                    val res = msg.optJSONObject("result")
+                    if (okR && res != null) f.post {
+                        for (fl in ask) {
+                            val rows = res.optJSONArray(fl.unit.primary) ?: continue
+                            var start: Long? = null
+                            for (i in rows.length() - 1 downTo 0) {
+                                val o = rows.optJSONObject(i) ?: continue
+                                val at = ((if (o.has("lc")) o.optDouble("lc") else o.optDouble("lu", Double.NaN)) * 1000)
+                                val st = if (o.isNull("s")) null else o.optString("s")
+                                if (st == null || st == "unavailable" || st == "unknown" || st.isEmpty()) { if (!at.isNaN()) start = at.toLong(); continue }
+                                break
+                            }
+                            start?.let { realSince[fl.unit.key] = if (it <= ws + 60_000) ws else it }
+                        }
+                        lastSig = ""; render()
+                    }
+                }
+            }
+            val flagged2 = flagged.map { fl -> realSince[fl.unit.key]?.let { Flag(fl.unit, minOf(it, fl.since)) } ?: fl }
             var changed = false
             m.keys().asSequence().toList().forEach { k -> val e = m.optJSONObject(k); if (k !in off && e?.optBoolean("permanent") != true) { m.remove(k); changed = true } }
             if (changed) saveMutes(m)
-            val visible = flagged.filter { !isMuted(m, it.unit.key, now) }
-            val muted = flagged.filter { isMuted(m, it.unit.key, now) }
+            val visible = flagged2.filter { !isMuted(m, it.unit.key, now) }
+            val muted = flagged2.filter { isMuted(m, it.unit.key, now) }
             val sig = visible.joinToString { it.unit.key + (now - it.since) / 60_000 } + "|" + muted.size + filter + showAll + mutedOpen + units.size
             if (sig == lastSig) return@r
             lastSig = sig

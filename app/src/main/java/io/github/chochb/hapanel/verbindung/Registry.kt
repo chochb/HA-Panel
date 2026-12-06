@@ -14,6 +14,7 @@ object Registry {
     private val deviceArea = HashMap<String, String>()
     private val areaName = HashMap<String, String>()
     private val areaInfo = HashMap<String, JSONObject>()   // area_id -> Eintrag der Bereichsregistry (icon, picture, temperature_entity_id …)
+    private val serviceDevices = HashSet<String>()           // Geräte mit entry_type service (Dienste)
     private val hidden = HashSet<String>()                  // entity_id ausgeblendet (hb)
     private val category = HashMap<String, Int>()           // entity_id -> entity_category (ec: 0 config, 1 diagnostic)
     private val platform = HashMap<String, String>()      // entity_id -> Integration (pl)
@@ -130,7 +131,8 @@ object Registry {
         for (i in 0 until a.length()) {
             val d = a.optJSONObject(i) ?: continue
             out.put(JSONObject().put("id", d.optString("id")).put("name", d.optString("name"))
-                .put("name_by_user", d.optString("name_by_user")).put("area_id", d.optString("area_id")))
+                .put("name_by_user", d.optString("name_by_user")).put("area_id", d.optString("area_id"))
+                .apply { if (d.optString("entry_type") == "service") put("svc", true) })
         }
         return out
     }
@@ -156,7 +158,7 @@ object Registry {
     private fun apply(snap: JSONObject, withLanguage: Boolean = true) {
         if (withLanguage) applyLanguage(snap)
         entityName.clear(); entityDevice.clear(); entityArea.clear(); platform.clear(); transKey.clear()
-        precision.clear(); hidden.clear(); category.clear(); deviceName.clear(); deviceArea.clear()
+        precision.clear(); hidden.clear(); category.clear(); deviceName.clear(); deviceArea.clear(); serviceDevices.clear()
         areaName.clear(); areaInfo.clear(); tr.clear()
         snap.optJSONArray("entities")?.let { a ->
             for (i in 0 until a.length()) {
@@ -179,6 +181,7 @@ object Registry {
                 val n = d.optString("name_by_user").takeIf { it.isNotEmpty() && it != "null" } ?: d.optString("name")
                 if (n.isNotEmpty() && n != "null") deviceName[id] = n
                 d.optString("area_id").takeIf { it.isNotEmpty() && it != "null" }?.let { deviceArea[id] = it }
+                if (d.optBoolean("svc")) serviceDevices += id
             }
         }
         snap.optJSONArray("areas")?.let { a ->
@@ -223,6 +226,7 @@ object Registry {
     /** Gerät -> Entitäten (m3-availability-card). */
     @Synchronized fun deviceEntities(): Map<String, List<String>> = entityDevice.entries.groupBy({ it.value }, { it.key })
     fun deviceName(deviceId: String): String? = deviceName[deviceId]
+    fun isServiceDevice(deviceId: String) = deviceId in serviceDevices
     fun deviceAreaName(deviceId: String): String? = deviceArea[deviceId]?.let { areaName[it] }
     fun area(id: String) = areaIdOf(id)?.let { areaName[it] }
 
