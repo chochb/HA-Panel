@@ -2,7 +2,7 @@
 
 [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors)](https://github.com/sponsors/chochb)
 
-**Natives Home-Assistant-Dashboard für Wanddisplays.** Gebaut für Shelly Wall Displays – weitere Android-Wandpanels folgen.
+**Natives Home-Assistant-Dashboard für Wanddisplays.** Gebaut für Shelly Wall Displays – läuft auch auf Android-Tablets.
 
 [English](README.md) · [Integration & Installation](https://github.com/chochb/HA-Panel-Integration/blob/main/README.de.md) ·
 [Wiki](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Home.md)
@@ -69,8 +69,9 @@ Aufgenommen an unseren eigenen Displays (Shelly Wall Display XL) mit einer neutr
 |---|---|
 | Shelly Wall Display **X2** (Android 8.1), **X2i** und **XL** (Android 11) | ✅ getestet, täglich im Einsatz – stabil |
 | Shelly Wall Display **X1** und **X1i** | 🟡 kompatibel, noch nicht getestet – [bitte melden](https://github.com/chochb/HA-Panel-Integration/issues/new), wie es läuft |
-| Sonoff **NSPanel Pro** | 🔜 kommt bald |
-| Weitere Android-Wandpanels | 🔜 geplant |
+| Sonoff **NSPanel Pro** (86, Gen1) | 🧪 experimentell – [Tester gesucht](https://github.com/chochb/HA-Panel/issues/15) |
+| Android-Tablets (ab Android 7.0), z. B. **Teclast T65** | ✅ laut Nutzern funktionsfähig – Akkustand und Lade-Sensor |
+| Weitere Android-Wandpanels | 🟡 sollte laufen – bitte melden |
 
 Du hast ein X1 oder X1i? Bitte HA Panel ausprobieren und ein Issue *„Device report: X1“* (bzw. *X1i*) anlegen –
 was geht, was nicht, gern mit Screenshot.
