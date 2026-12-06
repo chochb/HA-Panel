@@ -287,8 +287,8 @@ object M3PrinterCard : CardType {
                                     val bw = (1.5f * ctx.resources.displayMetrics.density).toInt(); if (empty) setStroke(bw, HaUi.alpha(C.TEXT, 0.22f), ctx.dpf(3f), ctx.dpf(2f)) else setStroke(bw, HaUi.alpha(C.TEXT, 0.22f)) } },
                                     LinearLayout.LayoutParams(ctx.dpi(26), ctx.dpi(26)).apply { bottomMargin = ctx.dpi(5) })
                                 addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER
-                                    addView(M3.text(ctx, 9f, 700).apply { text = if (empty) t("printer_ams_empty") else mat0; alpha = 0.85f; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
-                                    if (!empty && rem != null) addView(M3.text(ctx, 9f, 600, if (rem < warn) 0xFFF0A24A.toInt() else C.TEXT).apply { text = "${nf(rem)}%"; alpha = if (rem < warn) 1f else 0.6f }) }, LinearLayout.LayoutParams(-1, -2))
+                                    addView(M3.text(ctx, 9f, 700).apply { text = if (empty) t("printer_ams_empty") else mat0; alpha = 0.85f; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(-2, -2).apply { weight = 0f })
+                                    if (!empty && rem != null) addView(M3.text(ctx, 9f, 600, if (rem < warn) 0xFFF0A24A.toInt() else C.TEXT).apply { text = "${nf(rem)}%"; alpha = if (rem < warn) 1f else 0.6f }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(4) }) }, LinearLayout.LayoutParams(-1, -2))
                                 if (!empty && rem != null) addView(FrameLayout(ctx).apply { background = M3.rounded(HaUi.alpha(C.TEXT, 0.10f), 1.5f, ctx)
                                     addView(View(ctx).apply { background = M3.rounded(if (rem < warn) 0xFFF0A24A.toInt() else 0xFF81C784.toInt(), 1.5f, ctx); pivotX = 0f; scaleX = (rem / 100).toFloat().coerceIn(0f, 1f) }, FrameLayout.LayoutParams(-1, -1)) },
                                     LinearLayout.LayoutParams(-1, ctx.dpi(3)).apply { topMargin = ctx.dpi(5) })
@@ -332,7 +332,7 @@ object M3PrinterCard : CardType {
                             addView(M3.text(ctx, 12f, 500, if (on) col else C.TEXT).apply { text = right; alpha = if (on) 1f else 0.6f })
                             setOnClickListener { if (es == null) return@setOnClickListener; val send = { p.call("${id.substringBefore('.')}.toggle", JSONObject().put("entity_id", id)); Unit }
                                 if (!on || card.optBoolean("confirm_power_off", true) == false) send() else confirm(t("printer_off_confirm").replace("{name}", nm), tOr("printer_off_confirm_body"), t("printer_switch_off"), send) } },
-                            LinearLayout.LayoutParams(-1, ctx.dpi(46)).apply { topMargin = ctx.dpi(8) }) } })
+                            LinearLayout.LayoutParams(-1, ctx.dpi(46)).apply { topMargin = ctx.dpi(if (chips.isNotEmpty() && childCount == 2) 12 else 8) }) } })
             }
             card.optJSONArray("chips")?.let { a -> M3ApplianceCard.infoChips(p, card, (0 until a.length()).mapNotNull { a.optJSONObject(it) })?.let { f.add(it) } }
             f.alpha = if (state == "offline") 0.6f else 1f
