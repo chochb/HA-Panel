@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.35b10 (beta)
+
+- Releases are now built as release builds (not debuggable). Android then compiles the app fully; scrolling and
+  page building are noticeably faster on the X2 / X2i class (energy page on the X2i: 36 → 21 ms per frame).
+- Smoother scrolling on long pages (e.g. the Overview): card shadows are only drawn for cards in view.
+- New card: `empty-state` (Overview, empty areas): icon, title and text; its buttons open HA settings dialogs and are
+  left out.
+
 ## 2.35b9 (beta)
 
 - Going back from another dashboard or HA page (e.g. Overview › Lights) is instant: the own dashboard's pages,
