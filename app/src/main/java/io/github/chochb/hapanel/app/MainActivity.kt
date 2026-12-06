@@ -67,6 +67,7 @@ class MainActivity : Activity(), HaClient.Listener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        HwSim.init(this)  // ab 2.38: hardware simulation in the emulator (before Hardware.model is read)
         CrashRestart.install(this)  // ab 1.66 (HP-060): nach Absturz selbst neu starten
         CardPackages.init(this)  // ab 2.27 (HP-034): Kartenpakete vom letzten Lauf
         // ab 2.23: normaler Start (Startbildschirm, Launcher, am start ohne Extras) beendet einen liegen gebliebenen
@@ -165,6 +166,7 @@ class MainActivity : Activity(), HaClient.Listener {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (HwSim.handle(intent)) return
         if (intent.getBooleanExtra("dump", false)) { window.decorView.post { dump(window.decorView, 0) }; return }
         intent.getStringExtra("lang")?.let { I18n.force(it.trim()); client?.let { c -> Registry.load(c) { runOnUiThread { if (config != null) render(true) } } }; return }
         if (intent.getBooleanExtra("log", false)) { showLog(); return }
