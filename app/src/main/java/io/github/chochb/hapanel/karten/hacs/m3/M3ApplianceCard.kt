@@ -36,6 +36,33 @@ object M3ApplianceCard : CardType {
     fun pretty(raw: String) = raw.replace(Regex("[_-]+"), " ").replace(Regex("\\s+"), " ").trim().replaceFirstChar { it.uppercase() }
     fun missing(s: String?) = s == null || s == "unavailable" || s == "unknown" || s == ""
 
+    /** Info-Chips (shared/info-chips.ts): Pille 32 mit Rand in eigener Farbe bzw. Kachel (chip_style: tile). */
+    fun infoChips(p: Panel, card: JSONObject, cs: List<JSONObject>): View? { if (cs.isEmpty()) return null; val ctx = p.act
+        val tiles = card.optString("chip_style") == "tile"
+                    val flow = if (tiles) M3Flow(ctx, ctx.dpi(8), ctx.dpi(8), ctx.dpi(140), 0, true) else M3Flow(ctx, ctx.dpi(8), ctx.dpi(8))
+                    for (cc in cs) { if (cc.has("heading")) { flow.addView(M3.text(ctx, 12f, 600).apply { text = cc.optString("heading"); alpha = 0.7f; tag = M3Flow.FULL }); continue }
+                        val id = M3.str(cc, "entity") ?: continue; val s = p.state(id) ?: continue; if (missing(s.state)) continue
+                        val cr = cc.optJSONArray("states")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.firstOrNull { it.opt("value")?.toString().equals(s.state, true) } }
+                        val nm = M3.str(cc, "name") ?: s.attrs.optString("friendly_name")
+                        val vt = if (cc.optBoolean("show_state", true)) cr?.let { M3.str(it, "label") } ?: Ha.stateText(id, s) else null
+                        val text = M3.str(cc, "label") ?: listOfNotNull(nm.ifEmpty { null }, vt).joinToString(" ").ifEmpty { id }
+                        val col = cr?.let { M3.color(it.opt("color")) } ?: M3.color(cc.opt("color")) ?: M3.color(card.opt("accent_color")) ?: C.PRIMARY
+                        val icon = cr?.let { M3.str(it, "icon") } ?: M3.str(cc, "icon") ?: Ha.icon(id, s)
+                        val tap = cc.optJSONObject("tap_action")
+                        if (tiles) flow.addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(8), ctx.dpi(4), ctx.dpi(14), ctx.dpi(4)); minimumHeight = ctx.dpi(56)
+                            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = ctx.dpf(18f); setColor(HaUi.alpha(M3.surface, 0.55f)); setStroke(1, 0x40646464) }
+                            val well = M3.tint(col, 20f); addView(IconView(ctx, 20, false).apply { gravity = Gravity.CENTER; background = M3.rounded(well, 20f, ctx); set(icon, M3.ink(col, well), false) }, LinearLayout.LayoutParams(ctx.dpi(40), ctx.dpi(40)).apply { marginEnd = ctx.dpi(14) })
+                            addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(M3.text(ctx, 15f, 700).apply { this.text = nm.ifEmpty { id }; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }); vt?.let { addView(M3.text(ctx, 13f, 400).apply { this.text = it; alpha = 0.7f; maxLines = 1 }) } })
+                            setOnClickListener { M3.run(p, tap ?: JSONObject().put("action", "more-info"), id) } }, android.view.ViewGroup.LayoutParams(-1, -2))
+                        else flow.addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0)
+                            val bg = if (tap != null) M3.tint(col, 10f) else 0
+                            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = ctx.dpf(15f); setColor(bg); if (tap == null) setStroke(ctx.dpi(1), HaUi.alpha(col, 0.4f)) }
+                            addView(IconView(ctx, 16, false).apply { set(icon, M3.fill(col), false) }, LinearLayout.LayoutParams(ctx.dpi(16), ctx.dpi(16)).apply { marginEnd = ctx.dpi(6) })
+                            addView(M3.text(ctx, 12f, 500).apply { this.text = text; maxLines = 1; setTextColor(M3.fill(col)) })
+                            setOnClickListener { M3.run(p, tap ?: JSONObject().put("action", "more-info"), id) } }, android.view.ViewGroup.LayoutParams(-2, ctx.dpi(32)))
+                    }
+                    return if (flow.childCount > 0) flow else null }
+
     override fun create(card: JSONObject, p: Panel): View? {
         val ctx = p.act
         val main = M3.str(card, "entity")
@@ -184,30 +211,7 @@ object M3ApplianceCard : CardType {
                     addView(M3Button(ctx, if (on) 13f else 22f, 13f) { if (!miss) M3.run(p, action ?: defaultAction(dom), id) }.apply {
                         bind(if (on) col else tint, if (on) M3.on(col) else M3.ink(col, tint, 4.5), M3.str(bc, "icon"), nm.ifEmpty { null }, 18f); label.textSize = 13f; label.typeface = Theme.typeface(600)
                         setPadding(ctx.dpi(10), 0, ctx.dpi(10), 0); alpha = if (miss) 0.4f else 1f }, LinearLayout.LayoutParams(0, ctx.dpi(44), 1f).apply { if (childCount > 0) marginStart = ctx.dpi(6) }) } }) }
-                "chips" -> { val cs = objs("chips"); if (cs.isNotEmpty()) { val tiles = card.optString("chip_style") == "tile"
-                    val flow = if (tiles) M3Flow(ctx, ctx.dpi(8), ctx.dpi(8), ctx.dpi(140), 0, true) else M3Flow(ctx, ctx.dpi(8), ctx.dpi(8))
-                    for (cc in cs) { if (cc.has("heading")) { flow.addView(M3.text(ctx, 12f, 600).apply { text = cc.optString("heading"); alpha = 0.7f; tag = M3Flow.FULL }); continue }
-                        val id = M3.str(cc, "entity") ?: continue; val s = p.state(id) ?: continue; if (missing(s.state)) continue
-                        val cr = cc.optJSONArray("states")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.firstOrNull { it.opt("value")?.toString().equals(s.state, true) } }
-                        val nm = M3.str(cc, "name") ?: s.attrs.optString("friendly_name")
-                        val vt = if (cc.optBoolean("show_state", true)) cr?.let { M3.str(it, "label") } ?: Ha.stateText(id, s) else null
-                        val text = M3.str(cc, "label") ?: listOfNotNull(nm.ifEmpty { null }, vt).joinToString(" ").ifEmpty { id }
-                        val col = cr?.let { M3.color(it.opt("color")) } ?: M3.color(cc.opt("color")) ?: M3.color(card.opt("accent_color")) ?: C.PRIMARY
-                        val icon = cr?.let { M3.str(it, "icon") } ?: M3.str(cc, "icon") ?: Ha.icon(id, s)
-                        val tap = cc.optJSONObject("tap_action")
-                        if (tiles) flow.addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(8), ctx.dpi(4), ctx.dpi(14), ctx.dpi(4)); minimumHeight = ctx.dpi(56)
-                            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = ctx.dpf(18f); setColor(HaUi.alpha(M3.surface, 0.55f)); setStroke(1, 0x40646464) }
-                            val well = M3.tint(col, 20f); addView(IconView(ctx, 20, false).apply { gravity = Gravity.CENTER; background = M3.rounded(well, 20f, ctx); set(icon, M3.ink(col, well), false) }, LinearLayout.LayoutParams(ctx.dpi(40), ctx.dpi(40)).apply { marginEnd = ctx.dpi(14) })
-                            addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(M3.text(ctx, 15f, 700).apply { this.text = nm.ifEmpty { id }; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }); vt?.let { addView(M3.text(ctx, 13f, 400).apply { this.text = it; alpha = 0.7f; maxLines = 1 }) } })
-                            setOnClickListener { M3.run(p, tap ?: JSONObject().put("action", "more-info"), id) } }, android.view.ViewGroup.LayoutParams(-1, -2))
-                        else flow.addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0)
-                            val bg = if (tap != null) M3.tint(col, 10f) else 0
-                            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = ctx.dpf(15f); setColor(bg); if (tap == null) setStroke(ctx.dpi(1), HaUi.alpha(col, 0.4f)) }
-                            addView(IconView(ctx, 16, false).apply { set(icon, M3.fill(col), false) }, LinearLayout.LayoutParams(ctx.dpi(16), ctx.dpi(16)).apply { marginEnd = ctx.dpi(6) })
-                            addView(M3.text(ctx, 12f, 500).apply { this.text = text; maxLines = 1; setTextColor(M3.fill(col)) })
-                            setOnClickListener { M3.run(p, tap ?: JSONObject().put("action", "more-info"), id) } }, android.view.ViewGroup.LayoutParams(-2, ctx.dpi(32)))
-                    }
-                    if (flow.childCount > 0) f.add(flow) } }
+                "chips" -> infoChips(p, card, objs("chips"))?.let { f.add(it) }
             }
             f.alpha = if (unavailable) 0.5f else 1f
         }
