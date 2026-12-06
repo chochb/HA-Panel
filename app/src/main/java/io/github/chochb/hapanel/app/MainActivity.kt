@@ -52,6 +52,9 @@ class MainActivity : Activity(), HaClient.Listener {
     internal val homeDashboard: String get() = prefs.getString("dashboard", "") ?: ""
     /** ab 2.34: vorübergehend gezeigtes anderes Dashboard (Geste/Taste „Dashboard öffnen“), bis Startansicht oder Schoner. */
     internal var tempDashboard: String? = null
+    /** Recently opened sub pages, kept built (oldest first). */
+    internal val recentSubs = LinkedHashSet<Int>()
+    private val SUB_KEEP = 3
     /** HA panels the app can show as a dashboard (the integration resolves them, ab 2.35b4). */
     internal val HA_PANELS = setOf("home", "light", "climate", "security", "maintenance", "energy")
     private var tempView: String? = null
@@ -472,6 +475,7 @@ class MainActivity : Activity(), HaClient.Listener {
     private fun invalidatePages() {
         for (b in pages.values) b.panel.clear()
         pages.clear()
+        recentSubs.clear()
         MemCare.rebuilt()
         handler.removeCallbacks(prebuild)
     }
@@ -632,7 +636,9 @@ class MainActivity : Activity(), HaClient.Listener {
         val built = pages[viewIndex] ?: buildFor(viewIndex, view).also { pages[viewIndex] = it }
         panel = built.panel
         Bubble.popups.putAll(built.popups)
-        val keep = neighbours().toSet() + viewIndex
+        // ab 2.35b4: recently opened sub pages stay built (an area page takes seconds on the X2), at most SUB_KEEP
+        if (!settings && view.optBoolean("subview")) { recentSubs.remove(viewIndex); recentSubs.add(viewIndex); while (recentSubs.size > SUB_KEEP) recentSubs.remove(recentSubs.first()) }
+        val keep = neighbours().toSet() + viewIndex + recentSubs
         for (k in pages.keys.toList()) if (k !in keep) pages.remove(k)?.panel?.clear()
         val page = built.page
         (page.parent as? android.view.ViewGroup)?.removeView(page)

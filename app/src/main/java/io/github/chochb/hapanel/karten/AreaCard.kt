@@ -124,7 +124,7 @@ object AreaCard : CardType {
         else row.addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(10) })
         val bottom = LinearLayout(ctx).apply { orientation = if (inline(card)) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL }
         bottom.addView(row, if (inline(card)) LinearLayout.LayoutParams(0, WRAP, 1f) else LinearLayout.LayoutParams(MATCH, if (vert) 0 else WRAP, if (vert) 1f else 0f))
-        attachActions(row, p, actions(card), null, "none")
+        attachActions(row, p, actions(card), null, "none", pressTarget = root)
         // Funktionen (area-controls u. a.) mit Bereich als „Entität“ area.<id>
         card.optJSONArray("features")?.let { fs ->
             // inline (ha-tile-container features-inline): rechts in der Kachelzeile, senkrecht mittig, Rand nur rechts
