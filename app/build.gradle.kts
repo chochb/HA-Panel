@@ -2,6 +2,11 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
+// Emulator test builds only (-Phapanel.emu=true): additionally x86_64, so the app runs in the x86_64 Android emulator.
+// Release builds stay ARM only.
+val emulatorBuild = (findProperty("hapanel.emu") as String?) == "true"
+val abis = listOf("armeabi-v7a", "arm64-v8a") + (if (emulatorBuild) listOf("x86_64") else emptyList())
+
 android {
     namespace = "io.github.chochb.hapanel"
     compileSdk = 36
@@ -14,7 +19,7 @@ android {
         versionName = "2.37"
         // ab 1.94 (HP-085): Mel-Frontend fürs Aktivwort als native Bibliothek; X2/XL 32 Bit, X2i 64 Bit
         // ab 2.25: Architekturen über splits (unten); cmake baut nur diese beiden
-        externalNativeBuild { cmake { cppFlags("-std=c++17"); abiFilters("armeabi-v7a", "arm64-v8a") } }
+        externalNativeBuild { cmake { cppFlags("-std=c++17"); abiFilters(*abis.toTypedArray()) } }
     }
     // ab 2.25: kleinere APKs je Architektur (X2: nur 32 bit, ~45 % kleiner) plus universelle APK (Rückfall).
     // Die Integration wählt per getprop ro.product.cpu.abi (ab 0.56.4); hapanel-build.sh nimmt die universelle als app-debug.apk.
@@ -22,7 +27,7 @@ android {
         abi {
             isEnable = true
             reset()
-            include("armeabi-v7a", "arm64-v8a")
+            include(*abis.toTypedArray())
             isUniversalApk = true
         }
     }
@@ -30,7 +35,7 @@ android {
         // native Bibliotheken komprimiert (Übertragung per WLAN ist am X2 der Engpass); Android entpackt sie bei der Installation
         jniLibs {
             useLegacyPackaging = true
-            excludes += listOf("lib/x86/**", "lib/x86_64/**")
+            excludes += if (emulatorBuild) listOf("lib/x86/**") else listOf("lib/x86/**", "lib/x86_64/**")
         }
     }
     externalNativeBuild {
