@@ -171,8 +171,8 @@ object M3HeatingCard : CardType {
             col.addView(top, M3.lp())
             col.addView(View(ctx), LinearLayout.LayoutParams(-1, 0, 1f))
             // unten: Wert + Status
-            val big = M3.text(ctx, 40f, 700, if (active && (v != null || r.range != null)) C.TEXT else sec).apply { includeFontPadding = false; maxLines = 1 }
-            fun withDeg(s: String): CharSequence = SpannableStringBuilder(s).apply { val st = length; append("°"); setSpan(AbsoluteSizeSpan(22, true), st, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+            val big = M3.text(ctx, 40f, 700, C.TEXT).apply { includeFontPadding = false; maxLines = 1; letterSpacing = -0.025f; if (!(active && (v != null || r.range != null))) alpha = 0.55f }
+            fun withDeg(s: String): CharSequence = SpannableStringBuilder(s).apply { val st = length; append("°"); setSpan(AbsoluteSizeSpan(22, true), st, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); setSpan(android.text.style.SuperscriptSpan(), st, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
             big.text = when {
                 r.missing -> "–"
                 r.off -> M3.t(ctx, "heating_off")

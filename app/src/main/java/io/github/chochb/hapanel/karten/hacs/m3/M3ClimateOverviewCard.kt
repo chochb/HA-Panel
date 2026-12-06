@@ -253,7 +253,7 @@ object M3ClimateOverviewCard : CardType {
                     addView(M3.text(ctx, 10f, 400).apply { text = t.name; alpha = 0.7f; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(4) })
                     if (card.optBoolean("show_mold_warning") && t.hum != null && t.temp != null && t.hum > 65 && t.temp < 18)
                         addView(IconView(ctx, 11, false).apply { set("mdi:water-alert-outline", M3.SOLAR, false) }) })
-                tile.addView(LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM
+                tile.addView(LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM; setPadding(0, ctx.dpi(8), 0, ctx.dpi(8))
                     if (t.tempUnavail || t.temp == null) addView(M3.text(ctx, 21f, 700, ink).apply { text = M3.t(ctx, "climate_overview_unavailable") })
                     else {
                         addView(M3.text(ctx, 21f, 700, ink).apply { text = f1(t.temp) })
@@ -262,6 +262,7 @@ object M3ClimateOverviewCard : CardType {
                             if (abs(dlt) > 0.5) addView(IconView(ctx, 12, false).apply { set(if (dlt > 0) "mdi:arrow-up-thin" else "mdi:arrow-down-thin", ink, false); alpha = 0.8f },
                                 LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(2); bottomMargin = ctx.dpi(5) }) }
                     } }, M3.lp().apply { topMargin = ctx.dpi(4) })
+                tile.addView(View(ctx), LinearLayout.LayoutParams(-1, 0, 1f))
                 if (t.hasHum) {
                     val out = t.hum != null && (t.hum < humR.first || t.hum > humR.second)
                     val hc = if (out) warnC else C.TEXT
