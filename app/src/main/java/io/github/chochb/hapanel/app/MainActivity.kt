@@ -556,10 +556,12 @@ class MainActivity : Activity(), HaClient.Listener {
      */
     private val SUB_IDLE_MS = 5_000L
     internal val prebuiltSubs = LinkedHashSet<Int>()
-    private val subPrebuildMax: Int by lazy {
+    private val subPrebuildAuto: Int by lazy {
         val mc = (getSystemService(ACTIVITY_SERVICE) as? android.app.ActivityManager)?.memoryClass ?: 128
         if (mc >= 256) 6 else if (mc >= 192) 4 else 2   // X2: 128 MB heap, 900 MB RAM
     }
+    /** ab 2.35b7: set per display in HA (Screen.prebuildPages), -1 = automatic. */
+    private val subPrebuildMax: Int get() = Screen.prebuildPages.takeIf { it >= 0 } ?: subPrebuildAuto
     private val subPrebuild: Runnable = object : Runnable {
         override fun run() {
             val views = config?.optJSONArray("views") ?: return
@@ -682,6 +684,7 @@ class MainActivity : Activity(), HaClient.Listener {
         // pre-built sub pages stay while their view links to them (back on the Overview), the others go
         if (!settings && !view.optBoolean("subview")) prebuiltSubs.retainAll(linkedSubs(view).toSet())
         prebuiltSubs.removeAll(recentSubs)
+        while (prebuiltSubs.size > subPrebuildMax) prebuiltSubs.remove(prebuiltSubs.last())
         val keep = neighbours().toSet() + viewIndex + recentSubs + prebuiltSubs
         for (k in pages.keys.toList()) if (k !in keep) pages.remove(k)?.panel?.clear()
         val page = built.page

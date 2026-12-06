@@ -91,6 +91,8 @@ object Screen : SensorEventListener {
     var homeOnWake = false; private set
     /** ab 2.03: Seite dafür ("" = Startseite, sonst Pfad oder Nummer der Ansicht) */
     var homeView = ""; private set
+    /** ab 2.35b7: sub pages built ahead while idle; -1 = automatic (by device memory). */
+    var prebuildPages = -1; private set
     /** Seite für [homeOnWake] setzen: ab 2.04 schon nach [HOME_AFTER_MS] aus, damit sie beim Einschalten bereits steht. */
     var onWake: (() -> Unit)? = null
     private const val HOME_AFTER_MS = 10_000L
@@ -190,7 +192,7 @@ object Screen : SensorEventListener {
         proximityAction = p.getString("prox_action", null) ?: if (wakeProximity) "saver" else "none"
         proximityTarget = p.getString("prox_target", null)?.takeIf { it in TARGETS } ?: oldToTarget(proximityAction)
         notifTarget = p.getString("notif_target", null)?.takeIf { it in TARGETS } ?: "on"
-        keepAwake = p.getInt("keep_awake", 10); homeOnWake = p.getBoolean("home_on_wake", false); homeView = p.getString("home_view", "") ?: ""
+        keepAwake = p.getInt("keep_awake", 10); homeOnWake = p.getBoolean("home_on_wake", false); homeView = p.getString("home_view", "") ?: ""; prebuildPages = p.getInt("prebuild_pages", -1)
         autoBrightness = p.getBoolean("auto_brightness", false); minBrightness = p.getInt("min_brightness", 48)
         luxDark = p.getFloat("lux_dark", 1f); luxBright = p.getFloat("lux_bright", 15f)
         density = p.getInt("density", 0)
@@ -305,7 +307,7 @@ object Screen : SensorEventListener {
     private fun save() {
         act?.getSharedPreferences("screen", Context.MODE_PRIVATE)?.edit()
             ?.putBoolean("enabled", enabled)?.putInt("delay", delay)?.putBoolean("wake_proximity", wakeProximity)
-            ?.putString("prox_action", proximityAction)?.putString("prox_target", proximityTarget)?.putString("notif_target", notifTarget)?.putBoolean("wake_touch", wakeTouch)?.putInt("keep_awake", keepAwake)?.putBoolean("home_on_wake", homeOnWake)?.putString("home_view", homeView)?.putInt("brightness", brightness)
+            ?.putString("prox_action", proximityAction)?.putString("prox_target", proximityTarget)?.putString("notif_target", notifTarget)?.putBoolean("wake_touch", wakeTouch)?.putInt("keep_awake", keepAwake)?.putBoolean("home_on_wake", homeOnWake)?.putString("home_view", homeView)?.putInt("prebuild_pages", prebuildPages)?.putInt("brightness", brightness)
             ?.putBoolean("auto_brightness", autoBrightness)?.putInt("min_brightness", minBrightness)
             ?.putFloat("lux_dark", luxDark)?.putFloat("lux_bright", luxBright)?.putInt("density", density)?.apply()
     }
@@ -328,6 +330,7 @@ object Screen : SensorEventListener {
         if (c.has("keep_awake")) keepAwake = c.optInt("keep_awake").coerceIn(0, 600)
         if (c.has("home_on_wake")) homeOnWake = c.optBoolean("home_on_wake")
         if (c.has("home_view")) homeView = c.optString("home_view")
+        if (c.has("prebuild_pages")) prebuildPages = c.optInt("prebuild_pages", -1).coerceIn(-1, 8)
         if (c.has("brightness")) brightness = c.optInt("brightness").coerceIn(1, 255)
         if (c.has("auto_brightness")) autoBrightness = c.optBoolean("auto_brightness")
         if (c.has("min_brightness")) minBrightness = c.optInt("min_brightness").coerceIn(1, 255)
@@ -548,7 +551,7 @@ object Screen : SensorEventListener {
         .put("density", density).put("system_density", android.content.res.Resources.getSystem().displayMetrics.densityDpi)
         .put("lux", if (lux >= 0) Math.round(lux * 10) / 10.0 else JSONObject.NULL)
         .put("delay", delay).put("wake_proximity", wakeProximity).put("proximity_action", proximityAction).put("wake_touch", wakeTouch).put("keep_awake", keepAwake)
-        .put("home_on_wake", homeOnWake).put("home_view", homeView)
+        .put("home_on_wake", homeOnWake).put("home_view", homeView).put("prebuild_pages", prebuildPages)
         .put("saver", saverShown).put("saver_enabled", saverEnabled).put("saver_after", saverAfter)
         .put("proximity_target", proximityTarget).put("notif_target", notifTarget).put("saver_hold", saverHold).put("cause", cause)
 }

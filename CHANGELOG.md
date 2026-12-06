@@ -3,6 +3,11 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.35b7 (beta)
+
+- The number of pre-built sub pages can be set per display in the HA Panel sidebar (Dashboard › Advanced ›
+  Preloaded pages, 0–8). Automatic keeps the device-based default (2, 4 or 6). Needs integration 1.4.0b8.
+
 ## 2.35b6 (beta)
 
 - Sub pages the current view links to (e.g. the area pages of the Overview) are built ahead while the display is
