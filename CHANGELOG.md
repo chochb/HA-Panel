@@ -3,6 +3,18 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.39b1 (beta)
+
+- Covers: new details view as in HA 2026.12. The cover is drawn by its device class (roller shade, shutter, venetian
+  blind, curtain, awning, garage door, gate; doors, windows, dampers and covers without a class get a plain panel) in
+  front of a sky, and the drawing is the control: tap to send the cover there, drag to move it from its position,
+  open/close-only covers react to a swipe past halfway. While moving, the requested position shows separately until the
+  cover arrives. Labeled Open/Stop/Close buttons, a position/tilt switch for covers with slats, favorite positions
+  (default 0/25/75/100). Cover icons per device class and state as in HA 2026.12 (awning, gate arrows, window).
+- Camera full screen: the HA 2026.12 camera player controls – pinch or double tap to zoom (up to 5×), drag to pan,
+  minimap and reset button while zoomed; a stream badge (Live/Connecting/Disconnected) that shows the connection
+  details; sound button bottom left only when the stream has audio; controls hide after 3 s, a tap toggles them.
+
 ## 2.38 (2026-12-06)
 
 Stable release of 2.38b1–2.38b2 (integration 2.1.2 recommended): repairs and updates popups in the Overview, dashboard
