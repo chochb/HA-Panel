@@ -137,4 +137,19 @@
     <string name="cover_currently_unknown">Actuellement inconnu</string>
     <string name="cover_opens_on_release">S’ouvre au relâchement</string>
     <string name="cover_closes_on_release">Se ferme au relâchement</string>
+    <string name="cam_live">En direct</string>
+    <string name="cam_connecting">Connexion</string>
+    <string name="cam_disconnected">Déconnecté</string>
+    <string name="cam_show_details">Afficher les détails de connexion</string>
+    <string name="cam_mute">Couper le son</string>
+    <string name="cam_unmute">Activer le son</string>
+    <string name="cam_reset_zoom">Réinitialiser le zoom</string>
+    <string name="cam_stream_title">Connexion du flux</string>
+    <string name="cam_stream_intro">HA Panel lit les flux des caméras via HLS, qui fonctionne sur presque tous les réseaux.</string>
+    <string name="cam_stream_unavailable">La caméra est indisponible, aucun flux ne peut démarrer. Elle se reconnecte dès qu’elle revient.</string>
+    <string name="cam_stream_disconnected">La connexion à Home Assistant a été perdue, le flux s’est arrêté. Il redémarre dès que Home Assistant est joignable.</string>
+    <string name="cam_stream_in_use">Utilisé</string>
+    <string name="cam_stream_not_in_app">Non disponible dans HA Panel</string>
+    <string name="cam_stream_hls">La vidéo est envoyée en petits morceaux via Home Assistant. Fonctionne sur presque tous les réseaux et appareils, avec quelques secondes de retard.</string>
+    <string name="cam_stream_webrtc">Vidéo en temps réel avec le délai le plus faible, généralement moins d’une seconde. Nécessaire pour parler à la caméra.</string>
 </resources>

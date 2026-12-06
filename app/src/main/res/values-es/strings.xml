@@ -141,4 +141,19 @@
     <string name="cover_currently_unknown">Actualmente desconocido</string>
     <string name="cover_opens_on_release">Se abre al soltar</string>
     <string name="cover_closes_on_release">Se cierra al soltar</string>
+    <string name="cam_live">En directo</string>
+    <string name="cam_connecting">Conectando</string>
+    <string name="cam_disconnected">Desconectado</string>
+    <string name="cam_show_details">Mostrar detalles de conexión</string>
+    <string name="cam_mute">Silenciar</string>
+    <string name="cam_unmute">Activar sonido</string>
+    <string name="cam_reset_zoom">Restablecer zoom</string>
+    <string name="cam_stream_title">Conexión de la transmisión</string>
+    <string name="cam_stream_intro">HA Panel reproduce las cámaras mediante HLS, que funciona en casi cualquier red.</string>
+    <string name="cam_stream_unavailable">La cámara no está disponible, así que no puede iniciarse ninguna transmisión. Se conectará de nuevo cuando vuelva.</string>
+    <string name="cam_stream_disconnected">Se perdió la conexión con Home Assistant y la transmisión se detuvo. Se reiniciará cuando Home Assistant esté accesible.</string>
+    <string name="cam_stream_in_use">En uso</string>
+    <string name="cam_stream_not_in_app">No disponible en HA Panel</string>
+    <string name="cam_stream_hls">El vídeo se envía en fragmentos cortos a través de Home Assistant. Funciona en casi cualquier red y dispositivo, pero con unos segundos de retraso.</string>
+    <string name="cam_stream_webrtc">Vídeo en tiempo real con el menor retraso, normalmente menos de un segundo. Necesario para hablar con la cámara.</string>
 </resources>
