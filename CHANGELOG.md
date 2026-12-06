@@ -3,6 +3,15 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.41b5 (beta)
+
+- M3 Cards wave 4 (energy), drawn natively: power list, top consumers, power summary (grid balance, self
+  sufficiency, metric tiles), tariff (active tariff, split and daily history), cost (day/month/year with projection
+  and budget), energy (day/hour/month bars, solar mode), energy flow (animated flow diagram, consumers), energy usage
+  (stacked periods, shared period between cards, devices), solar battery (state of charge, reserve and charge limit,
+  MPPT inputs) and supply (refill counter with steppers and consumption rate).
+- Energy values use the same daily statistics as the Home Assistant energy dashboard.
+
 ## 2.41b4 (beta)
 
 - M3 Cards wave 3, drawn natively: gauge card (split semicircle for grid import/export or two entities, needle dial
