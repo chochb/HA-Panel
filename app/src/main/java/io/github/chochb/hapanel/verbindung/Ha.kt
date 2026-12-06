@@ -62,6 +62,29 @@ object Ha {
         else -> "homeassistant" to "toggle"
     }
 
+    /** HA 2026.12 cover/icons.json: Symbol je Geräteklasse und Zustand (Markise eigenes Symbol, Tor mit Pfeilen beim Fahren). */
+    fun coverIcon(dc: String, state: String?): String {
+        val t = COVER_ICONS[dc] ?: COVER_ICONS.getValue("")
+        return when (state) {
+            "closed" -> t[1]; "closing" -> t[2] ?: t[0]; "opening" -> t[3] ?: t[0]
+            else -> t[0]
+        } ?: t[0]!!
+    }
+
+    private val COVER_ICONS: Map<String, Array<String?>> = mapOf(
+        "" to arrayOf("mdi:dock-top", "mdi:card", "mdi:arrow-down-box", "mdi:arrow-up-box"),
+        "awning" to arrayOf("mdi:awning", "mdi:awning-outline", "mdi:arrow-collapse-up", "mdi:arrow-expand-down"),
+        "blind" to arrayOf("mdi:blinds-horizontal", "mdi:blinds-horizontal-closed", "mdi:arrow-down-box", "mdi:arrow-up-box"),
+        "curtain" to arrayOf("mdi:curtains", "mdi:curtains-closed", "mdi:arrow-collapse-horizontal", "mdi:arrow-split-vertical"),
+        "damper" to arrayOf("mdi:circle", "mdi:circle-slice-8", null, null),
+        "door" to arrayOf("mdi:door-open", "mdi:door-closed", null, null),
+        "garage" to arrayOf("mdi:garage-open", "mdi:garage", "mdi:arrow-down-box", "mdi:arrow-up-box"),
+        "gate" to arrayOf("mdi:gate-open", "mdi:gate", "mdi:arrow-collapse-horizontal", "mdi:arrow-split-vertical"),
+        "shade" to arrayOf("mdi:roller-shade", "mdi:roller-shade-closed", "mdi:arrow-down-box", "mdi:arrow-up-box"),
+        "shutter" to arrayOf("mdi:window-shutter-open", "mdi:window-shutter", "mdi:arrow-down-box", "mdi:arrow-up-box"),
+        "window" to arrayOf("mdi:window-open-variant", "mdi:window-closed-variant", "mdi:arrow-down-box", "mdi:arrow-up-box"),
+    )
+
     fun icon(id: String, st: EntityState?): String {
         st?.attrs?.optString("icon")?.takeIf { it.isNotEmpty() }?.let { return it }
         val on = isActive(st)
@@ -70,11 +93,7 @@ object Ha {
             "light" -> if (on) "mdi:lightbulb" else "mdi:lightbulb-off"
             "switch" -> if (on) "mdi:toggle-switch-variant" else "mdi:toggle-switch-variant-off"
             "input_boolean" -> if (on) "mdi:check-circle-outline" else "mdi:close-circle-outline"
-            "cover" -> when (dc) {
-                "shutter", "blind" -> if (on) "mdi:window-shutter-open" else "mdi:window-shutter"
-                "garage" -> if (on) "mdi:garage-open" else "mdi:garage"
-                else -> if (on) "mdi:window-open" else "mdi:window-closed"
-            }
+            "cover" -> coverIcon(dc, st?.state)
             "climate" -> "mdi:thermostat"
             "media_player" -> if (st?.state == "off") "mdi:speaker-off" else "mdi:speaker"
             "script" -> "mdi:script-text"
