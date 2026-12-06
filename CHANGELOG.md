@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.35b4 (beta)
+
+Needs integration 1.4.0b7:
+- Overview: area tiles open their pages (relative view paths), summary tiles open the HA pages Lights, Climate,
+  Security, Maintenance and Energy for the moment.
+- Sub pages: swipe right goes back; without the header bar a round back key shows top left.
+- Links to other dashboards open them for the moment (back arrow returns).
+
 ## 2.35b3 (beta)
 
 Needs integration 1.4.0b4:
