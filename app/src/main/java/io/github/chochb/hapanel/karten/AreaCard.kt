@@ -237,10 +237,10 @@ object AreaControlsFeature : FeatureType {
         "cover-garage", "cover-gate", "cover-shade", "cover-shutter", "cover-window")
     private val COVER_ICON = mapOf(
         "blind" to ("mdi:blinds-horizontal" to "mdi:blinds-horizontal-closed"), "curtain" to ("mdi:curtains" to "mdi:curtains-closed"),
-        "damper" to ("mdi:circle" to "mdi:circle-slice-8"), "awning" to ("mdi:awning-outline" to "mdi:awning-outline"),
+        "damper" to ("mdi:circle" to "mdi:circle-slice-8"), "awning" to ("mdi:awning" to "mdi:awning-outline"),
         "door" to ("mdi:door-open" to "mdi:door-closed"), "garage" to ("mdi:garage-open" to "mdi:garage"),
         "gate" to ("mdi:gate-open" to "mdi:gate"), "shade" to ("mdi:roller-shade" to "mdi:roller-shade-closed"),
-        "shutter" to ("mdi:window-shutter-open" to "mdi:window-shutter"), "window" to ("mdi:window-open" to "mdi:window-closed"))
+        "shutter" to ("mdi:window-shutter-open" to "mdi:window-shutter"), "window" to ("mdi:window-open-variant" to "mdi:window-closed-variant"))
 
     private fun icon(ctl: String, on: Boolean): String = when {
         ctl == "light" -> if (on) "mdi:lightbulb" else "mdi:lightbulb-off"

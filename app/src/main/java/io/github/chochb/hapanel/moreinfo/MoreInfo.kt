@@ -326,6 +326,8 @@ object MoreInfo {
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); setPadding(0, ctx.dpi(4), 0, ctx.dpi(4))
         }
         col.addView(state); col.addView(time, LinearLayout.LayoutParams(WRAP, WRAP).apply { bottomMargin = ctx.dpi(20) })
+        // Abdeckung (HA 2026.12): Ziehen/Anforderung überschreiben Zustand und Zeile darunter
+        CoverMoreInfo.header = Triple(id, state, time)
         p.bind(id) {
             val st = p.state(id)
             state.text = MoreInfoDomains.headerText(id, st) ?: Ha.stateText(id, st)

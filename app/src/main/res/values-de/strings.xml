@@ -128,4 +128,16 @@
     <string name="date_set">Datum festlegen</string>
     <string name="timer_presets">Voreinstellungen</string>
     <string name="voice_ime">HA Panel Spracheingabe</string>
+    <string name="cover_open">Öffnen</string>
+    <string name="cover_stop">Stopp</string>
+    <string name="cover_close">Schließen</string>
+    <string name="cover_position">Position</string>
+    <string name="cover_tilt">Lamellenstellung</string>
+    <string name="cover_requested">Angefordert %1$s</string>
+    <string name="cover_requested_open">Öffnen angefordert</string>
+    <string name="cover_requested_closed">Schließen angefordert</string>
+    <string name="cover_currently">Aktuell %1$s</string>
+    <string name="cover_currently_unknown">Aktuell unbekannt</string>
+    <string name="cover_opens_on_release">Öffnet beim Loslassen</string>
+    <string name="cover_closes_on_release">Schließt beim Loslassen</string>
 </resources>

@@ -129,4 +129,16 @@
     <string name="date_set">Set date</string>
     <string name="timer_presets">Presets</string>
     <string name="voice_ime">HA Panel voice input</string>
+    <string name="cover_open">Open</string>
+    <string name="cover_stop">Stop</string>
+    <string name="cover_close">Close</string>
+    <string name="cover_position">Position</string>
+    <string name="cover_tilt">Tilt position</string>
+    <string name="cover_requested">Requested %1$s</string>
+    <string name="cover_requested_open">Requested open</string>
+    <string name="cover_requested_closed">Requested closed</string>
+    <string name="cover_currently">Currently %1$s</string>
+    <string name="cover_currently_unknown">Currently unknown</string>
+    <string name="cover_opens_on_release">Opens on release</string>
+    <string name="cover_closes_on_release">Closes on release</string>
 </resources>

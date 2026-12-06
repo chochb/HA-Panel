@@ -117,6 +117,7 @@ object MoreInfoControls {
      * nur Auf+Zu ohne Stopp: Schalter). Umschalter darunter, wenn beides geht.
      */
     fun cover(p: Panel, id: String, into: LinearLayout) {
+        if (Ha.domain(id) == "cover") { CoverMoreInfo.build(p, id, into); return }
         val ctx = p.act
         // more-info-valve: gleiche Merkmal-Bits wie cover (ohne Lamellen), Dienste valve.*_valve
         val valve = Ha.domain(id) == "valve"
@@ -248,10 +249,14 @@ object MoreInfoControls {
     }
 
     /** Symbol für Auf/Zu je Geräteklasse (HA computeOpenIcon/computeCloseIcon, vereinfacht). */
-    private fun coverIcon(p: Panel, id: String, open: Boolean): String {
+    fun coverIcon(p: Panel, id: String, open: Boolean): String {
         if (Ha.domain(id) == "valve") return if (open) "mdi:valve-open" else "mdi:valve-closed"
+        // HA 2026.12 computeOpenIcon/computeCloseIcon
         return when (p.state(id)?.attrs?.optString("device_class")) {
-            "awning", "door", "gate", "curtain" -> if (open) "mdi:arrow-expand-horizontal" else "mdi:arrow-collapse-horizontal"
+            "door" -> if (open) "mdi:door-open" else "mdi:door-closed"
+            "gate" -> if (open) "mdi:gate-open" else "mdi:gate"
+            "curtain" -> if (open) "mdi:arrow-expand-horizontal" else "mdi:arrow-collapse-horizontal"
+            "awning" -> if (open) "mdi:arrow-down" else "mdi:arrow-up"
             else -> if (open) "mdi:arrow-up" else "mdi:arrow-down"
         }
     }

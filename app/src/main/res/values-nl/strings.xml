@@ -129,4 +129,16 @@
     <string name="date_set">"Datum instellen"</string>
     <string name="timer_presets">"Presets"</string>
     <string name="voice_ime">"HA Panel spraakinvoer"</string>
+    <string name="cover_open">Openen</string>
+    <string name="cover_stop">Stoppen</string>
+    <string name="cover_close">Sluiten</string>
+    <string name="cover_position">Positie</string>
+    <string name="cover_tilt">Kantelpositie</string>
+    <string name="cover_requested">Gevraagd %1$s</string>
+    <string name="cover_requested_open">Openen gevraagd</string>
+    <string name="cover_requested_closed">Sluiten gevraagd</string>
+    <string name="cover_currently">Nu %1$s</string>
+    <string name="cover_currently_unknown">Nu onbekend</string>
+    <string name="cover_opens_on_release">Opent bij loslaten</string>
+    <string name="cover_closes_on_release">Sluit bij loslaten</string>
 </resources>

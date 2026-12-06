@@ -129,4 +129,16 @@
     <string name="date_set">"Ustaw datę"</string>
     <string name="timer_presets">"Ustawienia wstępne"</string>
     <string name="voice_ime">"Wprowadzanie głosowe HA Panel"</string>
+    <string name="cover_open">Otwórz</string>
+    <string name="cover_stop">Zatrzymaj</string>
+    <string name="cover_close">Zamknij</string>
+    <string name="cover_position">Pozycja</string>
+    <string name="cover_tilt">Nachylenie</string>
+    <string name="cover_requested">Żądano %1$s</string>
+    <string name="cover_requested_open">Żądano otwarcia</string>
+    <string name="cover_requested_closed">Żądano zamknięcia</string>
+    <string name="cover_currently">Obecnie %1$s</string>
+    <string name="cover_currently_unknown">Obecnie nieznane</string>
+    <string name="cover_opens_on_release">Otworzy się po puszczeniu</string>
+    <string name="cover_closes_on_release">Zamknie się po puszczeniu</string>
 </resources>
