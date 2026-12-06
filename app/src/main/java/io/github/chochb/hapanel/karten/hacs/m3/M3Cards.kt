@@ -1,0 +1,8 @@
+package io.github.chochb.hapanel
+
+/** Alle nativ gebauten M3-Karten (j0sp0r/m3-cards). */
+object M3Cards {
+    val ALL: List<CardType> = listOf(
+        M3LightCard,
+    )
+}
