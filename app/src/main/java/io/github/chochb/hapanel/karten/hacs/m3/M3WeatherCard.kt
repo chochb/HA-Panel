@@ -165,13 +165,30 @@ object M3WeatherCard : CardType {
         val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
             addView(temp); addView(cond, M3.lp().apply { topMargin = ctx.dpi(2) }); addView(staleTv, M3.lp().apply { topMargin = ctx.dpi(2) }) }
         val chipsCol = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        val header = LinearLayout(ctx).apply {
+        val row1 = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             if (showCurrent) {
                 addView(swatch, LinearLayout.LayoutParams(ctx.dpi(56), ctx.dpi(56)))
                 addView(texts, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(12) })
             } else addView(View(ctx), LinearLayout.LayoutParams(0, 0, 1f))
             addView(chipsCol, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(12) })
+        }
+        val header = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(row1, M3.lp()) }
+        // narrow cards (#46): below 340 dp the condition goes under icon and temperature, below 260 the chips too (as a row)
+        var headerMode = 0
+        fun layoutHeader(wDp: Float) {
+            val mode = if (wDp < 260f) 2 else if (wDp < 340f) 1 else 0
+            if (mode == headerMode || !showCurrent) return
+            headerMode = mode
+            (cond.parent as? ViewGroup)?.removeView(cond); (chipsCol.parent as? ViewGroup)?.removeView(chipsCol)
+            cond.maxLines = if (mode == 0) 1 else 2; cond.isSingleLine = mode == 0
+            if (mode == 0) texts.addView(cond, 1, M3.lp().apply { topMargin = ctx.dpi(2) })
+            else header.addView(cond, M3.lp().apply { topMargin = ctx.dpi(8) })
+            chipsCol.orientation = if (mode == 2) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+            for (i in 0 until chipsCol.childCount) (chipsCol.getChildAt(i).layoutParams as LinearLayout.LayoutParams).apply {
+                topMargin = if (mode != 2 && i > 0) ctx.dpi(4) else 0; marginStart = if (mode == 2 && i > 0) ctx.dpi(4) else 0 }
+            if (mode == 2) header.addView(chipsCol, M3.lp(-2, -2).apply { topMargin = ctx.dpi(8) })
+            else row1.addView(chipsCol, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(12) })
         }
         if (showCurrent || chipKeys.isNotEmpty()) f.add(header)
         attachActions(header, p, card, id, "more-info")
@@ -239,7 +256,7 @@ object M3WeatherCard : CardType {
                     background = M3.rounded(chipBg, M3.R_CHIP, ctx); setPadding(ctx.dpi(10), 0, ctx.dpi(10), 0)
                     addView(IconView(ctx, 14, false).apply { set(meta.first, C.TEXT, false); alpha = 0.75f })
                     addView(M3.text(ctx, 11f, 600).apply { text = if (unit.isNotEmpty()) "$v $unit" else v }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(5) })
-                }, LinearLayout.LayoutParams(-2, ctx.dpi(30)).apply { if (chipsCol.childCount > 0) topMargin = ctx.dpi(4) })
+                }, LinearLayout.LayoutParams(-2, ctx.dpi(30)).apply { if (chipsCol.childCount > 0) { if (headerMode == 2) marginStart = ctx.dpi(4) else topMargin = ctx.dpi(4) } })
             }
             chipsCol.visibility = if (chipsCol.childCount > 0) View.VISIBLE else View.GONE
         }
@@ -317,6 +334,7 @@ object M3WeatherCard : CardType {
             if (r - l == or_ - ol) return@addOnLayoutChangeListener
             val wDp = (r - l - f.paddingLeft - f.paddingRight) / d
             f.post {
+                layoutHeader(wDp)
                 clockTime.textSize = (wDp * 0.19f).coerceIn(44f, 128f)
                 clockDate.textSize = (wDp * 0.044f).coerceIn(14f, 24f)
             }
@@ -352,11 +370,11 @@ object M3WeatherCard : CardType {
         private val iconRow = LinearLayout(ctx).apply { orientation = HORIZONTAL }
         private val chart = Chart(ctx)
         private val rainRow = LinearLayout(ctx).apply { orientation = HORIZONTAL; gravity = Gravity.BOTTOM }
-        private val labelRow = LinearLayout(ctx).apply { orientation = HORIZONTAL }
+        private val labelRow = FrameLayout(ctx).apply { clipChildren = false }
         private var args: (() -> Unit)? = null
         private var lastW = 0
         init {
-            orientation = VERTICAL
+            orientation = VERTICAL; clipChildren = false
             addView(iconRow, M3.lp()); addView(chart, LayoutParams(-1, ctx.dpi(130)).apply { topMargin = ctx.dpi(4) })
             addView(rainRow, M3.lp().apply { topMargin = ctx.dpi(4) }); addView(labelRow, M3.lp().apply { topMargin = ctx.dpi(4) })
         }
@@ -418,10 +436,14 @@ object M3WeatherCard : CardType {
             }
             labelRow.visibility = if (showLabels) VISIBLE else GONE
             val pat = android.text.format.DateFormat.getBestDateTimePattern(loc, if (twelve) "h a" else "HH")
+            val slotW = (if (width > 0) width else (300 * dens).toInt()).toFloat() / max(1, its.size)
             for ((i, it) in its.withIndex()) {
-                val tv = M3.text(ctx, 10f, if (i == 0) 700 else 400).apply { gravity = Gravity.CENTER; alpha = if (i == 0) 1f else 0.55f }
-                if (visible(i)) tv.text = if (i == 0) M3.t(ctx, "weather_now") else SimpleDateFormat(pat, loc).format(Date(it.ms))
-                labelRow.addView(tv, LayoutParams(0, -2, 1f))
+                if (!visible(i)) continue
+                val tv = M3.text(ctx, 10f, if (i == 0) 700 else 400).apply { alpha = if (i == 0) 1f else 0.55f; ellipsize = null }
+                tv.text = if (i == 0) M3.t(ctx, "weather_now") else SimpleDateFormat(pat, loc).format(Date(it.ms))
+                val cx = slotW * (i + 0.5f)
+                tv.addOnLayoutChangeListener { v, l, _, r, _, _, _, _, _ -> v.translationX = (cx - (r - l) / 2f).coerceIn(0f, max(0f, labelRow.width - (r - l).toFloat())) }
+                labelRow.addView(tv, FrameLayout.LayoutParams(-2, -2))
             }
         }
     }
