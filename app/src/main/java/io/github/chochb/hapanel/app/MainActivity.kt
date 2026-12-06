@@ -52,6 +52,8 @@ class MainActivity : Activity(), HaClient.Listener {
     internal val homeDashboard: String get() = prefs.getString("dashboard", "") ?: ""
     /** ab 2.34: vorübergehend gezeigtes anderes Dashboard (Geste/Taste „Dashboard öffnen“), bis Startansicht oder Schoner. */
     internal var tempDashboard: String? = null
+    /** HA panels the app can show as a dashboard (the integration resolves them, ab 2.35b4). */
+    internal val HA_PANELS = setOf("home", "light", "climate", "security", "maintenance", "energy")
     private var tempView: String? = null
     internal val dashboard: String get() = tempDashboard ?: homeDashboard
     internal val auth by lazy { Auth(prefs) }
@@ -383,8 +385,16 @@ class MainActivity : Activity(), HaClient.Listener {
             if (!Bubble.openPopup(path, panel)) Toast.makeText(this, "Pop-up $path nicht gefunden", Toast.LENGTH_SHORT).show()
             return
         }
-        val parts = path.trim('/').split('/')
-        if (parts.firstOrNull() != dashboard) return
+        // like HA: ?query / #hash after the path do not choose the view; a path without "/" is relative to the dashboard
+        val clean = path.substringBefore('?').substringBefore('#')
+        val abs = if (clean.startsWith("/")) clean else "/$dashboard/$clean"
+        val parts = abs.trim('/').split('/')
+        val first = parts.firstOrNull() ?: return
+        if (first != dashboard) {
+            // another dashboard (url_path with "-") or a panel the Overview links to: show it for now (back arrow returns)
+            if (first == homeDashboard || first.contains('-') || first in HA_PANELS) openDashboard(abs.trim('/'))
+            return
+        }
         // wie HA/bubble-card: ein Pfad ohne #hash schließt ein offenes Pop-up
         Bubble.closePopup()
         val key = parts.getOrNull(1)
@@ -652,7 +662,12 @@ class MainActivity : Activity(), HaClient.Listener {
                     override fun onViewDetachedFromWindow(v: View) { v.viewTreeObserver.removeOnScrollChangedListener(l) }
                 })
             }
-        } else page.setPadding(0, 0, 0, 0)
+        } else {
+            page.setPadding(0, 0, 0, 0)
+            // without a header bar a sub page (or a dashboard shown for now) still needs a way back: a round back key top left
+            if (view.optBoolean("subview") || tempDashboard != null) frame.addView(floatingBack { goBack(view) },
+                FrameLayout.LayoutParams(dpf(44f).toInt(), dpf(44f).toInt(), Gravity.TOP or Gravity.START).apply { leftMargin = dpf(12f).toInt(); topMargin = dpf(12f).toInt() })
+        }
         addStatus(frame)
         Debug.attach(frame)
         val tRender = android.os.SystemClock.uptimeMillis()
@@ -829,6 +844,16 @@ class MainActivity : Activity(), HaClient.Listener {
         tempDashboard = path; tempView = view
         lastSwipeDir = 0; viewIndex = 0; viewExplicit = false
         client?.fetchLayout(path)
+    }
+
+    private fun floatingBack(onClick: () -> Unit): View = IconView(this, 24, false).apply {
+        set("mdi:arrow-left", Theme.baseColor("primary-text-color") ?: android.graphics.Color.WHITE, false)
+        background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor(Theme.baseColor("card-background-color")?.let { android.graphics.Color.argb(220, android.graphics.Color.red(it), android.graphics.Color.green(it), android.graphics.Color.blue(it)) } ?: android.graphics.Color.argb(200, 30, 30, 30))
+        }
+        elevation = dpf(4f)
+        isClickable = true; setOnClickListener { onClick() }
     }
 
     /** Zurück zum eigenen Dashboard; true, wenn ein anderes gezeigt wurde. */

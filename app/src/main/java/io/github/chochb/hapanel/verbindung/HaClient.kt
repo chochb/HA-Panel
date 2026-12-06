@@ -410,7 +410,7 @@ class HaClient(
         val s = ws ?: return
         if (!authOk) return
         // ab 2.35: Übersicht (Panel home) ist kein Lovelace-Dashboard → direkt über die Integration
-        if (urlPath == "home") { resolveLayout(urlPath); return }
+        if (urlPath == "home" || urlPath in setOf("light", "climate", "security", "maintenance", "energy")) { resolveLayout(urlPath); return }
         val id = nextId++
         layoutReqs[id] = urlPath
         // Standard-Dashboard: HA erwartet url_path null, nicht "lovelace"

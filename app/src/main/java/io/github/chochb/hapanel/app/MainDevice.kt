@@ -222,6 +222,8 @@ internal fun MainActivity.reportTheme() {
 internal fun MainActivity.goBack(view: JSONObject) {
     val bp = view.optString("back_path").ifEmpty { null }
     if (bp != null) { navigate(bp); return }
+    // a dashboard shown for now (panel from the Overview, key/gesture): back to the own one when there is no main view to go to
+    if (tempDashboard != null && (!view.optBoolean("subview") || lastMain == viewIndex || firstMain() == null)) { leaveTempDashboard(); return }
     lastSwipeDir = 0; viewIndex = lastMain; viewExplicit = false; navPending = true; render()
 }
 
