@@ -73,12 +73,14 @@ object Hardware : SensorEventListener {
     )
 
     val model: Model? by lazy {
+        // ab 2.38: emulator tests simulate a profile (HwSim, never on real hardware)
+        HwSim.profile?.let { p -> return@lazy MODELS.firstOrNull { it.name.equals(p, true) } }
         val f = listOf(Build.MODEL, Build.DEVICE, Build.PRODUCT).map { (it ?: "").trim().lowercase() }
         MODELS.firstOrNull { m -> m.name.lowercase() == f[0] || f.any { it.isNotEmpty() && it == m.sku.lowercase() } }
     }
 
     /** Model name for HA: profile name for non-Shelly profiles (NSPanel Pro reports a board name), otherwise Android model. */
-    val modelId: String get() = model?.takeIf { it.vendor != "Shelly" }?.name ?: (Build.MODEL ?: "")
+    val modelId: String get() = model?.takeIf { it.vendor != "Shelly" || HwSim.active }?.name ?: (Build.MODEL ?: "")
 
     private const val SHT3X = "/sys/devices/platform/sht3x-user/sht3x_access"
     private val RELAY_FILES = listOf(
@@ -304,6 +306,10 @@ object Hardware : SensorEventListener {
 
     /** Temperatur/Feuchte (sht3x) wie ShellyElevate: T = raw·175/65535 − 45 + Versatz, F = raw·100/65535 + Versatz. */
     private fun readClimate() {
+        if (HwSim.active) {
+            if (model?.name == "Pegasus") HwSim.climate()?.let { (t, h) -> temperature = t; humidity = h }
+            return
+        }
         try {
             val f = File(SHT3X)
             if (!f.exists()) return
@@ -322,7 +328,8 @@ object Hardware : SensorEventListener {
 
     // --- Relais (HP-040) ---
 
-    private val relayFiles: List<List<String>> get() = model?.relayFiles ?: RELAY_FILES
+    private val relayFiles: List<List<String>> get() =
+        if (HwSim.active) (0 until (model?.relays ?: 0)).map { listOfNotNull(HwSim.relayPath(it)) } else model?.relayFiles ?: RELAY_FILES
 
     private fun relayFile(i: Int): File? {
         val files = relayFiles
@@ -334,7 +341,7 @@ object Hardware : SensorEventListener {
     fun relayCount(): Int = (0 until relayFiles.size).count { relayFile(it)?.canWrite() == true }
 
     fun relay(i: Int): Boolean? = relayFile(i)?.let { f ->
-        try { f.readText().contains("1") xor (model?.invertRelay == true) } catch (_: Exception) { null }
+        try { f.readText().contains("1") xor (model?.invertRelay == true && !HwSim.active) } catch (_: Exception) { null }
     }
 
     fun setRelay(i: Int, on: Boolean): Boolean {
@@ -354,7 +361,7 @@ object Hardware : SensorEventListener {
     private fun writeRelay(i: Int, on: Boolean): Boolean {
         val f = relayFile(i) ?: return false
         return try {
-            f.writeText(if (on xor (model?.invertRelay == true)) "1" else "0")
+            f.writeText(if (on xor (model?.invertRelay == true && !HwSim.active)) "1" else "0")
             AppLog.add("Relais ${i + 1} ${if (on) "ein" else "aus"}")
             changed(); true
         } catch (e: Exception) { AppLog.add("Relais ${i + 1}: ${e.message}"); false }
@@ -383,6 +390,8 @@ object Hardware : SensorEventListener {
     }
 
     private fun startInput() {
+        // ab 2.38: emulator simulation – buttons/input come from HwSim commands instead of /dev/input
+        if (HwSim.active) { keyNodes = if (buttonIds.isNotEmpty()) 1 else 0; return }
         val nodes = try { inputNodes() } catch (_: Exception) { emptyList() }
         keyNodes = nodes.size
         if (try { gpioProximityNode() } catch (_: Exception) { false }) gpioProximity = true
@@ -461,6 +470,15 @@ object Hardware : SensorEventListener {
             code == KEY_F6 && value == 1 -> gpioNear(false)
         }
     }
+
+    /** HwSim (emulator only): a complete press of [src] (button_1…, power, input_1) of the given type. */
+    fun simPress(src: String, type: String) {
+        if (!HwSim.active || src !in buttonIds) { AppLog.add("HwSim: Taste $src gibt es im Profil nicht"); return }
+        main.post { fire(src, type) }
+    }
+
+    /** HwSim (emulator only): input level closed/open (with edge event like the real input). */
+    fun simInput(closed: Boolean) { if (HwSim.active) main.post { setInput(closed) } }
 
     private fun setInput(closed: Boolean) {
         if (model?.inputs == 0) return
