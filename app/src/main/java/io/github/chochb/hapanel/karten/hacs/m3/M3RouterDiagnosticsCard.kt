@@ -58,10 +58,10 @@ object M3RouterDiagnosticsCard : CardType {
             act?.let { M3.run(p, it, null) }
             f.postDelayed({ if (phase == "running") { phase = "idle"; render() } }, 180_000)
         }
-        fun chipView(icon: String?, text: String, color: Int?) = LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(11), 0, ctx.dpi(11), 0)
+        fun chipView(icon: String?, label: String, color: Int?) = LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(11), 0, ctx.dpi(11), 0)
             background = M3.rounded(HaUi.alpha(0xFF808080.toInt(), 0.16f), 14f, ctx)
             icon?.let { addView(IconView(ctx, 14, false).apply { set(it, color ?: sec, false) }, LinearLayout.LayoutParams(ctx.dpi(14), ctx.dpi(14)).apply { marginEnd = ctx.dpi(6) }) }
-            addView(M3.text(ctx, 12f, 700, color?.let { M3.fill(it, 3.0) } ?: C.TEXT).apply { text = text })
+            addView(M3.text(ctx, 12f, 700, color?.let { M3.fill(it, 3.0) } ?: C.TEXT).apply { text = label })
             layoutParams = android.view.ViewGroup.LayoutParams(-2, ctx.dpi(28)) }
         fun label(t: String) = M3.text(ctx, 12f, 400, sec).apply { text = t; alpha = 0.6f }
 
