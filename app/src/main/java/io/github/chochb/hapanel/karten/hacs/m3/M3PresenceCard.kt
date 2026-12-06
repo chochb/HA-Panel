@@ -39,7 +39,7 @@ object M3PresenceCard : CardType {
             return when (parts.size) { 0 -> "?"; 1 -> parts[0].take(2).uppercase(); else -> "${parts[0][0]}${parts[1][0]}".uppercase() } }
 
         lateinit var render: () -> Unit
-        render = {
+        render = render@{
             f.removeAllViews()
             val homeZoneCfg = M3.str(card, "home_zone")
             val homeZone = if (homeZoneCfg == null || homeZoneCfg == "zone.home") null else if (!homeZoneCfg.startsWith("zone.")) homeZoneCfg else p.state(homeZoneCfg)?.attrs?.optString("friendly_name")

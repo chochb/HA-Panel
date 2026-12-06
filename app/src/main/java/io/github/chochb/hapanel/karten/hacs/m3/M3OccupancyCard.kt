@@ -100,7 +100,7 @@ object M3OccupancyCard : CardType {
             if (rid < 0) inFlight = false
         }
 
-        render = {
+        render = render@{
             pulses.forEach { it.cancel() }; pulses.clear()
             f.removeAllViews()
             class Row(val r: Room, val name: String, val icon: String, val occ: Boolean, val avail: Boolean, val since: Long?, val primary: String)
