@@ -89,12 +89,12 @@ object M3VacuumCard : CardType {
 
     /** Fortschrittswelle (wave.ts): gefüllt als Sinus, Rest als gerade Linie, Lücke 8, Strich 6. */
     class WaveBar(ctx: android.content.Context) : View(ctx) {
-        var value = 0f; var color = M3.HOME; var amp = 2.4f; var phase = 0f; var running = false
+        var value = 0f; var color = M3.HOME; var amp = 2.4f; var phase = 0f; var running = false; var stroke = 6f
         private val pnt = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
         private val path = Path()
         override fun onDraw(c: Canvas) {
             val d = resources.displayMetrics.density; val w = width.toFloat(); val mid = height / 2f
-            pnt.strokeWidth = 6 * d; val x = value * w; val end = (x - 4 * d).coerceAtLeast(0f); val rest = (x + 4 * d).coerceAtMost(w)
+            pnt.strokeWidth = stroke * d; val x = value * w; val end = (x - 4 * d).coerceAtLeast(0f); val rest = (x + 4 * d).coerceAtMost(w)
             if (rest < w - d) { pnt.color = HaUi.alpha(C.TEXT, 0.12f); c.drawLine(rest + 3 * d, mid, w - 3 * d, mid, pnt) }
             if (end > d) { pnt.color = color; path.reset(); val wl = 20 * d; var px = 3 * d
                 path.moveTo(px, mid + amp * d * Math.sin((px / wl * 2 * Math.PI + phase)).toFloat())
