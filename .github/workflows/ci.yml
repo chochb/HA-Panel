@@ -10,11 +10,13 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
+      # ab 2.38: Gradle cache (dependencies from the cache instead of Maven Central, which answered 429 on 06.12.)
+      - uses: gradle/actions/setup-gradle@v6
       - name: Throwaway signing key (CI only, APK is not distributed)
         run: |
           mkdir -p ~/.android
