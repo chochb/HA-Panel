@@ -79,7 +79,7 @@ Taken on our own displays (Shelly Wall Display XL) with a neutral test view – 
 | Shelly Wall Display **X1i** | ✅ user report ([#16](https://github.com/chochb/HA-Panel-Integration/issues/16)) |
 | Shelly Wall Display **X1** | 🟡 first user report, runs – [please report](https://github.com/chochb/HA-Panel-Integration/issues/new) how it works |
 | Sonoff **NSPanel Pro** (86, Gen1) | 🧪 experimental – [testers wanted](https://github.com/chochb/HA-Panel/issues/15) |
-| Android tablets (Android 7.0 or newer), e.g. **Teclast T65** | ✅ reported working by users – battery level and charging sensor |
+| Android tablets (Android 7.0 or newer), e.g. **Teclast T65** | ✅ reported working by users – battery level and charging sensor; camera as motion sensor (experimental, opt-in) |
 | Other Android wall panels | 🟡 should work – please report |
 
 Own an X1 or X1i? Please try HA Panel and open an issue *“Device report: X1”* (or *X1i*) – what works, what

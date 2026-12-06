@@ -3,6 +3,11 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.37 (2026-12-06)
+
+Stable release of 2.37b1 (needs integration 2.1.0). Camera motion is **experimental**: not yet tested on a tablet with a
+camera, reports welcome.
+
 ## 2.37b1 (beta)
 
 Needs integration 2.1.0b1.
