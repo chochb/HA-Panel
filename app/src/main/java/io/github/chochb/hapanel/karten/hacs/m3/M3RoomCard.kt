@@ -80,8 +80,9 @@ object M3RoomCard : CardType {
         fun inkOn(bg: Int) = if (M3.contrast(bg, 0xFF1C1C1C.toInt()) >= M3.contrast(bg, 0xFFFFFFFF.toInt())) 0xFF1C1C1C.toInt() else 0xFFFFFFFF.toInt()
         fun st(id: String?) = id?.let { p.state(it) }
 
-        fun areaEntities(): List<String> = Registry.entitiesInArea(area).filter { id ->
-            if (id in excluded || Registry.isHidden(id)) return@filter false
+        // areaEntityIds: no entity_category, not hidden, with a state, sorted
+        fun areaEntities(): List<String> = Registry.entitiesInArea(area).sorted().filter { id ->
+            if (id in excluded || Registry.isHidden(id) || Registry.categoryOf(id) != null || p.state(id) == null) return@filter false
             val keep = only[id.substringBefore('.')]
             keep == null || id in keep
         }
