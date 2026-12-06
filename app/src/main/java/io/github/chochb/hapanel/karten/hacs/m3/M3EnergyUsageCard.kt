@@ -208,7 +208,7 @@ object M3EnergyUsageCard : CardType {
                         val slots = HashMap<String, Int>(); starts.forEachIndexed { i, t -> slots[keyOf(t)] = i }
                         val b = starts.map { Flows() }
                         fun add(l: List<String>, fn: (Flows, Double) -> Unit) { for (id in l) e?.optJSONArray(id)?.let { a -> for (i in 0 until a.length()) { val o = a.optJSONObject(i) ?: continue
-                            if (!o.has("change") || o.isNull("change")) continue; val idx = slots[keyOf(M3Energy.rowStart(o))] ?: continue; fn(b[idx], Math.max(0.0, o.optDouble("change"))) } } } }
+                            if (!o.has("change") || o.isNull("change")) continue; val idx = slots[keyOf(M3Energy.rowStart(o))] ?: continue; fn(b[idx], Math.max(0.0, o.optDouble("change"))) } } }
                         add(s.gridFrom) { f0, v -> f0.gridIn += v }; add(s.gridTo) { f0, v -> f0.gridOut += v }; add(s.solar) { f0, v -> f0.solar += v }
                         add(s.batteryFrom) { f0, v -> f0.batOut += v }; add(s.batteryTo) { f0, v -> f0.batIn += v }
                         fun sumIds(l: List<String>) = if (l.isEmpty() || c == null) null else l.sumOf { M3Energy.sumOf(c.optJSONArray(it)) }
