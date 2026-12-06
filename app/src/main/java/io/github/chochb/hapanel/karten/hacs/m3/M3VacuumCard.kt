@@ -35,9 +35,9 @@ object M3VacuumCard : CardType {
 
     class Found { var deviceId: String? = null; var map: String? = null; var mopMode: String? = null; var mopIntensity: String? = null
         var cleaningMode: String? = null; var progress: String? = null; var area: String? = null; var time: String? = null; var status: String? = null
-        var dockError: String? = null; var vacuumError: String? = null; var battery: String? = null
+        var dockError: String? = null; var vacuumError: String? = null; var battery: String? = null; var sensors: List<String> = emptyList()
         val binary = HashMap<String, String>()
-        fun all() = listOfNotNull(map, mopMode, mopIntensity, cleaningMode, progress, area, time, status, dockError, vacuumError, battery) + binary.values }
+        fun all() = listOfNotNull(map, mopMode, mopIntensity, cleaningMode, progress, area, time, status, dockError, vacuumError, battery) + binary.values + sensors }
 
     private val BINARY = mapOf("mop_attached" to listOf("mop_attached"), "mop_drying" to listOf("mop_drying_status", "mop_drying"),
         "water_shortage" to listOf("water_shortage"), "clean_water_box" to listOf("clean_box_empty", "clean_water_box"),
@@ -67,7 +67,7 @@ object M3VacuumCard : CardType {
         for ((k, keys) in BINARY) pick("binary_sensor", keys)?.let { f.binary[k] = it }
         inDomain("binary_sensor").firstOrNull { it.optString("original_device_class") == "battery_charging" || it.optString("device_class") == "battery_charging" }?.let { f.binary["charging"] = it.optString("entity_id") }
         f.battery = inDomain("sensor").firstOrNull { (it.optString("original_device_class").ifEmpty { it.optString("device_class") }) == "battery" }?.optString("entity_id")
-            ?: inDomain("sensor").firstOrNull { p.state(it.optString("entity_id"))?.attrs?.optString("device_class") == "battery" }?.optString("entity_id")
+        if (f.battery == null) f.sensors = inDomain("sensor").map { it.optString("entity_id") }
         return f
     }
 
@@ -169,7 +169,7 @@ object M3VacuumCard : CardType {
             val statusId = ent("status_entity", found.status)
             val statusTxt = if (pending) t("vacuum_$a") else statusId?.let { id -> p.state(id)?.takeIf { it.state != "unknown" && it.state != "unavailable" }?.let { Ha.stateText(id, it) } } ?: t("vacuum_$a")
             head.bind(M3.str(card, "icon") ?: when (a) { "error" -> "mdi:robot-vacuum-alert"; "unavailable" -> "mdi:robot-vacuum-off"; else -> "mdi:robot-vacuum" }, ac, 16f, name, statusTxt)
-            val lvl = st.attrs.opt("battery_level").let { (it as? Number)?.toDouble() } ?: num(found.battery)
+            val lvl = st.attrs.opt("battery_level").let { (it as? Number)?.toDouble() } ?: num(found.battery ?: found.sensors.firstOrNull { p.state(it)?.attrs?.optString("device_class") == "battery" })
             if (lvl != null) { val charging = found.binary["charging"]?.let { p.state(it)?.state == "on" } == true || a == "docked"
                 val base = if (lvl > 40) ac else if (lvl > 15) color("paused") else color("error"); val bg = M3.tint(base, 16f)
                 val step = (Math.round(lvl / 10).toInt().coerceIn(0, 10)) * 10
@@ -204,7 +204,7 @@ object M3VacuumCard : CardType {
                         p.call("vacuum.clean_area", JSONObject().put("entity_id", vac), JSONObject().put("cleaning_area_id", JSONArray(rooms.toList()))); rooms.clear(); render() } }.apply {
                         bind(ac, fg, "mdi:play", if (rooms.size == 1) t("vacuum_clean_one_room") else t("vacuum_clean_rooms").replace("{n}", rooms.size.toString()))
                         label.textSize = 15f; label.typeface = Theme.typeface(700) }, LinearLayout.LayoutParams(0, ctx.dpi(56), 1f))
-                    row.addView(M3Button(ctx, 26f, 14f) { rooms.clear(); render() }.apply { bind(M3.tint(ac, 8f), C.TEXT, "mdi:close") }, LinearLayout.LayoutParams(ctx.dpi(60), ctx.dpi(56)).apply { marginStart = ctx.dpi(8) })
+                    row.addView(M3Button(ctx, 26f, 14f) { rooms.clear(); render() }.apply { bind(M3.tint(ac, 8f), ac, "mdi:close") }, LinearLayout.LayoutParams(ctx.dpi(60), ctx.dpi(56)).apply { marginStart = ctx.dpi(8) })
                 } else {
                     val intent = when (a) { "cleaning" -> if (supports(sfv, "PAUSE")) "pause" else if (supports(sfv, "STOP")) "stop" else "none"
                         "paused" -> if (supports(sfv, "START")) "resume" else "none"; "docked", "idle" -> if (supports(sfv, "START")) "start" else "none"; else -> "none" }
@@ -218,7 +218,7 @@ object M3VacuumCard : CardType {
                     for (s in sec.filter { when (it) { "return_to_base" -> supports(sfv, "RETURN_HOME"); "locate" -> supports(sfv, "LOCATE"); "stop" -> supports(sfv, "STOP"); "rooms" -> false; else -> true } }.take(2)) {
                         val ic = when (s) { "return_to_base" -> "mdi:home-import-outline"; "locate" -> "mdi:map-marker-radius-outline"; else -> "mdi:stop" }
                         row.addView(M3Button(ctx, 26f, 14f) { if (!unavailable) when (s) { "return_to_base" -> command("return"); "stop" -> command("stop"); else -> call("locate") } }.apply {
-                            bind(M3.tint(ac, 8f), C.TEXT, ic); alpha = if (unavailable) 0.4f else 1f
+                            bind(M3.tint(ac, 8f), ac, ic); alpha = if (unavailable) 0.4f else 1f
                             contentDescription = t(when (s) { "return_to_base" -> "vacuum_return"; "locate" -> "vacuum_locate"; else -> "vacuum_stop" }) },
                             LinearLayout.LayoutParams(ctx.dpi(60), ctx.dpi(56)).apply { marginStart = ctx.dpi(8) })
                     }
@@ -302,7 +302,7 @@ object M3VacuumCard : CardType {
                     f.add(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(14), 0, ctx.dpi(14), 0); background = M3.rounded(M3.tint(C.TEXT, 6f), 16f, ctx)
                         addView(IconView(ctx, 20, false).apply { set("mdi:tune-variant", C.TEXT, false) }, LinearLayout.LayoutParams(ctx.dpi(22), ctx.dpi(22)).apply { marginEnd = ctx.dpi(10) })
                         addView(M3.text(ctx, 13f, 400).apply { text = t("vacuum_cleaning_mode"); alpha = 0.7f }, LinearLayout.LayoutParams(0, -2, 1f))
-                        addView(M3.text(ctx, 13f, 700).apply { text = optLabel("vacuum_clean_", cur); maxLines = 1 }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(10) })
+                        addView(M3.text(ctx, 13f, 700, M3.ink(ac, M3.tint(C.TEXT, 6f))).apply { text = optLabel("vacuum_clean_", cur); maxLines = 1 }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(10) })
                         addView(IconView(ctx, 20, false).apply { set("mdi:chevron-right", C.TEXT, false); alpha = 0.5f }, LinearLayout.LayoutParams(ctx.dpi(22), ctx.dpi(22)).apply { marginStart = ctx.dpi(6) })
                         alpha = if (unavailable) 0.62f else 1f
                         setOnClickListener { if (!unavailable) picker(cm) } }, LinearLayout.LayoutParams(-1, ctx.dpi(48))) }
