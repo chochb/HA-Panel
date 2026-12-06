@@ -373,7 +373,7 @@ object M3TimeCard : CardType {
                         duration = 220
                         addUpdateListener { offset = it.animatedValue as Float; invalidate() }
                         addListener(object : android.animation.AnimatorListenerAdapter() {
-                            override fun onAnimationEnd(a: android.animation.Animator) { if (target != index) { index = target; onPick(values[target]) } }
+                            override fun onAnimationEnd(a: android.animation.Animator) { if (target != index) { index = target; onPick(this@Wheel.values[target]) } }
                         })
                         start()
                     }

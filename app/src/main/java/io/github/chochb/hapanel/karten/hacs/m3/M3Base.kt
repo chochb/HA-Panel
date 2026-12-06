@@ -35,7 +35,7 @@ import kotlin.math.sin
  */
 object M3 {
     /** 12-hour display like HA (uses12Hour): card time_format, else profile time_format, else locale pattern. */
-    fun use12h(card: JSONObject, ctx: Context): Boolean = when (card.optString("time_format").ifEmpty { I18n.timeFormat }) {
+    fun use12h(card: JSONObject, ctx: Context): Boolean = when (card.optString("time_format").takeIf { it.isNotEmpty() && it != "auto" } ?: I18n.timeFormat) {
         "12" -> true
         "24" -> false
         "system" -> !android.text.format.DateFormat.is24HourFormat(ctx)
