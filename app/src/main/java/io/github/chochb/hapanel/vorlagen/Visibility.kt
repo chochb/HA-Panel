@@ -97,6 +97,16 @@ object Visibility {
                 when (o.optString("type")) {
                     "custom:m3-room-card" -> out += M3RoomCard.watched(o)
                     "custom:m3-weather-card" -> out += "sun.sun"
+                    "custom:m3-solar-battery-card" -> {
+                        for (k in listOf("soc", "reserve", "charge_limit", "battery_power", "charge_power", "discharge_power", "output_power", "solar_power", "mode"))
+                            (o.opt(k) as? String)?.takeIf { it.contains('.') && !it.contains(' ') }?.let { out += it }
+                        o.optJSONArray("batteries")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.optString("soc")?.takeIf { it.contains('.') }?.let { out += it } }
+                    }
+                    "custom:m3-tariff-card" -> {
+                        for (k in listOf("active_tariff", "active_until")) (o.opt(k) as? String)?.takeIf { it.contains('.') }?.let { out += it }
+                        o.optJSONArray("tariffs")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { t ->
+                            for (k in listOf("energy", "price", "cost")) (t.opt(k) as? String)?.takeIf { it.contains('.') && !it.contains(' ') }?.let { out += it } } }
+                    }
                 }
                 if (o.optString("type") == "map") {
                     if (o.optBoolean("show_all")) { out += Registry.idsIn(setOf("person", "device_tracker", "zone")); out += "zone.home" }

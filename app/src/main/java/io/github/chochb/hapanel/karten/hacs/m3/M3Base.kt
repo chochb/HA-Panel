@@ -213,6 +213,9 @@ object M3 {
         return fromHsl(floatArrayOf(hsl[0], s, if (lighten) hi else lo))
     }
 
+    /** fillColor: volle Fläche auf hellem Grund auf 3:1 abgedunkelt, auf dunklem unverändert. */
+    fun fill(c: Int, target: Double = 3.0): Int = if (lum(surface) <= 0.5) c else ink(c, surface, target)
+
     fun lum(c: Int): Double {
         fun ch(v: Int): Double { val s = v / 255.0; return if (s <= 0.03928) s / 12.92 else Math.pow((s + 0.055) / 1.055, 2.4) }
         return 0.2126 * ch(Color.red(c)) + 0.7152 * ch(Color.green(c)) + 0.0722 * ch(Color.blue(c))

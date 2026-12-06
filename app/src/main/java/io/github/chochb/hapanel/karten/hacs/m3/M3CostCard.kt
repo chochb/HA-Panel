@@ -146,7 +146,7 @@ object M3CostCard : CardType {
                     val h = Math.max(ctx.dpi(5), (Math.min(1.0, v / mx) * ctx.dpi(76)).toInt())
                     val bg = GradientDrawable().apply { cornerRadius = ctx.dpf(5f)
                         if (fut) { setColor(0); setStroke(Math.max(1, ctx.dpf(1.5f).toInt()), M3.tint(accent, 55f), ctx.dpf(3f), ctx.dpf(2f)) }
-                        else setColor(if (cur0) accent else M3.tint(accent, 30f)) }
+                        else setColor(if (cur0) M3.fill(accent) else M3.tint(accent, 30f)) }
                     val col0 = FrameLayout(ctx)
                     col0.addView(View(ctx).apply { background = bg }, FrameLayout.LayoutParams(-1, h, Gravity.BOTTOM))
                     col0.setOnClickListener { activeBar = if (activeBar == i) -1 else i; bubble.visibility = if (activeBar >= 0) View.VISIBLE else View.GONE; bubble.text = money(v) }

@@ -79,7 +79,7 @@ object M3EnergyFlowCard : CardType {
         val crow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         val consumers = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         val ssLabel = M3.text(ctx, 13f, 400).apply { alpha = 0.7f }; val ssVal = M3.text(ctx, 15f, 700, M3.ink(ssC, M3.surface, 3.0))
-        val ssFill = View(ctx).apply { background = M3.rounded(ssC, 5f, ctx) }
+        val ssFill = View(ctx).apply { background = M3.rounded(M3.fill(ssC), 5f, ctx) }
         val ssTrack = FrameLayout(ctx).apply { background = M3.rounded(M3.tint(C.TEXT, 10f), 5f, ctx); addView(ssFill, FrameLayout.LayoutParams(0, -1)) }
         val ss = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
             addView(LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM; addView(ssLabel, LinearLayout.LayoutParams(0, -2, 1f)); addView(ssVal) })

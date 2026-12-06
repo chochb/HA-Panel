@@ -115,7 +115,7 @@ object M3SolarBatteryCard : CardType {
             fcRate.text = if (moving) M3.t(ctx, if (phase == "charging") "sb_charging_with" else "sb_discharging_with").replace("{power}", power(Math.abs(net!!))) else ""
             fcRate.visibility = if (moving) View.VISIBLE else View.GONE
             // Balken
-            barFillBg.setColor(batC)
+            barFillBg.setColor(M3.fill(batC))
             bar.post { val w = bar.width
                 barFill.layoutParams = (barFill.layoutParams as FrameLayout.LayoutParams).apply { width = ((soc ?: 0.0) / 100 * w).toInt() }
                 mk1.visibility = if (reserve > 0) View.VISIBLE else View.GONE; mk2.visibility = if (limit < 100) View.VISIBLE else View.GONE

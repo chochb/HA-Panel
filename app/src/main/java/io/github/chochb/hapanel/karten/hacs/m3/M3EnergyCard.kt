@@ -185,7 +185,7 @@ object M3EnergyCard : CardType {
                 gravity = Gravity.CENTER; alpha = if (b.current) 1f else 0.55f; text = nf(b.value) }, LinearLayout.LayoutParams(0, -2, 1f).apply { if (valuesRow.childCount > 0) marginStart = ctx.dpi(bars.gap.toInt()) }) }
             valuesRow.visibility = if (showValues) View.VISIBLE else View.GONE
             bars.fill = M3.color(card.opt("bar_tint_color")) ?: M3.tint(accent, if (solar) 30f else 28f)
-            bars.current = accent; bars.outline = M3.tint(accent, if (period == "month") 50f else 55f)
+            bars.current = M3.fill(accent); bars.outline = M3.tint(accent, if (period == "month") 50f else 55f)
             bars.average = if (period == "month" && M3.bool(card, "show_average", true)) avg else null
             bars.fmt = { "${nf(it)} $unit" }
             bars.bars = list
