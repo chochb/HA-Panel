@@ -99,6 +99,8 @@ object Badges {
     }
 
     private fun badge(card: JSONObject, p: Panel): View? {
+        // ab 2.41: M3 Cards m3-badge
+        if (card.optString("type") == M3Badge.TYPE) return M3Badge.create(card, p)
         val ctx = p.act
         val pill = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL

@@ -211,10 +211,10 @@ object M3LightCard : CardType {
         private var drag = false
         private val pnt = Paint(Paint.ANTI_ALIAS_FLAG)
         private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = ctx.dpf(11f); typeface = Theme.typeface(700); textAlign = Paint.Align.RIGHT }
-        fun bind(lo: Int, hi: Int, k: Double) { this.lo = lo; this.hi = hi; if (!drag && !k.isNaN()) this.k = k; invalidate() }
+        fun bind(lo: Int, hi: Int, k: Double) { this.lo = lo; this.hi = hi; if (!drag) this.k = if (k.isNaN()) ((lo + hi) / 2).toDouble() else k; invalidate() }
         override fun onDraw(c: Canvas) {
             val d = resources.displayMetrics.density; val top = 16 * d; val h = 24 * d
-            pnt.shader = LinearGradient(0f, 0f, width.toFloat(), 0f, intArrayOf(0xFFFF9C4A.toInt(), 0xFFFFF1DE.toInt(), 0xFFA8C9FF.toInt()), null, Shader.TileMode.CLAMP)
+            pnt.color = Color.BLACK; pnt.shader = LinearGradient(0f, 0f, width.toFloat(), 0f, intArrayOf(0xFFFF9C4A.toInt(), 0xFFFFF1DE.toInt(), 0xFFA8C9FF.toInt()), null, Shader.TileMode.CLAMP)
             c.drawRoundRect(0f, top, width.toFloat(), top + h, 12 * d, 12 * d, pnt); pnt.shader = null
             txt.color = HaUi.alpha(C.TEXT, 0.5f); c.drawText("${k.roundToInt()} K", width.toFloat(), 11 * d, txt)
             val x = ((k - lo) / (hi - lo).coerceAtLeast(1)).toFloat().coerceIn(0f, 1f) * width

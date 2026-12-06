@@ -66,8 +66,40 @@ object M3 {
     /** resolveThemeColor: CSS-Farbe, var(--x), Name (red, amber …), "primary"; sonst null. */
     fun color(v: Any?): Int? {
         val s = (v as? String)?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        when (s) { "primary" -> return C.PRIMARY; "accent" -> return Theme.parse("var(--accent-color)") ?: C.PRIMARY
+            "none", "disabled" -> return C.DISABLED }
         val css = if (s.startsWith("--")) "var($s)" else s
-        return Theme.parse(css) ?: Templates.parseColor(s) ?: Theme.parse("var(--$s-color)")
+        return Theme.parse(css) ?: Templates.parseColor(s) ?: Theme.parse("var(--$s-color)") ?: EXTRA_NAMES[s]
+    }
+
+    /** HA-Farbnamen, die Templates.NAMED nicht kennt (ha-style.ts). */
+    private val EXTRA_NAMES = mapOf("dark-grey" to 0xFF606060.toInt(), "light-grey" to 0xFFBDBDBD.toInt(), "deep-orange" to 0xFFFF6F22.toInt())
+
+    val STATELESS = setOf("button", "script", "scene", "input_button")
+    val ACTIVE_STATES = setOf("on", "open", "opening", "home", "playing", "true", "heat", "cool", "auto", "dry", "fan_only", "heat_cool",
+        "unlocked", "active", "detected", "wet")
+
+    fun domain(id: String?): String = id?.substringBefore('.') ?: ""
+
+    fun isActive(id: String?, st: EntityState?): Boolean = domain(id) in STATELESS || (st?.state in ACTIVE_STATES)
+
+    /** defaultEntityAction (entity-actions.ts). */
+    fun defaultTap(id: String?): JSONObject = when (val d = domain(id)) {
+        "automation" -> JSONObject().put("action", "perform-action").put("perform_action", "automation.trigger")
+        "script" -> JSONObject().put("action", "perform-action").put("perform_action", "script.turn_on")
+        "scene" -> JSONObject().put("action", "perform-action").put("perform_action", "scene.turn_on")
+        "button", "input_button" -> JSONObject().put("action", "perform-action").put("perform_action", "$d.press")
+        "light", "switch", "fan", "input_boolean", "lock", "cover", "siren" -> JSONObject().put("action", "toggle")
+        else -> JSONObject().put("action", "more-info")
+    }
+
+    /** Aktion ausführen; perform-action ohne target bekommt die Entität. */
+    fun run(p: Panel, action: JSONObject?, id: String?, fallback: JSONObject? = null) {
+        val a = action ?: fallback ?: return
+        if (a.optString("action") in setOf("perform-action", "call-service") && !a.has("target") && !a.has("data") && id != null) {
+            p.call(a.optString("perform_action").ifEmpty { a.optString("service") }, JSONObject().put("entity_id", id)); return
+        }
+        p.run(a, id, "none")
     }
 
     /** tintOn: Farbe pct % über der Kartenfläche; auf heller Fläche abgedunkelt wie im Dunkeln sichtbar. */
@@ -181,6 +213,8 @@ object M3 {
 class M3Frame(val p: Panel, val card: JSONObject, defRadius: Float = M3.R_CARD, gapDp: Int = 12, padDp: Int = 12) : LinearLayout(p.act) {
     private val gap = context.dpi(gapDp)
     val radii = M3.radii(context, card, defRadius)
+    private val fillColor: Int
+    private val glassOn: Boolean
 
     init {
         orientation = VERTICAL
@@ -189,6 +223,7 @@ class M3Frame(val p: Panel, val card: JSONObject, defRadius: Float = M3.R_CARD, 
         val custom = M3.color(card.opt("card_background"))
         val glass = M3.bool(card, "glass_background", true)
         val fill = custom ?: if (glass) HaUi.alpha(M3.surface, 0.55f) else C.TILE
+        fillColor = fill; glassOn = glass && custom == null && Backdrop.glass(fill)
         val uniform = radii.all { it == radii[0] }
         background = if (uniform) CardSurface(fill, radii[0], 1, 0x40646464, emptyList(), resources.displayMetrics.density, glass && custom == null && Backdrop.glass(fill))
         else GradientDrawable().apply { setColor(if (glass) M3.surface else fill); cornerRadii = radii; setStroke(1, 0x40646464) }
@@ -206,6 +241,21 @@ class M3Frame(val p: Panel, val card: JSONObject, defRadius: Float = M3.R_CARD, 
     }
 
     fun unavailableLook(on: Boolean) { alpha = if (on) 0.4f else 1f }
+
+    /** Radius ändern (shape_by_state): Fläche neu, Umriss mit, 300 ms. */
+    private var cornerAnim: ValueAnimator? = null
+    fun setCorner(px: Float) {
+        val from = radii[0]
+        cornerAnim?.cancel()
+        cornerAnim = ValueAnimator.ofFloat(from, px).setDuration(300).apply {
+            addUpdateListener { v -> val r = v.animatedValue as Float; for (i in radii.indices) radii[i] = r; applyBg(); invalidateOutline() }
+            start()
+        }
+    }
+
+    private fun applyBg() {
+        background = CardSurface(fillColor, radii[0], 1, 0x40646464, emptyList(), resources.displayMetrics.density, glassOn)
+    }
 }
 
 /** Kopf (renderCardHeader): Symbolfeld 44/16, Name 15/700, Unterzeile 12 (Deckkraft 65 %), rechter Teil frei. */
