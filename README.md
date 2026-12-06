@@ -1,6 +1,7 @@
 # HA Panel – Android app
 
 [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors)](https://github.com/sponsors/chochb)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/chochb)
 
 **Native Home Assistant dashboard for wall displays.** Built for Shelly Wall Displays – also runs on Android tablets.
 
@@ -26,6 +27,12 @@ by hand.
   badges, areas, grids, stacks, conditional cards, thermostat, weather, calendar, to-do, map, logbook,
   media control, live camera (HLS via Media3) with full screen, map with history paths and clusters,
   statistics and energy cards (periods, compare, Sankey in HA's layout).
+- **Automatic dashboards:** the HA Overview, Areas, Map and strategy dashboards such as simon42 and Grafit – the
+  integration runs the strategy and sends ready views ([compatibility list](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Automatic-Dashboards.md)).
+  Overview tiles open the area pages and the HA pages Lights, Climate, Security, Maintenance and Energy; simon42 and
+  Grafit cards are drawn natively with live values.
+- Sub pages: swipe right or the round back button to go back; linked sub pages are built ahead while idle and open
+  instantly (number per display, set in HA).
 - Custom cards: Mushroom (all cards), Bubble Card, button-card, clock-weather-card, vacuum-card,
   berlin-transport-card; more card types as JSON [card packages](cards/README.md).
 - HA themes, light/dark mode, custom icon sets.
@@ -49,6 +56,7 @@ by hand.
 - **Voice typing:** the microphone key of the on-screen keyboard dictates into any text field (Android speech
   recognition, otherwise the speech-to-text of your Assist pipeline).
 - Self-healing: watchdog, crash restart without dialog, memory care on long uptimes.
+- Release build from 2.35 (before: debug build) – noticeably smoother on the X2 / X2i class.
 
 ## Screenshots
 
@@ -68,7 +76,8 @@ Taken on our own displays (Shelly Wall Display XL) with a neutral test view – 
 | Device | Status |
 |---|---|
 | Shelly Wall Display **X2** (Android 8.1), **X2i** and **XL** (Android 11) | ✅ tested, in daily use – stable |
-| Shelly Wall Display **X1** and **X1i** | 🟡 compatible, not tested yet – [please report](https://github.com/chochb/HA-Panel-Integration/issues/new) how it works |
+| Shelly Wall Display **X1i** | ✅ user report ([#16](https://github.com/chochb/HA-Panel-Integration/issues/16)) |
+| Shelly Wall Display **X1** | 🟡 first user report, runs – [please report](https://github.com/chochb/HA-Panel-Integration/issues/new) how it works |
 | Sonoff **NSPanel Pro** (86, Gen1) | 🧪 experimental – [testers wanted](https://github.com/chochb/HA-Panel/issues/15) |
 | Android tablets (Android 7.0 or newer), e.g. **Teclast T65** | ✅ reported working by users – battery level and charging sensor |
 | Other Android wall panels | 🟡 should work – please report |
@@ -102,7 +111,7 @@ JDK 21, Android SDK 36. Changes per release: [CHANGELOG.md](CHANGELOG.md); per c
 
 ## Support
 
-If HA Panel is useful to you, you can support its development via [GitHub Sponsors](https://github.com/sponsors/chochb).
+If HA Panel is useful to you, you can support its development via [GitHub Sponsors](https://github.com/sponsors/chochb) or [Buy Me a Coffee](https://buymeacoffee.com/chochb).
 
 ## License
 

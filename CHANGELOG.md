@@ -3,6 +3,96 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.36 (2026-12-06)
+
+Stable release of 2.36b1 (needs integration 2.0.0, 2.0.1 recommended for X1/X1i).
+
+## 2.36b1 (beta)
+
+- Shelly Wall Display X1i: hardware profile without buttons and power button (touch only, #16, thanks @deichy). HA no
+  longer shows buttons 1–4 and a power button event that don't exist. Relay 2 stays (optional 2-output power base);
+  with the standard base it can be switched off in HA.
+
+## 2.35 (2026-12-06)
+
+Stable release of 2.35b1–2.35b10 (needs integration 2.0.0):
+- **Automatic dashboards** (HA Overview, Areas, Map, simon42, Grafit, automatic sections): views computed by the
+  integration; simon42 summary/lights/covers cards and Grafit room, glance, columns, media and key cards drawn natively
+  with live values; new cards `empty-state` and the Overview's home summary links.
+- Overview links: area pages, and the HA pages Lights, Climate, Security, Maintenance and Energy shown temporarily;
+  back arrow (also as a round button without title bar) and swipe right to go back in every sub page.
+- Faster sub pages: press feedback before opening, the last 3 sub pages stay built, linked sub pages are pre-built
+  while idle (number per display, automatic or 0–16, with a memory guard), the own dashboard stays built while another
+  page is shown.
+- Release build instead of debug build: noticeably smoother on the X2 / X2i class; cheaper card shadows.
+- Security: the HA token is only sent with image requests to the same scheme, host and port as HA (#18, thanks
+  @jf2020).
+
+## 2.35b10 (beta)
+
+- Releases are now built as release builds (not debuggable). Android then compiles the app fully; scrolling and
+  page building are noticeably faster on the X2 / X2i class (energy page on the X2i: 36 → 21 ms per frame).
+- Smoother scrolling on long pages (e.g. the Overview): card shadows are only drawn for cards in view.
+- New card: `empty-state` (Overview, empty areas): icon, title and text; its buttons open HA settings dialogs and are
+  left out.
+
+## 2.35b9 (beta)
+
+- Going back from another dashboard or HA page (e.g. Overview › Lights) is instant: the own dashboard's pages,
+  including pre-built sub pages, stay built meanwhile. Before, the Overview was rebuilt on every return.
+- Sub pages are pre-built after 10 s without touch (was 5 s), since building one blocks touches for 1–3 s on small
+  displays.
+
+## 2.35b8 (beta)
+
+- Preloaded pages: up to 16, and a changed value takes effect at once (before, only after the next page change).
+  A page costs about 10 MB of app memory; pre-building stops when the app memory is 60 % full, so a high value
+  cannot make small displays run out of memory.
+
+## 2.35b7 (beta)
+
+- The number of pre-built sub pages can be set per display in the HA Panel sidebar (Dashboard › Advanced ›
+  Preloaded pages, 0–8). Automatic keeps the device-based default (2, 4 or 6). Needs integration 1.4.0b8.
+
+## 2.35b6 (beta)
+
+- Sub pages the current view links to (e.g. the area pages of the Overview) are built ahead while the display is
+  quiet (5 s without touch, one at a time; 2 to 6 depending on the device memory). Opening them takes well under a
+  second instead of 2 to 4 seconds.
+
+## 2.35b5 (beta)
+
+- Area and summary cards show the pressed state before the next page opens (it stays while the page builds).
+- The last three opened sub pages stay built: opening them again is instant.
+
+## 2.35b4 (beta)
+
+Needs integration 1.4.0b7:
+- Overview: area tiles open their pages (relative view paths), summary tiles open the HA pages Lights, Climate,
+  Security, Maintenance and Energy for the moment.
+- Sub pages: swipe right goes back; without the header bar a round back key shows top left.
+- Links to other dashboards open them for the moment (back arrow returns).
+
+## 2.35b3 (beta)
+
+Needs integration 1.4.0b4:
+- Grafit (`custom:grafit`) drawn natively: room, glance, home, key and media cards with the Grafit look (keys with
+  LED, signal border, offline dashed, "+N more"), live clock, transport, player list and volume slider. Taps run the
+  same actions as in the browser (confirm twice for locks and alarms).
+- Live updates: Grafit cards refresh from the integration as soon as a watched entity changes.
+- Automatic sections: view and section strategies (common controls, device, entities) in normal dashboards.
+- Tile features inline width, narrow media playback, logbook names and lock commands as in HA 2026.12.
+- Icons by value range (`getIconFromRange`); SVG glyphs use the root attributes (stroke, fill).
+
+## 2.35b1 (beta)
+
+Needs integration 1.4.0b1:
+- Automatic dashboards: the Overview (`home`) and strategy dashboards (Areas, Map, original states, custom strategies
+  such as simon42) now work. The integration runs the strategy and sends ready views; the panel reloads only when
+  something really changed.
+- simon42 cards drawn natively: summary, lights group, covers group.
+- Fix: the default dashboard is requested correctly (`url_path` null instead of "lovelace").
+
 ## 2.33 (2026-12-05)
 
 Stable release of 2.33b1–2.33b3 (needs integration 1.2.0):

@@ -175,4 +175,15 @@
     <string name="conn_ok" formatted="false">"connesso"</string>
     <string name="conn_token_rejected" formatted="false">"Token rifiutato: nuovo accesso in corso"</string>
     <string name="conn_token_invalid" formatted="false">"Token non valido: %1$s"</string>
+    <!-- Wartung (home-summary maintenance), Texte wie HA-Frontend: one / few / many (few, many nur pl verschieden) -->
+    <string name="sum_maint_lowbat_one" formatted="false">"batteria scarica"</string>
+    <string name="sum_maint_lowbat_few" formatted="false">"batterie scariche"</string>
+    <string name="sum_maint_lowbat_many" formatted="false">"batterie scariche"</string>
+    <string name="sum_maint_problem_one" formatted="false">"problema"</string>
+    <string name="sum_maint_problem_few" formatted="false">"problemi"</string>
+    <string name="sum_maint_problem_many" formatted="false">"problemi"</string>
+    <string name="sum_maint_unavail_one" formatted="false">"dispositivo non disponibile"</string>
+    <string name="sum_maint_unavail_few" formatted="false">"dispositivi non disponibili"</string>
+    <string name="sum_maint_unavail_many" formatted="false">"dispositivi non disponibili"</string>
+    <string name="sum_maint_good" formatted="false">"Tutto ok"</string>
 </resources>

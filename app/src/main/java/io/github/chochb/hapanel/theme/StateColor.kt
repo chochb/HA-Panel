@@ -45,7 +45,7 @@ object StateColor {
         "--state-binary_sensor-sound-on-color" to RED, "--state-binary_sensor-tamper-on-color" to RED,
         "--state-climate-auto-color" to GREEN, "--state-climate-cool-color" to BLUE, "--state-climate-dry-color" to ORANGE,
         "--state-climate-fan_only-color" to CYAN, "--state-climate-heat-color" to DEEP_ORANGE, "--state-climate-heat_cool-color" to AMBER,
-        "--state-cover-active-color" to PURPLE,
+        "--state-cover-active-color" to BLUE,   // HA 2026.12 (vorher purple)
         "--state-device_tracker-active-color" to BLUE, "--state-device_tracker-home-color" to GREEN,
         "--state-fan-active-color" to CYAN, "--state-humidifier-on-color" to BLUE,
         "--state-lawn_mower-active-color" to TEAL, "--state-lawn_mower-error-color" to RED,

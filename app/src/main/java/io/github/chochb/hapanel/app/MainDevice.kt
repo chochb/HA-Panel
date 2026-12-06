@@ -138,6 +138,13 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
             // ab 2.30b6: Wetter testen (Integration ab 0.63.0b7)
             // ab 2.32b3: Tageszeit testen (Integration ab 1.1.0b3, Schlüssel phase)
             "saver_test" -> runOnUiThread { if (ev.has("phase")) Saver.testTimeOfDay(ev.optString("phase")) else Saver.testWeather(ev.optString("weather")) }
+            // ab 2.35: automatisches Dashboard neu berechnet (Integration ab 1.4.0)
+            // ab 2.35b3: nur Live-Karten (Grafit) eines Dashboards neu (Integration ab 1.4.0b4)
+            "dashboard_live" -> runOnUiThread { ev.optJSONObject("cards")?.let { Grafit.update(ev.optString("url_path"), it) } }
+            "dashboard_updated" -> runOnUiThread {
+                val a = ev.optJSONArray("url_paths") ?: org.json.JSONArray()
+                (0 until a.length()).forEach { onLayoutChanged(a.optString(it)) }
+            }
             // ab 2.29 (HP-108): Gesten-Builder der Integration (ab 0.61.0)
             "set_gestures" -> runOnUiThread {
                 val a = ev.optJSONArray("gestures") ?: org.json.JSONArray()
@@ -215,6 +222,8 @@ internal fun MainActivity.reportTheme() {
 internal fun MainActivity.goBack(view: JSONObject) {
     val bp = view.optString("back_path").ifEmpty { null }
     if (bp != null) { navigate(bp); return }
+    // a dashboard shown for now (panel from the Overview, key/gesture): back to the own one when there is no main view to go to
+    if (tempDashboard != null && (!view.optBoolean("subview") || lastMain == viewIndex || firstMain() == null)) { leaveTempDashboard(); return }
     lastSwipeDir = 0; viewIndex = lastMain; viewExplicit = false; navPending = true; render()
 }
 
@@ -294,6 +303,7 @@ internal fun MainActivity.setDashboard(ev: JSONObject) {
     AppLog.add("Dashboard von der Integration: $path")
     handler.postDelayed({
         tempDashboard = null
+        homeStash?.pages?.values?.forEach { it.panel.clear() }; homeStash = null
         prefs.edit().putString("dashboard", path).remove("layout").apply()
         stopClient()
         subscribedIds = emptySet()

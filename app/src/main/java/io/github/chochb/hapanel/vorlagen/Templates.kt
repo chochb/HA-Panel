@@ -254,7 +254,8 @@ object Templates {
             addView(cardHeader(ctx, title)); addView(tv, LinearLayout.LayoutParams(MATCH, WRAP))
         } else tv
         val showEmpty = card.optBoolean("show_empty", true)
-        render(p, card.optString("content")) { r ->
+        // Variablen wie hui-markdown-card: config und user (Name des angemeldeten Benutzers)
+        render(p, card.optString("content"), JSONObject().put("config", card).apply { p.userName?.let { put("user", it) } }) { r ->
             tv.text = markdown(r, ctx.resources.displayMetrics.density)
             // show_empty: false → Karte ausblenden, solange der Inhalt leer ist
             if (!showEmpty) root.visibility = if (r.isBlank()) View.GONE else View.VISIBLE

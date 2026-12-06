@@ -189,22 +189,66 @@ object Ha {
             else -> return stateText(id, st)
         }
         if (st == null) return "–"
+        val d = domain(id)
         return keys.mapNotNull { k ->
             when (k) {
                 "state" -> stateText(id, st)
-                "current_position" -> if (st.attrs.has(k)) "${st.attrs.optInt(k)} %" else null
+                // HIDDEN_ZERO_ATTRIBUTES_DOMAINS: Position 0 bei cover/valve, percentage 0 bei fan nicht anzeigen
+                "current_position" -> if (st.attrs.has(k) && !st.attrs.isNull(k) && !(d in setOf("cover", "valve") && st.attrs.optInt(k) == 0)) "${st.attrs.optInt(k)} %" else null
                 // HA formatEntityAttributeValue: Helligkeit in %, 0/fehlend = nichts (Licht aus)
                 "brightness" -> st.attrs.optInt(k, 0).takeIf { it > 0 }?.let { "${Math.round(it / 2.55)} %" }
-                "percentage" -> if (st.attrs.has(k) && !st.attrs.isNull(k)) "${st.attrs.optInt(k)} %" else null
+                "percentage" -> if (st.attrs.has(k) && !st.attrs.isNull(k) && !(d == "fan" && st.attrs.optInt(k) == 0)) "${st.attrs.optInt(k)} %" else null
                 // relative Zeit wie ha-relative-time (bubble-card: capitalizeTimes)
                 "last_changed", "last_updated" -> if (st.lc > 0) WeatherMoreInfo.relative(st.lc) else null
                 "last_triggered" -> st.attrs.optString(k).takeIf { it.isNotEmpty() && it != "null" }
                     ?.let { WeatherMoreInfo.parseIso(it)?.time?.let { t -> WeatherMoreInfo.relative(t / 1000.0) } }
                 // formatEntityAttributeValue: Werte mit Übersetzung (state_attributes, z. B. media_content_type „music“ → „Musik“)
                 else -> st.attrs.opt(k)?.takeIf { it != JSONObject.NULL }?.toString()?.takeIf { it.isNotEmpty() }
-                    ?.let { v -> Registry.translateAttr(id, k, v) ?: v }
+                    ?.let { v -> Registry.translateAttr(id, k, v) ?: attrNumber(id, st, k, v) ?: v }
             }
-        }.joinToString(sep)
+        }.joinToString(sep).ifEmpty { stateText(id, st) }   // state-display: ohne Werte der Zustand
+    }
+
+    /**
+     * Kachel ohne state_content wie state-display (HA 2026.12, DEFAULT_STATE_CONTENT_DOMAINS): light Helligkeit, fan Prozent
+     * (0 ausgeblendet, dann Zustand), cover/valve Zustand · Position (0 ausgeblendet), humidifier Zustand · Feuchte,
+     * climate Zustand · Ist-Temperatur (steckt schon in stateText).
+     */
+    fun tileDefault(id: String, st: EntityState?): String {
+        if (st == null) return "–"
+        val a = st.attrs
+        fun pct(k: String) = if (a.has(k) && !a.isNull(k) && a.optDouble(k, 0.0) != 0.0) a.optDouble(k) else null
+        return when (domain(id)) {
+            "light" -> pct("brightness")?.let { "${Math.round(it / 2.55)} %" } ?: stateText(id, st)
+            "fan" -> pct("percentage")?.let { "${Math.round(it)} %" } ?: stateText(id, st)
+            "cover", "valve" -> { val base = stateText(id, st).substringBefore(" · "); pct("current_position")?.let { "$base · ${Math.round(it)} %" } ?: base }
+            "humidifier" -> { val base = stateText(id, st); if (a.has("current_humidity") && !a.isNull("current_humidity")) "$base · ${fmtNum(a.optString("current_humidity"))} %" else base }
+            else -> stateText(id, st)
+        }
+    }
+
+    /** formatEntityAttributeValue für Zahlen: Zahl im Gebietsschema, Einheit der Wetter-/Klima-Attribute (HA computeAttributeValueDisplay). */
+    private fun attrNumber(id: String, st: EntityState, k: String, v: String): String? {
+        v.toDoubleOrNull() ?: return null
+        val unit = when (domain(id)) {
+            "weather" -> when (k) {
+                "temperature", "apparent_temperature", "dew_point" -> st.attrs.optString("temperature_unit")
+                "pressure" -> st.attrs.optString("pressure_unit")
+                "wind_speed", "wind_gust_speed" -> st.attrs.optString("wind_speed_unit")
+                "visibility" -> st.attrs.optString("visibility_unit")
+                "precipitation" -> st.attrs.optString("precipitation_unit")
+                "humidity", "cloud_coverage", "precipitation_probability" -> "%"
+                else -> ""
+            }
+            "climate", "water_heater" -> when (k) {
+                "current_temperature", "temperature", "target_temp_high", "target_temp_low" -> st.attrs.optString("temperature_unit").ifEmpty { "°C" }
+                "current_humidity", "humidity" -> "%"
+                else -> ""
+            }
+            else -> ""
+        }
+        val n = fmtNum(v)
+        return if (unit.isEmpty() || unit == "null") n else if (unit == "%") "$n %" else "$n $unit"
     }
 
     fun fmtNum(s: String): String {

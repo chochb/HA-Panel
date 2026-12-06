@@ -154,10 +154,16 @@ class Slider(ctx: Context, private val onCommit: (Float) -> Unit) : View(ctx) {
  */
 @SuppressLint("ClickableViewAccessibility")
 fun attachActions(v: View, p: Panel, card: JSONObject, entity: String?, defTap: String, prefix: String = "", defHold: String = "more-info",
-                  onTap: (() -> Unit)? = null) {
+                  onTap: (() -> Unit)? = null, pressTarget: View? = null) {
     val tap = card.optJSONObject(prefix + "tap_action")
     // onTap: eigenes Standard-Tippen (z. B. Auswahlliste), nur ohne konfigurierte tap_action
-    val tapFn: () -> Unit = if (onTap != null && tap == null) onTap else { { p.run(tap, entity, defTap) } }
+    val tapFn0: () -> Unit = if (onTap != null && tap == null) onTap else { { p.run(tap, entity, defTap) } }
+    // navigate builds the next page on the UI thread (seconds on the X2): first let the pressed state show
+    val tapFn: () -> Unit = if (p.actionOf(tap, defTap) == "navigate") { {
+        val t = pressTarget ?: v
+        t.isPressed = true
+        v.postDelayed({ tapFn0(); t.isPressed = false }, 90)
+    } } else tapFn0
     val hold = card.optJSONObject(prefix + "hold_action")
     val dbl = card.optJSONObject(prefix + "double_tap_action")
     val hasDbl = p.actionOf(dbl, "none") != "none"
@@ -182,8 +188,10 @@ fun attachActions(v: View, p: Panel, card: JSONObject, entity: String?, defTap: 
     v.isClickable = true
     v.setOnTouchListener { view, e ->
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> view.isPressed = true
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> view.isPressed = false
+            MotionEvent.ACTION_DOWN -> (pressTarget ?: view).isPressed = true
+            // keep the pressed state a moment so a quick tap is visible (like the ripple in the browser)
+            MotionEvent.ACTION_UP -> view.postDelayed({ (pressTarget ?: view).isPressed = false }, 120)
+            MotionEvent.ACTION_CANCEL -> (pressTarget ?: view).isPressed = false
         }
         gd.onTouchEvent(e)
         true

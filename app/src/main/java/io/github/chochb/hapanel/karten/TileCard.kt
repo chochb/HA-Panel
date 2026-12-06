@@ -149,10 +149,18 @@ object TileCard : CardType {
         val below = if (inline) feats.drop(1) else feats
         val fixedRows = (card.optJSONObject("grid_options")?.opt("rows") as? Number)?.toInt()
         if (inline) {
-            val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            // HA 2026.12: Inline-Funktion auf der 6-Spalten-Spur: width calc(50% - column-gap/2 - space-3), border-box mit padding-end space-3
+            val f0 = feats[0]
+            val row = object : LinearLayout(ctx) {
+                override fun onMeasure(w: Int, h: Int) {
+                    val fw = (MeasureSpec.getSize(w) / 2 - ctx.dpi(4) - 2 * ctx.space(3)).coerceAtLeast(0)
+                    (f0.layoutParams as? LinearLayout.LayoutParams)?.let { if (it.width != fw) it.width = fw }
+                    super.onMeasure(w, h)
+                }
+            }.apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             row.addView(content, LinearLayout.LayoutParams(0, MATCH, 1f))
             val h = if (below.isEmpty() || fixedRows == null) 36 else HaUi.HEIGHT
-            row.addView(feats[0], LinearLayout.LayoutParams(0, ctx.dpi(h), 1f).apply { marginEnd = ctx.space(3) })
+            row.addView(f0, LinearLayout.LayoutParams(0, ctx.dpi(h)).apply { marginEnd = ctx.space(3) })
             root.addView(row, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { height = 0 })
             row.minimumHeight = ctx.dpi(56)
         } else {
@@ -206,7 +214,7 @@ object TileCard : CardType {
             else { badge.visibility = View.VISIBLE; badge.text = Mdi.glyph(b.first); badgeBg.setColor(b.second) }
             // time_format (state-display): Zeitstempel-Sensoren ohne state_content relativ/Datum/Zeit
             if (!hideState) state.text = (if (!card.has("state_content")) StdUtil.timestamp(st, card.optString("time_format").ifEmpty { null }) else null)
-                ?: Ha.stateContent(id, st, card.opt("state_content"))
+                ?: (if (card.has("state_content")) Ha.stateContent(id, st, card.opt("state_content")) else Ha.tileDefault(id, st))
             if (showPic) {
                 val u = st?.attrs?.optString("entity_picture")?.takeIf { it.isNotEmpty() }
                 if (u == null) { pic.visibility = View.GONE; pic.tag = null }

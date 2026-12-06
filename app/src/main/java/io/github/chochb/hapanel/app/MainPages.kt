@@ -40,9 +40,17 @@ internal fun MainActivity.buildPageInner(view: JSONObject, p: Panel): LinearLayo
     val colMin = (Theme.px("ha-view-sections-column-min-width") ?: 320f).toInt().coerceAtLeast(1)
     val colMax = (Theme.px("ha-view-sections-column-max-width") ?: 500f).toInt().coerceAtLeast(colMin)
     val secs = view.optJSONArray("sections")
-    val spanSum = secs?.let { a -> (0 until a.length()).sumOf { i -> a.optJSONObject(i)?.optInt("column_span", 1)?.coerceAtLeast(1) ?: 0 } } ?: 0
     val fit = ((wDp + colGap) / (colMin + colGap)).coerceIn(1, view.optInt("max_columns", 4).coerceAtLeast(1))
-    val colCount = if (spanSum > 0) minOf(fit, spanSum) else 1
+    // Bedingung view_columns (HA 2026.12) bezieht sich auf diese Spaltenzahl (max_columns-Provider der Ansicht)
+    p.viewColumns = if (secs != null) fit else null
+    // Summe der column_span nur sichtbarer Abschnitte (hui-sections-view _computeSectionsCount)
+    val spanSum = secs?.let { a -> (0 until a.length()).sumOf { i -> a.optJSONObject(i)
+        ?.takeIf { Visibility.eval(it.optJSONArray("visibility"), p, null) }?.optInt("column_span", 1)?.coerceAtLeast(1) ?: 0 } } ?: 0
+    // Seitenleiste der Ansicht (sidebar, HA 2026.12): eigene Spalte rechts, bei einer Spalte unter dem Inhalt
+    val sidebar = view.optJSONObject("sidebar")?.takeIf { secs != null && Visibility.eval(it.optJSONArray("visibility"), p, null) }
+    val total = spanSum + (if (sidebar != null) 1 else 0)
+    val colCount = if (total > 0) minOf(fit, total) else 1
+    val contentCols = if (sidebar != null && colCount > 1) colCount - 1 else colCount
     val contentW = minOf(wDp - 2 * colGap, colCount * colMax + (colCount - 1) * colGap)
     val side = if (secs == null) 12 else ((wDp - contentW) / 2).coerceAtLeast(colGap)
     val col = ShadowHost(this).apply {
@@ -64,20 +72,41 @@ internal fun MainActivity.buildPageInner(view: JSONObject, p: Panel): LinearLayo
 
     val footers = ArrayList<Pair<View, JSONObject>>()
     p.footerHost = { v, c -> footers += v to c }
+    // zeilenweise wie das CSS-Grid in HA (align-items: flex-start), Breiten in Pixeln exakt
+    val innerPx = resources.displayMetrics.widthPixels - 2 * dpi(side)
+    val gapPx = dpi(colGap)
+    val colPx = (innerPx - (colCount - 1) * gapPx) / colCount.toFloat()
+    // Inhalt und Seitenleiste nebeneinander: linke Spalte(n) für die Abschnitte, rechts die Seitenleiste
+    var body: LinearLayout = col
+    var bodyFirst = false
+    var sideCol: LinearLayout? = null
+    if (sidebar != null && colCount > 1) {
+        val wrap = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
+        val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        wrap.addView(left, LinearLayout.LayoutParams((colPx * contentCols + gapPx * (contentCols - 1)).toInt(), WRAP))
+        wrap.addView(right, LinearLayout.LayoutParams(colPx.toInt(), WRAP).apply { marginStart = gapPx })
+        add(wrap, rowGap)
+        body = left; bodyFirst = true; sideCol = right
+    }
+    fun addBody(v: View, top: Int) {
+        if (body === col) add(v, top)
+        else { body.addView(v, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = if (bodyFirst) 0 else dpi(top) }); bodyFirst = false }
+    }
+    fun section(s: JSONObject, gridCols: Int): SectionGrid {
+        val g = Theme.withVars(Theme.themeVars(s.optString("theme"))) { SectionGrid(this, gridCols).also { Cards.addAll(it, s.optJSONArray("cards"), p) } }
+        p.visibility(g, s.optJSONArray("visibility"), null)
+        return g
+    }
     secs?.let { a ->
-        // zeilenweise wie das CSS-Grid in HA (align-items: flex-start), Breiten in Pixeln exakt
-        val innerPx = resources.displayMetrics.widthPixels - 2 * dpi(side)
-        val gapPx = dpi(colGap)
-        val colPx = (innerPx - (colCount - 1) * gapPx) / colCount.toFloat()
         var row: LinearLayout? = null
         var used = 0
         for (i in 0 until a.length()) {
             val s = a.optJSONObject(i) ?: continue
             // Option `theme` am Abschnitt (hui-section wendet sie wie an Karten an)
             // HA hui-grid-section: --grid-column-count = 12 × column_span (begrenzt auf die Spalten der Ansicht)
-            val gridCols = 12 * s.optInt("column_span", 1).coerceIn(1, colCount)
-            val g = Theme.withVars(Theme.themeVars(s.optString("theme"))) { SectionGrid(this, gridCols).also { Cards.addAll(it, s.optJSONArray("cards"), p) } }
-            p.visibility(g, s.optJSONArray("visibility"), null)
+            val gridCols = 12 * s.optInt("column_span", 1).coerceIn(1, contentCols)
+            val g = section(s, gridCols)
             // wie hui-section: Abschnitt ausblenden, wenn alle Karten ausgeblendet sind (oder keine darstellbar ist).
             // Ausnahme: Abschnitt mit Bubble-Pop-ups ohne andere Karten – in HA bleibt er mit Höhe 0 stehen (Pop-up-Karten
             // sind nicht „hidden“), sein Abstand zählt mit (HA-Messung 21.11.2026: +24 px)
@@ -85,16 +114,27 @@ internal fun MainActivity.buildPageInner(view: JSONObject, p: Panel): LinearLayo
             val onlyPopups = cs != null && cs.length() > 0 && g.childCount == 0 &&
                 (0 until cs.length()).all { cs.optJSONObject(it)?.optString("card_type") == "pop-up" }
             g.hideWhenEmpty = !onlyPopups
-            if (colCount == 1) { add(g, rowGap); continue }
-            val span = s.optInt("column_span", 1).coerceIn(1, colCount)
+            if (contentCols == 1) { addBody(g, rowGap); continue }
+            val span = s.optInt("column_span", 1).coerceIn(1, contentCols)
             var r = row
-            if (r == null || used + span > colCount) {
+            if (r == null || used + span > contentCols) {
                 r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
-                add(r, rowGap); row = r; used = 0
+                addBody(r, rowGap); row = r; used = 0
             }
             val wPx = (colPx * span + gapPx * (span - 1)).toInt()
             r.addView(g, LinearLayout.LayoutParams(wPx, WRAP).apply { if (used > 0) marginStart = gapPx })
             used += span
+        }
+    }
+    // Seitenleiste (hui-view-sidebar): Abschnitte untereinander, je 12 Spalten, Abstand row-gap
+    sidebar?.optJSONArray("sections")?.let { a ->
+        var first = true
+        for (i in 0 until a.length()) {
+            val s = a.optJSONObject(i) ?: continue
+            val g = section(s, 12).apply { hideWhenEmpty = true }
+            val host = sideCol
+            if (host != null) { host.addView(g, LinearLayout.LayoutParams(MATCH, WRAP).apply { if (!first) topMargin = dpi(rowGap) }); first = false }
+            else add(g, rowGap)
         }
     }
     // Panel-Ansicht mit Karte „map“: Karte füllt die Ansicht (hui-panel-view, Höhe 100 %), ohne Bildlauf

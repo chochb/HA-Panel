@@ -10,8 +10,8 @@ android {
         applicationId = "io.github.chochb.hapanel"
         minSdk = 24
         targetSdk = 36
-        versionCode = 280
-        versionName = "2.34"
+        versionCode = 293
+        versionName = "2.36"
         // ab 1.94 (HP-085): Mel-Frontend fürs Aktivwort als native Bibliothek; X2/XL 32 Bit, X2i 64 Bit
         // ab 2.25: Architekturen über splits (unten); cmake baut nur diese beiden
         externalNativeBuild { cmake { cppFlags("-std=c++17"); abiFilters("armeabi-v7a", "arm64-v8a") } }
@@ -62,6 +62,9 @@ android {
     }
     buildTypes {
         getByName("debug") { signingConfig = signingConfigs.getByName("panel") }
+        // ab 2.35b10: Releases als release-Build (nicht debuggable): ART kompiliert den Code dann voll (JIT/AOT, ohne
+        // CheckJNI) – der Debug-Build lief auf X2/X2i spürbar langsamer (JSON-Verarbeitung, GC). Ohne R8 (Reflexion).
+        getByName("release") { signingConfig = signingConfigs.getByName("panel"); isMinifyEnabled = false }
     }
     // ab 1.90: Version aus versionName (BuildConfig) statt Konstante, die beim Hochzählen vergessen wurde
     buildFeatures { buildConfig = true }

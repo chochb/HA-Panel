@@ -32,7 +32,15 @@ internal fun MainActivity.swipeTarget(dir: Int): Int? {
     return main.getOrNull(pos + dir) ?: if (pos == 0 && dir < 0) SETTINGS_INDEX else null
 }
 
+/** Current view is a sub page: swiping right (dir -1) goes back like its back arrow. */
+internal fun MainActivity.backSwipe(dir: Int): JSONObject? {
+    if (dir >= 0 || viewIndex == SETTINGS_INDEX) return null
+    val v = config?.optJSONArray("views")?.optJSONObject(viewIndex) ?: return null
+    return v.takeIf { it.optBoolean("subview") }
+}
+
 internal fun MainActivity.swipe(dir: Int) {
+    backSwipe(dir)?.let { goBack(it); return }
     val next = swipeTarget(dir) ?: return
     lastSwipeDir = dir
     viewIndex = next
@@ -55,7 +63,11 @@ internal fun MainActivity.dragMove(frame: FrameLayout, page: View, dx: Float) {
     // eine Ebene verschieben nicht. Glas bleibt dabei an der Karte (Ausschnitt erst nach dem Wischen korrigiert).
     if (page.layerType != View.LAYER_TYPE_HARDWARE) page.setLayerType(View.LAYER_TYPE_HARDWARE, null)
     // ohne Nachbarn (Rand oder noch nicht vorgebaut) nur angedeutet
-    val x = if (dragNb == null) dx * 0.25f else dx.coerceIn(-w, w)
+    val x = when {
+        dragNb == null && backSwipe(dir) != null -> dx.coerceIn(0f, w)   // sub page follows the finger to the right (back)
+        dragNb == null -> dx * 0.25f
+        else -> dx.coerceIn(-w, w)
+    }
     page.translationX = x
     dragNb?.translationX = x + dir * w
     SwipeNotch.progress(if (dragNb == null) 0f else abs(dx) / (w * 0.18f))
@@ -118,7 +130,17 @@ internal fun MainActivity.dragEnd(frame: FrameLayout, page: View, dx: Float, vx:
     val fling = ViewConfiguration.get(this).scaledMinimumFlingVelocity * 8f
     val go = nb != null && target != null && dragDir == dir && dx != 0f &&
         (abs(dx) > w * 0.18f || (abs(vx) > fling && (vx < 0) == (dx < 0)))
+    val back = if (nb == null && dx != 0f) backSwipe(dir) else null
+    val goBackNow = back != null && dragDir == dir && (abs(dx) > w * 0.18f || (abs(vx) > fling && vx > 0))
     dragNb = null; dragDir = 0
+    if (goBackNow && back != null) {
+        SwipeNotch.hide()
+        val dur = (200f * (w - abs(dx)) / w).toLong().coerceIn(80L, 200L)
+        page.animate().translationX(w).alpha(0.4f).setDuration(dur).setUpdateListener(null).withEndAction {
+            dragLayersOff(page); goBack(back)
+        }.start()
+        return
+    }
     if (go && nb != null && target != null) {
         val dur = (240f * (w - abs(dx)) / w).toLong().coerceIn(90L, 240L)
         SwipeNotch.commit(dur)

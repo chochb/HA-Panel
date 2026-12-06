@@ -1,6 +1,7 @@
 # HA Panel – Android-App
 
 [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors)](https://github.com/sponsors/chochb)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/chochb)
 
 **Natives Home-Assistant-Dashboard für Wanddisplays.** Gebaut für Shelly Wall Displays – läuft auch auf Android-Tablets.
 
@@ -26,6 +27,12 @@ wird nicht von Hand installiert.
   Überschriften, Badges, Bereiche, Raster, Stapel, bedingte Karten, Thermostat, Wetter, Kalender, To-do, Karte,
   Logbuch, Mediensteuerung, Kamera live (HLS über Media3) mit Vollbild, Karte mit Verlaufspfaden und Gruppen,
   Statistik- und Energie-Karten (Zeiträume, Vergleich, Sankey im HA-Layout).
+- **Automatische Dashboards:** HA-Übersicht, Bereiche, Karte und Strategie-Dashboards wie simon42 und Grafit – die
+  Integration führt die Strategie aus und schickt fertige Ansichten ([Kompatibilitätsliste](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Automatic-Dashboards.md)).
+  Kacheln der Übersicht öffnen die Bereichsseiten und die HA-Seiten Beleuchtung, Raumklima, Sicherheit, Wartung und
+  Energie; simon42- und Grafit-Karten zeichnet die App nativ mit Live-Werten.
+- Unterseiten: Wischen nach rechts oder runde Zurück-Taste; verlinkte Unterseiten werden im Leerlauf vorgebaut und
+  öffnen sofort (Anzahl je Display in HA einstellbar).
 - Custom Cards: Mushroom (alle Karten), Bubble Card, button-card, clock-weather-card, vacuum-card,
   berlin-transport-card; weitere Kartentypen als JSON-[Kartenpakete](cards/README.md).
 - HA-Themes, Hell/Dunkel, eigene Symbolsätze.
@@ -49,6 +56,7 @@ wird nicht von Hand installiert.
 - **Spracheingabe:** Die Mikrofon-Taste der Bildschirmtastatur diktiert in jedes Textfeld (Android-Spracherkennung,
   sonst Sprache-zu-Text deiner Assist-Pipeline).
 - Selbstheilung: Wächter, Neustart nach Absturz ohne Dialog, Speicherpflege bei langer Laufzeit.
+- Ab 2.35 Release-Build (vorher Debug-Build) – auf X2/X2i spürbar flüssiger.
 
 ## Screenshots
 
@@ -68,7 +76,8 @@ Aufgenommen an unseren eigenen Displays (Shelly Wall Display XL) mit einer neutr
 | Gerät | Stand |
 |---|---|
 | Shelly Wall Display **X2** (Android 8.1), **X2i** und **XL** (Android 11) | ✅ getestet, täglich im Einsatz – stabil |
-| Shelly Wall Display **X1** und **X1i** | 🟡 kompatibel, noch nicht getestet – [bitte melden](https://github.com/chochb/HA-Panel-Integration/issues/new), wie es läuft |
+| Shelly Wall Display **X1i** | ✅ Nutzer-Rückmeldung ([#16](https://github.com/chochb/HA-Panel-Integration/issues/16)) |
+| Shelly Wall Display **X1** | 🟡 erste Nutzer-Rückmeldung, läuft – [bitte melden](https://github.com/chochb/HA-Panel-Integration/issues/new), wie es läuft |
 | Sonoff **NSPanel Pro** (86, Gen1) | 🧪 experimentell – [Tester gesucht](https://github.com/chochb/HA-Panel/issues/15) |
 | Android-Tablets (ab Android 7.0), z. B. **Teclast T65** | ✅ laut Nutzern funktionsfähig – Akkustand und Lade-Sensor |
 | Weitere Android-Wandpanels | 🟡 sollte laufen – bitte melden |
@@ -102,7 +111,7 @@ JDK 21, Android SDK 36. Änderungen je Release: [CHANGELOG.md](CHANGELOG.md); je
 
 ## Unterstützen
 
-Wenn dir HA Panel hilft, kannst du die Entwicklung über [GitHub Sponsors](https://github.com/sponsors/chochb) unterstützen.
+Wenn dir HA Panel hilft, kannst du die Entwicklung über [GitHub Sponsors](https://github.com/sponsors/chochb) oder [Buy Me a Coffee](https://buymeacoffee.com/chochb) unterstützen.
 
 ## Lizenz
 

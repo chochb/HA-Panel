@@ -52,6 +52,11 @@ class MainActivity : Activity(), HaClient.Listener {
     internal val homeDashboard: String get() = prefs.getString("dashboard", "") ?: ""
     /** ab 2.34: vorübergehend gezeigtes anderes Dashboard (Geste/Taste „Dashboard öffnen“), bis Startansicht oder Schoner. */
     internal var tempDashboard: String? = null
+    /** Recently opened sub pages, kept built (oldest first). */
+    internal val recentSubs = LinkedHashSet<Int>()
+    private val SUB_KEEP = 3
+    /** HA panels the app can show as a dashboard (the integration resolves them, ab 2.35b4). */
+    internal val HA_PANELS = setOf("home", "light", "climate", "security", "maintenance", "energy")
     private var tempView: String? = null
     internal val dashboard: String get() = tempDashboard ?: homeDashboard
     internal val auth by lazy { Auth(prefs) }
@@ -73,6 +78,7 @@ class MainActivity : Activity(), HaClient.Listener {
         Screen.attach(this)
         Notifications.attach(this)  // ab 1.76 (HP-074): Ebene für Mitteilungen über dem Inhalt
         Screen.onDensity = { handler.post { recreate() } }
+        Screen.onPrebuild = { handler.post { while (prebuiltSubs.size > subPrebuildMax) prebuiltSubs.remove(prebuiltSubs.last()); val keep = neighbours().toSet() + viewIndex + recentSubs + prebuiltSubs; for (k in pages.keys.toList()) if (k !in keep) pages.remove(k)?.panel?.clear(); handler.removeCallbacks(subPrebuild); handler.postDelayed(subPrebuild, 500) } }
         // ab 2.02 (HP-090): Bildschirm an → Startseite (erste Ansicht), offene Details schließen
         Screen.onWake = { handler.post { MoreInfo.current?.dismiss(); leaveTempDashboard(); wakeView()?.let { if (viewIndex != it) { lastSwipeDir = 0; viewIndex = it; viewExplicit = false; navPending = true; render() } } } }
         // ab 2.16 (HP-043): Bildschirmschoner-Ansicht
@@ -383,8 +389,16 @@ class MainActivity : Activity(), HaClient.Listener {
             if (!Bubble.openPopup(path, panel)) Toast.makeText(this, "Pop-up $path nicht gefunden", Toast.LENGTH_SHORT).show()
             return
         }
-        val parts = path.trim('/').split('/')
-        if (parts.firstOrNull() != dashboard) return
+        // like HA: ?query / #hash after the path do not choose the view; a path without "/" is relative to the dashboard
+        val clean = path.substringBefore('?').substringBefore('#')
+        val abs = if (clean.startsWith("/")) clean else "/$dashboard/$clean"
+        val parts = abs.trim('/').split('/')
+        val first = parts.firstOrNull() ?: return
+        if (first != dashboard) {
+            // another dashboard (url_path with "-") or a panel the Overview links to: show it for now (back arrow returns)
+            if (first == homeDashboard || first.contains('-') || first in HA_PANELS) openDashboard(abs.trim('/'))
+            return
+        }
         // wie HA/bubble-card: ein Pfad ohne #hash schließt ein offenes Pop-up
         Bubble.closePopup()
         val key = parts.getOrNull(1)
@@ -455,13 +469,19 @@ class MainActivity : Activity(), HaClient.Listener {
      */
     internal class Built(val panel: Panel, val page: LinearLayout, val popups: Map<String, JSONObject>)
     internal val pages = HashMap<Int, Built>()
+    internal class HomeStash(val config: JSONObject?, val json: String, val pages: HashMap<Int, Built>, val viewIndex: Int, val lastMain: Int,
+                             val recent: LinkedHashSet<Int>, val prebuilt: LinkedHashSet<Int>, val theme: String)
+    internal var homeStash: HomeStash? = null
 
     /** Alle lebenden Panels (aktuelle und vorgebaute Seiten). */
-    internal fun panels(): List<Panel> = (pages.values.map { it.panel } + panel).distinct()
+
+    internal fun panels(): List<Panel> = (pages.values.map { it.panel } + panel + (homeStash?.pages?.values?.map { it.panel } ?: emptyList())).distinct()
 
     private fun invalidatePages() {
         for (b in pages.values) b.panel.clear()
         pages.clear()
+        recentSubs.clear()
+        prebuiltSubs.clear()
         MemCare.rebuilt()
         handler.removeCallbacks(prebuild)
     }
@@ -527,12 +547,61 @@ class MainActivity : Activity(), HaClient.Listener {
     private val prebuild: Runnable = object : Runnable {
         override fun run() {
             val views = config?.optJSONArray("views") ?: return
-            val todo = neighbours().firstOrNull { it !in pages } ?: run { stageNow(); runDebugCheck(); return }
+            val todo = neighbours().firstOrNull { it !in pages } ?: run { stageNow(); runDebugCheck(); handler.removeCallbacks(subPrebuild); handler.postDelayed(subPrebuild, SUB_IDLE_MS); return }
             val v = (if (todo == SETTINGS_INDEX) JSONObject() else views.optJSONObject(todo)) ?: return
             pages[todo] = buildFor(todo, v)
             Prefetch.view(pages[todo]!!.panel, v)
             handler.postDelayed(this, 250)
         }
+    }
+
+    /**
+     * ab 2.35b5: sub pages the current view links to (area pages of the Overview …) are built ahead while the display is
+     * quiet, one per pass, at most [subPrebuildMax] (fewer on small devices); a touch postpones the next one.
+     */
+    private val SUB_IDLE_MS = 10_000L   // ab 2.35b9: 10 s (a page takes 1–3 s on the X2 and blocks touches meanwhile)
+    internal val prebuiltSubs = LinkedHashSet<Int>()
+    private val subPrebuildAuto: Int by lazy {
+        val mc = (getSystemService(ACTIVITY_SERVICE) as? android.app.ActivityManager)?.memoryClass ?: 128
+        if (mc >= 256) 6 else if (mc >= 192) 4 else 2   // X2: 128 MB heap, 900 MB RAM
+    }
+    /** ab 2.35b7: set per display in HA (Screen.prebuildPages), -1 = automatic. */
+    private val subPrebuildMax: Int get() = Screen.prebuildPages.takeIf { it >= 0 } ?: subPrebuildAuto
+    private val subPrebuild: Runnable = object : Runnable {
+        override fun run() {
+            val views = config?.optJSONArray("views") ?: return
+            if (viewIndex == SETTINGS_INDEX || isFinishing) return
+            if (MemCare.idleMs() < SUB_IDLE_MS) { handler.postDelayed(this, SUB_IDLE_MS - MemCare.idleMs() + 200); return }
+            if (prebuiltSubs.size >= subPrebuildMax) return
+            // ab 2.35b8: a page costs ~10 MB Java heap; stop while the heap is 60 % full (X2: 128 MB) instead of risking OOM
+            val rt = Runtime.getRuntime()
+            fun heapUsed() = rt.totalMemory() - rt.freeMemory()
+            if (heapUsed() > rt.maxMemory() * 6 / 10) {
+                rt.gc()
+                if (heapUsed() > rt.maxMemory() * 6 / 10) { Perf.log("prebuild", "stop heap=${heapUsed() shr 20}/${rt.maxMemory() shr 20} MB pages=${prebuiltSubs.size}"); return }
+            }
+            val todo = linkedSubs(views.optJSONObject(viewIndex)).firstOrNull { it !in pages } ?: return
+            val v = views.optJSONObject(todo) ?: return
+            Perf.log("prebuild", "sub view=$todo")
+            pages[todo] = buildFor(todo, v)
+            prebuiltSubs.add(todo)
+            handler.postDelayed(this, 800)
+        }
+    }
+
+    /** Sub pages of this dashboard the view links to (navigation_path relative or /dashboard/view), in order. */
+    private fun linkedSubs(view: JSONObject?): List<Int> {
+        val views = config?.optJSONArray("views") ?: return emptyList()
+        val txt = view?.toString() ?: return emptyList()
+        val out = LinkedHashSet<Int>()
+        for (m in Regex("\"navigation_path\":\"([^\"?#]+)").findAll(txt)) {
+            val path = m.groupValues[1].replace("\\/", "/")
+            val key = if (path.startsWith("/")) path.trim('/').split('/').takeIf { it.size == 2 && it[0] == dashboard }?.get(1) else path
+            key ?: continue
+            val i = (0 until views.length()).firstOrNull { views.optJSONObject(it)?.optString("path") == key } ?: continue
+            if (views.optJSONObject(i)?.optBoolean("subview") == true && i != viewIndex) out.add(i)
+        }
+        return out.toList()
     }
 
     /** Display an (oder zurück im Vordergrund): Seiten und Detail-Daten auffrischen. */
@@ -597,7 +666,7 @@ class MainActivity : Activity(), HaClient.Listener {
                 setPadding(dpi(24), dpi(24), dpi(24), dpi(24))
                 text = if (!configured) "Nicht konfiguriert.\n\nadb shell am start -n $packageName/.MainActivity " +
                     "--es url http://<ha>:8123 --es token <token> --es dashboard <url_path>"
-                else "Lade Dashboard „$dashboard“ …"
+                else layoutError?.let { "Dashboard „$dashboard“ lässt sich nicht laden:\n$it" } ?: "Lade Dashboard „$dashboard“ …"
             })
             addStatus(root)
             setContentView(frame)
@@ -615,14 +684,20 @@ class MainActivity : Activity(), HaClient.Listener {
         Backdrop.prepare(this, bgSpec)
         val frame = SwipeFrame(this) { swipe(it) }
         frame.background = Backdrop.page(frame, bgSpec)
-        frame.swipeEnabled = view.optBoolean("subview") != true
+        frame.swipeEnabled = true   // ab 2.35b4: in a sub page swiping right goes back (MainSwipe.backSwipe)
         // vorgebaute Seite nehmen, sonst jetzt bauen; Seiten außerhalb von aktuell ± 1 freigeben
         if (navPending) { navPending = false; Debug.page(view.optString("path").ifEmpty { viewIndex.toString() }, pages[viewIndex] != null) }
         if (!settings && !view.optBoolean("subview")) lastMain = viewIndex
         val built = pages[viewIndex] ?: buildFor(viewIndex, view).also { pages[viewIndex] = it }
         panel = built.panel
         Bubble.popups.putAll(built.popups)
-        val keep = neighbours().toSet() + viewIndex
+        // ab 2.35b4: recently opened sub pages stay built (an area page takes seconds on the X2), at most SUB_KEEP
+        if (!settings && view.optBoolean("subview")) { recentSubs.remove(viewIndex); recentSubs.add(viewIndex); while (recentSubs.size > SUB_KEEP) recentSubs.remove(recentSubs.first()) }
+        // pre-built sub pages stay while their view links to them (back on the Overview), the others go
+        if (!settings && !view.optBoolean("subview")) prebuiltSubs.retainAll(linkedSubs(view).toSet())
+        prebuiltSubs.removeAll(recentSubs)
+        while (prebuiltSubs.size > subPrebuildMax) prebuiltSubs.remove(prebuiltSubs.last())
+        val keep = neighbours().toSet() + viewIndex + recentSubs + prebuiltSubs
         for (k in pages.keys.toList()) if (k !in keep) pages.remove(k)?.panel?.clear()
         val page = built.page
         (page.parent as? android.view.ViewGroup)?.removeView(page)
@@ -652,7 +727,12 @@ class MainActivity : Activity(), HaClient.Listener {
                     override fun onViewDetachedFromWindow(v: View) { v.viewTreeObserver.removeOnScrollChangedListener(l) }
                 })
             }
-        } else page.setPadding(0, 0, 0, 0)
+        } else {
+            page.setPadding(0, 0, 0, 0)
+            // without a header bar a sub page (or a dashboard shown for now) still needs a way back: a round back key top left
+            if (view.optBoolean("subview") || tempDashboard != null) frame.addView(floatingBack { goBack(view) },
+                FrameLayout.LayoutParams(dpf(44f).toInt(), dpf(44f).toInt(), Gravity.TOP or Gravity.START).apply { leftMargin = dpf(12f).toInt(); topMargin = dpf(12f).toInt() })
+        }
         addStatus(frame)
         Debug.attach(frame)
         val tRender = android.os.SystemClock.uptimeMillis()
@@ -759,13 +839,26 @@ class MainActivity : Activity(), HaClient.Listener {
         thermoConnection(ok)
     }
 
-    override fun onError(text: String) = notify(text)
+    /** Name des HA-Benutzers (auth/current_user), gemerkt für den nächsten Start. */
+    var userName: String? = null
+        get() = field ?: prefs.getString("user_name", null)
+
+    /** Fehler beim Laden des Dashboards, solange keins angezeigt wird (statt endlos „Lade …“, ab 2.35b2). */
+    private var layoutError: String? = null
+
+    override fun onError(text: String) {
+        notify(text)
+        if (text.startsWith("Dashboard:") && config == null) { layoutError = text.removePrefix("Dashboard:").trim(); render() }
+    }
 
     override fun onReady() {
         val c = client ?: return
         CardPackages.refresh(this)
         c.request(JSONObject().put("type", "auth/current_user")) { ok, msg ->
-            if (ok) { val uid = msg.optJSONObject("result")?.optString("id"); panels().forEach { it.userId = uid; it.tick() } }
+            if (ok) { val uid = msg.optJSONObject("result")?.optString("id"); panels().forEach { it.userId = uid; it.tick() }
+                // Name für die Variable `user` (Markdown); bei Änderung Seiten mit Vorlage neu aufbauen
+                val un = msg.optJSONObject("result")?.optString("name")?.ifEmpty { null }
+                if (un != userName) { userName = un; prefs.edit().putString("user_name", un).apply(); if (config?.toString()?.let { Regex("\\{\\{-?\\s*user\\b").containsMatchIn(it) } == true) render(true) } }
         }
         Icons.load(c)
         NavInfo.load(c)
@@ -790,6 +883,7 @@ class MainActivity : Activity(), HaClient.Listener {
         val json = config.toString()
         if (json == configJson && this.config != null) return
         configJson = json
+        layoutError = null
         if (tempDashboard == null) prefs.edit().putString("layout", json).apply()
         this.config = config
         Perf.log("render", "rebuild=true why=layout")
@@ -812,9 +906,26 @@ class MainActivity : Activity(), HaClient.Listener {
         if (path == tempDashboard) { if (view != null) navigate("/$path/$view"); return }
         AppLog.add("Dashboard vorübergehend: $path")
         Bubble.closePopup(); MoreInfo.current?.dismiss()
+        // ab 2.35b9: keep the own dashboard's built pages while another one is shown, so going back is instant
+        // (before, the Overview and all pre-built sub pages were rebuilt on every return: 2 s and more on the X2)
+        if (tempDashboard == null && config != null) {
+            homeStash = HomeStash(config, configJson, HashMap(pages), viewIndex, lastMain, LinkedHashSet(recentSubs), LinkedHashSet(prebuiltSubs), Theme.dashboardTheme())
+            pages.clear(); recentSubs.clear(); prebuiltSubs.clear()
+            handler.removeCallbacks(subPrebuild)
+        }
         tempDashboard = path; tempView = view
         lastSwipeDir = 0; viewIndex = 0; viewExplicit = false
         client?.fetchLayout(path)
+    }
+
+    private fun floatingBack(onClick: () -> Unit): View = IconView(this, 24, false).apply {
+        set("mdi:arrow-left", Theme.baseColor("primary-text-color") ?: android.graphics.Color.WHITE, false)
+        background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor(Theme.baseColor("card-background-color")?.let { android.graphics.Color.argb(220, android.graphics.Color.red(it), android.graphics.Color.green(it), android.graphics.Color.blue(it)) } ?: android.graphics.Color.argb(200, 30, 30, 30))
+        }
+        elevation = dpf(4f)
+        isClickable = true; setOnClickListener { onClick() }
     }
 
     /** Zurück zum eigenen Dashboard; true, wenn ein anderes gezeigt wurde. */
@@ -822,9 +933,21 @@ class MainActivity : Activity(), HaClient.Listener {
         if (tempDashboard == null) return false
         AppLog.add("Dashboard zurück: $homeDashboard")
         tempDashboard = null; tempView = null
-        loadCache()
-        lastSwipeDir = 0; viewIndex = firstMain() ?: 0; viewExplicit = false; navPending = true
-        render(true)
+        val st = homeStash; homeStash = null
+        if (st != null && st.config != null) {
+            invalidatePages()
+            config = st.config; configJson = st.json
+            Theme.setDashboardTheme(st.theme)
+            pages.putAll(st.pages); recentSubs.addAll(st.recent); prebuiltSubs.addAll(st.prebuilt)
+            lastMain = st.lastMain
+            lastSwipeDir = 0; viewIndex = st.viewIndex; viewExplicit = false; navPending = true
+            Perf.log("render", "restore home pages=${st.pages.size}")
+            render(false)
+        } else {
+            loadCache()
+            lastSwipeDir = 0; viewIndex = firstMain() ?: 0; viewExplicit = false; navPending = true
+            render(true)
+        }
         subscribeEntities()
         client?.fetchLayout(homeDashboard)
         return true

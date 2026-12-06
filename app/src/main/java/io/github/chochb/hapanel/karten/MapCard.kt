@@ -138,7 +138,7 @@ object MapCardType : CardType {
         "partial": {
           "map_style": {"en": "Raster tiles with light/dark filter instead of vector styles", "de": "Rasterkacheln mit Hell/Dunkel-Filter statt Vektorstil"}
         }}""")
-    override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 4)
+    override fun defaultSize(card: JSONObject) = SectionGrid.LP(1000, 4)   // HA: columns "full"
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 2)
 
     override fun create(card: JSONObject, p: Panel): View? {

@@ -104,6 +104,7 @@ object HomeSummaryCardType : CardType {
         fun set(t: String) { sec.text = t; sec.visibility = if (t.isEmpty()) View.GONE else View.VISIBLE }
         fun count(n: Int, one: String, other: String = one) = "$n ${if (n == 1) one else other}"
         val alertIds = card.optJSONArray("alert_entities")?.let { a -> (0 until a.length()).mapNotNull { i -> a.opt(i).let { o -> if (o is JSONObject) o.optString("entity") else o?.toString() }?.ifEmpty { null } } }.orEmpty()
+        val maintIds = card.optJSONObject("hp")?.optJSONArray("entities")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
         fun update() {
             when (summary) {
                 "light" -> { val n = ids("light").count { p.state(it)?.state == "on" }
@@ -142,11 +143,32 @@ object HomeSummaryCardType : CardType {
                     root.background = android.graphics.drawable.LayerDrawable(arrayOf(cardBg(ctx), GradientDrawable().apply {
                         cornerRadius = ctx.dpf(Theme.cardRadius()); setColor(HaUi.alpha(col, 0.3f)) }))
                 }
+                "maintenance" -> {
+                    // wie HA (maintenance-view-strategy): Batterie ≤ 20 % bzw. binary_sensor battery an, Probleme an,
+                    // nicht verfügbar; Liste der Entitäten rechnet die Integration (hp.entities)
+                    val sts = maintIds.map { it to p.state(it) }
+                    val low = sts.count { (id, st) -> st != null && if (Ha.domain(id) == "binary_sensor") st.state == "on" && st.attrs.optString("device_class") == "battery"
+                        else (st.state.toDoubleOrNull()?.let { it <= 20 } ?: false) }
+                    val prob = sts.count { (_, st) -> st?.state == "on" && st.attrs.optString("device_class") == "problem" }
+                    val unav = sts.count { (_, st) -> st?.state == "unavailable" }
+                    fun pl(n: Int, one: Int, few: Int, many: Int): String {
+                        val m10 = n % 10; val m100 = n % 100
+                        val r = when { n == 1 -> one; m10 in 2..4 && m100 !in 12..14 -> few; else -> many }
+                        return "$n ${I18n.s(r)}"
+                    }
+                    val parts = listOfNotNull(
+                        low.takeIf { it > 0 }?.let { pl(it, R.string.sum_maint_lowbat_one, R.string.sum_maint_lowbat_few, R.string.sum_maint_lowbat_many) },
+                        prob.takeIf { it > 0 }?.let { pl(it, R.string.sum_maint_problem_one, R.string.sum_maint_problem_few, R.string.sum_maint_problem_many) },
+                        unav.takeIf { it > 0 }?.let { pl(it, R.string.sum_maint_unavail_one, R.string.sum_maint_unavail_few, R.string.sum_maint_unavail_many) })
+                    set(if (parts.isEmpty()) (if (maintIds.isEmpty()) "" else I18n.s(R.string.sum_maint_good)) else parts.joinToString(", "))
+                }
                 "energy" -> {}
                 else -> set("")
             }
         }
-        val watch = (ids(summary) + alertIds).distinct()
+        val watch = (ids(summary) + alertIds + maintIds).distinct()
+        // Wartungs-Entitäten stehen nicht im Abo des Dashboards: zusätzlich abonnieren
+        for (id in maintIds) AreaCard.ensure(p, id) { root.post { update() } }
         if (watch.isEmpty()) update() else watch.forEach { id -> p.bind(id) { update() } }
         if (summary == "energy") {
             var tries = 0
