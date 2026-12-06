@@ -220,6 +220,10 @@ object Registry {
 
     fun device(id: String) = entityDevice[id]?.let { deviceName[it] }
     fun deviceOf(id: String): String? = entityDevice[id]
+    /** Gerät -> Entitäten (m3-availability-card). */
+    @Synchronized fun deviceEntities(): Map<String, List<String>> = entityDevice.entries.groupBy({ it.value }, { it.key })
+    fun deviceName(deviceId: String): String? = deviceName[deviceId]
+    fun deviceAreaName(deviceId: String): String? = deviceArea[deviceId]?.let { areaName[it] }
     fun area(id: String) = areaIdOf(id)?.let { areaName[it] }
 
     /** Bereich einer Entität: eigener, sonst der ihres Geräts (HA). */

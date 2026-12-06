@@ -116,6 +116,36 @@ object M3 {
         return null
     }
 
+    /** Vorlage im Hintergrund rendern (render_template-Abo); Ergebnis als JSON-Liste (oder null). */
+    fun templateList(p: Panel, tpl: String, onResult: (JSONArray) -> kotlin.Unit) {
+        p.subscription { c ->
+            c.subscribe(JSONObject().put("type", "render_template").put("template", tpl).put("report_errors", false)) { ev ->
+                val r = ev.opt("result")
+                val a = r as? JSONArray ?: (r as? String)?.let { try { JSONArray(it) } catch (_: Exception) { null } }
+                if (a != null) onResult(a)
+            }
+        }
+    }
+
+    /**
+     * Entitäten nach device_class finden: lokal liegen nur abonnierte Zustände, daher per Vorlage in HA suchen
+     * und die Treffer zusätzlich abonnieren (watch, frei beim Ablösen der Ansicht). onIds bei jeder neuen Liste.
+     */
+    fun discoverByClass(p: Panel, view: View, domains: Set<String>, classes: Set<String>, onIds: (List<String>) -> kotlin.Unit) {
+        val doms = domains.joinToString(" + ") { "states.$it|list" }
+        val cls = classes.joinToString(",") { "'$it'" }
+        val tokens = HashMap<String, Int>()
+        val tpl = "{{ ($doms) | selectattr('attributes.device_class','defined') | selectattr('attributes.device_class','in',[$cls]) | map(attribute='entity_id') | list | tojson }}"
+        view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {}
+            override fun onViewDetachedFromWindow(v: View) { tokens.values.forEach { p.client?.unsubscribe(it) }; tokens.clear() } })
+        templateList(p, tpl) { a ->
+            val ids = (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() }.sorted()
+            for (id in ids) if (id !in tokens && p.state(id) == null) p.client?.watch(id) { view.post { onIds(ids) } }?.takeIf { it >= 0 }?.let { tokens[id] = it }
+            onIds(ids)
+        }
+    }
+
     /** Aktion ausführen; perform-action ohne target bekommt die Entität. */
     fun run(p: Panel, action: JSONObject?, id: String?, fallback: JSONObject? = null) {
         val a = action ?: fallback ?: return

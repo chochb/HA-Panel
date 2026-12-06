@@ -27,12 +27,11 @@ object M3BatteryCard : CardType {
 
     private class Row(val id: String, val name: String, val icon: String, val value: Double, val un: Boolean, val stage: String)
 
-    fun discover(p: Panel, card: JSONObject, domains: Set<String>, classes: Set<String>): List<String> {
+    /** Treffer der Suche nach include_area/exclude_entities/ausgeblendet filtern. */
+    fun filterIds(card: JSONObject, ids: List<String>): List<String> {
         val excl = M3.list(card.optJSONArray("exclude_entities")).map { it.toString() }.toSet()
         val areas = M3.list(card.optJSONArray("include_area")).map { it.toString() }.toSet()
-        val states = p.client?.states?.toMap() ?: return emptyList()
-        return states.filter { (id, s) -> M3.domain(id) in domains && s.attrs.optString("device_class") in classes && id !in excl && !Registry.isHidden(id)
-            && (areas.isEmpty() || Registry.areaIdOf(id) in areas) }.keys.sorted()
+        return ids.filter { id -> id !in excl && !Registry.isHidden(id) && (areas.isEmpty() || Registry.areaIdOf(id) in areas) }
     }
 
     override fun create(card: JSONObject, p: Panel): View? {
@@ -55,7 +54,7 @@ object M3BatteryCard : CardType {
         val strip = card.optJSONArray("name_strip")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: STRIP
         val overrides = M3.objs(card.optJSONArray("entities")).associateBy { it.optString("entity") }
         val auto = M3.bool(card, "auto_discover", !card.has("entities"))
-        var ids = if (auto) discover(p, card, setOf("sensor", "binary_sensor"), setOf("battery")) else overrides.keys.filter { it.isNotEmpty() }
+        var ids = if (auto) emptyList() else overrides.keys.filter { it.isNotEmpty() }
 
         val critChip = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(ctx.dpi(10), 0, ctx.dpi(10), 0); background = M3.rounded(M3.tint(M3.HEAT, 18f), 15f, ctx) }
@@ -153,15 +152,9 @@ object M3BatteryCard : CardType {
         val bound = HashSet<String>()
         fun bindAll() { for (id in ids) if (bound.add(id)) p.bind(id) { render() } }
         render(); bindAll()
-        // Zustände beim Aufbau evtl. noch nicht geladen: Suche wiederholen, bis etwas gefunden ist (und dann alle 5 min)
-        if (auto) {
-            val again = object : Runnable { override fun run() {
-                val n = discover(p, card, setOf("sensor", "binary_sensor"), setOf("battery"))
-                if (n != ids) { ids = n; bindAll(); lastKey = ""; render() }
-                f.postDelayed(this, if (ids.isEmpty()) 3000 else 300_000) } }
-            f.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-                override fun onViewAttachedToWindow(v: View) { f.postDelayed(again, if (ids.isEmpty()) 1500 else 300_000) }
-                override fun onViewDetachedFromWindow(v: View) { f.removeCallbacks(again) } })
+        if (auto) M3.discoverByClass(p, f, setOf("sensor", "binary_sensor"), setOf("battery")) { found ->
+            val n = filterIds(card, found)
+            ids = n; bindAll(); render()
         }
         return f
     }
