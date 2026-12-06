@@ -18,6 +18,9 @@ import org.json.JSONObject
  */
 object HeadingCard : CardType {
     override val types = setOf("heading")
+    // hui-heading-card getGridOptions: columns "full", rows "auto", min_columns 3
+    override fun defaultSize(card: JSONObject) = SectionGrid.LP(1000, 0)
+    override fun minSize(card: JSONObject) = SectionGrid.LP(3, 0)
 
     /** Was die Prüfung der Integration zu diesem Typ wissen muss (Schlüssel, Werte, überflüssige Optionen). */
     override val specs = mapOf(

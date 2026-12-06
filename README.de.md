@@ -27,6 +27,12 @@ wird nicht von Hand installiert.
   Überschriften, Badges, Bereiche, Raster, Stapel, bedingte Karten, Thermostat, Wetter, Kalender, To-do, Karte,
   Logbuch, Mediensteuerung, Kamera live (HLS über Media3) mit Vollbild, Karte mit Verlaufspfaden und Gruppen,
   Statistik- und Energie-Karten (Zeiträume, Vergleich, Sankey im HA-Layout).
+- **Automatische Dashboards:** HA-Übersicht, Bereiche, Karte und Strategie-Dashboards wie simon42 und Grafit – die
+  Integration führt die Strategie aus und schickt fertige Ansichten ([Kompatibilitätsliste](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Automatic-Dashboards.md)).
+  Kacheln der Übersicht öffnen die Bereichsseiten und die HA-Seiten Beleuchtung, Raumklima, Sicherheit, Wartung und
+  Energie; simon42- und Grafit-Karten zeichnet die App nativ mit Live-Werten.
+- Unterseiten: Wischen nach rechts oder runde Zurück-Taste; verlinkte Unterseiten werden im Leerlauf vorgebaut und
+  öffnen sofort (Anzahl je Display in HA einstellbar).
 - Custom Cards: Mushroom (alle Karten), Bubble Card, button-card, clock-weather-card, vacuum-card,
   berlin-transport-card; weitere Kartentypen als JSON-[Kartenpakete](cards/README.md).
 - HA-Themes, Hell/Dunkel, eigene Symbolsätze.
@@ -50,6 +56,7 @@ wird nicht von Hand installiert.
 - **Spracheingabe:** Die Mikrofon-Taste der Bildschirmtastatur diktiert in jedes Textfeld (Android-Spracherkennung,
   sonst Sprache-zu-Text deiner Assist-Pipeline).
 - Selbstheilung: Wächter, Neustart nach Absturz ohne Dialog, Speicherpflege bei langer Laufzeit.
+- Ab 2.35 Release-Build (vorher Debug-Build) – auf X2/X2i spürbar flüssiger.
 
 ## Screenshots
 

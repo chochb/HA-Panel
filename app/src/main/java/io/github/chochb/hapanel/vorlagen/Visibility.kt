@@ -51,6 +51,8 @@ object Visibility {
         "not" -> c.optJSONArray("conditions")?.let { a -> (0 until a.length()).none { a.optJSONObject(it)?.let { o -> one(o, p, def, now) } == true } } ?: true
         "time" -> time(c, now)
         "screen" -> screen(c.optString("media_query"), p.screenWidthDp)
+        // wie checkViewColumnsCondition (HA 2026.12): Spaltenzahl der Ansicht, ohne Wert erfüllt
+        "view_columns" -> p.viewColumns?.let { n -> (!c.has("min") || n >= c.optInt("min")) && (!c.has("max") || n <= c.optInt("max")) } ?: true
         "user" -> p.userId?.let { uid -> c.optJSONArray("users")?.let { u -> (0 until u.length()).any { u.optString(it) == uid } } ?: true } ?: true
         else -> true
     }

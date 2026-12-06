@@ -16,6 +16,18 @@ import org.json.JSONObject
  */
 object ClockCard : CardType {
     override val types = setOf("clock")
+    // hui-clock-card getGridOptions (HA 2026.12): digital small 1 Reihe, medium/large 2; analog small 2, medium 3, large 4; 6 Spalten
+    override fun defaultSize(card: JSONObject): SectionGrid.LP {
+        val size = card.optString("clock_size")
+        val rows = if (card.optString("clock_style") == "analog") when (size) { "medium" -> 3; "large" -> 4; else -> 2 }
+            else when (size) { "medium", "large" -> 2; else -> 1 }
+        return SectionGrid.LP(6, rows)
+    }
+    override fun minSize(card: JSONObject): SectionGrid.LP {
+        val size = card.optString("clock_size"); val t = card.optString("title").isNotEmpty()
+        return if (card.optString("clock_style") == "analog") when (size) { "medium" -> SectionGrid.LP(5, if (t) 4 else 3); "large" -> SectionGrid.LP(6, if (t) 5 else 4); else -> SectionGrid.LP(2, if (t) 3 else 2) }
+            else when (size) { "medium" -> SectionGrid.LP(4, if (t) 2 else 1); "large" -> SectionGrid.LP(6, 2); else -> SectionGrid.LP(3, 1) }
+    }
 
     /** Was die Prüfung der Integration zu diesem Typ wissen muss (Schlüssel, Werte, überflüssige Optionen). */
     override val specs = mapOf(

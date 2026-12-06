@@ -98,6 +98,7 @@ object Theme {
      */
     @Volatile private var dashTheme = ""
     @Volatile private var modeOverride: String? = null
+    fun dashboardTheme(): String = dashTheme
     fun setDashboardTheme(name: String): Boolean { if (name == dashTheme) return false; dashTheme = name; return rebuild() }
     /**
      * Grundtheme je Display aus der Integration (ab 0.23): „system“ = Standard aus HA (default_theme/default_dark_theme),

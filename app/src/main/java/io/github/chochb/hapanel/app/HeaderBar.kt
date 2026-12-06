@@ -88,8 +88,9 @@ class HeaderBar(
         addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         val cur = views.optJSONObject(current) ?: JSONObject()
         val sub = cur.optBoolean("subview")
+        val temp = (ctx as? MainActivity)?.tempDashboard != null
         // Menü und Überlauf hat die App nicht (Entscheidung Maintainer, 21.11.2026); Zurück nur in Unteransichten
-        if (sub) row.addView(button(ctx, "mdi:arrow-left", onBack), LinearLayout.LayoutParams(ctx.dpi(48), ctx.dpi(48)))
+        if (sub || temp) row.addView(button(ctx, "mdi:arrow-left", onBack), LinearLayout.LayoutParams(ctx.dpi(48), ctx.dpi(48)))
         val tabViews = (0 until views.length()).filter { views.optJSONObject(it)?.optBoolean("subview") != true }
         when {
             sub -> row.addView(title(ctx, cur.optString("title")), LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = ctx.dpi(8) })

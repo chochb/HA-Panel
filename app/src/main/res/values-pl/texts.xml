@@ -175,4 +175,15 @@
     <string name="conn_ok" formatted="false">"połączono"</string>
     <string name="conn_token_rejected" formatted="false">"Token odrzucony – ponowne logowanie"</string>
     <string name="conn_token_invalid" formatted="false">"Nieprawidłowy token: %1$s"</string>
+    <!-- Wartung (home-summary maintenance), Texte wie HA-Frontend: one / few / many (few, many nur pl verschieden) -->
+    <string name="sum_maint_lowbat_one" formatted="false">"słaba bateria"</string>
+    <string name="sum_maint_lowbat_few" formatted="false">"słabe baterie"</string>
+    <string name="sum_maint_lowbat_many" formatted="false">"słabych baterii"</string>
+    <string name="sum_maint_problem_one" formatted="false">"problem"</string>
+    <string name="sum_maint_problem_few" formatted="false">"problems"</string>
+    <string name="sum_maint_problem_many" formatted="false">"problems"</string>
+    <string name="sum_maint_unavail_one" formatted="false">"niedostępne urządzenie"</string>
+    <string name="sum_maint_unavail_few" formatted="false">"niedostępne urządzenia"</string>
+    <string name="sum_maint_unavail_many" formatted="false">"niedostępnych urządzeń"</string>
+    <string name="sum_maint_good" formatted="false">"wszystko dobrze"</string>
 </resources>
