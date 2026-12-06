@@ -77,7 +77,7 @@ object M3GaugeCard : CardType {
                 label.text = M3.t(ctx, if (source == "energy" && noDash) "gauge_no_energy_dashboard" else "gauge_no_data"); label.textSize = 13f
             } else {
                 value.visibility = View.VISIBLE
-                value.text = android.text.SpannableString("${nf(abs(net))} $unit").apply {
+                value.text = android.text.SpannableString("${nf(abs(net), 2)} $unit").apply {
                     val s = length - unit.length; setSpan(android.text.style.RelativeSizeSpan(14f / 26f), s, length, 0)
                     setSpan(android.text.style.ForegroundColorSpan(M3.mix(M3.surface, C.TEXT, 0.7f)), s, length, 0) }
                 label.textSize = 12f

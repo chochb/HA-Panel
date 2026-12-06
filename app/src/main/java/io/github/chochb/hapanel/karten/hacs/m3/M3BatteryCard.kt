@@ -19,8 +19,8 @@ import kotlin.math.roundToInt
 object M3BatteryCard : CardType {
     override val types = setOf("custom:m3-battery-card")
     override val specs = mapOf("custom:m3-battery-card" to """{"keys": ["animation", "auto_discover", "card_background", "card_version", "corners", "critical_color", "detail_mode", "entities", "exclude_entities", "glass_background", "icon", "include_area", "include_label", "low_color", "max_visible", "medium_color", "name", "name_strip", "notify_automation_id", "notify_enabled", "notify_exclude_entities", "notify_message", "notify_mode", "notify_service", "notify_threshold", "notify_time", "notify_title", "notify_weekday", "ok_color", "radius", "secondary_text_color", "show_healthy_toggle", "show_trend", "stage_tint_opacity", "text_color", "thresholds", "unavailable_color"]}""")
-    override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 4)
-    override fun minSize(card: JSONObject) = SectionGrid.LP(6, 2)
+    override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
+    override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
     private val STRIP = listOf(" Battery Level$", " Batteriestand$", " Battery$", " Batterie$")
     private val ORDER = mapOf("unavailable" to 0, "critical" to 1, "low" to 2, "medium" to 3, "ok" to 4)
@@ -55,7 +55,7 @@ object M3BatteryCard : CardType {
         val strip = card.optJSONArray("name_strip")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: STRIP
         val overrides = M3.objs(card.optJSONArray("entities")).associateBy { it.optString("entity") }
         val auto = M3.bool(card, "auto_discover", !card.has("entities"))
-        val ids = if (auto) discover(p, card, setOf("sensor", "binary_sensor"), setOf("battery")) else overrides.keys.filter { it.isNotEmpty() }
+        var ids = if (auto) discover(p, card, setOf("sensor", "binary_sensor"), setOf("battery")) else overrides.keys.filter { it.isNotEmpty() }
 
         val critChip = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(ctx.dpi(10), 0, ctx.dpi(10), 0); background = M3.rounded(M3.tint(M3.HEAT, 18f), 15f, ctx) }
@@ -150,8 +150,19 @@ object M3BatteryCard : CardType {
             compact.visibility = if (compact.childCount > 0) View.VISIBLE else View.GONE
         }
         toggle.setOnClickListener { expanded = !expanded; render() }
-        if (ids.isEmpty()) render()
-        for (id in ids) p.bind(id) { render() }
+        val bound = HashSet<String>()
+        fun bindAll() { for (id in ids) if (bound.add(id)) p.bind(id) { render() } }
+        render(); bindAll()
+        // Zustände beim Aufbau evtl. noch nicht geladen: Suche wiederholen, bis etwas gefunden ist (und dann alle 5 min)
+        if (auto) {
+            val again = object : Runnable { override fun run() {
+                val n = discover(p, card, setOf("sensor", "binary_sensor"), setOf("battery"))
+                if (n != ids) { ids = n; bindAll(); lastKey = ""; render() }
+                f.postDelayed(this, if (ids.isEmpty()) 3000 else 300_000) } }
+            f.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) { f.postDelayed(again, if (ids.isEmpty()) 1500 else 300_000) }
+                override fun onViewDetachedFromWindow(v: View) { f.removeCallbacks(again) } })
+        }
         return f
     }
 }

@@ -21,8 +21,8 @@ import kotlin.math.max
 object M3CounterCard : CardType {
     override val types = setOf("custom:m3-counter-card")
     override val specs = mapOf("custom:m3-counter-card" to """{"keys": ["accent_color", "accent_opacity", "adjust_entity", "adjustable", "animation", "card_background", "card_version", "cell_background", "corners", "daily_entity", "decimals", "detail_mode", "digits", "entity", "glass_background", "icon", "name", "power_chip_color", "power_chip_opacity", "power_entities", "power_entity", "power_thresholds", "radius", "secondary_text_color", "show_ticker", "subtitle", "text_color"]}""")
-    override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 2)
-    override fun minSize(card: JSONObject) = SectionGrid.LP(6, 2)
+    override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
+    override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
     private class Cell(val v: FrameLayout, var cur: TextView, var old: TextView, var ch: String = "")
 
