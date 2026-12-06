@@ -295,8 +295,17 @@ class M3Frame(val p: Panel, val card: JSONObject, defRadius: Float = M3.R_CARD, 
         }
     }
 
+    private var surfFill: Int? = null
+    private var surfBorder: Int? = null
     private fun applyBg() {
-        background = CardSurface(fillColor, radii[0], 1, 0x40646464, emptyList(), resources.displayMetrics.density, glassOn)
+        val fc = surfFill?.let { if (glassOn) HaUi.alpha(it, 0.55f) else it } ?: fillColor
+        background = CardSurface(fc, radii[0], 1, surfBorder ?: 0x40646464, emptyList(), resources.displayMetrics.density, glassOn)
+    }
+
+    /** Fläche/Rand umfärben (z. B. Raumkarte belegt), null = Standard. */
+    fun bindSurface(fill: Int?, border: Int?) {
+        if (fill == surfFill && border == surfBorder) return
+        surfFill = fill; surfBorder = border; applyBg()
     }
 }
 
