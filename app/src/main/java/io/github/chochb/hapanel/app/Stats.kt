@@ -73,7 +73,7 @@ object Stats {
         val sm = ctx.getSystemService(android.content.Context.SENSOR_SERVICE) as? android.hardware.SensorManager
         val light = sm?.getDefaultSensor(android.hardware.Sensor.TYPE_LIGHT) != null
         // ab 1.57 (HP-039/HP-040): Sensoren, Relais, Tasten/Eingang aus Hardware; dazu Ausstattung (Relais, Ereignisquellen)
-        val provides = listOfNotNull("start", if (Screen.available) "screen" else null, if (Screen.available && light) "brightness" else null) +
+        val provides = listOfNotNull("start", if (Screen.available) "screen" else null, if (Screen.available && (light || MotionCam.hasCamera)) "brightness" else null) +
             Hardware.provides() + "gestures"   // ab 1.99 (HP-068): Ereignisse „Wischen“ und „Geste“
         val hw = Hardware.info()
         return org.json.JSONObject().put("provides", org.json.JSONArray(provides))

@@ -163,6 +163,11 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
                 Hardware.setProximityDelta(ev.optInt("delta", Reflectance.DEFAULT_DELTA))
                 ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", true)) { _, _ -> } }
             }
+            // ab 2.37b1: camera as motion sensor (Integration ab 2.1.0)
+            "set_camera" -> {
+                MotionCam.configure(ev)
+                ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", true)) { _, _ -> } }
+            }
             // ab 2.32: hardware report for new devices (Integration ab 1.1.0: diagnostics download)
             "hw_report" -> {
                 val rep = try { HwReport.build(this) } catch (e: Exception) { JSONObject().put("error", e.toString()) }

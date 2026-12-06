@@ -19,6 +19,9 @@ import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** ab 2.37b1: request code of the camera permission (MotionCam). */
+private const val REQ_CAMERA = 4712
+
 class MainActivity : Activity(), HaClient.Listener {
     var client: HaClient? = null
         private set
@@ -93,6 +96,9 @@ class MainActivity : Activity(), HaClient.Listener {
         Hardware.onChange = { handler.removeCallbacks(reportHw); handler.postDelayed(reportHw, 300) }
         Hardware.onEvent = { src, press -> handler.post { sendHwEvent(src, press); runKey(src, press) } }
         Hardware.start(applicationContext)
+        // ab 2.37b1: camera motion (opt-in): indicator while running, ask for the permission if adb didn't grant it
+        MotionCam.onIndicator = { on -> camIndicator(on) }
+        MotionCam.onPermission = { runOnUiThread { try { requestPermissions(arrayOf(android.Manifest.permission.CAMERA), REQ_CAMERA) } catch (_: Exception) {} } }
         setupGestures()  // ab 1.99 (HP-068): Gesten und Kombinationen
         setupVoice()  // ab 1.94 (HP-085): Sprachassistent
         setupThermostat()  // ab 1.93 (HP-083): Thermostat auf dem Display
@@ -213,6 +219,7 @@ class MainActivity : Activity(), HaClient.Listener {
     override fun onDestroy() {
         handler.removeCallbacks(statsTick)
         Hardware.onChange = null; Hardware.onEvent = null; Hardware.stop()
+        MotionCam.onIndicator = null; MotionCam.onPermission = null; MotionCam.pause()
         Screen.detach()
         Saver.detach()
         Notifications.detach(this)
@@ -223,10 +230,11 @@ class MainActivity : Activity(), HaClient.Listener {
         super.onDestroy()
     }
 
-    override fun onResume() { super.onResume(); Autostart.visible = true }
+    override fun onResume() { super.onResume(); Autostart.visible = true; MotionCam.resume() }
 
     override fun onPause() {
         Autostart.visible = false; Autostart.hiddenSince = android.os.SystemClock.elapsedRealtime()
+        MotionCam.pause()
         super.onPause()
     }
 
@@ -309,7 +317,6 @@ class MainActivity : Activity(), HaClient.Listener {
         } catch (e: Exception) { AppLog.add("WLAN-Sperre: ${e.message}") }
     }
 
-    @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         if (viewIndex == SETTINGS_INDEX && SettingsUi.back?.invoke() == true) return
         if (viewIndex != 0) { viewIndex = 0; viewExplicit = false; render() } else @Suppress("DEPRECATION") super.onBackPressed()
@@ -989,5 +996,30 @@ class MainActivity : Activity(), HaClient.Listener {
 
     override fun onLatency(entityId: String, ms: Long) {
         Log.d(HaClient.TAG, "Latenz $entityId: $ms ms")
+    }
+
+    // --- ab 2.37b1: camera motion ---
+
+    private var camDot: android.view.View? = null
+
+    /** Small green dot top right while the camera runs (privacy: always visible, also over the screen saver). */
+    private fun camIndicator(on: Boolean) {
+        val decor = window?.decorView as? android.view.ViewGroup ?: return
+        if (!on) { camDot?.let { decor.removeView(it) }; camDot = null; return }
+        if (camDot != null) return
+        val px = (8 * resources.displayMetrics.density).toInt()
+        val dot = android.view.View(this).apply {
+            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0xFF34C759.toInt()) }
+            alpha = 0.8f
+            contentDescription = "Kamera aktiv"
+        }
+        decor.addView(dot, android.widget.FrameLayout.LayoutParams(px, px, android.view.Gravity.TOP or android.view.Gravity.END).apply { setMargins(0, px / 2, px / 2, 0) })
+        camDot = dot
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_CAMERA) MotionCam.permissionResult()
     }
 }

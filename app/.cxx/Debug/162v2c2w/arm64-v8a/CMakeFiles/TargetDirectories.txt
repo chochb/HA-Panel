@@ -1,0 +1,3 @@
+/src/app/.cxx/Debug/162v2c2w/arm64-v8a/CMakeFiles/hapanelmel.dir
+/src/app/.cxx/Debug/162v2c2w/arm64-v8a/CMakeFiles/edit_cache.dir
+/src/app/.cxx/Debug/162v2c2w/arm64-v8a/CMakeFiles/rebuild_cache.dir
