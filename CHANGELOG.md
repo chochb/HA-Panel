@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.40b1 (beta)
+
+- Sonoff NSPanel Pro device profiles (tester report #15): the NSPanel Pro 86 Gen1 has no relays – the relay switches
+  are gone and no GPIO is written any more. New profile NSPanel Pro 120 (Gen1, told apart from the 86 by its screen
+  size, no relays). The NSPanel Pro 86 Gen2 (two relays) still runs as a generic display until a hardware report
+  shows its board name and relay nodes. Device names in HA: „Sonoff NSPanel Pro 86“ / „Sonoff NSPanel Pro 120“
+  (integration 2.2.0b1).
+
 ## 2.39 (2026-12-06)
 
 Stable release of 2.39b1: cover details with the drawn cover from HA 2026.12 and the HA 2026.12 camera player controls
