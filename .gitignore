@@ -5,3 +5,6 @@ local.properties
 *.apk
 .idea/
 *.iml
+
+# CMake/NDK build output (ab 2.37)
+app/.cxx/
