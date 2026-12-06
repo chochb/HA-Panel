@@ -558,7 +558,7 @@ class MainActivity : Activity(), HaClient.Listener {
     internal val prebuiltSubs = LinkedHashSet<Int>()
     private val subPrebuildMax: Int by lazy {
         val mc = (getSystemService(ACTIVITY_SERVICE) as? android.app.ActivityManager)?.memoryClass ?: 128
-        if (mc >= 256) 8 else if (mc >= 192) 5 else 3
+        if (mc >= 256) 6 else if (mc >= 192) 4 else 2   // X2: 128 MB heap, 900 MB RAM
     }
     private val subPrebuild: Runnable = object : Runnable {
         override fun run() {

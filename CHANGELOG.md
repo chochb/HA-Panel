@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.35b6 (beta)
+
+- Sub pages the current view links to (e.g. the area pages of the Overview) are built ahead while the display is
+  quiet (5 s without touch, one at a time; 2 to 6 depending on the device memory). Opening them takes well under a
+  second instead of 2 to 4 seconds.
+
 ## 2.35b5 (beta)
 
 - Area and summary cards show the pressed state before the next page opens (it stays while the page builds).
