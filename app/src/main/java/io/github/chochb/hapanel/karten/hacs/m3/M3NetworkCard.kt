@@ -352,7 +352,8 @@ object M3NetworkCard : CardType {
         val refreshR = Runnable { refresh() }
         bindAll = { val ids = trackerIds() + sources().map { it.optString("entity") } + overrides.mapNotNull { M3.str(it, "signal") } +
             (card.optJSONObject("router")?.let { r -> listOf("status", "uptime", "connection_type", "download", "upload", "signal", "data_used").mapNotNull { M3.str(r, it) } } ?: emptyList())
-            for (id in ids.toSet()) if (bound.add(id)) p.bind(id) { f.removeCallbacks(refreshR); f.postDelayed(refreshR, 300) } }
+            for (id in ids.toSet()) if (bound.add(id)) { p.bind(id) { f.removeCallbacks(refreshR); f.postDelayed(refreshR, 300) }
+                if (p.state(id) == null) p.client?.watch(id) { f.post { f.removeCallbacks(refreshR); f.postDelayed(refreshR, 300) } } } }
         val tick = object : Runnable { override fun run() { if (!f.isAttachedToWindow) return; refresh(); f.postDelayed(this, 60_000) } }
         f.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) { f.removeCallbacks(tick); f.postDelayed(tick, 60_000) }
