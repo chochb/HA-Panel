@@ -204,7 +204,7 @@ object M3CoverCard : CardType {
                     minimumHeight = ctx.dpi(54)
                     addView(bar, LayoutParams(0, -1))
                     val line = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                        setPadding(ctx.dpi(10), ctx.dpi(14), ctx.dpi(10), ctx.dpi(14)) // gemessen: HA-Zeile 70 bei Tasten 42 }
+                        setPadding(ctx.dpi(10), ctx.dpi(14), ctx.dpi(10), ctx.dpi(14)) } // gemessen: HA-Zeile 70 bei Tasten 42
                     val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(name); addView(stat)
                         setOnClickListener { val mm = m ?: return@setOnClickListener
                             if (card.optString("row_tap_action") == "toggle") p.callEntity("cover.toggle", mm.entity) else MoreInfo.show(p, mm.entity) } }
