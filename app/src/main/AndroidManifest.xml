@@ -21,6 +21,10 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- ab 1.94 (HP-085): Sprachassistent (Aktivwort auf dem Display), Mikrofon auch bei aus geschaltetem Bildschirm -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- ab 2.37b1: camera as motion sensor (opt-in, tablets); not required, Shelly displays have no camera -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.front" android:required="false" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <queries>
         <intent>

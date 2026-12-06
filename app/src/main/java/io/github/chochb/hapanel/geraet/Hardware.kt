@@ -146,6 +146,7 @@ object Hardware : SensorEventListener {
         off = prefs()?.getStringSet("off", null)?.toSet() ?: emptySet()
         prefs()?.getInt("prox_delta", -1)?.takeIf { it > 0 }?.let { reflect.delta = it }
         startTouchWake()
+        MotionCam.init(ctx)
         // ab 1.89 (HP-082): der Eingang meldet nur Flanken; Startwert = zuletzt gemerkter Pegel, sonst offen
         if (keyNodes > 0 && (model?.inputs ?: 0) > 0 && inputLevel == null) inputLevel = prefs()?.getBoolean("input", false) ?: false
         AppLog.add("Hardware: Modell ${model?.name ?: "unbekannt (${Build.MODEL})"}, Lux ${hasLight}, Naeherung ${hasProxSensor}/gpio ${gpioProximity}, " +
@@ -263,6 +264,9 @@ object Hardware : SensorEventListener {
     }
 
     override fun onAccuracyChanged(s: Sensor?, a: Int) {}
+
+    /** Android light sensor present (ab 2.37b1: otherwise the camera's brightness estimate feeds Screen). */
+    val hasLightSensor: Boolean get() = hasLight
 
     private fun setNear(n: Boolean) { if (near != n) { near = n; changed() } }
 
@@ -511,6 +515,7 @@ object Hardware : SensorEventListener {
         if (humidity != null) "humidity" else null,
         if (relayCount() > 0) "relay" else null,
         if (batteryLevel != null) "battery" else null,
+        if (MotionCam.hasCamera) "camera" else null,   // ab 2.37b1: camera as motion sensor (opt-in)
         if (keyNodes > 0 && buttonIds.isNotEmpty()) "input" else null,
     )
 
@@ -518,6 +523,7 @@ object Hardware : SensorEventListener {
     fun info(): JSONObject = JSONObject().put("model", model?.name ?: "").put("relays", relayCount())
         .put("buttons", JSONArray(if (keyNodes > 0) buttonIds else emptyList<String>()))
         .put("vendor", model?.vendor ?: "").put("title", model?.title ?: "")
+        .put("camera", MotionCam.hasCamera)
         .apply { if (reflectance && (hasProxSensor || gpioProximity)) put("proximity_delta", reflect.delta) }
 
     /** Aktueller Zustand („hw“ in device/state). */
@@ -533,6 +539,7 @@ object Hardware : SensorEventListener {
         if ((model?.inputs ?: 0) > 0) o.put("inputs", JSONArray(listOf(if ("input_1" in off) JSONObject.NULL else inputLevel ?: JSONObject.NULL)))
         LocalThermostat.state()?.let { o.put("thermo", it) }
         batteryLevel?.let { o.put("battery", it); o.put("charging", charging == true) }
+        MotionCam.state(o)
         if (reflectance && "proximity" !in off) { o.put("proximity_delta", reflect.delta); reflect.baseline.takeIf { !it.isNaN() }?.let { o.put("proximity_base", Math.round(it).toInt()) } }
         return o
     }
