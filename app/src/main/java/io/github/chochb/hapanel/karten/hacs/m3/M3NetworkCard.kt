@@ -72,7 +72,7 @@ object M3NetworkCard : CardType {
         val f = M3Frame(p, card)
         val sec = C.DIM
         var filter = "all"; var query = ""; var showAll = false
-        val known = LinkedHashMap<String, Known>(); var knownReady = false
+        val knownMap = LinkedHashMap<String, Known>(); var knownReady = false
         var reconnects = HashMap<String, Int>(); var histAt = 0L; var histKey = ""
         fun strs(k: String) = card.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
         val overrides = card.optJSONArray("overrides")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } ?: emptyList()
@@ -111,9 +111,9 @@ object M3NetworkCard : CardType {
             for (d in devs) findOv(d)?.let { o -> M3.str(o, "signal")?.let { sid -> p.state(sid)?.state?.toDoubleOrNull()?.let { d.signal = it } } }
             return devs
         }
-        fun saveKnown() { val o = JSONObject(); for ((k, v) in known) o.put(k, v.json())
+        fun saveKnown() { val o = JSONObject(); for ((k, v) in knownMap) o.put(k, v.json())
             p.client?.request(JSONObject().put("type", "frontend/set_user_data").put("key", KEY).put("value", o)) { _, _ -> } }
-        fun override(d: Dev): Triple<String?, String?, Boolean>? { val c = findOv(d); val st = known[d.key]
+        fun override(d: Dev): Triple<String?, String?, Boolean>? { val c = findOv(d); val st = knownMap[d.key]
             if (c == null && st?.name == null && st?.icon == null) return null
             return Triple(st?.name ?: c?.let { M3.str(it, "name") }, st?.icon ?: c?.let { M3.str(it, "icon") }, c?.optBoolean("fixed_ip") == true) }
         fun devName(d: Dev, o: Triple<String?, String?, Boolean>?) = o?.first ?: d.haName ?: d.host
@@ -121,12 +121,12 @@ object M3NetworkCard : CardType {
             val t = listOfNotNull(d.haName, d.host, d.maker).joinToString(" "); return ICONS.firstOrNull { it.first.containsMatchIn(t) }?.second ?: "mdi:help-network-outline" }
         var devices = listOf<Dev>()
         fun syncKnown() { if (!knownReady) return; val now = System.currentTimeMillis(); val online = devices.filter { it.online }; if (online.isEmpty()) return
-            val firstRun = known.isEmpty(); var changed = false
-            for (d in online) { val h = known[d.key]
-                if (h == null) { known[d.key] = Known(now, now, firstRun, null, null, false, false, d.ip, d.host); changed = true }
+            val firstRun = knownMap.isEmpty(); var changed = false
+            for (d in online) { val h = knownMap[d.key]
+                if (h == null) { knownMap[d.key] = Known(now, now, firstRun, null, null, false, false, d.ip, d.host); changed = true }
                 else if (h.last == null || now - h.last!! >= 600_000 || (d.ip != null && d.ip != h.ip) || (d.host != null && d.host != h.host)) { h.last = now; h.ip = d.ip ?: h.ip; h.host = d.host ?: h.host; changed = true } }
             val targets = strs("notify_service")
-            if (M3.bool(card, "notify_new", false) && targets.isNotEmpty()) for (d in devices) { val e = known[d.key] ?: continue
+            if (M3.bool(card, "notify_new", false) && targets.isNotEmpty()) for (d in devices) { val e = knownMap[d.key] ?: continue
                 if (!d.online || e.known || e.ignored || e.notified || d.randomMac) continue
                 val nm = devName(d, override(d)) ?: M3.t(ctx, "net_unknown")
                 for (t in targets) p.call("notify.$t", JSONObject(), JSONObject().put("title", M3.str(card, "title") ?: M3.t(ctx, "net_title")).put("message", M3.t(ctx, "net_notify_new").replace("{name}", nm).replace("{ip}", d.ip ?: "–")))
@@ -154,13 +154,13 @@ object M3NetworkCard : CardType {
             val conflicts = HashSet<String>(); for (l in byIp.values) if (l.filter { !it.randomMac }.map { it.mac ?: it.key }.toSet().size > 1) l.forEach { conflicts += it.key }
             val weak = card.optDouble("weak_signal_below", -75.0); val rth = if (M3.bool(card, "reconnects", false)) card.optInt("reconnect_threshold", 10) else null
             val out = ArrayList<Row>(); val seen = HashSet<String>()
-            for (d in devices) { seen += d.key; val e = known[d.key]; if (e?.ignored == true) continue; val o = override(d)
+            for (d in devices) { seen += d.key; val e = knownMap[d.key]; if (e?.ignored == true) continue; val o = override(d)
                 val pr = ArrayList<Pair<String, String?>>()
                 if (d.online && d.signal != null && d.signal!! < weak) pr += "weak" to null
                 reconnects[d.key]?.let { if (rth != null && it >= rth) pr += "reconnects" to it.toString() }
                 if (card.optBoolean("ip_conflict", true) && d.key in conflicts) pr += "ip_conflict" to null
                 out += Row(d, devName(d, o), devIcon(d, o), d.online && e != null && !e.known && !e.ignored, e?.first, d.lastSeen ?: e?.last, pr, o?.third == true) }
-            for ((k, e) in known) { if (k in seen || e.ignored || !e.known) continue
+            for ((k, e) in knownMap) { if (k in seen || e.ignored || !e.known) continue
                 val d = Dev(k, if (k.contains(':') && !k.startsWith("ip:") && !k.startsWith("entity:")) k else null, e.ip, e.host, null, null, null, false, null, null, null, null, e.last, false)
                 val o = override(d); out += Row(d, devName(d, o), devIcon(d, o), false, e.first, e.last, emptyList(), o?.third == true) }
             val col = java.text.Collator.getInstance(I18n.locale).apply { strength = java.text.Collator.PRIMARY }
@@ -178,14 +178,14 @@ object M3NetworkCard : CardType {
         fun problemText(pr: Pair<String, String?>) = when (pr.first) { "weak" -> M3.t(ctx, "net_p_weak"); "reconnects" -> M3.t(ctx, "net_p_reconnects", "n" to (pr.second ?: "")); "ip_conflict" -> M3.t(ctx, "net_p_ip_conflict"); else -> pr.second ?: "" }
         val okC = M3.color(card.opt("accent_color")?.takeIf { it != "primary" }) ?: OK
         fun tone(r: Row) = if (r.isNew) NEW else if (r.problems.isNotEmpty()) WARN else if (!r.d.online) sec else okC
-        fun entryFor(r: Row) = known[r.d.key]?.copy() ?: Known(System.currentTimeMillis(), if (r.d.online) System.currentTimeMillis() else null, false, null, null, false, false, r.d.ip, r.d.host)
-        fun setEntry(r: Row, e: Known, msg: String) { known[r.d.key] = e; saveKnown(); render(); android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_SHORT).show() }
+        fun entryFor(r: Row) = knownMap[r.d.key]?.copy() ?: Known(System.currentTimeMillis(), if (r.d.online) System.currentTimeMillis() else null, false, null, null, false, false, r.d.ip, r.d.host)
+        fun setEntry(r: Row, e: Known, msg: String) { knownMap[r.d.key] = e; saveKnown(); render(); android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_SHORT).show() }
         fun label(r: Row) = r.name ?: M3.t(ctx, "net_unknown")
         fun markKnown(r: Row) = setEntry(r, entryFor(r).apply { known = true }, M3.t(ctx, "net_marked_known").replace("{name}", label(r)))
 
         fun openSheet(r: Row, rename: Boolean) {
             if (!rename && r.d.entity != null && card.optString("detail_mode") == "more_info") { MoreInfo.show(p, r.d.entity!!); return }
-            val d = r.d; val e = known[d.key]
+            val d = r.d; val e = knownMap[d.key]
             val dlg = HaDialog(ctx, label(r))
             fun fact(l: String, v: String) = dlg.content.addView(LinearLayout(ctx).apply { setPadding(0, ctx.dpi(6), 0, ctx.dpi(6))
                 addView(M3.text(ctx, 13f, 400, sec).apply { text = l }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -358,7 +358,7 @@ object M3NetworkCard : CardType {
         p.client?.request(JSONObject().put("type", "frontend/get_user_data").put("key", KEY)) { ok, msg -> f.post {
             val v = if (ok) msg.optJSONObject("result")?.optJSONObject("value") else null
             if (v != null) for (k in v.keys()) { val e = v.optJSONObject(k) ?: continue; if (!e.has("first")) continue
-                known[k] = Known(e.optLong("first"), if (e.has("last")) e.optLong("last") else null, e.optBoolean("known"), M3.str(e, "name"), M3.str(e, "icon"), e.optBoolean("ignored"), e.optBoolean("notified"), M3.str(e, "ip"), M3.str(e, "host")) }
+                knownMap[k] = Known(e.optLong("first"), if (e.has("last")) e.optLong("last") else null, e.optBoolean("known"), M3.str(e, "name"), M3.str(e, "icon"), e.optBoolean("ignored"), e.optBoolean("notified"), M3.str(e, "ip"), M3.str(e, "host")) }
             knownReady = true; refresh() } }
         bindAll(); refresh()
         return f
