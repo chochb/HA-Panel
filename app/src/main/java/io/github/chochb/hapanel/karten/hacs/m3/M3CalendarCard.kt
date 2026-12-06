@@ -137,6 +137,8 @@ object M3CalendarCard : CardType {
             dlg.show()
         }
 
+        /** HA-Zeilenhöhe 1,6 (ha-card line-height). */
+        fun lh(size: Float) = LinearLayout.LayoutParams(-1, ctx.dpf(size * scale * 1.6f).toInt())
         fun eventRow(e: Ev, day: Long): View {
             val cal = cals().firstOrNull { it.id == e.cal }; val color = cal?.color ?: M3.OFF
             val now = System.currentTimeMillis()
@@ -150,15 +152,15 @@ object M3CalendarCard : CardType {
                 background = M3.rounded(if (running) M3.tint(color, 12f) else M3.tint(sec, 5f), 16f, ctx)
                 if (past && !running) alpha = 0.45f
                 addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
-                    if (e.allDay) addView(M3.text(ctx, 9f * scale, 700, color).apply { text = M3.t(ctx, "calendar_all_day").uppercase(); letterSpacing = 0.03f })
-                    else { addView(M3.text(ctx, 12f * scale, 700).apply { text = timeFmt.format(Date(e.start)); fontFeatureSettings = "tnum" })
-                        addView(M3.text(ctx, 9f * scale, 400).apply { text = timeFmt.format(Date(e.end)); alpha = 0.4f; fontFeatureSettings = "tnum" }) } },
+                    if (e.allDay) addView(M3.text(ctx, 9f * scale, 700, color).apply { text = M3.t(ctx, "calendar_all_day").uppercase(); letterSpacing = 0.03f }, lh(9f))
+                    else { addView(M3.text(ctx, 12f * scale, 700).apply { text = timeFmt.format(Date(e.start)); fontFeatureSettings = "tnum" }, lh(12f))
+                        addView(M3.text(ctx, 9f * scale, 400).apply { text = timeFmt.format(Date(e.end)); alpha = 0.4f; fontFeatureSettings = "tnum" }, lh(9f)) } },
                     LinearLayout.LayoutParams(ctx.dpi(((if (h12) 62 else 44) * scale).toInt()), -1))
                 addView(View(ctx).apply { background = M3.rounded(color, 2f, ctx) }, LinearLayout.LayoutParams(ctx.dpi(4), -1).apply { marginStart = ctx.dpi(10) })
                 addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
-                    addView(M3.text(ctx, 12f * scale, 600, cal?.text ?: C.TEXT).apply { text = e.summary; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
-                    if (subParts.isNotEmpty()) addView(M3.text(ctx, 10f * scale, 400, sec).apply { text = subParts.joinToString(" · "); alpha = 0.45f; maxLines = 1
-                        ellipsize = android.text.TextUtils.TruncateAt.END }, M3.lp().apply { topMargin = ctx.dpi(1) }) },
+                    addView(M3.text(ctx, 12f * scale, 600, cal?.text ?: C.TEXT).apply { text = e.summary.replace('\n', ' '); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, lh(12f))
+                    if (subParts.isNotEmpty()) addView(M3.text(ctx, 10f * scale, 400, sec).apply { text = subParts.joinToString(" · ").replace(Regex("\\s*\\n\\s*"), " "); alpha = 0.45f; maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END }, lh(10f).apply { topMargin = ctx.dpi(1) }) },
                     LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(10); gravity = Gravity.CENTER_VERTICAL })
                 if (running) addView(M3.text(ctx, 10f * scale, 700, M3.on(color)).apply { text = M3.t(ctx, "calendar_now").uppercase(); letterSpacing = 0.04f
                     gravity = Gravity.CENTER; setPadding(ctx.dpi(10), 0, ctx.dpi(10), 0); background = M3.rounded(color, 8f, ctx) },
@@ -206,8 +208,8 @@ object M3CalendarCard : CardType {
                         if (limit > 0 && kept >= limit) break
                         val slice = if (limit > 0) g.second.take(limit - kept) else g.second; kept += slice.size
                         addView(LinearLayout(ctx).apply { gravity = Gravity.BOTTOM
-                            addView(M3.text(ctx, 12f * scale, 700, if (same(g.first, now)) accent else C.TEXT).apply { text = dayLabel(g.first) })
-                            addView(M3.text(ctx, 10f * scale, 400, sec).apply { text = dayDate.format(Date(g.first)); alpha = 0.4f }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(8) }) },
+                            addView(M3.text(ctx, 12f * scale, 700, if (same(g.first, now)) accent else C.TEXT).apply { text = dayLabel(g.first); gravity = Gravity.BOTTOM }, LinearLayout.LayoutParams(-2, ctx.dpf(12f * scale * 1.6f).toInt()))
+                            addView(M3.text(ctx, 10f * scale, 400, sec).apply { text = dayDate.format(Date(g.first)); alpha = 0.4f; gravity = Gravity.BOTTOM }, LinearLayout.LayoutParams(-2, ctx.dpf(12f * scale * 1.6f).toInt()).apply { marginStart = ctx.dpi(8); bottomMargin = ctx.dpi(1) }) },
                             M3.lp().apply { topMargin = ctx.dpi(if (gi == 0) 2 else 16) })
                         for (ev in slice) addView(eventRow(ev, g.first), M3.lp().apply { topMargin = ctx.dpi(4) })
                     }
