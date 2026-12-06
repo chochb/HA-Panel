@@ -126,7 +126,7 @@ object M3CoverCard : CardType {
                 orientation = if (kind == "stacked") VERTICAL else HORIZONTAL
                 val all = listOf(open to "up", stop to "stop", close to "down")
                 all.forEachIndexed { i, (b, dir) ->
-                    val lp = if (kind == "compact") LayoutParams(ctx.dpi(40), ctx.dpi(42)) else if (kind == "stacked") LayoutParams(-1, 0, 1f).apply { height = 0 }
+                    val lp = if (kind == "compact") LayoutParams(ctx.dpi(40), ctx.dpi(42)) else if (kind == "stacked") LayoutParams(-1, ctx.dpi(30))
                         else LayoutParams(0, -1, 1f)
                     if (i > 0) { if (kind == "stacked") lp.topMargin = ctx.dpi(6) else lp.marginStart = ctx.dpi(6) }
                     if (kind == "stacked") b.minimumHeight = ctx.dpi(30) else if (kind == "side") b.minimumHeight = ctx.dpi(if (mini) 44 else 48)
@@ -204,7 +204,7 @@ object M3CoverCard : CardType {
                     minimumHeight = ctx.dpi(54)
                     addView(bar, LayoutParams(0, -1))
                     val line = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                        setPadding(ctx.dpi(10), ctx.dpi(8), ctx.dpi(10), ctx.dpi(8)) }
+                        setPadding(ctx.dpi(10), ctx.dpi(14), ctx.dpi(10), ctx.dpi(14)) // gemessen: HA-Zeile 70 bei Tasten 42 }
                     val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(name); addView(stat)
                         setOnClickListener { val mm = m ?: return@setOnClickListener
                             if (card.optString("row_tap_action") == "toggle") p.callEntity("cover.toggle", mm.entity) else MoreInfo.show(p, mm.entity) } }
@@ -264,8 +264,7 @@ object M3CoverCard : CardType {
             f.add(body)
         } else {
             if (showPreview) body.addView(preview, LinearLayout.LayoutParams(ctx.dpi(96), ctx.dpi(96)))
-            body.addView(btns, LinearLayout.LayoutParams(0, if (side) ctx.dpi(48) else -1, 1f).apply { if (showPreview) marginStart = ctx.dpi(12); gravity = Gravity.CENTER_VERTICAL })
-            if (!showPreview && !side) btns.layoutParams.height = ctx.dpi(102)
+            body.addView(btns, LinearLayout.LayoutParams(0, if (side) ctx.dpi(48) else -2, 1f).apply { if (showPreview) marginStart = ctx.dpi(12); gravity = Gravity.CENTER_VERTICAL })
             f.add(body)
             f.add(slider, LinearLayout.LayoutParams(-1, ctx.dpi(46)))
         }
@@ -299,7 +298,7 @@ object M3CoverCard : CardType {
                 val ink = M3.ink(accent, M3.tint(accent, 20f))
                 val pos = if (slider.isDragging) slider.value else m.position
                 chip.visibility = if (m.position != null) View.VISIBLE else View.GONE
-                chip.text = "$pos %"; chip.background = M3.rounded(M3.tint(ink, 20f), 15f, ctx); chip.setTextColor(ink)
+                chip.text = "$pos %"; chip.background = M3.rounded(M3.mix(M3.surface, ink, 0.2f), 15f, ctx); chip.setTextColor(ink)
                 body.alpha = if (m.available) 1f else 0.4f
                 body.isEnabled = m.available
                 val ic = dirIcons(m); btns.bind(m, ic.first to ic.second)
@@ -388,7 +387,7 @@ object M3CoverCard : CardType {
                 else -> panel(0f, 0f, w, h * k)
             }
             c.restore()
-            pnt.style = Paint.Style.STROKE; pnt.strokeWidth = bw; pnt.color = M3.tint(accent, 35f)
+            pnt.style = Paint.Style.STROKE; pnt.strokeWidth = bw; pnt.color = M3.mix(M3.surface, accent, 0.35f)
             c.drawRoundRect(rect, r, r, pnt); pnt.style = Paint.Style.FILL
         }
     }
