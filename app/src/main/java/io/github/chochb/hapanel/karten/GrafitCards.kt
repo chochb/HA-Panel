@@ -882,7 +882,13 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
                 setStroke(ctx.dpi(if (modeOn) 2 else 1), if (modeOn) pal.signal else pal.line)
             }
         }
-        val src = svgSrc?.let { if (Regex("^<svg[^>]*\\sfill=").containsMatchIn(it)) it else it.replaceFirst("<svg ", "<svg fill=\"currentColor\" ") }
+        val src = svgSrc?.let {
+            when {
+                Regex("^<svg[^>]*\\sfill=").containsMatchIn(it) -> it
+                it.contains("class=\"pw\"") -> it.replaceFirst("<svg ", "<svg fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" ")   // musik.css .pw: a stroked power glyph
+                else -> it.replaceFirst("<svg ", "<svg fill=\"currentColor\" ")
+            }
+        }
         val iv = ImageView(ctx)
         src?.let { SvgLite.bitmapSrc(it, ctx.dpi(24), fg)?.let { b -> iv.setImageBitmap(b) } }
         v.addView(iv, LayoutParams(ctx.dpi(24), ctx.dpi(24)))
