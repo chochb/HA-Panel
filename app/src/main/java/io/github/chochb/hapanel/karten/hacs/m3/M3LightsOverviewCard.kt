@@ -147,16 +147,16 @@ object M3LightsOverviewCard : CardType {
                     val fill = ClipDrawable(GradientDrawable().apply { cornerRadius = r; setColor(M3.tint(color, 34f)) }, Gravity.START, ClipDrawable.HORIZONTAL).apply { level = pct * 100 }
                     tile.background = LayerDrawable(arrayOf(base, fill))
                 } else tile.background = GradientDrawable().apply { cornerRadius = r; setColor(bg) }
-                tile.addView(LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                    addView(IconView(ctx, 13, false).apply { set(t.icon, M3.ink(color, bg, 3.0), false) })
+                tile.addView(LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(20)
+                    addView(IconView(ctx, 13, false).apply { set(t.icon, color, false) })
                     addView(M3.text(ctx, 10f, 400).apply { text = t.name; alpha = 0.7f; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(4) }) })
                 val stateLabel = if (slider && on) "$pct %" else if (on) M3.t(ctx, "lights_overview_on") else M3.t(ctx, "lights_overview_off")
                 val stTv = M3.text(ctx, 17f, 500).apply { text = stateLabel; includeFontPadding = false }
-                tile.addView(LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                    if (!slider) addView(IconView(ctx, 18, false).apply { set(if (on) "mdi:lightbulb-on" else "mdi:lightbulb-outline", M3.ink(color, bg, 3.0), false) }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = ctx.dpi(4) })
+                tile.addView(LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(28)
+                    if (!slider) addView(IconView(ctx, 18, false).apply { set(if (on) "mdi:lightbulb-on" else "mdi:lightbulb-outline", color, false) }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = ctx.dpi(4) })
                     addView(stTv) }, M3.lp().apply { topMargin = ctx.dpi(4) })
                 val secondary = t.secondary ?: if (card.optBoolean("show_count", true) && t.total > 1) M3.t(ctx, "lights_overview_count", "on" to t.on, "total" to t.total) else null
-                secondary?.let { s -> tile.addView(M3.text(ctx, 10f, 400, sec).apply { text = s; alpha = 0.55f; maxLines = 1 }, M3.lp().apply { topMargin = ctx.dpi(4) }) }
+                secondary?.let { s -> tile.addView(M3.text(ctx, 10f, 400, sec).apply { text = s; alpha = 0.55f; maxLines = 1; minHeight = ctx.dpi(15); gravity = Gravity.CENTER_VERTICAL }, M3.lp().apply { topMargin = ctx.dpi(4) }) }
                 // Gesten
                 val tapA = card.optJSONObject("tap_action"); val holdA = card.optJSONObject("hold_action")
                 fun runTap() { if (tapA == null || tapA.optString("action") == "toggle") toggleRoom(t) else M3.run(p, tapA, t.entities.firstOrNull(), null) }

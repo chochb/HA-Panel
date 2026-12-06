@@ -240,7 +240,7 @@ object M3CheckinCard : CardType {
                             addView(M3.text(ctx, 15f, 700, fg).apply { text = if (isArmed) armedText else if (target == "in") M3.str(card, "button_label_in") ?: M3.t(ctx, "checkin_action_in") else M3.str(card, "button_label_out") ?: M3.t(ctx, "checkin_action_out"); maxLines = 1 },
                                 LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(8) }) }, FrameLayout.LayoutParams(-1, -1))
                         b.setOnClickListener { press(target, b) {} }; holdable(b, target, fill)
-                        f.add(b.apply { layoutParams = LinearLayout.LayoutParams(-1, ctx.dpi(52)) })
+                        f.add(b, LinearLayout.LayoutParams(-1, ctx.dpi(52)))
                     }
                 }
                 else -> {
@@ -275,7 +275,7 @@ object M3CheckinCard : CardType {
                                         (track.background as GradientDrawable).setColor(M3.tint(tc, 14f)) }
                                     true }
                                 else -> true } }
-                        f.add(track.apply { layoutParams = LinearLayout.LayoutParams(-1, ctx.dpi(54)) })
+                        f.add(track, LinearLayout.LayoutParams(-1, ctx.dpi(54)))
                     }
                 }
             }

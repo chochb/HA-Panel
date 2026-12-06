@@ -248,7 +248,7 @@ object M3ClimateOverviewCard : CardType {
                 val bg = M3.tint(t.color, 12f); val ink = M3.ink(t.color, bg, 3.0)
                 val tile = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; background = M3.rounded(bg, 18f, ctx); setPadding(ctx.dpi(9), ctx.dpi(11), ctx.dpi(9), ctx.dpi(11))
                     alpha = if (t.tempUnavail) 0.4f else 1f }
-                tile.addView(LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                tile.addView(LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(20)
                     addView(IconView(ctx, 13, false).apply { set(t.icon, ink, false) })
                     addView(M3.text(ctx, 10f, 400).apply { text = t.name; alpha = 0.7f; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(4) })
                     if (card.optBoolean("show_mold_warning") && t.hum != null && t.temp != null && t.hum > 65 && t.temp < 18)
@@ -292,7 +292,7 @@ object M3ClimateOverviewCard : CardType {
                 addView(M3.text(ctx, 13f, 400, sec).apply { text = if (showAll) M3.t(ctx, "climate_overview_show_less") else M3.t(ctx, "climate_overview_show_more", "n" to hidden) })
                 addView(IconView(ctx, 18, false).apply { set(if (showAll) "mdi:chevron-up" else "mdi:chevron-down", sec, false) }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(6) })
                 setOnClickListener { showAll = !showAll; render() }
-                layoutParams = LinearLayout.LayoutParams(-1, ctx.dpi(44)) })
+                }, LinearLayout.LayoutParams(-1, ctx.dpi(44)))
             // Vergleichsskala
             val withV = ts.filter { it.temp != null }
             if (card.optBoolean("show_scale", true) && withV.size >= 2) {
@@ -310,7 +310,7 @@ object M3ClimateOverviewCard : CardType {
                 sec2.addView(LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; alpha = 0.55f
                     addView(M3.text(ctx, 11f, 400, sec).apply { text = "${f1(lo)} $unit" }, LinearLayout.LayoutParams(0, -2, 1f))
                     addView(M3.text(ctx, 11f, 400, sec).apply { text = "${f1(hi)} $unit" }) }, M3.lp().apply { topMargin = ctx.dpi(2) })
-                f.add(sec2.apply { layoutParams = M3.lp().apply { topMargin = ctx.dpi(4) } })
+                f.add(sec2, M3.lp().apply { topMargin = ctx.dpi(4) })
             }
         }
         val myRender = { render() }
