@@ -149,8 +149,8 @@ object M3NasCard : CardType {
                     for (t in tiles) addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
                         setPadding(ctx.dpi(6), ctx.dpi(10), ctx.dpi(6), ctx.dpi(10)); background = M3.rounded(M3.tint(C.TEXT, 6f), 16f, ctx)
                         addView(IconView(ctx, 18, false).apply { set(t.icon, t.color ?: sec, false); if (t.color == null) alpha = 0.7f })
-                        addView(M3.text(ctx, 14f, 700, t.color?.let { M3.fill(it, 3.0) } ?: C.TEXT).apply { text = t.value; gravity = Gravity.CENTER }, M3.lp().apply { topMargin = ctx.dpi(2) })
-                        addView(M3.text(ctx, 10f, 400, sec).apply { text = t.label; alpha = 0.5f; gravity = Gravity.CENTER }, M3.lp().apply { topMargin = ctx.dpi(2) })
+                        addView(M3.text(ctx, 14f, 700, t.color?.let { M3.fill(it, 3.0) } ?: C.TEXT).apply { text = t.value; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, ctx.dpf(22.4f).toInt()).apply { topMargin = ctx.dpi(2) })
+                        addView(M3.text(ctx, 10f, 400, sec).apply { text = t.label; alpha = 0.5f; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, ctx.dpi(16)).apply { topMargin = ctx.dpi(2) })
                         t.ent?.let { e -> setOnClickListener { MoreInfo.show(p, e) } } }) })
             }
             // Syncthing
