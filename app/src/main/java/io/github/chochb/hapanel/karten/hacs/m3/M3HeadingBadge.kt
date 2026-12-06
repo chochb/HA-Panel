@@ -65,8 +65,8 @@ object M3HeadingCard : CardType {
                 val ids = if (counts.isNotEmpty()) counts else listOfNotNull(badgeCfg?.takeIf { it.contains('.') && p.state(it) != null })
                 fun upd() {
                     badge.text = when {
-                        counts.isNotEmpty() -> { val n = counts.count { p.state(it)?.state?.let { s -> s in M3.ACTIVE_STATES } == true }
-                            M3.t(ctx, "heading_count_active", "n" to n).let { if (it == "heading_count_active") "$n" else it } }
+                        counts.isNotEmpty() -> { val n = counts.count { p.state(it)?.state == "on" }
+                            M3.t(ctx, "heading_badge_active", "n" to n) }
                         badgeCfg != null && p.state(badgeCfg) != null -> M3.stateWithUnit(badgeCfg, p.state(badgeCfg))
                         else -> badgeCfg ?: ""
                     }
@@ -135,6 +135,8 @@ object M3HeadingCard : CardType {
  * oder in einer Zeile (inline). An: Feld eckiger und in Farbe gefüllt, Pille etwas eckiger. states: Beschriftung/Symbol/Farbe je Zustand.
  */
 object M3Badge {
+    private val BADGE_ONOFF = setOf("light", "switch", "fan", "input_boolean", "binary_sensor", "siren", "automation", "script", "media_player", "climate")
+    private val BADGE_OFF = setOf("off", "false", "closed", "unlocked", "idle", "standby")
     const val TYPE = "custom:m3-badge"
     const val SPEC = """{"keys": ["color", "entity", "hold_action", "icon", "layout", "name", "show_icon", "show_name", "show_state", "states", "tap_action"]}"""
 
@@ -166,7 +168,8 @@ object M3Badge {
                     else -> true
                 }
             }
-            val on = M3.isActive(id, st)
+            // m3-badge: „an“ nur für Ein/Aus-Domains, deren Zustand nicht off/closed/idle … ist
+            val on = st != null && M3.domain(id) in BADGE_ONOFF && st.state.lowercase() !in BADGE_OFF && st.state !in setOf("unavailable", "unknown", "none", "")
             val col = M3.color(rule?.opt("color")) ?: M3.color(b.opt("color")) ?: C.PRIMARY
             val well = if (on) col else M3.tint(col, 20f)
             wellBg.setColor(well); wellBg.cornerRadius = ctx.dpf(if (on) 9f else 14f)

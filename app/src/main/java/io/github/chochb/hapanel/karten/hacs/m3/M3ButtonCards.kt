@@ -311,6 +311,12 @@ object M3ButtonCard : CardType {
                 fillView.color = M3.tint(color, accOp?.let { it * 2.25f } ?: 45f)
                 if (active) iconBg.setColor(M3.tint(color, 20f))
                 fillView.frac = dragFrac ?: sliderFrac ?: 0f
+                // mit Regler zeigt die Zustandszeile den Reglerwert (Wert+Einheit ohne Leerzeichen)
+                val f = dragFrac ?: sliderFrac ?: 0f
+                state.text = if (sliderDomain == "input_number" || sliderDomain == "number") {
+                    val lo = st.attrs.optDouble("min", 0.0); val hi = st.attrs.optDouble("max", 100.0)
+                    "${(lo + f * (hi - lo)).roundToInt()}${st.attrs.optString("unit_of_measurement")}"
+                } else "${(f * 100).roundToInt()}%"
             }
         }
 
