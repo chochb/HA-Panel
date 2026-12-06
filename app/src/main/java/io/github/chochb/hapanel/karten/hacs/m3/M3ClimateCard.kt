@@ -65,6 +65,7 @@ object M3ClimateCard : CardType {
             addView(minus, LayoutParams(0, -1, 1f))
             addView(disp, LayoutParams(0, -1, if (mini) 1.3f else 1f).apply { marginStart = context.dpi(2); marginEnd = context.dpi(2) })
             addView(plus, LayoutParams(0, -1, 1f))
+            value.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or_, _ -> if (r - l != or_ - ol) post { fit() } }
             minus.setOnClickListener { stepBy(-1) }; plus.setOnClickListener { stepBy(1) }
         }
         fun stepBy(dir: Int) {
@@ -92,6 +93,17 @@ object M3ClimateCard : CardType {
             val sb = SpannableStringBuilder(fmt(v)); val st = sb.length
             sb.append(" ").append(unit); sb.setSpan(RelativeSizeSpan(0.62f), st, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             value.text = sb
+            fit()
+        }
+        /** Schrift wie clamp(14px, 28cqi, 21px): kleiner, bis der Wert in die Anzeige passt. */
+        private fun fit() {
+            val w = value.width - value.paddingLeft - value.paddingRight
+            if (w <= 0 || mini) return
+            val d = resources.displayMetrics.scaledDensity
+            var sz = 21f
+            value.paint.textSize = sz * d
+            while (sz > 14f && value.paint.measureText(value.text.toString()) > w) { sz -= 0.5f; value.paint.textSize = sz * d }
+            value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sz)
         }
     }
 
@@ -120,13 +132,36 @@ object M3ClimateCard : CardType {
         val powerIcon = IconView(ctx, 20, false).apply { gravity = Gravity.CENTER; set("mdi:power", C.TEXT, false) }
         val power = FrameLayout(ctx).apply { background = powerBg; addView(powerIcon, FrameLayout.LayoutParams(-1, -1))
             setOnClickListener { if (!M3.unavailable(p.state(id))) p.callEntity("homeassistant.toggle", id) } }
+        var setMiniLayout: (Boolean, Boolean) -> Unit = { _, _ -> }
         if (mini) {
-            val top = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-            top.addView(swatch, LinearLayout.LayoutParams(ctx.dpi(48), ctx.dpi(48)))
-            top.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
-            top.addView(power, LinearLayout.LayoutParams(ctx.dpi(40), ctx.dpi(40)))
+            // Kopf je nach Kartenhöhe (Container-Query ≤150: Symbol 32 rund in einer Zeile; zusätzlich ≤230 breit: ohne Symbol)
+            val top = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            val spacer = View(ctx)
+            top.addView(swatch); top.addView(spacer); top.addView(power, LinearLayout.LayoutParams(ctx.dpi(40), ctx.dpi(40)))
             f.add(top)
-            f.add(texts, LinearLayout.LayoutParams(-1, -2).apply { topMargin = -ctx.dpi(2) })
+            var mode = ""
+            setMiniLayout = { compact, narrow ->
+                val m = "$compact/$narrow"
+                if (m != mode) {
+                    mode = m
+                    (texts.parent as? android.view.ViewGroup)?.removeView(texts)
+                    if (compact) {
+                        swatch.visibility = if (narrow) View.GONE else View.VISIBLE
+                        swatch.layoutParams = LinearLayout.LayoutParams(ctx.dpi(32), ctx.dpi(32))
+                        icon.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 16f)
+                        spacer.layoutParams = LinearLayout.LayoutParams(0, 1, 0f)
+                        top.addView(texts, 1, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = if (narrow) 0 else ctx.dpi(10); marginEnd = ctx.dpi(10) })
+                    } else {
+                        swatch.visibility = View.VISIBLE
+                        swatch.layoutParams = LinearLayout.LayoutParams(ctx.dpi(48), ctx.dpi(48))
+                        icon.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 24f)
+                        spacer.layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
+                        f.addView(texts, 1, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(8) })
+                    }
+                    swatchBg.cornerRadius = ctx.dpf(16f)
+                }
+            }
+            setMiniLayout(true, false)
         } else {
             val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             head.addView(swatch, LinearLayout.LayoutParams(ctx.dpi(44), ctx.dpi(44)))
@@ -175,11 +210,20 @@ object M3ClimateCard : CardType {
         lowS = Stepper(p, mini) { v -> setTarget(JSONObject().put("target_temp_low", v).put("target_temp_high", highS.draft ?: lastHigh ?: v + 1)) }
         highS = Stepper(p, mini) { v -> setTarget(JSONObject().put("target_temp_low", lowS.draft ?: lastLow ?: v - 1).put("target_temp_high", v)) }
         val stepH = ctx.dpi(if (mini) 40 else 60)
+        f.addView(View(ctx), LinearLayout.LayoutParams(-1, 0, 1f))
         f.add(single, LinearLayout.LayoutParams(-1, stepH))
         val band = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
             addView(lowS, LinearLayout.LayoutParams(-1, stepH)); addView(highS, LinearLayout.LayoutParams(-1, stepH).apply { topMargin = ctx.dpi(6) }) }
         f.add(band)
 
+        if (mini) f.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or_, ob ->
+            if (r - l == or_ - ol && b - t == ob - ot) return@addOnLayoutChangeListener
+            val d = ctx.resources.displayMetrics.density
+            val hDp = (b - t) / d; val wDp = (r - l) / d
+            // volle Höhe (Symbol 48 + Text + Stepper) ≈ 172 dp: erst wenn die Zeile die Karte so hoch zieht, groß
+            val compact = hDp < 172f
+            f.post { setMiniLayout(compact, compact && wDp <= 230f) }
+        }
         val pills = HashMap<String, Pair<FrameLayout, IconView>>()
         var lastModes = ""
 
