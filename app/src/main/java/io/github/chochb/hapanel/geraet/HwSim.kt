@@ -41,9 +41,9 @@ object HwSim {
         return f.path
     }
 
-    /** "temperature:humidity" as set by hwsim_climate, null without simulated climate sensor. */
+    /** "temperature:humidity" as set by hwsim_climate (default 21 °C / 45 %). */
     fun climate(): Pair<Double, Double>? {
-        val s = prefs()?.getString("climate", null) ?: return null
+        val s = prefs()?.getString("climate", null) ?: "21.0:45"   // start value, so HA creates the sensors
         val p = s.split(":")
         return try { p[0].trim().toDouble() to p[1].trim().toDouble() } catch (_: Exception) { null }
     }
