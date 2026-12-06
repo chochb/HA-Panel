@@ -77,9 +77,10 @@ object M3NetworkCard : CardType {
         fun strs(k: String) = card.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
         val overrides = card.optJSONArray("overrides")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } ?: emptyList()
         fun findOv(d: Dev) = overrides.firstOrNull { o -> (M3.str(o, "mac")?.let { mac(it) == d.mac } == true) || (M3.str(o, "entity")?.let { it == d.entity } == true) }
-        fun trackers(): List<String> { val ids = strs("device_trackers").toMutableList(); val integ = strs("integrations").toSet()
+        fun trackerIds(): List<String> { val ids = strs("device_trackers").toMutableList(); val integ = strs("integrations").toSet()
             if (integ.isNotEmpty()) for (id in Registry.idsIn(setOf("device_tracker"))) if (Registry.platformOf(id) in integ && id !in ids) ids += id
-            return ids.filter { p.state(it) != null } }
+            return ids }
+        fun trackers() = trackerIds().filter { p.state(it) != null }
         fun sources() = card.opt("clients_entity").let { r -> when (r) { is JSONArray -> (0 until r.length()).map { r.opt(it) }; null, JSONObject.NULL -> emptyList(); else -> listOf(r) } }
             .mapNotNull { x -> if (x is JSONObject) x.takeIf { it.optString("entity").isNotEmpty() } else x?.toString()?.takeIf { it.isNotEmpty() }?.let { JSONObject().put("entity", it) } }
         fun collect(): List<Dev> {
@@ -325,7 +326,7 @@ object M3NetworkCard : CardType {
                             val sb = android.text.SpannableStringBuilder()
                             fun part(t: CharSequence, color: Int? = null, bold: Boolean = false) { if (sb.isNotEmpty()) sb.append("  ·  "); val s0 = sb.length; sb.append(t)
                                 color?.let { sb.setSpan(android.text.style.ForegroundColorSpan(it), s0, sb.length, 0) }; if (bold) sb.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), s0, sb.length, 0) }
-                            d.ip?.let { part(it) }
+                            d.ip?.let { part(it); val e0 = sb.length; val b0 = e0 - it.length; sb.setSpan(android.text.style.TypefaceSpan("monospace"), b0, e0, 0); sb.setSpan(android.text.style.AbsoluteSizeSpan(ctx.dpf(12.5f).toInt()), b0, e0, 0) }
                             if (row.isNew && row.first != null) part(M3.t(ctx, "net_new_ago", "t" to dur(row.first)), M3.fill(NEW, 4.5), true)
                             else { if (row.problems.isNotEmpty()) part(problemText(row.problems[0]) + if (row.problems.size > 1) " ${M3.t(ctx, "net_p_more", "n" to row.problems.size - 1)}" else "", M3.fill(WARN, 4.5))
                                 if (!d.online) part(connText(row)) else if (d.conn == "wired") part(M3.t(ctx, "net_lan"))
@@ -345,10 +346,11 @@ object M3NetworkCard : CardType {
                     setOnClickListener { showAll = !showAll; render() } }, LinearLayout.LayoutParams(-1, ctx.dpi(44)))
         }
 
-        fun refresh() { devices = collect(); syncKnown(); fetchReconnects(); render() }
-        val refreshR = Runnable { refresh() }
         val bound = HashSet<String>()
-        fun bindAll() { val ids = trackers() + sources().map { it.optString("entity") } + overrides.mapNotNull { M3.str(it, "signal") } +
+        lateinit var bindAll: () -> Unit
+        fun refresh() { bindAll(); devices = collect(); syncKnown(); fetchReconnects(); render() }
+        val refreshR = Runnable { refresh() }
+        bindAll = { val ids = trackerIds() + sources().map { it.optString("entity") } + overrides.mapNotNull { M3.str(it, "signal") } +
             (card.optJSONObject("router")?.let { r -> listOf("status", "uptime", "connection_type", "download", "upload", "signal", "data_used").mapNotNull { M3.str(r, it) } } ?: emptyList())
             for (id in ids.toSet()) if (bound.add(id)) p.bind(id) { f.removeCallbacks(refreshR); f.postDelayed(refreshR, 300) } }
         val tick = object : Runnable { override fun run() { if (!f.isAttachedToWindow) return; refresh(); f.postDelayed(this, 60_000) } }
@@ -360,7 +362,7 @@ object M3NetworkCard : CardType {
             if (v != null) for (k in v.keys()) { val e = v.optJSONObject(k) ?: continue; if (!e.has("first")) continue
                 knownMap[k] = Known(e.optLong("first"), if (e.has("last")) e.optLong("last") else null, e.optBoolean("known"), M3.str(e, "name"), M3.str(e, "icon"), e.optBoolean("ignored"), e.optBoolean("notified"), M3.str(e, "ip"), M3.str(e, "host")) }
             knownReady = true; refresh() } }
-        bindAll(); refresh()
+        refresh()
         return f
     }
 }
