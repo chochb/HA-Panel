@@ -3,6 +3,19 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.35 (2026-12-06)
+
+Stable release of 2.35b1–2.35b10 (needs integration 2.0.0):
+- **Automatic dashboards** (HA Overview, Areas, Map, simon42, Grafit, automatic sections): views computed by the
+  integration; simon42 summary/lights/covers cards and Grafit room, glance, columns, media and key cards drawn natively
+  with live values; new cards `empty-state` and the Overview's home summary links.
+- Overview links: area pages, and the HA pages Lights, Climate, Security, Maintenance and Energy shown temporarily;
+  back arrow (also as a round button without title bar) and swipe right to go back in every sub page.
+- Faster sub pages: press feedback before opening, the last 3 sub pages stay built, linked sub pages are pre-built
+  while idle (number per display, automatic or 0–16, with a memory guard), the own dashboard stays built while another
+  page is shown.
+- Release build instead of debug build: noticeably smoother on the X2 / X2i class; cheaper card shadows.
+
 ## 2.35b10 (beta)
 
 - Releases are now built as release builds (not debuggable). Android then compiles the app fully; scrolling and

@@ -28,6 +28,10 @@ by hand.
   statistics and energy cards (periods, compare, Sankey in HA's layout).
 - **Automatic dashboards:** the HA Overview, Areas, Map and strategy dashboards such as simon42 and Grafit – the
   integration runs the strategy and sends ready views ([compatibility list](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Automatic-Dashboards.md)).
+  Overview tiles open the area pages and the HA pages Lights, Climate, Security, Maintenance and Energy; simon42 and
+  Grafit cards are drawn natively with live values.
+- Sub pages: swipe right or the round back button to go back; linked sub pages are built ahead while idle and open
+  instantly (number per display, set in HA).
 - Custom cards: Mushroom (all cards), Bubble Card, button-card, clock-weather-card, vacuum-card,
   berlin-transport-card; more card types as JSON [card packages](cards/README.md).
 - HA themes, light/dark mode, custom icon sets.
@@ -51,6 +55,7 @@ by hand.
 - **Voice typing:** the microphone key of the on-screen keyboard dictates into any text field (Android speech
   recognition, otherwise the speech-to-text of your Assist pipeline).
 - Self-healing: watchdog, crash restart without dialog, memory care on long uptimes.
+- Release build from 2.35 (before: debug build) – noticeably smoother on the X2 / X2i class.
 
 ## Screenshots
 
