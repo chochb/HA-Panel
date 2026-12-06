@@ -102,6 +102,11 @@ object Visibility {
                             (o.opt(k) as? String)?.takeIf { it.contains('.') && !it.contains(' ') }?.let { out += it }
                         o.optJSONArray("batteries")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.optString("soc")?.takeIf { it.contains('.') }?.let { out += it } }
                     }
+                    "custom:m3-openings-card", "custom:m3-alarm-card", "custom:m3-lock-card" -> {
+                        for (k in listOf("outdoor_temperature", "battery")) (o.opt(k) as? String)?.takeIf { it.contains('.') && !it.contains(' ') }?.let { out += it }
+                        o.optJSONArray("sensors")?.let { a -> for (i in 0 until a.length()) (a.opt(i) as? String)?.takeIf { it.contains('.') }?.let { out += it } }
+                        o.optJSONArray("entities")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.optString("battery")?.takeIf { it.contains('.') }?.let { out += it } }
+                    }
                     "custom:m3-tariff-card" -> {
                         for (k in listOf("active_tariff", "active_until")) (o.opt(k) as? String)?.takeIf { it.contains('.') }?.let { out += it }
                         o.optJSONArray("tariffs")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { t ->
