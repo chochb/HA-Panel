@@ -63,6 +63,7 @@ object M3Energy {
 
     /** recorder/statistics_during_period (change, kWh) → Rohantwort je Statistik. */
     fun stats(p: Panel, ids: List<String>, start: Long, end: Long, period: String, types: List<String> = listOf("change"), cb: (JSONObject?) -> Unit) {
+        if (end <= start) { cb(JSONObject()); return }
         if (ids.isEmpty()) { cb(JSONObject()); return }
         val c = p.client?.takeIf { it.ready } ?: run { cb(null); return }
         val id = c.request(JSONObject().put("type", "recorder/statistics_during_period").put("start_time", StatsUtil.iso(start)).put("end_time", StatsUtil.iso(end))
@@ -89,6 +90,18 @@ object M3Energy {
                 if (!o.has(type) || o.isNull(type)) continue; val k = dayKey(rowStart(o)); out[k] = (out[k] ?: 0.0) + o.optDouble(type) } }
             cb(out)
         }
+
+    /** fetchTodayChangeSum: Änderung seit Mitternacht (volle Stunden + 5-Minuten-Werte der laufenden Stunde), je id. */
+    fun todayChange(p: Panel, ids: List<String>, cb: (Map<String, Double>?) -> Unit) {
+        if (ids.isEmpty()) { cb(emptyMap()); return }
+        val now = System.currentTimeMillis(); val mid = startOfDay(now); val h0 = now - now % 3_600_000L
+        stats(p, ids, mid, h0, "hour") { a ->
+            if (a == null) { cb(null); return@stats }
+            stats(p, ids, h0, now, "5minute") { b ->
+                cb(ids.associateWith { sumOf(a.optJSONArray(it)) + (b?.let { r -> sumOf(r.optJSONArray(it)) } ?: 0.0) })
+            }
+        }
+    }
 
     fun startOfDay(ms: Long): Long = Calendar.getInstance().apply { timeInMillis = ms; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
 
