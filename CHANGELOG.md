@@ -3,6 +3,11 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.38 (2026-12-06)
+
+Stable release of 2.38b1–2.38b2 (integration 2.1.2 recommended): repairs and updates popups in the Overview, dashboard
+check without false findings for the Overview, Gradle cache and retry in CI.
+
 ## 2.38b2 (beta)
 
 - Dashboard check: the Overview's sidebar (`sidebar` in the view) and the visibility condition `view_columns` are
