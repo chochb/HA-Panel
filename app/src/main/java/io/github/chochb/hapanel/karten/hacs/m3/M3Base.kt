@@ -146,11 +146,18 @@ object M3 {
 
     /** foregroundOn: fg auf bg mindestens target lesbar; sonst Richtung Schwarz/Weiß verschoben. */
     fun ink(fg: Int, bg: Int, target: Double = 3.0): Int {
-        if (contrast(fg, bg) >= target) return fg
-        val toward = if (lum(bg) > 0.4) Color.BLACK else Color.WHITE
-        var f = 0.1f; var out = fg
-        while (f <= 1f) { out = over(fg or 0xFF000000.toInt(), toward, f); if (contrast(out, bg) >= target) break; f += 0.1f }
-        return out
+        // vividOn (shared/contrast.ts): Farbton behalten, Sättigung ×1,25, Helligkeit (HSL) minimal ändern
+        val c = fg or 0xFF000000.toInt()
+        if (contrast(c, bg) >= target) return c
+        val hsl = FloatArray(3); toHsl(c, hsl)
+        val s = (hsl[1] * 1.25f).coerceIn(0f, 1f); val l0 = hsl[2]
+        val lighten = lum(bg) <= 0.5
+        fun passes(l: Float) = contrast(fromHsl(floatArrayOf(hsl[0], s, l)), bg) >= target
+        if (!passes(if (lighten) 1f else 0f)) return if (lighten) Color.WHITE else Color.BLACK
+        var lo = if (lighten) l0 else 0f; var hi = if (lighten) 1f else l0
+        repeat(14) { val mid = (lo + hi) / 2
+            if (lighten) { if (passes(mid)) hi = mid else lo = mid } else { if (passes(mid)) lo = mid else hi = mid } }
+        return fromHsl(floatArrayOf(hsl[0], s, if (lighten) hi else lo))
     }
 
     fun lum(c: Int): Double {
