@@ -476,6 +476,7 @@ class MainActivity : Activity(), HaClient.Listener {
         for (b in pages.values) b.panel.clear()
         pages.clear()
         recentSubs.clear()
+        prebuiltSubs.clear()
         MemCare.rebuilt()
         handler.removeCallbacks(prebuild)
     }
@@ -541,12 +542,52 @@ class MainActivity : Activity(), HaClient.Listener {
     private val prebuild: Runnable = object : Runnable {
         override fun run() {
             val views = config?.optJSONArray("views") ?: return
-            val todo = neighbours().firstOrNull { it !in pages } ?: run { stageNow(); runDebugCheck(); return }
+            val todo = neighbours().firstOrNull { it !in pages } ?: run { stageNow(); runDebugCheck(); handler.removeCallbacks(subPrebuild); handler.postDelayed(subPrebuild, SUB_IDLE_MS); return }
             val v = (if (todo == SETTINGS_INDEX) JSONObject() else views.optJSONObject(todo)) ?: return
             pages[todo] = buildFor(todo, v)
             Prefetch.view(pages[todo]!!.panel, v)
             handler.postDelayed(this, 250)
         }
+    }
+
+    /**
+     * ab 2.35b5: sub pages the current view links to (area pages of the Overview …) are built ahead while the display is
+     * quiet, one per pass, at most [subPrebuildMax] (fewer on small devices); a touch postpones the next one.
+     */
+    private val SUB_IDLE_MS = 5_000L
+    internal val prebuiltSubs = LinkedHashSet<Int>()
+    private val subPrebuildMax: Int by lazy {
+        val mc = (getSystemService(ACTIVITY_SERVICE) as? android.app.ActivityManager)?.memoryClass ?: 128
+        if (mc >= 256) 8 else if (mc >= 192) 5 else 3
+    }
+    private val subPrebuild: Runnable = object : Runnable {
+        override fun run() {
+            val views = config?.optJSONArray("views") ?: return
+            if (viewIndex == SETTINGS_INDEX || isFinishing) return
+            if (MemCare.idleMs() < SUB_IDLE_MS) { handler.postDelayed(this, SUB_IDLE_MS - MemCare.idleMs() + 200); return }
+            if (prebuiltSubs.size >= subPrebuildMax) return
+            val todo = linkedSubs(views.optJSONObject(viewIndex)).firstOrNull { it !in pages } ?: return
+            val v = views.optJSONObject(todo) ?: return
+            Perf.log("prebuild", "sub view=$todo")
+            pages[todo] = buildFor(todo, v)
+            prebuiltSubs.add(todo)
+            handler.postDelayed(this, 800)
+        }
+    }
+
+    /** Sub pages of this dashboard the view links to (navigation_path relative or /dashboard/view), in order. */
+    private fun linkedSubs(view: JSONObject?): List<Int> {
+        val views = config?.optJSONArray("views") ?: return emptyList()
+        val txt = view?.toString() ?: return emptyList()
+        val out = LinkedHashSet<Int>()
+        for (m in Regex("\"navigation_path\":\"([^\"?#]+)").findAll(txt)) {
+            val path = m.groupValues[1].replace("\\/", "/")
+            val key = if (path.startsWith("/")) path.trim('/').split('/').takeIf { it.size == 2 && it[0] == dashboard }?.get(1) else path
+            key ?: continue
+            val i = (0 until views.length()).firstOrNull { views.optJSONObject(it)?.optString("path") == key } ?: continue
+            if (views.optJSONObject(i)?.optBoolean("subview") == true && i != viewIndex) out.add(i)
+        }
+        return out.toList()
     }
 
     /** Display an (oder zurück im Vordergrund): Seiten und Detail-Daten auffrischen. */
@@ -638,7 +679,10 @@ class MainActivity : Activity(), HaClient.Listener {
         Bubble.popups.putAll(built.popups)
         // ab 2.35b4: recently opened sub pages stay built (an area page takes seconds on the X2), at most SUB_KEEP
         if (!settings && view.optBoolean("subview")) { recentSubs.remove(viewIndex); recentSubs.add(viewIndex); while (recentSubs.size > SUB_KEEP) recentSubs.remove(recentSubs.first()) }
-        val keep = neighbours().toSet() + viewIndex + recentSubs
+        // pre-built sub pages stay while their view links to them (back on the Overview), the others go
+        if (!settings && !view.optBoolean("subview")) prebuiltSubs.retainAll(linkedSubs(view).toSet())
+        prebuiltSubs.removeAll(recentSubs)
+        val keep = neighbours().toSet() + viewIndex + recentSubs + prebuiltSubs
         for (k in pages.keys.toList()) if (k !in keep) pages.remove(k)?.panel?.clear()
         val page = built.page
         (page.parent as? android.view.ViewGroup)?.removeView(page)

@@ -37,6 +37,9 @@ object MemCare {
     /** Aus dispatchTouchEvent: Bedienung läuft, nicht bereinigen. */
     fun touched() { lastTouch = SystemClock.uptimeMillis() }
 
+    /** ms since the last touch (pre-building waits for a quiet display). */
+    fun idleMs(): Long = SystemClock.uptimeMillis() - lastTouch
+
     /** Alle Seiten wurden neu gebaut: die alten Ansichten (und ihre Bitmaps) sind Müll. */
     fun rebuilt() { main.removeCallbacks(afterRebuild); main.postDelayed(afterRebuild, AFTER_REBUILD_MS) }
 
