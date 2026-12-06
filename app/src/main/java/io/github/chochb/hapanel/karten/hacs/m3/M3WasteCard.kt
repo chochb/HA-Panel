@@ -117,6 +117,8 @@ object M3WasteCard : CardType {
                     Stream("$eid#$k", n, iconFor(n, null), colorFor(n, null), null, Math.round((v.second - t0) / 86_400_000.0).toInt(), v.second) }
                 render() }
         }
+        /** HA-Zeilenhöhe 1,6. */
+        fun lh(size: Float) = LinearLayout.LayoutParams(-1, ctx.dpf(size * 1.6f).toInt())
         fun glyph(s: Stream?, size: Int, color: Int, fallback: String = DEF_ICON): View =
             if (M3.bool(card, "show_entity_picture", false) && s?.picture != null) android.widget.ImageView(ctx).apply { scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
                 Images.load(s.picture, this, ctx.dpi(size)) }
@@ -133,6 +135,7 @@ object M3WasteCard : CardType {
 
         render = render@{
             f.removeAllViews()
+            if (layout == "pill") { f.gravity = Gravity.CENTER_VERTICAL; f.setPadding(ctx.dpi(6), ctx.dpi(6), ctx.dpi(18), ctx.dpi(6)) }
             val all = streams(); val known = all.filter { it.days != null }
             val next = known.firstOrNull(); val same = next?.let { n -> known.filter { it.days == n.days } } ?: emptyList()
             val primary = next?.color ?: DEF_COLOR
@@ -217,9 +220,10 @@ object M3WasteCard : CardType {
                     LinearLayout.LayoutParams(ctx.dpi(56), ctx.dpi(56)))
                 else addView(well(same.firstOrNull() ?: Stream("", "", M3.str(card, "icon") ?: DEF_ICON, primary, null, null, null), 56, 20f, 28, M3.str(card, "icon") ?: DEF_ICON))
                 addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
-                    addView(M3.text(ctx, 12f, 400, sec).apply { text = label; alpha = 0.7f })
-                    addView(M3.text(ctx, if (escalate) 23f else 21f, 700, M3.fill(accent, 3.0)).apply { text = main; setLineSpacing(0f, 1f) })
-                    addView(M3.text(ctx, 13f, 400).apply { text = sub; alpha = 0.85f; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }) },
+                    addView(M3.text(ctx, 12f, 400, sec).apply { text = label; alpha = 0.7f; gravity = Gravity.CENTER_VERTICAL }, lh(12f))
+                    addView(M3.text(ctx, if (escalate) 23f else 21f, 700, M3.ink(accent, M3.tint(accent, if (escalate) 20f else 9f), 4.5)).apply { text = main; gravity = Gravity.CENTER_VERTICAL; includeFontPadding = false },
+                        LinearLayout.LayoutParams(-1, ctx.dpf((if (escalate) 23f else 21f) * 1.15f).toInt()))
+                    addView(M3.text(ctx, 13f, 400).apply { text = sub; alpha = 0.85f; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; gravity = Gravity.CENTER_VERTICAL }, lh(13f)) },
                     LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(12) })
                 if (same.size > 1 && !escalate) addView(M3.text(ctx, 12f, 600, sec).apply { text = M3.t(ctx, "waste_count", "n" to same.size); gravity = Gravity.CENTER
                     setPadding(ctx.dpi(10), 0, ctx.dpi(10), 0); background = M3.rounded(M3.tint(C.TEXT, 10f), 14f, ctx) }, LinearLayout.LayoutParams(-2, ctx.dpi(28)).apply { marginStart = ctx.dpi(12) })
@@ -230,8 +234,8 @@ object M3WasteCard : CardType {
             // Zeitachse
             val tl = card.optInt("timeline_days", 14).coerceIn(7, 28)
             if (M3.bool(card, "show_timeline", true) && known.isNotEmpty()) f.add(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
-                addView(M3.text(ctx, 12f, 400, sec).apply { alpha = 0.6f
-                    text = when (tl) { 7 -> M3.t(ctx, "waste_timeline_week"); 14 -> M3.t(ctx, "waste_timeline_label"); else -> M3.t(ctx, "waste_timeline_days", "n" to tl) } })
+                addView(M3.text(ctx, 12f, 400, sec).apply { alpha = 0.6f; gravity = Gravity.CENTER_VERTICAL
+                    text = when (tl) { 7 -> M3.t(ctx, "waste_timeline_week"); 14 -> M3.t(ctx, "waste_timeline_label"); else -> M3.t(ctx, "waste_timeline_days", "n" to tl) } }, lh(12f))
                 val dots = known.map { (it.days ?: 0).coerceIn(0, tl) to it.color }
                 addView(object : View(ctx) {
                     val pt = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -245,21 +249,21 @@ object M3WasteCard : CardType {
                 addView(LinearLayout(ctx).apply {
                     for ((i, t) in listOf(M3.t(ctx, "waste_today_short"), "+${Math.round(tl / 2.0)}", "+$tl").withIndex()) {
                         if (i > 0) addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
-                        addView(M3.text(ctx, 10f, 400, sec).apply { text = t; alpha = 0.5f }) } }, M3.lp().apply { topMargin = ctx.dpi(6) })
+                        addView(M3.text(ctx, 10f, 400, sec).apply { text = t; alpha = 0.5f; gravity = Gravity.CENTER_VERTICAL }, LinearLayout.LayoutParams(-2, ctx.dpi(16))) } }, M3.lp().apply { topMargin = ctx.dpi(6) })
             })
             // Zeilen
             fun row(s: Stream): View { val unknown = s.days == null; val isNext = next != null && s.entity == next.entity && s.days == next.days
                 val rowBg = M3.tint(if (isNext) s.color else C.TEXT, if (isNext) 8f else 5f); val iconBg = M3.tint(if (unknown) C.TEXT else s.color, 14f)
                 val subTxt = when { unknown -> M3.t(ctx, "waste_unknown"); s.days!! > 7 && s.date != null -> "${weekday.format(Date(s.date))}, ${shortDate.format(Date(s.date))}"
                     s.date != null -> weekday.format(Date(s.date)); else -> "" }
-                return LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(56); setPadding(ctx.dpi(12), ctx.dpi(8), ctx.dpi(12), ctx.dpi(8))
+                return LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(72); setPadding(ctx.dpi(12), ctx.dpi(8), ctx.dpi(12), ctx.dpi(8))
                     background = M3.rounded(rowBg, 18f, ctx); if (unknown) alpha = 0.55f
                     addView(FrameLayout(ctx).apply { background = M3.rounded(iconBg, 12f, ctx); clipToOutline = true
                         addView(glyph(s, 18, if (unknown) sec else M3.ink(s.color, iconBg, 3.0)), FrameLayout.LayoutParams(ctx.dpi(18), ctx.dpi(18), Gravity.CENTER)) },
                         LinearLayout.LayoutParams(ctx.dpi(32), ctx.dpi(32)))
                     addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
-                        addView(M3.text(ctx, 14f, 700).apply { text = s.name; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
-                        addView(M3.text(ctx, 11f, 400, sec).apply { text = subTxt; alpha = 0.6f }) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(12) })
+                        addView(M3.text(ctx, 14f, 700).apply { text = s.name; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; gravity = Gravity.CENTER_VERTICAL }, lh(14f))
+                        addView(M3.text(ctx, 11f, 400, sec).apply { text = subTxt; alpha = 0.6f; gravity = Gravity.CENTER_VERTICAL }, lh(11f)) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(12) })
                     addView(M3.text(ctx, 15f, 700, if (unknown) sec else M3.ink(s.color, rowBg, 4.5)).apply { text = if (unknown) M3.t(ctx, "waste_unknown") else daysRow(s.days!!) },
                         LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(12) })
                     setOnClickListener { if (!s.entity.contains('#')) MoreInfo.show(p, s.entity) } } }
