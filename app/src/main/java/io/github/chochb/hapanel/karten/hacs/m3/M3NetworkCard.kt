@@ -73,6 +73,8 @@ object M3NetworkCard : CardType {
         val sec = C.DIM
         var filter = "all"; var query = ""; var showAll = false
         val knownMap = LinkedHashMap<String, Known>(); var knownReady = false
+        val createdAt = System.currentTimeMillis()
+        lateinit var syncLater: Runnable
         var reconnects = HashMap<String, Int>(); var histAt = 0L; var histKey = ""
         fun strs(k: String) = card.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
         val overrides = card.optJSONArray("overrides")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } ?: emptyList()
@@ -121,7 +123,9 @@ object M3NetworkCard : CardType {
         fun devIcon(d: Dev, o: Triple<String?, String?, Boolean>?): String { o?.second?.let { return it }
             val t = listOfNotNull(d.haName, d.host, d.maker).joinToString(" "); return ICONS.firstOrNull { it.first.containsMatchIn(t) }?.second ?: "mdi:help-network-outline" }
         var devices = listOf<Dev>()
-        fun syncKnown() { if (!knownReady) return; val now = System.currentTimeMillis(); val online = devices.filter { it.online }; if (online.isEmpty()) return
+        fun syncKnown() { if (!knownReady) return
+            // Erst wenn alle gefundenen Tracker da sind (oder 15 s vergangen): sonst gälten Nachzügler beim ersten Lauf als neu.
+            if (System.currentTimeMillis() - createdAt < 15_000 && trackerIds().any { p.state(it) == null }) { f.removeCallbacks(syncLater); f.postDelayed(syncLater, 2_000); return }; val now = System.currentTimeMillis(); val online = devices.filter { it.online }; if (online.isEmpty()) return
             val firstRun = knownMap.isEmpty(); var changed = false
             for (d in online) { val h = knownMap[d.key]
                 if (h == null) { knownMap[d.key] = Known(now, now, firstRun, null, null, false, false, d.ip, d.host); changed = true }
@@ -350,6 +354,7 @@ object M3NetworkCard : CardType {
         lateinit var bindAll: () -> Unit
         fun refresh() { bindAll(); devices = collect(); syncKnown(); fetchReconnects(); render() }
         val refreshR = Runnable { refresh() }
+        syncLater = Runnable { syncKnown(); render() }
         bindAll = { val ids = trackerIds() + sources().map { it.optString("entity") } + overrides.mapNotNull { M3.str(it, "signal") } +
             (card.optJSONObject("router")?.let { r -> listOf("status", "uptime", "connection_type", "download", "upload", "signal", "data_used").mapNotNull { M3.str(r, it) } } ?: emptyList())
             for (id in ids.toSet()) if (bound.add(id)) { p.bind(id) { f.removeCallbacks(refreshR); f.postDelayed(refreshR, 300) }
