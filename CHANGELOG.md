@@ -3,6 +3,11 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.35b5 (beta)
+
+- Area and summary cards show the pressed state before the next page opens (it stays while the page builds).
+- The last three opened sub pages stay built: opening them again is instant.
+
 ## 2.35b4 (beta)
 
 Needs integration 1.4.0b7:
