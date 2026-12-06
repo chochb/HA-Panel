@@ -81,6 +81,7 @@ object M3CameraCard : CardType {
         var stillAt = 0L
         val doorState = HashMap<Int, Long>()   // Index → „geöffnet“ bis
         var talk = false
+        val born = System.currentTimeMillis()
         val hours = card.optDouble("events_hours", 24.0); val ringMs = card.optLong("ring_timeout", 60) * 1000
         fun windowStart() = System.currentTimeMillis() - (hours * 3600_000).toLong()
         fun time(ms: Long) = java.text.SimpleDateFormat(if (M3.use12h(card, ctx)) "h:mm a" else "HH:mm", I18n.locale).format(java.util.Date(ms))
@@ -99,8 +100,9 @@ object M3CameraCard : CardType {
             return null
         }
         fun loadHistory(c: Cam, after: () -> Unit) {
-            if (c.id in loaded || card.optBoolean("show_events", true) == false) return; loaded += c.id
-            val ids = c.events().filter { p.state(it) != null }; if (ids.isEmpty()) return
+            if (c.id in loaded || card.optBoolean("show_events", true) == false) return
+            val ids = c.events().filter { p.state(it) != null }; if (ids.isEmpty() || (ids.size < c.events().size && System.currentTimeMillis() - born < 8_000)) return
+            loaded += c.id
             val start = windowStart(); val out = ArrayList<Ev>(); var left = 0
             for ((withAttrs, list) in listOf(true to ids.filter { it.startsWith("event.") }, false to ids.filter { !it.startsWith("event.") })) { if (list.isEmpty()) continue; left++
                 p.client?.request(JSONObject().put("type", "history/history_during_period").put("start_time", Prefetch.iso(start)).put("entity_ids", JSONArray(list))
@@ -283,6 +285,7 @@ object M3CameraCard : CardType {
             override fun onViewAttachedToWindow(v: View) { f.removeCallbacks(tick); f.postDelayed(tick, 30_000) }
             override fun onViewDetachedFromWindow(v: View) { f.removeCallbacks(tick); f.removeCallbacks(idleR); if (live) { live = false; liveFor = null; stageKey = null } } })
         render(); loadHistory(cam()) { render() }
+        f.postDelayed({ loadHistory(cam()) { render() } }, 8_500)
         return f
     }
 }
