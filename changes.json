@@ -1,6 +1,16 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "2.41b4", "date": "2026-12-06", "kind": "card", "type": "custom:m3-gauge-card", "text": "M3 Cards: drawn natively (wave 3)"},
+    {"version": "2.41b4", "date": "2026-12-06", "kind": "card", "type": "custom:m3-group-card", "text": "M3 Cards: drawn natively (wave 3)"},
+    {"version": "2.41b4", "date": "2026-12-06", "kind": "card", "type": "custom:m3-progress-card", "text": "M3 Cards: drawn natively (wave 3)"},
+    {"version": "2.41b4", "date": "2026-12-06", "kind": "card", "type": "custom:m3-battery-card", "text": "M3 Cards: drawn natively (wave 3)"},
+    {"version": "2.41b4", "date": "2026-12-06", "kind": "card", "type": "custom:m3-counter-card", "text": "M3 Cards: drawn natively (wave 3)"},
+    {"version": "2.41b4", "date": "2026-12-06", "kind": "card", "type": "custom:m3-status-card", "text": "M3 Cards: drawn natively (wave 3)"},
+    {"version": "2.41b4", "date": "2026-12-06", "kind": "card", "type": "custom:m3-timer-card", "text": "M3 Cards: drawn natively (wave 3)"},
+    {"version": "2.41b4", "date": "2026-12-06", "kind": "card", "type": "custom:m3-availability-card", "text": "M3 Cards: drawn natively (wave 3)"},
+    {"version": "2.41b4", "date": "2026-12-06", "kind": "card", "type": "custom:m3-popup-card", "text": "M3 Cards: drawn natively (wave 3)"},
+    {"version": "2.41b4", "date": "2026-12-06", "kind": "card", "type": "custom:m3-search-card", "text": "M3 Cards: drawn natively (wave 3)"},
     {"version": "2.41b3", "date": "2026-12-06", "kind": "card", "type": "custom:m3-clock-card", "text": "M3 Cards: drawn natively (wave 2)"},
     {"version": "2.41b3", "date": "2026-12-06", "kind": "card", "type": "custom:m3-time-card", "text": "M3 Cards: drawn natively (wave 2)"},
     {"version": "2.41b3", "date": "2026-12-06", "kind": "card", "type": "custom:m3-weather-card", "text": "M3 Cards: drawn natively (wave 2)"},

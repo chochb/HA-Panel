@@ -3,6 +3,19 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.41b4 (beta)
+
+- M3 Cards wave 3, drawn natively: gauge card (split semicircle for grid import/export or two entities, needle dial
+  with segments), group card (one shared frame, nested M3 cards lose their own), progress card (appliance states,
+  wavy bar, indeterminate segment, countdown from a timestamp), battery card (auto discovery, stages, expandable
+  healthy list), counter card (rolling digit cells, power chip, daily ticker, correction incl. utility_meter
+  calibrate), status card (hero, badge, grid and row layouts, rule list and presets, 24 h trend), timer card
+  (timer_list from HA 2026.12 with pause, +1 min, cancel), availability card (offline devices grouped by outage age,
+  outage start from history, integration filter chips, mute with durations), popup card (opens on its hash like a
+  Bubble pop-up) and search card (opens the entity search).
+- M3 cards that discover entities (battery, availability) now ask Home Assistant directly instead of relying on
+  the entities the dashboard already uses.
+
 ## 2.41b3 (beta)
 
 - M3 Cards wave 2, drawn natively: clock card (tiles, shapes, lockscreen, scallop, ring; date, alarm/sun chips, day
