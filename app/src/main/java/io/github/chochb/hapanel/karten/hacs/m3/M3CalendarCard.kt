@@ -155,7 +155,7 @@ object M3CalendarCard : CardType {
                     if (e.allDay) addView(M3.text(ctx, 9f * scale, 700, color).apply { text = M3.t(ctx, "calendar_all_day").uppercase(); letterSpacing = 0.03f }, lh(9f))
                     else { addView(M3.text(ctx, 12f * scale, 700).apply { text = timeFmt.format(Date(e.start)); fontFeatureSettings = "tnum" }, lh(12f))
                         addView(M3.text(ctx, 9f * scale, 400).apply { text = timeFmt.format(Date(e.end)); alpha = 0.4f; fontFeatureSettings = "tnum" }, lh(9f)) } },
-                    LinearLayout.LayoutParams(ctx.dpi(((if (h12) 62 else 44) * scale).toInt()), -1))
+                    LinearLayout.LayoutParams(ctx.dpi(((if (h12) 62 else 44) * scale).toInt()), -2).apply { gravity = Gravity.CENTER_VERTICAL })
                 addView(View(ctx).apply { background = M3.rounded(color, 2f, ctx) }, LinearLayout.LayoutParams(ctx.dpi(4), -1).apply { marginStart = ctx.dpi(10) })
                 addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
                     addView(M3.text(ctx, 12f * scale, 600, cal?.text ?: C.TEXT).apply { text = e.summary.replace('\n', ' '); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, lh(12f))
