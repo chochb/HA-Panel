@@ -262,10 +262,10 @@ object M3CameraCard : CardType {
                     addView(LinearLayout(ctx).apply { for (e in evs.take(card.optInt("max_events", 10))) { val col = KIND_COLOR.getValue(e.kind)
                         addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
                             addView(FrameLayout(ctx).apply { background = M3.rounded(M3.tint(col, 18f), 14f, ctx)
-                                addView(IconView(ctx, 26, false).apply { gravity = Gravity.CENTER; set(KIND_ICON.getValue(e.kind), M3.ink(col, M3.tint(col, 18f)), false) }, FrameLayout.LayoutParams(-1, -1)) },
+                                addView(IconView(ctx, 26, false).apply { gravity = Gravity.CENTER; set(KIND_ICON.getValue(e.kind), col, false) }, FrameLayout.LayoutParams(-1, -1)) },
                                 LinearLayout.LayoutParams(ctx.dpi(92), ctx.dpi(56)).apply { bottomMargin = ctx.dpi(4) })
-                            addView(M3.text(ctx, 12f, 600).apply { text = kindLabel(e.kind) })
-                            addView(M3.text(ctx, 11f, 400).apply { text = time(e.at); alpha = 0.65f })
+                            addView(M3.text(ctx, 13f, 600).apply { text = kindLabel(e.kind) })
+                            addView(M3.text(ctx, 12f, 400).apply { text = time(e.at); alpha = 0.65f })
                             setOnClickListener { MoreInfo.show(p, e.entity) } }, LinearLayout.LayoutParams(-2, -2).apply { if (childCount > 0) marginStart = ctx.dpi(10) }) } }) })
             }
         }

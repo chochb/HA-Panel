@@ -174,7 +174,7 @@ object M3ApplianceCard : CardType {
                                 alpha = if (dis) 0.4f else 1f; minimumHeight = ctx.dpi(50)
                                 setOnClickListener { if (!dis) callSel(id, o) } }, android.view.ViewGroup.LayoutParams(-1, ctx.dpi(50))) } }, M3.lp().apply { topMargin = ctx.dpi(6) }) })
                 }
-                "buttons" -> { val bs = objs("buttons"); if (bs.isNotEmpty()) f.add(M3Flow(ctx, ctx.dpi(8), ctx.dpi(8)).apply { bs.forEachIndexed { i, bc ->
+                "buttons" -> { val bs = objs("buttons"); if (bs.isNotEmpty()) f.add(LinearLayout(ctx).apply { bs.forEachIndexed { i, bc ->
                     val id = M3.str(bc, "entity"); val action = bc.optJSONObject("tap_action"); if (id == null && action == null) return@forEachIndexed
                     val dom = id?.substringBefore('.') ?: ""; val s = id?.let { p.state(it) }
                     val miss = id != null && (s == null || (if (dom in STATELESS) s.state == "unavailable" else missing(s.state)))
@@ -182,8 +182,8 @@ object M3ApplianceCard : CardType {
                     val col = M3.color(bc.opt("color")) ?: PALETTE[i % PALETTE.size]; val tint = M3.tint(col, 28f)
                     val nm = M3.str(bc, "name") ?: s?.attrs?.optString("friendly_name")?.ifEmpty { null } ?: id?.let { pretty(it.substringAfter('.')) } ?: ""
                     addView(M3Button(ctx, if (on) 13f else 22f, 13f) { if (!miss) M3.run(p, action ?: defaultAction(dom), id) }.apply {
-                        bind(if (on) col else tint, if (on) M3.on(col) else M3.ink(col, tint, 4.5), M3.str(bc, "icon"), nm.ifEmpty { null }, 18f); label.textSize = 14f; label.typeface = Theme.typeface(600)
-                        setPadding(ctx.dpi(14), 0, ctx.dpi(14), 0); alpha = if (miss) 0.4f else 1f }, android.view.ViewGroup.LayoutParams(-2, ctx.dpi(44))) } }) }
+                        bind(if (on) col else tint, if (on) M3.on(col) else M3.ink(col, tint, 4.5), M3.str(bc, "icon"), nm.ifEmpty { null }, 18f); label.textSize = 13f; label.typeface = Theme.typeface(600)
+                        setPadding(ctx.dpi(10), 0, ctx.dpi(10), 0); alpha = if (miss) 0.4f else 1f }, LinearLayout.LayoutParams(0, ctx.dpi(44), 1f).apply { if (childCount > 0) marginStart = ctx.dpi(6) }) } }) }
                 "chips" -> { val cs = objs("chips"); if (cs.isNotEmpty()) { val tiles = card.optString("chip_style") == "tile"
                     val flow = if (tiles) M3Flow(ctx, ctx.dpi(8), ctx.dpi(8), ctx.dpi(140), 0, true) else M3Flow(ctx, ctx.dpi(8), ctx.dpi(8))
                     for (cc in cs) { if (cc.has("heading")) { flow.addView(M3.text(ctx, 12f, 600).apply { text = cc.optString("heading"); alpha = 0.7f; tag = M3Flow.FULL }); continue }
@@ -198,13 +198,13 @@ object M3ApplianceCard : CardType {
                         if (tiles) flow.addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(8), ctx.dpi(4), ctx.dpi(14), ctx.dpi(4)); minimumHeight = ctx.dpi(56)
                             background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = ctx.dpf(18f); setColor(HaUi.alpha(M3.surface, 0.55f)); setStroke(1, 0x40646464) }
                             val well = M3.tint(col, 20f); addView(IconView(ctx, 20, false).apply { gravity = Gravity.CENTER; background = M3.rounded(well, 20f, ctx); set(icon, M3.ink(col, well), false) }, LinearLayout.LayoutParams(ctx.dpi(40), ctx.dpi(40)).apply { marginEnd = ctx.dpi(14) })
-                            addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(M3.text(ctx, 13f, 600).apply { this.text = nm.ifEmpty { id }; maxLines = 1 }); vt?.let { addView(M3.text(ctx, 12f, 400).apply { this.text = it; alpha = 0.7f; maxLines = 1 }) } })
+                            addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(M3.text(ctx, 15f, 700).apply { this.text = nm.ifEmpty { id }; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }); vt?.let { addView(M3.text(ctx, 13f, 400).apply { this.text = it; alpha = 0.7f; maxLines = 1 }) } })
                             setOnClickListener { M3.run(p, tap ?: JSONObject().put("action", "more-info"), id) } }, android.view.ViewGroup.LayoutParams(-1, -2))
                         else flow.addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0)
                             val bg = if (tap != null) M3.tint(col, 10f) else 0
-                            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = ctx.dpf(15f); setColor(bg); if (tap == null) setStroke(ctx.dpi(1), HaUi.alpha(C.TEXT, 0.18f)) }
+                            background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = ctx.dpf(15f); setColor(bg); if (tap == null) setStroke(ctx.dpi(1), HaUi.alpha(col, 0.4f)) }
                             addView(IconView(ctx, 16, false).apply { set(icon, M3.fill(col), false) }, LinearLayout.LayoutParams(ctx.dpi(16), ctx.dpi(16)).apply { marginEnd = ctx.dpi(6) })
-                            addView(M3.text(ctx, 13f, 500).apply { this.text = text; maxLines = 1 })
+                            addView(M3.text(ctx, 12f, 500).apply { this.text = text; maxLines = 1; setTextColor(M3.fill(col)) })
                             setOnClickListener { M3.run(p, tap ?: JSONObject().put("action", "more-info"), id) } }, android.view.ViewGroup.LayoutParams(-2, ctx.dpi(32)))
                     }
                     if (flow.childCount > 0) f.add(flow) } }
