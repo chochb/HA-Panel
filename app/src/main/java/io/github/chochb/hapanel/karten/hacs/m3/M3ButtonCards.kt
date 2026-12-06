@@ -67,7 +67,7 @@ object M3Chips {
             val st = id?.let { p.state(it) }
             val d = M3.domain(id)
             val un = st?.state == "unavailable"
-            val active = b.optBoolean("static_color") || (!un && (id == null || M3.isActive(id, st)))
+            val active = b.optBoolean("static_color") || (!un && (id != null && M3.isActive(id, st)))
             val override = st?.let { b.optJSONObject("state_colors")?.optString(it.state)?.ifEmpty { null } }
             val activeColor = M3.color(override) ?: if (b.optBoolean("use_entity_color")) (StateColor.stateColor(id ?: "", st) ?: C.PRIMARY)
                 else M3.color(b.opt("color")) ?: C.PRIMARY

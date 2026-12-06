@@ -109,12 +109,39 @@ object M3 {
         val ref = 0xFF1C1C1C.toInt()
         val want = contrast(over(ref, c, pct / 100f), ref)
         if (contrast(mixed, surf) >= want) return mixed
-        // Farbton behalten, dunkler bis zum Zielkontrast
-        val hsv = FloatArray(3); Color.colorToHSV(c, hsv)
-        var v = hsv[2]; var out = mixed
-        while (v > 0.05f) { v -= 0.05f; out = over(surf, Color.HSVToColor(floatArrayOf(hsv[0], min(1f, hsv[1] * 1.25f), v)), pct / 100f * 2.2f)
-            if (contrast(out, surf) >= want) break }
-        return out
+        return toneAt(c, surf, want, 1.25f)
+    }
+
+    /** toneAt (shared/contrast.ts): Farbton, Sättigung ×boost, Helligkeit (HSL) per Bisektion bis zum Zielkontrast. */
+    fun toneAt(c: Int, surf: Int, target: Double, boost: Float = 1f): Int {
+        val hsl = FloatArray(3); toHsl(c, hsl)
+        val s = (hsl[1] * boost).coerceIn(0f, 1f)
+        val sl = FloatArray(3).also { toHsl(surf, it) }[2]
+        val lighten = lum(surf) <= 0.5
+        fun at(l: Float) = contrast(fromHsl(floatArrayOf(hsl[0], s, l)), surf)
+        var lo = if (lighten) sl else 0f; var hi = if (lighten) 1f else sl
+        repeat(18) { val mid = (lo + hi) / 2; val ok = at(mid) >= target
+            if (lighten) { if (ok) hi = mid else lo = mid } else { if (ok) lo = mid else hi = mid } }
+        return fromHsl(floatArrayOf(hsl[0], s, if (lighten) hi else lo))
+    }
+
+    private fun toHsl(c: Int, out: FloatArray) {
+        val r = Color.red(c) / 255f; val g = Color.green(c) / 255f; val b = Color.blue(c) / 255f
+        val mx = max(r, max(g, b)); val mn = min(r, min(g, b)); val l = (mx + mn) / 2; val d = mx - mn
+        var h = 0f; var s = 0f
+        if (d > 0f) {
+            s = if (l > 0.5f) d / (2 - mx - mn) else d / (mx + mn)
+            h = when (mx) { r -> ((g - b) / d + (if (g < b) 6 else 0)); g -> (b - r) / d + 2; else -> (r - g) / d + 4 } * 60f
+        }
+        out[0] = h; out[1] = s; out[2] = l
+    }
+    private fun fromHsl(hsl: FloatArray): Int {
+        val h = hsl[0] / 360f; val s = hsl[1]; val l = hsl[2]
+        if (s == 0f) { val v = (l * 255).roundToInt(); return Color.rgb(v, v, v) }
+        val q = if (l < 0.5f) l * (1 + s) else l + s - l * s; val p = 2 * l - q
+        fun hue(t0: Float): Float { var t = t0; if (t < 0) t += 1; if (t > 1) t -= 1
+            return when { t < 1f / 6 -> p + (q - p) * 6 * t; t < 0.5f -> q; t < 2f / 3 -> p + (q - p) * (2f / 3 - t) * 6; else -> p } }
+        return Color.rgb((hue(h + 1f / 3) * 255).roundToInt(), (hue(h) * 255).roundToInt(), (hue(h - 1f / 3) * 255).roundToInt())
     }
 
     /** foregroundOn: fg auf bg mindestens target lesbar; sonst Richtung Schwarz/Weiß verschoben. */
