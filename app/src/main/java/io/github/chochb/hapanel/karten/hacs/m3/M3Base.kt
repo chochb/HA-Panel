@@ -34,6 +34,14 @@ import kotlin.math.sin
  * Tönungen (tintOn): Farbe x % über der Kartenfläche; Schrift darauf mit Mindestkontrast 3 (foregroundOn).
  */
 object M3 {
+    /** 12-hour display like HA (uses12Hour): card time_format, else profile time_format, else locale pattern. */
+    fun use12h(card: JSONObject, ctx: Context): Boolean = when (card.optString("time_format").ifEmpty { I18n.timeFormat }) {
+        "12" -> true
+        "24" -> false
+        "system" -> !android.text.format.DateFormat.is24HourFormat(ctx)
+        else -> ((android.icu.text.DateFormat.getTimeInstance(android.icu.text.DateFormat.SHORT, I18n.locale) as? java.text.SimpleDateFormat)?.toPattern().orEmpty()).let { it.contains('h') || it.contains('K') }
+    }
+
     // tokens.ts PALETTE
     const val OFF = 0xFF888780.toInt()
     const val HEAT = 0xFFE57368.toInt()

@@ -100,8 +100,8 @@ object Visibility {
                 }
                 for (k in o.keys()) {
                 val v = o.opt(k)
-                if ((k == "entity" || k == "entity_id" || k == "image_entity" || k == "source_player" || k == "trigger_entity") && v is String && v.contains('.')) out += v
-                else if ((k == "entity_id" || k == "entities") && v is JSONArray) {
+                if ((k == "entity" || k == "entity_id" || k.endsWith("_entity") || k == "source_player") && v is String && v.contains('.') && !v.contains(' ')) out += v
+                else if ((k == "entity_id" || k == "entities" || k.endsWith("_entities")) && v is JSONArray) {
                     for (i in 0 until v.length()) {
                         val e = v.opt(i)
                         if (e is String && e.contains('.')) out += e else collectEntities(e, out)

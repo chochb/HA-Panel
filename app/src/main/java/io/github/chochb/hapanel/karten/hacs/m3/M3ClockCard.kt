@@ -57,15 +57,14 @@ object M3ClockCard : CardType {
         val accent = M3.color(card.opt("accent_color")) ?: M3.HOME
         val secondary = M3.color(card.opt("secondary_color")) ?: M3.LIGHT
         val zone = M3.str(card, "time_zone")?.let { z -> TimeZone.getTimeZone(z).takeIf { it.id == z } } ?: TimeZone.getDefault()
-        val tf = card.optString("time_format", "auto")
-        val twelve = if (tf == "auto") !android.text.format.DateFormat.is24HourFormat(ctx) else tf == "12"
+        val twelve = M3.use12h(card, ctx)
         val loc = java.util.Locale.forLanguageTag(I18n.lang.ifEmpty { "de" })
         fun hm(ms: Long, z: TimeZone = zone): String = java.text.SimpleDateFormat(if (twelve) "h:mm" else "HH:mm", loc).apply { timeZone = z }.format(java.util.Date(ms))
 
         val face = Face(ctx, card, accent, secondary, zone, twelve)
         f.add(face, LinearLayout.LayoutParams(-1, -2))
         val style = face.style
-        val date = M3.text(ctx, 14f, 600).apply { gravity = Gravity.CENTER; alpha = 0.7f }
+        val date = M3.text(ctx, 14f, 600).apply { gravity = Gravity.CENTER }
         if (card.optBoolean("show_date", true) && style != "ring") f.add(date)
 
         // Extras
@@ -73,13 +72,17 @@ object M3ClockCard : CardType {
         val chips = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         val progTrack = View(ctx); val progFill = View(ctx)
         val prog = android.widget.FrameLayout(ctx).apply { addView(progTrack, android.widget.FrameLayout.LayoutParams(-1, -1)); addView(progFill, android.widget.FrameLayout.LayoutParams(0, -1)) }
-        val progLabel = M3.text(ctx, 11f, 600).apply { alpha = 0.7f; gravity = Gravity.CENTER }
+        val progLabel = M3.text(ctx, 11f, 600).apply { gravity = Gravity.CENTER }
         val zonesRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         extras.addView(chips, LinearLayout.LayoutParams(-2, -2))
         extras.addView(prog, LinearLayout.LayoutParams(-1, ctx.dpi(5)).apply { topMargin = ctx.dpi(6) })
         extras.addView(progLabel, LinearLayout.LayoutParams(-2, -2).apply { topMargin = ctx.dpi(4) })
         extras.addView(zonesRow, LinearLayout.LayoutParams(-2, -2).apply { topMargin = ctx.dpi(6) })
         f.add(extras)
+        extras.addOnLayoutChangeListener { _, l, _, r, _, _, _, _, _ ->
+            val w = min(r - l, ctx.dpi(240)); val lp = prog.layoutParams
+            if (w > 0 && lp.width != w) { lp.width = w; prog.post { prog.requestLayout() } }
+        }
         val chipBg = M3.tint(accent, 12f); val chipInk = M3.ink(accent, chipBg, 4.5)
         progTrack.background = M3.rounded(M3.tint(C.TEXT, 9f), 3f, ctx)
         progFill.background = M3.rounded(M3.ink(secondary, M3.surface), 3f, ctx)
