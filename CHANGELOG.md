@@ -3,6 +3,17 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.35b3 (beta)
+
+Needs integration 1.4.0b4:
+- Grafit (`custom:grafit`) drawn natively: room, glance, home, key and media cards with the Grafit look (keys with
+  LED, signal border, offline dashed, "+N more"), live clock, transport, player list and volume slider. Taps run the
+  same actions as in the browser (confirm twice for locks and alarms).
+- Live updates: Grafit cards refresh from the integration as soon as a watched entity changes.
+- Automatic sections: view and section strategies (common controls, device, entities) in normal dashboards.
+- Tile features inline width, narrow media playback, logbook names and lock commands as in HA 2026.12.
+- Icons by value range (`getIconFromRange`); SVG glyphs use the root attributes (stroke, fill).
+
 ## 2.35b1 (beta)
 
 Needs integration 1.4.0b1:
