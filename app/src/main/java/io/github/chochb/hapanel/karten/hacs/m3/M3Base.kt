@@ -569,6 +569,10 @@ class M3Row(ctx: Context, heightDp: Int = 48, private val radiusDp: Float = 16f,
 
     fun bindBg(c: Int? = null) { bg.setColor(c ?: M3.wash); invalidate() }
 
+    /** Ecken einzeln (oben links, oben rechts, unten rechts, unten links) in dp, für verbundene Gruppen. */
+    fun setCorners(tl: Float, tr: Float, br: Float, bl: Float) { val d = context.resources.displayMetrics.density
+        bg.cornerRadii = floatArrayOf(tl * d, tl * d, tr * d, tr * d, br * d, br * d, bl * d, bl * d); bar.cornerRadii = bg.cornerRadii; invalidate() }
+
     fun bindBar(frac: Float?, color: Int) { barFrac = frac?.coerceIn(0f, 1f); bar.setColor(M3.tint(color, 16f)); invalidate() }
 
     fun hideIcon() { iconBoxView.visibility = GONE; (middle.layoutParams as LayoutParams).marginStart = 0 }
