@@ -120,7 +120,7 @@ object M3RoomCard : CardType {
                         ?.let { if (it.length > 16) it.take(15) + "…" else it } ?: M3.t(ctx, "room_state_on")
                 }
                 "cover" -> { val pos = a.optDouble("current_position", Double.NaN)
-                    if (state == "closed" || pos == 0.0) M3.t(ctx, "room_state_closed") else if (!pos.isNaN() && pos < 100) "${pos.roundToInt()} %" else Ha.stateText(eid, s) }
+                    if (state == "closed" || pos == 0.0) M3.t(ctx, "room_state_closed") else if (!pos.isNaN() && pos < 100) "${pos.roundToInt()} %" else M3.t(ctx, "open") }
                 "vacuum" -> Ha.stateText(eid, s)
                 "lock" -> M3.t(ctx, if (state == "locked") "room_state_locked" else "room_state_unlocked")
                 else -> if (state == "on") M3.t(ctx, "room_state_on") else off

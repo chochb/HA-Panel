@@ -3,6 +3,16 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.41b3 (beta)
+
+- M3 Cards wave 2, drawn natively: clock card (tiles, shapes, lockscreen, scallop, ring; date, alarm/sun chips, day
+  progress, extra zones), time card (stepper, wheel, compact; presets, apply/revert), weather card (clock, header with
+  chips, hourly curve with rain bars and sun markers, daily rows coloured by temperature, collapsible), room card (area
+  discovery like HA, sensor chips, category tiles with per-device list, nested cards, fold pill, presence tint) and
+  media card (full, compact and mini playing layouts, wavy progress and volume, artwork colour, sources, library).
+- 12/24-hour display of M3 cards follows the Home Assistant profile; entities referenced by `*_entity` keys are
+  subscribed automatically.
+
 ## 2.41b2 (beta)
 
 - M3 Cards fine-tuning after a side-by-side check against Home Assistant: tints and ink on light themes now keep the
