@@ -136,7 +136,7 @@ object M3MultiGraphCard : CardType {
         }
     }
 
-    private fun historySeries(a: JSONArray?, start: Long): Series {
+    fun historySeries(a: JSONArray?, start: Long): Series {
         val t = ArrayList<Long>(); val v = ArrayList<Double?>()
         var lo: Double? = null; var hi: Double? = null
         if (a != null) for (i in 0 until a.length()) {
@@ -149,7 +149,7 @@ object M3MultiGraphCard : CardType {
         return Series(t.toLongArray(), v.toTypedArray(), lo, hi)
     }
 
-    private fun statSeries(a: JSONArray?, start: Long): Series? {
+    fun statSeries(a: JSONArray?, start: Long): Series? {
         if (a == null || a.length() == 0) return null
         val t = ArrayList<Long>(); val v = ArrayList<Double?>()
         var end: Long? = null; var lo: Double? = null; var hi: Double? = null
@@ -170,7 +170,7 @@ object M3MultiGraphCard : CardType {
         return Series(t.toLongArray(), v.toTypedArray(), lo, hi)
     }
 
-    private fun appendLive(s: Series, now: Long, x: Double?): Series {
+    fun appendLive(s: Series, now: Long, x: Double?): Series {
         if (s.v.isNotEmpty() && s.v.last() == x) return s
         if (s.t.isNotEmpty() && now < s.t.last()) return s
         return Series(s.t + now, s.v + x, if (x != null) min(s.min ?: x, x) else s.min, if (x != null) max(s.max ?: x, x) else s.max)
