@@ -188,7 +188,9 @@ internal fun MainActivity.buildPageInner(view: JSONObject, p: Panel): LinearLayo
         // sticky bottom: var(--row-gap), in hui-sections-view = --ha-view-sections-row-gap (24)
         val bottomGap = dpi(rowGap)
         fun place() {
-            if (spacer.layoutParams.height != box.height) { spacer.layoutParams = spacer.layoutParams.apply { height = box.height }; return }
+            // Platz am Ende = Fußzeile + Abstand über dem unteren Rand (sticky bottom), sonst liegt sie am Ende über der letzten Karte
+            val need = box.height + bottomGap
+            if (spacer.layoutParams.height != need) { spacer.layoutParams = spacer.layoutParams.apply { height = need }; return }
             val flow = col.top + spacer.top - scroll.scrollY
             val stuck = holder.height - box.height - bottomGap
             box.translationY = minOf(flow, stuck).toFloat()

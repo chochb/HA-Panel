@@ -321,7 +321,8 @@ object M3DetailCard : CardType {
                 for (id in ids) { val s = p.state(id)!!; val acc = accentOf(null, id, s)
                     val num = s.state !in MISSING && s.state.trim().toDoubleOrNull()?.isFinite() == true
                     val unit = s.attrs.optString("unit_of_measurement").ifEmpty { null }
-                    val value = if (s.state in MISSING) "—" else if (num) fmt(s.state.toDouble(), decimals(id, s)) + (unit?.let { " $it" } ?: "") else stateText(id, s)
+                    val tsMs = if (s.attrs.optString("device_class") == "timestamp") try { java.time.OffsetDateTime.parse(s.state).toInstant().toEpochMilli() } catch (e: Exception) { null } else null
+                    val value = if (s.state in MISSING) "—" else if (tsMs != null) when2(tsMs) else if (num) fmt(s.state.toDouble(), decimals(id, s)) + (unit?.let { " $it" } ?: "") else stateText(id, s)
                     val well = M3.tint(acc, 20f)
                     addView(LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0)
                         background = M3.rounded(btnBg, 15f, ctx)

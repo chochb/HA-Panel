@@ -22,7 +22,7 @@ object AreaCard : CardType {
     override val types = setOf("area")
     override val specs = mapOf("area" to """
         {"keys": ["area", "name", "display_type", "show_camera", "sensor_classes", "alert_classes", "exclude_entities",
-                  "navigation_path", "tap_action", "image_tap_action", "features", "features_position", "vertical", "color", "aspect_ratio"],
+                  "navigation_path", "tap_action", "image_tap_action", "features", "features_position", "vertical", "color", "aspect_ratio", "hp"],
          "values": {"display_type": {"allowed": ["picture", "icon", "camera", "compact"]}},
          "partial": {"camera_view": {"en": "Camera shown as still image (no live stream)", "de": "Kamera als Standbild (kein Live-Stream)"}}}
     """.trimIndent())

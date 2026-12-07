@@ -30,7 +30,7 @@ object M3CoverCard : CardType {
     override val types = setOf("custom:m3-cover-card", "custom:m3-cover-card-mini")
     override val specs = mapOf(
         "custom:m3-cover-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "button_layout", "card_background", "card_version", "corners", "detail_mode", "device_class", "down_entity", "entities", "entity", "entity_type", "glass_background", "icon", "invert_position", "mode", "name", "preview_style", "radius", "row_tap_action", "secondary_text_color", "shape_by_state", "show_master", "show_preview", "slider_style", "stop_entity", "text_color", "tilt_step", "travel_time", "up_entity"]}""",
-        "custom:m3-cover-card-mini" to """{"keys": ["button_layout", "device_class", "down_entity", "entities", "entity", "entity_type", "invert_position", "mode", "preview_style", "row_tap_action", "shape_by_state", "show_master", "show_preview", "slider_style", "stop_entity", "tilt_step", "travel_time", "up_entity"]}""")
+        "custom:m3-cover-card-mini" to """{"keys": ["button_layout", "device_class", "down_entity", "entities", "entity", "entity_type", "invert_position", "mode", "name", "preview_style", "row_tap_action", "shape_by_state", "show_master", "show_preview", "slider_style", "stop_entity", "tilt_step", "travel_time", "up_entity"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 

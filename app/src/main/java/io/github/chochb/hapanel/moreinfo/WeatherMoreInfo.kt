@@ -148,7 +148,7 @@ object WeatherMoreInfo {
                     hourly -> d?.let { tf.format(it) } ?: ""
                     else -> d?.let { wf.format(it) } ?: ""
                 }
-                item.addView(text(ctx, 14f, if (withHeader) C.DIM else C.TEXT).apply { text = label })
+                item.addView(text(ctx, 14f, if (withHeader) C.DIM else C.TEXT).apply { text = label }, wrap())
                 val cond = o.optString("condition")
                 if (cond.isNotEmpty()) {
                     val box = FrameLayout(ctx).apply { setPadding(0, ctx.dpi(4), 0, ctx.dpi(4)) }
@@ -157,11 +157,11 @@ object WeatherMoreInfo {
                     if (wi.set(cond, night)) box.addView(wi, FrameLayout.LayoutParams(ctx.dpi(40), ctx.dpi(40)))
                     else box.addView(IconView(ctx, 40, false).apply { set("mdi:" + (Ha.WEATHER_ICON[cond] ?: "weather-partly-cloudy"), C.TEXT, false) },
                         FrameLayout.LayoutParams(ctx.dpi(40), ctx.dpi(40)))
-                    item.addView(box)
+                    item.addView(box, wrap())
                 }
                 item.addView(text(ctx, 16f, C.TEXT).apply { text = if (t.isNaN()) "—" else num(t) + "°" },
                     LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = ctx.dpi(4); bottomMargin = ctx.dpi(4) })
-                if (!tl.isNaN()) item.addView(text(ctx, 14f, C.DIM).apply { text = num(tl) + "°" })
+                if (!tl.isNaN()) item.addView(text(ctx, 14f, C.DIM).apply { text = num(tl) + "°" }, wrap())
                 list.addView(item)
             }
         }
@@ -222,6 +222,12 @@ object WeatherMoreInfo {
             append(g, MdiSpan(ctx, 20f), android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE); append(" "); append(s)
         }
     }
+
+    // Spalten der Vorhersage: Kinder ausdruecklich WRAP. LinearLayout(VERTICAL) gibt sonst MATCH_PARENT vor;
+    // bei WRAP-Breite zaehlt dann nur die Temperatur (eigene WRAP-Params) und Tag, Symbol, Tiefstwert werden
+    // auf deren Breite gezwungen ("…", halbe Symbole, "-0,…").
+    private fun wrap() = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        .apply { gravity = Gravity.CENTER_HORIZONTAL }
 
     private fun text(ctx: Context, sp: Float, col: Int) = TextView(ctx).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, sp); setTextColor(col); maxLines = 1
