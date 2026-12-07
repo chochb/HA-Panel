@@ -33,6 +33,9 @@ wird nicht von Hand installiert.
   Energie; simon42- und Grafit-Karten zeichnet die App nativ mit Live-Werten.
 - Unterseiten: Wischen nach rechts oder runde Zurück-Taste; verlinkte Unterseiten werden im Leerlauf vorgebaut und
   öffnen sofort (Anzahl je Display in HA einstellbar).
+- **M3 Cards:** alle 65 Material-3-Karten und das Badge von [j0sp0r/m3-cards](https://github.com/j0sp0r/m3-cards)
+  nativ aus demselben YAML – Licht, Klima, Wetter, Räume, Medien, Energie, Sicherheit, Saugroboter, Fernbedienung,
+  3D-Drucker, Auto, Navigationsleiste und mehr ([Details und bekannte Lücken](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/M3-Cards.md)).
 - Custom Cards: Mushroom (alle Karten), Bubble Card, button-card, clock-weather-card, vacuum-card,
   berlin-transport-card; weitere Kartentypen als JSON-[Kartenpakete](cards/README.md).
 - HA-Themes, Hell/Dunkel, eigene Symbolsätze.
@@ -68,6 +71,8 @@ Aufgenommen an unseren eigenen Displays (Shelly Wall Display XL) mit einer neutr
 ![Links: zwei Live-Aktivitäten mit Fortschritt und Countdown; rechts: dieselben Aktivitäten als Live-Badges](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/screens/live-activities.jpg)
 
 ![Schoner: Digitaluhr, Wetterfoto mit Analoguhr, Schnee-Animation, Gewitter mit Regen und Blitz](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/screens/screensaver.jpg)
+
+![M3 Cards nativ gezeichnet: Ansichten Start, Energie, Status und Geräte](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/screens/m3-overview-light.jpg)
 
 ![Übersicht der unterstützten Karten in farbigen Gruppen](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/screens/cards-overview.png)
 
