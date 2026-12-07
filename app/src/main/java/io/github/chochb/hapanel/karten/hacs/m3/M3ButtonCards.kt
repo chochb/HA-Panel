@@ -43,7 +43,7 @@ object M3Chips {
         return any || M3.isActive(id, st)
     }
 
-    class Chip(val p: Panel, val b: JSONObject, val shaped: Boolean) : LinearLayout(p.act) {
+    class Chip(val p: Panel, val b: JSONObject, val shaped: Boolean, val card: JSONObject? = null) : LinearLayout(p.act) {
         val id = M3.str(b, "entity")
         private val bg = GradientDrawable()
         val icon = IconView(context, 18, false)
@@ -101,7 +101,7 @@ object M3Chips {
     /** Reihe: wrap = Umbruch, sonst waagerecht scrollbar; justify start/center/end/space-between; stretch true/smart. */
     fun row(p: Panel, buttons: List<JSONObject>, wrap: Boolean, justify: String, stretch: Any?, shaped: Boolean): View {
         val ctx = p.act
-        val chips = buttons.map { Chip(p, it, shaped) }
+        val chips = buttons.map { Chip(p, it, shaped, card) }
         if (wrap) {
             val w = M3Wrap(ctx, 8, justify == "center")
             chips.forEach { w.addView(it, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ctx.dpi(34))); it.bind() }
