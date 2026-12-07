@@ -3,6 +3,16 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.44b1 (beta)
+
+- Grafit (automatic dashboard): no more "cannot display" findings for grafit-room/-card/-glance/-media/-columns.
+- Grafit columns are assigned like the card does (best balance of the column ends), so rooms sit in the same
+  columns as in the browser.
+- Grafit glance from 600 dp: lists in columns, sources beside consumers (energy), the dot before the value; type
+  size follows the card width like Grafit's size classes; bold titles.
+- Grafit media: cover art, player list with the card's LEDs.
+- Needs integration 2.3.0b1 for agenda, to-dos and forecast in Grafit.
+
 ## 2.43 (2026-12-07)
 
 Stable release of 2.43b1:
