@@ -94,13 +94,13 @@ object TimerListCardType : CardType {
             card.optString("title").ifEmpty { null }?.let { addView(cardHeader(ctx, it)) }
             val content = LinearLayout(ctx).apply { orientation = VERTICAL; setPadding(ctx.space(4), ctx.space(4), ctx.space(4), ctx.space(4)) }
             addView(content, LayoutParams(MATCH, WRAP))
-            // ha-button appearance filled, volle Breite, Symbol + davor
+            // ha-button appearance filled (Variante brand, normal = getönt), volle Breite, Symbol + davor
             create = TextView(ctx).apply {
                 text = "+  " + I18n.s(R.string.timer_add); haFont("m", 14f, "var(--ha-font-weight-action, var(--ha-font-weight-medium))"); gravity = Gravity.CENTER
-                setTextColor(Theme.parse("var(--ha-color-on-primary-loud, #ffffff)") ?: android.graphics.Color.WHITE)
+                setTextColor(Theme.parse("var(--ha-color-on-primary-normal)") ?: C.PRIMARY)
                 val h = ctx.dpf(Theme.len("var(--ha-button-height, 40px)") ?: 40f)
                 minHeight = h.toInt()
-                background = pressBg(ctx, Theme.parse("var(--ha-color-fill-primary-loud-resting)") ?: C.PRIMARY, HaUi.alpha(C.PRIMARY, 0.8f), h / ctx.resources.displayMetrics.density / 2)
+                background = pressBg(ctx, Theme.parse("var(--ha-color-fill-primary-normal-resting)") ?: HaUi.alpha(C.PRIMARY, 0.15f), HaUi.alpha(C.PRIMARY, 0.25f), h / ctx.resources.displayMetrics.density / 2)
                 setOnClickListener { showCreate() }
             }
             content.addView(create, LayoutParams(MATCH, WRAP).apply { bottomMargin = ctx.space(4) })
