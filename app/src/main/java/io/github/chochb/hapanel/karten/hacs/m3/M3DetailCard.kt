@@ -375,7 +375,7 @@ object M3DetailCard : CardType {
                     if (embedded == null) addView(M3.text(ctx, 18f, 700, C.TEXT, 2).apply { text = title }) }, LinearLayout.LayoutParams(0, -2, 1f))
                 addView(FrameLayout(ctx).apply { background = M3.rounded(M3.tint(C.TEXT, 5f), 13f, ctx)
                     addView(IconView(ctx, 18, false).apply { gravity = Gravity.CENTER; set("mdi:cog-outline", C.TEXT, false) }, FrameLayout.LayoutParams(-1, -1))
-                    setOnClickListener { val e = entity; if (inSheet) M3DetailSheet.close { MoreInfo.show(p, e) } else MoreInfo.show(p, e) } }, LinearLayout.LayoutParams(ctx.dpi(34), ctx.dpi(34)).apply { marginStart = ctx.dpi(12) })
+                    setOnClickListener { val e = entity; if (inSheet) M3DetailSheet.close { MoreInfo.showStandard(p, e) } else MoreInfo.showStandard(p, e) } }, LinearLayout.LayoutParams(ctx.dpi(34), ctx.dpi(34)).apply { marginStart = ctx.dpi(12) })
                 if (inSheet) addView(FrameLayout(ctx).apply { background = M3.rounded(M3.tint(C.TEXT, 5f), 17f, ctx); contentDescription = t("detail_close")
                     addView(IconView(ctx, 18, false).apply { gravity = Gravity.CENTER; set("mdi:close", C.TEXT, false) }, FrameLayout.LayoutParams(-1, -1))
                     setOnClickListener { M3DetailSheet.close() } }, LinearLayout.LayoutParams(ctx.dpi(34), ctx.dpi(34)).apply { marginStart = ctx.dpi(8) })

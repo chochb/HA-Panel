@@ -39,14 +39,18 @@ object M3DetailSheet {
 
     val isOpen: Boolean get() = dialog?.isShowing == true
 
-    fun sheetMode(card: JSONObject?): Boolean = card?.optString("detail_mode") == "sheet"
+    /** detail_mode der Karte; ohne Angabe ab 2.47 der Stil des Displays („M3“ = Blatt). */
+    fun sheetMode(card: JSONObject?): Boolean {
+        val m = card?.optString("detail_mode").orEmpty()
+        return if (m.isNotEmpty()) m == "sheet" else Screen.cardStyle == "m3"
+    }
 
     /** openEntityDetail: Blatt oder Mehr-Infos. */
     fun open(p: Panel, card: JSONObject?, id: String?) {
         if (id.isNullOrEmpty()) return
         if (isOpen) { route(p, id); return }
-        if (card != null && sheetMode(card) && M3DetailCard.kind(id, p.state(id)) != null) show(p, id, card)
-        else MoreInfo.show(p, id)
+        if (sheetMode(card) && M3DetailCard.kind(id, p.state(id)) != null) show(p, id, card ?: JSONObject())
+        else MoreInfo.showStandard(p, id)
     }
 
     /** _onInnerMoreInfo: Tipp im offenen Blatt. */
@@ -54,7 +58,7 @@ object M3DetailSheet {
         val h = host
         if (h != null && id == h.current()) return
         if (h != null && M3DetailCard.kind(id, p.state(id)) != null) { h.switchTo(id); return }
-        close { MoreInfo.show(p, id) }
+        close { MoreInfo.showStandard(p, id) }
     }
 
     /** Blatt schließen (animiert), danach [then]. */
@@ -71,7 +75,7 @@ object M3DetailSheet {
         val prev = p.scope
         p.scope = own
         val card = try { M3DetailCard.create(cfg, p) } catch (e: Exception) { null } finally { p.scope = prev }
-        if (card == null) { own.forEach { it() }; MoreInfo.show(p, id); return }
+        if (card == null) { own.forEach { it() }; MoreInfo.showStandard(p, id); return }
         var me: Dialog? = null
         val sh = M3Sheet.present(p, opener, card, own, onDismiss = { if (dialog === me) { dialog = null; host = null; closeFn = { it?.invoke() }; toTopFn = {} } })
         me = sh.dialog

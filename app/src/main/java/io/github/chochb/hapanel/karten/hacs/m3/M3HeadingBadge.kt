@@ -140,6 +140,15 @@ object M3Badge {
     const val TYPE = "custom:m3-badge"
     const val SPEC = """{"keys": ["color", "entity", "hold_action", "icon", "layout", "name", "show_icon", "show_name", "show_state", "states", "tap_action"]}"""
 
+    /** Entitäts-Badge von HA als m3-badge (Stil „M3“ des Displays, ab 2.47): gemeinsame Schlüssel bleiben, Farbe „state“ entfällt. */
+    fun fromEntityBadge(c: JSONObject): JSONObject {
+        val b = JSONObject().put("type", TYPE)
+        for (k in listOf("entity", "icon", "show_name", "show_state", "show_icon", "tap_action", "hold_action", "double_tap_action", "visibility")) c.opt(k)?.let { b.put(k, it) }
+        (c.opt("name") as? String)?.let { b.put("name", it) }
+        c.optString("color").takeIf { it.isNotEmpty() && it != "state" && it != "none" }?.let { b.put("color", it) }
+        return b
+    }
+
     fun create(b: JSONObject, p: Panel): View? {
         val id = M3.str(b, "entity") ?: return null
         val ctx = p.act
