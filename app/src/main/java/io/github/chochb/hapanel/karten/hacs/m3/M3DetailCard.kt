@@ -347,7 +347,7 @@ object M3DetailCard : CardType {
             val bigToggle = k == "control" && (M3.str(card, "control_card") ?: "auto") == "auto" && dom in setOf("switch", "input_boolean")
             val ctrlCfg = if (k == "control" && !bigToggle && M3.str(card, "control_card") != "none") (if (own()) card.optJSONObject("control_card") else null) ?: defaultControl(entity) else null
             var embedded: View? = null
-            if (ctrlCfg != null) { M3.groupDepth++; try { embedded = Cards.create(ctrlCfg, p) } catch (e: Exception) { } finally { M3.groupDepth-- } }
+            if (ctrlCfg != null) { try { embedded = Cards.create(ctrlCfg, p) } catch (e: Exception) { } }
 
             // Kopf
             val (en, dn, an) = Registry.nameParts(entity)
