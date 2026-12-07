@@ -9,7 +9,7 @@ import org.json.JSONObject
  */
 object M3GroupCard : CardType {
     override val types = setOf("custom:m3-group-card")
-    override val specs = mapOf("custom:m3-group-card" to """{"keys": ["card_background", "card_version", "cards", "corners", "gap", "glass_background", "radius"]}""")
+    override val specs = mapOf("custom:m3-group-card" to """{"keys": ["card_background", "card_version", "cards", "corners", "detail_mode", "gap", "glass_background", "radius"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 

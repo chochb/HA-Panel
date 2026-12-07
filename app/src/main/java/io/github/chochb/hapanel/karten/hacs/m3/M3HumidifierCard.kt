@@ -31,7 +31,7 @@ import kotlin.math.sin
  */
 object M3HumidifierCard : CardType {
     override val types = setOf("custom:m3-humidifier-card")
-    override val specs = mapOf("custom:m3-humidifier-card" to """{"keys": ["accent_color", "action_entity", "active_fill", "animation", "card_background", "card_version", "collapse_memory", "collapse_state_entity", "collapsible", "controls", "corners", "current_entity", "default_collapsed", "device_kind", "entity", "fan_entity", "fan_steps", "fold_when_idle", "glass_background", "humidity_step", "icon", "layout", "max_humidity", "min_humidity", "mode_entity", "mode_style", "modes", "name", "radius", "scroll_duration", "scroll_on_expand", "secondary_text_color", "sensors", "shape_by_state", "tank_entity", "tank_full", "tank_style", "tank_warn", "target_entity", "text_color"]}""")
+    override val specs = mapOf("custom:m3-humidifier-card" to """{"keys": ["accent_color", "action_entity", "active_fill", "animation", "card_background", "card_version", "collapse_memory", "collapse_state_entity", "collapsible", "controls", "corners", "current_entity", "default_collapsed", "detail_mode", "device_kind", "entity", "fan_entity", "fan_steps", "fold_when_idle", "glass_background", "humidity_step", "icon", "layout", "max_humidity", "min_humidity", "mode_entity", "mode_style", "modes", "name", "radius", "scroll_duration", "scroll_on_expand", "secondary_text_color", "sensors", "shape_by_state", "tank_entity", "tank_full", "tank_style", "tank_warn", "target_entity", "text_color"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 

@@ -22,7 +22,7 @@ import org.json.JSONObject
  */
 object M3TodoCard : CardType {
     override val types = setOf("custom:m3-todo-card")
-    override val specs = mapOf("custom:m3-todo-card" to """{"keys": ["accent_color", "accent_opacity", "add_position", "animation", "card_background", "card_version", "corners", "entities", "entity", "exclude_area", "exclude_entities", "exclude_labels", "glass_background", "group_by_category", "icon", "include_area", "include_labels", "max_quick_add", "name", "prevent_duplicates", "quick_add", "quick_add_mode", "radius", "reorderable", "secondary_text_color", "show_clear_completed", "show_completed", "text_color"]}""")
+    override val specs = mapOf("custom:m3-todo-card" to """{"keys": ["accent_color", "accent_opacity", "add_position", "animation", "card_background", "card_version", "corners", "detail_mode", "entities", "entity", "exclude_area", "exclude_entities", "exclude_labels", "glass_background", "group_by_category", "icon", "include_area", "include_labels", "max_quick_add", "name", "prevent_duplicates", "quick_add", "quick_add_mode", "radius", "reorderable", "secondary_text_color", "show_clear_completed", "show_completed", "text_color"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 

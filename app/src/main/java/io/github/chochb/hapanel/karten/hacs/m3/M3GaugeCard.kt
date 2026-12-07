@@ -24,7 +24,7 @@ import kotlin.math.sin
  */
 object M3GaugeCard : CardType {
     override val types = setOf("custom:m3-gauge-card")
-    override val specs = mapOf("custom:m3-gauge-card" to """{"keys": ["animation", "card_background", "card_version", "corners", "entity", "glass_background", "icon", "label_a", "label_b", "label_negative", "label_positive", "max", "min", "name", "radius", "secondary", "secondary_text_color", "segment_a_color", "segment_a_opacity", "segment_b_color", "segments", "show_needle", "show_ticks", "show_unit", "show_value", "source", "style", "subtitle", "text_color", "tick_count", "track_color", "unit", "value_a_entity", "value_b_entity"]}""")
+    override val specs = mapOf("custom:m3-gauge-card" to """{"keys": ["animation", "card_background", "card_version", "corners", "detail_mode", "entity", "glass_background", "icon", "label_a", "label_b", "label_negative", "label_positive", "max", "min", "name", "radius", "secondary", "secondary_text_color", "segment_a_color", "segment_a_opacity", "segment_b_color", "segments", "show_needle", "show_ticks", "show_unit", "show_value", "source", "style", "subtitle", "text_color", "tick_count", "track_color", "unit", "value_a_entity", "value_b_entity"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(6, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
