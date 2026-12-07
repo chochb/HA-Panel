@@ -193,7 +193,11 @@ object M3DetailSheet {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
             clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            // Vollbild der App beibehalten (keine Systemleisten durch das Dialogfenster)
+            // Vollbild der App beibehalten: Fenster bis an die Ränder, beim Zeigen nicht fokussierbar (sonst holt
+            // Android die Systemleisten zurück), Leisten-Flags der Activity übernehmen; Fokus nach show() zurück
+            addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_FULLSCREEN or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+            @Suppress("DEPRECATION")
             p.act.window?.decorView?.systemUiVisibility?.let { decorView.systemUiVisibility = it }
         }
         d.setOnDismissListener {
@@ -206,6 +210,7 @@ object M3DetailSheet {
         // Bildschirm-Aus/Ansichtswechsel: Blatt geht mit (closeSheetOf)
         own += { host = null }
         d.show()
+        d.window?.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
         if (still) place(1f)
         else {
             place(0f); sheet.visibility = View.INVISIBLE
