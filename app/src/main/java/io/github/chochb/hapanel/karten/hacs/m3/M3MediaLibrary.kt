@@ -72,7 +72,10 @@ object M3MediaLibrary {
                         val thumb = item.optString("thumbnail").takeIf { it.isNotEmpty() && it != "null" }
                         val box = FrameLayout(ctx).apply { background = M3.rounded(well, 12f, ctx); clipToOutline = true
                             outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, ctx.dpf(12f)) } } }
-                        if (thumb != null) box.addView(ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; Images.load(thumb, this, ctx.dpi(44)) }, FrameLayout.LayoutParams(-1, -1))
+                        if (thumb != null) box.addView(ImageView(ctx).apply {
+                            // Quellen-Logos (brands) ganz zeigen, Cover füllen
+                            if (thumb.contains("/brands/")) { scaleType = ImageView.ScaleType.FIT_CENTER; setPadding(ctx.dpi(7), ctx.dpi(7), ctx.dpi(7), ctx.dpi(7)) } else scaleType = ImageView.ScaleType.CENTER_CROP
+                            Images.load(thumb, this, ctx.dpi(44)) }, FrameLayout.LayoutParams(-1, -1))
                         else box.addView(IconView(ctx, 22, false).apply { gravity = Gravity.CENTER
                             set(CLASS_ICON[item.optString("children_media_class").ifEmpty { item.optString("media_class") }] ?: if (canExpand) "mdi:folder" else "mdi:music", M3.ink(accent, well), false) },
                             FrameLayout.LayoutParams(-1, -1))
