@@ -89,7 +89,7 @@ object M3TimerCard : CardType {
             header.bind(M3.str(card, "icon") ?: if (anyDone) "mdi:timer-check-outline" else "mdi:timer-outline", hc, if (active > 0 || anyDone) 24f else 14f,
                 M3.str(card, "name") ?: st?.let { M3.name(card, id, it) } ?: M3.t(ctx, "timer_default_name"),
                 if (msg != null && shown.isEmpty()) msg else M3.t(ctx, "timer_summary").replace("{n}", "$active"))
-            header.setOnClickListener { if (id != null && st != null) MoreInfo.show(p, id) }
+            header.setOnClickListener { if (id != null && st != null) M3DetailSheet.open(p, card, id) }
             empty.text = msg ?: ""
             empty.visibility = if (shown.isEmpty() && !M3.bool(card, "show_header", true) && msg != null) View.VISIBLE else View.GONE
             val newSig = shown.joinToString("|") { "${it.id}:${it.status}:${it.name}:${it.id == busy}" }

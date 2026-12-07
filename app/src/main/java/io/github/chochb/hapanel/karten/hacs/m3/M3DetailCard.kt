@@ -126,6 +126,9 @@ object M3DetailCard : CardType {
     override fun create(card: JSONObject, p: Panel): View? {
         val ctx = p.act
         val f = M3Frame(p, card, gapDp = 16, padDp = 16)
+        // im Detail-Blatt (M3DetailSheet) ist das Blatt die Fläche: kein Rahmen, kein Innenabstand, dafür Schließen-Taste
+        val inSheet = card.optBoolean("_in_sheet")
+        if (inSheet) { f.background = null; f.clipToOutline = false; f.setPadding(0, 0, 0, 0) }
         val de = I18n.locale.language == "de"
         fun t(k: String) = M3.t(ctx, k)
         val overrides = card.optJSONObject("type_overrides")
@@ -307,6 +310,9 @@ object M3DetailCard : CardType {
             }
         }
 
+        /** _switchTo: Schritt zur Nachbar-Entität (Zeitraum bleibt, Verlauf neu). */
+        fun switchTo(id: String) { if (id == entity) return; entity = id; series = null; timeline = null; fetchKey = null; bindEntity(); render(); fetch() }
+
         fun relatedRows(st: EntityState): View? {
             if (!M3.bool(card, "show_related", true)) return null
             val dev = Registry.deviceOf(entity) ?: return null
@@ -332,7 +338,7 @@ object M3DetailCard : CardType {
                         addView(M3.text(ctx, 14f, 600).apply { text = en ?: Ha.friendly(s, id).let { fr -> dn?.let { d -> if (fr.startsWith("$d ")) fr.removePrefix("$d ").trim() else fr } ?: fr }; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
                         addView(M3.text(ctx, 14f, 700, M3.ink(acc, M3.surface)).apply { text = value }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(12) })
                         addView(IconView(ctx, 18, false).apply { set("mdi:chevron-right", C.TEXT, false); alpha = 0.4f }, LinearLayout.LayoutParams(ctx.dpi(20), ctx.dpi(20)).apply { marginStart = ctx.dpi(6) })
-                        setOnClickListener { entity = id; series = null; timeline = null; fetchKey = null; bindEntity(); render(); fetch() } },
+                        setOnClickListener { switchTo(id) } },
                         LinearLayout.LayoutParams(-1, ctx.dpi(44)).apply { topMargin = ctx.dpi(6) }) }
             }
         }
@@ -369,7 +375,10 @@ object M3DetailCard : CardType {
                     if (embedded == null) addView(M3.text(ctx, 18f, 700, C.TEXT, 2).apply { text = title }) }, LinearLayout.LayoutParams(0, -2, 1f))
                 addView(FrameLayout(ctx).apply { background = M3.rounded(M3.tint(C.TEXT, 5f), 13f, ctx)
                     addView(IconView(ctx, 18, false).apply { gravity = Gravity.CENTER; set("mdi:cog-outline", C.TEXT, false) }, FrameLayout.LayoutParams(-1, -1))
-                    setOnClickListener { MoreInfo.show(p, entity) } }, LinearLayout.LayoutParams(ctx.dpi(34), ctx.dpi(34)).apply { marginStart = ctx.dpi(12) })
+                    setOnClickListener { val e = entity; if (inSheet) M3DetailSheet.close { MoreInfo.show(p, e) } else MoreInfo.show(p, e) } }, LinearLayout.LayoutParams(ctx.dpi(34), ctx.dpi(34)).apply { marginStart = ctx.dpi(12) })
+                if (inSheet) addView(FrameLayout(ctx).apply { background = M3.rounded(M3.tint(C.TEXT, 5f), 17f, ctx); contentDescription = t("detail_close")
+                    addView(IconView(ctx, 18, false).apply { gravity = Gravity.CENTER; set("mdi:close", C.TEXT, false) }, FrameLayout.LayoutParams(-1, -1))
+                    setOnClickListener { M3DetailSheet.close() } }, LinearLayout.LayoutParams(ctx.dpi(34), ctx.dpi(34)).apply { marginStart = ctx.dpi(8) })
             })
 
             // Wertzeile
@@ -571,6 +580,7 @@ object M3DetailCard : CardType {
                 if (p.state(id) == null) p.client?.watch(id) { f.post { if (id == entity) { render(); fetch() } } } }
         }
         bindEntity = { bindEntityImpl() }
+        if (inSheet) M3DetailSheet.host = M3DetailSheet.Host({ entity }, { id -> switchTo(id); M3DetailSheet.toTop() })
         bindEntityImpl()
         val tick = object : Runnable { override fun run() { if (!f.isAttachedToWindow) return
             val r = range(); val age = if (r == "1h") 60_000L else 10 * 60_000L

@@ -131,7 +131,7 @@ object M3AquariumCard : CardType {
                     addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
                         addView(M3.text(ctx, 15f, 700, Color.WHITE).apply { text = name }); addView(M3.text(ctx, 11f, 400, 0xD9FFFFFF.toInt()).apply { text = statusLine }) },
                         FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { leftMargin = ctx.dpi(12); rightMargin = ctx.dpi(12); bottomMargin = ctx.dpi(10) }) }
-                setOnClickListener { if (card.optBoolean("camera_live_on_tap", true) && camId != null) { if (camId.startsWith("camera.")) CameraFull.show(p, camId) else MoreInfo.show(p, camId) } } }
+                setOnClickListener { if (card.optBoolean("camera_live_on_tap", true) && camId != null) { if (camId.startsWith("camera.")) CameraFull.show(p, camId) else M3DetailSheet.open(p, card, camId) } } }
             if ((style == "banner" || style == "live") && camOk) f.add(camMedia(true))
             else {
                 val head = LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -147,7 +147,7 @@ object M3AquariumCard : CardType {
                 if (wVal != null && !wUnav) head.addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END
                     addView(M3.text(ctx, 21f, 700, accent).apply { includeFontPadding = false; text = android.text.SpannableStringBuilder(nf(wVal, 1, 1)).apply { val s0 = length; append(unit); setSpan(android.text.style.AbsoluteSizeSpan(ctx.dpi(12)), s0, length, 0) } }, LinearLayout.LayoutParams(-2, -2))
                     addView(M3.text(ctx, 9f, 400).apply { text = t("aquarium_water_label"); alpha = 0.5f }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = ctx.dpi(2) })
-                    setOnClickListener { MoreInfo.show(p, wId!!) } })
+                    setOnClickListener { M3DetailSheet.open(p, card, wId!!) } })
                 f.add(head)
                 if (style == "thumbnail" && camOk && expanded) f.add(camMedia(false))
             }
@@ -181,7 +181,7 @@ object M3AquariumCard : CardType {
                                 when { tl.domain == "input_datetime" -> { val n = java.time.LocalDateTime.now(); p.call("input_datetime.set_datetime", JSONObject().put("entity_id", tl.entity), JSONObject().put("date", n.toLocalDate().toString()).put("time", n.toLocalTime().withNano(0).toString())) }
                                     tl.momentary -> p.call("${tl.domain}.${if (tl.domain == "button" || tl.domain == "input_button") "press" else "turn_on"}", JSONObject().put("entity_id", tl.entity))
                                     else -> p.call("homeassistant.toggle", JSONObject().put("entity_id", tl.entity)) } }
-                            setOnLongClickListener { MoreInfo.show(p, tl.entity); true } },
+                            setOnLongClickListener { M3DetailSheet.open(p, card, tl.entity); true } },
                             LinearLayout.LayoutParams(0, -2, 1f).apply { if (ci > 0) marginStart = ctx.dpi(6) }) } }, LinearLayout.LayoutParams(-1, -2).apply { if (ri > 0) topMargin = ctx.dpi(6) }) } }) }
             // Chips
             if (chips.isNotEmpty()) f.add(M3Flow(ctx, ctx.dpi(6), ctx.dpi(6)).apply {

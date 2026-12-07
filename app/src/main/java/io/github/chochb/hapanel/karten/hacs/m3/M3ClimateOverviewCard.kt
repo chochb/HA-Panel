@@ -233,7 +233,7 @@ object M3ClimateOverviewCard : CardType {
                             addView(IconView(ctx, 16, false).apply { set(if (cold) "mdi:snowflake" else "mdi:fire", fg, false) })
                             addView(M3.text(ctx, 13f, 700, fg).apply { text = "${t.name} ${f1(t.temp!!)}°"; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; maxWidth = ctx.dpi(124) },
                                 LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(4) })
-                            setOnClickListener { MoreInfo.show(p, t.tap) } }, LinearLayout.LayoutParams(-2, ctx.dpi(30)))
+                            setOnClickListener { M3DetailSheet.open(p, card, t.tap) } }, LinearLayout.LayoutParams(-2, ctx.dpi(30)))
                     }
                 }
                 f.add(header)
@@ -275,14 +275,14 @@ object M3ClimateOverviewCard : CardType {
                     val humTap = card.optJSONObject("humidity_tap_action")
                     if (t.humOwn && humTap?.optString("action") != "none") {
                         hr.setPadding(ctx.dpi(9), ctx.dpi(7), ctx.dpi(9), ctx.dpi(11))
-                        hr.setOnClickListener { M3.run(p, humTap, t.humEntity, JSONObject().put("action", "more-info")) }
+                        hr.setOnClickListener { M3.run(p, humTap, t.humEntity, JSONObject().put("action", "more-info"), card = card) }
                         tile.setPadding(ctx.dpi(9), ctx.dpi(11), ctx.dpi(9), 0)
                         tile.addView(hr, M3.lp().apply { topMargin = ctx.dpi(-3); marginStart = -ctx.dpi(9); marginEnd = -ctx.dpi(9) })
                     } else tile.addView(hr, M3.lp().apply { topMargin = ctx.dpi(4) })
                 }
                 tile.setOnClickListener {
-                    if (tapA == null && card.optString("tile_tap_action") == "thermostat" && t.climate != null) MoreInfo.show(p, t.climate)
-                    else M3.run(p, tapA, t.tap, JSONObject().put("action", "more-info"))
+                    if (tapA == null && card.optString("tile_tap_action") == "thermostat" && t.climate != null) M3DetailSheet.open(p, card, t.climate)
+                    else M3.run(p, tapA, t.tap, JSONObject().put("action", "more-info"), card = card)
                 }
                 grid.addView(tile)
             }
@@ -306,7 +306,7 @@ object M3ClimateOverviewCard : CardType {
                 sec2.addView(M3.text(ctx, 13f, 500).apply { text = M3.t(ctx, "climate_overview_compare") })
                 sec2.addView(Scale(ctx).apply { pts = sorted.map { Triple(((it.temp!! - lo) / (hi - lo)).toFloat().coerceIn(0f, 1f), it.name, it.color) }
                     labels = card.optBoolean("show_scale_labels", true); text = C.TEXT; ring = M3.surface
-                    onTap = { i -> MoreInfo.show(p, sorted[i].tap) } }, M3.lp().apply { topMargin = ctx.dpi(8) })
+                    onTap = { i -> M3DetailSheet.open(p, card, sorted[i].tap) } }, M3.lp().apply { topMargin = ctx.dpi(8) })
                 sec2.addView(LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; alpha = 0.55f
                     addView(M3.text(ctx, 11f, 400, sec).apply { text = "${f1(lo)} $unit" }, LinearLayout.LayoutParams(0, -2, 1f))
                     addView(M3.text(ctx, 11f, 400, sec).apply { text = "${f1(hi)} $unit" }) }, M3.lp().apply { topMargin = ctx.dpi(2) })

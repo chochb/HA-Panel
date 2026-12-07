@@ -207,7 +207,7 @@ object M3CoverCard : CardType {
                         setPadding(ctx.dpi(10), ctx.dpi(14), ctx.dpi(10), ctx.dpi(14)) } // gemessen: HA-Zeile 70 bei Tasten 42
                     val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(name); addView(stat)
                         setOnClickListener { val mm = m ?: return@setOnClickListener
-                            if (card.optString("row_tap_action") == "toggle") p.callEntity("cover.toggle", mm.entity) else MoreInfo.show(p, mm.entity) } }
+                            if (card.optString("row_tap_action") == "toggle") p.callEntity("cover.toggle", mm.entity) else M3DetailSheet.open(p, card, mm.entity) } }
                     line.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
                     line.addView(btns, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(8) })
                     addView(line, LayoutParams(-1, -2, Gravity.CENTER_VERTICAL))
@@ -247,7 +247,7 @@ object M3CoverCard : CardType {
         val chip = M3.text(ctx, 14f, 700).apply { gravity = Gravity.CENTER; setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0); visibility = View.GONE }
         h.right.addView(chip, LinearLayout.LayoutParams(-2, ctx.dpi(30)))
         f.add(h)
-        h.setOnClickListener { MoreInfo.show(p, mainId) }
+        h.setOnClickListener { M3DetailSheet.open(p, card, mainId) }
         val showPreview = card.optBoolean("show_preview", true) && !pair
         val preview = Preview(ctx, accent).also { it.mini = mini }
         val layout = card.optString("button_layout", "auto")

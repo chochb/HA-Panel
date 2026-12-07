@@ -116,8 +116,8 @@ object M3CalendarCard : CardType {
         fun openEvent(e: Ev) {
             when (card.optString("tap_action").ifEmpty { "detail" }) {
                 "none" -> return
-                "more-info" -> { MoreInfo.show(p, e.cal); return }
-                "navigate" -> { M3.run(p, JSONObject().put("action", "navigate").put("navigation_path", card.optString("navigation_path").ifEmpty { "/calendar" }), null); return }
+                "more-info" -> { M3DetailSheet.open(p, card, e.cal); return }
+                "navigate" -> { M3.run(p, JSONObject().put("action", "navigate").put("navigation_path", card.optString("navigation_path").ifEmpty { "/calendar" }), null, card = card); return }
             }
             val cal = cals().firstOrNull { it.id == e.cal }
             val span = ((dayStart(e.end) - dayStart(e.start)) / DAY + 1).toInt()
@@ -133,7 +133,7 @@ object M3CalendarCard : CardType {
                 addView(M3.text(ctx, 13f, 500).apply { text = cal.name }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(8) }) })
             dlg.footerAction(M3.t(ctx, "calendar_close"), false) { dlg.dismiss() }
             dlg.footerAction(M3.t(ctx, "calendar_open"), true) { dlg.dismiss()
-                M3.run(p, JSONObject().put("action", "navigate").put("navigation_path", card.optString("navigation_path").ifEmpty { "/calendar" }), null) }
+                M3.run(p, JSONObject().put("action", "navigate").put("navigation_path", card.optString("navigation_path").ifEmpty { "/calendar" }), null, card = card) }
             dlg.show()
         }
 

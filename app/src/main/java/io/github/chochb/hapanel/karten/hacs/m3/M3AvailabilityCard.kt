@@ -169,7 +169,7 @@ object M3AvailabilityCard : CardType {
                 addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(M3.text(ctx, 15f, 600).apply { text = fl.unit.name }); addView(subRow) },
                     LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(8) })
                 addView(bell, LinearLayout.LayoutParams(ctx.dpi(44), ctx.dpi(44)).apply { marginStart = ctx.dpi(12) })
-                setOnClickListener { MoreInfo.show(p, fl.unit.primary) } }
+                setOnClickListener { M3DetailSheet.open(p, card, fl.unit.primary) } }
         }
         fun pillBtn(text: String, chevOpen: Boolean?, icon: String?, onClick: () -> Unit) = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
             setPadding(ctx.dpi(14), 0, ctx.dpi(14), 0); background = M3.rounded(M3.tint(C.TEXT, 8f), 18f, ctx)

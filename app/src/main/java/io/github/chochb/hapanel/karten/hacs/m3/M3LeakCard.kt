@@ -97,7 +97,7 @@ object M3LeakCard : CardType {
                 M3.str(card, "valve_entity")?.let { v -> p.state(v)?.let { vs -> val open = vs.state == "open" || vs.state == "on"
                     val c = if (open) 0xFF6BA7DC.toInt() else staleC; val bg = M3.mix(surf, c, 0.2f)
                     right.addView(M3.text(ctx, 13f, 600, if (open) c else M3.ink(c, bg, 4.5)).apply { text = M3.t(ctx, if (open) "leak_valve_open" else "leak_valve_closed"); gravity = Gravity.CENTER
-                        background = M3.rounded(bg, 15f, ctx); setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0); setOnClickListener { MoreInfo.show(p, v) } },
+                        background = M3.rounded(bg, 15f, ctx); setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0); setOnClickListener { M3DetailSheet.open(p, card, v) } },
                         LinearLayout.LayoutParams(-2, ctx.dpi(30)).apply { if (right.childCount > 0) marginStart = ctx.dpi(6) }) } }
                 if (right.childCount > 0) banner.addView(right, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(12) })
             }
@@ -152,7 +152,7 @@ object M3LeakCard : CardType {
                         row.right.addView(M3.text(ctx, 13f, 700, c).apply { text = "$b" }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(2); marginEnd = ctx.dpi(12) }) }
                     row.right.addView(M3.text(ctx, 11f, 700, if (r.state == "wet") M3.ink(alarmC, surf, 4.5) else sec).apply {
                         text = M3.t(ctx, when (r.state) { "wet" -> "leak_status_wet"; "unavailable" -> "leak_status_unavailable"; else -> "leak_status_dry" }); alpha = if (r.state == "wet") 1f else 0.7f })
-                    row.setOnClickListener { MoreInfo.show(p, r.s.id) }
+                    row.setOnClickListener { M3DetailSheet.open(p, card, r.s.id) }
                     list.addView(row, M3.lp(-1, ctx.dpi(52)).apply { if (i > 0) topMargin = ctx.dpi(6) })
                 }
                 f.add(list)

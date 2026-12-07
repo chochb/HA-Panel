@@ -90,7 +90,7 @@ object M3VacuumMaintenanceCard : CardType {
                 head.right.addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(10), 0, ctx.dpi(10), 0); background = M3.rounded(bg, 15f, ctx)
                     addView(IconView(ctx, 16, false).apply { set("mdi:alert-outline", M3.ink(accent, bg), false) }, LinearLayout.LayoutParams(ctx.dpi(16), ctx.dpi(16)).apply { marginEnd = ctx.dpi(4) })
                     addView(M3.text(ctx, 12f, 700, M3.ink(accent, bg)).apply { text = due.toString() }) }, LinearLayout.LayoutParams(-2, ctx.dpi(30))) }
-            head.setOnClickListener { MoreInfo.show(p, vac) }
+            head.setOnClickListener { M3DetailSheet.open(p, card, vac) }
             f.add(head)
             // Teile
             if (ps.isNotEmpty()) f.add(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
@@ -104,7 +104,7 @@ object M3VacuumMaintenanceCard : CardType {
                             dlg.footerAction(t("vacuum_reset_cancel"), false) { dlg.dismiss() }
                             dlg.footerAction(t("vacuum_reset"), true) { dlg.dismiss(); p.call("button.press", JSONObject().put("entity_id", btn), JSONObject()) }; dlg.show()
                         }.apply { layoutParams = LinearLayout.LayoutParams(ctx.dpi(30), ctx.dpi(30)).apply { marginStart = ctx.dpi(10) } } }
-                    addView(row(pt.cfg?.let { M3.str(it, "icon") } ?: ICONS[pt.key] ?: "mdi:wrench-outline", col, nm, fr, right) { MoreInfo.show(p, pt.entity) },
+                    addView(row(pt.cfg?.let { M3.str(it, "icon") } ?: ICONS[pt.key] ?: "mdi:wrench-outline", col, nm, fr, right) { M3DetailSheet.open(p, card, pt.entity) },
                         LinearLayout.LayoutParams(-1, -2).apply { if (childCount > 0) topMargin = ctx.dpi(6) }) } })
             // Erinnerungen
             if (rs.isNotEmpty()) {
@@ -155,7 +155,7 @@ object M3VacuumMaintenanceCard : CardType {
                             addView(M3Button(ctx, if (on) 11f else 17f, null) { p.call("switch.toggle", JSONObject().put("entity_id", e), JSONObject()) }.apply {
                                 bind(if (on) M3.tint(accent, 16f) else M3.tint(C.TEXT, 7f), C.TEXT, null, t(lb)); label.textSize = 11f; label.typeface = Theme.typeface(600)
                                 setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0) }, android.view.ViewGroup.LayoutParams(-2, ctx.dpi(34))) }
-                        found.volume?.let { vol -> addView(M3Button(ctx, 17f, null) { MoreInfo.show(p, vol) }.apply {
+                        found.volume?.let { vol -> addView(M3Button(ctx, 17f, null) { M3DetailSheet.open(p, card, vol) }.apply {
                             bind(M3.tint(C.TEXT, 7f), C.TEXT, null, "${t("vacuum_volume")}: ${n0(num(vol) ?: 0.0)}"); label.textSize = 11f; label.typeface = Theme.typeface(600)
                             setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0) }, android.view.ViewGroup.LayoutParams(-2, ctx.dpi(34))) } }) }
             }

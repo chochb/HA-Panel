@@ -55,7 +55,7 @@ object M3RouterDiagnosticsCard : CardType {
             val act = card.optJSONObject("reboot_action") ?: allIds.firstOrNull { it.startsWith("button.") && (prefix == null || it.substring(7).startsWith("${prefix}_")) &&
                 Regex("(?:^|_)(?:reboot|restart)(?:_[a-z0-9_]+)?$", RegexOption.IGNORE_CASE).containsMatchIn(it.substring(7)) }?.let {
                 JSONObject().put("action", "call-service").put("service", "button.press").put("target", JSONObject().put("entity_id", it)) }
-            act?.let { M3.run(p, it, null) }
+            act?.let { M3.run(p, it, null, card = card) }
             f.postDelayed({ if (phase == "running") { phase = "idle"; render() } }, 180_000)
         }
         fun chipView(icon: String?, label: String, color: Int?) = LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(11), 0, ctx.dpi(11), 0)
@@ -112,7 +112,7 @@ object M3RouterDiagnosticsCard : CardType {
                                         cv.drawRoundRect(0f, 0f, (width * share).toFloat(), height.toFloat(), r2, r2, pt) } }, LinearLayout.LayoutParams(-1, ctx.dpi(4)).apply { topMargin = ctx.dpi(6) }) },
                                 LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(10) })
                             addView(M3.text(ctx, 13f, 700, M3.ink(c, tint, 3.0)).apply { text = "${Math.round(v)} $unit"; fontFeatureSettings = "tnum" }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(10) })
-                            setOnClickListener { MoreInfo.show(p, id) } }, M3.lp().apply { if (i > 0) topMargin = ctx.dpi(6) }) } })
+                            setOnClickListener { M3DetailSheet.open(p, card, id) } }, M3.lp().apply { if (i > 0) topMargin = ctx.dpi(6) }) } })
             }
             // Drosselung
             if (M3.bool(card, "show_throttle", true) && thr.isNotEmpty()) f.add(M3Flow(ctx, ctx.dpi(6), ctx.dpi(6)).apply {
@@ -128,7 +128,7 @@ object M3RouterDiagnosticsCard : CardType {
                         addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(11), ctx.dpi(9), ctx.dpi(11), ctx.dpi(9)); background = M3.rounded(HaUi.alpha(0xFF808080.toInt(), 0.13f), 15f, ctx)
                             addView(M3.text(ctx, 10f, 400, sec).apply { text = M3.str(r, "label") ?: friendly(id); alpha = 0.55f; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
                             addView(M3.text(ctx, 11f, 700, if (warn) M3.fill(warnC, 3.0) else C.TEXT).apply { text = M3Router.tidy(raw, card.optJSONObject("value_map")) }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(8) })
-                            setOnClickListener { MoreInfo.show(p, id) } }) } })
+                            setOnClickListener { M3DetailSheet.open(p, card, id) } }) } })
             }
             // Prüfungen
             val checks = objs("check_entities")
@@ -142,7 +142,7 @@ object M3RouterDiagnosticsCard : CardType {
                                 addView(IconView(ctx, 16, false).apply { set(when (s) { "ok" -> "mdi:check"; "bad" -> "mdi:close"; else -> "mdi:help" }, 0xFF1C1C1C.toInt(), false) }, FrameLayout.LayoutParams(ctx.dpi(16), ctx.dpi(16), Gravity.CENTER)) },
                                 LinearLayout.LayoutParams(ctx.dpi(26), ctx.dpi(26)))
                             addView(M3.text(ctx, 10f, 600).apply { text = M3.str(c, "name") ?: friendly(id); gravity = Gravity.CENTER; maxLines = 2 }, M3.lp().apply { topMargin = ctx.dpi(6) })
-                            setOnClickListener { MoreInfo.show(p, id) } }) } })
+                            setOnClickListener { M3DetailSheet.open(p, card, id) } }) } })
             }
             // Neustart
             if (M3.bool(card, "show_reboot", true)) {

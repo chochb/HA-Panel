@@ -303,7 +303,7 @@ object M3AlarmCard : CardType {
                         background = M3.rounded(wBg, 16f, ctx); setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0)
                         addView(IconView(ctx, 16, false).apply { set("mdi:alert-circle-outline", M3.ink(WARN, wBg, 4.5), false) })
                         addView(M3.text(ctx, 13f, 600, M3.ink(WARN, wBg, 4.5)).apply { text = p.state(sid)?.attrs?.optString("friendly_name")?.takeIf { it.isNotEmpty() } ?: sid }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(6) })
-                        setOnClickListener { MoreInfo.show(p, sid) } })
+                        setOnClickListener { M3DetailSheet.open(p, card, sid) } })
                     if (ok > 0) fl.addView(LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(32)
                         background = M3.rounded(M3.tint(C.TEXT, 6f), 16f, ctx); setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0)
                         addView(IconView(ctx, 16, false).apply { set("mdi:check-circle-outline", neutral, false) })
@@ -313,7 +313,7 @@ object M3AlarmCard : CardType {
             }
             if (body.childCount == 0) body.visibility = View.GONE
         }
-        header.setOnClickListener { if (compact) { expanded = !expanded; render() } else MoreInfo.show(p, id) }
+        header.setOnClickListener { if (compact) { expanded = !expanded; render() } else M3DetailSheet.open(p, card, id) }
         p.bind(id) { render() }
         card.optJSONArray("sensors")?.let { a -> for (i in 0 until a.length()) p.bind(a.optString(i)) { render() } }
         val tick = object : Runnable { override fun run() { if (f.isAttachedToWindow) { val ph = phase(st()?.state); if (ph == "arming" || ph == "pending") render() }

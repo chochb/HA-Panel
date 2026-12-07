@@ -111,7 +111,7 @@ object M3RouterCard : CardType {
                 addView(IconView(ctx, 15, false).apply { set(if (link == "online") "mdi:check" else "mdi:close", sInk, false) })
                 addView(M3.text(ctx, 12f, 700, sInk).apply { text = M3.t(ctx, "router_$link") }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(5) }) },
                 LinearLayout.LayoutParams(-2, ctx.dpi(28)))
-            head.setOnClickListener { M3.run(p, card.optJSONObject("tap_action"), conn, JSONObject().put("action", "more-info")) }
+            head.setOnClickListener { M3.run(p, card.optJSONObject("tap_action"), conn, JSONObject().put("action", "more-info"), card = card) }
             f.add(head)
             // Signal
             if (M3.bool(card, "show_signal", true)) {

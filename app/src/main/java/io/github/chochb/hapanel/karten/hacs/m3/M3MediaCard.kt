@@ -98,7 +98,7 @@ object M3MediaCard : CardType {
             addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(cName); addView(cStatus) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(12) })
             addView(power, LinearLayout.LayoutParams(ctx.dpi(40), ctx.dpi(40)).apply { marginStart = ctx.dpi(12) })
         }
-        compact.setOnClickListener { MoreInfo.show(p, id) }
+        compact.setOnClickListener { M3DetailSheet.open(p, card, id) }
 
         // ---------- full playback
         val artBg = GradientDrawable().apply { cornerRadius = ctx.dpf(24f) }
@@ -109,7 +109,7 @@ object M3MediaCard : CardType {
             outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, ctx.dpf(24f)) } }
             addView(artIcon, FrameLayout.LayoutParams(-1, -1)); addView(artImg, FrameLayout.LayoutParams(-1, -1))
         }
-        art.setOnClickListener { MoreInfo.show(p, id) }
+        art.setOnClickListener { M3DetailSheet.open(p, card, id) }
         val title = M3.text(ctx, 16f, 700, lines = 2)
         val artistIcon = IconView(ctx, 15, false)
         val artist = M3.text(ctx, 13f, 400)
@@ -194,7 +194,7 @@ object M3MediaCard : CardType {
                 addView(cBarBox, LinearLayout.LayoutParams(-1, ctx.dpi(4)).apply { topMargin = ctx.dpi(6) }) },
                 LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(12) })
             addView(cButtons, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(8) }) }
-        cArt.setOnClickListener { MoreInfo.show(p, id) }
+        cArt.setOnClickListener { M3DetailSheet.open(p, card, id) }
         val cProgress = WaveBar(ctx, 20f, 5f, 2.6f, 20f, 8f) { frac -> if (duration > 0) call("media_seek", JSONObject().put("seek_position", frac * duration)) }
         val cTimes = FrameLayout(ctx)
         val cStart = M3.text(ctx, 10f, 400).apply { alpha = 0.55f }; val cEnd = M3.text(ctx, 10f, 400).apply { alpha = 0.55f }
@@ -290,7 +290,7 @@ object M3MediaCard : CardType {
                 (btn.background as GradientDrawable).setColor(tb)
                 ((btn.getChildAt(0)) as IconView).set(btn.getChildAt(0).tag as String, C.TEXT, false)
                 val act = card.optJSONObject("volume_${dir}_action")
-                btn.setOnClickListener { if (act != null) M3.run(p, act, id) else call("volume_$dir") }
+                btn.setOnClickListener { if (act != null) M3.run(p, act, id, card = card) else call("volume_$dir") }
             }
 
             if (layout != "full" && layout != "compact" && layout != "mini") return@render

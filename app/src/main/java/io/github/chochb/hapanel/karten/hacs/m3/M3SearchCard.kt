@@ -31,7 +31,7 @@ object M3SearchCard : CardType {
         f.addView(row, LinearLayout.LayoutParams(-1, ctx.dpi(56)))
         f.setOnClickListener {
             val ta = card.optJSONObject("tap_action")
-            if (ta != null) M3.run(p, ta, null) else QuickBar.show(p, if (cmd) "device" else "entity")
+            if (ta != null) M3.run(p, ta, null, card = card) else QuickBar.show(p, if (cmd) "device" else "entity")
         }
         if (card.optString("animation") != "off") f.setOnTouchListener { _, e ->
             when (e.actionMasked) { MotionEvent.ACTION_DOWN -> f.setCorner(ctx.dpf(16f)); MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> f.setCorner(ctx.dpf(28f)) }; false }

@@ -45,7 +45,7 @@ object M3PowerSummaryCard : CardType {
         val consMain = card.optString("main_value") == "consumption"
         fun v(id: String?): Double = id?.let { p.state(it)?.state?.toDoubleOrNull() } ?: Double.NaN
         val tap = card.optJSONObject("tap_action")
-        fun onTap() { if (tap != null) M3.run(p, tap, grid) else grid?.let { MoreInfo.show(p, it) } }
+        fun onTap() { if (tap != null) M3.run(p, tap, grid, card = card) else grid?.let { M3DetailSheet.open(p, card, it) } }
 
         // Normal: Kopfzeile
         val mainBg = GradientDrawable().apply { cornerRadius = ctx.dpf(18f) }
@@ -109,7 +109,7 @@ object M3PowerSummaryCard : CardType {
                     addView(M3.text(ctx, 17f, 700, ink).apply { text = if (un) "–" else n })
                     if (!un) addView(M3.text(ctx, 11f, 500, ink).apply { text = u }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(2); bottomMargin = ctx.dpi(2) }) })
                 addView(M3.text(ctx, 10f, 400).apply { alpha = 0.55f; text = M3.str(m, "name") ?: M3.name(JSONObject(), id, st) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(2) })
-                setOnClickListener { MoreInfo.show(p, id) }
+                setOnClickListener { M3DetailSheet.open(p, card, id) }
             }
         }
 

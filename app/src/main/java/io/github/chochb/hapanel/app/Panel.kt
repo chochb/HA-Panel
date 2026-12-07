@@ -159,7 +159,7 @@ class Panel(val act: MainActivity) : StateSource {
     fun actionOf(action: JSONObject?, fallback: String): String =
         action?.optString("action")?.takeIf { it.isNotEmpty() } ?: fallback
 
-    fun run(action: JSONObject?, entity: String?, fallback: String) {
+    fun run(action: JSONObject?, entity: String?, fallback: String, card: JSONObject? = null) {
         val a0 = actionOf(action, fallback)
         if (a0 in setOf("toggle", "perform-action", "call-service")) afterAction?.invoke()
         when (a0) {
@@ -176,7 +176,8 @@ class Panel(val act: MainActivity) : StateSource {
             }
             "navigate" -> action?.optString("navigation_path")?.let { path -> confirm(action) { act.navigate(path) } }
             // HA: more-info darf eine eigene Entität nennen (action.entity)
-            "more-info" -> (action?.optString("entity")?.ifEmpty { null } ?: entity)?.let { MoreInfo.show(this, it) }
+            // M3-Karten mit detail_mode: sheet öffnen ihr Detail-Blatt (entity-detail.ts)
+            "more-info" -> (action?.optString("entity")?.ifEmpty { null } ?: entity)?.let { M3DetailSheet.open(this, card, it) }
             else -> {}
         }
     }

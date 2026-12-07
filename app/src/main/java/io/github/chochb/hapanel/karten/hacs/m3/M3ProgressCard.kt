@@ -47,7 +47,7 @@ object M3ProgressCard : CardType {
             addView(bar, LinearLayout.LayoutParams(0, ctx.dpi(24), 1f))
             addView(pct, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(12) }) }
         f.add(row)
-        header.setOnClickListener { M3.run(p, card.optJSONObject("tap_action"), id, JSONObject().put("action", "more-info")) }
+        header.setOnClickListener { M3.run(p, card.optJSONObject("tap_action"), id, JSONObject().put("action", "more-info"), card = card) }
         val running = states(card, "running_states", RUNNING)
         val preparing = states(card, "preparing_states", PREPARING)
         val done = states(card, "done_states", DONE)

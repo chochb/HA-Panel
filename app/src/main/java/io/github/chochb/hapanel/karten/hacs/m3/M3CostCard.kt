@@ -82,7 +82,7 @@ object M3CostCard : CardType {
             addView(next, LinearLayout.LayoutParams(ctx.dpi(44), ctx.dpi(52))) }
         val priceVal = M3.text(ctx, 14f, 600)
         val tariff = infoRow("mdi:tag-outline", M3.t(ctx, "cost_tariff_label"), priceVal).apply {
-            if (src == "input_number") setOnClickListener { M3.str(card, "price_entity")?.let { MoreInfo.show(p, it) } } }
+            if (src == "input_number") setOnClickListener { M3.str(card, "price_entity")?.let { M3DetailSheet.open(p, card, it) } } }
         val empty = M3.text(ctx, 13f, 400, C.TEXT, 4).apply { alpha = 0.7f; text = M3.t(ctx, "cost_no_price_configured") }
         f.add(head); f.add(empty); f.add(chips, LinearLayout.LayoutParams(-1, ctx.dpi(30))); if (period != "day") f.add(barBox); f.add(nav)
         if (src != "energy_dashboard") f.add(tariff, LinearLayout.LayoutParams(-1, ctx.dpi(52)))

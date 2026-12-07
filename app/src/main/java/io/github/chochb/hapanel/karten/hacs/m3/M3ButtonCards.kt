@@ -58,7 +58,7 @@ object M3Chips {
             addView(name, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = context.dpi(6) })
             addView(state, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = context.dpi(4) })
             if (b.optBoolean("interactive", true)) {
-                attachActions(this, p, b, id, "none", defHold = "none", onTap = { M3.run(p, null, id, M3.defaultTap(id)) })
+                attachActions(this, p, b, id, "none", defHold = "none", onTap = { M3.run(p, null, id, M3.defaultTap(id), card = card) })
             }
             p.bind(id) { bind() }
         }
@@ -222,10 +222,10 @@ object M3ButtonCard : CardType {
             inner.addView(col, LayoutParams(-1, -1, Gravity.CENTER_VERTICAL))
             if (M3.bool(card, "name_wrap", false)) name.maxLines = 2
             if (sliderDomain == null) {
-                attachActions(inner, p, card, id, "none", defHold = if (id != null) "more-info" else "none", onTap = { M3.run(p, null, id, M3.defaultTap(id)) })
+                attachActions(inner, p, card, id, "none", defHold = if (id != null) "more-info" else "none", onTap = { M3.run(p, null, id, M3.defaultTap(id), card = card) })
             }
             if (card.has("icon_tap_action") || card.has("icon_hold_action")) attachActions(iconBox, p, card, id, "none", prefix = "icon_", defHold = "none")
-            else if (sliderDomain != null) iconBox.setOnClickListener { M3.run(p, card.optJSONObject("tap_action"), id, M3.defaultTap(id)) }
+            else if (sliderDomain != null) iconBox.setOnClickListener { M3.run(p, card.optJSONObject("tap_action"), id, M3.defaultTap(id), card = card) }
             p.bind(id) { bind() }
         }
 

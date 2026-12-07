@@ -147,9 +147,9 @@ object M3WasteCard : CardType {
                 escalate = next.days < off || (next.days == off && nowM >= rem) }
             val accent = if (escalate) M3.HEAT else primary
             val lead = card.optString("hero_primary").ifEmpty { "days" }
-            fun openFor(v: View) { if (next == null) return; if (same.size < 2) MoreInfo.show(p, next.entity) else
+            fun openFor(v: View) { if (next == null) return; if (same.size < 2) M3DetailSheet.open(p, card, next.entity) else
                 android.widget.PopupMenu(ctx, v).apply { same.forEachIndexed { i, s -> menu.add(0, i, i, s.name) }
-                    setOnMenuItemClickListener { MoreInfo.show(p, same[it.itemId].entity); true }; show() } }
+                    setOnMenuItemClickListener { M3DetailSheet.open(p, card, same[it.itemId].entity); true }; show() } }
 
             if (layout != "full") {
                 val days = next?.days
@@ -266,7 +266,7 @@ object M3WasteCard : CardType {
                         addView(M3.text(ctx, 11f, 400, sec).apply { text = subTxt; alpha = 0.6f; gravity = Gravity.CENTER_VERTICAL }, lh(11f)) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(12) })
                     addView(M3.text(ctx, 15f, 700, if (unknown) sec else M3.ink(s.color, rowBg, 4.5)).apply { text = if (unknown) M3.t(ctx, "waste_unknown") else daysRow(s.days!!) },
                         LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(12) })
-                    setOnClickListener { if (!s.entity.contains('#')) MoreInfo.show(p, s.entity) } } }
+                    setOnClickListener { if (!s.entity.contains('#')) M3DetailSheet.open(p, card, s.entity) } } }
             val maxRows = card.optInt("max_visible", card.optInt("max_rows", 0))
             val vis = if (maxRows > 0) all.take(maxRows) else all; val hid = if (maxRows > 0) all.drop(maxRows) else emptyList()
             fun list(l: List<Stream>) = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL

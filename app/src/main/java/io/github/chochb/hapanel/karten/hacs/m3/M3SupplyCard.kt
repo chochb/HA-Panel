@@ -150,7 +150,7 @@ object M3SupplyCard : CardType {
                         middle.addView(M3.text(ctx, 13f, 500).apply { text = e.name })
                         right.addView(M3.text(ctx, 14f, 700, M3.ink(e.color, M3.wash, 4.5)).apply { text = android.text.SpannableStringBuilder(if (e.available) count(e.value) else "–").apply {
                             val s0 = length; append(" / ${count(e.pack.toDouble())}"); setSpan(android.text.style.AbsoluteSizeSpan(11, true), s0, length, 0); setSpan(android.text.style.ForegroundColorSpan(HaUi.alpha(C.TEXT, 0.55f)), s0, length, 0) } })
-                        setOnClickListener { if (card.optString("list_tap_action") == "more-info") MoreInfo.show(p, e.id) else { heroOverride = e.id; render() } }
+                        setOnClickListener { if (card.optString("list_tap_action") == "more-info") M3DetailSheet.open(p, card, e.id) else { heroOverride = e.id; render() } }
                     }, LinearLayout.LayoutParams(-1, ctx.dpi(48)).apply { if (list.childCount > 0) topMargin = ctx.dpi(6) })
                 }
                 f.add(list)

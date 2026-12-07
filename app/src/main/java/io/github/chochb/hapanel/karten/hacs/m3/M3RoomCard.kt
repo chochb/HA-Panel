@@ -266,7 +266,7 @@ object M3RoomCard : CardType {
 
         val tapAction = card.optJSONObject("tap_action")
         header.setOnClickListener {
-            if (tapAction != null) M3.run(p, tapAction, null) else if (collapsible) pill.performClick()
+            if (tapAction != null) M3.run(p, tapAction, null, card = card) else if (collapsible) pill.performClick()
         }
         M3.str(card, "detail_path")?.let { path -> header.setOnLongClickListener { p.run(JSONObject().put("action", "navigate").put("navigation_path", path), null, "none"); true } }
 
@@ -296,9 +296,9 @@ object M3RoomCard : CardType {
         }
 
         fun tileTap(cat: Cat) {
-            if (cat.tap != null) { M3.run(p, cat.tap, cat.live.firstOrNull()); return }
+            if (cat.tap != null) { M3.run(p, cat.tap, cat.live.firstOrNull(), card = card); return }
             if (cat.def.toggle != "none" && cat.live.size > 1 && card.optString("category_tap", "list") == "list") { sheet(cat); return }
-            if (cat.def.toggle == "none" || cat.live.isEmpty()) { MoreInfo.show(p, cat.live.firstOrNull() ?: cat.entities.first()); return }
+            if (cat.def.toggle == "none" || cat.live.isEmpty()) { M3DetailSheet.open(p, card, cat.live.firstOrNull() ?: cat.entities.first()); return }
             val svc = if (cat.def.toggle == "cover") "cover.toggle" else "homeassistant.toggle"
             p.call(svc, JSONObject().put("entity_id", org.json.JSONArray(cat.live)), track = cat.live.first())
         }
@@ -340,7 +340,7 @@ object M3RoomCard : CardType {
                     background = M3.rounded(bg, 15f, ctx); setPadding(ctx.dpi(11), 0, ctx.dpi(11), 0)
                     addView(IconView(ctx, 15, false).apply { set(c.icon, ink, false) })
                     addView(M3.text(ctx, 12f, 600, ink).apply { text = c.text; fontFeatureSettings = "tnum" }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(6) })
-                    if (c.entity != null) setOnClickListener { MoreInfo.show(p, c.entity) }
+                    if (c.entity != null) setOnClickListener { M3DetailSheet.open(p, card, c.entity) }
                 }, ViewGroup.LayoutParams(-2, ctx.dpi(30)))
             }
             chipRow.visibility = if (chipRow.childCount > 0) View.VISIBLE else View.GONE
@@ -365,7 +365,7 @@ object M3RoomCard : CardType {
                         setOnClickListener { tileTap(c) }
                         setOnLongClickListener {
                             val path = M3.str(card, "detail_path")
-                            if (path != null) p.run(JSONObject().put("action", "navigate").put("navigation_path", path), null, "none") else MoreInfo.show(p, c.live.firstOrNull() ?: c.entities.first())
+                            if (path != null) p.run(JSONObject().put("action", "navigate").put("navigation_path", path), null, "none") else M3DetailSheet.open(p, card, c.live.firstOrNull() ?: c.entities.first())
                             true
                         }
                     }
