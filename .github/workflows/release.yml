@@ -41,6 +41,8 @@ jobs:
         # one retry after a minute: Maven Central rate limit (429) is temporary
         run: |
           chmod +x gradlew
+          # 2.41b7: compileReleaseKotlin hung with 2 GB heap (GC thrash); the runner has 16 GB
+          sed -i 's/-Xmx2048m/-Xmx4g/' gradle.properties && echo "kotlin.daemon.jvmargs=-Xmx3g" >> gradle.properties
           ./gradlew --no-daemon testDebugUnitTest assembleRelease || { sleep 60; ./gradlew --no-daemon testDebugUnitTest assembleRelease; }
       - name: Release-Dateien
         run: python3 tools/release_assets.py app/build/outputs/apk/release changes.json app/build.gradle.kts dist

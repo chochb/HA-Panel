@@ -55,7 +55,7 @@ object CardRegistry {
         Simon42SummaryCard, Simon42LightsGroupCard, Simon42CoversGroupCard,
         // ab 2.35b3: Grafit nativ (Regionen und Tastenaktionen von der Integration, live per dashboard_live)
         GrafitCardType, GrafitColumnsType,
-    )
+    ) + M3Cards.ALL // ab 2.41: M3 Cards (j0sp0r/m3-cards)
 
     private val byType: Map<String, CardType> = buildMap {
         for (t in ALL) for (name in t.types) {

@@ -94,14 +94,33 @@ object Visibility {
                 // Karte mit show_all/geo_location_sources: Personen, Tracker, Zonen bzw. geo_location aus dem Register
                 // home-summary: Bereichsentitäten der Zusammenfassung (Filter in HomeSummaryCardType)
                 if (o.optString("type") == "home-summary") out += HomeSummaryCardType.ids(o.optString("summary"))
+                when (o.optString("type")) {
+                    "custom:m3-room-card" -> out += M3RoomCard.watched(o)
+                    "custom:m3-weather-card" -> out += "sun.sun"
+                    "custom:m3-solar-battery-card" -> {
+                        for (k in listOf("soc", "reserve", "charge_limit", "battery_power", "charge_power", "discharge_power", "output_power", "solar_power", "mode"))
+                            (o.opt(k) as? String)?.takeIf { it.contains('.') && !it.contains(' ') }?.let { out += it }
+                        o.optJSONArray("batteries")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.optString("soc")?.takeIf { it.contains('.') }?.let { out += it } }
+                    }
+                    "custom:m3-openings-card", "custom:m3-alarm-card", "custom:m3-lock-card" -> {
+                        for (k in listOf("outdoor_temperature", "battery")) (o.opt(k) as? String)?.takeIf { it.contains('.') && !it.contains(' ') }?.let { out += it }
+                        o.optJSONArray("sensors")?.let { a -> for (i in 0 until a.length()) (a.opt(i) as? String)?.takeIf { it.contains('.') }?.let { out += it } }
+                        o.optJSONArray("entities")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.optString("battery")?.takeIf { it.contains('.') }?.let { out += it } }
+                    }
+                    "custom:m3-tariff-card" -> {
+                        for (k in listOf("active_tariff", "active_until")) (o.opt(k) as? String)?.takeIf { it.contains('.') }?.let { out += it }
+                        o.optJSONArray("tariffs")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { t ->
+                            for (k in listOf("energy", "price", "cost")) (t.opt(k) as? String)?.takeIf { it.contains('.') && !it.contains(' ') }?.let { out += it } } }
+                    }
+                }
                 if (o.optString("type") == "map") {
                     if (o.optBoolean("show_all")) { out += Registry.idsIn(setOf("person", "device_tracker", "zone")); out += "zone.home" }
                     if (o.has("geo_location_sources")) out += Registry.idsIn(setOf("geo_location"))
                 }
                 for (k in o.keys()) {
                 val v = o.opt(k)
-                if ((k == "entity" || k == "entity_id" || k == "image_entity" || k == "source_player" || k == "trigger_entity") && v is String && v.contains('.')) out += v
-                else if ((k == "entity_id" || k == "entities") && v is JSONArray) {
+                if ((k == "entity" || k == "entity_id" || k.endsWith("_entity") || k == "source_player") && v is String && v.contains('.') && !v.contains(' ')) out += v
+                else if ((k == "entity_id" || k == "entities" || k.endsWith("_entities")) && v is JSONArray) {
                     for (i in 0 until v.length()) {
                         val e = v.opt(i)
                         if (e is String && e.contains('.')) out += e else collectEntities(e, out)

@@ -3,6 +3,75 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.41b7 (beta)
+
+- M3 Cards wave 6 (everything else), drawn natively: updates, to-do, calendar, waste collection, camera and
+  doorbell, NAS and system monitor, router, router diagnostics, network devices, vacuum and vacuum maintenance,
+  appliance, remote (D-pad, rockers, number pad, app shortcuts per TV platform), 3D printer (camera, AMS,
+  temperatures, speed), vehicle (charging, range, lock, climate), aquarium (day plan, devices, feeding), detail
+  view (value, trend, range switch, chart with min/max, statistics, state timeline, same-device list) and
+  navigation bar (footer, floating with action button, segmented, sheet, badges, submenus). The navigation bar
+  stays in the card flow instead of docking to the screen edge.
+- All 65 M3 cards and the badge are now native.
+
+## 2.41b6 (beta)
+
+- M3 Cards wave 5 (security, presence, climate), drawn natively: multi graph (smooth curves per room, scrubbing,
+  ranges up to a week from long-term statistics), alarm (connected mode buttons, keypad, countdown, open sensors),
+  lock (single and several locks, confirm before opening, code entry), openings (open doors and windows with real
+  duration and outdoor temperature), leak (all dry banner, shut-off valve, battery), occupancy (rooms with 3 hour
+  timeline), presence (avatars with zone and distance), heating (tiles per room, hold and drag to set, arrows),
+  humidifier (wave slider, modes, fan steps, tank), climate overview (rooms by area, comparison scale, outlier
+  chip, trends), lights overview (rooms or single lights, toggle per room, brightness tiles) and check-in
+  (segmented, status and swipe style, confirmation, people on one card).
+- Cards that discover their entities themselves now also find entities the dashboard does not subscribe to.
+
+## 2.41b5 (beta)
+
+- M3 Cards wave 4 (energy), drawn natively: power list, top consumers, power summary (grid balance, self
+  sufficiency, metric tiles), tariff (active tariff, split and daily history), cost (day/month/year with projection
+  and budget), energy (day/hour/month bars, solar mode), energy flow (animated flow diagram, consumers), energy usage
+  (stacked periods, shared period between cards, devices), solar battery (state of charge, reserve and charge limit,
+  MPPT inputs) and supply (refill counter with steppers and consumption rate).
+- Energy values use the same daily statistics as the Home Assistant energy dashboard.
+
+## 2.41b4 (beta)
+
+- M3 Cards wave 3, drawn natively: gauge card (split semicircle for grid import/export or two entities, needle dial
+  with segments), group card (one shared frame, nested M3 cards lose their own), progress card (appliance states,
+  wavy bar, indeterminate segment, countdown from a timestamp), battery card (auto discovery, stages, expandable
+  healthy list), counter card (rolling digit cells, power chip, daily ticker, correction incl. utility_meter
+  calibrate), status card (hero, badge, grid and row layouts, rule list and presets, 24 h trend), timer card
+  (timer_list from HA 2026.12 with pause, +1 min, cancel), availability card (offline devices grouped by outage age,
+  outage start from history, integration filter chips, mute with durations), popup card (opens on its hash like a
+  Bubble pop-up) and search card (opens the entity search).
+- M3 cards that discover entities (battery, availability) now ask Home Assistant directly instead of relying on
+  the entities the dashboard already uses.
+
+## 2.41b3 (beta)
+
+- M3 Cards wave 2, drawn natively: clock card (tiles, shapes, lockscreen, scallop, ring; date, alarm/sun chips, day
+  progress, extra zones), time card (stepper, wheel, compact; presets, apply/revert), weather card (clock, header with
+  chips, hourly curve with rain bars and sun markers, daily rows coloured by temperature, collapsible), room card (area
+  discovery like HA, sensor chips, category tiles with per-device list, nested cards, fold pill, presence tint) and
+  media card (full, compact and mini playing layouts, wavy progress and volume, artwork colour, sources, library).
+- 12/24-hour display of M3 cards follows the Home Assistant profile; entities referenced by `*_entity` keys are
+  subscribed automatically.
+
+## 2.41b2 (beta)
+
+- M3 Cards fine-tuning after a side-by-side check against Home Assistant: tints and ink on light themes now keep the
+  accent's hue like the original (light card wells, chips, cover position chip), a chip without an entity stays
+  inactive, cover preview frame/stacked buttons/group rows match, climate mini switches to its one-row header on short
+  cards and keeps the stepper at the bottom, and the target temperature shrinks to fit instead of being cut off.
+
+## 2.41b1 (beta)
+
+- M3 Cards (j0sp0r/m3-cards) drawn natively, wave 1: `m3-light-card`, `m3-button-card`, `m3-chip-buttons-card`,
+  `m3-heading-card`, `m3-badge`, `m3-cover-card` (+ mini, group mode, switch pairs), `m3-climate-card` (tiles style;
+  expressive is shown as tiles for now) and `m3-climate-card-mini`. Texts in the card's own translations. The other
+  M3 cards follow in later betas and are still shown via the web fallback until then.
+
 ## 2.40 (2026-12-06)
 
 Stable release of 2.40b1 (integration 2.2.0 recommended): Sonoff NSPanel Pro 86/120 Gen1 profiles without relays.
