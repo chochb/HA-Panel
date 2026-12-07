@@ -281,7 +281,7 @@ object M3DeparturesCard : CardType {
             val lateSecondary = !then.isNullOrEmpty() && showDelay && late
             val secondary = if (fmt == "both") (if (lateSecondary) "+${d.delay}" else clock.format(Date(d.expected))) else null
             return LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(56); setPadding(ctx.dpi(12), ctx.dpi(8), ctx.dpi(14), ctx.dpi(8))
-                if (!plain) background = M3.rounded(M3.tint(C.TEXT, 5f), 18f, ctx)
+                // Original: Kartenfarbe 55 % (glassBackground) = auf der Karte unsichtbar → keine Fläche
                 if (unreachable) alpha = 0.5f
                 addView(pill(d), LinearLayout.LayoutParams(-2, ctx.dpi(28)))
                 addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
