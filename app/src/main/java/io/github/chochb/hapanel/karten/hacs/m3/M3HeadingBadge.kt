@@ -138,7 +138,7 @@ object M3Badge {
     private val BADGE_ONOFF = setOf("light", "switch", "fan", "input_boolean", "binary_sensor", "siren", "automation", "script", "media_player", "climate")
     private val BADGE_OFF = setOf("off", "false", "closed", "unlocked", "idle", "standby")
     const val TYPE = "custom:m3-badge"
-    const val SPEC = """{"keys": ["color", "entity", "hold_action", "icon", "layout", "name", "show_icon", "show_name", "show_state", "states", "tap_action"]}"""
+    const val SPEC = """{"keys": ["color", "double_tap_action", "entity", "hold_action", "icon", "layout", "name", "show_icon", "show_name", "show_state", "states", "tap_action"]}"""
 
     /** Entitäts-Badge von HA als m3-badge (Stil „M3“ des Displays, ab 2.47): gemeinsame Schlüssel bleiben, Farbe „state“ entfällt. */
     fun fromEntityBadge(c: JSONObject): JSONObject {
