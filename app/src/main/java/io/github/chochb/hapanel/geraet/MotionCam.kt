@@ -37,6 +37,7 @@ object MotionCam {
     private const val INTERVAL_MS = 400L
     private const val HOLD_MS = 10_000L
     private const val SETTLE_FRAMES = 4
+    private const val LIGHT_QUIET_MS = 2_000L
     private const val RETRY_MS = 30_000L
     private const val GX = 16
     private const val GY = 12
@@ -74,6 +75,8 @@ object MotionCam {
     private var frames = 0
     private var lastFrame = 0L
     private var lastMotion = 0L
+    /** ab 2.43: after a light change (lamp on/off, auto exposure settling) no motion until this time. */
+    private var lightQuietUntil = 0L
     private var luxSent = -1f
 
     fun init(ctx: Context) {
@@ -259,7 +262,10 @@ object MotionCam {
         prevMean = cells.average().toFloat()
         frames++
         if (p == null || frames <= SETTLE_FRAMES) return
-        val (changed, need) = MotionMath.changedCells(cells, p, sensitivity)
+        // ab 2.43 (#21): switching a light on/off changes the whole frame and the exposure needs a few frames to settle.
+        // Such frames are no motion; wait [LIGHT_QUIET_MS] until the picture is stable again.
+        if (MotionMath.lightJump(cells, p)) lightQuietUntil = now + LIGHT_QUIET_MS
+        val (changed, need) = if (now < lightQuietUntil) 0 to 1 else MotionMath.changedCells(cells, p, sensitivity)
         if (changed >= need) {
             lastMotion = now
             if (motion != true) {
@@ -294,6 +300,18 @@ object MotionMath {
     }
 
     /**
+     * ab 2.43 (#21): whole-frame light change (light switched on/off, exposure jump): mean brightness changes by more than
+     * 12 % (at least 8 steps) or more than 60 % of the cells change in the same direction.
+     */
+    fun lightJump(cells: FloatArray, prev: FloatArray): Boolean {
+        val mean = cells.average().toFloat(); val pm = prev.average().toFloat()
+        if (Math.abs(mean - pm) > maxOf(8f, 0.12f * maxOf(mean, pm))) return true
+        var up = 0; var down = 0
+        for (i in cells.indices) { val d = cells[i] - prev[i]; if (d > 6f) up++ else if (d < -6f) down++ }
+        return maxOf(up, down) > cells.size * 0.6f
+    }
+
+    /**
      * Changed cells after removing the global brightness change, and how many count as motion. Sensitivity 1–100:
      * cell threshold 40 → 6 brightness steps, needed share 12 % → 2 % of the cells.
      */
@@ -301,8 +319,15 @@ object MotionMath {
         val s = sens.coerceIn(1, 100)
         val mean = cells.average().toFloat(); val pm = prev.average().toFloat()
         val thr = 40f - (s - 1) * 34f / 99f
+        // ab 2.43 (#21): a lamp scales brightness (bright areas gain more than dark ones) → compare relative to the
+        // frame mean (gain-normalised, scaled to mid grey) instead of only subtracting the mean.
+        val g = if (mean > 4f && pm > 4f) 118f / mean else 0f
+        val gp = if (g > 0f) 118f / pm else 0f
         var changed = 0
-        for (i in cells.indices) if (Math.abs((cells[i] - mean) - (prev[i] - pm)) > thr) changed++
+        for (i in cells.indices) {
+            val d = if (g > 0f) cells[i] * g - prev[i] * gp else (cells[i] - mean) - (prev[i] - pm)
+            if (Math.abs(d) > thr) changed++
+        }
         val need = maxOf(1, Math.round(cells.size * (0.12f - s * 0.001f)))
         return changed to need
     }

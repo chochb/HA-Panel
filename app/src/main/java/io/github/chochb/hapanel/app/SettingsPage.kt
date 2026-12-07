@@ -339,6 +339,8 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
         localSettings(JSONObject().put("mode", "auto").put("theme", "").put("header", true).put("screen", JSONObject().put("density", 0)))
     }
     val (advCard, aBox) = card(I18n.s(R.string.settings_advanced), "mdi:cog-outline")
+    // ab 2.43 (#28): standard Android settings (Wi-Fi, sound, date …) without leaving the launcher for good; back returns
+    actionRow(aBox, "mdi:android", I18n.s(R.string.settings_android_settings), I18n.s(R.string.settings_open)) { openAndroidSettings() }
     switchRow(aBox, "mdi:android-debug-bridge", I18n.s(R.string.settings_adb), { AdbCtl.enabled(ctx) }) { on ->
         val ok = AdbCtl.set(ctx, on)
         AppLog.add("adb " + (if (on) "ein" else I18n.s(R.string.settings_heating_off)) + " (Einstellungen)" + (if (ok) "" else " – nicht erlaubt"))
@@ -492,6 +494,17 @@ internal fun MainActivity.restartApp(log: Boolean = true) {
 }
 
 /** Zwischenspeicher leeren (Dashboard, Register, Fremdsymbole) und neu laden. */
+/** ab 2.43 (#28): open the standard Android settings (settings page, HA button „Android settings“). */
+internal fun MainActivity.openAndroidSettings() {
+    AppLog.add("Android-Einstellungen geöffnet")
+    try {
+        startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (e: Exception) {
+        AppLog.add("Android-Einstellungen nicht verfügbar: ${e.message}")
+        notify(I18n.s(R.string.settings_android_settings_missing))
+    }
+}
+
 internal fun MainActivity.clearCaches() {
     AppLog.add("Zwischenspeicher geleert (Einstellungen)")
     prefs.edit().remove("layout").remove("custom_icons").remove("panels").apply()

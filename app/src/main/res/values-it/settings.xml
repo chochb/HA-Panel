@@ -201,4 +201,6 @@
     <string name="settings_press_double" formatted="false">"doppio"</string>
     <string name="settings_press_triple" formatted="false">"triplo"</string>
     <string name="settings_press_long" formatted="false">"lungo"</string>
+    <string name="settings_android_settings" formatted="false">Impostazioni Android</string>
+    <string name="settings_android_settings_missing" formatted="false">Le impostazioni Android non sono disponibili su questo dispositivo</string>
 </resources>

@@ -3,7 +3,15 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
-## Unreleased
+## 2.43b1 (beta)
+
+- Settings › Advanced › **Android settings** opens the standard Android settings (Wi-Fi, sound, date …); Back
+  returns to HA Panel. Also in the HA Panel sidebar (*Now*, optionally as a button entity; integration
+  2.2.3b1). ([#28](https://github.com/chochb/HA-Panel/issues/28))
+- Camera motion (tablets): switching a light on or off no longer triggers *Motion*. Whole-frame brightness jumps
+  start a 2 s quiet time and cells are compared brightness-normalised. ([#21](https://github.com/chochb/HA-Panel/issues/21))
+- Sonoff NSPanel Pro 86 Gen2: own device profile (name and manufacturer in Home Assistant, touch wake). Relays
+  follow once a hardware report shows their nodes. ([#15](https://github.com/chochb/HA-Panel/issues/15))
 
 - Release tooling: the app update in Home Assistant now shows the CHANGELOG section of its version as release notes
   (stable versions had none, because only their betas had entries in changes.json).

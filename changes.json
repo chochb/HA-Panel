@@ -1,6 +1,9 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "2.43b1", "date": "2026-12-07", "kind": "app", "type": "android-settings", "text": "Settings › Advanced: open the standard Android settings; also as a button in Home Assistant (#28)"},
+    {"version": "2.43b1", "date": "2026-12-07", "kind": "app", "type": "camera-motion", "text": "Camera motion ignores light switched on/off and exposure jumps (2 s quiet time, brightness-normalised comparison) (#21)"},
+    {"version": "2.43b1", "date": "2026-12-07", "kind": "app", "type": "device-profile", "text": "Own profile for the Sonoff NSPanel Pro 86 Gen2 (name and manufacturer in HA; relays not yet) (#15)"},
     {"version": "2.42b5", "date": "2026-12-07", "kind": "app", "type": "more-info/weather", "text": "Fix: forecast columns too narrow (weekday \"…\", half icons, shortened low temperature)"},
     {"version": "2.42b4", "date": "2026-12-07", "kind": "card", "type": "custom:m3-nav-card", "text": "Fix: app restart loop when a page with a docked nav bar was rebuilt"},
     {"version": "2.42b3", "date": "2026-12-07", "kind": "card", "type": "custom:mushroom-cover-card", "text": "icon_color also colors the position/tilt slider while open (as Mushroom 5.4.0)"},

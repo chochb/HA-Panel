@@ -74,8 +74,12 @@ object Hardware : SensorEventListener {
         // by the screen size ([PRO120_MIN_SHORT]); sensors and touch node like the 86 until a hardware report says otherwise.
         Model("NSPanelPro120", "px30_evb", 0.0, 0.0, 0, 0, 0, vendor = "Sonoff", title = "NSPanel Pro 120",
             relayFiles = emptyList(), reflectance = true, touchNode = "/dev/input/event1"),
-        // NSPanel Pro 86 Gen2 (RK3326-S, 480×480, 2 relays): board name and relay nodes still unknown → runs as a generic
-        // display until a tester's hardware report (#15) gives them.
+        // ab 2.43: NSPanel Pro 86 Gen2 (RK3326-S, Android 11, 480×480, 2 relays). Hardware report #15: Build.MODEL
+        // „PX30_Android11“, standard proximity sensor (no reflectance), touch event1 (chsc_cap_touch), backlight root-only.
+        // Relay nodes still unknown (only gpio62/gpio100 exported, gpio100 also on the Gen1 120) → relays 0 until a report
+        // with a relay switched in eWeLink shows which node follows it; nothing is written.
+        Model("NSPanelProGen2", "PX30_Android11", 0.0, 0.0, 0, 0, 0, vendor = "Sonoff", title = "NSPanel Pro 86 Gen2",
+            relayFiles = emptyList(), touchNode = "/dev/input/event1"),
     )
 
     val model: Model? by lazy {
@@ -84,7 +88,12 @@ object Hardware : SensorEventListener {
         val f = listOf(Build.MODEL, Build.DEVICE, Build.PRODUCT).map { (it ?: "").trim().lowercase() }
         val m = MODELS.firstOrNull { m -> m.name.lowercase() == f[0] || f.any { it.isNotEmpty() && it == m.sku.lowercase() } }
         // ab 2.40: NSPanel Pro 86 and 120 (Gen1) share the board name px30_evb → screen size decides
-        if (m?.name == "NSPanelPro" && shortSide() >= PRO120_MIN_SHORT) MODELS.first { it.name == "NSPanelPro120" } else m
+        when {
+            m?.name == "NSPanelPro" && shortSide() >= PRO120_MIN_SHORT -> MODELS.first { it.name == "NSPanelPro120" }
+            // „PX30_Android11“ is a generic Rockchip name: only the 480×480 panel counts as Gen2, larger screens stay generic
+            m?.name == "NSPanelProGen2" && shortSide() >= PRO120_MIN_SHORT -> null
+            else -> m
+        }
     }
 
     /** Shorter screen side in px (real size, independent of orientation); 120 = 750, 86 = 480. */

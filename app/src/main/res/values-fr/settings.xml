@@ -201,4 +201,6 @@
     <string name="settings_press_double" formatted="false">"double"</string>
     <string name="settings_press_triple" formatted="false">"triple"</string>
     <string name="settings_press_long" formatted="false">"long"</string>
+    <string name="settings_android_settings" formatted="false">Paramètres Android</string>
+    <string name="settings_android_settings_missing" formatted="false">Les paramètres Android ne sont pas disponibles sur cet appareil</string>
 </resources>

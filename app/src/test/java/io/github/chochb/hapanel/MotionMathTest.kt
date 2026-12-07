@@ -28,6 +28,21 @@ class MotionMathTest {
         assertTrue(high.first >= high.second)
     }
 
+    @Test fun lampScalingIsNoMotion() {
+        // light on: every cell brighter by 60 % (bright areas gain more in absolute steps)
+        val prev = FloatArray(16 * 12) { 40f + (it % 16) * 10f }
+        val now = FloatArray(prev.size) { prev[it] * 1.6f }
+        val (changed, need) = MotionMath.changedCells(now, prev, 100)
+        assertTrue("changed $changed need $need", changed < need)
+        assertTrue(MotionMath.lightJump(now, prev))
+    }
+
+    @Test fun localMotionIsNoLightJump() {
+        val prev = flat(100f)
+        val now = flat(100f).also { for (i in 0 until 30) it[i] = 180f }
+        assertTrue(!MotionMath.lightJump(now, prev))
+    }
+
     @Test fun luxFromExposure() {
         // EV100 10 at mid grey ≈ 2560 lx (bright room ≈ EV 7–8 → 320–640 lx)
         assertEquals(2560f, MotionMath.luxFrom(10.0, 118f), 1f)

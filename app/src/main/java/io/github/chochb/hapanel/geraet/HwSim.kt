@@ -9,7 +9,7 @@ import java.io.File
  * Hardware simulation for emulator tests (ab 2.38, emulator test environment stage 2).
  *
  * Only active in the Android emulator (ranchu/goldfish, generic/sdk build); real devices never use it.
- * - Profile: `am start … --es hwsim Pegasus` stores the device profile (Pegasus, Blake, Jenna, Cally, NSPanelPro, NSPanelPro120, …,
+ * - Profile: `am start … --es hwsim Pegasus` stores the device profile (Pegasus, Blake, Jenna, Cally, NSPanelPro, NSPanelPro120, NSPanelProGen2, …,
  *   "off" = none) and needs an app restart, because [Hardware.model] is fixed per process.
  * - Relays: plain files in the app's files dir instead of sysfs, so HA can switch them and tests can read them back.
  * - Buttons/input: `--es hwsim_key button_1:short|double|triple|long`, `--ez hwsim_input true|false`.
