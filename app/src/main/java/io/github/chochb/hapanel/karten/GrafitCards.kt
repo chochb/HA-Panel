@@ -545,7 +545,8 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
     private fun tv(s: Style): TextView = TextView(ctx).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, s.sp * body / 16f)
         setTextColor(if (s.color == 0) pal.ink else s.color)
-        typeface = Theme.typeface(s.weight)
+        // Grafit setzt 600/650 als Fett; Roboto hat dazwischen keinen Schnitt (650 fiel auf Normal zurück)
+        typeface = Theme.typeface(if (s.weight >= 600) 700 else s.weight)
         includeFontPadding = false
         setLineSpacing(0f, 1.2f)
         gravity = s.gravity
@@ -725,11 +726,15 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
         val gn = n.find { it.has("gn") }
         val gv = n.find { it.has("gv") }
         val dot = n.find { it.has("gd") }
-        if (dot != null && !stacked) row.addView(View(ctx).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(if (dot.has("gd-alarm")) pal.alarm else if (dot.has("gd-warn")) pal.warn else pal.signal) } }, LayoutParams(ctx.dpi(8), ctx.dpi(8)).apply { rightMargin = ctx.dpi(8) })
+        val inGv = dot != null && gv?.find { it.has("gd") } != null
+        fun dotView() = View(ctx).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(if (dot!!.has("gd-alarm")) pal.alarm else if (dot.has("gd-warn")) pal.warn else pal.signal) } }
+        if (dot != null && !stacked && !inGv) row.addView(dotView(), LayoutParams(ctx.dpi(8), ctx.dpi(8)).apply { rightMargin = ctx.dpi(8) })
         row.addView(tv(Style(sp = 16f, weight = 600, color = pal.ink)).apply { text = gn?.txt()?.trim() ?: n.txt().trim() }, if (stacked) lp() else if (tight) LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT) else LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        // glance.css .gd: der Punkt steht im Wert, 8 px vor dessen Text
+        if (inGv && !stacked) row.addView(dotView(), LayoutParams(ctx.dpi(8), ctx.dpi(8)).apply { leftMargin = ctx.dpi(16); rightMargin = ctx.dpi(8) })
         if (gv != null) row.addView(tv(Style(sp = 14.7f, color = if (gv.has("gv-alarm")) pal.alarm else pal.gr, weight = if (gv.has("gv-alarm")) 650 else 400)).apply {
             text = gv.txt().trim(); gravity = if (stacked) Gravity.START else Gravity.END
-        }, if (stacked) lp(ctx.dpi(2)) else LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = ctx.dpi(16) })
+        }, if (stacked) lp(ctx.dpi(2)) else LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = if (inGv) 0 else ctx.dpi(16) })
         val a = n.a["data-a"] ?: n.find { it.a.containsKey("data-a") }?.a?.get("data-a")
         if (a != null) { val pth = n.a["data-p"] ?: n.find { it.a.containsKey("data-a") }?.a?.get("data-p"); row.setOnClickListener { action(a, pth) } }
         return row
