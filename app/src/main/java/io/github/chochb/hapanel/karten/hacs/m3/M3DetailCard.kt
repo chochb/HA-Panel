@@ -288,13 +288,13 @@ object M3DetailCard : CardType {
             }
         }.apply { alpha = if (stale) 0.4f else 1f }
 
-        fun events(segs: List<Seg>, t0: Long, text: (String) -> String, color: (String) -> Int, durations: Boolean): View? {
+        fun events(segs: List<Seg>, t0: Long, txtOf: (String) -> String, color: (String) -> Int, durations: Boolean): View? {
             val ev = segs.filter { it.to > t0 }.reversed().take(6); if (ev.isEmpty()) return null
             return LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
                 for (e in ev) addView(LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                     addView(View(ctx).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL
                         if (e.state in MISSING) { setColor(Color.TRANSPARENT); setStroke(ctx.dpi(1), HaUi.alpha(C.TEXT, 0.45f)) } else setColor(color(e.state)) } }, LinearLayout.LayoutParams(ctx.dpi(10), ctx.dpi(10)).apply { marginEnd = ctx.dpi(10) })
-                    addView(M3.text(ctx, 13f, 500).apply { text = text(e.state) }, LinearLayout.LayoutParams(0, -2, 1f))
+                    addView(M3.text(ctx, 13f, 500).apply { text = txtOf(e.state) }, LinearLayout.LayoutParams(0, -2, 1f))
                     if (durations) addView(M3.text(ctx, 12f, 400).apply { text = span(e.to - e.from); alpha = 0.6f }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = ctx.dpi(12) })
                     addView(M3.text(ctx, 12f, 400).apply { text = clock(e.from); alpha = 0.6f }) }, LinearLayout.LayoutParams(-1, ctx.dpi(28)))
             }
