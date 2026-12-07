@@ -13,6 +13,8 @@ object Capabilities {
         // ab 2.27 (HP-034): Typen aus Kartenpaketen
         for ((type, spec) in CardPackages.specs()) if (!cards.has(type)) cards.put(type, spec)
         caps.put("cards", cards)
+        // ab 2.42: M3 Cards m3-badge als unterstützter Badge melden
+        caps.optJSONObject("badges")?.put(M3Badge.TYPE, JSONObject(M3Badge.SPEC))
         val features = JSONObject()
         for (t in FeatureRegistry.ALL) for ((type, spec) in t.specs) features.put(type, org.json.JSONArray(spec))
         caps.put("features", features)
