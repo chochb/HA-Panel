@@ -168,6 +168,11 @@ object M3DetailCard : CardType {
             else when { d > 0 -> "${d}d ${h % 24}h"; h > 0 -> "${h}h ${m % 60}m"; else -> "${max(m, if (ms > 0) 1 else 0)}m" }
         }
         fun clock(ms: Long) = java.text.SimpleDateFormat(if (M3.use12h(card, ctx)) "h:mm a" else "HH:mm", I18n.locale).format(java.util.Date(ms))
+        fun when2(ms: Long): String {
+            val z = java.time.ZoneId.systemDefault()
+            val same = java.time.Instant.ofEpochMilli(ms).atZone(z).toLocalDate() == java.time.LocalDate.now(z)
+            return if (same) clock(ms) else java.text.SimpleDateFormat(if (de) "d. MMM, " else "MMM d, ", I18n.locale).format(java.util.Date(ms)) + clock(ms)
+        }
         fun timeLabel(tm: Long, r: String): String = when (r) {
             "30d" -> java.text.SimpleDateFormat(if (de) "d.M." else "M/d", I18n.locale).format(java.util.Date(tm))
             "7d" -> java.text.SimpleDateFormat("EEE", I18n.locale).format(java.util.Date(tm)).replace(".", "")
@@ -297,7 +302,8 @@ object M3DetailCard : CardType {
                         if (e.state in MISSING) { setColor(Color.TRANSPARENT); setStroke(ctx.dpi(1), HaUi.alpha(C.TEXT, 0.45f)) } else setColor(color(e.state)) } }, LinearLayout.LayoutParams(ctx.dpi(10), ctx.dpi(10)).apply { marginEnd = ctx.dpi(10) })
                     addView(M3.text(ctx, 13f, 500).apply { text = txtOf(e.state) }, LinearLayout.LayoutParams(0, -2, 1f))
                     if (durations) addView(M3.text(ctx, 12f, 400).apply { text = span(e.to - e.from); alpha = 0.6f }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = ctx.dpi(12) })
-                    addView(M3.text(ctx, 12f, 400).apply { text = clock(e.from); alpha = 0.6f }) }, LinearLayout.LayoutParams(-1, ctx.dpi(28)))
+                    addView(M3.text(ctx, 12f, 400).apply { text = when2(e.from); alpha = 0.6f })
+                    setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0); background = M3.rounded(btnBg, 12f, ctx) }, LinearLayout.LayoutParams(-1, ctx.dpi(34)).apply { bottomMargin = ctx.dpi(6) })
             }
         }
 
@@ -482,7 +488,8 @@ object M3DetailCard : CardType {
                             addView(M3.text(ctx, 13f, 500).apply { text = label(e.key) }, LinearLayout.LayoutParams(0, -2, 1f))
                             addView(M3.text(ctx, 12f, 400).apply { text = span(e.value); alpha = 0.6f }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = ctx.dpi(12) })
                             val r = if (total > 0) e.value / total else 0.0
-                            addView(M3.text(ctx, 12f, 600).apply { text = if (r > 0 && r < 0.005) "< 1 %" else "${(r * 100).roundToInt()} %" }) }, LinearLayout.LayoutParams(-1, ctx.dpi(28))) }
+                            addView(M3.text(ctx, 12f, 600).apply { text = if (r > 0 && r < 0.005) "< 1 %" else "${(r * 100).roundToInt()} %" })
+                            setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0); background = M3.rounded(btnBg, 12f, ctx) }, LinearLayout.LayoutParams(-1, ctx.dpi(34)).apply { bottomMargin = ctx.dpi(6) }) }
                 }
                 view.alpha = if (stale) 0.4f else 1f
                 return view
