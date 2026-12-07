@@ -611,6 +611,7 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
             n.has("wx") -> parent.addView(row(n, s, endCap = false), lp(ctx.dpi(14)))
             n.has("attn") -> parent.addView(attn(n), lp(top))
             n.has("gi") -> parent.addView(glanceRow(n, s), lp(0))
+            n.tag == "ul" && n.has("gr") && type == "grafit-glance" -> parent.addView(glanceList(n, s), lp(top))
             n.tag == "li" -> {
                 val box = LinearLayout(ctx).apply { orientation = VERTICAL }
                 render(n, box, s)
@@ -670,15 +671,48 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
         return box
     }
 
-    /** Glance-Zeile: Name links, Wert rechts (g-now: untereinander). */
-    private fun glanceRow(n: GHtml.N, s: Style): View {
+    /** Liste einer Glance (ul.gr): ab 600 dp Kartenbreite Spalten wie glance.css (je min. 260, Tage 120), sonst eine Spalte mit Haarlinien. */
+    private fun glanceList(n: GHtml.N, s: Style): View {
+        val body = hp.optJSONObject("regions")?.optString("body") ?: ""
+        val lights = body.contains("g-lights")
+        val now = body.contains("g-now")
+        val days = n.has("gdays")
+        val g = GList(ctx, pal.lineS, when {
+            days -> GList.Mode.DAYS
+            n.has("gshort") && !lights -> GList.Mode.SINGLE
+            now -> GList.Mode.NOW
+            else -> GList.Mode.GRID
+        }, lines = !(lights || (now && !n.has("gshort"))))
+        for (li in n.kids) {
+            if (li.tag != "li") continue
+            val box = LinearLayout(ctx).apply { orientation = VERTICAL; if (!li.has("gmore")) setPadding(0, ctx.dpi(4), 0, ctx.dpi(4)) }
+            box.tag = if (li.has("gmore")) "gmore" else null
+            val gi = li.find { it.has("gi") }
+            if (gi != null && !gi.has("gm")) box.addView(glanceRow(gi, s, tight = lights, center = days), lp(0)) else render(li, box, s)
+            if (box.childCount > 0) g.addView(box)
+        }
+        return g
+    }
+
+    /** Glance-Zeile: Name links, Wert rechts (g-now: untereinander; tight = Licht breit: Wert direkt hinter dem Namen; center = Tage). */
+    private fun glanceRow(n: GHtml.N, s: Style, tight: Boolean = false, center: Boolean = false): View {
+        if (center) {
+            val col = LinearLayout(ctx).apply { orientation = VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; minimumHeight = ctx.dpi(48); setPadding(0, ctx.dpi(10), 0, ctx.dpi(10)) }
+            n.find { it.has("gn") }?.let { col.addView(tv(Style(sp = 16f, weight = 600, color = pal.ink, gravity = Gravity.CENTER)).apply { text = it.txt().trim() }) }
+            n.find { it.has("gv") }?.let { v ->
+                val parts = v.kids.filter { it.has("gdc") || it.has("gdt") }
+                if (parts.isEmpty()) col.addView(tv(Style(sp = 14.7f, color = pal.gr, gravity = Gravity.CENTER)).apply { text = v.txt().trim() }, lp(ctx.dpi(2)))
+                else parts.forEach { p -> col.addView(tv(Style(sp = 14.7f, color = pal.gr, gravity = Gravity.CENTER)).apply { text = p.txt().trim() }, lp(ctx.dpi(2))) }
+            }
+            return col
+        }
         val stacked = hp.optJSONObject("regions")?.optString("body")?.contains("g-now") == true
         val row = LinearLayout(ctx).apply { orientation = if (stacked) VERTICAL else HORIZONTAL; gravity = if (stacked) Gravity.START else Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(48); setPadding(0, ctx.dpi(10), 0, ctx.dpi(10)) }
         val gn = n.find { it.has("gn") }
         val gv = n.find { it.has("gv") }
         val dot = n.find { it.has("gd") }
         if (dot != null && !stacked) row.addView(View(ctx).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(if (dot.has("gd-alarm")) pal.alarm else if (dot.has("gd-warn")) pal.warn else pal.signal) } }, LayoutParams(ctx.dpi(8), ctx.dpi(8)).apply { rightMargin = ctx.dpi(8) })
-        row.addView(tv(Style(sp = 16f, weight = 600, color = pal.ink)).apply { text = gn?.txt()?.trim() ?: n.txt().trim() }, if (stacked) lp() else LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(tv(Style(sp = 16f, weight = 600, color = pal.ink)).apply { text = gn?.txt()?.trim() ?: n.txt().trim() }, if (stacked) lp() else if (tight) LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT) else LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         if (gv != null) row.addView(tv(Style(sp = 14.7f, color = if (gv.has("gv-alarm")) pal.alarm else pal.gr, weight = if (gv.has("gv-alarm")) 650 else 400)).apply {
             text = gv.txt().trim(); gravity = if (stacked) Gravity.START else Gravity.END
         }, if (stacked) lp(ctx.dpi(2)) else LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = ctx.dpi(16) })
@@ -1054,6 +1088,72 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
 }
 
 /** Gleich breite Spalten (Musikkarte: Transport/Modi, Stufen + Aus); Beschriftungen alle oder keine (Grafit: 6em je Taste). */
+/** Raster einer Glance-Liste (glance.css @container ≥ 600): Spaltenzahl aus der Breite, Haarlinie oben an jeder Zelle außer der ersten Reihe. */
+class GList(ctx: Context, lineColor: Int, private val mode: Mode, private val lines: Boolean) : ViewGroup(ctx) {
+    enum class Mode { GRID, NOW, SINGLE, DAYS }
+    private val line = Paint().apply { color = lineColor }
+    private var cols = 1
+    private val rowsTop = ArrayList<Int>()
+    init { setWillNotDraw(false) }
+
+    private fun gap() = context.dpi(if (mode == Mode.DAYS) 8 else 24)
+
+    override fun onMeasure(ws: Int, hs: Int) {
+        val w = MeasureSpec.getSize(ws)
+        val wide = w + context.dpi(32) >= context.dpi(600)
+        val gap = gap()
+        val cells = (0 until childCount).count { getChildAt(it).tag != "gmore" }
+        cols = if (!wide) 1 else when (mode) {
+            Mode.SINGLE -> 1
+            Mode.GRID -> maxOf(1, (w + gap) / (context.dpi(260) + gap))
+            Mode.NOW -> maxOf(1, (w + gap) / (maxOf(context.dpi(260), (w - context.dpi(48)) / 3) + gap))
+            Mode.DAYS -> maxOf(1, minOf(cells, (w + gap) / (context.dpi(120) + gap)))
+        }
+        val cw = (w - gap * (cols - 1)) / cols
+        var h = 0; var c = 0; var rh = 0
+        rowsTop.clear()
+        for (i in 0 until childCount) {
+            val v = getChildAt(i)
+            if (v.tag == "gmore") {
+                if (c > 0) { h += rh; c = 0; rh = 0 }
+                v.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+                rowsTop.add(h); h += v.measuredHeight
+                continue
+            }
+            v.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            if (c == 0) rowsTop.add(h)
+            rh = maxOf(rh, v.measuredHeight)
+            if (++c == cols) { h += rh; c = 0; rh = 0 }
+        }
+        if (c > 0) h += rh
+        setMeasuredDimension(w, h)
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val gap = gap()
+        val cw = (r - l - gap * (cols - 1)) / cols
+        var row = -1; var c = 0
+        for (i in 0 until childCount) {
+            val v = getChildAt(i)
+            if (v.tag == "gmore") { row++; c = 0; v.layout(0, rowsTop[row], v.measuredWidth, rowsTop[row] + v.measuredHeight); continue }
+            if (c == 0) row++
+            val x = c * (cw + gap); val y = rowsTop[row]
+            v.layout(x, y, x + cw, y + v.measuredHeight)
+            if (++c == cols) c = 0
+        }
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        if (!lines) return
+        val px = maxOf(1, context.dpi(1)).toFloat()
+        for (i in 0 until childCount) {
+            val v = getChildAt(i)
+            if (v.top <= 0 || v.tag == "gmore") continue
+            canvas.drawRect(v.left.toFloat(), v.top.toFloat(), v.right.toFloat(), v.top + px, line)
+        }
+    }
+}
+
 class GEqualRow(ctx: Context, private val cols: Int) : ViewGroup(ctx) {
     private val gap = ctx.dpi(8)
     override fun onMeasure(ws: Int, hs: Int) {
