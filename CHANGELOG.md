@@ -11,8 +11,6 @@ Contains 2.47b3. Needs integration 2.4.0b6 for the new setting.
   resource): *Standard* as in Home Assistant, or *M3*: entity badges of the views look like `m3-badge` and more-info
   opens as the M3 detail sheet for every card. A card's own `detail_mode` still applies; entities the sheet cannot
   show open more-info as before. Bubble pop-ups are unchanged.
-- M3 card specs: `card_version` on every card, `detail_mode` on every card that opens details (the check reported
-  them as unknown, e.g. on `m3-cover-card-mini`).
 
 ## 2.47b3 (beta)
 
