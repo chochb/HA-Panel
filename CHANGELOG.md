@@ -3,6 +3,18 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.46b3 (beta)
+
+Contains 2.46b2 (departures card). M3 Cards: every view of the cards now opens in the M3 style instead of standard
+dialogs:
+
+- Confirmations (camera, counter calibration, printer, vacuum maintenance), calendar event, room categories,
+  vacuum cleaning mode, appliance selections and the navbar menu open as M3 sheets.
+- Card popups: `popup` of the appliance and vacuum cards (`title`, `size` normal / wide / fullscreen, `content`),
+  `person_popups` of the presence card, and the hold popup of the lights and climate overviews (`popup.mode`
+  `default-grid` = the same card for that room, `default-detail`, `custom` with `[[entity_id]]`, `[[name]]` …).
+- Media card: the sheet has tabs *Queue* and *Library* when the player offers a queue.
+
 ## 2.46b2 (beta)
 
 New native M3 card `custom:m3-departures-card` (public transport departures, proposed upstream in
