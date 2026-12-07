@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.46b2 (beta)
+
+New native M3 card `custom:m3-departures-card` (public transport departures, proposed upstream in
+j0sp0r/m3-cards#106). Works with any departures integration: presets for Berlin Transport, DB Infoscreen, HAFAS,
+Wiener Linien, HVV and RMV, one-entity-per-departure sensors (Entur, GTFS, NS …) and a `fields` mapping for
+everything else. Hero with the next reachable departure and walking time ("leave in 3 min"), layouts `list`,
+`grouped` and `row`, delays, platform changes, cancellations, filters for lines, types and destinations.
+
 ## 2.46b1 (beta)
 
 M3 Cards: their own sheets instead of standard dialogs (not yet in a stable release).
