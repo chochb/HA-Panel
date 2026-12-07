@@ -3,6 +3,22 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.42 (2026-12-07)
+
+Stable release of 2.42b1–2.42b5:
+
+- M3 navigation bar docks like the original: footer, floating and sheet bars at the bottom edge over the page, header
+  bars at the top; the page keeps room so the last card is not hidden (`inline: true` or a view footer keeps it in
+  the flow). A docked floating bar fits its entries.
+- M3 detail card: timestamps in the same-device list read as date and time; `m3-badge` counts as supported in the
+  dashboard check.
+- Fix (XL): restart loop when a page with a docked M3 navigation bar was rebuilt.
+- Fix: the view footer no longer covers the last card when scrolled to the end.
+- Fix: weather more-info forecast columns take the width of their widest entry (no more "…", half icons or cut
+  low temperatures).
+- Mushroom 5.4: `icon_color` on fan, cover, media player, humidifier and vacuum cards; on the cover card it also
+  colours the position and tilt slider while open.
+
 ## 2.42b5 (beta)
 
 - Fix: weather more-info forecast columns were too narrow – weekdays showed as "…", icons were cut in half and
