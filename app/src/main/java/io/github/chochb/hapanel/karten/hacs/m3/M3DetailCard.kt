@@ -142,6 +142,7 @@ object M3DetailCard : CardType {
         var pendingToggle: Boolean? = null
         lateinit var render: () -> Unit
         lateinit var bindEntity: () -> Unit
+        val watched = HashMap<String, Int>()
 
         fun decimals(id: String, st: EntityState): Int {
             Registry.precision(id)?.let { return it }
@@ -303,7 +304,10 @@ object M3DetailCard : CardType {
         fun relatedRows(st: EntityState): View? {
             if (!M3.bool(card, "show_related", true)) return null
             val dev = Registry.deviceOf(entity) ?: return null
-            val ids = (Registry.deviceEntities()[dev] ?: emptyList()).filter { it != entity && Registry.categoryOf(it) != 0 && !Registry.isHidden(it) && p.state(it) != null && kind(it, p.state(it)) != null }
+            val all = (Registry.deviceEntities()[dev] ?: emptyList()).filter { it != entity && Registry.categoryOf(it) != 0 && !Registry.isHidden(it) }
+            // lokal liegen nur abonnierte Zustände: Geschwister nachabonnieren
+            for (id in all) if (p.state(id) == null && id !in watched) watched[id] = p.client?.watch(id) { f.post { render() } } ?: -1
+            val ids = all.filter { p.state(it) != null && kind(it, p.state(it)) != null }
                 .sortedWith(compareBy({ Registry.categoryOf(it) == 1 }, { it })).take(card.optInt("max_related", 5))
             if (ids.isEmpty()) return null
             return LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
@@ -566,7 +570,7 @@ object M3DetailCard : CardType {
             render(); f.postDelayed(this, 60_000L) } }
         f.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) { f.removeCallbacks(tick); f.postDelayed(tick, 60_000L); fetch() }
-            override fun onViewDetachedFromWindow(v: View) { f.removeCallbacks(tick) } })
+            override fun onViewDetachedFromWindow(v: View) { f.removeCallbacks(tick); watched.values.filter { it >= 0 }.forEach { p.client?.unsubscribe(it) }; watched.clear() } })
         render(); fetch()
         return f
     }

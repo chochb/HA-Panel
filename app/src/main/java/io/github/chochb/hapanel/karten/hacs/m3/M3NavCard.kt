@@ -187,10 +187,10 @@ object M3NavCard : CardType {
                     if (labelPos == "left" && withLabel && (!stacked || segmented)) addView(label, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = s(6f) })
                     if (showIcon) addView(glyphBox, LinearLayout.LayoutParams(gW, gH))
                     if (withLabel && (labelPos == "below" || (segmented && labelPos != "left") || labelPos == "right") && !(labelPos == "above" && stacked && !segmented))
-                        addView(label, if (stacked && !segmented) LinearLayout.LayoutParams(-1, -2).apply { topMargin = s(2f) } else LinearLayout.LayoutParams(-2, -2).apply { if (showIcon) marginStart = s(6f) })
+                        addView(label, if (stacked && !segmented) LinearLayout.LayoutParams(-1, -2).apply { topMargin = s(2f) } else LinearLayout.LayoutParams(-2, -2).apply { if (showIcon) marginStart = s(if (segmented) 8f else 6f) })
                     if ((!stacked || segmented) && it.active) background = M3.rounded(fill, if (segmented) 18f * scale else 11f * scale, ctx)
                     else if ((!stacked || segmented) && plated) background = M3.rounded(M3.tint(C.TEXT, 6f), if (segmented) 18f * scale else 17f * scale, ctx)
-                    if (!stacked || segmented) setPadding(s(12f), 0, s(12f), 0)
+                    if (!stacked || segmented) setPadding(s(if (segmented) 14f else 12f), 0, s(if (segmented) 14f else 12f), 0)
                 }
                 if (!it.disabled) {
                     val sub = it.cfg.optJSONArray("submenu")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } ?: emptyList()
@@ -206,10 +206,13 @@ object M3NavCard : CardType {
             // Leiste
             val bar = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 val r = if (card.has("radius")) ctx.dpf(card.optDouble("radius").toFloat()) else ctx.dpf(999f)
-                background = GradientDrawable().apply { cornerRadius = if (segmented) ctx.dpf(22f * scale) else r; setColor(if (segmented) M3.tint(C.TEXT, 6f) else barBg) }
-                if (!segmented) alpha = opacity
+                background = GradientDrawable().apply { cornerRadius = if (segmented) ctx.dpf(22f * scale) else r; setColor(barBg)
+                    if (segmented && container != "transparent") setStroke(ctx.dpi(1), HaUi.alpha(C.TEXT, 0.12f)) }
+                alpha = opacity
+                if (segmented) gravity = Gravity.CENTER
                 val pad = if (segmented) s(4f) else s(6f); setPadding(pad, pad, pad, pad)
-                items.forEachIndexed { i, it -> addView(itemView(it), LinearLayout.LayoutParams(if (str(card, "max_width") == "fit") -2 else 0, if (segmented) s(36f) else s(50f), 1f).apply { if (i > 0) marginStart = s(2f); if (!segmented) width = max(width, 0) }) }
+                items.forEachIndexed { i, it -> addView(itemView(it), if (segmented) LinearLayout.LayoutParams(-2, s(36f)).apply { if (i > 0) marginStart = s(4f) }
+                    else LinearLayout.LayoutParams(if (str(card, "max_width") == "fit") -2 else 0, s(50f), if (str(card, "max_width") == "fit") 0f else 1f).apply { if (i > 0) marginStart = s(2f) }) }
             }
             val barH = if (segmented) s(44f) else s(62f)
             val maxW = when (val mw = card.opt("max_width")) { is Number -> ctx.dpi(mw.toInt()); is String -> mw.removeSuffix("px").toIntOrNull()?.let { ctx.dpi(it) } ?: -1; else -> -1 }
