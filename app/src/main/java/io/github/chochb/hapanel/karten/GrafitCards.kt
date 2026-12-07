@@ -447,6 +447,11 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
     private var armed: String? = null
     private var mediaSel: String? = null
     private var clock: TextView? = null
+    // Schriftgröße nach Kartenbreite wie 84-layout.js SIZE (xs < 360 body 15, s < 600 16, m < 900 17, l < 1440 19, sonst 22);
+    // die Stile unten sind für body 16 (s) angegeben und werden mit body/16 skaliert, die Uhr hat eigene Stufen.
+    private var body = 16
+    private fun bodyFor(wDp: Int) = when { wDp < 360 -> 15; wDp < 600 -> 16; wDp < 900 -> 17; wDp < 1440 -> 19; else -> 22 }
+    private fun clockSp() = when (body) { 15 -> 44f; 16 -> 56f; 17 -> 80f; 19 -> 112f; else -> 144f }
     private val tick = object : Runnable {
         override fun run() {
             clock?.text = java.text.SimpleDateFormat("HH:mm", I18n.locale).format(java.util.Date())
@@ -461,6 +466,15 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
         setPadding(pad, pad, pad, pad)
         hp.optString("key").ifEmpty { null }?.let { Grafit.register(p.act.dashboard, it, this) }
         rebuild()
+    }
+
+    override fun onMeasure(ws: Int, hs: Int) {
+        val w = MeasureSpec.getSize(ws)
+        if (w > 0) {
+            val b = bodyFor((w / resources.displayMetrics.density).toInt())
+            if (b != body) { body = b; try { rebuild() } catch (e: Exception) { AppLog.add("Grafit size: $e") } }
+        }
+        super.onMeasure(ws, hs)
     }
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); if (clock != null) { removeCallbacks(tick); post(tick) } }
@@ -529,7 +543,7 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
     }
 
     private fun tv(s: Style): TextView = TextView(ctx).apply {
-        setTextSize(TypedValue.COMPLEX_UNIT_DIP, s.sp)
+        setTextSize(TypedValue.COMPLEX_UNIT_DIP, s.sp * body / 16f)
         setTextColor(if (s.color == 0) pal.ink else s.color)
         typeface = Theme.typeface(s.weight)
         includeFontPadding = false
@@ -601,7 +615,7 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
             n.has("rm-more") || n.has("gm") -> parent.addView(more(n), lp(ctx.dpi(8)))
             n.has("rm-title") || n.has("gh") -> parent.addView(tv(s).apply { text = n.txt().trim() }, lp(top))
             n.has("digits") -> {
-                val c = tv(Style(sp = 56f, weight = 290, color = pal.ink))
+                val c = tv(Style(sp = clockSp() * 16f / body, weight = 290, color = pal.ink))
                 c.letterSpacing = -0.035f
                 clock = c
                 c.text = n.txt().trim()
