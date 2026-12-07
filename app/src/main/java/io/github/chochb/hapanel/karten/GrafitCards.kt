@@ -832,10 +832,22 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
         return v
     }
 
-    private class Led(ctx: Context, val pal: Grafit.Pal, val on: Boolean) : View(ctx) {
+    /** LED: Taste (keys.css: Ring mit Punkt / grauer Punkt) oder Liste (base.css .led: 12 px Ring, an = Signalfarbe mit Hof). */
+    private class Led(ctx: Context, val pal: Grafit.Pal, val on: Boolean, val plain: Boolean = false) : View(ctx) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         override fun onDraw(c: Canvas) {
             val cx = width / 2f; val cy = height / 2f; val d = context.resources.displayMetrics.density
+            if (plain) {
+                if (on) {
+                    paint.style = Paint.Style.FILL
+                    paint.color = (pal.signal and 0x00FFFFFF) or (0x29 shl 24); c.drawCircle(cx, cy, 10 * d, paint)
+                    paint.color = pal.signal; c.drawCircle(cx, cy, 6 * d, paint)
+                } else {
+                    paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.5f * d; paint.color = pal.tick
+                    c.drawCircle(cx, cy, 6 * d - 0.75f * d, paint)
+                }
+                return
+            }
             if (on) {
                 paint.style = Paint.Style.STROKE; paint.strokeWidth = 2 * d; paint.color = pal.ink
                 c.drawCircle(cx, cy, minOf(cx, cy) - d, paint)
@@ -914,6 +926,19 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
         val sel = player()
         val st = if (sel != null && sel != htmlSel) mState(sel) else null
         mHead(np.find { it.has("hd") })?.let { box.addView(it, lp(0)) }
+        // Cover (musik.css .stage .art: quadratisch, höchstens 290 dp, mittig); bei anderem gewähltem Player dessen Bild
+        val art = if (st != null) st.attrs.optString("entity_picture").takeIf { it.isNotEmpty() && it != "null" }
+                  else np.find { it.has("art") }?.find { it.tag == "img" }?.a?.get("src")
+        if (art != null) {
+            val iv = object : ImageView(ctx) {
+                override fun onMeasure(ws: Int, hs: Int) {
+                    val side = minOf(MeasureSpec.getSize(ws), ctx.dpi(290))
+                    setMeasuredDimension(side, side)
+                }
+            }.apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+            Images.load(art, iv, ctx.dpi(290))
+            box.addView(iv, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = ctx.dpi(12); gravity = Gravity.CENTER_HORIZONTAL })
+        }
         val title: String
         val by: String
         if (st != null) {
@@ -948,9 +973,9 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
                 setOnClickListener { mediaSel = id; rebuild() }
                 setOnLongClickListener { MoreInfo.show(p, id); true }
             }
-            row.addView(Led(ctx, pal, on), LayoutParams(ctx.dpi(12), ctx.dpi(12)))
+            row.addView(Led(ctx, pal, on, plain = true), LayoutParams(ctx.dpi(20), ctx.dpi(20)))
             row.addView(tv(Style(sp = 16f, weight = if (on) 680 else 520, color = pal.ink)).apply { text = it.find { c -> c.tag == "b" }?.txt()?.trim() ?: "" },
-                LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = ctx.dpi(12); rightMargin = ctx.dpi(12) })
+                LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = ctx.dpi(8); rightMargin = ctx.dpi(12) })
             row.addView(tv(Style(sp = 14.7f, color = if (on) pal.ink else pal.gr)).apply { text = it.byClass("lv")?.txt()?.trim() ?: "" })
             box.addView(row, lp(if (box.childCount > 1) ctx.dpi(8) else ctx.dpi(4)))
             box.addView(View(ctx).apply { setBackgroundColor(pal.lineS) }, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(1)).apply { topMargin = ctx.dpi(4) })
