@@ -39,6 +39,12 @@ object Energy {
         return (0 until a.length()).mapNotNull { a.optJSONObject(it) }
     }
 
+    /** hasCombinableEnergySources: eine Quellenart (ggf. aus [types]) ist mehrfach eingerichtet. */
+    fun hasCombinable(prefs: JSONObject, types: Set<String>? = null): Boolean {
+        val t = sources(prefs).map { it.optString("type") }.filter { types == null || it in types }
+        return t.toSet().size < t.size
+    }
+
     /** Leistungsquellen (solar, home, grid, battery) mit stat_rate, für das Abo. */
     fun rateIds(prefs: JSONObject, types: Set<String>): List<String> =
         sources(prefs).filter { it.optString("type") in types }.mapNotNull { it.optString("stat_rate").ifEmpty { null } }

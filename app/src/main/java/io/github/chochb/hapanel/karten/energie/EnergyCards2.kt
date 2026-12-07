@@ -101,7 +101,7 @@ object EnergyGridBalanceCardType : CardType {
  */
 object EnergyDateSelectionCardType : CardType {
     override val types = setOf("energy-date-selection")
-    override val specs = mapOf("energy-date-selection" to """{"keys": ["disable_compare", "opening_direction", "vertical_opening_direction", "collection_key"],
+    override val specs = mapOf("energy-date-selection" to """{"keys": ["disable_compare", "opening_direction", "vertical_opening_direction", "collection_key", "show_combine_sources"],
         "superfluous": ["opening_direction", "vertical_opening_direction"],
         "partial": {"collection_key": {"en": "All energy cards share one period", "de": "Alle Energiekarten teilen einen Zeitraum"}}}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 2)
@@ -142,6 +142,14 @@ object EnergyDateSelectionCardType : CardType {
             textSize = 13f; typeface = Theme.typeface(500); gravity = Gravity.CENTER; isClickable = true; setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0)
             text = I18n.s(R.string.txt_compare); setOnClickListener { EnergyData.compare = !EnergyData.compare }
         }.also { chips.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ctx.dpi(32))) }
+        // HA 2026.12 show_combine_sources: „Quellen zusammenfassen“ (in HA im Menü), nur wenn eine Quellenart mehrfach
+        // eingerichtet ist; ohne gespeicherte Wahl gelten dann alle Karten als getrennt (setDefaultCombineSources(false)).
+        val comb = if (!card.optBoolean("show_combine_sources")) null else TextView(ctx).apply {
+            textSize = 13f; typeface = Theme.typeface(500); gravity = Gravity.CENTER; isClickable = true; setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0)
+            text = I18n.s(R.string.energy_combine_sources); visibility = View.GONE
+            setOnClickListener { EnergyData.setCombine(ctx, EnergyData.combineSetting(ctx) != true) }
+        }.also { chips.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, ctx.dpi(32)).apply { marginStart = ctx.dpi(6) }) }
+        if (comb != null) Energy.prefs(p) { prefs -> if (prefs != null && Energy.hasCombinable(prefs)) { comb.visibility = View.VISIBLE; EnergyData.defaultCombine(ctx, false) } }
         box.addView(android.widget.HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; addView(chips) })
         fun chipBg(on: Boolean) = android.graphics.drawable.GradientDrawable().apply { cornerRadius = ctx.dpf(16f)
             if (on) setColor(HaUi.alpha(C.PRIMARY, 0.2f)) else { setColor(android.graphics.Color.TRANSPARENT); setStroke(ctx.dpi(1), HaUi.alpha(C.TEXT, 0.25f)) } }
@@ -149,6 +157,7 @@ object EnergyDateSelectionCardType : CardType {
             lab.text = label()
             chipViews.forEach { (v, r) -> val on = r == EnergyData.range; v.background = chipBg(on); v.setTextColor(if (on) C.PRIMARY else C.TEXT) }
             cmp?.let { it.background = chipBg(EnergyData.compare); it.setTextColor(if (EnergyData.compare) C.PRIMARY else C.TEXT) }
+            comb?.let { val on = EnergyData.combineSetting(ctx) == true; it.background = chipBg(on); it.setTextColor(if (on) C.PRIMARY else C.TEXT) }
         }
         show()
         EnergyData.onPeriod(box) { show() }
@@ -221,8 +230,8 @@ object EnergyCarbonGaugeCardType : CardType {
 object EnergyFlowGraphCardType : CardType {
     override val types = setOf("energy-gas-graph", "energy-water-graph")
     override val specs = mapOf(
-        "energy-gas-graph" to """{"keys": ["title"], "superfluous": ["collection_key"]}""",
-        "energy-water-graph" to """{"keys": ["title"], "superfluous": ["collection_key"]}""")
+        "energy-gas-graph" to """{"keys": ["title", "combine_sources"], "superfluous": ["collection_key"]}""",
+        "energy-water-graph" to """{"keys": ["title", "combine_sources"], "superfluous": ["collection_key"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
 
     override fun create(card: JSONObject, p: Panel): View? {
@@ -251,9 +260,17 @@ object EnergyFlowGraphCardType : CardType {
                     c.request(JSONObject().put("type", "recorder/statistics_during_period").put("start_time", StatsUtil.iso(start))
                         .put("end_time", StatsUtil.iso(EnergyData.periodEnd())).put("statistic_ids", ids).put("period", EnergyData.statPeriod()).put("types", JSONArray().put("change"))) { ok, msg ->
                         val res = if (ok) msg.optJSONObject("result") ?: JSONObject() else JSONObject()
-                        show(srcs.map { s -> val id = s.optString("stat_energy_from"); val a = res.optJSONArray(id)
-                            SeriesChart.Series(id, s.optString("name").ifEmpty { id }, col,
-                                if (a == null) emptyList() else (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { o -> doubleArrayOf(o.optDouble("start"), o.optDouble("change", 0.0)) } },
+                        fun ptsOf(id: String): List<DoubleArray> { val a = res.optJSONArray(id) ?: return emptyList()
+                            return (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { o -> doubleArrayOf(o.optDouble("start"), o.optDouble("change", 0.0)) } } }
+                        // HA 2026.12 combine_sources (Standard aus): alle Quellen als eine Reihe „Gas“ bzw. „Wasser“
+                        if (srcs.size > 1 && EnergyData.combine(ctx, card, prefs, false)) {
+                            val sum = java.util.TreeMap<Double, Double>()
+                            srcs.forEach { s -> ptsOf(s.optString("stat_energy_from")).forEach { sum[it[0]] = (sum[it[0]] ?: 0.0) + it[1] } }
+                            show(listOf(SeriesChart.Series(if (gas) "gas" else "water", I18n.s(if (gas) R.string.txt_gas else R.string.txt_water), col,
+                                sum.map { (t, v) -> doubleArrayOf(t, v) }, bar = true, barMs = EnergyData.statMs(), stack = true)), unit)
+                        } else
+                        show(srcs.map { s -> val id = s.optString("stat_energy_from")
+                            SeriesChart.Series(id, s.optString("name").ifEmpty { id }, col, ptsOf(id),
                                 bar = true, barMs = EnergyData.statMs(), stack = true) }, unit)
                     }
                 }
@@ -272,8 +289,9 @@ object EnergyFlowGraphCardType : CardType {
  */
 object PowerSourcesGraphCardType : CardType {
     override val types = setOf("power-sources-graph")
-    override val specs = mapOf("power-sources-graph" to """{"keys": ["title", "show_legend", "expand_legend"], "superfluous": ["collection_key"],
-        "partial": {"show_legend": {"en": "Legend without current values", "de": "Legende ohne aktuelle Werte"}}}""")
+    override val specs = mapOf("power-sources-graph" to """{"keys": ["title", "show_legend", "expand_legend", "combine_sources"], "superfluous": ["collection_key"],
+        "partial": {"show_legend": {"en": "Legend without current values", "de": "Legende ohne aktuelle Werte"},
+        "combine_sources": {"en": "Sources of one kind are always combined", "de": "Quellen einer Art immer zusammengefasst"}}}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
 
     override fun create(card: JSONObject, p: Panel): View? {

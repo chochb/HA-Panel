@@ -3,6 +3,20 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.47b3 (beta)
+
+Needs integration 2.4.0b3 (2.4.0b4 recommended).
+
+- HA frontend 2026.12 (#31): new cards `timer-list` (timers of a timer_list entity: add, +1:00, pause/resume,
+  cancel/remove), `gas-sankey` and `gas-flow-sankey`. Energy cards understand `combine_sources` (solar, gas and water
+  graphs as one series, sources table one row per type, water/gas Sankey one source node); the date selection offers
+  "Combine sources" with `show_combine_sources`. Gauge `color`, bar-gauge feature `segments`/`severity`, fan-speed
+  feature with speed buttons and `style`, distribution `expand_legend` accepted.
+- clock-weather-card 3.2.0 (#32): `weather_animation` (rain, snow, hail, clouds, fog, stars, sun and lightning behind
+  the card, wind from the weather entity; off when Android animations are off), thunderstorm icons without sun or
+  moon, raindrops in strip and list, the list labels today with its weekday.
+- M3 Cards checks: `card_version` and `detail_mode` known on every card.
+
 ## 2.47b2 (beta)
 
 Needs integration 2.4.0b3.

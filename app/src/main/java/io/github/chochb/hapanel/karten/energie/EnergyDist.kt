@@ -382,7 +382,7 @@ class DeviceBars(ctx: Context) : View(ctx) {
  */
 object EnergySourcesTableCardType : CardType {
     override val types = setOf("energy-sources-table")
-    override val specs = mapOf("energy-sources-table" to """{"keys": ["title", "show_only_totals", "types"], "superfluous": ["collection_key"]}""")
+    override val specs = mapOf("energy-sources-table" to """{"keys": ["title", "show_only_totals", "types", "combine_sources"], "superfluous": ["collection_key"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
 
     override fun create(card: JSONObject, p: Panel): View? {
@@ -455,34 +455,44 @@ object EnergySourcesTableCardType : CardType {
                         val colRet = Theme.color("energy-grid-return-color", if (Theme.dark) 0xFFA280DB.toInt() else 0xFF8353D1.toInt())
                         if ("home" in types) src.filter { it.optString("type") == "home" }.forEach { s -> val id = s.optString("stat_energy_to")
                             if (has(id)) add(C.PRIMARY, s.optString("name").ifEmpty { null } ?: name(s, id), kwh(sum(id)), null) }
+                        // HA 2026.12 combine_sources (Standard aus, nicht mit show_only_totals): je Art mit mehreren Quellen Sammelzeilen
+                        val combineAll = !onlyTotals && EnergyData.combine(ctx, card, prefs, false)
+                        fun comb(t: String) = combineAll && src.count { it.optString("type") == t } > 1
                         if ("solar" in types) src.filter { it.optString("type") == "solar" }.takeIf { it.isNotEmpty() }?.let { list ->
-                            var tot = 0.0
-                            list.forEach { s -> val id = s.optString("stat_energy_from"); if (!has(id)) return@forEach; tot += sum(id); if (!onlyTotals) add(colSolar, name(s, id), kwh(sum(id)), null) }
-                            add(if (onlyTotals) colSolar else null, I18n.s(R.string.txt_solar_total), kwh(tot), null, true)
+                            var tot = 0.0; val cb = comb("solar")
+                            list.forEach { s -> val id = s.optString("stat_energy_from"); if (!has(id)) return@forEach; tot += sum(id); if (!onlyTotals && !cb) add(colSolar, name(s, id), kwh(sum(id)), null) }
+                            add(if (onlyTotals || cb) colSolar else null, I18n.s(R.string.txt_solar_total), kwh(tot), null, true)
                         }
                         if ("battery" in types) src.filter { it.optString("type") == "battery" }.takeIf { it.isNotEmpty() }?.let { list ->
-                            var tot = 0.0
+                            var tot = 0.0; val cb = comb("battery"); var bOut = 0.0; var bIn = 0.0
                             list.forEach { s -> val f = s.optString("stat_energy_from"); val t = s.optString("stat_energy_to")
                                 if (!has(f) && !has(t)) return@forEach
-                                tot += sum(f) - sum(t)
-                                if (!onlyTotals) { add(colBatOut, name(s, f), kwh(sum(f)), null); add(colBatIn, name(s, t), kwh(-sum(t)), null) } }
-                            add(if (onlyTotals) colBatOut else null, I18n.s(R.string.txt_battery_total), kwh(tot), null, true)
+                                tot += sum(f) - sum(t); bOut += sum(f); bIn += sum(t)
+                                if (!onlyTotals && !cb) { add(colBatOut, name(s, f), kwh(sum(f)), null); add(colBatIn, name(s, t), kwh(-sum(t)), null) } }
+                            if (cb) { add(colBatOut, I18n.s(R.string.tbl_battery_discharged), kwh(bOut), null); add(colBatIn, I18n.s(R.string.tbl_battery_charged), kwh(-bIn), null) }
+                            add(if (onlyTotals || cb) colBatOut else null, I18n.s(R.string.txt_battery_total), kwh(tot), null, true)
                         }
                         if ("grid" in types && grids.isNotEmpty()) {
-                            var tot = 0.0; var totCost = 0.0; var anyCost = false
+                            var tot = 0.0; var totCost = 0.0; var anyCost = false; val cb = comb("grid")
+                            var gIn = 0.0; var gOut = 0.0; var cIn: Double? = null; var cOut: Double? = null
                             grids.forEach { s ->
                                 val f = s.optString("stat_energy_from").ifEmpty { null }
                                 if (f != null) { val cs = costOf(s, "stat_cost", f)
-                                    if (has(f) || (cs != null && sum(cs) != 0.0)) { tot += sum(f); val cv = cs?.let { sum(it) }
-                                        if (cv != null) { anyCost = true; totCost += cv }
-                                        if (!onlyTotals) add(colGrid, name(s, f), kwh(sum(f)), cv?.let { money(it) }) } }
+                                    if (has(f) || (cs != null && sum(cs) != 0.0)) { tot += sum(f); gIn += sum(f); val cv = cs?.let { sum(it) }
+                                        if (cv != null) { anyCost = true; totCost += cv; cIn = (cIn ?: 0.0) + cv }
+                                        if (!onlyTotals && !cb) add(colGrid, name(s, f), kwh(sum(f)), cv?.let { money(it) }) } }
                                 val t = s.optString("stat_energy_to").ifEmpty { null }
                                 if (t != null) { val cs = costOf(s, "stat_compensation", t)
-                                    if (has(t) || (cs != null && sum(cs) != 0.0)) { tot -= sum(t); val cv = cs?.let { sum(it) }
-                                        if (cv != null) { anyCost = true; totCost -= cv }
-                                        if (!onlyTotals) add(colRet, name(s, t), kwh(-sum(t)), cv?.let { money(-it) }) } }
+                                    if (has(t) || (cs != null && sum(cs) != 0.0)) { tot -= sum(t); gOut += sum(t); val cv = cs?.let { sum(it) }
+                                        if (cv != null) { anyCost = true; totCost -= cv; cOut = (cOut ?: 0.0) + cv }
+                                        if (!onlyTotals && !cb) add(colRet, name(s, t), kwh(-sum(t)), cv?.let { money(-it) }) } }
                             }
-                            add(if (onlyTotals) colGrid else null, I18n.s(R.string.txt_grid_total), kwh(tot), if (anyCost) money(totCost) else null, true)
+                            if (cb) {
+                                val hasTo = grids.any { it.optString("stat_energy_to").isNotEmpty() }; val hasFrom = grids.any { it.optString("stat_energy_from").isNotEmpty() }
+                                if (hasFrom) add(colGrid, if (hasTo) I18n.s(R.string.tbl_grid_imported) else I18n.s(R.string.txt_grid), kwh(gIn), cIn?.let { money(it) })
+                                if (hasTo) add(colRet, if (hasFrom) I18n.s(R.string.tbl_grid_exported) else I18n.s(R.string.txt_grid), kwh(-gOut), cOut?.let { money(-it) })
+                            }
+                            add(if (onlyTotals || cb) colGrid else null, I18n.s(R.string.txt_grid_total), kwh(tot), if (anyCost) money(totCost) else null, true)
                         }
                         root.post {
                             table.removeAllViews()

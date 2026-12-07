@@ -186,4 +186,20 @@
     <string name="sum_maint_unavail_few" formatted="false">"nicht verfügbare Geräte"</string>
     <string name="sum_maint_unavail_many" formatted="false">"nicht verfügbare Geräte"</string>
     <string name="sum_maint_good" formatted="false">"Alles in Ordnung"</string>
+    <string name="txt_gas" formatted="false">"Gas"</string>
+    <string name="txt_water" formatted="false">"Wasser"</string>
+    <string name="energy_combine_sources" formatted="false">"Quellen zusammenfassen"</string>
+    <string name="timer_add" formatted="false">"Timer hinzufügen"</string>
+    <string name="timer_none" formatted="false">"Keine aktiven Timer"</string>
+    <string name="timer_paused_name" formatted="false">"%1$s (pausiert)"</string>
+    <string name="timer_finished_name" formatted="false">"%1$s (abgelaufen)"</string>
+    <string name="timer_duration" formatted="false">"Dauer"</string>
+    <string name="timer_name" formatted="false">"Name"</string>
+    <string name="timer_start" formatted="false">"Starten"</string>
+    <string name="timer_unavailable" formatted="false">"Nicht verfügbar"</string>
+    <string name="timer_entity_missing" formatted="false">"Eine Entität der Domäne timer_list angeben"</string>
+    <string name="tbl_battery_discharged" formatted="false">"Batterie entladen"</string>
+    <string name="tbl_battery_charged" formatted="false">"Batterie geladen"</string>
+    <string name="tbl_grid_imported" formatted="false">"Netz bezogen"</string>
+    <string name="tbl_grid_exported" formatted="false">"Netz eingespeist"</string>
 </resources>

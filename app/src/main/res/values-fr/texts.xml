@@ -186,4 +186,20 @@
     <string name="sum_maint_unavail_few" formatted="false">"appareils indisponibles"</string>
     <string name="sum_maint_unavail_many" formatted="false">"appareils indisponibles"</string>
     <string name="sum_maint_good" formatted="false">"Tout va bien"</string>
+    <string name="txt_gas" formatted="false">"Gaz"</string>
+    <string name="txt_water" formatted="false">"Eau"</string>
+    <string name="energy_combine_sources" formatted="false">"Combiner les sources"</string>
+    <string name="timer_add" formatted="false">"Ajouter un minuteur"</string>
+    <string name="timer_none" formatted="false">"Aucun minuteur actif"</string>
+    <string name="timer_paused_name" formatted="false">"%1$s (en pause)"</string>
+    <string name="timer_finished_name" formatted="false">"%1$s (terminé)"</string>
+    <string name="timer_duration" formatted="false">"Durée"</string>
+    <string name="timer_name" formatted="false">"Nom"</string>
+    <string name="timer_start" formatted="false">"Démarrer"</string>
+    <string name="timer_unavailable" formatted="false">"Indisponible"</string>
+    <string name="timer_entity_missing" formatted="false">"Indiquez une entité du domaine timer_list"</string>
+    <string name="tbl_battery_discharged" formatted="false">"Batterie déchargée"</string>
+    <string name="tbl_battery_charged" formatted="false">"Batterie chargée"</string>
+    <string name="tbl_grid_imported" formatted="false">"Réseau importé"</string>
+    <string name="tbl_grid_exported" formatted="false">"Réseau exporté"</string>
 </resources>
