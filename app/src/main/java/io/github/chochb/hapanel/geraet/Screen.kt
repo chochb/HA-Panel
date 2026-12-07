@@ -131,7 +131,14 @@ object Screen : SensorEventListener {
     var onChange: (() -> Unit)? = null
 
     private var swallow = false
-    private val sleepLater = Runnable { if (enabled && !(saverShown && saverHold)) setOn(false, "Bildschirmschoner") }
+    private val sleepLater = Runnable { if (enabled && !(saverShown && saverHold) && presenceFloor == "none") setOn(false, "Bildschirmschoner") }
+
+    /**
+     * ab 2.47b4 (HP-118): solange jemand da ist, bleibt der Bildschirm mindestens hier: "saver" = nicht aus (höchstens
+     * Schoner), "on" = weder Schoner noch aus. "none" = Zeitablauf wie eingestellt. Setzt Presence.
+     */
+    var presenceFloor = "none"
+        set(v) { if (field == v) return; field = v; rearm() }
 
     // --- ab 2.16 (HP-043): Bildschirmschoner als eigener Zustand zwischen An und Aus (Ansicht: Saver) ---
     /** Schoner nach [saverAfter] s ohne Berührung; „Bildschirm aus“ ([enabled]) folgt [delay] s nach seinem Beginn. */
@@ -150,7 +157,7 @@ object Screen : SensorEventListener {
     var saverTapKeeps: ((String?) -> Boolean)? = null
     private var saverKeep = false
     private var saverTapId: String? = null
-    private val saverLater = Runnable { if ((saverEnabled || saverHold) && on && !saverShown) showSaver("Wartezeit") }
+    private val saverLater = Runnable { if ((saverEnabled || saverHold) && on && !saverShown && presenceFloor != "on") showSaver("Wartezeit") }
 
     fun configureSaver(c: JSONObject) {
         saverEnabled = c.optBoolean("enabled")
