@@ -3,6 +3,11 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## Unreleased
+
+- Release tooling: the app update in Home Assistant now shows the CHANGELOG section of its version as release notes
+  (stable versions had none, because only their betas had entries in changes.json).
+
 ## 2.42 (2026-12-07)
 
 Stable release of 2.42b1–2.42b5:
