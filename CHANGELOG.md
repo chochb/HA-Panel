@@ -3,7 +3,6 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
-
 ## 2.44b2 (beta)
 
 Contains 2.44b1, plus:
@@ -13,6 +12,7 @@ Contains 2.44b1, plus:
   solid with `glass_background: false`). Drag down, Back or a tap outside closes it. Taps inside stay in the
   sheet: the device's other entities step the view, anything it cannot show (update, button, script, scene)
   closes the sheet and opens more-info. Without `detail_mode` nothing changes.
+
 ## 2.44b1 (beta)
 
 - Grafit (automatic dashboard): no more "cannot display" findings for grafit-room/-card/-glance/-media/-columns.
