@@ -3,6 +3,15 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.42b2 (beta)
+
+- M3 nav card docks like the original: footer, floating and sheet bars sit at the bottom edge over the page,
+  header bars at the top; the page keeps room for the bar so the last card is not hidden. In a view footer, or with
+  `inline: true`, the bar stays in the flow.
+- View footer: the end of the page leaves room for the footer plus its bottom gap, so the footer no longer covers the
+  last card when scrolled to the end.
+- M3 detail card: timestamps in the same-device list read as date and time.
+
 ## 2.41 (2026-12-07)
 
 Stable release of 2.41b1–2.41b7: all 65 M3 Cards (and the M3 badge) drawn natively, in six waves – basics, clock
