@@ -162,7 +162,8 @@ object MushroomCoverCard : CardType {
         val id = card.optString("entity").ifEmpty { return null }
         val m = MushCard(p, card, id)
         val col = Theme.parse("rgb(var(--mush-rgb-state-cover-open))") ?: Mush.color("blue")!!
-        val iconCol = Mush.color(card.optString("icon_color")) ?: col
+        // Mushroom 5.4.0: icon_color colors icon and sliders only while open/opening (_computeColor)
+        val cfgCol = Mush.color(card.optString("icon_color"))
         val list = ArrayList<String>()
         if (card.optBoolean("show_buttons_control")) list += "buttons_control"
         if (card.optBoolean("show_position_control")) list += "position_control"
@@ -188,7 +189,9 @@ object MushroomCoverCard : CardType {
             val st = p.state(id)
             val s = st?.state ?: "unavailable"
             val on = s in setOf("open", "opening", "closing")
-            m.paintIcon(card.optString("icon").ifEmpty { null } ?: Icons.forEntity(id, st), on, iconCol)
+            val cur = if (cfgCol != null && (s == "open" || s == "opening")) cfgCol else col
+            pos.main = cur; tilt.main = cur
+            m.paintIcon(card.optString("icon").ifEmpty { null } ?: Icons.forEntity(id, st), on, cur)
             val cp = st?.attrs?.optDouble("current_position", Double.NaN) ?: Double.NaN
             pos.disabled = s == "unavailable"; tilt.disabled = pos.disabled
             if (!cp.isNaN()) pos.set((cp / 100).toFloat())
