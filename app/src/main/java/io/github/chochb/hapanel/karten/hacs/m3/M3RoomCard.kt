@@ -273,7 +273,7 @@ object M3RoomCard : CardType {
         fun sheet(cat: Cat) {
             val list = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(ctx.dpi(16), ctx.dpi(8), ctx.dpi(16), ctx.dpi(16)) }
             val svc = if (cat.def.toggle == "cover") "cover.toggle" else "homeassistant.toggle"
-            val dlg = HaDialog(p.act, cat.name)
+            val dlg = M3SheetDialog(p, card, cat.name)
             dlg.content.addView(list, M3.lp())
             dlg.footerAction(M3.t(ctx, "room_close"), primary = false) { dlg.dismiss() }
             list.addView(M3.text(ctx, 12f, 400).apply { alpha = 0.6f; text = M3.t(ctx, "room_pick_hint") }, M3.lp().apply { bottomMargin = ctx.dpi(8) })

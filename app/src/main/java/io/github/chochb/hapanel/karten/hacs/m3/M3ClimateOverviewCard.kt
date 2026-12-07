@@ -280,6 +280,24 @@ object M3ClimateOverviewCard : CardType {
                         tile.addView(hr, M3.lp().apply { topMargin = ctx.dpi(-3); marginStart = -ctx.dpi(9); marginEnd = -ctx.dpi(9) })
                     } else tile.addView(hr, M3.lp().apply { topMargin = ctx.dpi(4) })
                 }
+                // Halten: hold_action, Standard popup (climate-overview _popupConfig: dieselbe Karte auf den Raum eingeschränkt)
+                tile.setOnLongClickListener {
+                    val holdA = card.optJSONObject("hold_action")
+                    if (holdA != null && holdA.optString("action") != "popup") M3.run(p, holdA, t.tap, null, card = card)
+                    else {
+                        val pop = card.optJSONObject("popup") ?: JSONObject()
+                        val sc = JSONObject(card.toString())
+                        for (k in listOf("double_tap_action", "popup", "include_area", "exclude_area", "rooms", "include_entities")) sc.remove(k)
+                        val room = JSONObject().put("name", t.name).put("temperature_entity", t.entity)
+                        t.humEntity?.let { room.put("humidity_entity", it) }; t.climate?.let { room.put("climate_entity", it) }
+                        sc.put("rooms", JSONArray().put(room)).put("auto_discover", false).put("sort", pop.optString("sort").ifEmpty { "name" })
+                            .put("show_header", pop.optBoolean("show_header", true)).put("hold_action", JSONObject().put("action", "more-info"))
+                            .put("glass_background", false).put("type", "custom:m3-climate-overview-card")
+                        M3CardPopup.openScoped(p, card, t.name, sc, t.tap, mapOf("entity_id" to t.tap, "temperature_entity" to t.entity,
+                            "humidity_entity" to t.humEntity, "name" to t.name, "area_id" to null, "device_id" to null))
+                    }
+                    true
+                }
                 tile.setOnClickListener {
                     if (tapA == null && card.optString("tile_tap_action") == "thermostat" && t.climate != null) M3DetailSheet.open(p, card, t.climate)
                     else M3.run(p, tapA, t.tap, JSONObject().put("action", "more-info"), card = card)

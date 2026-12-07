@@ -37,6 +37,10 @@ object M3MediaLibrary {
                 addView(IconView(ctx, 18, false).apply { gravity = Gravity.CENTER; set("mdi:close", C.TEXT, false) }, FrameLayout.LayoutParams(-1, -1))
                 setOnClickListener { handle?.close?.invoke(null) } }, LinearLayout.LayoutParams(ctx.dpi(34), ctx.dpi(34)).apply { marginStart = ctx.dpi(12) })
         })
+        // Reiter Warteschlange | Bibliothek (nur, wenn der Player eine Browse-Ebene „queue“ hat)
+        var tab = "library"
+        val tabs = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; visibility = View.GONE; background = M3.rounded(rowBg, 20f, ctx); setPadding(ctx.dpi(4), ctx.dpi(4), ctx.dpi(4), ctx.dpi(4)) }
+        col.addView(tabs, LinearLayout.LayoutParams(-1, ctx.dpi(44)).apply { bottomMargin = ctx.dpi(12) })
         val list = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         col.addView(list, LinearLayout.LayoutParams(-1, -2))
         val minH = (ctx.resources.displayMetrics.heightPixels * 0.5f).toInt()
@@ -46,13 +50,13 @@ object M3MediaLibrary {
 
         lateinit var load: () -> Unit
         load = {
-            val deep = stack.size > 1
+            val deep = tab == "library" && stack.size > 1
             icon.set(if (deep) "mdi:arrow-left" else "mdi:music-box-multiple", M3.ink(accent, well), false)
             iconBox.setOnClickListener(if (deep) View.OnClickListener { stack.removeAt(stack.size - 1); load() } else null)
             iconBox.isClickable = deep
             list.removeAllViews()
             if (title.text.isNullOrEmpty()) title.text = M3.t(ctx, "media_browse_root")
-            val (cid, ctype) = stack.last()
+            val (cid, ctype) = if (tab == "queue") ("" to "queue") else stack.last()
             val req = JSONObject().put("type", "media_player/browse_media").put("entity_id", id)
             if (cid != null) req.put("media_content_id", cid).put("media_content_type", ctype ?: "")
             p.client?.request(req) { ok, msg -> list.post {
@@ -92,6 +96,16 @@ object M3MediaLibrary {
             } }
         }
         stack += null to null
+        fun drawTabs() {
+            tabs.removeAllViews()
+            for (k in listOf("queue", "library")) { val on = k == tab
+                tabs.addView(M3.text(ctx, 14f, if (on) 700 else 500, if (on) M3.on(accent) else C.TEXT).apply { text = M3.t(ctx, "media_browse_tab_$k"); gravity = Gravity.CENTER
+                    background = if (on) M3.rounded(accent, 16f, ctx) else null
+                    setOnClickListener { if (tab != k) { tab = k; if (k == "library") { stack.clear(); stack += null to null }; drawTabs(); load() } } },
+                    LinearLayout.LayoutParams(0, -1, 1f)) }
+        }
+        p.client?.request(JSONObject().put("type", "media_player/browse_media").put("entity_id", id).put("media_content_id", "").put("media_content_type", "queue")) { ok, msg ->
+            if (ok && (msg.optJSONObject("result")?.optJSONArray("children")?.length() ?: 0) > 0) tabs.post { tabs.visibility = View.VISIBLE; drawTabs() } }
         load()
         handle = M3Sheet.present(p, card, col, ArrayList())
     }

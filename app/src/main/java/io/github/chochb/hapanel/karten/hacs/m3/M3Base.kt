@@ -149,6 +149,7 @@ object M3 {
     /** Aktion ausführen; perform-action ohne target bekommt die Entität. */
     fun run(p: Panel, action: JSONObject?, id: String?, fallback: JSONObject? = null, card: JSONObject? = null) {
         val a = action ?: fallback ?: return
+        if (a.optString("action") == "popup") { M3CardPopup.openOwn(p, card); return }
         if (a.optString("action") in setOf("perform-action", "call-service") && !a.has("target") && !a.has("data") && id != null) {
             p.call(a.optString("perform_action").ifEmpty { a.optString("service") }, JSONObject().put("entity_id", id)); return
         }

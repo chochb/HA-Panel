@@ -101,7 +101,7 @@ object M3CounterCard : CardType {
                 "calibrate" -> {
                     val shown = p.state(id)?.state ?: ""
                     val to = M3.fmt(wanted)
-                    val dlg = HaDialog(ctx, M3.t(ctx, "counter_calibrate_confirm", "to" to to))
+                    val dlg = M3SheetDialog(p, card, M3.t(ctx, "counter_calibrate_confirm", "to" to to))
                     dlg.content.addView(dlg.text(M3.t(ctx, "counter_calibrate_confirm_body", "from" to shown, "to" to to)))
                     dlg.footerAction(M3.t(ctx, "counter_adjust_cancel"), false) { dlg.dismiss() }
                     dlg.footerAction(M3.t(ctx, "counter_calibrate"), true) {

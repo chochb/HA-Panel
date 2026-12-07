@@ -752,10 +752,10 @@ object Bubble {
         val wPx = card.optString(if (wide) "width_desktop" else "m3_mobile_width").ifEmpty { null }?.let { Theme.len(it, dm.widthPixels / dm.density) }?.let { ctx.dpi(it.toInt()) }
         val opener = JSONObject().put("glass_background", card.optBoolean("m3_glass", true)).put("animation", if (card.opt("animation") == false) "off" else "auto")
         val fill = if (card.has("bg_color")) Theme.parse(card.optString("bg_color")) else null
-        val h = M3Sheet.present(p, opener, col, own, wPx, fill) {
+        val h = M3Sheet.present(p, opener, col, own, wPx, fill, onDismiss = {
             if (current === handle?.dialog) { current = null; currentHash = null }
             card.optJSONObject("close_action")?.let { p.run(it, card.optString("entity").ifEmpty { null }, "none") }
-        }
+        })
         handle = h
         current = h.dialog; currentHash = hash
         return true

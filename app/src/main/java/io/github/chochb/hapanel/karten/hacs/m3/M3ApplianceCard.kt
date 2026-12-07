@@ -141,7 +141,8 @@ object M3ApplianceCard : CardType {
                 "done" -> head.right.addView(pill("mdi:check", t("appliance_done")), LinearLayout.LayoutParams(-2, ctx.dpi(30)))
                 else -> head.right.addView(pill(if (unavailable) "mdi:lan-disconnect" else "mdi:power-standby", subtitle, unavailable), LinearLayout.LayoutParams(-2, ctx.dpi(30)))
             }
-            val ta = card.optJSONObject("tap_action") ?: if (tile) null else JSONObject().put("action", "more-info")
+            // ohne tap_action: eigenes popup, falls konfiguriert, sonst Details
+            val ta = card.optJSONObject("tap_action") ?: if (card.optJSONObject("popup")?.has("content") == true) JSONObject().put("action", "popup") else if (tile) null else JSONObject().put("action", "more-info")
             if (ta != null) head.setOnClickListener { M3.run(p, ta, main, card = card) }
             f.add(head)
             if (phase == "done") card.optJSONObject("finish_action")?.let { fa ->
@@ -189,7 +190,7 @@ object M3ApplianceCard : CardType {
                         if (style == "dropdown") addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(16), 0, ctx.dpi(12), 0); background = M3.rounded(M3.tint(C.TEXT, 7f), 25f, ctx)
                             addView(M3.text(ctx, 14f, 600).apply { text = if (dis) "—" else nameFor(s.state); maxLines = 1 }, LinearLayout.LayoutParams(0, -2, 1f))
                             addView(IconView(ctx, 20, false).apply { set("mdi:chevron-down", C.TEXT, false) })
-                            setOnClickListener { if (dis) return@setOnClickListener; val d = HaDialog(ctx, label)
+                            setOnClickListener { if (dis) return@setOnClickListener; val d = M3SheetDialog(p, card, label)
                                 for (o in opts) d.content.addView(M3.text(ctx, 15f, if (o == s.state) 700 else 400).apply { text = nameFor(o); gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(16), 0, ctx.dpi(16), 0)
                                     background = M3.rounded(if (o == s.state) M3.tint(col, 20f) else M3.tint(C.TEXT, 5f), 14f, ctx); setOnClickListener { d.dismiss(); callSel(id, o) } }, LinearLayout.LayoutParams(-1, ctx.dpi(48)).apply { topMargin = ctx.dpi(6) })
                                 d.footerAction(t("vacuum_reset_cancel"), false) { d.dismiss() }; d.show() } }, LinearLayout.LayoutParams(-1, ctx.dpi(50)).apply { topMargin = ctx.dpi(6) })

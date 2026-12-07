@@ -100,7 +100,7 @@ object M3VacuumMaintenanceCard : CardType {
                     right += M3.text(ctx, 12f, 700, M3.ink(col, M3.tint(C.TEXT, 5f))).apply { text = if (h <= 0) t("vacuum_part_overdue") else "${n0(h)} h" }
                     if (M3.bool(card, "show_reset", false)) { val btn = found.resets[pt.key]
                         right += rowBtn("mdi:restart", btn != null) {
-                            val dlg = HaDialog(ctx, t("vacuum_reset_confirm").replace("{part}", nm)); dlg.content.addView(dlg.text(t("vacuum_reset_confirm_body")))
+                            val dlg = M3SheetDialog(p, card, t("vacuum_reset_confirm").replace("{part}", nm)); dlg.content.addView(dlg.text(t("vacuum_reset_confirm_body")))
                             dlg.footerAction(t("vacuum_reset_cancel"), false) { dlg.dismiss() }
                             dlg.footerAction(t("vacuum_reset"), true) { dlg.dismiss(); p.call("button.press", JSONObject().put("entity_id", btn), JSONObject()) }; dlg.show()
                         }.apply { layoutParams = LinearLayout.LayoutParams(ctx.dpi(30), ctx.dpi(30)).apply { marginStart = ctx.dpi(10) } } }

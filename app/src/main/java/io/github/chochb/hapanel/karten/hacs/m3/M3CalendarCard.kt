@@ -124,7 +124,7 @@ object M3CalendarCard : CardType {
             val whenTxt = if (e.allDay) { if (span > 1) "${dayDate.format(Date(e.start))} – ${dayDate.format(Date(e.end))}"
                 else "${dayLabel(e.start)}, ${dayDate.format(Date(e.start))} · ${M3.t(ctx, "calendar_all_day")}" }
                 else "${dayLabel(e.start)}, ${dayDate.format(Date(e.start))} · ${timeFmt.format(Date(e.start))} – ${timeFmt.format(Date(e.end))}"
-            val dlg = HaDialog(ctx, e.summary)
+            val dlg = M3SheetDialog(p, card, e.summary)
             dlg.content.addView(dlg.text(whenTxt))
             e.loc?.let { dlg.content.addView(dlg.text(it)) }
             e.desc?.let { dlg.content.addView(dlg.text(it)) }

@@ -115,7 +115,7 @@ object M3PresenceCard : CardType {
                     cell.addView(M3.text(ctx, 12f, 600).apply { text = r.name; gravity = Gravity.CENTER }, M3.lp().apply { topMargin = ctx.dpi(6) })
                     cell.addView(M3.text(ctx, 10f, 400).apply { text = statusText(r) + (distance(r)?.let { " · $it" } ?: ""); alpha = 0.55f; gravity = Gravity.CENTER }, M3.lp().apply { topMargin = ctx.dpi(6) })
                     since(r, false)?.let { s -> cell.addView(M3.text(ctx, 9f, 400).apply { text = s; alpha = 0.45f; gravity = Gravity.CENTER }, M3.lp().apply { topMargin = ctx.dpi(6) }) }
-                    attachActions(cell, p, card, r.id, "more-info")
+                    attachActions(cell, p, card, r.id, "more-info", onTap = if (card.optJSONObject("person_popups")?.has(r.id) == true) ({ M3CardPopup.openPerson(p, card, r.id); Unit }) else null)
                     grid.addView(cell)
                 }
                 f.add(grid)
@@ -130,7 +130,7 @@ object M3PresenceCard : CardType {
                     pill.addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
                         addView(M3.text(ctx, 14f, 600).apply { text = r.name })
                         addView(M3.text(ctx, 12f, 400).apply { text = statusText(r) + (extra?.let { " · $it" } ?: ""); alpha = 0.65f }) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(14) })
-                    attachActions(pill, p, card, r.id, "more-info")
+                    attachActions(pill, p, card, r.id, "more-info", onTap = if (card.optJSONObject("person_popups")?.has(r.id) == true) ({ M3CardPopup.openPerson(p, card, r.id); Unit }) else null)
                     pill.layoutParams = android.view.ViewGroup.LayoutParams(-1, ctx.dpi(56))
                     grid.addView(pill)
                 }

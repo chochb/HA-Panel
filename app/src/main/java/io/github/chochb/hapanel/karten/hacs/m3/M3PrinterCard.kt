@@ -114,7 +114,7 @@ object M3PrinterCard : CardType {
         val nf = { v: Double -> java.text.NumberFormat.getNumberInstance(I18n.locale).apply { maximumFractionDigits = 0 }.format(v) }
         var optimistic: Pair<String, Long>? = null
         var camTick = 0L
-        fun confirm(title: String, text: String?, ok: String, run: () -> Unit) { val d = HaDialog(ctx, title); text?.let { d.content.addView(d.text(it)) }
+        fun confirm(title: String, text: String?, ok: String, run: () -> Unit) { val d = M3SheetDialog(p, card, title); text?.let { d.content.addView(d.text(it)) }
             d.footerAction(t("printer_cancel"), false) { d.dismiss() }; d.footerAction(ok, true) { d.dismiss(); run() }; d.show() }
         fun moreInfo(id: String?) { id?.let { M3DetailSheet.open(p, card, it) } }
         fun pressOr(btn: String?) { if (btn != null) p.call("button.press", JSONObject().put("entity_id", btn)) else moreInfo(entity) }

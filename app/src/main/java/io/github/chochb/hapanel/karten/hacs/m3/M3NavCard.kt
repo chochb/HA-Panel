@@ -91,7 +91,7 @@ object M3NavCard : CardType {
         }
 
         fun showMenu(title: String, entries: List<JSONObject>, grid: Boolean, cols: Int) {
-            val d = HaDialog(ctx, title)
+            val d = M3SheetDialog(p, card, title)
             val cur = currentPath()
             val visible = entries.filter { !resolveBool(it.opt("hidden")) }
             if (grid) {

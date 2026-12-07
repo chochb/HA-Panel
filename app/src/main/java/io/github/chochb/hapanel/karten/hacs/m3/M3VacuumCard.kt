@@ -157,7 +157,7 @@ object M3VacuumCard : CardType {
             val st = p.state(entity) ?: return
             val opts = st.attrs.optJSONArray("options")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: return
             val cur = selOpt[entity]?.first ?: st.state; val ac = accent(act().first)
-            val dlg = HaDialog(ctx, t("vacuum_cleaning_mode"))
+            val dlg = M3SheetDialog(p, card, t("vacuum_cleaning_mode"))
             for (o in opts) { val on = o == cur
                 dlg.content.addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(14), 0, ctx.dpi(14), 0)
                     background = M3.rounded(if (on) ac else M3.tint(C.TEXT, 6f), 16f, ctx)
@@ -193,7 +193,7 @@ object M3VacuumCard : CardType {
                 head.right.addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(10), 0, ctx.dpi(10), 0); background = M3.rounded(bg, 15f, ctx)
                     addView(IconView(ctx, 16, false).apply { set(icon, M3.ink(base, bg), false) }, LinearLayout.LayoutParams(ctx.dpi(16), ctx.dpi(16)).apply { marginEnd = ctx.dpi(4) })
                     addView(M3.text(ctx, 12f, 700, M3.ink(base, bg)).apply { text = "${Math.round(lvl)} %" }) }, LinearLayout.LayoutParams(-2, ctx.dpi(30))) }
-            head.setOnClickListener { M3.run(p, card.optJSONObject("tap_action"), vac, JSONObject().put("action", "more-info"), card = card) }
+            head.setOnClickListener { M3.run(p, card.optJSONObject("tap_action"), vac, JSONObject().put("action", if (card.optJSONObject("popup")?.has("content") == true) "popup" else "more-info"), card = card) }
             f.add(head)
             // Fortschritt
             if (M3.bool(card, "show_progress", false) && (a == "cleaning" || a == "paused")) {

@@ -177,6 +177,7 @@ class Panel(val act: MainActivity) : StateSource {
             "navigate" -> action?.optString("navigation_path")?.let { path -> confirm(action) { act.navigate(path) } }
             // HA: more-info darf eine eigene Entität nennen (action.entity)
             // M3-Karten mit detail_mode: sheet öffnen ihr Detail-Blatt (entity-detail.ts)
+            "popup" -> M3CardPopup.openOwn(this, card)
             "more-info" -> (action?.optString("entity")?.ifEmpty { null } ?: entity)?.let { M3DetailSheet.open(this, card, it) }
             else -> {}
         }

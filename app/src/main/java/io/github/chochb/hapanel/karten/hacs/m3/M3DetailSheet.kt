@@ -73,7 +73,7 @@ object M3DetailSheet {
         val card = try { M3DetailCard.create(cfg, p) } catch (e: Exception) { null } finally { p.scope = prev }
         if (card == null) { own.forEach { it() }; MoreInfo.show(p, id); return }
         var me: Dialog? = null
-        val sh = M3Sheet.present(p, opener, card, own) { if (dialog === me) { dialog = null; host = null; closeFn = { it?.invoke() }; toTopFn = {} } }
+        val sh = M3Sheet.present(p, opener, card, own, onDismiss = { if (dialog === me) { dialog = null; host = null; closeFn = { it?.invoke() }; toTopFn = {} } })
         me = sh.dialog
         dialog = sh.dialog
         closeFn = { then -> sh.close(then) }
@@ -110,23 +110,23 @@ object M3Sheet {
     }
 
     fun present(p: Panel, opener: JSONObject, content: View, own: MutableList<() -> Unit>, widthPx: Int? = null, fillOverride: Int? = null,
-                onDismiss: () -> Unit = {}): Handle {
+                forceCenter: Boolean = false, full: Boolean = false, onDismiss: () -> Unit = {}): Handle {
         val ctx = p.act
         val dm = ctx.resources.displayMetrics
         val wDp = dm.widthPixels / dm.density; val hDp = dm.heightPixels / dm.density
-        val centered = wDp >= 600f && hDp >= 600f
+        val centered = !full && (forceCenter || (wDp >= 600f && hDp >= 600f))
         val still = opener.optString("animation") == "off" || android.provider.Settings.Global.getFloat(ctx.contentResolver,
             android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
         val glass = M3.bool(opener, "glass_background", true)
         val r = ctx.dpf(RADIUS)
-        val radii = if (centered) FloatArray(8) { r } else floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+        val radii = if (full) FloatArray(8) else if (centered) FloatArray(8) { r } else floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
         val fill = fillOverride ?: if (glass) HaUi.alpha(M3.surface, 0.55f) else C.TILE
 
         val root = FrameLayout(ctx)
         val scrim = View(ctx).apply { setBackgroundColor(0x80000000.toInt()); alpha = 0f }
         root.addView(scrim, FrameLayout.LayoutParams(-1, -1))
 
-        val maxH = (dm.heightPixels * 0.92f).toInt()
+        val maxH = if (full) dm.heightPixels else (dm.heightPixels * if (centered) 0.85f else 0.92f).toInt()
         val sheet = object : LinearLayout(ctx) {
             override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, MeasureSpec.makeMeasureSpec(maxH, MeasureSpec.AT_MOST))
         }.apply {
@@ -138,10 +138,10 @@ object M3Sheet {
             clipToOutline = true
             outlineProvider = object : android.view.ViewOutlineProvider() {
                 override fun getOutline(v: View, o: android.graphics.Outline) {
-                    if (centered) o.setRoundRect(0, 0, v.width, v.height, r) else o.setRoundRect(0, 0, v.width, v.height + r.toInt(), r) }
+                    if (full) o.setRect(0, 0, v.width, v.height) else if (centered) o.setRoundRect(0, 0, v.width, v.height, r) else o.setRoundRect(0, 0, v.width, v.height + r.toInt(), r) }
             }
         }
-        val sw = minOf(widthPx ?: ctx.dpi(MAX_W), if (centered) dm.widthPixels - ctx.dpi(32) else dm.widthPixels)
+        val sw = if (full) dm.widthPixels else minOf(widthPx ?: ctx.dpi(MAX_W), if (centered) (dm.widthPixels * 0.94f).toInt() else dm.widthPixels)
         root.addView(sheet, FrameLayout.LayoutParams(sw, -2, if (centered) Gravity.CENTER else Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
 
         // Griff (Telefon 22 hoch mit Strich 42×4; mittig nur 14 Abstand)
@@ -285,4 +285,64 @@ class M3SheetDialog(private val p: Panel, private val opener: JSONObject, privat
     }
 
     fun dismiss() { handle?.close?.invoke(null) }
+
+    /** Fließtext wie HaDialog.text, im M3-Satz. */
+    fun text(t: String): android.widget.TextView = M3.text(ctx, 14f, 400, C.TEXT, 20).apply { text = t; setPadding(0, ctx.dpi(2), 0, ctx.dpi(6)) }
+}
+
+/**
+ * Karten-Popups der M3 Cards (shared/popup-card.ts renderPopupDialog): mittiger Dialog mit Titelzeile und Schließen,
+ * size normal (560) · wide (860) · fullscreen. Inhalt eine beliebige Karte; [[token]] werden vorher ersetzt (card-template.ts).
+ */
+object M3CardPopup {
+    fun tokens(cfg: JSONObject, map: Map<String, String?>): JSONObject {
+        var s = cfg.toString()
+        for ((k, v) in map) s = s.replace("[[$k]]", (v ?: "").replace("\\", "\\\\").replace("\"", "\\\""))
+        return JSONObject(s)
+    }
+
+    fun show(p: Panel, opener: JSONObject, title: String?, size: String?, content: JSONObject) {
+        val ctx = p.act
+        val own = ArrayList<() -> Unit>()
+        var handle: M3Sheet.Handle? = null
+        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(M3Sheet.header(p, title ?: "", null, C.PRIMARY) { handle?.close?.invoke(null) })
+        val prev = p.scope
+        p.scope = own
+        val v = try { Cards.create(content, p) } catch (e: Exception) { null } finally { p.scope = prev }
+        if (v != null) col.addView(ShadowHost(ctx).apply { orientation = LinearLayout.VERTICAL; addView(v, LinearLayout.LayoutParams(-1, -2)) }, LinearLayout.LayoutParams(-1, -2))
+        val w = when (size) { "wide" -> ctx.dpi(860); else -> ctx.dpi(560) }
+        handle = M3Sheet.present(p, opener, col, own, w, null, forceCenter = true, full = size == "fullscreen")
+    }
+
+    /** Eigenes `popup` der Karte (appliance, vacuum): { title, size, content }. false = keins konfiguriert. */
+    fun openOwn(p: Panel, card: JSONObject?): Boolean {
+        val pop = card?.optJSONObject("popup") ?: return false
+        val content = pop.optJSONObject("content") ?: return false
+        show(p, card, M3.str(pop, "title") ?: M3.str(card, "name"), M3.str(pop, "size"), content)
+        return true
+    }
+
+    /** person_popups der Presence-Karte. */
+    fun openPerson(p: Panel, card: JSONObject, person: String): Boolean {
+        val pop = card.optJSONObject("person_popups")?.optJSONObject(person) ?: return false
+        val content = pop.optJSONObject("content") ?: return false
+        show(p, card, M3.str(pop, "title") ?: p.state(person)?.let { Ha.friendly(it, person) }, M3.str(pop, "size"),
+            tokens(content, mapOf("entity_id" to person)))
+        return true
+    }
+
+    /**
+     * popup-Aktion der Übersichtskarten (lights/climate): mode default-grid = dieselbe Karte auf die Kachel eingeschränkt,
+     * default-detail = Details, custom = popup.card mit Platzhaltern.
+     */
+    fun openScoped(p: Panel, card: JSONObject, name: String, scoped: JSONObject, entity: String?, tokens: Map<String, String?>) {
+        val pop = card.optJSONObject("popup") ?: JSONObject()
+        val title = M3.str(pop, "title") ?: name
+        when (pop.optString("mode").ifEmpty { "default-grid" }) {
+            "default-detail" -> M3DetailSheet.open(p, card, entity)
+            "custom" -> pop.optJSONObject("card")?.let { show(p, card, title, M3.str(pop, "size"), tokens(it, tokens)) } ?: M3DetailSheet.open(p, card, entity)
+            else -> show(p, card, null, M3.str(pop, "size"), scoped.put("name", title))
+        }
+    }
 }

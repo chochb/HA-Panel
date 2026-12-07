@@ -79,6 +79,20 @@ object M3LightsOverviewCard : CardType {
             onDone()
         }
 
+        /** popup-Aktion (lights-overview _popupConfig): dieselbe Karte, auf den Raum eingeschränkt, oder popup.card. */
+        fun popup(t: T) {
+            val pop = card.optJSONObject("popup") ?: JSONObject()
+            val sc = JSONObject(card.toString())
+            for (k in listOf("double_tap_action", "popup", "include_area", "exclude_area", "rooms")) sc.remove(k)
+            sc.put("rooms", JSONArray().put(JSONObject().put("name", t.name).put("entities", JSONArray(t.entities)).put("toggle_entities", JSONArray(t.switchable))))
+                .put("auto_discover", false).put("view", pop.optString("view").ifEmpty { "entities" }).put("sort", pop.optString("sort").ifEmpty { "name" })
+                .put("show_area", pop.optBoolean("show_area", false)).put("show_header", pop.optBoolean("show_header", true))
+                .put("tap_action", JSONObject().put("action", "toggle")).put("hold_action", JSONObject().put("action", "more-info"))
+                .put("collapsible", false).put("glass_background", false).put("type", "custom:m3-lights-overview-card")
+            M3CardPopup.openScoped(p, card, t.name, sc, t.entities.firstOrNull(), mapOf("entity_id" to t.entities.firstOrNull(), "name" to t.name,
+                "area_id" to (if (t.key.startsWith("manual:") || t.key.startsWith("entity:")) null else t.key)))
+        }
+
         fun tiles(): List<T> {
             val excG = (strs(card, "exclude_toggle_entities") ?: emptyList()).toSet()
             val rooms = if (manual.isNotEmpty()) manual.mapIndexed { i, r -> val exc = (strs(r, "exclude_toggle_entities") ?: emptyList()).toSet() + excG
@@ -160,7 +174,7 @@ object M3LightsOverviewCard : CardType {
                 // Gesten
                 val tapA = card.optJSONObject("tap_action"); val holdA = card.optJSONObject("hold_action")
                 fun runTap() { if (tapA == null || tapA.optString("action") == "toggle") toggleRoom(t) else M3.run(p, tapA, t.entities.firstOrNull(), null, card = card) }
-                fun runHold() { if (holdA != null && holdA.optString("action") != "popup") M3.run(p, holdA, t.entities.firstOrNull(), null, card = card) else t.entities.firstOrNull()?.let { M3DetailSheet.open(p, card, it) } }
+                fun runHold() { if (holdA != null && holdA.optString("action") != "popup") M3.run(p, holdA, t.entities.firstOrNull(), null, card = card) else if (view == "entities") t.entities.firstOrNull()?.let { M3DetailSheet.open(p, card, it) } else popup(t) }
                 if (slider) {
                     val id = t.entities[0]; val slop = ViewConfiguration.get(ctx).scaledTouchSlop
                     var dx0 = 0f; var dy0 = 0f; var dragging = false; var decided = false; var held = false

@@ -137,7 +137,7 @@ object M3CameraCard : CardType {
             icon?.let { addView(IconView(ctx, 16, false).apply { set(it, 0xFFFFFFFF.toInt(), false) }, LinearLayout.LayoutParams(ctx.dpi(16), ctx.dpi(16)).apply { marginEnd = ctx.dpi(6) }) }
             addView(M3.text(ctx, 13f, 600, 0xFFFFFFFF.toInt()).apply { this.text = text; maxLines = 1 }) }
         fun round(icon: String, desc: String, bg: Int = M3.tint(C.TEXT, 8f), fg: Int = C.TEXT, onClick: () -> Unit) = M3Button(ctx, 28f, 14f) { onClick() }.apply { bind(bg, fg, icon); contentDescription = desc }
-        fun confirm(title: String, text: String?, ok: String, run: () -> Unit) { val d = HaDialog(ctx, title); text?.let { d.content.addView(d.text(it)) }
+        fun confirm(title: String, text: String?, ok: String, run: () -> Unit) { val d = M3SheetDialog(p, card, title); text?.let { d.content.addView(d.text(it)) }
             d.footerAction(t("camera_cancel"), false) { d.dismiss() }; d.footerAction(ok, true) { d.dismiss(); run() }; d.show() }
         fun openDoor(i: Int, door: JSONObject) {
             val go = { M3.run(p, door.optJSONObject("tap_action"), null, card = card); doorState[i] = System.currentTimeMillis() + 3000; render(); f.postDelayed({ render() }, 3100); Unit }
