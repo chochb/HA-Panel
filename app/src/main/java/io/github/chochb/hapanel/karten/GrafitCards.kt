@@ -188,16 +188,16 @@ object GrafitCardType : CardType {
 /**
  * grafit-columns: Karten in so viele Spalten, wie HA für die Breite rechnet (min. 320, Abstand 32), Karte 0 in Spalte 0,
  * die Glance darunter, die übrigen nach Höhe (die höchste zuerst in die Spalte, die am frühesten endet), in jeder
- * Spalte in Lesereihenfolge (88-columns.js colAssign, ohne die exakte Suche).
+ * Spalte in Lesereihenfolge (88-columns.js colAssign mit exakter Suche; `flow: true` = colFlow).
  */
 object GrafitColumnsType : CardType {
     override val types = setOf("custom:grafit-columns")
-    override val specs = mapOf("custom:grafit-columns" to """{"keys": ["cards", "max_columns", "_grafit_origin"]}""")
+    override val specs = mapOf("custom:grafit-columns" to """{"keys": ["cards", "max_columns", "flow", "_grafit_origin"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun create(card: JSONObject, p: Panel): View? {
         val a = card.optJSONArray("cards") ?: return null
         val maxCols = card.optInt("max_columns", 4).coerceAtLeast(1)
-        val box = GrafitColumns(p.act, maxCols)
+        val box = GrafitColumns(p.act, maxCols, card.optBoolean("flow"))
         for (i in 0 until a.length()) {
             val c = a.optJSONObject(i) ?: continue
             val v = Cards.create(c, p) ?: continue
@@ -208,58 +208,135 @@ object GrafitColumnsType : CardType {
     }
 }
 
-class GrafitColumns(ctx: Context, private val maxCols: Int) : ViewGroup(ctx) {
-    private val gapH = ctx.dpi(32)
+class GrafitColumns(ctx: Context, private val maxCols: Int, private val flow: Boolean = false) : ViewGroup(ctx) {
     private val gapV = ctx.dpi(24)
     private val minW = ctx.dpi(320)
+    private val nowGap = ctx.dpi(8)
+    private val colKey = ctx.dpi(72)
+    private var gapH = ctx.dpi(32)
     private var cols = 1
     private var assign = IntArray(0)
     private var assignKey = ""
 
+    /** Glance unter der Home-Karte (Index 1) oder -1, wie _glance(). */
+    private fun glance() = if (childCount > 1 && getChildAt(0).tag == "custom:grafit-card" && getChildAt(1).tag == "custom:grafit-glance") 1 else -1
+
     override fun onMeasure(ws: Int, hs: Int) {
         val w = MeasureSpec.getSize(ws)
-        cols = ((w + gapH) / (minW + gapH)).coerceIn(1, maxCols).coerceAtMost(maxOf(1, childCount))
+        // HA: schmale Ansicht (≤ 600 CSS-px) 8 statt 32 Abstand
+        gapH = context.dpi(if (w <= context.dpi(600)) 8 else 32)
+        val fit = ((w + gapH) / (minW + gapH)).coerceIn(1, maxCols)
+        // eine Raumliste (keine Home-Karte vorn) hat nie mehr Spalten als Karten
+        cols = if (childCount > 0 && getChildAt(0).tag == "custom:grafit-card") fit else fit.coerceAtMost(maxOf(1, childCount))
         val cw = (w - gapH * (cols - 1)) / cols
         val hsC = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
         for (i in 0 until childCount) getChildAt(i).measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), hsC)
         val key = "$cols|$childCount"
-        if (key != assignKey) { assign = place(); assignKey = key }
-        val ends = IntArray(cols)
-        val used = IntArray(cols)
-        for (i in 0 until childCount) {
-            val k = assign.getOrElse(i) { 0 }.coerceIn(0, cols - 1)
-            ends[k] += (if (used[k] > 0) gapV else 0) + getChildAt(i).measuredHeight
-            used[k]++
-        }
-        setMeasuredDimension(w, ends.maxOrNull() ?: 0)
+        if (key != assignKey || assign.size != childCount) { assign = place(); assignKey = key }
+        setMeasuredDimension(w, layoutOf(IntArray(childCount) { getChildAt(it).measuredHeight }, assign, glance()).second.maxOrNull() ?: 0)
     }
+
+    /** Oberkanten und Spaltenenden einer Zuordnung (colLayout). */
+    private fun layoutOf(hs: IntArray, col: IntArray, g: Int): Pair<IntArray, IntArray> {
+        val ends = IntArray(cols); val last = IntArray(cols) { -1 }; val tops = IntArray(hs.size)
+        for (i in hs.indices) {
+            val k = col[i].coerceIn(0, cols - 1)
+            val gap = if (last[k] < 0) 0 else if (last[k] == 0 && i == g) nowGap else gapV
+            tops[i] = ends[k] + gap; ends[k] = tops[i] + hs[i]; last[k] = i
+        }
+        return tops to ends
+    }
+
+    private fun spread(e: IntArray) = (e.maxOrNull() ?: 0) - (e.minOrNull() ?: 0)
 
     private fun place(): IntArray {
         val n = childCount
-        val col = IntArray(n)
-        if (cols <= 1 || n == 0) return col
+        if (cols <= 1 || n == 0) return IntArray(n)
         val hs = IntArray(n) { getChildAt(it).measuredHeight }
-        val glance = (1 until n).firstOrNull { getChildAt(it).tag == "custom:grafit-glance" } ?: -1
-        val ends = IntArray(cols)
-        val used = IntArray(cols)
-        fun put(i: Int, k: Int) { ends[k] += (if (used[k] > 0) gapV else 0) + hs[i]; used[k]++; col[i] = k }
-        put(0, 0)
-        if (glance > 0) put(glance, 0)
-        (1 until n).filter { it != glance }.sortedWith(compareBy({ -hs[it] }, { it })).forEach { i -> put(i, ends.indices.minByOrNull { ends[it] } ?: 0) }
+        val g = glance()
+        return if (flow) colFlow(hs, g) else colAssign(hs, g)
+    }
+
+    /** colFlow: Listenreihenfolge, jede Karte in die Spalte, die zuerst endet. */
+    private fun colFlow(hs: IntArray, g: Int): IntArray {
+        val col = IntArray(hs.size); val ends = IntArray(cols); val used = IntArray(cols)
+        for (i in hs.indices) {
+            val k = if (i == 0 || i == g) 0 else ends.indices.minByOrNull { ends[it] } ?: 0
+            ends[k] += (if (used[k] > 0) (if (i == g && k == 0) nowGap else gapV) else 0) + hs[i]; used[k]++; col[i] = k
+        }
         return col
+    }
+
+    /** colAssign aus 88-columns.js: LPT, bei wenigen Karten alle Aufteilungen (≤ 20000), sonst Verschieben/Tauschen. */
+    private fun colAssign(hs: IntArray, g: Int): IntArray {
+        val c = cols
+        fun pass(pin: Boolean): IntArray {
+            val col = IntArray(hs.size); val ends = IntArray(c); val used = IntArray(c)
+            fun put(i: Int, k: Int) { ends[k] += (if (used[k] > 0) (if (i == g && k == 0) nowGap else gapV) else 0) + hs[i]; used[k]++; col[i] = k }
+            put(0, 0)
+            if (pin && g > 0) put(g, 0)
+            val rest = hs.indices.filter { !(it == 0 || (pin && it == g)) }.sortedWith(compareBy({ -hs[it] }, { it }))
+            for (i in rest) put(i, ends.indices.minByOrNull { ends[it] } ?: 0)
+            fun cost(): Pair<Int, Int> { val e = layoutOf(hs, col, g).second; return spread(e) to (e.maxOrNull() ?: 0) }
+            fun better(a: Pair<Int, Int>, b: Pair<Int, Int>) = a.first < b.first || (a.first == b.first && a.second < b.second)
+            var best = cost()
+            var again = c > 1
+            var all = 1L
+            for (x in rest) { all *= c; if (all > 20000) break }
+            if (c > 1 && all <= 20000) {
+                var top = col.copyOf()
+                for (code in 0 until all.toInt()) {
+                    var x = code
+                    for (j in rest.indices) { col[rest[j]] = x % c; x /= c }
+                    val now = cost()
+                    if (better(now, best)) { best = now; top = col.copyOf() }
+                }
+                top.copyInto(col)
+                again = false
+            }
+            var rounds = 0
+            while (again && rounds++ < 50) {
+                again = false
+                for (i in rest) {
+                    val from = col[i]
+                    for (k in 0 until c) {
+                        if (k == from) continue
+                        col[i] = k; val now = cost()
+                        if (better(now, best)) { best = now; again = true; break }
+                        col[i] = from
+                    }
+                    for (j in rest) {
+                        if (j <= i || col[j] == col[i]) continue
+                        val a = col[i]; col[i] = col[j]; col[j] = a
+                        val now = cost()
+                        if (better(now, best)) { best = now; again = true } else { col[j] = col[i]; col[i] = a }
+                    }
+                    for (j in rest) for (l in rest) {
+                        if (l <= j || col[j] != col[l] || col[j] == col[i]) continue
+                        val k = col[j]; val ci = col[i]
+                        col[i] = k; col[j] = ci; col[l] = ci
+                        val now = cost()
+                        if (better(now, best)) { best = now; again = true } else { col[i] = ci; col[j] = k; col[l] = k }
+                    }
+                }
+            }
+            return col
+        }
+        val pinned = pass(true)
+        if (c > 1 && g > 0) {
+            val free = pass(false)
+            if (spread(layoutOf(hs, pinned, g).second) - spread(layoutOf(hs, free, g).second) > colKey) return free
+        }
+        return pinned
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         val cw = (r - l - gapH * (cols - 1)) / cols
-        val ends = IntArray(cols)
-        val used = IntArray(cols)
+        val tops = layoutOf(IntArray(childCount) { getChildAt(it).measuredHeight }, assign, glance()).first
         for (i in 0 until childCount) {
             val v = getChildAt(i)
-            val k = assign.getOrElse(i) { 0 }.coerceIn(0, cols - 1)
-            val top = ends[k] + if (used[k] > 0) gapV else 0
-            val x = k * (cw + gapH)
-            v.layout(x, top, x + cw, top + v.measuredHeight)
-            ends[k] = top + v.measuredHeight; used[k]++
+            val x = assign.getOrElse(i) { 0 }.coerceIn(0, cols - 1) * (cw + gapH)
+            v.layout(x, tops[i], x + cw, tops[i] + v.measuredHeight)
         }
     }
 }
