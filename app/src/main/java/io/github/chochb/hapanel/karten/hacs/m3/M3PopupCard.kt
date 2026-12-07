@@ -21,10 +21,11 @@ object M3PopupCard : CardType {
         val cfg = JSONObject().put("type", "custom:bubble-card").put("card_type", "pop-up").put("hash", hash)
             .put("name", M3.str(card, "title") ?: "").put("popup_mode", "adaptive-dialog").put("popup_style", "classic")
             .put("show_previous_button", false).put("cards", card.optJSONArray("cards") ?: JSONArray())
-            .put("close_by_clicking_outside", true)
+            .put("close_by_clicking_outside", true).put("_m3_sheet", true).put("m3_glass", M3.bool(card, "glass_background", true))
         M3.str(card, "icon")?.let { cfg.put("icon", it) } ?: cfg.put("show_icon", false)
         if (card.optString("animation") == "off") cfg.put("animation", false)
         M3.str(card, "width")?.let { cfg.put("width_desktop", it) }
+        M3.str(card, "mobile_width")?.let { cfg.put("m3_mobile_width", it) }
         M3.color(card.opt("card_background"))?.let { cfg.put("bg_color", String.format("#%08X", it)) }
         if (M3.bool(card, "return_to_origin", false)) cfg.put("return_to_origin", true)
         Bubble.popups[hash] = cfg

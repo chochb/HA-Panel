@@ -617,6 +617,7 @@ object Bubble {
         // Zurück (history.back in bubble-card) legt keinen neuen Vorgänger an
         if (!goingBack) { val cur = currentHash; if (cur != null && cur != hash) popupPrev[hash] = cur else if (cur == null) popupPrev.remove(hash) }
         closePopup()
+        if (card.optBoolean("_m3_sheet")) return openM3Popup(hash, card, p)
         val ctx = p.act
         val own = ArrayList<() -> Unit>()
         val d = Dialog(ctx)
@@ -731,6 +732,32 @@ object Bubble {
         }
         current = d; currentHash = hash
         d.show()
+        return true
+    }
+
+    /** m3-popup-card (popup-sheet.ts): Karten (12 Spalten) im M3-Blatt mit Kopf Symbol · Titel · Schließen. */
+    private fun openM3Popup(hash: String, card: JSONObject, p: Panel): Boolean {
+        val ctx = p.act
+        val own = ArrayList<() -> Unit>()
+        var handle: M3Sheet.Handle? = null
+        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(M3Sheet.header(p, card.optString("name"), card.optString("icon").ifEmpty { null }, C.PRIMARY) { handle?.close?.invoke(null) })
+        val grid = SectionGrid(ctx)
+        val prev = p.scope
+        p.scope = own
+        try { Cards.addAll(grid, card.optJSONArray("cards"), p) } finally { p.scope = prev }
+        col.addView(ShadowHost(ctx).apply { orientation = LinearLayout.VERTICAL; addView(grid, LinearLayout.LayoutParams(MATCH, WRAP)) }, LinearLayout.LayoutParams(MATCH, WRAP))
+        val dm = ctx.resources.displayMetrics
+        val wide = dm.widthPixels / dm.density >= 600f && dm.heightPixels / dm.density >= 600f
+        val wPx = card.optString(if (wide) "width_desktop" else "m3_mobile_width").ifEmpty { null }?.let { Theme.len(it, dm.widthPixels / dm.density) }?.let { ctx.dpi(it.toInt()) }
+        val opener = JSONObject().put("glass_background", card.optBoolean("m3_glass", true)).put("animation", if (card.opt("animation") == false) "off" else "auto")
+        val fill = if (card.has("bg_color")) Theme.parse(card.optString("bg_color")) else null
+        val h = M3Sheet.present(p, opener, col, own, wPx, fill) {
+            if (current === handle?.dialog) { current = null; currentHash = null }
+            card.optJSONObject("close_action")?.let { p.run(it, card.optString("entity").ifEmpty { null }, "none") }
+        }
+        handle = h
+        current = h.dialog; currentHash = hash
         return true
     }
 

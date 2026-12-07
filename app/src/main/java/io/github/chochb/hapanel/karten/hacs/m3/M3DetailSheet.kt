@@ -28,11 +28,6 @@ import org.json.JSONObject
  * sonst schließt das Blatt und dann öffnet der Dialog (nie zwei übereinander).
  */
 object M3DetailSheet {
-    private const val SLIDE_MS = 400L
-    private const val RADIUS = 30f
-    private const val MAX_W = 440
-    private const val CLICK_GUARD_MS = 250L
-    private val EASE = PathInterpolator(0.2f, 0f, 0f, 1f)
 
     /** Die Detail-Karte im offenen Blatt: welche Entität sie zeigt, Wechsel zu einer anderen. */
     class Host(val current: () -> String, val switchTo: (String) -> Unit)
@@ -69,6 +64,53 @@ object M3DetailSheet {
     fun toTop() = toTopFn()
 
     private fun show(p: Panel, id: String, opener: JSONObject) {
+        val own = ArrayList<() -> Unit>()
+        val cfg = JSONObject().put("type", "custom:m3-detail-card").put("entity", id).put("_in_sheet", true)
+            .put("glass_background", M3.bool(opener, "glass_background", true))
+        opener.opt("animation")?.let { cfg.put("animation", it) }
+        val prev = p.scope
+        p.scope = own
+        val card = try { M3DetailCard.create(cfg, p) } catch (e: Exception) { null } finally { p.scope = prev }
+        if (card == null) { own.forEach { it() }; MoreInfo.show(p, id); return }
+        var me: Dialog? = null
+        val sh = M3Sheet.present(p, opener, card, own) { if (dialog === me) { dialog = null; host = null; closeFn = { it?.invoke() }; toTopFn = {} } }
+        me = sh.dialog
+        dialog = sh.dialog
+        closeFn = { then -> sh.close(then) }
+        toTopFn = { sh.toTop() }
+    }
+}
+
+/**
+ * Blatt der M3 Cards (shared/sheet-base.ts): Telefon von unten mit Griff (ziehen schließt, auch aus dem Inhalt ganz oben),
+ * ab 600×600 dp mittig mit Einblenden; Abdunklung 50 %, Tippen daneben/Zurück schließt; Glas wie die Karte.
+ * Inhalt rollt; Breite höchstens 440 dp (widthPx überschreibt).
+ */
+object M3Sheet {
+    private const val SLIDE_MS = 400L
+    private const val RADIUS = 30f
+    private const val MAX_W = 440
+    private const val CLICK_GUARD_MS = 250L
+    private val EASE = PathInterpolator(0.2f, 0f, 0f, 1f)
+
+    class Handle(val dialog: Dialog, val close: ((() -> Unit)?) -> Unit, val toTop: () -> Unit)
+
+    /** Kopf wie popup-sheet.ts: Symbol 44 (Squircle), Titel 18/700 (2 Zeilen), Schließen 34 rund. */
+    fun header(p: Panel, title: String, icon: String?, accent: Int, onClose: () -> Unit): View {
+        val ctx = p.act
+        return LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, ctx.dpi(16))
+            if (icon != null) { val well = M3.tint(accent, 20f)
+                addView(FrameLayout(ctx).apply { background = M3.rounded(well, 16f, ctx); addView(IconView(ctx, 22, false).apply { gravity = Gravity.CENTER; set(icon, M3.ink(accent, well), false) }, FrameLayout.LayoutParams(-1, -1)) },
+                    LinearLayout.LayoutParams(ctx.dpi(44), ctx.dpi(44)).apply { marginEnd = ctx.dpi(12) }) }
+            addView(M3.text(ctx, 18f, 700, C.TEXT, 2).apply { text = title }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(FrameLayout(ctx).apply { background = M3.rounded(M3.tint(C.TEXT, 5f), 17f, ctx); contentDescription = M3.t(ctx, "detail_close")
+                addView(IconView(ctx, 18, false).apply { gravity = Gravity.CENTER; set("mdi:close", C.TEXT, false) }, FrameLayout.LayoutParams(-1, -1))
+                setOnClickListener { onClose() } }, LinearLayout.LayoutParams(ctx.dpi(34), ctx.dpi(34)).apply { marginStart = ctx.dpi(12) })
+        }
+    }
+
+    fun present(p: Panel, opener: JSONObject, content: View, own: MutableList<() -> Unit>, widthPx: Int? = null, fillOverride: Int? = null,
+                onDismiss: () -> Unit = {}): Handle {
         val ctx = p.act
         val dm = ctx.resources.displayMetrics
         val wDp = dm.widthPixels / dm.density; val hDp = dm.heightPixels / dm.density
@@ -78,8 +120,7 @@ object M3DetailSheet {
         val glass = M3.bool(opener, "glass_background", true)
         val r = ctx.dpf(RADIUS)
         val radii = if (centered) FloatArray(8) { r } else floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
-        val fill = if (glass) HaUi.alpha(M3.surface, 0.55f) else C.TILE
-        val own = ArrayList<() -> Unit>()
+        val fill = fillOverride ?: if (glass) HaUi.alpha(M3.surface, 0.55f) else C.TILE
 
         val root = FrameLayout(ctx)
         val scrim = View(ctx).apply { setBackgroundColor(0x80000000.toInt()); alpha = 0f }
@@ -92,7 +133,7 @@ object M3DetailSheet {
             orientation = LinearLayout.VERTICAL
             isClickable = true
             background = if (glass && Backdrop.glass(fill)) Backdrop.dialogSurface(fill, radii, Backdrop.Filter(20f, 1f, 1f, 1f), useDialogFilter = false)
-                else GradientDrawable().apply { setColor(if (glass) M3.surface else fill); cornerRadii = radii }
+                else GradientDrawable().apply { setColor(if (glass && fillOverride == null) M3.surface else fill); cornerRadii = radii }
             elevation = ctx.dpf(16f)
             clipToOutline = true
             outlineProvider = object : android.view.ViewOutlineProvider() {
@@ -100,7 +141,7 @@ object M3DetailSheet {
                     if (centered) o.setRoundRect(0, 0, v.width, v.height, r) else o.setRoundRect(0, 0, v.width, v.height + r.toInt(), r) }
             }
         }
-        val sw = minOf(ctx.dpi(MAX_W), dm.widthPixels)
+        val sw = minOf(widthPx ?: ctx.dpi(MAX_W), if (centered) dm.widthPixels - ctx.dpi(32) else dm.widthPixels)
         root.addView(sheet, FrameLayout.LayoutParams(sw, -2, if (centered) Gravity.CENTER else Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
 
         // Griff (Telefon 22 hoch mit Strich 42×4; mittig nur 14 Abstand)
@@ -158,14 +199,7 @@ object M3DetailSheet {
         scroll.addView(body, FrameLayout.LayoutParams(-1, -2))
         sheet.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f).apply { height = ViewGroup.LayoutParams.WRAP_CONTENT; weight = 0f })
 
-        val cfg = JSONObject().put("type", "custom:m3-detail-card").put("entity", id).put("_in_sheet", true)
-            .put("glass_background", glass)
-        opener.opt("animation")?.let { cfg.put("animation", it) }
-        val prev = p.scope
-        p.scope = own
-        val card = try { M3DetailCard.create(cfg, p) } catch (e: Exception) { null } finally { p.scope = prev }
-        if (card == null) { own.forEach { it() }; MoreInfo.show(p, id); return }
-        body.addView(card, FrameLayout.LayoutParams(-1, -2))
+        body.addView(content, FrameLayout.LayoutParams(-1, -2))
 
         val openedAt = System.currentTimeMillis()
         scrim.setOnClickListener { if (System.currentTimeMillis() - openedAt >= CLICK_GUARD_MS) dismiss(false, null) }
@@ -202,13 +236,8 @@ object M3DetailSheet {
         }
         d.setOnDismissListener {
             own.forEach { it() }; own.clear()
-            if (dialog === d) { dialog = null; host = null; closeFn = { it?.invoke() }; toTopFn = {} }
+            onDismiss()
         }
-        dialog = d
-        closeFn = { then -> dismiss(false, then) }
-        toTopFn = { scroll.smoothScrollTo(0, 0) }
-        // Bildschirm-Aus/Ansichtswechsel: Blatt geht mit (closeSheetOf)
-        own += { host = null }
         d.show()
         d.window?.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
         if (still) place(1f)
@@ -226,5 +255,34 @@ object M3DetailSheet {
         // Glasfläche richtet sich nach der Bildschirmlage
         for (ms in longArrayOf(120, 450, 800)) sheet.postDelayed({ sheet.invalidate() }, ms)
         sheet.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> v.invalidate() }
+        return Handle(d, { then -> dismiss(false, then) }, { scroll.smoothScrollTo(0, 0) })
     }
+}
+
+/** Blatt mit Kopf, Inhalt und Fußzeilen-Tasten (HaDialog-Form) im M3-Stil, z. B. Netzwerk-Gerät (network-sheet.ts). */
+class M3SheetDialog(private val p: Panel, private val opener: JSONObject, private val title: String, private val icon: String? = null,
+                    private val accent: Int = C.PRIMARY) {
+    private val ctx = p.act
+    val content = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+    private val footer = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END or Gravity.CENTER_VERTICAL }
+    private var handle: M3Sheet.Handle? = null
+
+    fun footerAction(text: String, primary: Boolean, run: () -> Unit) {
+        val bg = if (primary) accent else M3.tint(C.TEXT, 7f)
+        footer.addView(M3Button(ctx, 20f, 10f) { run() }.apply {
+            setPadding(ctx.dpi(16), 0, ctx.dpi(16), 0); this.bg.setColor(bg)
+            label.visibility = View.VISIBLE; label.text = text; label.textSize = 14f; label.setTextColor(if (primary) M3.on(accent) else C.TEXT)
+        }, LinearLayout.LayoutParams(-2, ctx.dpi(40)).apply { if (footer.childCount > 0) marginStart = ctx.dpi(8) })
+    }
+
+    fun show() {
+        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(M3Sheet.header(p, title, icon, accent) { dismiss() })
+        col.addView(content, LinearLayout.LayoutParams(-1, -2))
+        if (footer.childCount > 0) col.addView(android.widget.HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; isFillViewport = true; addView(footer, FrameLayout.LayoutParams(-1, -2)) },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(16) })
+        handle = M3Sheet.present(p, opener, col, ArrayList())
+    }
+
+    fun dismiss() { handle?.close?.invoke(null) }
 }
