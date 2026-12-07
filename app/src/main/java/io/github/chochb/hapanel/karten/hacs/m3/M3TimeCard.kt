@@ -24,7 +24,7 @@ import kotlin.math.roundToInt
  */
 object M3TimeCard : CardType {
     override val types = setOf("custom:m3-time-card")
-    override val specs = mapOf("custom:m3-time-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "apply_mode", "apply_visibility", "card_background", "card_version", "corners", "entity", "glass_background", "icon", "keep_seconds", "minute_step", "name", "presets", "radius", "secondary_text_color", "show_date", "show_revert", "style", "subtitle", "text_color"]}""")
+    override val specs = mapOf("custom:m3-time-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "apply_mode", "apply_visibility", "card_background", "card_version", "corners", "detail_mode", "entity", "glass_background", "icon", "keep_seconds", "minute_step", "name", "presets", "radius", "secondary_text_color", "show_date", "show_revert", "style", "subtitle", "text_color"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 

@@ -32,7 +32,7 @@ import kotlin.math.roundToInt
  */
 object M3DetailCard : CardType {
     override val types = setOf("custom:m3-detail-card")
-    override val specs = mapOf("custom:m3-detail-card" to """{"keys": ["animation", "card_background", "color", "control_card", "corners", "detail_mode", "details", "entity", "glass_background", "icon", "max_related", "name", "radius", "range", "ranges", "secondary_color", "secondary_entity", "secondary_text_color", "secondary_y_min_span", "show_related", "show_tooltip", "smoothing", "stats", "text_color", "trend_inverted", "type_overrides", "y_axis", "y_min_span"]}""")
+    override val specs = mapOf("custom:m3-detail-card" to """{"keys": ["animation", "card_background", "card_version", "color", "control_card", "corners", "detail_mode", "details", "entity", "glass_background", "icon", "max_related", "name", "radius", "range", "ranges", "secondary_color", "secondary_entity", "secondary_text_color", "secondary_y_min_span", "show_related", "show_tooltip", "smoothing", "stats", "text_color", "trend_inverted", "type_overrides", "y_axis", "y_min_span"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 

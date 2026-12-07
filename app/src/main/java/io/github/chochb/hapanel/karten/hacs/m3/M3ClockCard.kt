@@ -47,7 +47,7 @@ object M3Shapes {
  */
 object M3ClockCard : CardType {
     override val types = setOf("custom:m3-clock-card")
-    override val specs = mapOf("custom:m3-clock-card" to """{"keys": ["accent_color", "alarm_entity", "animation", "card_background", "card_version", "colon_blink", "corners", "date_custom", "date_format", "digit_color", "digit_overlap", "glass_background", "layout", "outline_target", "progress_end", "progress_range", "progress_start", "radius", "ring_animation", "secondary_color", "secondary_text_color", "secondary_zones", "seconds_style", "shape_hours", "shape_minutes", "shape_motion", "shape_speed", "show_date", "show_day_progress", "show_decor", "show_seconds", "show_seconds_tile", "size", "style", "sun_entity", "tap_action", "text_color", "tick_style", "tile_color_mode", "time_format", "time_zone"]}""")
+    override val specs = mapOf("custom:m3-clock-card" to """{"keys": ["accent_color", "alarm_entity", "animation", "card_background", "card_version", "colon_blink", "corners", "date_custom", "date_format", "detail_mode", "digit_color", "digit_overlap", "glass_background", "layout", "outline_target", "progress_end", "progress_range", "progress_start", "radius", "ring_animation", "secondary_color", "secondary_text_color", "secondary_zones", "seconds_style", "shape_hours", "shape_minutes", "shape_motion", "shape_speed", "show_date", "show_day_progress", "show_decor", "show_seconds", "show_seconds_tile", "size", "style", "sun_entity", "tap_action", "text_color", "tick_style", "tile_color_mode", "time_format", "time_zone"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
