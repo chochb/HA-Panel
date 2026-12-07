@@ -3,7 +3,7 @@
 [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors)](https://github.com/sponsors/chochb)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/chochb)
 
-**Native Home Assistant dashboard for wall displays.** Built for Shelly Wall Displays – also runs on Android tablets.
+**Native Home Assistant dashboard for wall displays.** For Android tablets and wall displays (Shelly X1/X2/XL, Sonoff NSPanel Pro, …).
 
 [Deutsch](README.de.md) · [Integration & installation](https://github.com/chochb/HA-Panel-Integration) ·
 [Wiki](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Home.md)

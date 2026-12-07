@@ -3,7 +3,7 @@
 [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors)](https://github.com/sponsors/chochb)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/chochb)
 
-**Natives Home-Assistant-Dashboard für Wanddisplays.** Gebaut für Shelly Wall Displays – läuft auch auf Android-Tablets.
+**Natives Home-Assistant-Dashboard für Wanddisplays.** Für Android-Tablets und Wanddisplays (Shelly X1/X2/XL, Sonoff NSPanel Pro, …).
 
 [English](README.md) · [Integration & Installation](https://github.com/chochb/HA-Panel-Integration/blob/main/README.de.md) ·
 [Wiki](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Home.md)
