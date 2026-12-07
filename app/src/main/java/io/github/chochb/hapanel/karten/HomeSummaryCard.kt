@@ -18,7 +18,7 @@ import kotlin.math.max
  */
 object HomeSummaryCardType : CardType {
     override val types = setOf("home-summary")
-    override val specs = mapOf("home-summary" to """{"keys": ["summary", "vertical", "alert_entities", "tap_action", "hold_action", "double_tap_action"],
+    override val specs = mapOf("home-summary" to """{"keys": ["summary", "vertical", "alert_entities", "hp", "tap_action", "hold_action", "double_tap_action"],
         "values": {"summary": {"allowed": ["alerts", "light", "climate", "security", "media_players", "maintenance", "energy", "persons"]}},
         "partial": {"summary": {"en": "maintenance shows no status; security counts locks and alarms only", "de": "maintenance ohne Status; security zählt nur Schlösser und Alarmanlagen"},
           "alert_entities": {"en": "Active means on/open/unlocked/triggered; no severity", "de": "Aktiv = an/offen/entriegelt/ausgelöst; ohne Warnstufe"}}}""")

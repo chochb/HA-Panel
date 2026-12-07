@@ -1,6 +1,11 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "2.41b8", "date": "2026-12-07", "kind": "card", "type": "custom:mushroom-fan-card", "text": "icon_color (Mushroom 5.4.0): colors the active icon, slider and controls"},
+    {"version": "2.41b8", "date": "2026-12-07", "kind": "card", "type": "custom:mushroom-cover-card", "text": "icon_color (Mushroom 5.4.0): colors the active icon"},
+    {"version": "2.41b8", "date": "2026-12-07", "kind": "card", "type": "custom:mushroom-media-player-card", "text": "icon_color (Mushroom 5.4.0): colors the active icon and volume slider"},
+    {"version": "2.41b8", "date": "2026-12-07", "kind": "card", "type": "custom:mushroom-humidifier-card", "text": "icon_color (Mushroom 5.4.0): colors the active icon and slider"},
+    {"version": "2.41b8", "date": "2026-12-07", "kind": "card", "type": "custom:mushroom-vacuum-card", "text": "icon_color (Mushroom 5.4.0): colors the active icon"},
     {"version": "2.41b7", "date": "2026-12-07", "kind": "card", "type": "custom:m3-updates-card", "text": "M3 Cards: drawn natively (wave 6)"},
     {"version": "2.41b7", "date": "2026-12-07", "kind": "card", "type": "custom:m3-todo-card", "text": "M3 Cards: drawn natively (wave 6)"},
     {"version": "2.41b7", "date": "2026-12-07", "kind": "card", "type": "custom:m3-calendar-card", "text": "M3 Cards: drawn natively (wave 6)"},
