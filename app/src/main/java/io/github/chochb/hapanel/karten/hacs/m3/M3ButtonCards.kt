@@ -99,7 +99,7 @@ object M3Chips {
     }
 
     /** Reihe: wrap = Umbruch, sonst waagerecht scrollbar; justify start/center/end/space-between; stretch true/smart. */
-    fun row(p: Panel, buttons: List<JSONObject>, wrap: Boolean, justify: String, stretch: Any?, shaped: Boolean): View {
+    fun row(p: Panel, buttons: List<JSONObject>, wrap: Boolean, justify: String, stretch: Any?, shaped: Boolean, card: JSONObject? = null): View {
         val ctx = p.act
         val chips = buttons.map { Chip(p, it, shaped, card) }
         if (wrap) {
@@ -140,7 +140,7 @@ object M3ChipButtonsCard : CardType {
 
     override fun create(card: JSONObject, p: Panel): View? {
         val buttons = M3.objs(card.optJSONArray("buttons"))
-        val row = M3Chips.row(p, buttons, card.optBoolean("wrap", false), card.optString("justify", "start"), card.opt("stretch"), M3.bool(card, "shape_by_state", false))
+        val row = M3Chips.row(p, buttons, card.optBoolean("wrap", false), card.optString("justify", "start"), card.opt("stretch"), M3.bool(card, "shape_by_state", false), card)
         if (M3.bool(card, "frameless", false)) return row
         val f = M3Frame(p, card)
         f.add(row)
@@ -214,7 +214,7 @@ object M3ButtonCard : CardType {
             if (vertical) { name.gravity = Gravity.CENTER; content.addView(texts, LinearLayout.LayoutParams(-2, -2).apply { topMargin = context.dpi(8) }) }
             else content.addView(texts, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = context.dpi(14) })
             val cb = M3.objs(card.optJSONArray("chip_buttons"))
-            chips = if (cb.isNotEmpty()) M3Chips.row(p, cb, card.optString("chip_buttons_layout", "wrap") == "wrap", "end", null, false) else null
+            chips = if (cb.isNotEmpty()) M3Chips.row(p, cb, card.optString("chip_buttons_layout", "wrap") == "wrap", "end", null, false, card) else null
             if (chips != null && !vertical) content.addView(chips, LinearLayout.LayoutParams(-2, -2).apply { marginStart = context.dpi(8) })
             val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
                 addView(content, LinearLayout.LayoutParams(-1, -2))
