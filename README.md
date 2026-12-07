@@ -55,7 +55,11 @@ by hand.
 - Notifications in Companion App format: banners stacked like on iOS, live activities with progress and
   countdown, mute (15 min to until 7 am), sound, tap/hold actions.
 - **Dynamic badges:** swipe a live activity away and it keeps running as a pulsing badge in the view's badge
-  row (all views or start page only; centre, left or right).
+  row (all views or start page only; centre, left or right). Optionally (beta) as a badge right away, in the
+  screensaver, and only while someone is there (presence).
+- **Android tablets – battery automation** (beta): keeps the battery between 20 and 80 % – stops and starts
+  Android's own charging on the device (needs a kernel charging switch, usually root) or switches an optional
+  outlet. [Details](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Battery-Automation.md)
 - **Voice typing:** the microphone key of the on-screen keyboard dictates into any text field (Android speech
   recognition, otherwise the speech-to-text of your Assist pipeline).
 - Self-healing: watchdog, crash restart without dialog, memory care on long uptimes.

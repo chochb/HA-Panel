@@ -55,7 +55,11 @@ wird nicht von Hand installiert.
 - Mitteilungen im Companion-App-Format: Banner gestapelt wie bei iOS, Live-Aktivitäten mit Fortschritt und
   Countdown, Stumm (15 Min bis 7 Uhr), Ton, Tipp-/Halte-Aktionen.
 - **Dynamic Badges (Live-Badges):** Live-Aktivität wegwischen, sie läuft als pulsierendes Badge in der
-  Badge-Leiste der Ansicht weiter (alle Seiten oder nur Startseite; mittig, links oder rechts).
+  Badge-Leiste der Ansicht weiter (alle Seiten oder nur Startseite; mittig, links oder rechts). Optional (Beta)
+  gleich als Badge, im Bildschirmschoner und nur, wenn jemand da ist (Anwesenheit).
+- **Android-Tablets – Akkuautomatik** (Beta): hält den Akku zwischen 20 und 80 % – stoppt und startet das
+  Android-eigene Laden am Gerät (braucht Kernel-Lade-Schalter, meist root) oder schaltet eine optionale
+  Steckdose. [Details](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Battery-Automation.md)
 - **Spracheingabe:** Die Mikrofon-Taste der Bildschirmtastatur diktiert in jedes Textfeld (Android-Spracherkennung,
   sonst Sprache-zu-Text deiner Assist-Pipeline).
 - Selbstheilung: Wächter, Neustart nach Absturz ohne Dialog, Speicherpflege bei langer Laufzeit.
