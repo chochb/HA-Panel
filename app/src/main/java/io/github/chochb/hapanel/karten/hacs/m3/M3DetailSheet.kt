@@ -98,7 +98,8 @@ object M3Sheet {
     /** Kopf wie popup-sheet.ts: Symbol 44 (Squircle), Titel 18/700 (2 Zeilen), Schließen 34 rund. */
     fun header(p: Panel, title: String, icon: String?, accent: Int, onClose: () -> Unit): View {
         val ctx = p.act
-        return LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, ctx.dpi(16))
+        // ohne Titel nur die Schließen-Taste (popup-topbar ohne has-title)
+        return LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, ctx.dpi(if (title.isBlank() && icon == null) 8 else 16))
             if (icon != null) { val well = M3.tint(accent, 20f)
                 addView(FrameLayout(ctx).apply { background = M3.rounded(well, 16f, ctx); addView(IconView(ctx, 22, false).apply { gravity = Gravity.CENTER; set(icon, M3.ink(accent, well), false) }, FrameLayout.LayoutParams(-1, -1)) },
                     LinearLayout.LayoutParams(ctx.dpi(44), ctx.dpi(44)).apply { marginEnd = ctx.dpi(12) }) }
