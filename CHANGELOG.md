@@ -3,6 +3,13 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.41 (2026-12-07)
+
+Stable release of 2.41b1–2.41b7: all 65 M3 Cards (and the M3 badge) drawn natively, in six waves – basics, clock
+and weather, room and media, status and helpers, energy, security and climate, and the rest (updates, calendar,
+camera, NAS, router, vacuum, remote, printer, vehicle, aquarium, detail view, navigation bar). The navigation bar
+stays in the card flow instead of docking to the screen edge.
+
 ## 2.41b7 (beta)
 
 - M3 Cards wave 6 (everything else), drawn natively: updates, to-do, calendar, waste collection, camera and
