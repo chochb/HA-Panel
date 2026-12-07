@@ -7,7 +7,7 @@ import org.json.JSONObject
  * Das Display entscheidet selbst:
  *  - niemand mehr da (nach der Wartezeit der Integration): „absent“ none | saver | off
  *  - jemand da: „present_action“ none | saver | on – weckt und hält den Bildschirm, solange jemand da ist, mindestens
- *    dort (saver: nicht aus, on: weder Schoner noch aus; ab 2.47b4, vorher nur Wecken beim Wechsel von abwesend)
+ *    dort (saver: nicht aus, on: weder Schoner noch aus; ab 2.47, vorher nur Wecken beim Wechsel von abwesend)
  *  - „live“: Live-Aktivitäten nur bei Anwesenheit; sie laufen verborgen weiter und erscheinen bei Rückkehr.
  */
 object Presence {
@@ -26,7 +26,7 @@ object Presence {
         val before = present
         present = now
         Notifications.setPresenceHides(liveOnly && now == false)
-        // ab 2.47b4: solange jemand da ist, fällt der Bildschirm nicht unter „Bei Rückkehr“ (vorher nur Wecken beim Wechsel,
+        // ab 2.47: solange jemand da ist, fällt der Bildschirm nicht unter „Bei Rückkehr“ (vorher nur Wecken beim Wechsel,
         // ging der Bildschirm per Zeitablauf aus, während der Melder an blieb, kam nichts mehr)
         Screen.presenceFloor = if (now == true) presentAction else "none"
         if (now == true && presentAction != "none") ensure(presentAction)

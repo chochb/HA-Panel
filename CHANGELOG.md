@@ -3,15 +3,27 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
-## 2.47b4 (beta)
+## 2.47 (2026-12-07)
 
-Contains 2.47b3. Needs integration 2.4.0b6 for the new setting.
+Stable release of 2.47b1–2.47b3 plus the card style (needs integration 2.4.0):
 
 - Card style per display (Display › Dashboard › Card style, only when M3 Cards are installed as a dashboard
   resource): *Standard* as in Home Assistant, or *M3*: entity badges of the views look like `m3-badge` and more-info
   opens as the M3 detail sheet for every card. A card's own `detail_mode` still applies; entities the sheet cannot
-  show open more-info as before. Bubble pop-ups are unchanged.
-- `m3-badge`: `double_tap_action` (the check reported it as unknown).
+  show open more-info as before. Bubble pop-ups are unchanged. `m3-badge` understands `double_tap_action`.
+- HA frontend 2026.12 (#31): new cards `timer-list`, `gas-sankey` and `gas-flow-sankey`; `combine_sources` on the
+  energy cards and "Combine sources" in the date selection; gauge `color`, bar-gauge `segments`/`severity`,
+  fan-speed buttons and `style`, distribution `expand_legend`.
+- clock-weather-card 3.2.0 (#32): `weather_animation`, new thunderstorm and raindrop icons, list labels today with
+  its weekday.
+- Live badges (HP-116): live activities as badges right away (per display or per notification with `badge`), and
+  as badges in the screensaver.
+- Battery automation (HP-117): the display can stop and start Android's own charging itself where a kernel charging
+  switch is writable (usually root); below 10 % it always charges. The plug stays optional.
+- Presence (HP-118): live activities and badges only while someone is there; optional screen actions on absence
+  and return. While someone is there the screen stays at least at the chosen level (screensaver: not off;
+  dashboard: no saver/off) and wakes on every presence report.
+- M3 Cards checks: `card_version` and `detail_mode` known on every card.
 
 ## 2.47b3 (beta)
 

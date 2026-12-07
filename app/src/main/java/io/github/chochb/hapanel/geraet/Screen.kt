@@ -134,7 +134,7 @@ object Screen : SensorEventListener {
     private val sleepLater = Runnable { if (enabled && !(saverShown && saverHold) && presenceFloor == "none") setOn(false, "Bildschirmschoner") }
 
     /**
-     * ab 2.47b4 (HP-118): solange jemand da ist, bleibt der Bildschirm mindestens hier: "saver" = nicht aus (höchstens
+     * ab 2.47 (HP-118): solange jemand da ist, bleibt der Bildschirm mindestens hier: "saver" = nicht aus (höchstens
      * Schoner), "on" = weder Schoner noch aus. "none" = Zeitablauf wie eingestellt. Setzt Presence.
      */
     var presenceFloor = "none"
