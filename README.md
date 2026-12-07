@@ -33,6 +33,9 @@ by hand.
   Grafit cards are drawn natively with live values.
 - Sub pages: swipe right or the round back button to go back; linked sub pages are built ahead while idle and open
   instantly (number per display, set in HA).
+- **M3 Cards:** all 65 Material 3 cards and the badge of [j0sp0r/m3-cards](https://github.com/j0sp0r/m3-cards)
+  drawn natively from the same YAML – lights, climate, weather, rooms, media, energy, security, vacuum, remote,
+  3D printer, vehicle, navigation bar and more ([details and known gaps](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/M3-Cards.md)).
 - Custom cards: Mushroom (all cards), Bubble Card, button-card, clock-weather-card, vacuum-card,
   berlin-transport-card; more card types as JSON [card packages](cards/README.md).
 - HA themes, light/dark mode, custom icon sets.
@@ -68,6 +71,8 @@ Taken on our own displays (Shelly Wall Display XL) with a neutral test view – 
 ![Left: two live activities with progress and countdown; right: the same activities as live badges in the badge row](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/screens/live-activities.jpg)
 
 ![Screensaver: digital clock, weather photo with analog clock, snow animation, thunderstorm with rain and lightning](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/screens/screensaver.jpg)
+
+![M3 Cards drawn natively: home, energy, status and devices views](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/screens/m3-overview-light.jpg)
 
 ![Overview of the supported cards in coloured groups](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/screens/cards-overview.png)
 
