@@ -37,7 +37,11 @@ object Presence {
             }
             true -> {
                 AppLog.add("Anwesenheit: jemand da")
-                if (before == false && presentAction != "none") Screen.wake(presentAction, "Anwesenheit")
+                if (before == false && presentAction != "none") {
+                    // Schoner auch ohne steuerbare Helligkeit beenden (wake wirkt nur mit Backlight)
+                    if (presentAction == "on" && Screen.saverShown) Screen.hideSaver("Anwesenheit")
+                    Screen.wake(presentAction, "Anwesenheit")
+                }
             }
             null -> AppLog.add("Anwesenheit: aus")
         }
