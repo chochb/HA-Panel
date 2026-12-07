@@ -3,6 +3,18 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.46 (2026-12-07)
+
+Stable release of 2.46b1–2.46b3: every view of the M3 Cards in M3 style, plus the new departures card.
+
+- `detail_mode: sheet`: more-info opens the M3 detail view as a sheet (bottom sheet on phones, centred on large
+  displays, frosted like the card). Without `detail_mode` nothing changes.
+- Card popups (`m3-popup-card`, appliance/vacuum `popup`, presence `person_popups`, hold popup of the lights and
+  climate overviews), media library with queue, network device sheet and all confirmations/selections open as
+  M3 sheets instead of standard dialogs.
+- New `custom:m3-departures-card` (public transport, proposed upstream in j0sp0r/m3-cards#106) with presets for
+  Berlin Transport, DB Infoscreen, HAFAS, Wiener Linien, HVV, RMV and a generic `fields` mapping.
+
 ## 2.46b3 (beta)
 
 Contains 2.46b2 (departures card). M3 Cards: every view of the cards now opens in the M3 style instead of standard
