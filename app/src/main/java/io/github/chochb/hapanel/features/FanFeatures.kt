@@ -33,26 +33,34 @@ object FanSpeedFeature : FeatureType {
     }
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
-        val sp = speeds(a())
-        if (style(a(), f.optString("style").ifEmpty { null }) == "buttons" && sp != null) {
-            val icons = mapOf("on" to "mdi:fan", "off" to "mdi:fan-off")
-            HaSegmented(ctx).also { seg ->
-                p.bind(id, own) {
-                    val at = a(); val list = speeds(at) ?: sp; val stp = step(at)
-                    val pct = if (st()?.state == "on") at.optDouble("percentage", 0.0) else 0.0
-                    val cur = list.getOrNull(Math.round(pct / stp).toInt()) ?: "off"
-                    seg.set(list.mapIndexed { i, s -> Triple(s, icons[s] ?: (if (s.toIntOrNull() == null) "mdi:fan-speed-${i.coerceIn(1, 3)}" else null),
-                        s) }, cur, { col() }) { v ->
-                        val i = list.indexOf(v).coerceAtLeast(0)
-                        call("fan.set_percentage", JSONObject().put("percentage", Math.floor(i * stp).toInt()))
-                    }
-                }
-            }
-        } else slider({ if (st()?.state == "on") a().optDouble("percentage", 0.0).toFloat() / 100f else 0f }) { fr ->
+        // Modus erst beim Binden festlegen: beim Aufbau kann der Zustand noch fehlen (dann wäre es immer der Schieber).
+        val box = android.widget.FrameLayout(ctx)
+        val seg = HaSegmented(ctx)
+        val sl = HaSlider(ctx) { fr ->
             val stp = step(a()).coerceAtLeast(1.0)
             val pct = (Math.round(fr * 100 / stp) * stp).roundToInt()
             if (pct <= 0) call("fan.turn_off") else call("fan.set_percentage", JSONObject().put("percentage", pct))
         }
+        val icons = mapOf("on" to "mdi:fan", "off" to "mdi:fan-off")
+        val lp = android.widget.FrameLayout.LayoutParams(-1, -1)
+        p.bind(id, own) {
+            val at = a(); val stp = step(at); val list = speeds(at)
+            val on = st()?.state == "on"
+            val pct = if (on) at.optDouble("percentage", 0.0) else 0.0
+            if (list != null && style(at, f.optString("style").ifEmpty { null }) == "buttons") {
+                if (seg.parent == null) { box.removeAllViews(); box.addView(seg, lp) }
+                val cur = list.getOrNull(Math.round(pct / stp).toInt()) ?: "off"
+                seg.set(list.mapIndexed { i, s -> Triple(s, icons[s] ?: (if (s.toIntOrNull() == null) "mdi:fan-speed-${i.coerceIn(1, 3)}" else null), s) },
+                    cur, { col() }) { v ->
+                    val i = list.indexOf(v).coerceAtLeast(0)
+                    call("fan.set_percentage", JSONObject().put("percentage", Math.floor(i * stp).toInt()))
+                }
+            } else {
+                if (sl.parent == null) { box.removeAllViews(); box.addView(sl, lp) }
+                sl.color = col(); sl.set((pct / 100).toFloat())
+            }
+        }
+        box
     } }
 }
 
