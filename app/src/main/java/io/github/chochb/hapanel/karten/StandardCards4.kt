@@ -263,8 +263,9 @@ class WrapRow(ctx: android.content.Context, private val hGap: Int, private val v
  */
 object DistributionCardType : CardType {
     override val types = setOf("distribution")
-    override val specs = mapOf("distribution" to """{"keys": ["title", "entities", "theme"],
-        "partial": {"entities": {"en": "All legend entries are shown (no 'show more')", "de": "Legende zeigt alle Einträge (ohne „mehr anzeigen“)"}}}""")
+    override val specs = mapOf("distribution" to """{"keys": ["title", "entities", "theme", "expand_legend"],
+        "partial": {"entities": {"en": "All legend entries are shown (no 'show more')", "de": "Legende zeigt alle Einträge (ohne „mehr anzeigen“)"},
+        "expand_legend": {"en": "Legend always fully shown", "de": "Legende immer vollständig"}}}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
 
     private fun si(v: Double, unit: String): Double = when {

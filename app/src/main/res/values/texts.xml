@@ -186,4 +186,20 @@
     <string name="sum_maint_unavail_few" formatted="false">"unavailable devices"</string>
     <string name="sum_maint_unavail_many" formatted="false">"unavailable devices"</string>
     <string name="sum_maint_good" formatted="false">"All good"</string>
+    <string name="txt_gas" formatted="false">"Gas"</string>
+    <string name="txt_water" formatted="false">"Water"</string>
+    <string name="energy_combine_sources" formatted="false">"Combine sources"</string>
+    <string name="timer_add" formatted="false">"Add timer"</string>
+    <string name="timer_none" formatted="false">"No active timers"</string>
+    <string name="timer_paused_name" formatted="false">"%1$s (paused)"</string>
+    <string name="timer_finished_name" formatted="false">"%1$s (finished)"</string>
+    <string name="timer_duration" formatted="false">"Duration"</string>
+    <string name="timer_name" formatted="false">"Name"</string>
+    <string name="timer_start" formatted="false">"Start"</string>
+    <string name="timer_unavailable" formatted="false">"Unavailable"</string>
+    <string name="timer_entity_missing" formatted="false">"Specify an entity from within the timer_list domain"</string>
+    <string name="tbl_battery_discharged" formatted="false">"Battery discharged"</string>
+    <string name="tbl_battery_charged" formatted="false">"Battery charged"</string>
+    <string name="tbl_grid_imported" formatted="false">"Grid imported"</string>
+    <string name="tbl_grid_exported" formatted="false">"Grid exported"</string>
 </resources>

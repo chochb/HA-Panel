@@ -186,4 +186,20 @@
     <string name="sum_maint_unavail_few" formatted="false">"niedostępne urządzenia"</string>
     <string name="sum_maint_unavail_many" formatted="false">"niedostępnych urządzeń"</string>
     <string name="sum_maint_good" formatted="false">"wszystko dobrze"</string>
+    <string name="txt_gas" formatted="false">"Gaz"</string>
+    <string name="txt_water" formatted="false">"Woda"</string>
+    <string name="energy_combine_sources" formatted="false">"Połącz źródła"</string>
+    <string name="timer_add" formatted="false">"Dodaj minutnik"</string>
+    <string name="timer_none" formatted="false">"Brak aktywnych minutników"</string>
+    <string name="timer_paused_name" formatted="false">"%1$s (wstrzymany)"</string>
+    <string name="timer_finished_name" formatted="false">"%1$s (zakończony)"</string>
+    <string name="timer_duration" formatted="false">"Czas trwania"</string>
+    <string name="timer_name" formatted="false">"Nazwa"</string>
+    <string name="timer_start" formatted="false">"Start"</string>
+    <string name="timer_unavailable" formatted="false">"Niedostępny"</string>
+    <string name="timer_entity_missing" formatted="false">"Podaj encję z domeny timer_list"</string>
+    <string name="tbl_battery_discharged" formatted="false">"Bateria rozładowana"</string>
+    <string name="tbl_battery_charged" formatted="false">"Bateria naładowana"</string>
+    <string name="tbl_grid_imported" formatted="false">"Sieć pobrana"</string>
+    <string name="tbl_grid_exported" formatted="false">"Sieć oddana"</string>
 </resources>

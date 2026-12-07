@@ -34,13 +34,13 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Uhr und Wetter (custom:clock-weather-card, pkissling/clock-weather-card v3.1.0), Nachbau nach src/ (utils/config.ts,
+ * Uhr und Wetter (custom:clock-weather-card, pkissling/clock-weather-card v3.2.0), Nachbau nach src/ (utils/config.ts,
  * components/…, styles.ts). Kopf: Wettersymbol (Meteocons, Kasten = Symbolgröße·96/98, standardmäßig
  * min(35 % · 98/96 der Kopfbreite, max(Zeilenhöhe, 9rem))) neben Zeilen aus Segmenten (time, date, weather, entity, badge,
  * icon, weather_icon, text, template, spacer; Abstände 8/4/16 wie die CSS-Regeln). Streifen: stündliche Vorhersage
  * (Abstand 4 7, Symbol 40, Zeit 0.8em, Wert 1em/500, Attribut 0.72em), waagerecht scrollbar. Liste: tägliche
  * Vorhersage als Raster (Tag, Symbol, Tief, Balken mit Farbverlauf und Punkt für jetzt, Hoch; Zeile 28, Abstand 8).
- * 1rem = 14 px (wie in HA gemessen). Symbole statisch aus assets/meteocons (MIT, Bas Milius) über [SvgLite];
+ * 1rem = 14 px (wie in HA gemessen). Ab v3.2.0: weather_animation ([CwWeatherScene]), kleine Regensymbole, Gewitter ohne Sonne/Mond. Symbole statisch aus assets/meteocons (MIT, Bas Milius) über [SvgLite];
  * animated_icons zeigt das statische Symbol.
  */
 object ClockWeatherCard : CardType {
@@ -61,7 +61,8 @@ object ClockWeatherCard : CardType {
                 "round_temperatures",
                 "tap_action",
                 "additional_sensors",
-                "sections"
+                "sections",
+                "weather_animation"
               ]
             }
         """.trimIndent(),
@@ -95,8 +96,11 @@ object ClockWeatherCard : CardType {
     private fun t(lang: String, key: String): String =
         TR[lang.substringBefore('-').lowercase()]?.get(key) ?: TR["en"]!![key] ?: key
 
-    /** Dateiname wie icons-service.ts mapWeatherStateToIconFileName. */
-    fun iconFile(state: String, night: Boolean): String {
+    /**
+     * Dateiname wie icons-service.ts mapWeatherStateToIconFileName (v3.2.0): Gewitter ohne Sonne/Mond; compact (kleine
+     * Symbole in Streifen und Liste) zeigt bei Regen Tropfen statt Wolke mit Regen.
+     */
+    fun iconFile(state: String, night: Boolean, compact: Boolean = false): String {
         val dn = if (night) "night" else "day"
         return when (state.lowercase()) {
             "clear-night", "clear", "sunny" -> "clear-$dn"
@@ -104,10 +108,10 @@ object ClockWeatherCard : CardType {
             "cloudy" -> "cloudy"
             "fog" -> "fog-$dn"
             "hail" -> "hail"
-            "lightning" -> "thunderstorms-$dn"
-            "lightning-rainy" -> "thunderstorms-$dn-rain"
-            "pouring" -> "extreme-rain"
-            "rainy" -> "rain"
+            "lightning" -> "thunderstorms"
+            "lightning-rainy" -> "thunderstorms-rain"
+            "pouring" -> if (compact) "raindrops" else "extreme-rain"
+            "rainy" -> if (compact) "raindrop" else "rain"
             "snowy" -> "snow"
             "snowy-rainy" -> "sleet"
             "windy", "windy-variant" -> "wind"
@@ -229,6 +233,20 @@ object ClockWeatherCard : CardType {
         private var listLoaded = false
         private val tick = Runnable { renderAll(); schedule() }
         private val seconds: Boolean
+        /** v3.2.0 weather_animation: Wetter-Partikel hinter dem Inhalt */
+        private val scene = if (b(cfg, "weather_animation", false)) CwWeatherScene(this) else null
+
+        override fun dispatchDraw(c: android.graphics.Canvas) {
+            scene?.draw(c, C.TEXT)
+            super.dispatchDraw(c)
+        }
+
+        private fun updateScene() {
+            val sc = scene ?: return
+            sc.wind = CwWeatherScene.windDrift(attr(eid, "wind_speed"), attr(eid, "wind_speed_unit"))
+            sc.effects = CwWeatherScene.effectsFor(p.state(eid)?.state, isNight())
+            invalidate()
+        }
 
         init {
             orientation = VERTICAL
@@ -391,10 +409,11 @@ object ClockWeatherCard : CardType {
             return lastBefore(set).isAfter(lastBefore(rise))
         }
 
-        private fun iconPath(state: String, night: Boolean, type: String) = "meteocons/${if (type in setOf("fill", "flat", "line", "monochrome")) type else "line"}/${iconFile(state, night)}.svg"
+        private fun iconPath(state: String, night: Boolean, type: String, compact: Boolean = false) = "meteocons/${if (type in setOf("fill", "flat", "line", "monochrome")) type else "line"}/${iconFile(state, night, compact)}.svg"
 
         // --- Darstellung ---
         fun renderAll() {
+            updateScene()
             if (!hdrHide) renderHeader()
             renderStrip(); renderList()
         }
@@ -609,7 +628,7 @@ object ClockWeatherCard : CardType {
         private class Row(val f: JSONObject, val at: ZonedDateTime, val current: Boolean, val label: String, val night: Boolean)
 
         /** abstract-forecast-section.ts visibleRows: stündlich ab dem laufenden Eintrag, täglich ab heute; Temperaturen umgerechnet. */
-        private fun visible(data: JSONArray?, entity: String, type: String, count: Int, pattern: String): List<Row> {
+        private fun visible(data: JSONArray?, entity: String, type: String, count: Int, pattern: String, labelToday: Boolean = true): List<Row> {
             val d = data ?: return emptyList()
             val src = attr(entity, "temperature_unit") as? String
             val n = now()
@@ -632,7 +651,7 @@ object ClockWeatherCard : CardType {
             val today = n.toLocalDate()
             return timed.filter { !it.second.toLocalDate().isBefore(today) }.take(count).map { (f, at) ->
                 val cur = at.toLocalDate() == today
-                Row(f, at, cur, if (cur) t(lang, "today") else luxon("ccc", at, loc, h12), cur && isNight())
+                Row(f, at, cur, if (cur && labelToday) t(lang, "today") else luxon("ccc", at, loc, h12), cur && isNight())
             }
         }
 
@@ -698,7 +717,7 @@ object ClockWeatherCard : CardType {
                 }
                 col.addView(txt(it.label, 0.8f * em, C.TEXT, alpha = 0.7f).apply { maxWidth = ctx.dpi(Math.round(4f * em)) },
                     LayoutParams(WRAP, Math.round(ctx.dpf(0.8f * em))))
-                col.addView(CwWeatherIcon(ctx, iconPath(it.cond, it.night, icType), anim), LayoutParams(Math.round(ctx.dpf(iconDp)), Math.round(ctx.dpf(iconDp))))
+                col.addView(CwWeatherIcon(ctx, iconPath(it.cond, it.night, icType, true), anim), LayoutParams(Math.round(ctx.dpf(iconDp)), Math.round(ctx.dpf(iconDp))))
                 if (it.sunKind != null) col.addView(IconView(ctx, Math.round(em), false).apply {
                     set(if (it.sunKind == "sunrise") "mdi:arrow-up" else "mdi:arrow-down", C.TEXT, false)
                 }, LayoutParams(Math.round(ctx.dpf(em)), Math.round(ctx.dpf(ICON_LINE * em))))
@@ -706,7 +725,7 @@ object ClockWeatherCard : CardType {
                 if (it.low != null) col.addView(txt(it.low + tempUnit, 0.8f * em, alpha = 0.6f), LayoutParams(WRAP, Math.round(ctx.dpf(0.8f * em))).apply { topMargin = ctx.dpi(2) })
                 if (!hideAttr) {
                     val aEm = 0.72f * em
-                    val ab = LinearLayout(ctx).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; alpha = 0.65f; minimumHeight = Math.round(ctx.dpf(aEm)) }
+                    val ab = LinearLayout(ctx).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; alpha = 0.85f; minimumHeight = Math.round(ctx.dpf(aEm)) }
                     val ac = attrColor ?: if (icType == "monochrome") C.TEXT else Theme.color("info-color", 0xFF4A90D9.toInt())
                     if (it.attr != null) {
                         attrIcon?.let { ic -> ab.addView(IconView(ctx, Math.round(aEm), false).apply { set(ic, ac, false) }, LayoutParams(WRAP, WRAP).apply { marginEnd = ctx.dpi(2) }) }
@@ -741,7 +760,8 @@ object ClockWeatherCard : CardType {
             val attribute = s(list, "attribute") ?: "temperature"
             val hideCur = b(list, "hide_current_temp_indicator", false)
             val unitOpt = s(list, "attribute_unit")
-            val rows = visible(listData, listEntity, type, count, pattern)
+            // v3.2.0: die Liste nennt auch heute beim Wochentag
+            val rows = visible(listData, listEntity, type, count, pattern, false)
             if (rows.isEmpty()) return
             if (rows.none { it.f.has(attribute) }) { warning(listBox, "$listEntity: forecast attribute \"$attribute\" not found"); return }
             class Bar(val r: Row, val low: String?, val high: String?, val from: Double?, val to: Double?, val cur: Double?)
@@ -782,7 +802,7 @@ object ClockWeatherCard : CardType {
             val grid = CwListGrid(ctx, rowH, 8f)
             for (b in bars) {
                 grid.addView(txt(b.r.label, em, weight500 = true).apply { maxWidth = ctx.dpi(Math.round(5f * em)) })
-                grid.addView(CwWeatherIcon(ctx, iconPath(b.r.f.optString("condition"), b.r.night, icType), anim).apply { tag = iconDp })
+                grid.addView(CwWeatherIcon(ctx, iconPath(b.r.f.optString("condition"), b.r.night, icType, true), anim).apply { tag = iconDp })
                 grid.addView(txt(b.low ?: "", em, weight500 = true).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL })
                 val bar = CwBarView(ctx, thick, max(14f, thick + 8f))
                 if (b.from != null && b.to != null) {

@@ -285,7 +285,7 @@ object GaugeCardType : CardType {
     override val types = setOf("gauge")
     override val specs = mapOf("gauge" to """
         {
-          "keys": ["entity", "name", "unit", "min", "max", "severity", "needle", "segments", "attribute", "theme",
+          "keys": ["entity", "name", "unit", "min", "max", "severity", "needle", "segments", "attribute", "theme", "color",
                    "tap_action", "hold_action", "double_tap_action"]
         }
     """.trimIndent())
@@ -324,6 +324,8 @@ class GaugeView(ctx: android.content.Context, card: JSONObject) : View(ctx) {
     private val needle = card.optBoolean("needle")
     private val severity = card.optJSONObject("severity")
     private val segments = card.optJSONArray("segments")
+    /** HA 2026.12: eine Farbe für den Bogen ohne segments/severity (computeCssColor). */
+    private val color = card.optString("color").ifEmpty { null }?.let { StateColor.named(it) ?: Theme.parse(it) }
     private var value: Double? = null
     private var text = ""
     private var unit = ""
@@ -345,7 +347,7 @@ class GaugeView(ctx: android.content.Context, card: JSONObject) : View(ctx) {
             return (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { o ->
                 val c = o.optString("color"); o.optDouble("from") to (StateColor.named(c) ?: Theme.parse(c) ?: StateColor.ICON) } }.sortedBy { it.first }
         }
-        val s = severity ?: return emptyList()
+        val s = severity ?: return color?.let { listOf(min to it) } ?: emptyList()
         val out = ArrayList<Pair<Double, Int>>()
         out += min to Theme.color("info-color", 0xFF039BE5.toInt())
         if (s.has("green")) out += s.optDouble("green") to Theme.color("success-color", 0xFF43A047.toInt())

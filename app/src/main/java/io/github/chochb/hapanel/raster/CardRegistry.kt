@@ -46,7 +46,7 @@ object CardRegistry {
         MushroomEntityCard, MushroomPersonCard, MushroomLightCard, MushroomFanCard, MushroomCoverCard, MushroomClimateCard, MushroomMediaPlayerCard,
         MushroomLockCard, MushroomAlarmCard, MushroomSelectCard, MushroomNumberCard, MushroomHumidifierCard, MushroomVacuumCard, MushroomUpdateCard,
         MushroomTitleCard, MushroomLegacyTemplateCard, BubbleCard, PictureCard,
-        EntitiesCard, ConditionalCard, TodoListCard, BerlinTransportCard, VacuumCard, ClockWeatherCard, ButtonCustomCard, StatisticsGraphCard, HistoryGraphCard, StatisticCard, AreaCard,
+        EntitiesCard, ConditionalCard, TodoListCard, TimerListCardType, BerlinTransportCard, VacuumCard, ClockWeatherCard, ButtonCustomCard, StatisticsGraphCard, HistoryGraphCard, StatisticCard, AreaCard,
         EntityCardType, SensorCardType, GlanceCardType, GaugeCardType, LightCardType, PictureEntityCardType, DistributionCardType, ShortcutCardType, MapCardType, EnergyGaugeCardType, HomeSummaryCardType, EnergyUsageGraphCardType, DiscoveredDevicesCardType, EmptyStateCardType, EnergyDistributionCardType, EnergyDevicesGraphCardType, EnergySolarGraphCardType, EnergySourcesTableCardType, EnergyGridBalanceCardType, EnergyDateSelectionCardType, EnergyCarbonGaugeCardType, EnergyFlowGraphCardType, PowerSourcesGraphCardType, EnergyCompareCardType, EnergyDevicesDetailGraphCardType, EnergySankeyCardType, PowerSankeyCardType, WaterSankeyCardType,
         PictureGlanceCardType, AlarmPanelCardType, EntityFilterCardType, MediaControlCardType, ToggleGroupCardType,
         UpdatesCardType, RepairsCardType, DateCardType, AlertCardType, PlantStatusCardType, LogbookCardType, CalendarCardType,

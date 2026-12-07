@@ -28,7 +28,7 @@ object Cards {
     /** Kartentypen, deren HA-Element die Option `theme` anwendet (applyThemesOnElement, HA-Frontend 2026.11). */
     val THEMED = setOf("alarm-panel", "button", "calendar", "entities", "entity", "gauge", "glance", "humidifier", "light",
         "logbook", "markdown", "media-control", "picture", "picture-elements", "picture-entity", "picture-glance",
-        "plant-status", "statistic", "thermostat", "todo-list", "weather-forecast")
+        "plant-status", "statistic", "thermostat", "timer-list", "todo-list", "weather-forecast")
 
     fun create(card: JSONObject, p: Panel): View? {
         val type = card.optString("type")

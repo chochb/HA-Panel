@@ -186,4 +186,20 @@
     <string name="sum_maint_unavail_few" formatted="false">"niet beschikbare apparaten"</string>
     <string name="sum_maint_unavail_many" formatted="false">"niet beschikbare apparaten"</string>
     <string name="sum_maint_good" formatted="false">"Alles in orde"</string>
+    <string name="txt_gas" formatted="false">"Gas"</string>
+    <string name="txt_water" formatted="false">"Water"</string>
+    <string name="energy_combine_sources" formatted="false">"Bronnen combineren"</string>
+    <string name="timer_add" formatted="false">"Timer toevoegen"</string>
+    <string name="timer_none" formatted="false">"Geen actieve timers"</string>
+    <string name="timer_paused_name" formatted="false">"%1$s (gepauzeerd)"</string>
+    <string name="timer_finished_name" formatted="false">"%1$s (afgelopen)"</string>
+    <string name="timer_duration" formatted="false">"Duur"</string>
+    <string name="timer_name" formatted="false">"Naam"</string>
+    <string name="timer_start" formatted="false">"Starten"</string>
+    <string name="timer_unavailable" formatted="false">"Niet beschikbaar"</string>
+    <string name="timer_entity_missing" formatted="false">"Geef een entiteit uit het domein timer_list op"</string>
+    <string name="tbl_battery_discharged" formatted="false">"Batterij ontladen"</string>
+    <string name="tbl_battery_charged" formatted="false">"Batterij geladen"</string>
+    <string name="tbl_grid_imported" formatted="false">"Net afgenomen"</string>
+    <string name="tbl_grid_exported" formatted="false">"Net teruggeleverd"</string>
 </resources>

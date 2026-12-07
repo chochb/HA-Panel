@@ -44,6 +44,34 @@ object EnergyData {
         set(v) { if (field != v) { field = v; prevCache = null; listeners.toList().forEach { it() } } }
     private var prevCache: Sum? = null
 
+    /**
+     * HA 2026.12 (combineSources der Energie-Sammlung): Schalter „Quellen zusammenfassen“ im Menü der Datumsauswahl
+     * (show_combine_sources), gespeichert wie localStorage; null = Standard der Karte. Wirkt nur, solange eine
+     * Quellenart mehrfach eingerichtet ist (hasCombinableEnergySources).
+     */
+    private var combineStored: Boolean? = null
+    private var combineDefault: Boolean? = null
+    private var combineLoaded = false
+    fun combineSetting(ctx: android.content.Context): Boolean? {
+        if (!combineLoaded) { combineLoaded = true
+            ctx.getSharedPreferences("energy", android.content.Context.MODE_PRIVATE).let { if (it.contains("combine")) combineStored = it.getBoolean("combine", false) } }
+        return combineStored ?: combineDefault
+    }
+    fun setCombine(ctx: android.content.Context, v: Boolean) {
+        combineLoaded = true; combineStored = v
+        ctx.getSharedPreferences("energy", android.content.Context.MODE_PRIVATE).edit().putBoolean("combine", v).apply()
+        listeners.toList().forEach { it() }
+    }
+    /** setDefaultCombineSources: sichtbarer Schalter ohne gespeicherte Wahl → alle Karten getrennt. */
+    fun defaultCombine(ctx: android.content.Context, v: Boolean) {
+        if (combineSetting(ctx) == null) { combineDefault = v; listeners.toList().forEach { it() } }
+    }
+    /** combine_sources der Karte, sonst Einstellung der Sammlung (nur bei mehrfacher Quellenart), sonst [def]. */
+    fun combine(ctx: android.content.Context, card: JSONObject, prefs: JSONObject?, def: Boolean): Boolean {
+        if (card.has("combine_sources") && !card.isNull("combine_sources")) return card.optBoolean("combine_sources", def)
+        return (if (prefs != null && Energy.hasCombinable(prefs)) combineSetting(ctx) else null) ?: def
+    }
+
     /** Statistik-Periode zum Zeitraum. */
     fun statPeriod(): String = when (range) { "week", "month" -> "day"; "year" -> "month"; else -> "hour" }
     fun statMs(): Long = when (range) { "week", "month" -> 86_400_000L; "year" -> 30L * 86_400_000L; else -> 3_600_000L }
@@ -309,8 +337,8 @@ private fun prefsOf(p: Panel): JSONObject? { var r: JSONObject? = null; Energy.p
 
 object EnergyUsageGraphCardType : CardType {
     override val types = setOf("energy-usage-graph")
-    override val specs = mapOf("energy-usage-graph" to """{"keys": ["title", "expand_legend", "show_legend"], "superfluous": ["collection_key"],
-        "partial": {"title": {"en": "No total chip", "de": "Ohne Summen-Chip"}}}""")
+    override val specs = mapOf("energy-usage-graph" to """{"keys": ["title", "expand_legend", "show_legend", "combine_sources"], "superfluous": ["collection_key"],
+        "partial": {"title": {"en": "No total chip", "de": "Ohne Summen-Chip"}, "combine_sources": {"en": "Sources of one kind are always combined", "de": "Quellen einer Art immer zusammengefasst"}}}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
 
     private fun col(name: String, def: Int): Int = Theme.color(name, def)
@@ -371,7 +399,7 @@ object EnergyUsageGraphCardType : CardType {
  */
 object EnergySolarGraphCardType : CardType {
     override val types = setOf("energy-solar-graph")
-    override val specs = mapOf("energy-solar-graph" to """{"keys": ["title"], "superfluous": ["collection_key"],
+    override val specs = mapOf("energy-solar-graph" to """{"keys": ["title", "combine_sources"], "superfluous": ["collection_key"],
         "partial": {"title": {"en": "No total chip", "de": "Ohne Summen-Chip"}}}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
 
@@ -395,19 +423,28 @@ object EnergySolarGraphCardType : CardType {
                     .put("units", JSONObject().put("energy", "kWh")).put("types", JSONArray().put("change"))) { ok, msg ->
                     val res = if (ok) msg.optJSONObject("result") ?: JSONObject() else JSONObject()
                     val hasForecast = srcs.any { (it.optJSONArray("config_entry_solar_forecast")?.length() ?: 0) > 0 }
+                    fun ptsOf(id: String): List<DoubleArray> { val a = res.optJSONArray(id) ?: return emptyList()
+                        return (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { o ->
+                            o.optDouble("change", Double.NaN).takeIf { !it.isNaN() }?.let { doubleArrayOf(o.optDouble("start"), it) } } } }
+                    // HA 2026.12 combine_sources (Standard aus): alle Solarquellen als eine Reihe „Solar“ (combineSolarSources)
+                    val combine = srcs.size > 1 && EnergyData.combine(ctx, card, prefs, false)
+                    val chartSrcs: List<Triple<String, String, Pair<List<DoubleArray>, JSONArray?>>> = if (combine) {
+                        val sum = java.util.TreeMap<Double, Double>()
+                        srcs.forEach { s -> ptsOf(s.optString("stat_energy_from")).forEach { sum[it[0]] = (sum[it[0]] ?: 0.0) + it[1] } }
+                        val entries = JSONArray(); srcs.flatMap { s -> s.optJSONArray("config_entry_solar_forecast")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList() }.distinct().forEach { entries.put(it) }
+                        listOf(Triple("solar", I18n.s(R.string.txt_solar), sum.map { (t, v) -> doubleArrayOf(t, v) } to entries))
+                    } else srcs.map { s -> val id = s.optString("stat_energy_from")
+                        Triple(id, s.optString("name").ifEmpty { null } ?: p.state(id)?.let { Ha.friendly(it, id) } ?: Registry.registryName(id) ?: id,
+                            ptsOf(id) to s.optJSONArray("config_entry_solar_forecast")) }
                     fun build(fc: JSONObject?) {
                         val list = ArrayList<SeriesChart.Series>(); val leg = ArrayList<Pair<String, Int>>()
-                        for (s in srcs) {
-                            val id = s.optString("stat_energy_from")
-                            val name = s.optString("name").ifEmpty { null } ?: p.state(id)?.let { Ha.friendly(it, id) } ?: Registry.registryName(id) ?: id
-                            val a = res.optJSONArray(id)
-                            val pts = if (a == null) emptyList() else (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { o ->
-                                o.optDouble("change", Double.NaN).takeIf { !it.isNaN() }?.let { doubleArrayOf(o.optDouble("start"), it) } } }
+                        for ((id, name, data) in chartSrcs) {
+                            val pts = data.first
                             val pn = I18n.s(R.string.energy_production, name)
                             list += SeriesChart.Series(id, pn, solar, pts, bar = true, barMs = EnergyData.statMs(), stack = true)
                             leg += pn to solar
                             // Prognose je Konfigurationseintrag, stündlich aufsummiert
-                            val entries = s.optJSONArray("config_entry_solar_forecast")
+                            val entries = data.second
                             if (fc != null && entries != null) {
                                 val sum = java.util.TreeMap<Long, Double>()
                                 val iso = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", java.util.Locale.US)

@@ -24,7 +24,20 @@ private fun FeatureCtx.featureColor(): Int = f.optString("color").takeIf { it.is
 /** hui-bar-gauge-card-feature: Füllung (Breite = Wert zwischen min und max) in Funktionsfarbe, Rest 20 %; nur Zahlen-Sensoren. */
 object BarGaugeFeature : FeatureType {
     override val types = setOf("bar-gauge")
-    override val specs = mapOf("bar-gauge" to """["min", "max"]""")
+    override val specs = mapOf("bar-gauge" to """["min", "max", "severity", "segments"]""")
+
+    /** HA 2026.12: Farbe nach segments (höchstes from ≤ Wert) bzw. severity (green/yellow/red), sonst Kachelfarbe. */
+    internal fun levelColor(f: JSONObject, x: Double): Int? {
+        f.optJSONArray("segments")?.let { a ->
+            val c = (0 until a.length()).mapNotNull { a.optJSONObject(it) }.filter { it.has("from") && x >= it.optDouble("from") }
+                .maxByOrNull { it.optDouble("from") }?.optString("color")?.ifEmpty { null } ?: return null
+            return StateColor.named(c) ?: Theme.parse(c)
+        }
+        val sev = f.optJSONObject("severity") ?: return null
+        val vars = mapOf("green" to ("success-color" to 0xFF43A047.toInt()), "yellow" to ("warning-color" to 0xFFFFA600.toInt()), "red" to ("error-color" to 0xFFDB4437.toInt()))
+        val best = vars.keys.filter { sev.has(it) && !sev.optDouble(it).isNaN() && x >= sev.optDouble(it) }.maxByOrNull { sev.optDouble(it) } ?: return null
+        return vars.getValue(best).let { Theme.color(it.first, it.second) }
+    }
 
     override fun create(c: FeatureCtx): View? = with(c) {
         if (d != "sensor") return null
@@ -33,7 +46,7 @@ object BarGaugeFeature : FeatureType {
             val mn = f.optDouble("min", 0.0); val mx = f.optDouble("max", 100.0)
             val x = st()?.state?.toDoubleOrNull()
             v.frac = if (x == null || mn >= mx) -1f else ((x - mn) / (mx - mn)).toFloat().coerceIn(0f, 1f)
-            v.color = col(); v.invalidate()
+            v.color = x?.let { levelColor(f, it) } ?: col(); v.invalidate()
         }
         v
     }

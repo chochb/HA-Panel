@@ -25,9 +25,9 @@ import kotlin.math.min
  */
 object EnergySankeyCardType : CardType {
     override val types = setOf("energy-sankey")
-    override val specs = mapOf("energy-sankey" to """{"keys": ["title", "layout", "group_by_area", "group_by_floor", "max_devices", "show_values"],
+    override val specs = mapOf("energy-sankey" to """{"keys": ["title", "layout", "group_by_area", "group_by_floor", "max_devices", "show_values", "combine_sources"],
         "superfluous": ["collection_key"],
-        "partial": {"show_values": {"en": "No values", "de": "Ohne Werte"}}}""")
+        "partial": {"show_values": {"en": "No values", "de": "Ohne Werte"}, "combine_sources": {"en": "Sources of one kind are always combined", "de": "Quellen einer Art immer zusammengefasst"}}}""")
     // getGridOptions: 12 Spalten, 6 Zeilen (mind. 6 × 2); im Raster füllt die Karte die Zeilen (is-grid: height 100 %)
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 6)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 2)
@@ -524,8 +524,8 @@ class SankeyView(ctx: Context, private val vertical: Boolean) : View(ctx) {
  */
 object PowerSankeyCardType : CardType {
     override val types = setOf("power-sankey")
-    override val specs = mapOf("power-sankey" to """{"keys": ["title", "layout", "group_by_area", "group_by_floor", "max_devices", "show_values"],
-        "superfluous": ["collection_key"], "partial": {"show_values": {"en": "No values", "de": "Ohne Werte"}}}""")
+    override val specs = mapOf("power-sankey" to """{"keys": ["title", "layout", "group_by_area", "group_by_floor", "max_devices", "show_values", "combine_sources"],
+        "superfluous": ["collection_key"], "partial": {"show_values": {"en": "No values", "de": "Ohne Werte"}, "combine_sources": {"en": "Sources of one kind are always combined", "de": "Quellen einer Art immer zusammengefasst"}}}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 6)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 2)
 
@@ -599,21 +599,25 @@ object PowerSankeyCardType : CardType {
 }
 
 /**
- * hui-water-sankey-card (Tagesverbrauch aus Statistik) und hui-water-flow-sankey-card (aktueller Durchfluss, stat_rate):
- * Wasserquellen → Zuhause (Wert = max(Quellen, Geräte)) → Etagen/Bereiche → device_consumption_water.
- * Ohne Daten der Hinweis „keine Daten für diesen Zeitraum“. Hier ohne Wasserquellen geprüft (nur Hinweis).
+ * hui-water-sankey-card / hui-gas-sankey-card (Tagesverbrauch aus Statistik) und hui-water-flow-sankey-card /
+ * hui-gas-flow-sankey-card (aktueller Durchfluss, stat_rate; ab HA 2026.12 auch Gas, water-gas/*):
+ * Quellen → Zuhause (Wert = max(Quellen, Geräte)) → Etagen/Bereiche → device_consumption_water bzw. _gas.
+ * combine_sources (Standard aus): mehrere Quellen als ein Knoten „Wasser“/„Gas“; beim Durchfluss ist er die Wurzel.
+ * Ohne Daten der Hinweis „keine Daten für diesen Zeitraum“. Hier ohne Quellen geprüft (nur Hinweis).
  */
 object WaterSankeyCardType : CardType {
-    override val types = setOf("water-sankey", "water-flow-sankey")
-    override val specs = mapOf("water-sankey" to """{"keys": ["title", "layout", "group_by_area", "group_by_floor", "max_devices", "show_values"], "superfluous": ["collection_key"], "partial": {"show_values": {"en": "No values", "de": "Ohne Werte"}}}""",
-        "water-flow-sankey" to """{"keys": ["title", "layout", "group_by_area", "group_by_floor", "max_devices", "show_values"], "superfluous": ["collection_key"], "partial": {"show_values": {"en": "No values", "de": "Ohne Werte"}}}""")
+    private const val SPEC = """{"keys": ["title", "layout", "group_by_area", "group_by_floor", "max_devices", "show_values", "combine_sources"], "superfluous": ["collection_key"], "partial": {"show_values": {"en": "No values", "de": "Ohne Werte"}}}"""
+    override val types = setOf("water-sankey", "water-flow-sankey", "gas-sankey", "gas-flow-sankey")
+    override val specs = types.associateWith { SPEC }
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 6)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 2)
 
     override fun create(card: JSONObject, p: Panel): View? {
         val ctx = p.act
         val de = I18n.de
-        val flow = card.optString("type") == "water-flow-sankey"
+        val type = card.optString("type")
+        val flow = type.endsWith("-flow-sankey")
+        val res = if (type.startsWith("gas")) "gas" else "water"
         val wDp = ctx.resources.displayMetrics.let { it.widthPixels / it.density }
         val vertical = card.optString("layout") == "vertical" || (card.optString("layout") != "horizontal" && wDp < 870)
         val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; background = cardBg(ctx) }
@@ -626,21 +630,30 @@ object WaterSankeyCardType : CardType {
             setMargins(ctx.dpi(16), if (title != null) -ctx.dpi(9) else ctx.dpi(16), ctx.dpi(16), ctx.dpi(16)) })
         val primary = Theme.color(arrayOf("primary-color"), C.PRIMARY)
         val unavailable = Theme.color("state-unavailable-color", 0xFF696969.toInt())
-        val water = Theme.color("energy-water-color", 0xFF00BCD4.toInt())
+        val resColor = if (res == "gas") Theme.color("energy-gas-color", 0xFF8E021B.toInt()) else Theme.color("energy-water-color", 0xFF00BCD4.toInt())
+        val resName = I18n.s(if (res == "gas") R.string.txt_gas else R.string.txt_water)
+        val devKey = "device_consumption_$res"
         var floors: Map<String, JSONObject>? = null
         fun build(prefs: JSONObject, values: Map<String, Double>) {
-            val srcs = Energy.sources(prefs).filter { it.optString("type") == "water" }
-            val devs = prefs.optJSONArray("device_consumption_water")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } ?: emptyList()
+            val srcs = Energy.sources(prefs).filter { it.optString("type") == res }
+            val devs = prefs.optJSONArray(devKey)?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } ?: emptyList()
             val key = if (flow) "stat_rate" else "stat_consumption"
             val skey = if (flow) "stat_rate" else "stat_energy_from"
-            val supply = srcs.sumOf { values[it.optString(skey)] ?: 0.0 }
+            val supply = srcs.sumOf { max(0.0, values[it.optString(skey)] ?: 0.0) }
             val down = devs.filter { it.optString("included_in_stat").isEmpty() }.sumOf { values[it.optString(key)] ?: 0.0 }
             val home = max(down, supply)
+            val combine = srcs.size > 1 && EnergyData.combine(ctx, card, prefs, false)
             val nodes = ArrayList<SankeyView.Node>(); val links = ArrayList<SankeyView.Link>()
-            nodes += SankeyView.Node("home", Registry.locationName() ?: "Home", home, primary, 1)
-            srcs.forEach { s -> val id = s.optString(skey); val v = values[id] ?: 0.0; if (v <= 0) return@forEach
-                nodes += SankeyView.Node("source-$id", Energy.label(p, id, s.optString("name")), v, water, 0); links += SankeyView.Link("source-$id", "home", v) }
-            EnergySankeyCardType.layoutDevices(p, card, nodes, links, devs, key, values, home, floors, primary, unavailable, de)
+            if (flow && combine) {
+                // Durchfluss zusammengefasst: der Summenknoten ist die Wurzel (kein Zuhause-Knoten)
+                nodes += SankeyView.Node("home", resName, supply, resColor, 0)
+            } else {
+                nodes += SankeyView.Node("home", Registry.locationName() ?: "Home", home, primary, 1)
+                if (combine) { if (supply > 0) { nodes += SankeyView.Node("source-$res", resName, supply, resColor, 0); links += SankeyView.Link("source-$res", "home", supply) } }
+                else srcs.forEach { s -> val id = s.optString(skey); val v = values[id] ?: 0.0; if (v <= 0) return@forEach
+                    nodes += SankeyView.Node("source-$id", Energy.label(p, id, s.optString("name")), v, resColor, 0); links += SankeyView.Link("source-$id", "home", v) }
+            }
+            EnergySankeyCardType.layoutDevices(p, card, nodes, links, devs, key, values, if (flow && combine) supply else home, floors, primary, unavailable, de)
             chart.post { chart.set(nodes, links) }
         }
         fun load() {
@@ -650,16 +663,16 @@ object WaterSankeyCardType : CardType {
                 if (floors == null) { c.request(JSONObject().put("type", "config/floor_registry/list")) { ok, m ->
                     floors = if (ok) m.optJSONArray("result")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.associateBy { it.optString("floor_id") } } ?: emptyMap() else emptyMap()
                     root.post { load() } }; return@prefs }
-                val srcIds = Energy.sources(prefs).filter { it.optString("type") == "water" }.mapNotNull { it.optString(if (flow) "stat_rate" else "stat_energy_from").ifEmpty { null } }
-                val devIds = prefs.optJSONArray("device_consumption_water")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString(if (flow) "stat_rate" else "stat_consumption")?.ifEmpty { null } } } ?: emptyList()
+                val srcIds = Energy.sources(prefs).filter { it.optString("type") == res }.mapNotNull { it.optString(if (flow) "stat_rate" else "stat_energy_from").ifEmpty { null } }
+                val devIds = prefs.optJSONArray(devKey)?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString(if (flow) "stat_rate" else "stat_consumption")?.ifEmpty { null } } } ?: emptyList()
                 val ids = (srcIds + devIds).distinct()
                 if (ids.isEmpty()) { build(prefs, emptyMap()); return@prefs }
                 if (flow) { build(prefs, ids.associateWith { id -> max(0.0, p.state(id)?.state?.toDoubleOrNull() ?: 0.0) }); return@prefs }
                 val start = EnergyData.dayStart()
                 c.request(JSONObject().put("type", "recorder/statistics_during_period").put("start_time", StatsUtil.iso(start))
                     .put("end_time", StatsUtil.iso(EnergyData.periodEnd())).put("statistic_ids", JSONArray(ids)).put("period", EnergyData.statPeriod()).put("types", JSONArray().put("change"))) { ok, msg ->
-                    val res = if (ok) msg.optJSONObject("result") ?: JSONObject() else JSONObject()
-                    build(prefs, ids.associateWith { id -> res.optJSONArray(id)?.let { a -> (0 until a.length()).sumOf { a.optJSONObject(it)?.optDouble("change", 0.0)?.takeIf { v -> !v.isNaN() } ?: 0.0 } } ?: 0.0 })
+                    val r = if (ok) msg.optJSONObject("result") ?: JSONObject() else JSONObject()
+                    build(prefs, ids.associateWith { id -> r.optJSONArray(id)?.let { a -> (0 until a.length()).sumOf { a.optJSONObject(it)?.optDouble("change", 0.0)?.takeIf { v -> !v.isNaN() } ?: 0.0 } } ?: 0.0 })
                 }
             }
         }

@@ -186,4 +186,20 @@
     <string name="sum_maint_unavail_few" formatted="false">"dispositivi non disponibili"</string>
     <string name="sum_maint_unavail_many" formatted="false">"dispositivi non disponibili"</string>
     <string name="sum_maint_good" formatted="false">"Tutto ok"</string>
+    <string name="txt_gas" formatted="false">"Gas"</string>
+    <string name="txt_water" formatted="false">"Acqua"</string>
+    <string name="energy_combine_sources" formatted="false">"Combina fonti"</string>
+    <string name="timer_add" formatted="false">"Aggiungi timer"</string>
+    <string name="timer_none" formatted="false">"Nessun timer attivo"</string>
+    <string name="timer_paused_name" formatted="false">"%1$s (in pausa)"</string>
+    <string name="timer_finished_name" formatted="false">"%1$s (terminato)"</string>
+    <string name="timer_duration" formatted="false">"Durata"</string>
+    <string name="timer_name" formatted="false">"Nome"</string>
+    <string name="timer_start" formatted="false">"Avvia"</string>
+    <string name="timer_unavailable" formatted="false">"Non disponibile"</string>
+    <string name="timer_entity_missing" formatted="false">"Specifica un\'entità del dominio timer_list"</string>
+    <string name="tbl_battery_discharged" formatted="false">"Batteria scaricata"</string>
+    <string name="tbl_battery_charged" formatted="false">"Batteria caricata"</string>
+    <string name="tbl_grid_imported" formatted="false">"Rete prelevata"</string>
+    <string name="tbl_grid_exported" formatted="false">"Rete immessa"</string>
 </resources>
