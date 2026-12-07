@@ -3,6 +3,36 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.46b1 (beta)
+
+M3 Cards: their own sheets instead of standard dialogs (not yet in a stable release).
+
+- `detail_mode: sheet`: a tap that would open more-info opens the M3 detail view as a sheet (bottom sheet with
+  grip on phones, centred on large displays; frosted like the card, solid with `glass_background: false`). Drag
+  down, Back or a tap outside closes it. The device's other entities step the view; anything it cannot show
+  (update, button, script, scene) closes the sheet and opens more-info. Without `detail_mode` nothing changes.
+- `m3-popup-card` opens in the M3 sheet (icon, title, close button, cards on 12 columns) instead of a Bubble pop-up.
+- Media card: the library opens in an M3 sheet (back arrow per level, play button, source logos).
+- Network card: the device sheet (details, rename, known/ignore) is an M3 sheet.
+
+## 2.45 (2026-12-07)
+
+Stable release of 2.44b1 (with integration 2.3.0): Grafit only. The M3 detail sheet of 2.44 (2.44b2) is taken
+out again until it is complete; it returns in a later beta.
+
+- Grafit (automatic dashboard) looks like in the browser: no more "cannot display" findings, rooms in the same
+  columns, glance lists in columns from 600 dp (energy sources beside consumers), type size by card width, media
+  card with cover art and every player. Agenda, to-dos and forecast need integration 2.3.0.
+
+## 2.44 (2026-12-07)
+
+Stable release of 2.44b1–2.44b2 (with integration 2.3.0):
+
+- Grafit (automatic dashboard) looks like in the browser: no more "cannot display" findings, rooms in the same
+  columns, glance lists in columns from 600 dp (energy sources beside consumers), type size by card width, media
+  card with cover art and every player. Agenda, to-dos and forecast need integration 2.3.0.
+- M3 Cards: `detail_mode: sheet` opens the M3 detail view as a sheet instead of more-info.
+
 ## 2.44b2 (beta)
 
 Contains 2.44b1, plus:
