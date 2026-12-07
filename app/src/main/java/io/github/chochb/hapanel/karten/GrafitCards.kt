@@ -165,6 +165,18 @@ object GHtml {
 /** Kartentypen grafit-room/-card/-glance/-media/-key: eine native Ansicht je Karte, aus hp. */
 object GrafitCardType : CardType {
     override val types = setOf("custom:grafit-room", "custom:grafit-card", "custom:grafit-glance", "custom:grafit-media", "custom:grafit-key")
+
+    // ab 2.44: der Integration melden (sonst prüft sie die Karten als „geht nicht“). Schlüssel wie die Grafit-Strategie sie
+    // erzeugt; gezeichnet wird nur aus hp (die Integration rechnet die Regionen mit dem Original-Code der Karte).
+    private val common = listOf("hp", "_grafit_origin", "_grafit_setup")
+    private val keys = mapOf(
+        "custom:grafit-room" to listOf("area", "climate", "kinds", "sentence"),
+        "custom:grafit-card" to listOf("display", "parts", "view"),
+        "custom:grafit-glance" to listOf("topic"),
+        "custom:grafit-media" to listOf("entity", "entities"),
+        "custom:grafit-key" to listOf("entity", "name", "icon", "tap"),
+    )
+    override val specs = keys.mapValues { (_, k) -> org.json.JSONObject().put("keys", org.json.JSONArray(common + k)).toString() }
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun create(card: JSONObject, p: Panel): View? {
         val hp = card.optJSONObject("hp")?.takeIf { it.has("regions") } ?: return null
@@ -176,15 +188,16 @@ object GrafitCardType : CardType {
 /**
  * grafit-columns: Karten in so viele Spalten, wie HA für die Breite rechnet (min. 320, Abstand 32), Karte 0 in Spalte 0,
  * die Glance darunter, die übrigen nach Höhe (die höchste zuerst in die Spalte, die am frühesten endet), in jeder
- * Spalte in Lesereihenfolge (88-columns.js colAssign, ohne die exakte Suche).
+ * Spalte in Lesereihenfolge (88-columns.js colAssign mit exakter Suche; `flow: true` = colFlow).
  */
 object GrafitColumnsType : CardType {
     override val types = setOf("custom:grafit-columns")
+    override val specs = mapOf("custom:grafit-columns" to """{"keys": ["cards", "max_columns", "flow", "_grafit_origin"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun create(card: JSONObject, p: Panel): View? {
         val a = card.optJSONArray("cards") ?: return null
         val maxCols = card.optInt("max_columns", 4).coerceAtLeast(1)
-        val box = GrafitColumns(p.act, maxCols)
+        val box = GrafitColumns(p.act, maxCols, card.optBoolean("flow"))
         for (i in 0 until a.length()) {
             val c = a.optJSONObject(i) ?: continue
             val v = Cards.create(c, p) ?: continue
@@ -195,58 +208,135 @@ object GrafitColumnsType : CardType {
     }
 }
 
-class GrafitColumns(ctx: Context, private val maxCols: Int) : ViewGroup(ctx) {
-    private val gapH = ctx.dpi(32)
+class GrafitColumns(ctx: Context, private val maxCols: Int, private val flow: Boolean = false) : ViewGroup(ctx) {
     private val gapV = ctx.dpi(24)
     private val minW = ctx.dpi(320)
+    private val nowGap = ctx.dpi(8)
+    private val colKey = ctx.dpi(72)
+    private var gapH = ctx.dpi(32)
     private var cols = 1
     private var assign = IntArray(0)
     private var assignKey = ""
 
+    /** Glance unter der Home-Karte (Index 1) oder -1, wie _glance(). */
+    private fun glance() = if (childCount > 1 && getChildAt(0).tag == "custom:grafit-card" && getChildAt(1).tag == "custom:grafit-glance") 1 else -1
+
     override fun onMeasure(ws: Int, hs: Int) {
         val w = MeasureSpec.getSize(ws)
-        cols = ((w + gapH) / (minW + gapH)).coerceIn(1, maxCols).coerceAtMost(maxOf(1, childCount))
+        // HA: schmale Ansicht (≤ 600 CSS-px) 8 statt 32 Abstand
+        gapH = context.dpi(if (w <= context.dpi(600)) 8 else 32)
+        val fit = ((w + gapH) / (minW + gapH)).coerceIn(1, maxCols)
+        // eine Raumliste (keine Home-Karte vorn) hat nie mehr Spalten als Karten
+        cols = if (childCount > 0 && getChildAt(0).tag == "custom:grafit-card") fit else fit.coerceAtMost(maxOf(1, childCount))
         val cw = (w - gapH * (cols - 1)) / cols
         val hsC = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
         for (i in 0 until childCount) getChildAt(i).measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), hsC)
         val key = "$cols|$childCount"
-        if (key != assignKey) { assign = place(); assignKey = key }
-        val ends = IntArray(cols)
-        val used = IntArray(cols)
-        for (i in 0 until childCount) {
-            val k = assign.getOrElse(i) { 0 }.coerceIn(0, cols - 1)
-            ends[k] += (if (used[k] > 0) gapV else 0) + getChildAt(i).measuredHeight
-            used[k]++
-        }
-        setMeasuredDimension(w, ends.maxOrNull() ?: 0)
+        if (key != assignKey || assign.size != childCount) { assign = place(); assignKey = key }
+        setMeasuredDimension(w, layoutOf(IntArray(childCount) { getChildAt(it).measuredHeight }, assign, glance()).second.maxOrNull() ?: 0)
     }
+
+    /** Oberkanten und Spaltenenden einer Zuordnung (colLayout). */
+    private fun layoutOf(hs: IntArray, col: IntArray, g: Int): Pair<IntArray, IntArray> {
+        val ends = IntArray(cols); val last = IntArray(cols) { -1 }; val tops = IntArray(hs.size)
+        for (i in hs.indices) {
+            val k = col[i].coerceIn(0, cols - 1)
+            val gap = if (last[k] < 0) 0 else if (last[k] == 0 && i == g) nowGap else gapV
+            tops[i] = ends[k] + gap; ends[k] = tops[i] + hs[i]; last[k] = i
+        }
+        return tops to ends
+    }
+
+    private fun spread(e: IntArray) = (e.maxOrNull() ?: 0) - (e.minOrNull() ?: 0)
 
     private fun place(): IntArray {
         val n = childCount
-        val col = IntArray(n)
-        if (cols <= 1 || n == 0) return col
+        if (cols <= 1 || n == 0) return IntArray(n)
         val hs = IntArray(n) { getChildAt(it).measuredHeight }
-        val glance = (1 until n).firstOrNull { getChildAt(it).tag == "custom:grafit-glance" } ?: -1
-        val ends = IntArray(cols)
-        val used = IntArray(cols)
-        fun put(i: Int, k: Int) { ends[k] += (if (used[k] > 0) gapV else 0) + hs[i]; used[k]++; col[i] = k }
-        put(0, 0)
-        if (glance > 0) put(glance, 0)
-        (1 until n).filter { it != glance }.sortedWith(compareBy({ -hs[it] }, { it })).forEach { i -> put(i, ends.indices.minByOrNull { ends[it] } ?: 0) }
+        val g = glance()
+        return if (flow) colFlow(hs, g) else colAssign(hs, g)
+    }
+
+    /** colFlow: Listenreihenfolge, jede Karte in die Spalte, die zuerst endet. */
+    private fun colFlow(hs: IntArray, g: Int): IntArray {
+        val col = IntArray(hs.size); val ends = IntArray(cols); val used = IntArray(cols)
+        for (i in hs.indices) {
+            val k = if (i == 0 || i == g) 0 else ends.indices.minByOrNull { ends[it] } ?: 0
+            ends[k] += (if (used[k] > 0) (if (i == g && k == 0) nowGap else gapV) else 0) + hs[i]; used[k]++; col[i] = k
+        }
         return col
+    }
+
+    /** colAssign aus 88-columns.js: LPT, bei wenigen Karten alle Aufteilungen (≤ 20000), sonst Verschieben/Tauschen. */
+    private fun colAssign(hs: IntArray, g: Int): IntArray {
+        val c = cols
+        fun pass(pin: Boolean): IntArray {
+            val col = IntArray(hs.size); val ends = IntArray(c); val used = IntArray(c)
+            fun put(i: Int, k: Int) { ends[k] += (if (used[k] > 0) (if (i == g && k == 0) nowGap else gapV) else 0) + hs[i]; used[k]++; col[i] = k }
+            put(0, 0)
+            if (pin && g > 0) put(g, 0)
+            val rest = hs.indices.filter { !(it == 0 || (pin && it == g)) }.sortedWith(compareBy({ -hs[it] }, { it }))
+            for (i in rest) put(i, ends.indices.minByOrNull { ends[it] } ?: 0)
+            fun cost(): Pair<Int, Int> { val e = layoutOf(hs, col, g).second; return spread(e) to (e.maxOrNull() ?: 0) }
+            fun better(a: Pair<Int, Int>, b: Pair<Int, Int>) = a.first < b.first || (a.first == b.first && a.second < b.second)
+            var best = cost()
+            var again = c > 1
+            var all = 1L
+            for (x in rest) { all *= c; if (all > 20000) break }
+            if (c > 1 && all <= 20000) {
+                var top = col.copyOf()
+                for (code in 0 until all.toInt()) {
+                    var x = code
+                    for (j in rest.indices) { col[rest[j]] = x % c; x /= c }
+                    val now = cost()
+                    if (better(now, best)) { best = now; top = col.copyOf() }
+                }
+                top.copyInto(col)
+                again = false
+            }
+            var rounds = 0
+            while (again && rounds++ < 50) {
+                again = false
+                for (i in rest) {
+                    val from = col[i]
+                    for (k in 0 until c) {
+                        if (k == from) continue
+                        col[i] = k; val now = cost()
+                        if (better(now, best)) { best = now; again = true; break }
+                        col[i] = from
+                    }
+                    for (j in rest) {
+                        if (j <= i || col[j] == col[i]) continue
+                        val a = col[i]; col[i] = col[j]; col[j] = a
+                        val now = cost()
+                        if (better(now, best)) { best = now; again = true } else { col[j] = col[i]; col[i] = a }
+                    }
+                    for (j in rest) for (l in rest) {
+                        if (l <= j || col[j] != col[l] || col[j] == col[i]) continue
+                        val k = col[j]; val ci = col[i]
+                        col[i] = k; col[j] = ci; col[l] = ci
+                        val now = cost()
+                        if (better(now, best)) { best = now; again = true } else { col[i] = ci; col[j] = k; col[l] = k }
+                    }
+                }
+            }
+            return col
+        }
+        val pinned = pass(true)
+        if (c > 1 && g > 0) {
+            val free = pass(false)
+            if (spread(layoutOf(hs, pinned, g).second) - spread(layoutOf(hs, free, g).second) > colKey) return free
+        }
+        return pinned
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         val cw = (r - l - gapH * (cols - 1)) / cols
-        val ends = IntArray(cols)
-        val used = IntArray(cols)
+        val tops = layoutOf(IntArray(childCount) { getChildAt(it).measuredHeight }, assign, glance()).first
         for (i in 0 until childCount) {
             val v = getChildAt(i)
-            val k = assign.getOrElse(i) { 0 }.coerceIn(0, cols - 1)
-            val top = ends[k] + if (used[k] > 0) gapV else 0
-            val x = k * (cw + gapH)
-            v.layout(x, top, x + cw, top + v.measuredHeight)
-            ends[k] = top + v.measuredHeight; used[k]++
+            val x = assign.getOrElse(i) { 0 }.coerceIn(0, cols - 1) * (cw + gapH)
+            v.layout(x, tops[i], x + cw, tops[i] + v.measuredHeight)
         }
     }
 }
@@ -357,6 +447,12 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
     private var armed: String? = null
     private var mediaSel: String? = null
     private var clock: TextView? = null
+    // Schriftgröße nach Kartenbreite wie 84-layout.js SIZE (xs < 360 body 15, s < 600 16, m < 900 17, l < 1440 19, sonst 22);
+    // die Stile unten sind für body 16 (s) angegeben und werden mit body/16 skaliert, die Uhr hat eigene Stufen.
+    private var body = 16
+    private var inCols = false
+    private fun bodyFor(wDp: Int) = when { wDp < 360 -> 15; wDp < 600 -> 16; wDp < 900 -> 17; wDp < 1440 -> 19; else -> 22 }
+    private fun clockSp() = when (body) { 15 -> 44f; 16 -> 56f; 17 -> 80f; 19 -> 112f; else -> 144f }
     private val tick = object : Runnable {
         override fun run() {
             clock?.text = java.text.SimpleDateFormat("HH:mm", I18n.locale).format(java.util.Date())
@@ -371,6 +467,15 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
         setPadding(pad, pad, pad, pad)
         hp.optString("key").ifEmpty { null }?.let { Grafit.register(p.act.dashboard, it, this) }
         rebuild()
+    }
+
+    override fun onMeasure(ws: Int, hs: Int) {
+        val w = MeasureSpec.getSize(ws)
+        if (w > 0) {
+            val b = bodyFor((w / resources.displayMetrics.density).toInt())
+            if (b != body) { body = b; try { rebuild() } catch (e: Exception) { AppLog.add("Grafit size: $e") } }
+        }
+        super.onMeasure(ws, hs)
     }
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); if (clock != null) { removeCallbacks(tick); post(tick) } }
@@ -439,9 +544,10 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
     }
 
     private fun tv(s: Style): TextView = TextView(ctx).apply {
-        setTextSize(TypedValue.COMPLEX_UNIT_DIP, s.sp)
+        setTextSize(TypedValue.COMPLEX_UNIT_DIP, s.sp * body / 16f)
         setTextColor(if (s.color == 0) pal.ink else s.color)
-        typeface = Theme.typeface(s.weight)
+        // Grafit setzt 600/650 als Fett; Roboto hat dazwischen keinen Schnitt (650 fiel auf Normal zurück)
+        typeface = Theme.typeface(if (s.weight >= 600) 700 else s.weight)
         includeFontPadding = false
         setLineSpacing(0f, 1.2f)
         gravity = s.gravity
@@ -511,7 +617,7 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
             n.has("rm-more") || n.has("gm") -> parent.addView(more(n), lp(ctx.dpi(8)))
             n.has("rm-title") || n.has("gh") -> parent.addView(tv(s).apply { text = n.txt().trim() }, lp(top))
             n.has("digits") -> {
-                val c = tv(Style(sp = 56f, weight = 290, color = pal.ink))
+                val c = tv(Style(sp = clockSp() * 16f / body, weight = 290, color = pal.ink))
                 c.letterSpacing = -0.035f
                 clock = c
                 c.text = n.txt().trim()
@@ -521,6 +627,21 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
             n.has("wx") -> parent.addView(row(n, s, endCap = false), lp(ctx.dpi(14)))
             n.has("attn") -> parent.addView(attn(n), lp(top))
             n.has("gi") -> parent.addView(glanceRow(n, s), lp(0))
+            n.tag == "ul" && n.has("gr") && type == "grafit-glance" -> parent.addView(glanceList(n, s), lp(top))
+            n.has("gcols") && type == "grafit-glance" -> {
+                // glance.css .gcols: ab 600 dp Blöcke nebeneinander (Quellen | Verbraucher), jede Liste einspaltig
+                val g = GCols(ctx)
+                inCols = true
+                try {
+                    for (k in n.kids) {
+                        if (k.tag == "#t") continue
+                        val box = LinearLayout(ctx).apply { orientation = VERTICAL }
+                        render(GHtml.N("#root", emptyMap()).also { it.kids += k }, box, s)
+                        if (box.childCount > 0) g.addView(box)
+                    }
+                } finally { inCols = false }
+                parent.addView(g, lp(top))
+            }
             n.tag == "li" -> {
                 val box = LinearLayout(ctx).apply { orientation = VERTICAL }
                 render(n, box, s)
@@ -580,18 +701,55 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
         return box
     }
 
-    /** Glance-Zeile: Name links, Wert rechts (g-now: untereinander). */
-    private fun glanceRow(n: GHtml.N, s: Style): View {
+    /** Liste einer Glance (ul.gr): ab 600 dp Kartenbreite Spalten wie glance.css (je min. 260, Tage 120), sonst eine Spalte mit Haarlinien. */
+    private fun glanceList(n: GHtml.N, s: Style): View {
+        val body = hp.optJSONObject("regions")?.optString("body") ?: ""
+        val lights = body.contains("g-lights")
+        val now = body.contains("g-now")
+        val days = n.has("gdays")
+        val g = GList(ctx, pal.lineS, when {
+            days -> GList.Mode.DAYS
+            inCols || (n.has("gshort") && !lights) -> GList.Mode.SINGLE
+            now -> GList.Mode.NOW
+            else -> GList.Mode.GRID
+        }, lines = !(lights || (now && !n.has("gshort"))))
+        for (li in n.kids) {
+            if (li.tag != "li") continue
+            val box = LinearLayout(ctx).apply { orientation = VERTICAL; if (!li.has("gmore")) setPadding(0, ctx.dpi(4), 0, ctx.dpi(4)) }
+            box.tag = if (li.has("gmore")) "gmore" else null
+            val gi = li.find { it.has("gi") }
+            if (gi != null && !gi.has("gm")) box.addView(glanceRow(gi, s, tight = lights, center = days), lp(0)) else render(li, box, s)
+            if (box.childCount > 0) g.addView(box)
+        }
+        return g
+    }
+
+    /** Glance-Zeile: Name links, Wert rechts (g-now: untereinander; tight = Licht breit: Wert direkt hinter dem Namen; center = Tage). */
+    private fun glanceRow(n: GHtml.N, s: Style, tight: Boolean = false, center: Boolean = false): View {
+        if (center) {
+            val col = LinearLayout(ctx).apply { orientation = VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; minimumHeight = ctx.dpi(48); setPadding(0, ctx.dpi(10), 0, ctx.dpi(10)) }
+            n.find { it.has("gn") }?.let { col.addView(tv(Style(sp = 16f, weight = 600, color = pal.ink, gravity = Gravity.CENTER)).apply { text = it.txt().trim() }) }
+            n.find { it.has("gv") }?.let { v ->
+                val parts = v.kids.filter { it.has("gdc") || it.has("gdt") }
+                if (parts.isEmpty()) col.addView(tv(Style(sp = 14.7f, color = pal.gr, gravity = Gravity.CENTER)).apply { text = v.txt().trim() }, lp(ctx.dpi(2)))
+                else parts.forEach { p -> col.addView(tv(Style(sp = 14.7f, color = pal.gr, gravity = Gravity.CENTER)).apply { text = p.txt().trim() }, lp(ctx.dpi(2))) }
+            }
+            return col
+        }
         val stacked = hp.optJSONObject("regions")?.optString("body")?.contains("g-now") == true
         val row = LinearLayout(ctx).apply { orientation = if (stacked) VERTICAL else HORIZONTAL; gravity = if (stacked) Gravity.START else Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(48); setPadding(0, ctx.dpi(10), 0, ctx.dpi(10)) }
         val gn = n.find { it.has("gn") }
         val gv = n.find { it.has("gv") }
         val dot = n.find { it.has("gd") }
-        if (dot != null && !stacked) row.addView(View(ctx).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(if (dot.has("gd-alarm")) pal.alarm else if (dot.has("gd-warn")) pal.warn else pal.signal) } }, LayoutParams(ctx.dpi(8), ctx.dpi(8)).apply { rightMargin = ctx.dpi(8) })
-        row.addView(tv(Style(sp = 16f, weight = 600, color = pal.ink)).apply { text = gn?.txt()?.trim() ?: n.txt().trim() }, if (stacked) lp() else LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        val inGv = dot != null && gv?.find { it.has("gd") } != null
+        fun dotView() = View(ctx).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(if (dot!!.has("gd-alarm")) pal.alarm else if (dot.has("gd-warn")) pal.warn else pal.signal) } }
+        if (dot != null && !stacked && !inGv) row.addView(dotView(), LayoutParams(ctx.dpi(8), ctx.dpi(8)).apply { rightMargin = ctx.dpi(8) })
+        row.addView(tv(Style(sp = 16f, weight = 600, color = pal.ink)).apply { text = gn?.txt()?.trim() ?: n.txt().trim() }, if (stacked) lp() else if (tight) LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT) else LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        // glance.css .gd: der Punkt steht im Wert, 8 px vor dessen Text
+        if (inGv && !stacked) row.addView(dotView(), LayoutParams(ctx.dpi(8), ctx.dpi(8)).apply { leftMargin = ctx.dpi(16); rightMargin = ctx.dpi(8) })
         if (gv != null) row.addView(tv(Style(sp = 14.7f, color = if (gv.has("gv-alarm")) pal.alarm else pal.gr, weight = if (gv.has("gv-alarm")) 650 else 400)).apply {
             text = gv.txt().trim(); gravity = if (stacked) Gravity.START else Gravity.END
-        }, if (stacked) lp(ctx.dpi(2)) else LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = ctx.dpi(16) })
+        }, if (stacked) lp(ctx.dpi(2)) else LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = if (inGv) 0 else ctx.dpi(16) })
         val a = n.a["data-a"] ?: n.find { it.a.containsKey("data-a") }?.a?.get("data-a")
         if (a != null) { val pth = n.a["data-p"] ?: n.find { it.a.containsKey("data-a") }?.a?.get("data-p"); row.setOnClickListener { action(a, pth) } }
         return row
@@ -694,10 +852,22 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
         return v
     }
 
-    private class Led(ctx: Context, val pal: Grafit.Pal, val on: Boolean) : View(ctx) {
+    /** LED: Taste (keys.css: Ring mit Punkt / grauer Punkt) oder Liste (base.css .led: 12 px Ring, an = Signalfarbe mit Hof). */
+    private class Led(ctx: Context, val pal: Grafit.Pal, val on: Boolean, val plain: Boolean = false) : View(ctx) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         override fun onDraw(c: Canvas) {
             val cx = width / 2f; val cy = height / 2f; val d = context.resources.displayMetrics.density
+            if (plain) {
+                if (on) {
+                    paint.style = Paint.Style.FILL
+                    paint.color = (pal.signal and 0x00FFFFFF) or (0x29 shl 24); c.drawCircle(cx, cy, 10 * d, paint)
+                    paint.color = pal.signal; c.drawCircle(cx, cy, 6 * d, paint)
+                } else {
+                    paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.5f * d; paint.color = pal.tick
+                    c.drawCircle(cx, cy, 6 * d - 0.75f * d, paint)
+                }
+                return
+            }
             if (on) {
                 paint.style = Paint.Style.STROKE; paint.strokeWidth = 2 * d; paint.color = pal.ink
                 c.drawCircle(cx, cy, minOf(cx, cy) - d, paint)
@@ -776,6 +946,19 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
         val sel = player()
         val st = if (sel != null && sel != htmlSel) mState(sel) else null
         mHead(np.find { it.has("hd") })?.let { box.addView(it, lp(0)) }
+        // Cover (musik.css .stage .art: quadratisch, höchstens 290 dp, mittig); bei anderem gewähltem Player dessen Bild
+        val art = if (st != null) st.attrs.optString("entity_picture").takeIf { it.isNotEmpty() && it != "null" }
+                  else np.find { it.has("art") }?.find { it.tag == "img" }?.a?.get("src")
+        if (art != null) {
+            val iv = object : ImageView(ctx) {
+                override fun onMeasure(ws: Int, hs: Int) {
+                    val side = minOf(MeasureSpec.getSize(ws), ctx.dpi(290))
+                    setMeasuredDimension(side, side)
+                }
+            }.apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+            Images.load(art, iv, ctx.dpi(290))
+            box.addView(iv, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = ctx.dpi(12); gravity = Gravity.CENTER_HORIZONTAL })
+        }
         val title: String
         val by: String
         if (st != null) {
@@ -810,9 +993,9 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
                 setOnClickListener { mediaSel = id; rebuild() }
                 setOnLongClickListener { MoreInfo.show(p, id); true }
             }
-            row.addView(Led(ctx, pal, on), LayoutParams(ctx.dpi(12), ctx.dpi(12)))
+            row.addView(Led(ctx, pal, on, plain = true), LayoutParams(ctx.dpi(20), ctx.dpi(20)))
             row.addView(tv(Style(sp = 16f, weight = if (on) 680 else 520, color = pal.ink)).apply { text = it.find { c -> c.tag == "b" }?.txt()?.trim() ?: "" },
-                LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = ctx.dpi(12); rightMargin = ctx.dpi(12) })
+                LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = ctx.dpi(8); rightMargin = ctx.dpi(12) })
             row.addView(tv(Style(sp = 14.7f, color = if (on) pal.ink else pal.gr)).apply { text = it.byClass("lv")?.txt()?.trim() ?: "" })
             box.addView(row, lp(if (box.childCount > 1) ctx.dpi(8) else ctx.dpi(4)))
             box.addView(View(ctx).apply { setBackgroundColor(pal.lineS) }, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(1)).apply { topMargin = ctx.dpi(4) })
@@ -964,6 +1147,99 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
 }
 
 /** Gleich breite Spalten (Musikkarte: Transport/Modi, Stufen + Aus); Beschriftungen alle oder keine (Grafit: 6em je Taste). */
+/** Raster einer Glance-Liste (glance.css @container ≥ 600): Spaltenzahl aus der Breite, Haarlinie oben an jeder Zelle außer der ersten Reihe. */
+class GList(ctx: Context, lineColor: Int, private val mode: Mode, private val lines: Boolean) : ViewGroup(ctx) {
+    enum class Mode { GRID, NOW, SINGLE, DAYS }
+    private val line = Paint().apply { color = lineColor }
+    private var cols = 1
+    private val rowsTop = ArrayList<Int>()
+    init { setWillNotDraw(false) }
+
+    private fun gap() = context.dpi(if (mode == Mode.DAYS) 8 else 24)
+
+    override fun onMeasure(ws: Int, hs: Int) {
+        val w = MeasureSpec.getSize(ws)
+        val wide = w + context.dpi(32) >= context.dpi(600)
+        val gap = gap()
+        val cells = (0 until childCount).count { getChildAt(it).tag != "gmore" }
+        cols = if (!wide) 1 else when (mode) {
+            Mode.SINGLE -> 1
+            Mode.GRID -> maxOf(1, (w + gap) / (context.dpi(260) + gap))
+            Mode.NOW -> maxOf(1, (w + gap) / (maxOf(context.dpi(260), (w - context.dpi(48)) / 3) + gap))
+            Mode.DAYS -> maxOf(1, minOf(cells, (w + gap) / (context.dpi(120) + gap)))
+        }
+        val cw = (w - gap * (cols - 1)) / cols
+        var h = 0; var c = 0; var rh = 0
+        rowsTop.clear()
+        for (i in 0 until childCount) {
+            val v = getChildAt(i)
+            if (v.tag == "gmore") {
+                if (c > 0) { h += rh; c = 0; rh = 0 }
+                v.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+                rowsTop.add(h); h += v.measuredHeight
+                continue
+            }
+            v.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            if (c == 0) rowsTop.add(h)
+            rh = maxOf(rh, v.measuredHeight)
+            if (++c == cols) { h += rh; c = 0; rh = 0 }
+        }
+        if (c > 0) h += rh
+        setMeasuredDimension(w, h)
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val gap = gap()
+        val cw = (r - l - gap * (cols - 1)) / cols
+        var row = -1; var c = 0
+        for (i in 0 until childCount) {
+            val v = getChildAt(i)
+            if (v.tag == "gmore") { row++; c = 0; v.layout(0, rowsTop[row], v.measuredWidth, rowsTop[row] + v.measuredHeight); continue }
+            if (c == 0) row++
+            val x = c * (cw + gap); val y = rowsTop[row]
+            v.layout(x, y, x + cw, y + v.measuredHeight)
+            if (++c == cols) c = 0
+        }
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        if (!lines) return
+        val px = maxOf(1, context.dpi(1)).toFloat()
+        for (i in 0 until childCount) {
+            val v = getChildAt(i)
+            if (v.top <= 0 || v.tag == "gmore") continue
+            canvas.drawRect(v.left.toFloat(), v.top.toFloat(), v.right.toFloat(), v.top + px, line)
+        }
+    }
+}
+
+/** glance.css .gcols: ab 600 dp Kartenbreite Blöcke nebeneinander (gleich breit, Abstand 24), sonst untereinander (Abstand 16). */
+class GCols(ctx: Context) : ViewGroup(ctx) {
+    private var side = false
+    override fun onMeasure(ws: Int, hs: Int) {
+        val w = MeasureSpec.getSize(ws)
+        side = childCount > 1 && w + context.dpi(32) >= context.dpi(600)
+        val gap = context.dpi(24)
+        val cw = if (side) (w - gap * (childCount - 1)) / childCount else w
+        var h = 0
+        for (i in 0 until childCount) {
+            val v = getChildAt(i)
+            v.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            h = if (side) maxOf(h, v.measuredHeight) else h + (if (i > 0) context.dpi(16) else 0) + v.measuredHeight
+        }
+        setMeasuredDimension(w, h)
+    }
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val gap = context.dpi(24)
+        var x = 0; var y = 0
+        for (i in 0 until childCount) {
+            val v = getChildAt(i)
+            v.layout(x, y, x + v.measuredWidth, y + v.measuredHeight)
+            if (side) x += v.measuredWidth + gap else y += v.measuredHeight + context.dpi(16)
+        }
+    }
+}
+
 class GEqualRow(ctx: Context, private val cols: Int) : ViewGroup(ctx) {
     private val gap = ctx.dpi(8)
     override fun onMeasure(ws: Int, hs: Int) {
