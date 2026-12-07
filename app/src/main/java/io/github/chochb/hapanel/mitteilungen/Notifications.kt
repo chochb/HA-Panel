@@ -37,6 +37,11 @@ object Notifications {
     private var glow: GlowBar? = null
     /** Nach oben weggewischte Live-Aktivitäten (tag): laufen weiter, sichtbar nur als Leuchtbalken am oberen Rand. */
     private val collapsed = HashSet<String>()
+    /** ab 2.47 (HP-116): Modus „Als Badge“ – Live-Aktivitäten stehen gleich als Badge; aufgeklappt nur diese (tag). */
+    private val expanded = HashSet<String>()
+    /** ab 2.47: im Schoner kurz gezeigte Aktivität (Tippen auf ihr Badge, „Schoner bleibt“) */
+    private var peekTag: String? = null
+    private val unpeek = Runnable { peekTag = null; refresh() }
 
     /** Darstellung des Leuchtbalkens (Einstellungsseite, Prefs „live_glow“). */
     val GLOW_STYLES = listOf("pulse", "glow", "line", "off")
@@ -67,9 +72,86 @@ object Notifications {
 
     private fun dynChanged(report: Boolean = true) { host?.render(true); refresh(); if (report) reportDyn() }
 
+    // --- ab 2.47 (HP-116): gleich als Badge, Live-Badges im Schoner ---
+    val LIVE_MODES = listOf("bar", "badge")
+    fun liveMode(): String = host?.prefs?.getString("live_mode", "bar")?.takeIf { it in LIVE_MODES } ?: "bar"
+    fun setLiveMode(v: String) { host?.prefs?.edit()?.putString("live_mode", v)?.apply(); expanded.clear(); collapsed.clear(); dynChanged() }
+    private fun badgeMode() = dynEnabled() && liveMode() == "badge"
+    fun saverLive(): Boolean = host?.prefs?.getBoolean("live_saver", false) ?: false
+    fun setSaverLive(v: Boolean) { host?.prefs?.edit()?.putBoolean("live_saver", v)?.apply(); refresh(); reportDyn() }
+    val SAVER_TAPS = listOf("keep", "close")
+    fun saverTap(): String = host?.prefs?.getString("live_saver_tap", "keep")?.takeIf { it in SAVER_TAPS } ?: "keep"
+    fun setSaverTap(v: String) { host?.prefs?.edit()?.putString("live_saver_tap", v)?.apply(); reportDyn() }
+    /** Live-Aktivität eingeklappt (als Badge)? */
+    private fun isCollapsed(tag: String) = if (badgeMode()) tag !in expanded else tag in collapsed
+
+    // --- ab 2.47 (HP-118): Anwesenheit – Live-Aktivitäten nur, wenn jemand da ist (Integration ab 2.4.0) ---
+    private var presenceHides = false
+    /** Von Presence: true = Live-Aktivitäten verbergen (niemand da und „nur bei Anwesenheit“). */
+    fun setPresenceHides(v: Boolean) { if (v == presenceHides) return; presenceHides = v; refresh() }
+    /** Live-Aktivitäten jetzt zeigen? Sie laufen auch verborgen weiter. */
+    fun liveVisible(): Boolean = !presenceHides
+
+    // --- Schoner (ab 2.47): Badge-Reihe oben im Schoner ---
+    private var saverRow: java.lang.ref.WeakReference<FlowRow>? = null
+    private const val LIVE_TARGET = "live:"
+
+    /** Saver.show: Reihe für Live-Badges im Schoner anlegen (oben mittig). */
+    fun attachSaver(root: FrameLayout) {
+        val a = host ?: return
+        val row = FlowRow(a).apply { align = 0 }
+        root.addView(row, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP)
+            .apply { setMargins(a.dpi(16), a.dpi(16), a.dpi(16), 0) })
+        saverRow = java.lang.ref.WeakReference(row)
+        refresh()
+    }
+
+    fun detachSaver() { saverRow = null; peekTag = null; handler.removeCallbacks(unpeek); refresh() }
+
+    private fun saverLiveOn() = saverLive() && dynEnabled() && Screen.saverShown && saverRow?.get() != null
+
+    private fun fillSaver() {
+        val a = host ?: return
+        val row = saverRow?.get() ?: return
+        row.removeAllViews()
+        if (!saverLiveOn() || !liveVisible()) return
+        for (n in items.filter { isLive(it) }) row.addView(dynBadge(a, n, inSaver = true).apply { tag = LIVE_TARGET + n.optString("tag") })
+    }
+
+    /** Screen: Live-Badge unter dem Finger im Schoner („live:<tag>“), sonst null. */
+    fun saverTargetAt(x: Float, y: Float): String? {
+        val row = saverRow?.get() ?: return null
+        if (!row.isShown) return null
+        val loc = IntArray(2)
+        for (i in 0 until row.childCount) {
+            val v = row.getChildAt(i)
+            v.getLocationOnScreen(loc)
+            if (x >= loc[0] && x <= loc[0] + v.width && y >= loc[1] && y <= loc[1] + v.height) return v.tag as? String
+        }
+        return null
+    }
+
+    /** Screen: Tippen auf ein Live-Badge lässt den Schoner stehen? */
+    fun saverTapKeeps(id: String?): Boolean = id?.startsWith(LIVE_TARGET) == true && saverTap() == "keep"
+
+    /** Tippen auf ein Live-Badge im Schoner: Bezugs-Entität als Pop-up, sonst die Aktivität groß (im Schoner 8 s). */
+    fun tapFromSaver(id: String) {
+        val a = host ?: return
+        val tag = id.removePrefix(LIVE_TARGET)
+        val n = items.firstOrNull { it.optString("tag") == tag } ?: return
+        val d = data(n)
+        val ent = d.optString("entity_id").ifEmpty { d.optString("entity") }.ifEmpty { null }
+        if (ent != null) { if (a.panelReady) MoreInfo.show(a.panel, ent) else a.openEntity(ent); return }
+        if (Screen.saverShown) { peekTag = tag; handler.removeCallbacks(unpeek); handler.postDelayed(unpeek, 8000); refresh() }
+        else { if (badgeMode()) expanded.add(tag) else collapsed.remove(tag); refresh() }
+    }
+
+    fun isLiveTarget(id: String) = id.startsWith(LIVE_TARGET)
+
     /** ab 2.28: Einstellungen auch in der Integration (Seitenleiste); Änderungen am Display melden (op „badges“). */
     fun dynJson(): JSONObject = JSONObject().put("enabled", dynEnabled()).put("row", dynRow())
         .put("views", org.json.JSONArray(dynViews())).put("pos", dynPos())
+        .put("mode", liveMode()).put("saver", saverLive()).put("saver_tap", saverTap())
     private fun reportDyn() { send(JSONObject().put("op", "badges").put("badges", dynJson())) }
 
     /** Von der Integration (notify_sync / notify_badges): übernehmen, ohne zurückzumelden. */
@@ -80,6 +162,10 @@ object Notifications {
         if (b.has("row")) e.putBoolean("dyn_row", b.optBoolean("row", true))
         b.optJSONArray("views")?.let { a -> e.putString("dyn_views", (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() }.joinToString("\n")) }
         b.optString("pos").takeIf { it in DYN_POS }?.let { e.putString("dyn_pos", it) }
+        // ab 2.47 (Integration ab 2.4.0)
+        b.optString("mode").takeIf { it in LIVE_MODES }?.let { if (it != liveMode()) { expanded.clear(); collapsed.clear() }; e.putString("live_mode", it) }
+        if (b.has("saver")) e.putBoolean("live_saver", b.optBoolean("saver"))
+        b.optString("saver_tap").takeIf { it in SAVER_TAPS }?.let { e.putString("live_saver_tap", it) }
         val before = dynJson().toString()
         e.apply()
         if (dynJson().toString() != before) dynChanged(report = false)
@@ -103,7 +189,7 @@ object Notifications {
         val a = host ?: return
         val row = sl.row.get() ?: return
         for (i in row.childCount - 1 downTo 0) if (row.getChildAt(i).tag === DYN_MARK) row.removeViewAt(i)
-        val dyn = if (dynEnabled()) items.filter { isLive(it) && it.optString("tag") in collapsed } else emptyList()
+        val dyn = if (dynEnabled() && liveVisible()) items.filter { isLive(it) && isCollapsed(it.optString("tag")) } else emptyList()
         val fixed = row.childCount
         var at = when (dynPos()) { "start" -> 0; "end" -> fixed; else -> fixed / 2 }
         for (n in dyn) row.addView(dynBadge(a, n).apply { tag = DYN_MARK }, at++)
@@ -188,10 +274,13 @@ object Notifications {
     fun detach(a: MainActivity) { if (host === a) { glow?.stop(); host = null; layer = null; liveBox = null; bannerBox = null; glow = null; col = null; dynBox = null } }
 
     /** Live-Aktivität nach oben wegwischen: läuft weiter, ab 2.27 als Dynamic Badge (vorher Leuchtbalken). */
-    fun collapse(tag: String) { collapsed.add(tag); refresh() }
+    fun collapse(tag: String) { if (badgeMode()) expanded.remove(tag) else collapsed.add(tag); refresh() }
 
     /** Nach unten wischen am oberen Rand: alle laufenden Aktivitäten wieder zeigen. */
-    fun expandAll() { if (collapsed.isEmpty()) return; collapsed.clear(); refresh() }
+    fun expandAll() {
+        if (badgeMode()) { val all = items.filter { isLive(it) }.map { it.optString("tag") }; if (expanded.containsAll(all)) return; expanded.addAll(all); refresh(); return }
+        if (collapsed.isEmpty()) return; collapsed.clear(); refresh()
+    }
 
     /** Leuchtbalken (ab 1.83): eingeklappte Aktivitäten zeigen, sonst die neueste Mitteilung als Banner. */
     private fun openAll() {
@@ -211,7 +300,8 @@ object Notifications {
         AppLog.add("Mitteilung" + (if (live) " (live)" else "") + ": ${n.optString("title").ifEmpty { n.optString("message") }.take(60)}")
         // Live-Aktivitäten aktualisieren still; nur das erste Mal (bzw. ohne alert_once) melden
         val alert = !live || (known < 0 && !truthy(d.opt("alert_once")))
-        if (alert && seen.add(tag + ":" + n.optLong("created")) && !muted(tag)) {
+        // ab 2.47 (HP-118): verborgene Live-Aktivitäten (niemand da) melden sich nicht
+        if (alert && !(live && !liveVisible()) && seen.add(tag + ":" + n.optLong("created")) && !muted(tag)) {
             wakeFor(d)
             if (wantsSound(d)) playSound()
             if (!live) showBanner(n)
@@ -454,7 +544,7 @@ object Notifications {
      * Mitteilungsfarbe leuchtend. Tippen: Details der Bezugs-Entität (entity_id) als Pop-up, ohne Entität die Aktivität
      * wieder aufklappen.
      */
-    private fun dynBadge(a: MainActivity, n: JSONObject): View {
+    private fun dynBadge(a: MainActivity, n: JSONObject, inSaver: Boolean = false): View {
         val d = data(n)
         val col = accent(d)
         val tag = n.optString("tag")
@@ -485,12 +575,15 @@ object Notifications {
             })
         }
         val ent = d.optString("entity_id").ifEmpty { d.optString("entity") }.ifEmpty { null }
+        // im Schoner nimmt Screen.onTouch die Berührung (saverTargetAt), hier keine eigenen Rückrufe
+        if (inSaver) return pill
         pill.isClickable = true
+        fun open() { if (badgeMode()) expanded.add(tag) else collapsed.remove(tag); refresh() }
         pill.setOnClickListener {
             if (ent != null) { if (a.panelReady) MoreInfo.show(a.panel, ent) else a.openEntity(ent) }
-            else { collapsed.remove(tag); refresh() }
+            else open()
         }
-        pill.setOnLongClickListener { collapsed.remove(tag); refresh(); true }
+        pill.setOnLongClickListener { open(); true }
         return pill
     }
 
@@ -810,10 +903,14 @@ object Notifications {
             box.removeAllViews()
             val running = items.filter { isLive(it) }
             collapsed.retainAll(running.map { it.optString("tag") }.toSet())
-            val live = running.filter { it.optString("tag") !in collapsed }.takeLast(5)
+            expanded.retainAll(running.map { it.optString("tag") }.toSet())
+            // ab 2.47: niemand da → verborgen; im Schoner mit Live-Badges nur die angetippte (peek)
+            val inSaver = saverLiveOn()
+            val live = if (!liveVisible()) emptyList() else if (inSaver) running.filter { it.optString("tag") == peekTag }
+                else running.filter { !isCollapsed(it.optString("tag")) }.takeLast(5)
             // ab 1.83: Balken, solange Mitteilungen offen sind (live oder normal); stummgeschaltete leuchten nicht (1.82)
             // ab 2.27 (HP-079): eingeklappte Live-Aktivitäten stehen als Dynamic Badge da, der Balken nur für neue Mitteilungen
-            val glowing = items.filter { !muted(it.optString("tag")) && !(dynEnabled() && isLive(it) && it.optString("tag") in collapsed) }
+            val glowing = items.filter { !muted(it.optString("tag")) && !(isLive(it) && (!liveVisible() || inSaver || (dynEnabled() && isCollapsed(it.optString("tag"))))) }
             glow?.let { g ->
                 if (glowing.isEmpty()) { g.stop(); g.visibility = View.GONE }
                 else {
@@ -830,6 +927,7 @@ object Notifications {
             dynBox?.visibility = View.GONE
         }
         fillHeaders()
+        fillSaver()
         handler.removeCallbacks(expire)
         (items.mapNotNull { if (it.has("expires")) it.optLong("expires") else null } + listOf(mutedUntil()).filter { it > now })
             .minOrNull()?.let { handler.postDelayed(expire, maxOf(500L, it - now)) }

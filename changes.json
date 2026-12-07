@@ -1,6 +1,8 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "2.47b1", "date": "2026-12-07", "kind": "app", "type": "live-badges", "text": "Live activities can appear right away as badges (no bar to swipe away) and as badges in the screensaver; tap keeps or ends the screensaver (HP-116)"},
+    {"version": "2.47b1", "date": "2026-12-07", "kind": "app", "type": "presence", "text": "Presence from the integration: screensaver or screen off when nobody is there, wake on return, live activities only when someone is there (HP-118)"},
     {"version": "2.43b1", "date": "2026-12-07", "kind": "app", "type": "android-settings", "text": "Settings › Advanced: open the standard Android settings; also as a button in Home Assistant (#28)"},
     {"version": "2.43b1", "date": "2026-12-07", "kind": "app", "type": "camera-motion", "text": "Camera motion ignores light switched on/off and exposure jumps (2 s quiet time, brightness-normalised comparison) (#21)"},
     {"version": "2.43b1", "date": "2026-12-07", "kind": "app", "type": "device-profile", "text": "Own profile for the Sonoff NSPanel Pro 86 Gen2 (name and manufacturer in HA; relays not yet) (#15)"},

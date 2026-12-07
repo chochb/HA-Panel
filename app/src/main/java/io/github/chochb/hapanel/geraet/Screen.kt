@@ -142,6 +142,9 @@ object Screen : SensorEventListener {
     /** ab 2.22: Tippen im Schoner auf Wetter/Wiedergabe öffnet die Details (MainActivity) */
     var saverTarget: ((Float, Float) -> String?)? = null
     var onSaverTap: ((String) -> Unit)? = null
+    /** ab 2.47 (HP-116): Tippen auf dieses Ziel lässt den Schoner stehen (Live-Badge, „Schoner bleibt“) */
+    var saverTapKeeps: ((String?) -> Boolean)? = null
+    private var saverKeep = false
     private var saverTapId: String? = null
     private val saverLater = Runnable { if ((saverEnabled || saverHold) && on && !saverShown) showSaver("Wartezeit") }
 
@@ -412,13 +415,15 @@ object Screen : SensorEventListener {
         // ab 2.16: Berührung beendet den Schoner; die Geste geht nicht an die Ansicht
         if (e.actionMasked == MotionEvent.ACTION_DOWN && on && saverShown) {
             saverTapId = saverTarget?.invoke(e.rawX, e.rawY); wakeX = e.rawX; wakeY = e.rawY
-            saverSwallow = true; hideSaver("Berührung")
+            saverSwallow = true
+            saverKeep = saverTapKeeps?.invoke(saverTapId) == true
+            if (!saverKeep) hideSaver("Berührung")
         }
         if (saverSwallow) {
             val slop = act?.let { android.view.ViewConfiguration.get(it).scaledTouchSlop } ?: 16
             if (e.actionMasked == MotionEvent.ACTION_MOVE && (Math.abs(e.rawX - wakeX) > slop || Math.abs(e.rawY - wakeY) > slop)) saverTapId = null
             if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) {
-                saverSwallow = false; rearm()
+                saverSwallow = false; saverKeep = false; rearm()
                 val id = saverTapId; saverTapId = null
                 if (id != null && e.actionMasked == MotionEvent.ACTION_UP) onSaverTap?.invoke(id)
             }

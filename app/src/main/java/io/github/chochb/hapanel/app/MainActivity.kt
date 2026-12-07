@@ -90,8 +90,10 @@ class MainActivity : Activity(), HaClient.Listener {
         Screen.onSaver = { show -> handler.post { if (show) { leaveTempDashboard(); Saver.show(this) } else Saver.hide(this) } }
         if (Screen.saverShown) handler.post { Saver.show(this) }
         // ab 2.22: Tippen im Schoner auf Wetter/Wiedergabe → Details der Entität
-        Screen.saverTarget = { x, y -> Saver.targetAt(x, y) }
-        Screen.onSaverTap = { id -> handler.postDelayed({ if (panelReady) MoreInfo.show(panel, id) }, 150) }
+        // ab 2.47 (HP-116): Live-Badges im Schoner zuerst
+        Screen.saverTarget = { x, y -> Notifications.saverTargetAt(x, y) ?: Saver.targetAt(x, y) }
+        Screen.saverTapKeeps = { id -> Notifications.saverTapKeeps(id) }
+        Screen.onSaverTap = { id -> handler.postDelayed({ if (Notifications.isLiveTarget(id)) Notifications.tapFromSaver(id) else if (panelReady) MoreInfo.show(panel, id) }, 150) }
         Screen.onChange = { handler.removeCallbacks(reportScreen); handler.postDelayed(reportScreen, 300); handler.post { SettingsUi.update() } }
         // ab 1.57 (HP-039/HP-040): Sensoren, Relais, Tasten/Eingang
         Hardware.onChange = { handler.removeCallbacks(reportHw); handler.postDelayed(reportHw, 300) }

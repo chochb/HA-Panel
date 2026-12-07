@@ -3,6 +3,18 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.47b1 (beta)
+
+Needs integration 2.4.0b2 for the new settings.
+
+- Live badges (HP-116): option "show live activity as badge" – a new live activity appears right away as a badge
+  in the badge row and disappears when it ends (no bar to swipe away); tapping the badge opens it large. Option
+  "in the screensaver": running live activities as badges at the top of the screensaver; tapping one keeps the
+  screensaver (details over it) or ends it, as set.
+- Presence (HP-118): the integration reports whether someone is there; the display shows the screensaver or turns the
+  screen off when nobody is there, wakes when someone returns, and can hide live activities while nobody is there
+  (they keep running and appear on return).
+
 ## 2.46 (2026-12-07)
 
 Stable release of 2.46b1–2.46b3: every view of the M3 Cards in M3 style, plus the new departures card.

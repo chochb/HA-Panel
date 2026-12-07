@@ -188,6 +188,8 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
                 Notifications.sync(ev.optJSONArray("notifications"), if (ev.has("mute")) ev.optLong("mute") else null)
             }
             "notify_badges" -> runOnUiThread { Notifications.applyDyn(ev.optJSONObject("badges")) }
+            // ab 2.47 (HP-118): Anwesenheit (Integration ab 2.4.0)
+            "presence" -> runOnUiThread { Presence.apply(ev) }
             // ab 1.82: Schalter „Mitteilungen stumm“ (Integration ab 0.42.0)
             "notify_mute" -> runOnUiThread { Notifications.setMute(ev.optLong("mute"), report = false) }
             "set_screen" -> runOnUiThread {

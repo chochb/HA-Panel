@@ -292,6 +292,8 @@ object Saver {
         }
         (a.window.decorView as? ViewGroup)?.addView(r, ViewGroup.LayoutParams(-1, -1)) ?: return
         root = r
+        // ab 2.47 (HP-116): Live-Badges oben im Schoner (Einstellung „Im Bildschirmschoner“)
+        Notifications.attachSaver(r)
         // Entitäten außerhalb des Dashboards beobachten (gemeinsames Zusatz-Abo)
         // ab 2.33b2: sun.sun für die Tageszeit mit beobachten – ohne Sonnen-Entität im Dashboard war die Phase immer „Tag“
         val ids = infoRows.map { it.first } + mediaRows.map { it.id } + listOfNotNull(cfg.optString("weather").ifEmpty { null }) +
@@ -318,10 +320,12 @@ object Saver {
         handler.removeCallbacks(tick); handler.removeCallbacks(nextPhoto); handler.removeCallbacks(gridTick)
         val c = act?.client
         watches.forEach { c?.unsubscribe(it) }; watches.clear()
+        val had = root != null
         root?.let { (it.parent as? ViewGroup)?.removeView(it) }
         root = null; content = null; clockText = null; clockView = null; dateText = null; clockDateText = null; weatherText = null; weatherIcon = null; photo = null; photoNext = null; caption = null; scrim = null; fx = null
         infoRows.clear(); mediaRows.clear(); targets.clear(); kenBurns?.cancel(); kenBurns = null; shownUrl = null
         gridViews.clear(); entItem = null
+        if (had) Notifications.detachSaver()
     }
 
     private fun update() {
