@@ -182,6 +182,8 @@ object M3NavCard : CardType {
             val glyph = card.optDouble("icon_size", 22.0).toFloat()
             val pill = card.optDouble("pill_size", 1.0).toFloat()
             val segmented = variant == "segmented"
+            // schwebend angedockt ohne max_width: so breit wie die Einträge (wie das Original), mittig
+            val fit = str(card, "max_width") == "fit" || (!card.has("max_width") && dock != null && (variant == "floating" || variant == "sheet"))
             val container = str(card, "container_style") ?: (if (M3.bool(card, "glass_background", true)) "glass" else "solid")
             val opacity = card.optDouble("container_opacity", 100.0).toFloat() / 100f
             val barBg = M3.color(card.opt("card_background")) ?: when (container) { "transparent" -> 0; "solid" -> C.TILE; else -> HaUi.alpha(M3.surface, 0.72f) }
@@ -241,8 +243,8 @@ object M3NavCard : CardType {
                 alpha = opacity
                 if (segmented) gravity = Gravity.CENTER
                 val pad = if (segmented) s(4f) else s(6f); setPadding(pad, pad, pad, pad)
-                items.forEachIndexed { i, it -> addView(itemView(it), if (segmented) LinearLayout.LayoutParams(-2, s(36f)).apply { if (i > 0) marginStart = s(4f) }
-                    else LinearLayout.LayoutParams(if (str(card, "max_width") == "fit") -2 else 0, s(50f), if (str(card, "max_width") == "fit") 0f else 1f).apply { if (i > 0) marginStart = s(2f) }) }
+                items.forEachIndexed { i, it -> addView(itemView(it).apply { if (fit && !segmented) minimumWidth = s(64f) }, if (segmented) LinearLayout.LayoutParams(-2, s(36f)).apply { if (i > 0) marginStart = s(4f) }
+                    else LinearLayout.LayoutParams(if (fit) -2 else 0, s(50f), if (fit) 0f else 1f).apply { if (i > 0) marginStart = s(2f) }) }
             }
             val barH = if (segmented) s(44f) else s(62f)
             val maxW = when (val mw = card.opt("max_width")) { is Number -> ctx.dpi(mw.toInt()); is String -> mw.removeSuffix("px").toIntOrNull()?.let { ctx.dpi(it) } ?: -1; else -> -1 }
@@ -286,15 +288,15 @@ object M3NavCard : CardType {
                 val ab = card.optJSONObject("action_button")!!
                 val c = M3.color(ab.opt("color")) ?: accentDefault; val tint = M3.tint(c, 16f)
                 col.addView(LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                    addView(bar, LinearLayout.LayoutParams(0, barH, 1f))
+                    addView(bar, if (fit) LinearLayout.LayoutParams(-2, barH) else LinearLayout.LayoutParams(0, barH, 1f))
                     addView(FrameLayout(ctx).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(tint) }
                         addView(IconView(ctx, (24 * scale).roundToInt(), false).apply { gravity = Gravity.CENTER; set(str(ab, "icon")!!, M3.ink(c, tint, 3.0), false) }, FrameLayout.LayoutParams(-1, -1))
                         val menu = actionMenu()
                         (badgeFor(ab, c) ?: if (menu.any { badgeFor(it, c) != null }) Triple("", true, c) else null)?.let { b -> addView(badgeView(b), FrameLayout.LayoutParams(-2, s(if (b.second) 8f else 16f), Gravity.TOP or Gravity.END).apply { topMargin = s(6f); marginEnd = s(6f) }) }
                         setOnClickListener { if (menu.isNotEmpty()) showMenu(str(ab, "name") ?: "", menu, false, 3) else M3.run(p, ab.optJSONObject("tap_action"), null) } },
-                        LinearLayout.LayoutParams(barH, barH).apply { marginStart = s(8f) }) }, LinearLayout.LayoutParams(if (maxW > 0) maxW else -1, -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
+                        LinearLayout.LayoutParams(barH, barH).apply { marginStart = s(8f) }) }, LinearLayout.LayoutParams(if (maxW > 0) maxW else if (fit) -2 else -1, -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
             } else {
-                col.addView(bar, LinearLayout.LayoutParams(if (maxW > 0) maxW else if (str(card, "max_width") == "fit" || segmented && str(card, "max_width") == "fit") -2 else -1, barH).apply { gravity = Gravity.CENTER_HORIZONTAL })
+                col.addView(bar, LinearLayout.LayoutParams(if (maxW > 0) maxW else if (fit) -2 else -1, barH).apply { gravity = Gravity.CENTER_HORIZONTAL })
             }
             val edge = if (segmented) 0 else ctx.dpi(card.optInt("edge_distance", if (variant == "floating" || variant == "sheet") 8 else 6))
             host().addView(col, FrameLayout.LayoutParams(-1, -2).apply { topMargin = edge; bottomMargin = edge; marginStart = if (variant == "floating" || variant == "sheet") ctx.dpi(8) else 0; marginEnd = if (variant == "floating" || variant == "sheet") ctx.dpi(8) else 0 })
