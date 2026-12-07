@@ -165,6 +165,18 @@ object GHtml {
 /** Kartentypen grafit-room/-card/-glance/-media/-key: eine native Ansicht je Karte, aus hp. */
 object GrafitCardType : CardType {
     override val types = setOf("custom:grafit-room", "custom:grafit-card", "custom:grafit-glance", "custom:grafit-media", "custom:grafit-key")
+
+    // ab 2.44: der Integration melden (sonst prüft sie die Karten als „geht nicht“). Schlüssel wie die Grafit-Strategie sie
+    // erzeugt; gezeichnet wird nur aus hp (die Integration rechnet die Regionen mit dem Original-Code der Karte).
+    private val common = listOf("hp", "_grafit_origin", "_grafit_setup")
+    private val keys = mapOf(
+        "custom:grafit-room" to listOf("area", "climate", "kinds", "sentence"),
+        "custom:grafit-card" to listOf("display", "parts", "view"),
+        "custom:grafit-glance" to listOf("topic"),
+        "custom:grafit-media" to listOf("entity", "entities"),
+        "custom:grafit-key" to listOf("entity", "name", "icon", "tap"),
+    )
+    override val specs = keys.mapValues { (_, k) -> org.json.JSONObject().put("keys", org.json.JSONArray(common + k)).toString() }
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun create(card: JSONObject, p: Panel): View? {
         val hp = card.optJSONObject("hp")?.takeIf { it.has("regions") } ?: return null
@@ -180,6 +192,7 @@ object GrafitCardType : CardType {
  */
 object GrafitColumnsType : CardType {
     override val types = setOf("custom:grafit-columns")
+    override val specs = mapOf("custom:grafit-columns" to """{"keys": ["cards", "max_columns", "_grafit_origin"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun create(card: JSONObject, p: Panel): View? {
         val a = card.optJSONArray("cards") ?: return null
