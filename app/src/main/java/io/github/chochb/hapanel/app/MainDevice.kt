@@ -173,6 +173,17 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
                 MotionCam.configure(ev)
                 ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", true)) { _, _ -> } }
             }
+            // ab 2.47b2 (HP-117): Android-eigenes Laden stoppen/starten (Integration ab 2.4.0b3, braucht Kernel-Schalter/root)
+            "set_charging" -> {
+                val on = ev.optBoolean("enabled", true)
+                Thread({
+                    val ok = ChargeCtl.set(on)
+                    Hardware.onChange?.invoke()
+                    Handler(Looper.getMainLooper()).post {
+                        ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", ok)) { _, _ -> } }
+                    }
+                }, "ChargeCtl").start()
+            }
             // ab 2.32: hardware report for new devices (Integration ab 1.1.0: diagnostics download)
             "hw_report" -> {
                 val rep = try { HwReport.build(this) } catch (e: Exception) { JSONObject().put("error", e.toString()) }

@@ -83,7 +83,12 @@ object Notifications {
     fun saverTap(): String = host?.prefs?.getString("live_saver_tap", "keep")?.takeIf { it in SAVER_TAPS } ?: "keep"
     fun setSaverTap(v: String) { host?.prefs?.edit()?.putString("live_saver_tap", v)?.apply(); reportDyn() }
     /** Live-Aktivität eingeklappt (als Badge)? */
-    private fun isCollapsed(tag: String) = if (badgeMode()) tag !in expanded else tag in collapsed
+    private fun isCollapsed(tag: String) = if (asBadge(tag)) tag !in expanded else tag in collapsed
+    /** ab 2.47b2: je Mitteilung überstimmt data.badge (true/false) den Modus des Displays. */
+    private fun asBadge(tag: String): Boolean {
+        val b = items.firstOrNull { it.optString("tag") == tag }?.let { data(it).opt("badge") }
+        return if (b == null || b == JSONObject.NULL) badgeMode() else truthy(b) && dynEnabled()
+    }
 
     // --- ab 2.47 (HP-118): Anwesenheit – Live-Aktivitäten nur, wenn jemand da ist (Integration ab 2.4.0) ---
     private var presenceHides = false
@@ -143,7 +148,7 @@ object Notifications {
         val ent = d.optString("entity_id").ifEmpty { d.optString("entity") }.ifEmpty { null }
         if (ent != null) { if (a.panelReady) MoreInfo.show(a.panel, ent) else a.openEntity(ent); return }
         if (Screen.saverShown) { peekTag = tag; handler.removeCallbacks(unpeek); handler.postDelayed(unpeek, 8000); refresh() }
-        else { if (badgeMode()) expanded.add(tag) else collapsed.remove(tag); refresh() }
+        else { if (asBadge(tag)) expanded.add(tag) else collapsed.remove(tag); refresh() }
     }
 
     fun isLiveTarget(id: String) = id.startsWith(LIVE_TARGET)
@@ -274,12 +279,14 @@ object Notifications {
     fun detach(a: MainActivity) { if (host === a) { glow?.stop(); host = null; layer = null; liveBox = null; bannerBox = null; glow = null; col = null; dynBox = null } }
 
     /** Live-Aktivität nach oben wegwischen: läuft weiter, ab 2.27 als Dynamic Badge (vorher Leuchtbalken). */
-    fun collapse(tag: String) { if (badgeMode()) expanded.remove(tag) else collapsed.add(tag); refresh() }
+    fun collapse(tag: String) { if (asBadge(tag)) expanded.remove(tag) else collapsed.add(tag); refresh() }
 
     /** Nach unten wischen am oberen Rand: alle laufenden Aktivitäten wieder zeigen. */
     fun expandAll() {
-        if (badgeMode()) { val all = items.filter { isLive(it) }.map { it.optString("tag") }; if (expanded.containsAll(all)) return; expanded.addAll(all); refresh(); return }
-        if (collapsed.isEmpty()) return; collapsed.clear(); refresh()
+        val hidden = items.filter { isLive(it) }.map { it.optString("tag") }.filter { isCollapsed(it) }
+        if (hidden.isEmpty()) return
+        for (t in hidden) if (asBadge(t)) expanded.add(t) else collapsed.remove(t)
+        refresh()
     }
 
     /** Leuchtbalken (ab 1.83): eingeklappte Aktivitäten zeigen, sonst die neueste Mitteilung als Banner. */
@@ -578,7 +585,7 @@ object Notifications {
         // im Schoner nimmt Screen.onTouch die Berührung (saverTargetAt), hier keine eigenen Rückrufe
         if (inSaver) return pill
         pill.isClickable = true
-        fun open() { if (badgeMode()) expanded.add(tag) else collapsed.remove(tag); refresh() }
+        fun open() { if (asBadge(tag)) expanded.add(tag) else collapsed.remove(tag); refresh() }
         pill.setOnClickListener {
             if (ent != null) { if (a.panelReady) MoreInfo.show(a.panel, ent) else a.openEntity(ent) }
             else open()

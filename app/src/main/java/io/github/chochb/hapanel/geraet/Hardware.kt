@@ -194,6 +194,7 @@ object Hardware : SensorEventListener {
         // sticky: liefert den aktuellen Stand sofort
         val first = try { ctx.registerReceiver(r, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)) } catch (_: Exception) { null }
         first?.let { onBattery(it) }
+        if (first != null) ChargeCtl.probeAsync { changed() }   // ab 2.47b2 (HP-117): Laden selbst schalten?
     }
 
     private fun onBattery(i: android.content.Intent) {
@@ -205,6 +206,8 @@ object Hardware : SensorEventListener {
         val pct = (level * 100 + scale / 2) / scale
         val status = i.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1)
         val chg = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING || status == android.os.BatteryManager.BATTERY_STATUS_FULL
+        // ab 2.47b2: Schutz – Laden gestoppt und Akku fast leer (z. B. HA weg) → Laden selbst wieder an
+        if (ChargeCtl.wanted == false && pct <= ChargeCtl.FLOOR) Thread({ ChargeCtl.set(true); changed() }, "ChargeCtl").start()
         if (pct == batteryLevel && chg == charging) return
         val first = batteryLevel == null
         batteryLevel = pct; charging = chg
@@ -563,6 +566,7 @@ object Hardware : SensorEventListener {
         .put("buttons", JSONArray(if (keyNodes > 0) buttonIds else emptyList<String>()))
         .put("vendor", model?.vendor ?: "").put("title", model?.title ?: "")
         .put("camera", MotionCam.hasCamera)
+        .put("charge_ctl", ChargeCtl.can)   // ab 2.47b2 (HP-117)
         .apply { if (reflectance && (hasProxSensor || gpioProximity)) put("proximity_delta", reflect.delta) }
 
     /** Aktueller Zustand („hw“ in device/state). */
@@ -578,6 +582,7 @@ object Hardware : SensorEventListener {
         if ((model?.inputs ?: 0) > 0) o.put("inputs", JSONArray(listOf(if ("input_1" in off) JSONObject.NULL else inputLevel ?: JSONObject.NULL)))
         LocalThermostat.state()?.let { o.put("thermo", it) }
         batteryLevel?.let { o.put("battery", it); o.put("charging", charging == true) }
+        if (ChargeCtl.can) { o.put("charge_ctl", true); ChargeCtl.wanted?.let { o.put("charge_on", it) } }
         MotionCam.state(o)
         if (reflectance && "proximity" !in off) { o.put("proximity_delta", reflect.delta); reflect.baseline.takeIf { !it.isNaN() }?.let { o.put("proximity_base", Math.round(it).toInt()) } }
         return o

@@ -3,6 +3,17 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.47b2 (beta)
+
+Needs integration 2.4.0b3.
+
+- Battery automation (HP-117): the display can stop and start Android's own charging itself (no plug needed). Android
+  has no public API for this, so it only works where a kernel charging switch exists and the app may write it (usually
+  root). Safety: below 10 % the app always charges again. Otherwise the optional plug stays available.
+- Live badges (HP-116): per notification `data: badge: true` shows a live activity right away as a badge,
+  `badge: false` always as a bar, regardless of the display setting.
+- Presence (HP-118): mainly decides whether live activities and badges are shown; screen actions are now off by default.
+
 ## 2.47b1 (beta)
 
 Needs integration 2.4.0b2 for the new settings.
