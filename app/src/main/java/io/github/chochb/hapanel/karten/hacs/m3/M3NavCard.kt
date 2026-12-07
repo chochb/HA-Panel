@@ -17,7 +17,7 @@ import kotlin.math.roundToInt
  * (Pillengruppe 44/22, Einträge 18). Aktiv = Pfad/Match, Tönung 16 % oder solid; Beschriftung 11 (daneben 14), Sichtbarkeit
  * always/active_only/never. Badges (Vorlage/Entität/Zählung, count|dot), Untermenü (Tippen/Halten, Liste/Raster), runder
  * Aktionsknopf (nur floating; sonst Menüeinträge in der Leiste), Schublade (sheet_items/sheet_cards). Jinja2 in Name/Symbol/Farbe/hidden.
- * Native Abweichung: Leiste steht im Kartenfluss (kein Andocken am Bildschirmrand).
+ * Andocken: footer/floating/sheet unten, header oben über der Seite (Platzreserve in der Spalte); in der Fußzeile der Ansicht oder mit inline: true im Fluss.
  */
 object M3NavCard : CardType {
     override val types = setOf("custom:m3-nav-card")
@@ -122,8 +122,38 @@ object M3NavCard : CardType {
         var sheetOpen = when (str(card, "sheet_default")) { "expanded" -> true; else -> false }
         var lastPath = ""
 
+        // Andocken (footer/floating/sheet unten, header oben) wie das Original: Leiste liegt über der Seite im
+        // Seitenrahmen (Elter der ScrollView), die Spalte bekommt unten/oben Platz in Leistenhöhe; in der
+        // Fußzeile der Ansicht (keine ScrollView darüber) bleibt sie im Fluss.
+        val overlay = FrameLayout(ctx)
+        var dock: Triple<FrameLayout, View, Int>? = null      // Seitenrahmen, Spalte, ursprünglicher Abstand
+        var dockTop = false
+        fun variantNow(): String { val lay = layout(); return str(lay, "style") ?: str(card, "style") ?: "footer" }
+        fun dockable() = M3.bool(card, "inline", false).not() && variantNow() in setOf("footer", "floating", "sheet", "header")
+        fun reserve() { val d = dock ?: return; val col = d.second; val h = overlay.height
+            if (dockTop) { if (col.paddingTop != d.third + h) col.setPadding(col.paddingLeft, d.third + h, col.paddingRight, col.paddingBottom) }
+            else if (col.paddingBottom != d.third + h) col.setPadding(col.paddingLeft, col.paddingTop, col.paddingRight, d.third + h) }
+        overlay.addOnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob -> if (b - t != ob - ot) overlay.post { reserve() } }
+        fun undock() { val d = dock ?: return; dock = null
+            (overlay.parent as? android.view.ViewGroup)?.removeView(overlay)
+            if (dockTop) d.second.setPadding(d.second.paddingLeft, d.third, d.second.paddingRight, d.second.paddingBottom)
+            else d.second.setPadding(d.second.paddingLeft, d.second.paddingTop, d.second.paddingRight, d.third) }
+        fun tryDock() {
+            if (dock != null || !dockable()) return
+            var v: android.view.ViewParent? = f.parent
+            while (v != null && v !is android.widget.ScrollView) v = v.parent
+            val sv = v as? android.widget.ScrollView ?: return
+            val holder = sv.parent as? FrameLayout ?: return
+            val col = sv.getChildAt(0) ?: return
+            dockTop = variantNow() == "header"
+            dock = Triple(holder, col, if (dockTop) col.paddingTop else col.paddingBottom)
+            (overlay.parent as? android.view.ViewGroup)?.removeView(overlay)
+            holder.addView(overlay, FrameLayout.LayoutParams(-1, -2, if (dockTop) Gravity.TOP else Gravity.BOTTOM))
+        }
+        fun host(): FrameLayout = if (dock != null) overlay else f
+
         render = render@{
-            f.removeAllViews()
+            f.removeAllViews(); overlay.removeAllViews()
             if (resolveBool(card.opt("hidden"))) return@render
             val lay = layout()
             if (M3.bool(lay, "hidden", false)) return@render
@@ -139,7 +169,7 @@ object M3NavCard : CardType {
                 val act = isActive(o, cur); val icon = resolve(str(o, "icon")) ?: "mdi:circle-outline"
                 Item(o, resolve(str(o, "name")) ?: "", if (act) resolve(str(o, "active_icon")) ?: icon else icon, col, act, resolveBool(o.opt("disabled")), badgeFor(o, col), str(o, "picture"))
             }
-            if (items.isEmpty()) { if (src.isEmpty()) f.addView(M3.text(ctx, 13f, 400).apply { text = M3.t(ctx, "nav_no_items"); alpha = 0.6f; setPadding(ctx.dpi(16), ctx.dpi(16), ctx.dpi(16), ctx.dpi(16)) }); return@render }
+            if (items.isEmpty()) { if (src.isEmpty()) host().addView(M3.text(ctx, 13f, 400).apply { text = M3.t(ctx, "nav_no_items"); alpha = 0.6f; setPadding(ctx.dpi(16), ctx.dpi(16), ctx.dpi(16), ctx.dpi(16)) }); return@render }
 
             val labelPos = str(card, "label_position") ?: "below"
             val stacked = labelPos == "below" || labelPos == "above"
@@ -267,7 +297,7 @@ object M3NavCard : CardType {
                 col.addView(bar, LinearLayout.LayoutParams(if (maxW > 0) maxW else if (str(card, "max_width") == "fit" || segmented && str(card, "max_width") == "fit") -2 else -1, barH).apply { gravity = Gravity.CENTER_HORIZONTAL })
             }
             val edge = if (segmented) 0 else ctx.dpi(card.optInt("edge_distance", if (variant == "floating" || variant == "sheet") 8 else 6))
-            f.addView(col, FrameLayout.LayoutParams(-1, -2).apply { topMargin = edge; bottomMargin = edge; marginStart = if (variant == "floating" || variant == "sheet") ctx.dpi(8) else 0; marginEnd = if (variant == "floating" || variant == "sheet") ctx.dpi(8) else 0 })
+            host().addView(col, FrameLayout.LayoutParams(-1, -2).apply { topMargin = edge; bottomMargin = edge; marginStart = if (variant == "floating" || variant == "sheet") ctx.dpi(8) else 0; marginEnd = if (variant == "floating" || variant == "sheet") ctx.dpi(8) else 0 })
         }
 
         // Badge-/hidden-Entitäten abonnieren
@@ -279,8 +309,9 @@ object M3NavCard : CardType {
         for (id in ids) { p.bind(id) { f.post { render() } }; if (p.state(id) == null) p.client?.watch(id) { f.post { render() } } }
         val pre = ViewTreeObserver.OnPreDrawListener { if (currentPath() != lastPath) f.post { render() }; true }
         f.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) { f.viewTreeObserver.addOnPreDrawListener(pre); if (currentPath() != lastPath) render() }
-            override fun onViewDetachedFromWindow(v: View) { f.viewTreeObserver.removeOnPreDrawListener(pre) } })
+            override fun onViewAttachedToWindow(v: View) { f.viewTreeObserver.addOnPreDrawListener(pre)
+                val was = dock != null; tryDock(); if (currentPath() != lastPath || was != (dock != null)) render() }
+            override fun onViewDetachedFromWindow(v: View) { f.viewTreeObserver.removeOnPreDrawListener(pre); undock(); render() } })
         render()
         return f
     }
