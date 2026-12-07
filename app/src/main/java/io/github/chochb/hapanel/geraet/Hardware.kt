@@ -50,7 +50,7 @@ object Hardware : SensorEventListener {
                      val power: Boolean = false, val invertProximity: Boolean = false,
                      val vendor: String = "Shelly", val title: String = "",
                      val relayFiles: List<List<String>>? = null, val reflectance: Boolean = false,
-                     val touchNode: String? = null)
+                     val touchNode: String? = null, val relayExternal: Boolean = false)
 
     private val MODELS = listOf(
         Model("Stargate", "SAWD-0A1XX10EU1", -2.7, 7.0, 0, 1, 1),
@@ -81,7 +81,7 @@ object Hardware : SensorEventListener {
         // sees them as not writable and reports no relays.
         Model("NSPanelProGen2", "PX30_Android11", 0.0, 0.0, 0, 0, 2, vendor = "Sonoff", title = "NSPanel Pro 86 Gen2",
             relayFiles = listOf(listOf("/sys/class/st_relay/relay1"), listOf("/sys/class/st_relay/relay2")),
-            touchNode = "/dev/input/event1"),
+            touchNode = "/dev/input/event1", relayExternal = true),
     )
 
     val model: Model? by lazy {
@@ -364,7 +364,13 @@ object Hardware : SensorEventListener {
         return files[i].map { File(it) }.firstOrNull { it.exists() }
     }
 
-    fun relayCount(): Int = (0 until relayFiles.size).count { relayFile(it)?.canWrite() == true }
+    /**
+     * ab 2.48b5 (#15): [Model.relayExternal] – the integration switches the relays as root via adb (Gen2 nodes are
+     * root-only); the app only reads them, so a readable node counts. Otherwise a relay needs a writable node.
+     */
+    fun relayCount(): Int = (0 until relayFiles.size).count {
+        relayFile(it)?.let { f -> f.canWrite() || (model?.relayExternal == true && !HwSim.active && f.canRead()) } == true
+    }
 
     fun relay(i: Int): Boolean? = relayFile(i)?.let { f ->
         try { f.readText().contains("1") xor (model?.invertRelay == true && !HwSim.active) } catch (_: Exception) { null }

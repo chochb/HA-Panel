@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.48b5 (beta)
+
+- Sonoff NSPanel Pro 86 Gen2: the relay switches appear again after a reboot. The integration (2.4.1b3) switches the
+  relays as root; the app now reports readable relay nodes instead of requiring writable ones.
+  ([#15](https://github.com/chochb/HA-Panel/issues/15))
+
 ## 2.48b4 (beta)
 
 - Fix: Diagnostics › *Findings* was "not available" on every display since 2.47. Three M3 card specs (appliance,
