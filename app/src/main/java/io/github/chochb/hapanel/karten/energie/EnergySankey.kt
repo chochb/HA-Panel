@@ -600,7 +600,7 @@ object PowerSankeyCardType : CardType {
 
 /**
  * hui-water-sankey-card / hui-gas-sankey-card (Tagesverbrauch aus Statistik) und hui-water-flow-sankey-card /
- * hui-gas-flow-sankey-card (aktueller Durchfluss, stat_rate; ab HA 2026.12 auch Gas, water-gas/*):
+ * hui-gas-flow-sankey-card (aktueller Durchfluss, stat_rate; ab HA 2026.12 auch Gas, Ordner water-gas):
  * Quellen → Zuhause (Wert = max(Quellen, Geräte)) → Etagen/Bereiche → device_consumption_water bzw. _gas.
  * combine_sources (Standard aus): mehrere Quellen als ein Knoten „Wasser“/„Gas“; beim Durchfluss ist er die Wurzel.
  * Ohne Daten der Hinweis „keine Daten für diesen Zeitraum“. Hier ohne Quellen geprüft (nur Hinweis).
