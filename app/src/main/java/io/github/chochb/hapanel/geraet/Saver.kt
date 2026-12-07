@@ -301,6 +301,9 @@ object Saver {
         for (id in ids) a.client?.watch(id) { handler.post { update() } }?.takeIf { it >= 0 }?.let { watches += it }
         lastShift = -1L
         tick.run()
+        // ab 2.48b1: neue Sitzung zeigt immer sofort ein Bild – ein verspäteter Ladevorgang der vorigen Sitzung konnte
+        // shownUrl setzen, dann hielt showPhoto das (nie geladene) Bild für sichtbar und der Schoner blieb bis zu 15 min schwarz
+        shownUrl = null; lastChange = 0L; lastKey = ""
         if (photosMode) startPhotos(a, maxOf(dm.widthPixels, dm.heightPixels))
     }
 
@@ -720,6 +723,8 @@ object Saver {
             // ab 2.27b8: gleiches Bild (Wetter unverändert) nicht neu laden
             if (url == shownUrl && !dynamic && photos.size > 0 && (photo?.alpha ?: 0f) > 0f) { if (mode != "off") handler.postDelayed(nextPhoto, interval); return }
             Images.load(u, next, size, useCache = false) { ok ->
+                // ab 2.48b1: Schoner inzwischen geschlossen/neu aufgebaut – Ergebnis gehört zu alten Bildebenen, verwerfen
+                if (next !== photo && next !== photoNext) return@load
                 if (!ok) { AppLog.add("Bildschirmschoner: Bild nicht ladbar"); if (mode == "off") handler.postDelayed(nextPhoto, 30_000L); return@load }
                 shownUrl = url
                 scrim?.measure(next)
