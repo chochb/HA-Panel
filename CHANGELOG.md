@@ -3,6 +3,17 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.47b4 (beta)
+
+Contains 2.47b3. Needs integration 2.4.0b6 for the new setting.
+
+- Card style per display (Display › Dashboard › Card style, only when M3 Cards are installed as a dashboard
+  resource): *Standard* as in Home Assistant, or *M3*: entity badges of the views look like `m3-badge` and more-info
+  opens as the M3 detail sheet for every card. A card's own `detail_mode` still applies; entities the sheet cannot
+  show open more-info as before. Bubble pop-ups are unchanged.
+- M3 card specs: `card_version` on every card, `detail_mode` on every card that opens details (the check reported
+  them as unknown, e.g. on `m3-cover-card-mini`).
+
 ## 2.47b3 (beta)
 
 Needs integration 2.4.0b3 (2.4.0b4 recommended).
