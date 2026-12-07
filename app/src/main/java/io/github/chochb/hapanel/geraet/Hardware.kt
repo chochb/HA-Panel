@@ -76,10 +76,12 @@ object Hardware : SensorEventListener {
             relayFiles = emptyList(), reflectance = true, touchNode = "/dev/input/event1"),
         // ab 2.43: NSPanel Pro 86 Gen2 (RK3326-S, Android 11, 480×480, 2 relays). Hardware report #15: Build.MODEL
         // „PX30_Android11“, standard proximity sensor (no reflectance), touch event1 (chsc_cap_touch), backlight root-only.
-        // Relay nodes still unknown (only gpio62/gpio100 exported, gpio100 also on the Gen1 120) → relays 0 until a report
-        // with a relay switched in eWeLink shows which node follows it; nothing is written.
-        Model("NSPanelProGen2", "PX30_Android11", 0.0, 0.0, 0, 0, 0, vendor = "Sonoff", title = "NSPanel Pro 86 Gen2",
-            relayFiles = emptyList(), touchNode = "/dev/input/event1"),
+        // ab 2.48b2: relays via the driver st_relay (gpio-114/115 claimed by it, tester report #15): 1 = on, 0 = off.
+        // The nodes are root-only after boot; the integration (2.4.1) makes them writable via adb. Until then relayCount()
+        // sees them as not writable and reports no relays.
+        Model("NSPanelProGen2", "PX30_Android11", 0.0, 0.0, 0, 0, 2, vendor = "Sonoff", title = "NSPanel Pro 86 Gen2",
+            relayFiles = listOf(listOf("/sys/class/st_relay/relay1"), listOf("/sys/class/st_relay/relay2")),
+            touchNode = "/dev/input/event1"),
     )
 
     val model: Model? by lazy {

@@ -93,7 +93,7 @@ class AutostartReceiver : BroadcastReceiver() {
         // ab 2.11 (HP-088): Stargate-Modus per adb (am broadcast -a io.github.chochb.hapanel.STARGATE --ez on true|false)
         if (intent.action == ACTION_STARGATE) {
             val on = intent.getBooleanExtra("on", true)
-            AdbCtl.setStargate(ctx, on)
+            AdbCtl.setStargate(ctx, on, intent.getStringExtra("home"))   // ab 2.48b2: --es home pkg/activity (non-Shelly)
             AppLog.add("Stargate-Modus: ${if (on) "an" else "aus"}")
             if (on) {
                 AdbCtl.set(ctx, true)

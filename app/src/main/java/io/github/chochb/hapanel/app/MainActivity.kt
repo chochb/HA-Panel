@@ -68,6 +68,9 @@ class MainActivity : Activity(), HaClient.Listener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         HwSim.init(this)  // ab 2.38: hardware simulation in the emulator (before Hardware.model is read)
+        // ab 2.48b2 (#15): started as home screen while the original interface (eWeLink, tablet launcher) is active →
+        // hand over to it instead of taking the screen back
+        if (toOriginalHome(intent)) { handedOver = true; finish(); return }
         CrashRestart.install(this)  // ab 1.66 (HP-060): nach Absturz selbst neu starten
         CardPackages.init(this)  // ab 2.27 (HP-034): Kartenpakete vom letzten Lauf
         // ab 2.23: normaler Start (Startbildschirm, Launcher, am start ohne Extras) beendet einen liegen gebliebenen
@@ -167,10 +170,23 @@ class MainActivity : Activity(), HaClient.Listener {
         return super.dispatchTouchEvent(ev)
     }
 
+    /** ab 2.48b2 (#15): in original-interface mode a HOME start goes to the stored original home. True if handed over. */
+    private fun toOriginalHome(i: Intent?): Boolean {
+        if (i == null || !i.hasCategory(Intent.CATEGORY_HOME) || !AdbCtl.stargate(this)) return false
+        val home = AdbCtl.originalHome(this) ?: return false
+        return try {
+            startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setComponent(home)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            AppLog.add("Original-Startbildschirm: ${home.flattenToShortString()}")
+            true
+        } catch (e: Exception) { AppLog.add("Original-Startbildschirm: ${e.message}"); false }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         if (HwSim.handle(intent)) return
+        if (toOriginalHome(intent)) { moveTaskToBack(true); return }   // ab 2.48b2 (#15)
         if (intent.getBooleanExtra("dump", false)) { window.decorView.post { dump(window.decorView, 0) }; return }
         intent.getStringExtra("lang")?.let { I18n.force(it.trim()); client?.let { c -> Registry.load(c) { runOnUiThread { if (config != null) render(true) } } }; return }
         if (intent.getBooleanExtra("log", false)) { showLog(); return }
@@ -222,7 +238,11 @@ class MainActivity : Activity(), HaClient.Listener {
         override fun onReceive(c: android.content.Context?, i: Intent?) { Screen.screenTurnedOn(); handler.postDelayed({ warmUp() }, 800) }
     }
 
+    /** ab 2.48b2: onCreate handed over to the original home and finished before anything was set up. */
+    private var handedOver = false
+
     override fun onDestroy() {
+        if (handedOver) { super.onDestroy(); return }
         handler.removeCallbacks(statsTick)
         Hardware.onChange = null; Hardware.onEvent = null; Hardware.stop()
         MotionCam.onIndicator = null; MotionCam.onPermission = null; MotionCam.pause()

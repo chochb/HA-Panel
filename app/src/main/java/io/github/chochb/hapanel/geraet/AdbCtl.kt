@@ -53,10 +53,20 @@ object AdbCtl {
     /** Ab 2.11 (HP-088): Stargate-Modus – Shelly-App ist Startbildschirm, HA Panel ruht; adb bleibt an (Rückweg). */
     fun stargate(ctx: Context) = File(ctx.filesDir, STARGATE).exists()
 
-    fun setStargate(ctx: Context, on: Boolean) {
+    fun setStargate(ctx: Context, on: Boolean, home: String? = null) {
         val f = File(ctx.filesDir, STARGATE)
-        try { if (on) f.createNewFile() else f.delete() } catch (_: Exception) {}
+        try { if (on) f.writeText(home?.trim().orEmpty()) else f.delete() } catch (_: Exception) {}
     }
+
+    /**
+     * ab 2.48b2 (#15): original home screen of a non-Shelly device (eWeLink launcher, tablet launcher) as „pkg/activity“,
+     * stored with the Stargate mode. Android may still start HA Panel as home (e.g. while the eWeLink launcher restarts);
+     * MainActivity then hands over to this activity instead of ending the mode. Null on Shelly (Stargate is device owner).
+     */
+    fun originalHome(ctx: Context): android.content.ComponentName? = try {
+        File(ctx.filesDir, STARGATE).takeIf { it.exists() }?.readText()?.trim()?.takeIf { "/" in it }
+            ?.let { android.content.ComponentName.unflattenFromString(it) }
+    } catch (_: Exception) { null }
 
     /** Im Stargate-Modus kurz nach dem Start nachprüfen (Shelly-Firmware schaltet adb beim Hochfahren ggf. aus). */
     fun scheduleSoon(ctx: Context) {
