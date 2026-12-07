@@ -170,7 +170,7 @@ object M3MediaCard : CardType {
             addView(FrameLayout(ctx).apply { background = browseIconBg; addView(browseIcon, FrameLayout.LayoutParams(-1, -1)) }, LinearLayout.LayoutParams(ctx.dpi(32), ctx.dpi(32)))
             addView(browseLabel, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(10) })
             addView(IconView(ctx, 20, false).apply { set("mdi:chevron-down", C.TEXT, false); alpha = 0.7f })
-            setOnClickListener { MediaExtras.browse(p, id) }
+            setOnClickListener { M3MediaLibrary.show(p, card, id, accent()) }
         }
         val full = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
             addView(top, M3.lp()); addView(progressBox, M3.lp().apply { topMargin = ctx.dpi(12) })
@@ -202,7 +202,7 @@ object M3MediaCard : CardType {
         val cBrowse = FrameLayout(ctx).apply {
             background = GradientDrawable().apply { cornerRadius = ctx.dpf(20f) }
             addView(IconView(ctx, 20, false).apply { gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, -1))
-            setOnClickListener { MediaExtras.browse(p, id) } }
+            setOnClickListener { M3MediaLibrary.show(p, card, id, accent()) } }
         val cWave = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
                 addView(cProgress, M3.lp()); addView(cTimes, M3.lp().apply { topMargin = ctx.dpi(2) }) }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -400,7 +400,7 @@ object M3MediaCard : CardType {
                     "previous" -> if (has(PREV)) roundBtn("mdi:skip-previous", 40, 22, 20f).also { style(it, tb, C.TEXT, "mdi:skip-previous"); it.setOnClickListener { call("media_previous_track") } } else null
                     "next" -> if (has(NEXT)) roundBtn("mdi:skip-next", 40, 22, 20f).also { style(it, tb, C.TEXT, "mdi:skip-next"); it.setOnClickListener { call("media_next_track") } } else null
                     "play" -> roundBtn(playIcon, 48, 26, if (playing) 17f else 24f).also { style(it, acc, 0xFF1C1C1C.toInt(), playIcon); it.setOnClickListener { call(playAction) } }
-                    "browse" -> if (has(BROWSE)) roundBtn("mdi:playlist-music", 40, 20, 20f).also { style(it, tb, C.TEXT, "mdi:playlist-music"); it.setOnClickListener { MediaExtras.browse(p, id) } } else null
+                    "browse" -> if (has(BROWSE)) roundBtn("mdi:playlist-music", 40, 20, 20f).also { style(it, tb, C.TEXT, "mdi:playlist-music"); it.setOnClickListener { M3MediaLibrary.show(p, card, id, accent()) } } else null
                     else -> null
                 } ?: continue
                 (v.layoutParams as LinearLayout.LayoutParams).marginStart = if (cButtons.childCount > 0) ctx.dpi(6) else 0
