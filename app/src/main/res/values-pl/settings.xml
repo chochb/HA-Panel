@@ -41,9 +41,9 @@
     <string name="settings_test_sound" formatted="false">"Test dźwięku"</string>
     <string name="settings_play" formatted="false">"Odtwórz"</string>
     <string name="settings_live_bar" formatted="false">"Pasek aktywności na żywo"</string>
-    <string name="settings_dynamic_badges" formatted="false">"Dynamiczne plakietki"</string>
+    <string name="settings_dynamic_badges" formatted="false">"Plakietki na żywo"</string>
     <string name="settings_show_badge_row" formatted="false">"Pokaż wiersz plakietek, gdy go brak"</string>
-    <string name="settings_badge_position" formatted="false">"Rozmieszczenie dynamicznych plakietek"</string>
+    <string name="settings_badge_position" formatted="false">"Rozmieszczenie plakietek na żywo"</string>
     <string name="settings_position" formatted="false">"Pozycja"</string>
     <string name="settings_edge_offset" formatted="false">"Odległość od krawędzi"</string>
     <string name="settings_dismiss_direction" formatted="false">"Przesuń, aby odrzucić"</string>

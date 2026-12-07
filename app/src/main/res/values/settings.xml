@@ -41,9 +41,9 @@
     <string name="settings_test_sound" formatted="false">Test sound</string>
     <string name="settings_play" formatted="false">Play</string>
     <string name="settings_live_bar" formatted="false">Live activity bar</string>
-    <string name="settings_dynamic_badges" formatted="false">Dynamic badges</string>
+    <string name="settings_dynamic_badges" formatted="false">Live badges</string>
     <string name="settings_show_badge_row" formatted="false">Show badge row when absent</string>
-    <string name="settings_badge_position" formatted="false">Dynamic badge placement</string>
+    <string name="settings_badge_position" formatted="false">Live badge placement</string>
     <string name="settings_position" formatted="false">Position</string>
     <string name="settings_edge_offset" formatted="false">Distance from edge</string>
     <string name="settings_dismiss_direction" formatted="false">Swipe to dismiss</string>

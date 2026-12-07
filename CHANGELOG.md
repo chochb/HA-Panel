@@ -3,6 +3,11 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.48b3 (beta)
+
+- Settings page: “Dynamic badges” is now called “Live badges”, as in the Home Assistant sidebar (7 languages).
+- Goes with integration 2.4.1b2 (new help dialogs and setup instructions per device type).
+
 ## 2.48b2 (beta)
 
 - Sonoff NSPanel Pro 86 Gen2: both relays as switches in Home Assistant (driver nodes `/sys/class/st_relay/relay1|2`;

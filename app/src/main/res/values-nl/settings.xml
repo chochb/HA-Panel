@@ -41,9 +41,9 @@
     <string name="settings_test_sound" formatted="false">"Testgeluid"</string>
     <string name="settings_play" formatted="false">"Afspelen"</string>
     <string name="settings_live_bar" formatted="false">"Live-activiteitenbalk"</string>
-    <string name="settings_dynamic_badges" formatted="false">"Dynamische badges"</string>
+    <string name="settings_dynamic_badges" formatted="false">"Live-badges"</string>
     <string name="settings_show_badge_row" formatted="false">"Badgerij tonen indien afwezig"</string>
-    <string name="settings_badge_position" formatted="false">"Plaatsing dynamische badges"</string>
+    <string name="settings_badge_position" formatted="false">"Plaatsing live-badges"</string>
     <string name="settings_position" formatted="false">"Positie"</string>
     <string name="settings_edge_offset" formatted="false">"Afstand tot rand"</string>
     <string name="settings_dismiss_direction" formatted="false">"Vegen om te sluiten"</string>

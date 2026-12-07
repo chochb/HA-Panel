@@ -41,9 +41,9 @@
     <string name="settings_test_sound" formatted="false">Ton testen</string>
     <string name="settings_play" formatted="false">Abspielen</string>
     <string name="settings_live_bar" formatted="false">Live-Balken</string>
-    <string name="settings_dynamic_badges" formatted="false">Dynamic Badges</string>
+    <string name="settings_dynamic_badges" formatted="false">Live-Badges</string>
     <string name="settings_show_badge_row" formatted="false">Badge-Leiste einblenden, wenn keine da</string>
-    <string name="settings_badge_position" formatted="false">Dynamic Badges einsortieren</string>
+    <string name="settings_badge_position" formatted="false">Live-Badges einsortieren</string>
     <string name="settings_position" formatted="false">Position</string>
     <string name="settings_edge_offset" formatted="false">Abstand zum Rand</string>
     <string name="settings_dismiss_direction" formatted="false">Wegschieben</string>
