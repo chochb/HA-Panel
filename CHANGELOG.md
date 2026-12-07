@@ -3,6 +3,11 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.42b5 (beta)
+
+- Fix: weather more-info forecast columns were too narrow – weekdays showed as "…", icons were cut in half and
+  low temperatures were shortened ("-0,…"). Every column now takes the width of its widest entry, as in HA.
+
 ## 2.42b4 (beta)
 
 - Fix: the app restarted in a loop (XL) when a page with a docked M3 nav bar was rebuilt – the bar left its dock
