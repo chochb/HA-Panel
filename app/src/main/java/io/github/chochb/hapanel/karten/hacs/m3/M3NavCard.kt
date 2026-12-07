@@ -313,7 +313,10 @@ object M3NavCard : CardType {
         f.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) { f.viewTreeObserver.addOnPreDrawListener(pre)
                 val was = dock != null; tryDock(); if (currentPath() != lastPath || was != (dock != null)) render() }
-            override fun onViewDetachedFromWindow(v: View) { f.viewTreeObserver.removeOnPreDrawListener(pre); undock(); render() } })
+            // 2.42b4: never change the view tree while Android detaches it (the overlay is a sibling in the page frame,
+            // removing it mid-dispatch crashed the app in a loop on the XL) – undock afterwards, if still detached
+            override fun onViewDetachedFromWindow(v: View) { f.viewTreeObserver.removeOnPreDrawListener(pre)
+                f.post { if (!f.isAttachedToWindow && dock != null) { undock(); render() } } } })
         render()
         return f
     }

@@ -3,6 +3,11 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.42b4 (beta)
+
+- Fix: the app restarted in a loop (XL) when a page with a docked M3 nav bar was rebuilt – the bar left its dock
+  while Android was still detaching the page. It now undocks right after that.
+
 ## 2.42b2 (beta)
 
 - M3 nav card docks like the original: footer, floating and sheet bars sit at the bottom edge over the page,
