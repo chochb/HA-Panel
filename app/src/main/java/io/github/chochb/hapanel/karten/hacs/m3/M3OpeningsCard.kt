@@ -184,7 +184,7 @@ object M3OpeningsCard : CardType {
                         addView(M3.text(ctx, 13f, 600, fg).apply { text = label }, LinearLayout.LayoutParams(-2, -2).apply { if (ic != null) marginStart = ctx.dpi(5) })
                         setOnClickListener { click() } }
                     for (r in shown) { val mis = r.status == "missing"
-                        fl.addView(chip(if (mis) "mdi:alert-circle-outline" else "mdi:check", r.name, if (mis) misBg else okBg, if (mis) C.TEXT else okFg) { M3DetailSheet.open(p, card, r.id) }) }
+                        fl.addView(chip(if (mis) "mdi:alert-circle-outline" else "mdi:check", r.name, if (mis) misBg else okBg, if (mis) C.TEXT else okFg) { MoreInfo.show(p, r.id) }) }
                     if (overflow) fl.addView(if (chipsOpen) chip("mdi:chevron-up", "", misBg, C.TEXT) { chipsOpen = false; render() }.apply { getChildAt(1).visibility = View.GONE }
                         else chip(null, "+${all.size - shown.size}", misBg, C.TEXT) { chipsOpen = true; render() })
                     // FlowRow-Abstand 8, Original 6

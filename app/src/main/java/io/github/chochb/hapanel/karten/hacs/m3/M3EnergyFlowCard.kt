@@ -86,7 +86,7 @@ object M3EnergyFlowCard : CardType {
             addView(ssTrack, LinearLayout.LayoutParams(-1, ctx.dpi(10)).apply { topMargin = ctx.dpi(6) }) }
         if (compact) f.add(crow) else { f.add(diagram); f.add(consumers) }
         if (M3.bool(card, "show_self_sufficiency", true) && !compact) f.add(ss)
-        card.optJSONObject("tap_action")?.let { a -> f.setOnClickListener { M3.run(p, a, null, card = card) } }
+        card.optJSONObject("tap_action")?.let { a -> f.setOnClickListener { M3.run(p, a, null) } }
 
         var measure = "energy"; var divisor = 1.0; var unitLbl = "kWh"
         var solar = 0.0; var gImp = 0.0; var gExp = 0.0; var bCh = 0.0; var bDis = 0.0; var homeRead: Double? = null
@@ -193,7 +193,7 @@ object M3EnergyFlowCard : CardType {
                             if (sec != null) addView(M3.text(ctx, 12f, 400).apply { alpha = 0.6f; text = sec }) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(12) })
                         addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END
                             addView(M3.text(ctx, 14f, 700).apply { text = "${nf(value)} $unitLbl" }); addView(M3.text(ctx, 12f, 400).apply { alpha = 0.6f; text = "${Math.round(share * 100)} %" }) })
-                        if (d != null) setOnClickListener { M3DetailSheet.open(p, card, d.optString("entity")) }
+                        if (d != null) setOnClickListener { MoreInfo.show(p, d.optString("entity")) }
                     }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(8) })
                 }
             }

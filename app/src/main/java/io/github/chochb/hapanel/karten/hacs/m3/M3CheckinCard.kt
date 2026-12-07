@@ -87,7 +87,7 @@ object M3CheckinCard : CardType {
             armed = null; f.removeCallbacks(disarm)
             pending = target; pendingSince = System.currentTimeMillis(); unconfirmed = false
             f.removeCallbacks(settleTimer); f.postDelayed(settleTimer, card.optLong("optimistic_timeout", 5000L))
-            M3.run(p, a, id, null, card = card)
+            M3.run(p, a, id, null)
             render()
         }
 
@@ -139,7 +139,7 @@ object M3CheckinCard : CardType {
             header.icon.set(hIcon, if (checkedIn) M3.ink(colorIn, iconBg, 3.0) else colorOff, false)
             if (!checkedIn) header.icon.alpha = 0.6f
             header.sub.setTextColor(if (checkedIn) M3.ink(colorIn, iconBg, 4.5) else HaUi.alpha(C.TEXT, 0.7f)); header.sub.alpha = 1f
-            header.setOnClickListener { M3.run(p, card.optJSONObject("tap_action"), id, JSONObject().put("action", "more-info"), card = card) }
+            header.setOnClickListener { M3.run(p, card.optJSONObject("tap_action"), id, JSONObject().put("action", "more-info")) }
             if (style == "status" && checkedIn) {
                 val dot = View(ctx).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(colorIn) } }
                 header.swatch.clipChildren = false; (header.swatch.parent as? android.view.ViewGroup)?.clipChildren = false

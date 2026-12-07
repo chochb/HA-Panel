@@ -32,7 +32,7 @@ object M3SolarBatteryCard : CardType {
             return if (a >= kwT) sign + java.text.NumberFormat.getNumberInstance(I18n.locale).apply { minimumFractionDigits = 2; maximumFractionDigits = 2 }.format(a / 1000) + " kW"
             else sign + java.text.NumberFormat.getNumberInstance(I18n.locale).apply { maximumFractionDigits = 0 }.format(Math.round(a)) + " W" }
         fun nf(v: Double, d: Int) = java.text.NumberFormat.getNumberInstance(I18n.locale).apply { minimumFractionDigits = d; maximumFractionDigits = d }.format(v)
-        fun act(a: JSONObject?, id: String?) { if (a != null) M3.run(p, a, id, card = card) else id?.let { M3DetailSheet.open(p, card, it) } }
+        fun act(a: JSONObject?, id: String?) { if (a != null) M3.run(p, a, id) else id?.let { MoreInfo.show(p, it) } }
         val mppt = M3.objs(card.optJSONArray("mppt")).filter { it.optString("entity").isNotEmpty() }
         val extras = M3.objs(card.optJSONArray("batteries")).filter { it.optString("soc").isNotEmpty() }
         val chips = M3.objs(card.optJSONArray("chips"))

@@ -107,7 +107,7 @@ object M3TopConsumersCard : CardType {
                         addView(M3.text(ctx, 10f, 400).apply { alpha = 0.5f; text = if (costMode) "${k2(r.kwh)} kWh · $pct % ${M3.t(ctx, "top_consumers_of_total_cost")}" else "$pct % ${M3.t(ctx, "top_consumers_of_total")}" }) },
                         LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(10) })
                     addView(M3.text(ctx, 14f, 700, M3.ink(r.color, rowSurf, 4.5)).apply { text = fmtV(v); fontFeatureSettings = "tnum" }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(10) })
-                    setOnClickListener { M3DetailSheet.open(p, card, r.id) } }
+                    setOnClickListener { MoreInfo.show(p, r.id) } }
                 list.addView(row, LinearLayout.LayoutParams(-1, ctx.dpi(52)).apply { if (list.childCount > 0) topMargin = ctx.dpi(6) })
             }
             list.visibility = if (vis.isEmpty()) View.GONE else View.VISIBLE
@@ -122,7 +122,7 @@ object M3TopConsumersCard : CardType {
                 addView(iconBox(r, 22, 8f, 13))
                 addView(M3.text(ctx, 13f, 500).apply { text = r.name }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(10) })
                 addView(M3.text(ctx, 14f, 700, M3.ink(r.color, rowSurf, 4.5)).apply { text = fmtV(value(r)) })
-                setOnClickListener { M3DetailSheet.open(p, card, r.id) } }, LinearLayout.LayoutParams(-1, ctx.dpi(38)).apply { topMargin = ctx.dpi(6) })
+                setOnClickListener { MoreInfo.show(p, r.id) } }, LinearLayout.LayoutParams(-1, ctx.dpi(38)).apply { topMargin = ctx.dpi(6) })
             compact.visibility = if (compact.childCount > 0) View.VISIBLE else View.GONE
         }
         rest.setOnClickListener { expanded = !expanded; render() }

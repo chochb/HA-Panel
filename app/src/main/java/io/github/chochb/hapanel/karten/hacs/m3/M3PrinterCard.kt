@@ -116,7 +116,7 @@ object M3PrinterCard : CardType {
         var camTick = 0L
         fun confirm(title: String, text: String?, ok: String, run: () -> Unit) { val d = HaDialog(ctx, title); text?.let { d.content.addView(d.text(it)) }
             d.footerAction(t("printer_cancel"), false) { d.dismiss() }; d.footerAction(ok, true) { d.dismiss(); run() }; d.show() }
-        fun moreInfo(id: String?) { id?.let { M3DetailSheet.open(p, card, it) } }
+        fun moreInfo(id: String?) { id?.let { MoreInfo.show(p, it) } }
         fun pressOr(btn: String?) { if (btn != null) p.call("button.press", JSONObject().put("entity_id", btn)) else moreInfo(entity) }
         fun act(k: String) = card.optJSONObject(k)?.takeIf { it.optString("action") != "none" }
 
@@ -179,7 +179,7 @@ object M3PrinterCard : CardType {
             val progress = num(ent("progress"))
             if (run && progress != null) head.right.addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER; setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0); background = M3.rounded(M3.tint(accent, 14f), 15f, ctx)
                 addView(M3.text(ctx, 14f, 700, accent).apply { text = nf(progress) }); addView(M3.text(ctx, 11f, 600, accent).apply { text = "%"; setPadding(ctx.dpi(1), 0, 0, 0) }) }, LinearLayout.LayoutParams(-2, ctx.dpi(30)))
-            head.setOnClickListener { act("tap_action")?.let { M3.run(p, it, entity, card = card) } ?: moreInfo(entity) }
+            head.setOnClickListener { act("tap_action")?.let { M3.run(p, it, entity) } ?: moreInfo(entity) }
             f.add(head)
             // Fortschritt
             if (card.optBoolean("show_progress", true) && run && progress != null) {
@@ -232,16 +232,16 @@ object M3PrinterCard : CardType {
                         val icon = when (intent) { "pause" -> "mdi:pause"; "confirm" -> "mdi:alert-circle-outline"; else -> "mdi:play" }
                         addView(M3Button(ctx, 17f, 12f) {
                             if (intent == "confirm") moreInfo(ent("error") ?: entity) else { optimistic = (if (intent == "pause") "paused" else "printing") to System.currentTimeMillis() + 35_000; render()
-                            when (intent) { "pause" -> act("pause_action")?.let { M3.run(p, it, entity, card = card) } ?: pressOr(d?.get("pauseButton"))
-                                "resume" -> act("resume_action")?.let { M3.run(p, it, entity, card = card) } ?: pressOr(d?.get("resumeButton"))
-                                else -> act("start_action")?.let { M3.run(p, it, entity, card = card) } ?: moreInfo(entity) } }
+                            when (intent) { "pause" -> act("pause_action")?.let { M3.run(p, it, entity) } ?: pressOr(d?.get("pauseButton"))
+                                "resume" -> act("resume_action")?.let { M3.run(p, it, entity) } ?: pressOr(d?.get("resumeButton"))
+                                else -> act("start_action")?.let { M3.run(p, it, entity) } ?: moreInfo(entity) } }
                         }.apply { bind(accent, ink, icon, label, 20f); this.label.textSize = 15f; this.label.typeface = Theme.typeface(700); alpha = if (pending) 0.62f else 1f }, LinearLayout.LayoutParams(0, ctx.dpi(50), 2f)) }
                     for (a in secs) { val (icon, key) = when (a) { "stop" -> "mdi:stop" to "printer_stop"; "files" -> "mdi:file-document-outline" to "printer_files"; "filament" -> "mdi:swap-horizontal" to "printer_filament"; else -> "mdi:fire" to "printer_preheat" }
                         val stop = a == "stop"; val bg = if (stop) M3.tint(M3.HEAT, 18f) else M3.tint(C.TEXT, 8f); val fg = if (stop) M3.HEAT else HaUi.alpha(C.TEXT, 0.7f)
                         addView(M3Button(ctx, 25f, 12f) {
-                            when (a) { "stop" -> { val send = { act("stop_action")?.let { M3.run(p, it, entity, card = card) } ?: pressOr(d?.get("stopButton")); Unit }
+                            when (a) { "stop" -> { val send = { act("stop_action")?.let { M3.run(p, it, entity) } ?: pressOr(d?.get("stopButton")); Unit }
                                 if (card.optBoolean("confirm_stop", true) == false) send() else confirm(t("printer_stop_confirm"), tOr("printer_stop_confirm_body"), t("printer_stop"), send) }
-                                else -> act("${a}_action")?.let { M3.run(p, it, entity, card = card) } ?: moreInfo(entity) }
+                                else -> act("${a}_action")?.let { M3.run(p, it, entity) } ?: moreInfo(entity) }
                         }.apply { bind(bg, fg, icon, null, 20f); contentDescription = t(key) }, LinearLayout.LayoutParams(0, ctx.dpi(50), 1f).apply { if (childCount > 0) marginStart = ctx.dpi(8) }) }
                 })
             }

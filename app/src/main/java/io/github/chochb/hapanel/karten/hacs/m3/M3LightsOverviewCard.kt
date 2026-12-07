@@ -159,8 +159,8 @@ object M3LightsOverviewCard : CardType {
                 secondary?.let { s -> tile.addView(M3.text(ctx, 10f, 400, sec).apply { text = s; alpha = 0.55f; maxLines = 1; minHeight = ctx.dpi(15); gravity = Gravity.CENTER_VERTICAL }, M3.lp().apply { topMargin = ctx.dpi(4) }) }
                 // Gesten
                 val tapA = card.optJSONObject("tap_action"); val holdA = card.optJSONObject("hold_action")
-                fun runTap() { if (tapA == null || tapA.optString("action") == "toggle") toggleRoom(t) else M3.run(p, tapA, t.entities.firstOrNull(), null, card = card) }
-                fun runHold() { if (holdA != null && holdA.optString("action") != "popup") M3.run(p, holdA, t.entities.firstOrNull(), null, card = card) else t.entities.firstOrNull()?.let { M3DetailSheet.open(p, card, it) } }
+                fun runTap() { if (tapA == null || tapA.optString("action") == "toggle") toggleRoom(t) else M3.run(p, tapA, t.entities.firstOrNull(), null) }
+                fun runHold() { if (holdA != null && holdA.optString("action") != "popup") M3.run(p, holdA, t.entities.firstOrNull(), null) else t.entities.firstOrNull()?.let { MoreInfo.show(p, it) } }
                 if (slider) {
                     val id = t.entities[0]; val slop = ViewConfiguration.get(ctx).scaledTouchSlop
                     var dx0 = 0f; var dy0 = 0f; var dragging = false; var decided = false; var held = false

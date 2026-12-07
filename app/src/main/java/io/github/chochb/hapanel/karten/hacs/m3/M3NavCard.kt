@@ -87,7 +87,7 @@ object M3NavCard : CardType {
         fun run(o: JSONObject, kind: String) {
             val act = o.optJSONObject("${kind}_action")
             val fb = if (kind == "tap") str(o, "path")?.let { JSONObject().put("action", "navigate").put("navigation_path", it) } else null
-            M3.run(p, act, str(o, "entity"), fb, card = card)
+            M3.run(p, act, str(o, "entity"), fb)
         }
 
         fun showMenu(title: String, entries: List<JSONObject>, grid: Boolean, cols: Int) {
@@ -260,7 +260,7 @@ object M3NavCard : CardType {
                     if (sheetOpen) {
                         str(card, "sheet_title")?.let { tt -> addView(LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                             addView(M3.text(ctx, 16f, 700).apply { text = resolve(tt) ?: "" }, LinearLayout.LayoutParams(0, -2, 1f))
-                            card.optJSONObject("sheet_action")?.let { sa -> addView(IconView(ctx, 22, false).apply { gravity = Gravity.CENTER; set(str(sa, "icon") ?: "mdi:cog", C.TEXT, false); setOnClickListener { M3.run(p, sa.optJSONObject("tap_action"), null, card = card) } }, LinearLayout.LayoutParams(ctx.dpi(40), ctx.dpi(40))) } },
+                            card.optJSONObject("sheet_action")?.let { sa -> addView(IconView(ctx, 22, false).apply { gravity = Gravity.CENTER; set(str(sa, "icon") ?: "mdi:cog", C.TEXT, false); setOnClickListener { M3.run(p, sa.optJSONObject("tap_action"), null) } }, LinearLayout.LayoutParams(ctx.dpi(40), ctx.dpi(40))) } },
                             LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ctx.dpi(8) }) }
                         if (sheetItems.isNotEmpty()) {
                             val listStyle = str(card, "sheet_item_style") == "list"
@@ -293,7 +293,7 @@ object M3NavCard : CardType {
                         addView(IconView(ctx, (24 * scale).roundToInt(), false).apply { gravity = Gravity.CENTER; set(str(ab, "icon")!!, M3.ink(c, tint, 3.0), false) }, FrameLayout.LayoutParams(-1, -1))
                         val menu = actionMenu()
                         (badgeFor(ab, c) ?: if (menu.any { badgeFor(it, c) != null }) Triple("", true, c) else null)?.let { b -> addView(badgeView(b), FrameLayout.LayoutParams(-2, s(if (b.second) 8f else 16f), Gravity.TOP or Gravity.END).apply { topMargin = s(6f); marginEnd = s(6f) }) }
-                        setOnClickListener { if (menu.isNotEmpty()) showMenu(str(ab, "name") ?: "", menu, false, 3) else M3.run(p, ab.optJSONObject("tap_action"), null, card = card) } },
+                        setOnClickListener { if (menu.isNotEmpty()) showMenu(str(ab, "name") ?: "", menu, false, 3) else M3.run(p, ab.optJSONObject("tap_action"), null) } },
                         LinearLayout.LayoutParams(barH, barH).apply { marginStart = s(8f) }) }, LinearLayout.LayoutParams(if (maxW > 0) maxW else if (fit) -2 else -1, -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
             } else {
                 col.addView(bar, LinearLayout.LayoutParams(if (maxW > 0) maxW else if (fit) -2 else -1, barH).apply { gravity = Gravity.CENTER_HORIZONTAL })

@@ -102,7 +102,7 @@ object M3StatusCard : CardType {
                 optimistic[it.id] = if (cur == "on") "off" else "on"
                 f.postDelayed({ optimistic.remove(it.id); rerender() }, 2500)
             }
-            M3.run(p, a, it.id, card = card)
+            M3.run(p, a, it.id)
         }
         fun well(col: Int, size: Int, radius: Float, icon: String, iconDp: Int): View {
             val bg = M3.tint(col, if (accPct.isNaN()) 20f else accPct)

@@ -171,10 +171,10 @@ object M3ClimateCard : CardType {
             head.addView(texts, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(12) })
             head.addView(headChips, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(8) })
             f.add(head)
-            head.setOnClickListener { M3DetailSheet.open(p, card, id) }
+            head.setOnClickListener { MoreInfo.show(p, id) }
         }
-        swatch.setOnClickListener { M3DetailSheet.open(p, card, id) }
-        texts.setOnClickListener { M3DetailSheet.open(p, card, id) }
+        swatch.setOnClickListener { MoreInfo.show(p, id) }
+        texts.setOnClickListener { MoreInfo.show(p, id) }
         if (!card.optBoolean("show_header_status", true) && !mini) status.visibility = View.GONE
 
         val chipFill = M3.mix(M3.surface, C.TEXT, 0.08f)

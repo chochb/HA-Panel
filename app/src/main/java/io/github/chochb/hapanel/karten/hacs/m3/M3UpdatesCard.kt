@@ -118,7 +118,7 @@ object M3UpdatesCard : CardType {
                 val col = if (days == null) B_MISS else if (days > card.optInt("backup_warn_days", 7)) B_WARN else OK
                 val bg = M3.tint(col, 20f)
                 val txt = if (days == null) M3.t(ctx, "updates_backup_missing") else M3.t(ctx, "updates_backup", "age" to when { days <= 0 -> M3.t(ctx, "updates_backup_today"); days == 1 -> M3.t(ctx, "updates_backup_yesterday"); else -> M3.t(ctx, "updates_backup_days_ago", "n" to days) })
-                header.right.addView(pill("mdi:backup-restore", txt, bg, M3.ink(col, bg, 4.5), 11f) { M3DetailSheet.open(p, card, be) }, LinearLayout.LayoutParams(-2, ctx.dpi(30)))
+                header.right.addView(pill("mdi:backup-restore", txt, bg, M3.ink(col, bg, 4.5), 11f) { MoreInfo.show(p, be) }, LinearLayout.LayoutParams(-2, ctx.dpi(30)))
             }
             if (pending.isNotEmpty()) { val bg = M3.tint(statusColor, 18f)
                 header.right.addView(pill("mdi:package-up", "${pending.size}", bg, M3.ink(statusColor, bg, 3.0), 13f, null), LinearLayout.LayoutParams(-2, ctx.dpi(30)).apply { marginStart = ctx.dpi(6) }) }
@@ -144,7 +144,7 @@ object M3UpdatesCard : CardType {
                         addView(M3.text(ctx, 11f, 400, sec).apply { text = r.installed ?: "?"; alpha = 0.55f })
                         addView(IconView(ctx, 13, false).apply { set("mdi:arrow-right", accentInk, false) }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(4); marginEnd = ctx.dpi(4) })
                         addView(M3.text(ctx, 11f, 700, accentInk).apply { text = r.latest ?: "?" })
-                        if (card.optBoolean("show_release_notes", true)) setOnClickListener { M3DetailSheet.open(p, card, r.id) } })
+                        if (card.optBoolean("show_release_notes", true)) setOnClickListener { MoreInfo.show(p, r.id) } })
                     line.addView(txt, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(12); marginEnd = ctx.dpi(12) })
                     if (!r.auto && r.group !in noInstall) {
                         val armed = confirming == r.id
@@ -193,7 +193,7 @@ object M3UpdatesCard : CardType {
                             else if (confirming == r.id) addView(M3.text(ctx, 10f, 700, ink).apply { text = M3.t(ctx, "updates_confirm") })
                             else addView(IconView(ctx, 16, false).apply { set("mdi:tray-arrow-down", ink, false) })
                             if (!r.inProgress) setOnClickListener { install(r) } }, LinearLayout.LayoutParams(-2, ctx.dpi(30)).apply { marginStart = ctx.dpi(10) }) }
-                    setOnClickListener { M3DetailSheet.open(p, card, r.id) } }
+                    setOnClickListener { MoreInfo.show(p, r.id) } }
             }
             fun list(rs: List<Row>, skippedList: Boolean) = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
                 for (r in rs) addView(row(r, skippedList), LinearLayout.LayoutParams(-1, ctx.dpi(48)).apply { if (childCount > 0) topMargin = ctx.dpi(6) }) }
@@ -213,7 +213,7 @@ object M3UpdatesCard : CardType {
                     addView(IconView(ctx, 15, false).apply { if (unreachable) { set("mdi:cloud-off-outline", sec, false); alpha = 0.5f } else set("mdi:check", OK, false) })
                     addView(M3.text(ctx, 11f, 400).apply { text = r.name; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(8); marginEnd = ctx.dpi(8) })
                     addView(M3.text(ctx, 10f, 400, sec).apply { text = if (unreachable) M3.t(ctx, "updates_group_${r.group}") else r.installed ?: ""; alpha = 0.6f })
-                    setOnClickListener { M3DetailSheet.open(p, card, r.id) } }, LinearLayout.LayoutParams(-1, ctx.dpi(36)).apply { if (childCount > 0) topMargin = ctx.dpi(4) }) }
+                    setOnClickListener { MoreInfo.show(p, r.id) } }, LinearLayout.LayoutParams(-1, ctx.dpi(36)).apply { if (childCount > 0) topMargin = ctx.dpi(4) }) }
             if (card.optBoolean("show_uptodate", true) && upToDate.isNotEmpty()) {
                 val bg = M3.tint(OK, 14f)
                 f.add(toggle("mdi:check-circle-outline", M3.t(ctx, "updates_uptodate", "n" to upToDate.size), bg, M3.ink(OK, bg, 3.0), expandedOk, 44, 13f) { expandedOk = !expandedOk; render() },

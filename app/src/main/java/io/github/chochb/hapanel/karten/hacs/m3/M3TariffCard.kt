@@ -91,7 +91,7 @@ object M3TariffCard : CardType {
             addView(actIcon, LinearLayout.LayoutParams(ctx.dpi(24), ctx.dpi(24)))
             addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(actName); addView(actSub) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(12) })
             addView(pill, LinearLayout.LayoutParams(-2, ctx.dpi(30)))
-            setOnClickListener { activeEnt?.let { M3DetailSheet.open(p, card, it) } } }
+            setOnClickListener { activeEnt?.let { MoreInfo.show(p, it) } } }
         val split = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         val tiles = M3Flow(ctx, ctx.dpi(8), ctx.dpi(8), ctx.dpi(140), 0)
         val histTitle = M3.text(ctx, 13f, 400).apply { alpha = 0.7f; setPadding(ctx.dpi(4), ctx.dpi(4), ctx.dpi(4), 0) }
@@ -167,7 +167,7 @@ object M3TariffCard : CardType {
                         addView(M3.text(ctx, 13f, 400).apply { alpha = 0.7f; text = t.optString("name") + (M3.str(t, "short")?.let { " ($it)" } ?: "") }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(8) }) })
                     addView(M3.text(ctx, 22f, 700).apply { text = if (ok || !sumC[i].isNaN()) money(sumC[i].takeIf { !it.isNaN() }) else "–" }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = ctx.dpi(6) })
                     addView(M3.text(ctx, 13f, 400).apply { alpha = 0.7f; text = if (ok || !sumK[i].isNaN()) "${kwh(sumK[i].takeIf { !it.isNaN() })} · ${sh[i]} %" else "–" })
-                    setOnClickListener { M3.str(t, "energy")?.let { M3DetailSheet.open(p, card, it) } } })
+                    setOnClickListener { M3.str(t, "energy")?.let { MoreInfo.show(p, it) } } })
             }
             // Verlauf
             hist.visibility = if (days != null && M3.bool(card, "show_history", true)) View.VISIBLE else View.GONE

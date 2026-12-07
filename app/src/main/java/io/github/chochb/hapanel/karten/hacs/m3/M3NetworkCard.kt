@@ -189,7 +189,7 @@ object M3NetworkCard : CardType {
         fun markKnown(r: Row) = setEntry(r, entryFor(r).apply { known = true }, M3.t(ctx, "net_marked_known").replace("{name}", label(r)))
 
         fun openSheet(r: Row, rename: Boolean) {
-            if (!rename && r.d.entity != null && card.optString("detail_mode") == "more_info") { M3DetailSheet.open(p, card, r.d.entity!!); return }
+            if (!rename && r.d.entity != null && card.optString("detail_mode") == "more_info") { MoreInfo.show(p, r.d.entity!!); return }
             val d = r.d; val e = knownMap[d.key]
             val dlg = HaDialog(ctx, label(r))
             fun fact(l: String, v: String) = dlg.content.addView(LinearLayout(ctx).apply { setPadding(0, ctx.dpi(6), 0, ctx.dpi(6))

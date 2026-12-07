@@ -142,7 +142,7 @@ object M3OccupancyCard : CardType {
                 val onRow = M3.mix(rowBg, C.TEXT, 0.12f)
                 val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = M3.rounded(rowBg, 18f, ctx)
                     setPadding(ctx.dpi(12), ctx.dpi(11), ctx.dpi(12), ctx.dpi(11)); alpha = if (r.avail) 1f else 0.5f
-                    setOnClickListener { M3DetailSheet.open(p, card, r.primary) } }
+                    setOnClickListener { MoreInfo.show(p, r.primary) } }
                 val wellBg = if (r.occ) M3.mix(M3.surface, accent, 0.2f) else onRow
                 val icon = FrameLayout(ctx).apply { clipChildren = false
                     addView(FrameLayout(ctx).apply { background = M3.rounded(wellBg, 13f, ctx)

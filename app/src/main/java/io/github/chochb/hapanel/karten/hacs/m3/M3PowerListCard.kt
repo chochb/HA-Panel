@@ -67,7 +67,7 @@ object M3PowerListCard : CardType {
                 else -> M3Row(ctx, 52, 18f, 32, 12f).apply { bindBg(); bindIcon(r.icon, accent, 20f); bindBar((r.power / maxP).toFloat(), barCol)
                     middle.addView(M3.text(ctx, 13f, 500).apply { text = r.name })
                     right.addView(M3.text(ctx, 14f, 700, M3.ink(accent, M3.wash, 4.5)).apply { text = "${nf(r.power)} W" }) }
-            }.apply { setOnClickListener { M3DetailSheet.open(p, card, r.id) } }
+            }.apply { setOnClickListener { MoreInfo.show(p, r.id) } }
         }
         var lastKey = ""
         fun render() {

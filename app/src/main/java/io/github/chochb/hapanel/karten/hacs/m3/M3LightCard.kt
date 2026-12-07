@@ -190,7 +190,7 @@ object M3LightCard : CardType {
                     row.right.addView(tg, LinearLayout.LayoutParams(ctx.dpi(30), ctx.dpi(30)))
                     members.addView(row, LinearLayout.LayoutParams(-1, ctx.dpi(44)).apply { if (members.childCount > 0) topMargin = ctx.dpi(6) })
                     memberRows[m] = row to tg
-                    row.setOnClickListener { M3DetailSheet.open(p, card, m) }
+                    row.setOnClickListener { MoreInfo.show(p, m) }
                     p.bind(m) {
                         val ms = p.state(m); val mon = ms?.state == "on"
                         row.bindBg(); row.bindIcon(ms?.attrs?.optString("icon")?.ifEmpty { null } ?: "mdi:lightbulb", if (mon) accent else M3.OFF, 14f)

@@ -233,7 +233,7 @@ object M3HeatingCard : CardType {
                     MotionEvent.ACTION_UP -> {
                         t.removeCallbacks(hold)
                         if (held) { dragging = null; val nv = pending[r.id]?.value; if (nv != null && nv != r.target) commit(r, nv) else pending.remove(r.id); render() }
-                        else if (!moved) M3.run(p, card.optJSONObject("tap_action"), r.id, JSONObject().put("action", "more-info"), card = card)
+                        else if (!moved) M3.run(p, card.optJSONObject("tap_action"), r.id, JSONObject().put("action", "more-info"))
                         true
                     }
                     MotionEvent.ACTION_CANCEL -> { t.removeCallbacks(hold); if (held) { dragging = null; pending.remove(r.id); render() }; true }
@@ -269,7 +269,7 @@ object M3HeatingCard : CardType {
                     background = M3.rounded(M3.tint(C.TEXT, 8f), 16f, ctx); setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0)
                     M3.str(c, "icon")?.let { addView(IconView(ctx, 16, false).apply { set(it, C.TEXT, false) }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = ctx.dpi(6) }) }
                     addView(M3.text(ctx, 13f, 600).apply { text = M3.str(c, "name") ?: "" })
-                    setOnClickListener { M3.run(p, c.optJSONObject("tap_action"), M3.str(c, "entity"), JSONObject().put("action", "more-info"), card = card) } }, ViewGroup.LayoutParams(-2, ctx.dpi(32)))
+                    setOnClickListener { M3.run(p, c.optJSONObject("tap_action"), M3.str(c, "entity"), JSONObject().put("action", "more-info")) } }, ViewGroup.LayoutParams(-2, ctx.dpi(32)))
                 f.add(row)
             }
         }

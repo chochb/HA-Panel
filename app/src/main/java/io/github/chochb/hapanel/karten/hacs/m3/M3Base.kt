@@ -147,12 +147,12 @@ object M3 {
     }
 
     /** Aktion ausführen; perform-action ohne target bekommt die Entität. */
-    fun run(p: Panel, action: JSONObject?, id: String?, fallback: JSONObject? = null, card: JSONObject? = null) {
+    fun run(p: Panel, action: JSONObject?, id: String?, fallback: JSONObject? = null) {
         val a = action ?: fallback ?: return
         if (a.optString("action") in setOf("perform-action", "call-service") && !a.has("target") && !a.has("data") && id != null) {
             p.call(a.optString("perform_action").ifEmpty { a.optString("service") }, JSONObject().put("entity_id", id)); return
         }
-        p.run(a, id, "none", card)
+        p.run(a, id, "none")
     }
 
     /** tintOn: Farbe pct % über der Kartenfläche; auf heller Fläche abgedunkelt wie im Dunkeln sichtbar. */

@@ -98,7 +98,7 @@ object M3BatteryCard : CardType {
             row.middle.addView(M3.text(ctx, 13f, 500).apply { text = r.name })
             row.right.addView(M3.text(ctx, 14f, 700, M3.ink(c, M3.wash, 4.5)).apply { gravity = Gravity.END; minWidth = ctx.dpi(42)
                 text = if (r.un) M3.t(ctx, "battery_value_unavailable") else "${r.value.roundToInt()} %" })
-            row.setOnClickListener { M3DetailSheet.open(p, card, r.id) }
+            row.setOnClickListener { MoreInfo.show(p, r.id) }
             return row
         }
         fun compactRow(r: Row): View {
@@ -117,7 +117,7 @@ object M3BatteryCard : CardType {
                 addView(M3.text(ctx, 12f, 400).apply { text = r.name }, LinearLayout.LayoutParams(0, -2, 1f))
                 addView(M3.text(ctx, 12f, 700, c).apply { gravity = Gravity.END; minWidth = ctx.dpi(34)
                     text = if (r.un) M3.t(ctx, "battery_value_unavailable") else "${r.value.roundToInt()} %" }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(8) })
-                setOnClickListener { M3DetailSheet.open(p, card, r.id) } }
+                setOnClickListener { MoreInfo.show(p, r.id) } }
         }
         var lastKey = ""
         fun render() {

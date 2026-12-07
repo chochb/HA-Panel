@@ -3,6 +3,15 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.45 (2026-12-07)
+
+Stable release of 2.44b1 (with integration 2.3.0): Grafit only. The M3 detail sheet of 2.44 (2.44b2) is taken
+out again until it is complete; it returns in a later beta.
+
+- Grafit (automatic dashboard) looks like in the browser: no more "cannot display" findings, rooms in the same
+  columns, glance lists in columns from 600 dp (energy sources beside consumers), type size by card width, media
+  card with cover art and every player. Agenda, to-dos and forecast need integration 2.3.0.
+
 ## 2.44 (2026-12-07)
 
 Stable release of 2.44b1–2.44b2 (with integration 2.3.0):

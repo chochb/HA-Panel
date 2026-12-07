@@ -121,7 +121,7 @@ object M3NasCard : CardType {
                     middle.addView(M3.text(ctx, 13f, 600).apply { text = d.name; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
                     if (used != null && size != null) middle.addView(M3.text(ctx, 11f, 400, sec).apply { text = "${Math.round(used)} / ${Math.round(size)} $u"; alpha = 0.55f })
                     right.addView(M3.text(ctx, 14f, 700, M3.ink(c, M3.tint(c, 16f), 3.0)).apply { text = "${Math.round(d.pct)} %" })
-                    setOnClickListener { M3DetailSheet.open(p, card, d.pctEnt) } } }
+                    setOnClickListener { MoreInfo.show(p, d.pctEnt) } } }
             fun list(l: List<Disk>) = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
                 l.forEachIndexed { i, d -> addView(diskRow(d), LinearLayout.LayoutParams(-1, ctx.dpi(52)).apply { if (i > 0) topMargin = ctx.dpi(6) }) } }
             val maxV = card.optInt("max_visible", 4)
@@ -151,7 +151,7 @@ object M3NasCard : CardType {
                         addView(IconView(ctx, 18, false).apply { set(t.icon, t.color ?: sec, false); if (t.color == null) alpha = 0.7f })
                         addView(M3.text(ctx, 14f, 700, t.color?.let { M3.fill(it, 3.0) } ?: C.TEXT).apply { text = t.value; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, ctx.dpf(22.4f).toInt()).apply { topMargin = ctx.dpi(2) })
                         addView(M3.text(ctx, 10f, 400, sec).apply { text = t.label; alpha = 0.5f; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, ctx.dpi(16)).apply { topMargin = ctx.dpi(2) })
-                        t.ent?.let { e -> setOnClickListener { M3DetailSheet.open(p, card, e) } } }) })
+                        t.ent?.let { e -> setOnClickListener { MoreInfo.show(p, e) } } }) })
             }
             // Syncthing
             if (M3.bool(card, "show_sync", true)) {
@@ -172,7 +172,7 @@ object M3NasCard : CardType {
                                     LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(8) })
                                 addView(M3.text(ctx, 10f, 400, sec).apply { text = M3.t(ctx, "nas_sync_state_${st.state}"); alpha = 0.45f }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(8) })
                                 addView(M3.text(ctx, 11f, 700, M3.fill(c, 3.0)).apply { text = right; gravity = Gravity.END; minWidth = ctx.dpi(46) }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(8) })
-                                setOnClickListener { M3DetailSheet.open(p, card, id) } }, LinearLayout.LayoutParams(-1, ctx.dpi(36)).apply { if (i > 0) topMargin = ctx.dpi(4) }) } })
+                                setOnClickListener { MoreInfo.show(p, id) } }, LinearLayout.LayoutParams(-1, ctx.dpi(36)).apply { if (i > 0) topMargin = ctx.dpi(4) }) } })
                 }
             }
         }

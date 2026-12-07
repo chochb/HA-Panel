@@ -179,7 +179,7 @@ object M3EnergyUsageCard : CardType {
                         addView(M3.text(ctx, 15f, 400).apply { text = r.lbl }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(10) })
                         addView(M3.text(ctx, 15f, 700).apply { text = r.kwh })
                         addView(M3.text(ctx, 14f, 400).apply { alpha = 0.7f; gravity = Gravity.END; text = r.money; minWidth = ctx.dpi(64) }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(10) })
-                        r.ent?.let { e -> if (p.state(e) != null) setOnClickListener { M3DetailSheet.open(p, card, e) } }
+                        r.ent?.let { e -> if (p.state(e) != null) setOnClickListener { MoreInfo.show(p, e) } }
                     }, LinearLayout.LayoutParams(-1, -2).apply { height = ctx.dpi(46); if (i > 0) topMargin = ctx.dpi(3) })
                 }
                 addRows(table, rows)

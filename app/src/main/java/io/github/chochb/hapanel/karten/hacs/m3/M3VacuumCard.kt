@@ -193,7 +193,7 @@ object M3VacuumCard : CardType {
                 head.right.addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(10), 0, ctx.dpi(10), 0); background = M3.rounded(bg, 15f, ctx)
                     addView(IconView(ctx, 16, false).apply { set(icon, M3.ink(base, bg), false) }, LinearLayout.LayoutParams(ctx.dpi(16), ctx.dpi(16)).apply { marginEnd = ctx.dpi(4) })
                     addView(M3.text(ctx, 12f, 700, M3.ink(base, bg)).apply { text = "${Math.round(lvl)} %" }) }, LinearLayout.LayoutParams(-2, ctx.dpi(30))) }
-            head.setOnClickListener { M3.run(p, card.optJSONObject("tap_action"), vac, JSONObject().put("action", "more-info"), card = card) }
+            head.setOnClickListener { M3.run(p, card.optJSONObject("tap_action"), vac, JSONObject().put("action", "more-info")) }
             f.add(head)
             // Fortschritt
             if (M3.bool(card, "show_progress", false) && (a == "cleaning" || a == "paused")) {
@@ -253,7 +253,7 @@ object M3VacuumCard : CardType {
                     num(ent("time_entity", found.time))?.takeIf { it >= 1 }?.let { parts += "${Math.round(it)} min" }
                     if (parts.isNotEmpty()) addView(M3.text(ctx, 11f, 600).apply { text = parts.joinToString(" · "); setPadding(ctx.dpi(8), ctx.dpi(3), ctx.dpi(8), ctx.dpi(3))
                         background = M3.rounded(HaUi.alpha(M3.surface, 0.74f), 9f, ctx) }, FrameLayout.LayoutParams(-2, -2, Gravity.START or Gravity.BOTTOM).apply { setMargins(ctx.dpi(10), 0, 0, ctx.dpi(10)) })
-                    setOnClickListener { val ta = card.optJSONObject("map_tap_action"); if (ta != null) M3.run(p, ta, mapId, card = card) else M3DetailSheet.open(p, card, mapId) } }
+                    setOnClickListener { val ta = card.optJSONObject("map_tap_action"); if (ta != null) M3.run(p, ta, mapId) else MoreInfo.show(p, mapId) } }
                 f.add(box, LinearLayout.LayoutParams(-1, ctx.dpi(h)))
             }
             // Räume

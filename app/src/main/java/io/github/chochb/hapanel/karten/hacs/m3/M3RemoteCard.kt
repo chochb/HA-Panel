@@ -296,7 +296,7 @@ object M3RemoteCard : CardType {
                         if (canSrc) addView(sideBtn(ICONS.getValue("source")) { send("source") }, LinearLayout.LayoutParams(ctx.dpi(46), ctx.dpi(46)).apply { topMargin = ctx.dpi(6) }) } }
                 "custom" -> { val bs = card.optJSONArray("right_buttons"); if (bs == null || bs.length() == 0) spacer() else LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
                     for (i in 0 until bs.length()) { val b = bs.optJSONObject(i) ?: continue; val k = M3.str(b, "key")
-                        addView(sideBtn(M3.str(b, "icon") ?: k?.let { ICONS[it] } ?: "mdi:gesture-tap-button") { b.optJSONObject("action")?.let { M3.run(p, it, md ?: rm, card = card) } ?: k?.let { send(it) } },
+                        addView(sideBtn(M3.str(b, "icon") ?: k?.let { ICONS[it] } ?: "mdi:gesture-tap-button") { b.optJSONObject("action")?.let { M3.run(p, it, md ?: rm) } ?: k?.let { send(it) } },
                             LinearLayout.LayoutParams(ctx.dpi(46), ctx.dpi(46)).apply { if (i > 0) topMargin = ctx.dpi(6) }) } } }
                 else -> spacer()
             }
@@ -306,7 +306,7 @@ object M3RemoteCard : CardType {
             val fnBtns = card.optJSONArray("function_buttons")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } ?: def.fn.map { JSONObject().put("key", it) }
             fun row(items: List<JSONObject>) = LinearLayout(ctx).apply { items.forEachIndexed { i, b -> val k = M3.str(b, "key"); val usable = b.has("action") || (k != null && can(k))
                 val v: View = if (usable) Key(ctx, FloatArray(4) { 23f }, 13f, keyBg, accent, C.TEXT, ink, M3.str(b, "icon") ?: k?.let { ICONS[it] } ?: "mdi:gesture-tap-button", null, 21, 0f, null, true) {
-                    b.optJSONObject("action")?.let { M3.run(p, it, md ?: rm, card = card) } ?: k?.let { send(it) } } else View(ctx).apply { background = M3.rounded(gray(0.07f), 23f, ctx) }
+                    b.optJSONObject("action")?.let { M3.run(p, it, md ?: rm) } ?: k?.let { send(it) } } else View(ctx).apply { background = M3.rounded(gray(0.07f), 23f, ctx) }
                 addView(v, LinearLayout.LayoutParams(0, ctx.dpi(46), 1f).apply { if (i > 0) marginStart = ctx.dpi(6) }) } }
             if (fnBtns.isNotEmpty() && fnBtns.any { it.has("action") || M3.str(it, "key")?.let { k -> can(k) } == true }) body.addView(row(fnBtns), gapLp(ctx.dpi(46)))
             if (card.optBoolean("show_transport", def.transport)) { val tk = listOf("previous", "play_pause", "next"); if (tk.any { can(it) }) body.addView(row(tk.map { JSONObject().put("key", it) }), gapLp(ctx.dpi(46))) }
@@ -335,7 +335,7 @@ object M3RemoteCard : CardType {
                     body.addView(M3.text(ctx, 11f, 400).apply { text = t("remote_apps"); alpha = 0.5f }, gapLp(-2).apply { topMargin += ctx.dpi(2) })
                     fun active(nm: String, id: String?): Boolean { val cands = listOfNotNull(appName, source).map { it.lowercase() }; val n = nm.lowercase(); val i = id?.lowercase()
                         return cands.any { c -> c == n || c == i || c.contains(n) || n.contains(c) } || (id != null && (appId == id || activity == id)) }
-                    fun launch(a: JSONObject) { val act = a.optJSONObject("action"); if (act != null) { M3.run(p, act, md ?: rm, card = card); return }
+                    fun launch(a: JSONObject) { val act = a.optJSONObject("action"); if (act != null) { M3.run(p, act, md ?: rm); return }
                         md ?: return; p.call("media_player.select_source", JSONObject().put("entity_id", md), JSONObject().put("source", a.optString("name"))) }
                     fun appView(a: JSONObject, tile: Boolean): View { val nm = a.optString("name"); val brand = M3.color(a.opt("color")) ?: APP_COLORS[nm.trim().lowercase()]?.let { Color.parseColor(it) }
                         val act = active(nm, M3.str(a, "app_id"))

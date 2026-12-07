@@ -140,7 +140,7 @@ object M3CameraCard : CardType {
         fun confirm(title: String, text: String?, ok: String, run: () -> Unit) { val d = HaDialog(ctx, title); text?.let { d.content.addView(d.text(it)) }
             d.footerAction(t("camera_cancel"), false) { d.dismiss() }; d.footerAction(ok, true) { d.dismiss(); run() }; d.show() }
         fun openDoor(i: Int, door: JSONObject) {
-            val go = { M3.run(p, door.optJSONObject("tap_action"), null, card = card); doorState[i] = System.currentTimeMillis() + 3000; render(); f.postDelayed({ render() }, 3100); Unit }
+            val go = { M3.run(p, door.optJSONObject("tap_action"), null); doorState[i] = System.currentTimeMillis() + 3000; render(); f.postDelayed({ render() }, 3100); Unit }
             if (door.optBoolean("confirmation", true) == false || door.optString("style") == "slide") go()
             else confirm(M3.str(door, "name") ?: t("camera_door_confirm_title"), t("camera_door_confirm_text", "camera" to (M3.str(cam().o, "name") ?: p.state(cam().camera ?: "")?.attrs?.optString("friendly_name") ?: "")), M3.str(door, "name") ?: t("camera_open_door"), go)
         }
@@ -179,14 +179,14 @@ object M3CameraCard : CardType {
                 val dc = ss.attrs.optString("device_class"); val ic = ss.attrs.optString("icon").ifEmpty { when (dc) { "temperature" -> "mdi:thermometer"; "humidity" -> "mdi:water-percent"; "carbon_dioxide" -> "mdi:molecule-co2"; "illuminance" -> "mdi:brightness-5"; else -> "mdi:gauge" } }
                 head.right.addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0); background = M3.rounded(M3.tint(C.TEXT, 8f), 16f, ctx)
                     addView(IconView(ctx, 16, false).apply { set(ic, C.TEXT, false) }, LinearLayout.LayoutParams(ctx.dpi(16), ctx.dpi(16)).apply { marginEnd = ctx.dpi(4) })
-                    addView(M3.text(ctx, 13f, 600).apply { text = Ha.stateText(sid, ss) }); setOnClickListener { M3DetailSheet.open(p, card, sid) } }, LinearLayout.LayoutParams(-2, ctx.dpi(32)).apply { marginStart = ctx.dpi(6) }) }
+                    addView(M3.text(ctx, 13f, 600).apply { text = Ha.stateText(sid, ss) }); setOnClickListener { MoreInfo.show(p, sid) } }, LinearLayout.LayoutParams(-2, ctx.dpi(32)).apply { marginStart = ctx.dpi(6) }) }
             c.s("battery")?.let { b -> p.state(b)?.state?.toDoubleOrNull()?.let { v -> val low = v < 30; val step = Math.round(v / 10).toInt() * 10
                 val ic = if (low) "mdi:battery-alert-variant-outline" else if (step >= 100) "mdi:battery" else "mdi:battery-${Math.max(10, step)}"
                 val bg = if (low) M3.tint(M3.HEAT, 16f) else M3.tint(C.TEXT, 8f); val fg = if (low) M3.ink(M3.HEAT, bg) else C.TEXT
                 head.right.addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0); background = M3.rounded(bg, 16f, ctx)
                     addView(IconView(ctx, 16, false).apply { set(ic, fg, false) }, LinearLayout.LayoutParams(ctx.dpi(16), ctx.dpi(16)).apply { marginEnd = ctx.dpi(4) })
                     addView(M3.text(ctx, 13f, 600, fg).apply { text = "${Math.round(v)} %" }) }, LinearLayout.LayoutParams(-2, ctx.dpi(32)).apply { marginStart = ctx.dpi(6) }) } }
-            head.setOnClickListener { c.camera?.let { M3DetailSheet.open(p, card, it) } }
+            head.setOnClickListener { c.camera?.let { MoreInfo.show(p, it) } }
             f.add(head)
             // Bühne
             if (c.camera != null) {
@@ -220,7 +220,7 @@ object M3CameraCard : CardType {
             if (ringing) {
                 c.o.optJSONObject("talk_action")?.let { ta -> val bg = if (talk) M3.COOL else M3.mix(M3.COOL, 0xFFFFFFFF.toInt(), 0.15f)
                     wide(M3.str(ta, "icon") ?: "mdi:microphone", M3.str(ta, "name") ?: t("camera_talk"), bg, M3.on(bg)) {
-                        talk = !talk; M3.run(p, if (talk) ta.optJSONObject("tap_action") else ta.optJSONObject("stop_action"), null, card = card); render() } }
+                        talk = !talk; M3.run(p, if (talk) ta.optJSONObject("tap_action") else ta.optJSONObject("stop_action"), null); render() } }
                 doors.forEachIndexed { i, d -> wide(M3.str(d, "icon") ?: "mdi:lock-outline", if (doorOpen(i, d)) t("camera_door_opened") else M3.str(d, "name") ?: t("camera_open_door"), M3.OK, M3.on(M3.OK)) { openDoor(i, d) } }
                 addRound(round("mdi:close", t("camera_ignore")) { ignoredAt = ringAt; ringCam = null; talk = false; render() })
             } else {
@@ -236,7 +236,7 @@ object M3CameraCard : CardType {
                         if (open) M3.tint(M3.OK, 22f) else M3.tint(C.TEXT, 8f), if (open) M3.ink(M3.OK, M3.tint(M3.OK, 22f)) else C.TEXT) { openDoor(i, d) } }
                 for (a in c.actions().sortedByDescending { it.optBoolean("primary") }) { val on = M3.str(a, "entity")?.let { p.state(it)?.state in setOf("on", "open", "unlocked", "playing", "home") } == true
                     icons += round(M3.str(a, "icon") ?: "mdi:gesture-tap", M3.str(a, "name") ?: "", if (on) M3.tint(M3.OK, 22f) else M3.tint(C.TEXT, 8f), C.TEXT) {
-                        val go = { M3.run(p, a.optJSONObject("tap_action"), M3.str(a, "entity"), card = card); Unit }
+                        val go = { M3.run(p, a.optJSONObject("tap_action"), M3.str(a, "entity")); Unit }
                         if (a.opt("confirmation").let { it == true || it is JSONObject }) confirm(a.optJSONObject("confirmation")?.let { M3.str(it, "text") } ?: t("camera_confirm_title", "name" to (M3.str(a, "name") ?: "")), null, t("camera_confirm_ok"), go) else go() } }
                 for (v in icons.take(3)) addRound(v)
             }
@@ -257,7 +257,7 @@ object M3CameraCard : CardType {
                 val today = evs.count { it.at >= mid }
                 f.add(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL
                     addView(M3.text(ctx, 13f, 500).apply { alpha = 0.7f; text = if (hours <= 24 && today == evs.size) t("camera_events_today", "n" to today) else t("camera_events_hours", "h" to hours.toInt(), "n" to evs.size) }, LinearLayout.LayoutParams(0, -2, 1f))
-                    card.optJSONObject("events_all_action")?.let { a -> addView(M3.text(ctx, 13f, 700, C.PRIMARY).apply { text = t("camera_events_all"); setOnClickListener { M3.run(p, a, null, card = card) } }) } })
+                    card.optJSONObject("events_all_action")?.let { a -> addView(M3.text(ctx, 13f, 700, C.PRIMARY).apply { text = t("camera_events_all"); setOnClickListener { M3.run(p, a, null) } }) } })
                 f.add(HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false
                     addView(LinearLayout(ctx).apply { for (e in evs.take(card.optInt("max_events", 10))) { val col = KIND_COLOR.getValue(e.kind)
                         addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
@@ -266,7 +266,7 @@ object M3CameraCard : CardType {
                                 LinearLayout.LayoutParams(ctx.dpi(92), ctx.dpi(56)).apply { bottomMargin = ctx.dpi(4) })
                             addView(M3.text(ctx, 13f, 600).apply { text = kindLabel(e.kind) })
                             addView(M3.text(ctx, 12f, 400).apply { text = time(e.at); alpha = 0.65f })
-                            setOnClickListener { M3DetailSheet.open(p, card, e.entity) } }, LinearLayout.LayoutParams(-2, -2).apply { if (childCount > 0) marginStart = ctx.dpi(10) }) } }) })
+                            setOnClickListener { MoreInfo.show(p, e.entity) } }, LinearLayout.LayoutParams(-2, -2).apply { if (childCount > 0) marginStart = ctx.dpi(10) }) } }) })
             }
         }
 

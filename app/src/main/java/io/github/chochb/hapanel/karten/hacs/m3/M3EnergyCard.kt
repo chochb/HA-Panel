@@ -99,7 +99,7 @@ object M3EnergyCard : CardType {
         val curN = M3.text(ctx, 22f, 700, M3.ink(accent, M3.surface, 3.0)).apply { gravity = Gravity.END; includeFontPadding = false }
         val curU = M3.text(ctx, 11f, 400).apply { alpha = 0.65f; gravity = Gravity.END }
         header.right.addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END; addView(curN); addView(curU) })
-        ent?.let { e -> header.setOnClickListener { M3DetailSheet.open(p, card, e) } }
+        ent?.let { e -> header.setOnClickListener { MoreInfo.show(p, e) } }
         val chips = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         val valuesRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         val bars = M3Bars(ctx).apply { if (period == "month") { maxH = 110f; minH = 6f; gap = 5f; radius = 8f } }

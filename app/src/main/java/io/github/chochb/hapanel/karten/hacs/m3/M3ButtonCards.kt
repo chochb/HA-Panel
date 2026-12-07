@@ -43,7 +43,7 @@ object M3Chips {
         return any || M3.isActive(id, st)
     }
 
-    class Chip(val p: Panel, val b: JSONObject, val shaped: Boolean, val card: JSONObject? = null) : LinearLayout(p.act) {
+    class Chip(val p: Panel, val b: JSONObject, val shaped: Boolean) : LinearLayout(p.act) {
         val id = M3.str(b, "entity")
         private val bg = GradientDrawable()
         val icon = IconView(context, 18, false)
@@ -58,7 +58,7 @@ object M3Chips {
             addView(name, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = context.dpi(6) })
             addView(state, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = context.dpi(4) })
             if (b.optBoolean("interactive", true)) {
-                attachActions(this, p, b, id, "none", defHold = "none", onTap = { M3.run(p, null, id, M3.defaultTap(id), card = card) })
+                attachActions(this, p, b, id, "none", defHold = "none", onTap = { M3.run(p, null, id, M3.defaultTap(id)) })
             }
             p.bind(id) { bind() }
         }
@@ -99,9 +99,9 @@ object M3Chips {
     }
 
     /** Reihe: wrap = Umbruch, sonst waagerecht scrollbar; justify start/center/end/space-between; stretch true/smart. */
-    fun row(p: Panel, buttons: List<JSONObject>, wrap: Boolean, justify: String, stretch: Any?, shaped: Boolean, card: JSONObject? = null): View {
+    fun row(p: Panel, buttons: List<JSONObject>, wrap: Boolean, justify: String, stretch: Any?, shaped: Boolean): View {
         val ctx = p.act
-        val chips = buttons.map { Chip(p, it, shaped, card) }
+        val chips = buttons.map { Chip(p, it, shaped) }
         if (wrap) {
             val w = M3Wrap(ctx, 8, justify == "center")
             chips.forEach { w.addView(it, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ctx.dpi(34))); it.bind() }
@@ -140,7 +140,7 @@ object M3ChipButtonsCard : CardType {
 
     override fun create(card: JSONObject, p: Panel): View? {
         val buttons = M3.objs(card.optJSONArray("buttons"))
-        val row = M3Chips.row(p, buttons, card.optBoolean("wrap", false), card.optString("justify", "start"), card.opt("stretch"), M3.bool(card, "shape_by_state", false), card)
+        val row = M3Chips.row(p, buttons, card.optBoolean("wrap", false), card.optString("justify", "start"), card.opt("stretch"), M3.bool(card, "shape_by_state", false))
         if (M3.bool(card, "frameless", false)) return row
         val f = M3Frame(p, card)
         f.add(row)
@@ -214,7 +214,7 @@ object M3ButtonCard : CardType {
             if (vertical) { name.gravity = Gravity.CENTER; content.addView(texts, LinearLayout.LayoutParams(-2, -2).apply { topMargin = context.dpi(8) }) }
             else content.addView(texts, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = context.dpi(14) })
             val cb = M3.objs(card.optJSONArray("chip_buttons"))
-            chips = if (cb.isNotEmpty()) M3Chips.row(p, cb, card.optString("chip_buttons_layout", "wrap") == "wrap", "end", null, false, card) else null
+            chips = if (cb.isNotEmpty()) M3Chips.row(p, cb, card.optString("chip_buttons_layout", "wrap") == "wrap", "end", null, false) else null
             if (chips != null && !vertical) content.addView(chips, LinearLayout.LayoutParams(-2, -2).apply { marginStart = context.dpi(8) })
             val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
                 addView(content, LinearLayout.LayoutParams(-1, -2))
@@ -222,10 +222,10 @@ object M3ButtonCard : CardType {
             inner.addView(col, LayoutParams(-1, -1, Gravity.CENTER_VERTICAL))
             if (M3.bool(card, "name_wrap", false)) name.maxLines = 2
             if (sliderDomain == null) {
-                attachActions(inner, p, card, id, "none", defHold = if (id != null) "more-info" else "none", onTap = { M3.run(p, null, id, M3.defaultTap(id), card = card) })
+                attachActions(inner, p, card, id, "none", defHold = if (id != null) "more-info" else "none", onTap = { M3.run(p, null, id, M3.defaultTap(id)) })
             }
             if (card.has("icon_tap_action") || card.has("icon_hold_action")) attachActions(iconBox, p, card, id, "none", prefix = "icon_", defHold = "none")
-            else if (sliderDomain != null) iconBox.setOnClickListener { M3.run(p, card.optJSONObject("tap_action"), id, M3.defaultTap(id), card = card) }
+            else if (sliderDomain != null) iconBox.setOnClickListener { M3.run(p, card.optJSONObject("tap_action"), id, M3.defaultTap(id)) }
             p.bind(id) { bind() }
         }
 

@@ -73,7 +73,7 @@ object M3CounterCard : CardType {
             addView(adjRow); addView(caution, M3.lp().apply { topMargin = ctx.dpi(6) }); addView(err, M3.lp().apply { topMargin = ctx.dpi(4) }) }
         f.add(adjBox)
 
-        val moreInfo = View.OnClickListener { M3DetailSheet.open(p, card, id) }
+        val moreInfo = View.OnClickListener { MoreInfo.show(p, id) }
         header.setOnClickListener(moreInfo); digitRow.setOnClickListener(moreInfo)
 
         // Korrekturziel

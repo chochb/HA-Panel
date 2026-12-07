@@ -119,8 +119,8 @@ object M3VehicleCard : CardType {
                 head.right.addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0); background = M3.rounded(tint, 15f, ctx)
                     addView(IconView(ctx, 16, false).apply { set(LOCK_ICONS.getValue(lock), ink, false) }, LinearLayout.LayoutParams(ctx.dpi(16), ctx.dpi(16)).apply { marginEnd = ctx.dpi(6) })
                     addView(M3.text(ctx, 13f, 700, ink).apply { text = when (lock) { "locked" -> t("vehicle_locked"); "unlocked" -> t("vehicle_unlocked"); "jammed" -> t("vehicle_jammed"); "moving" -> t("vehicle_lock_moving"); else -> "–" } })
-                    lockR.entityId?.let { id -> setOnClickListener { M3DetailSheet.open(p, card, id) } } }, LinearLayout.LayoutParams(-2, ctx.dpi(30))) }
-            head.setOnClickListener { card.optJSONObject("tap_action")?.let { M3.run(p, it, primaryEntity, card = card) } ?: primaryEntity?.let { M3DetailSheet.open(p, card, it) } }
+                    lockR.entityId?.let { id -> setOnClickListener { MoreInfo.show(p, id) } } }, LinearLayout.LayoutParams(-2, ctx.dpi(30))) }
+            head.setOnClickListener { card.optJSONObject("tap_action")?.let { M3.run(p, it, primaryEntity) } ?: primaryEntity?.let { MoreInfo.show(p, it) } }
             f.add(head)
             fun bar(percent: Double?, lim: Double?, h: Int, col: Int) = FrameLayout(ctx).apply {
                 addView(View(ctx).apply { background = M3.rounded(HaUi.alpha(C.TEXT, 0.12f), h / 2f, ctx) }, FrameLayout.LayoutParams(-1, ctx.dpi(h), Gravity.CENTER_VERTICAL))
@@ -188,7 +188,7 @@ object M3VehicleCard : CardType {
                                 addView(M3.text(ctx, 13f, 500, C.TEXT, 3).apply { text = a.optString("text") }, LinearLayout.LayoutParams(0, -2, 1f))
                                 a.optJSONObject("action")?.let { ac -> val bt = M3.tint(col, 28f)
                                     addView(M3.text(ctx, 13f, 700, M3.ink(col, bt)).apply { text = ac.optString("name"); gravity = Gravity.CENTER; setPadding(ctx.dpi(14), 0, ctx.dpi(14), 0); background = M3.rounded(bt, 16f, ctx)
-                                        setOnClickListener { M3.run(p, ac.optJSONObject("tap_action"), M3.str(ac, "entity"), card = card) } }, LinearLayout.LayoutParams(-2, ctx.dpi(32)).apply { marginStart = ctx.dpi(10) }) } },
+                                        setOnClickListener { M3.run(p, ac.optJSONObject("tap_action"), M3.str(ac, "entity")) } }, LinearLayout.LayoutParams(-2, ctx.dpi(32)).apply { marginStart = ctx.dpi(10) }) } },
                                 LinearLayout.LayoutParams(-1, -2).apply { if (i > 0) topMargin = ctx.dpi(8) }) } }) }
                 "chips" -> { val cs = card.optJSONArray("chips")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } ?: emptyList()
                     val mapped = cs.map { c -> if (!c.has("warn_below") && !c.has("warn_above")) c else JSONObject(c.toString()).apply { val st = JSONArray()

@@ -174,7 +174,7 @@ object M3LockCard : CardType {
                     addView(IconView(ctx, 14, false).apply { set(battIcon(l), fg, false) })
                     addView(M3.text(ctx, 12f, 600, fg).apply { text = "$l %" }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(3) }) }, LinearLayout.LayoutParams(-2, ctx.dpi(24)))
             }
-            if (single) header.setOnClickListener { M3DetailSheet.open(p, card, list[0].id) }
+            if (single) header.setOnClickListener { MoreInfo.show(p, list[0].id) }
             f.add(header)
             if (single) {
                 val e = list[0]
@@ -189,7 +189,7 @@ object M3LockCard : CardType {
                     val main = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
                     val w = FrameLayout(ctx).apply { background = M3.rounded(well, 12f, ctx)
                         addView(IconView(ctx, 20, false).apply { gravity = Gravity.CENTER; set(e.icon ?: PHASE_ICONS[rph]!!, M3.ink(rc, well, 3.0), false) }, FrameLayout.LayoutParams(-1, -1))
-                        setOnClickListener { M3DetailSheet.open(p, card, e.id) } }
+                        setOnClickListener { MoreInfo.show(p, e.id) } }
                     if (moving(rph)) pulse(w)
                     main.addView(w, LinearLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)))
                     val asking = confirm?.first == e.id

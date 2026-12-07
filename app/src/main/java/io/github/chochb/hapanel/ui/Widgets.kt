@@ -157,7 +157,7 @@ fun attachActions(v: View, p: Panel, card: JSONObject, entity: String?, defTap: 
                   onTap: (() -> Unit)? = null, pressTarget: View? = null) {
     val tap = card.optJSONObject(prefix + "tap_action")
     // onTap: eigenes Standard-Tippen (z. B. Auswahlliste), nur ohne konfigurierte tap_action
-    val tapFn0: () -> Unit = if (onTap != null && tap == null) onTap else { { p.run(tap, entity, defTap, card) } }
+    val tapFn0: () -> Unit = if (onTap != null && tap == null) onTap else { { p.run(tap, entity, defTap) } }
     // navigate builds the next page on the UI thread (seconds on the X2): first let the pressed state show
     val tapFn: () -> Unit = if (p.actionOf(tap, defTap) == "navigate") { {
         val t = pressTarget ?: v
@@ -178,11 +178,11 @@ fun attachActions(v: View, p: Panel, card: JSONObject, entity: String?, defTap: 
             return true
         }
         override fun onDoubleTap(e: MotionEvent): Boolean {
-            if (hasDbl) p.run(dbl, entity, "none", card)
+            if (hasDbl) p.run(dbl, entity, "none")
             return true
         }
         override fun onLongPress(e: MotionEvent) {
-            p.run(hold, entity, defHold, card)
+            p.run(hold, entity, defHold)
         }
     })
     v.isClickable = true
