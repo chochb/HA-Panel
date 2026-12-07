@@ -450,6 +450,7 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
     // Schriftgröße nach Kartenbreite wie 84-layout.js SIZE (xs < 360 body 15, s < 600 16, m < 900 17, l < 1440 19, sonst 22);
     // die Stile unten sind für body 16 (s) angegeben und werden mit body/16 skaliert, die Uhr hat eigene Stufen.
     private var body = 16
+    private var inCols = false
     private fun bodyFor(wDp: Int) = when { wDp < 360 -> 15; wDp < 600 -> 16; wDp < 900 -> 17; wDp < 1440 -> 19; else -> 22 }
     private fun clockSp() = when (body) { 15 -> 44f; 16 -> 56f; 17 -> 80f; 19 -> 112f; else -> 144f }
     private val tick = object : Runnable {
@@ -627,6 +628,20 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
             n.has("attn") -> parent.addView(attn(n), lp(top))
             n.has("gi") -> parent.addView(glanceRow(n, s), lp(0))
             n.tag == "ul" && n.has("gr") && type == "grafit-glance" -> parent.addView(glanceList(n, s), lp(top))
+            n.has("gcols") && type == "grafit-glance" -> {
+                // glance.css .gcols: ab 600 dp Blöcke nebeneinander (Quellen | Verbraucher), jede Liste einspaltig
+                val g = GCols(ctx)
+                inCols = true
+                try {
+                    for (k in n.kids) {
+                        if (k.tag == "#t") continue
+                        val box = LinearLayout(ctx).apply { orientation = VERTICAL }
+                        render(GHtml.N("#root", emptyMap()).also { it.kids += k }, box, s)
+                        if (box.childCount > 0) g.addView(box)
+                    }
+                } finally { inCols = false }
+                parent.addView(g, lp(top))
+            }
             n.tag == "li" -> {
                 val box = LinearLayout(ctx).apply { orientation = VERTICAL }
                 render(n, box, s)
@@ -694,7 +709,7 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
         val days = n.has("gdays")
         val g = GList(ctx, pal.lineS, when {
             days -> GList.Mode.DAYS
-            n.has("gshort") && !lights -> GList.Mode.SINGLE
+            inCols || (n.has("gshort") && !lights) -> GList.Mode.SINGLE
             now -> GList.Mode.NOW
             else -> GList.Mode.GRID
         }, lines = !(lights || (now && !n.has("gshort"))))
@@ -1194,6 +1209,33 @@ class GList(ctx: Context, lineColor: Int, private val mode: Mode, private val li
             val v = getChildAt(i)
             if (v.top <= 0 || v.tag == "gmore") continue
             canvas.drawRect(v.left.toFloat(), v.top.toFloat(), v.right.toFloat(), v.top + px, line)
+        }
+    }
+}
+
+/** glance.css .gcols: ab 600 dp Kartenbreite Blöcke nebeneinander (gleich breit, Abstand 24), sonst untereinander (Abstand 16). */
+class GCols(ctx: Context) : ViewGroup(ctx) {
+    private var side = false
+    override fun onMeasure(ws: Int, hs: Int) {
+        val w = MeasureSpec.getSize(ws)
+        side = childCount > 1 && w + context.dpi(32) >= context.dpi(600)
+        val gap = context.dpi(24)
+        val cw = if (side) (w - gap * (childCount - 1)) / childCount else w
+        var h = 0
+        for (i in 0 until childCount) {
+            val v = getChildAt(i)
+            v.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            h = if (side) maxOf(h, v.measuredHeight) else h + (if (i > 0) context.dpi(16) else 0) + v.measuredHeight
+        }
+        setMeasuredDimension(w, h)
+    }
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val gap = context.dpi(24)
+        var x = 0; var y = 0
+        for (i in 0 until childCount) {
+            val v = getChildAt(i)
+            v.layout(x, y, x + v.measuredWidth, y + v.measuredHeight)
+            if (side) x += v.measuredWidth + gap else y += v.measuredHeight + context.dpi(16)
         }
     }
 }
