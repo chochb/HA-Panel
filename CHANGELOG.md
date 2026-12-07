@@ -3,6 +3,13 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.47.1 (2026-12-07)
+
+- Fix: Diagnostics › *Findings* was "not available" on every display since 2.47. Three M3 card specs (appliance,
+  button, camera) were broken JSON, so the app could not report its capabilities and the integration stopped checking
+  dashboards. Specs repaired; a broken spec now only affects its own card, and a unit test checks all specs.
+  ([#15](https://github.com/chochb/HA-Panel/issues/15))
+
 ## 2.47 (2026-12-07)
 
 Stable release of 2.47b1–2.47b3 plus the card style (needs integration 2.4.0):
