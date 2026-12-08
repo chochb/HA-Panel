@@ -322,7 +322,7 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
             if (p.y - p.l > H) { p.y = -r() * 40; p.x = r() * (W + 200) - 100 - H * wd }
         }
         for (cu in curtains) { cu.x += cu.v * dt; if (cu.x - cu.w > W) cu.x = -cu.w }
-        if (rk > 0f) { var n = dt * 26 * rk * q; while (n > 0f) { if (n >= 1f || r() < n) addBead(bead(r() * W, r() * H, 0f).also { it.r *= 1.2f }); n -= 1f } }
+        if (rk > 0f) { var n = dt * 26 * rk * q; while (n > 0f) { if (n >= 1f || r() < n) addBead(bead(r() * W, r() * H, 0f), 1.2f); n -= 1f } }
         if (snow) {
             for (f in flakes) { f.y += f.v * dt; if (f.y - f.r > H) { f.y = -f.r; f.x = r() * W } }
             for (k in stuck) { k.age += dt; if (k.age > k.life) { beads += Bead(k.x, k.y, k.r * 0.55f, 1f, 0.95f); resetStuck(k, 0f) } }
