@@ -3,6 +3,19 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.49 (2026-12-08)
+
+Stable release of 2.49b1–2.49b3 (needs integration 2.4.2):
+
+- New cards ([#15](https://github.com/chochb/HA-Panel/issues/15)): `custom:hourly-weather`, `custom:atomic-calendar-revive`,
+  `custom:week-planner-card`, `custom:advanced-camera-card` / `custom:frigate-card` (live view).
+- M3 Cards 2.16.0 ([#36](https://github.com/chochb/HA-Panel/issues/36)): new aquarium layout, media cassette style and output
+  speakers, calendar filter and add event, battery charging, vacuum layouts and more (details below).
+- picture-elements `state-label` and timestamp sensors are formatted like Home Assistant; history-graph timelines show
+  the state name inside the bars.
+- Quieter findings: `masonry` not reported on narrow displays, `resources` accepted.
+- Wiki: [Supported cards](https://github.com/chochb/HA-Panel-Integration/wiki/Cards), generated from the app.
+
 ## 2.49b3 (beta)
 
 Fixes from [#15](https://github.com/chochb/HA-Panel/issues/15), on top of 2.49b2:
