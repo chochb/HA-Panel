@@ -9,16 +9,21 @@ import android.widget.LinearLayout
 import org.json.JSONObject
 
 /**
- * m3-aquarium-card (src/m3-aquarium-card.ts + shared/aquarium-feeding.ts): Kopf (Symbol 46/17 oder Kamera-Vorschau 56/19,
+ * m3-aquarium-card variant: classic (Layout vor 2.16; neu: M3AquariumView.kt) (src/m3-aquarium-card.ts + shared/aquarium-feeding.ts): Kopf (Symbol 46/17 oder Kamera-Vorschau 56/19,
  * Wassertemperatur 21/700 in Zielbereichsfarbe), Kamera als Banner/Live/aufklappbar, Tagesplan (Spur 16/8, Phasen, Jetzt-Marke 4×28,
  * Stunden 0/6/12/18/24), Geräte-Kacheln (Tag/Nacht/Pumpe/Heizer/CO₂/Säubern/Füttern/weitere; aus 19 → an 13, Tönung 6/17 %),
  * Chips (28/14; Temperatur-Abweichung, Heizer ohne Leistung, Säubern, Füttern, Wasserstand, pH, TDS, Leistung; max. 4 + „+n“).
  */
 object M3AquariumCard : CardType {
     override val types = setOf("custom:m3-aquarium-card")
-    override val specs = mapOf("custom:m3-aquarium-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "camera_entity", "camera_live_on_tap", "camera_refresh", "camera_style", "card_background", "card_version", "cleaning_entity", "cleaning_interval", "cleaning_interval_entity", "cleaning_notify_service", "cleaning_notify_time", "co2", "corners", "detail_mode", "extra_devices", "feeding_due_time", "feeding_entity", "feeding_notify_automation_id", "feeding_notify_enabled", "feeding_notify_service", "glass_background", "heater", "heater_power_entity", "icon", "light_day", "light_night", "name", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "ph_entity", "power_entity", "pump", "radius", "schedule", "schedule_entity", "secondary_text_color", "show_schedule", "target_range", "tds_entity", "text_color", "tile_tint_opacity", "water_level_entity", "water_temperature_entity"]}""")
+    override val specs = mapOf("custom:m3-aquarium-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "camera_entity", "camera_live_on_tap", "camera_mode", "camera_refresh", "camera_style", "card_background", "card_version", "cleaning_entity", "cleaning_interval", "cleaning_interval_entity", "cleaning_notify_service", "cleaning_notify_time", "co2", "collapse_memory", "collapse_state_entity", "collapsible", "corners", "default_collapsed", "detail_mode", "devices", "extra_devices", "feeding_due_time", "feeding_entity", "feeding_notify_automation_id", "feeding_notify_enabled", "feeding_notify_service", "glass_background", "heater", "heater_power_entity", "icon", "light_day", "light_night", "max_devices_per_row", "name", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "ph_entity", "power_entity", "pump", "radius", "scale_max", "scale_min", "schedule", "schedule_entity", "scroll_duration", "scroll_on_expand", "secondary_text_color", "show_schedule", "subtitle", "tap_action", "target", "target_entity", "target_range", "tasks", "tds_entity", "text_color", "tile_tint_opacity", "tolerance", "variant", "water_level_entity", "water_temperature_entity"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
+
+    override fun create(card: JSONObject, p: Panel): View? = when (card.optString("variant")) {
+        "classic" -> classic(card, p)
+        else -> M3AquariumView.create(card, p, card.optString("variant") == "compact")
+    }
 
     private const val DRY = 0xFF5DCAA5.toInt()
     private val SLOTS = listOf(Triple("light_day", "Tag", "mdi:white-balance-sunny") to M3.LIGHT, Triple("light_night", "Nacht", "mdi:weather-night") to M3.GRID,
@@ -29,7 +34,7 @@ object M3AquariumCard : CardType {
     class Tile(val entity: String, val name: String, val icon: String, val color: Int, val domain: String, val momentary: Boolean, val unavailable: Boolean, val active: Boolean, val secondary: String)
     class Chip(val icon: String, val text: String, val warn: Boolean)
 
-    override fun create(card: JSONObject, p: Panel): View? {
+    private fun classic(card: JSONObject, p: Panel): View {
         val ctx = p.act
         val f = M3Frame(p, card)
         fun t(k: String) = M3.t(ctx, k)
