@@ -3,6 +3,18 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.51b1 (beta)
+
+- Screensaver weather animations redone ("weather behind glass", inspired by Apple Weather): photo → weather in depth →
+  clear glass pane → widgets. Rain as fine streaks in three depths with wind and rain curtains; drops on the glass that
+  grow, slide down jerkily, merge and leave a trail, with real refraction of the photo. Snow in three depths with
+  crystals landing on the glass and melting, frost in the corners; hail bouncing off the glass; lightning with a
+  branching bolt; fogged-up glass that runnels wipe clear; sun rays, lens flares and dust in the light; twinkling stars
+  only in dark parts of the photo plus shooting stars; wind gusts with leaves; drifting cloud shadows. The photo is
+  tinted per weather (rain desaturated and darker). Weaker devices (Android 8) use half the particles and 20 fps.
+- "Test weather" now also shows the test weather in the weather line (it showed the real weather, so the test looked broken).
+- Repository photos that already show drops on glass are skipped when the animation is on.
+
 ## 2.50b3 (beta)
 
 - NSPanel Pro 120: waking by touch or proximity shortly after turning the screen off no longer leaves a black screen

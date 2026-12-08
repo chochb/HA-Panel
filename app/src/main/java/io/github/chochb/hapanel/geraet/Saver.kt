@@ -180,7 +180,11 @@ object Saver {
             r.addView(photo, FrameLayout.LayoutParams(-1, -1))
             r.addView(photoNext, FrameLayout.LayoutParams(-1, -1))
             // ab 2.27 (HP-102): Ebene für Wetterfotos – Tageszeit-Tönung, mit „Bewegtes Wetter“ auch Regen, Schnee usw.
-            if (source() == "weather") fx = WeatherFx(a, weatherFx()).also { r.addView(it, FrameLayout.LayoutParams(-1, -1)) }
+            if (source() == "weather") fx = WeatherFx(a, weatherFx()).also {
+                // ab 2.51b1: Foto je Wetter einfärben (Regen entsättigt/dunkler, Sonne kräftiger), gilt für beide Bildebenen
+                it.onFilter = { f -> photo?.colorFilter = f; photoNext?.colorFilter = f }
+                r.addView(it, FrameLayout.LayoutParams(-1, -1))
+            }
         }
         // ab 2.29 (HP-110): Inhalte im Raster 3×3 (positions), Größe je Inhalt (sizes); gleiche Stelle = untereinander
         val pos = cfg.optJSONObject("positions") ?: JSONObject()
@@ -342,10 +346,12 @@ object Saver {
         val p = a.panel
         cfg.optString("weather").ifEmpty { null }?.let { id ->
             val st = p.state(id)
-            weatherIcon?.text = Mdi.glyph(Ha.WEATHER_ICON[st?.state] ?: "weather-partly-cloudy") ?: ""
+            // ab 2.51b1: „Wetter testen“ auch in der Wetterzeile (vorher echtes Wetter neben Testfoto → wirkte wirkungslos)
+            val test = testNow()
+            weatherIcon?.text = Mdi.glyph(Ha.WEATHER_ICON[test ?: st?.state] ?: "weather-partly-cloudy") ?: ""
             val t = st?.attrs?.opt("temperature")?.takeIf { it != JSONObject.NULL }?.toString()
             val unit = st?.attrs?.optString("temperature_unit")?.ifEmpty { "°C" } ?: "°C"
-            weatherText?.text = listOfNotNull(t?.let { "${Ha.fmtNum(it)} $unit" }, st?.let { Ha.stateText(id, it) }).joinToString(" · ")
+            weatherText?.text = listOfNotNull(t?.let { "${Ha.fmtNum(it)} $unit" }, if (test != null) (Registry.translateState(id, test, "") ?: condName(test)) else st?.let { Ha.stateText(id, it) }).joinToString(" · ")
         }
         for ((id, t) in infoRows) t.text = infoLine(id, p.state(id))
         for (m in mediaRows) {
@@ -479,13 +485,16 @@ object Saver {
 
     /** ab 2.27 (HP-102): freie Wetterfotos aus dem Repository (weather/index.json), je Zustand; Openverse nur als Ersatz */
     private const val WX_REPO = "https://raw.githubusercontent.com/chochb/HA-Panel/main/weather/"
+    private val GLASS_PHOTOS = listOf("rainy-3.jpg", "rainy-4.jpg")
     private const val TEST_MS = 120_000L
     private var wxIndex: JSONObject? = null
     private var wxIndexAt = 0L
 
     /** Erster Schlüssel aus [keys] mit Fotos; cb(schlüssel, urls). */
     private fun repoPhotos(keys: List<String>, cb: (String?, List<String>) -> Unit) {
+        // ab 2.51b1: mit Glas-Effekt keine Fotos, die selbst Tropfen auf Glas zeigen (sonst doppelt)
         fun list(ix: JSONObject?, k: String) = ix?.optJSONObject("photo")?.optJSONArray(k)?.let { a -> (0 until a.length()).map { WX_REPO + a.optString(it) } }.orEmpty()
+            .filterNot { weatherFx() && GLASS_PHOTOS.any { g -> it.endsWith(g) } }
         fun pick(ix: JSONObject?) { for (k in keys) { val l = list(ix, k); if (l.isNotEmpty()) { cb(k, l); return } }; cb(null, emptyList()) }
         if (wxIndex != null && System.currentTimeMillis() - wxIndexAt < 12 * 3600_000L) { pick(wxIndex); return }
         Thread {
@@ -728,6 +737,8 @@ object Saver {
                 if (!ok) { AppLog.add("Bildschirmschoner: Bild nicht ladbar"); if (mode == "off") handler.postDelayed(nextPhoto, 30_000L); return@load }
                 shownUrl = url
                 scrim?.measure(next)
+                // ab 2.51b1: Foto als Quelle für die Brechung in den Glastropfen
+                fx?.photo = (next.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
                 // ab 2.20: weich überblenden, danach tauschen die Ebenen die Rollen; ab 2.27b8 Übergang und Dauer wählbar
                 val old = photo
                 val tr = if (stay) "cut" else transition()
