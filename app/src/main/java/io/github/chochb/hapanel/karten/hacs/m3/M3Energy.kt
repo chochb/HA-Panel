@@ -91,6 +91,16 @@ object M3Energy {
             cb(out)
         }
 
+    /** fetchBucketSeries (2.16.0): Summe über ids je Statistik-Zeile (Beginn in ms), Periode hour/day/month. */
+    fun bucketSeries(p: Panel, ids: List<String>, start: Long, end: Long, unit: String, type: String, cb: (Map<Long, Double>?) -> Unit) =
+        stats(p, ids, start, end, unit, listOf(type)) { r ->
+            if (r == null) { cb(null); return@stats }
+            val out = HashMap<Long, Double>()
+            for (id in ids) r.optJSONArray(id)?.let { a -> for (i in 0 until a.length()) { val o = a.optJSONObject(i) ?: continue
+                if (!o.has(type) || o.isNull(type)) continue; val k = rowStart(o); out[k] = (out[k] ?: 0.0) + o.optDouble(type) } }
+            cb(out)
+        }
+
     /** fetchTodayChangeSum: Änderung seit Mitternacht (volle Stunden + 5-Minuten-Werte der laufenden Stunde), je id. */
     fun todayChange(p: Panel, ids: List<String>, cb: (Map<String, Double>?) -> Unit) {
         if (ids.isEmpty()) { cb(emptyMap()); return }

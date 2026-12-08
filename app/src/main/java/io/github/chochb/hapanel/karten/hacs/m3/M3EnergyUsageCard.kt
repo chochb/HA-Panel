@@ -35,6 +35,41 @@ object M3EnergyUsageCard : CardType {
         return out }
     private val shared = HashMap<String, Pair<Period, MutableSet<(Period) -> Unit>>>()
 
+    /** Beschriftung eines Zeitraums (energy-period.ts periodLabel): „Heute, 8. Dez.“, „1. – 7. Dez.“, „Dezember 2026“, „2026“. */
+    fun label(period: Period, today: String, yesterday: String): String {
+        val now = System.currentTimeMillis()
+        val today0 = M3Energy.startOfDay(now)
+        val dm = java.text.SimpleDateFormat("d. MMM", I18n.locale)
+        return when (period.kind) {
+            "day" -> when (period.start) { today0 -> today + ", " + dm.format(java.util.Date(period.start))
+                today0 - 86_400_000L -> yesterday + ", " + dm.format(java.util.Date(period.start))
+                else -> java.text.SimpleDateFormat("EEE, d. MMM", I18n.locale).format(java.util.Date(period.start)) }
+            "week" -> { val last = period.end - 86_400_000L; val sm = Calendar.getInstance().apply { timeInMillis = last }.get(Calendar.MONTH) == Calendar.getInstance().apply { timeInMillis = period.start }.get(Calendar.MONTH)
+                (if (sm) java.text.SimpleDateFormat("d.", I18n.locale).format(java.util.Date(period.start)) else dm.format(java.util.Date(period.start))) + " – " + dm.format(java.util.Date(last)) }
+            "month" -> java.text.SimpleDateFormat("LLLL yyyy", I18n.locale).format(java.util.Date(period.start))
+            else -> java.text.SimpleDateFormat("yyyy", I18n.locale).format(java.util.Date(period.start)) }
+    }
+
+    /**
+     * collection_key (2.16.0, #111, energy-period.ts followEnergyPeriod): Zeitraum einer Datumsauswahl folgen. Hat eine
+     * M3-Verbrauchskarte den Schlüssel, deren geteilter Zeitraum; „energy“/„energy_…“ = HAs eigene Datumsauswahl (EnergyData);
+     * sonst ein geteilter Zeitraum mit [fallback]. Liefert den aktuellen Zeitraum, [onChange] bei jedem Wechsel (solange [v] hängt).
+     */
+    fun follow(v: View, key: String, fallback: () -> Period, onChange: (Period) -> Unit): Period {
+        if (!shared.containsKey(key) && (key == "energy" || key.startsWith("energy_"))) {
+            fun cur() = Period(EnergyData.range, EnergyData.periodStart(), EnergyData.periodEnd())
+            EnergyData.onPeriod(v) { onChange(cur()) }
+            return cur()
+        }
+        val e = shared.getOrPut(key) { fallback() to HashSet() }
+        val l: (Period) -> Unit = { onChange(it) }
+        if (v.isAttachedToWindow) e.second += l
+        v.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(x: View) { shared[key]?.second?.add(l) }
+            override fun onViewDetachedFromWindow(x: View) { shared[key]?.second?.remove(l) } })
+        return e.first
+    }
+
     class Flows(var gridIn: Double = 0.0, var gridOut: Double = 0.0, var solar: Double = 0.0, var batOut: Double = 0.0, var batIn: Double = 0.0)
     class Usage(val grid: Double, val solar: Double, val battery: Double, val export: Double, val gridIn: Double) { val total get() = grid + solar + battery }
     fun split(f: Flows): Usage {
@@ -99,16 +134,7 @@ object M3EnergyUsageCard : CardType {
         var setP: (Period) -> Unit = {}
         fun render() {
             val now = System.currentTimeMillis()
-            val today0 = M3Energy.startOfDay(now)
-            val dm = java.text.SimpleDateFormat("d. MMM", I18n.locale)
-            dateLbl.text = when (period.kind) {
-                "day" -> when (period.start) { today0 -> M3.t(ctx, "usage_today") + ", " + dm.format(java.util.Date(period.start))
-                    today0 - 86_400_000L -> M3.t(ctx, "usage_yesterday") + ", " + dm.format(java.util.Date(period.start))
-                    else -> java.text.SimpleDateFormat("EEE, d. MMM", I18n.locale).format(java.util.Date(period.start)) }
-                "week" -> { val last = period.end - 86_400_000L; val sm = Calendar.getInstance().apply { timeInMillis = last }.get(Calendar.MONTH) == Calendar.getInstance().apply { timeInMillis = period.start }.get(Calendar.MONTH)
-                    (if (sm) java.text.SimpleDateFormat("d.", I18n.locale).format(java.util.Date(period.start)) else dm.format(java.util.Date(period.start))) + " – " + dm.format(java.util.Date(last)) }
-                "month" -> java.text.SimpleDateFormat("LLLL yyyy", I18n.locale).format(java.util.Date(period.start))
-                else -> java.text.SimpleDateFormat("yyyy", I18n.locale).format(java.util.Date(period.start)) }
+            dateLbl.text = label(period, M3.t(ctx, "usage_today"), M3.t(ctx, "usage_yesterday"))
             next.alpha = if (shift(period, 1).start > now) 0.35f else 1f
             seg.removeAllViews()
             periods.forEach { k -> val on = k == period.kind

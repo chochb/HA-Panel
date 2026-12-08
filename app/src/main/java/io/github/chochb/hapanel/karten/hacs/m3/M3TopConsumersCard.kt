@@ -16,7 +16,7 @@ import kotlin.math.roundToInt
  */
 object M3TopConsumersCard : CardType {
     override val types = setOf("custom:m3-top-consumers-card")
-    override val specs = mapOf("custom:m3-top-consumers-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "base_fee", "card_background", "card_version", "corners", "currency", "daily_fee", "detail_mode", "entities", "glass_background", "icon", "name", "name_strip", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "palette", "period", "price", "price_entity", "price_quantity_factor", "price_source", "price_unit", "price_unit_label", "radius", "rest_mode", "secondary_text_color", "source", "subtitle", "text_color", "top_count", "unit_mode"]}""")
+    override val specs = mapOf("custom:m3-top-consumers-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "base_fee", "card_background", "card_version", "collection_key", "corners", "currency", "daily_fee", "detail_mode", "entities", "glass_background", "icon", "name", "name_strip", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "palette", "period", "price", "price_entity", "price_quantity_factor", "price_source", "price_unit", "price_unit_label", "radius", "rest_mode", "secondary_text_color", "source", "subtitle", "text_color", "top_count", "unit_mode"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -31,7 +31,12 @@ object M3TopConsumersCard : CardType {
         val f = M3Frame(p, card)
         val accent = M3.color(card.opt("accent_color")) ?: M3.HOME
         val period = card.optString("period", "today")
-        val periodLabel = M3.t(ctx, "top_consumers_period_$period")
+        // collection_key (2.16.0, #111): Zeitraum folgt einer Datumsauswahl (M3-Verbrauchskarte bzw. HA), period = Rückfall
+        val key = M3.str(card, "collection_key")
+        var linked: M3EnergyUsageCard.Period? = null
+        fun periodLabel() = linked?.let { M3EnergyUsageCard.label(it, M3.t(ctx, "top_consumers_period_today"), M3.t(ctx, "top_consumers_period_yesterday")) }
+            ?: M3.t(ctx, "top_consumers_period_$period")
+        val dashNames = HashMap<String, String>()
         val costMode = card.optString("unit_mode") == "cost"
         val cur = M3.str(card, "currency") ?: "EUR"
         val header = M3Header(ctx)
@@ -64,7 +69,7 @@ object M3TopConsumersCard : CardType {
             return src.mapIndexedNotNull { i, (id, o) ->
                 val kwh = data[id] ?: 0.0; if (kwh <= 0) return@mapIndexedNotNull null
                 val st = p.state(id)
-                val nm = o?.optString("name")?.takeIf { it.isNotEmpty() } ?: clean(st?.let { Ha.cardName(JSONObject(), "name", it, id) } ?: Registry.registryName(id) ?: id)
+                val nm = o?.optString("name")?.takeIf { it.isNotEmpty() } ?: dashNames[id] ?: clean(st?.let { Ha.cardName(JSONObject(), "name", it, id) } ?: Registry.registryName(id) ?: id)
                 Row(id, nm, o?.optString("icon")?.takeIf { it.isNotEmpty() } ?: st?.attrs?.optString("icon")?.takeIf { it.isNotEmpty() } ?: "mdi:power-plug",
                     M3.color(o?.opt("color")) ?: palette[i % palette.size], kwh, if (costMode && price != null) kwh * price!! else null)
             }.sortedByDescending { if (costMode) it.cost ?: 0.0 else it.kwh }
@@ -76,7 +81,7 @@ object M3TopConsumersCard : CardType {
                 addView(IconView(ctx, icDp, false).apply { gravity = Gravity.CENTER; set(r.icon, M3.ink(r.color, bg, 3.0), false) }, FrameLayout.LayoutParams(-1, -1))
                 layoutParams = LinearLayout.LayoutParams(ctx.dpi(size), ctx.dpi(size)) } }
         fun render() {
-            header.bind(M3.str(card, "icon") ?: "mdi:trophy-outline", accent, card.optDouble("accent_opacity", 18.0).toFloat(), M3.str(card, "name") ?: M3.t(ctx, "top_consumers_default_name"), periodLabel)
+            header.bind(M3.str(card, "icon") ?: "mdi:trophy-outline", accent, card.optDouble("accent_opacity", 18.0).toFloat(), M3.str(card, "name") ?: M3.t(ctx, "top_consumers_default_name"), periodLabel())
             if (noDevices || (costMode && noPrice)) {
                 empty.text = if (noDevices) M3.t(ctx, "top_consumers_no_device_section") else M3.t(ctx, "cost_no_price_configured")
                 empty.visibility = View.VISIBLE; list.visibility = View.GONE; rest.visibility = View.GONE; compact.visibility = View.GONE; totalN.text = ""; return
@@ -86,9 +91,9 @@ object M3TopConsumersCard : CardType {
             val vis = if (mode == "show_all") all else all.take(top); val rs = if (mode == "show_all") emptyList() else all.drop(top)
             val total = all.sumOf { value(it) }
             val maxV = maxOf(vis.maxOfOrNull { value(it) } ?: 0.0, if (costMode) 0.01 else 1.0)
-            header.sub.text = M3.str(card, "subtitle") ?: "$periodLabel · ${M3.t(ctx, "top_consumers_device_count").replace("{n}", "${all.size}")}"
+            header.sub.text = M3.str(card, "subtitle") ?: "${periodLabel()} · ${M3.t(ctx, "top_consumers_device_count").replace("{n}", "${all.size}")}"
             totalN.text = fmtV(total)
-            empty.text = M3.t(ctx, "top_consumers_empty").replace("{period}", periodLabel)
+            empty.text = M3.t(ctx, "top_consumers_empty").replace("{period}", periodLabel())
             empty.visibility = if (all.isEmpty()) View.VISIBLE else View.GONE
             list.removeAllViews()
             for (r in vis) {
@@ -127,7 +132,7 @@ object M3TopConsumersCard : CardType {
         }
         rest.setOnClickListener { expanded = !expanded; render() }
         fun load() {
-            val (start, end, gran) = M3Energy.window(period)
+            val (start, end, gran) = linked?.let { l -> Triple(l.start, minOf(l.end, System.currentTimeMillis()), if (l.kind == "day") "hour" else "day") } ?: M3Energy.window(period)
             fun withIds(ids: List<String>) {
                 M3Energy.change(p, ids, start, end, gran) { m ->
                     if (m != null) data = m
@@ -136,8 +141,13 @@ object M3TopConsumersCard : CardType {
             }
             if (card.optString("source") == "entities") withIds(cfg.map { it.optString("entity") }.filter { it.isNotEmpty() })
             else M3Energy.sources(p) { s -> val d = s?.devices?.map { it.first } ?: emptyList(); noDevices = s != null && d.isEmpty()
+                s?.devices?.forEach { (id, n) -> if (n != null) dashNames[id] = n }
                 if (d.isEmpty()) render() else withIds(d) }
         }
+        if (key != null) linked = M3EnergyUsageCard.follow(f, key, {
+            val now = System.currentTimeMillis()
+            if (period == "yesterday") M3EnergyUsageCard.periodFor("day", now - 86_400_000L)
+            else M3EnergyUsageCard.periodFor(if (period == "week") "week" else if (period == "month") "month" else "day", now) }) { np -> linked = np; render(); load() }
         render()
         val tick = object : Runnable { override fun run() { load(); f.postDelayed(this, 15 * 60_000L) } }
         f.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {

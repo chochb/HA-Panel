@@ -16,7 +16,7 @@ import java.util.Calendar
  */
 object M3TariffCard : CardType {
     override val types = setOf("custom:m3-tariff-card")
-    override val specs = mapOf("custom:m3-tariff-card" to """{"keys": ["accent_color", "active_tariff", "active_until", "animation", "card_background", "card_version", "corners", "currency", "detail_mode", "glass_background", "history_days", "icon", "notify_advance", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_tariffs", "notify_time", "notify_title", "notify_weekday", "period", "radius", "schedule", "secondary_text_color", "show_history", "tariffs", "text_color", "title"]}""")
+    override val specs = mapOf("custom:m3-tariff-card" to """{"keys": ["accent_color", "active_tariff", "active_until", "animation", "card_background", "card_version", "collection_key", "corners", "currency", "detail_mode", "glass_background", "history_days", "icon", "notify_advance", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_tariffs", "notify_time", "notify_title", "notify_weekday", "period", "radius", "schedule", "secondary_text_color", "show_history", "tariffs", "text_color", "title"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
     private const val DAY = 86_400_000L
@@ -106,7 +106,21 @@ object M3TariffCard : CardType {
 
         // Tag → je Tarif (kWh, Kosten)
         var days: Map<String, List<Pair<Double?, Double?>>>? = null
+        // collection_key (2.16.0, #111): Zeitraum einer Datumsauswahl; Verlauf dann je Stunde/Tag/Monat dieses Zeitraums
+        val key = M3.str(card, "collection_key")
+        var linked: M3EnergyUsageCard.Period? = null
+        var buckets: Pair<List<Long>, List<List<Pair<Double?, Double?>>>>? = null
         var tipDay = -1
+        class Col(val label: String, val name: String, val cells: List<Pair<Double?, Double?>>, val current: Boolean)
+        fun bucketLabel(kind: String, t: Long, i: Int, last: Int): String {
+            val c = Calendar.getInstance().apply { timeInMillis = t }
+            return when (kind) {
+                "day" -> if (i % 6 == 0) "%02d".format(c.get(Calendar.HOUR_OF_DAY)) else ""
+                "week" -> java.text.SimpleDateFormat("EEE", I18n.locale).format(java.util.Date(t))
+                "month" -> if (i % 7 == 0 || (i == last && last % 7 >= 3)) "${c.get(Calendar.DAY_OF_MONTH)}" else ""
+                else -> java.text.SimpleDateFormat("LLLLL", I18n.locale).format(java.util.Date(t))
+            }
+        }
         fun render() {
             val now = Calendar.getInstance()
             val prices = ts.map { price(it) }
@@ -115,8 +129,11 @@ object M3TariffCard : CardType {
             val from = M3Energy.dayKey(when (period) { "week" -> M3Energy.startOfDay(now.timeInMillis).let { val c = Calendar.getInstance().apply { timeInMillis = it }; it - ((c.get(Calendar.DAY_OF_WEEK) + 5) % 7) * DAY }
                 "month" -> Calendar.getInstance().apply { timeInMillis = M3Energy.startOfDay(now.timeInMillis); set(Calendar.DAY_OF_MONTH, 1) }.timeInMillis; else -> M3Energy.startOfDay(now.timeInMillis) })
             val sumK = DoubleArray(ts.size) { Double.NaN }; val sumC = DoubleArray(ts.size) { Double.NaN }
-            days?.forEach { (k, cells) -> if (k >= from) cells.forEachIndexed { i, (kw, co) ->
+            val bk = buckets?.takeIf { linked != null }
+            val periodRows = bk?.second ?: days?.filterKeys { it >= from }?.values?.toList() ?: emptyList()
+            periodRows.forEach { cells -> cells.forEachIndexed { i, (kw, co) ->
                 kw?.let { sumK[i] = (if (sumK[i].isNaN()) 0.0 else sumK[i]) + it }; co?.let { sumC[i] = (if (sumC[i].isNaN()) 0.0 else sumC[i]) + it } } }
+            val loaded = if (linked != null) bk != null else days != null
             val kw = ts.indices.map { if (avail(ts[it]) || !sumK[it].isNaN()) (if (sumK[it].isNaN()) 0.0 else sumK[it]) else 0.0 }
             val sh = shares(kw); val totK = kw.sum()
             val totC = if (sumC.all { it.isNaN() }) null else sumC.filter { !it.isNaN() }.sum()
@@ -131,9 +148,10 @@ object M3TariffCard : CardType {
             val cheapest = if (known.isEmpty()) -1 else prices.indexOf(known.minOrNull())
             val ap = if (idx >= 0) prices[idx] else null
             val save = if (ap != null && known.isNotEmpty() && known.max() > 0 && ap < known.max()) Math.round((known.max() - ap) / known.max() * 100) else null
-            val periodLabel = M3.t(ctx, when (period) { "week" -> "tariff_week"; "month" -> "tariff_month"; else -> "tariff_today" })
+            val periodLabel = linked?.let { M3EnergyUsageCard.label(it, M3.t(ctx, "tariff_today_short"), M3.t(ctx, "tariff_yesterday")) }
+                ?: M3.t(ctx, when (period) { "week" -> "tariff_week"; "month" -> "tariff_month"; else -> "tariff_today" })
             header.bind(M3.str(card, "icon") ?: "mdi:receipt-text-outline", base, 20f, M3.str(card, "title") ?: M3.t(ctx, "tariff_title"),
-                "$periodLabel · ${kwh(if (days != null) totK else null)}")
+                "$periodLabel · ${kwh(if (loaded) totK else null)}")
             header.name.textSize = 16f; header.sub.textSize = 13f
             hero.text = if (totC == null) "–" else android.text.SpannableStringBuilder(M3Energy.currency(totC, cur).replace(sym, "").trim()).apply {
                 val s = length; append(" $sym"); setSpan(android.text.style.AbsoluteSizeSpan(16, true), s, length, 0) }
@@ -170,41 +188,78 @@ object M3TariffCard : CardType {
                     setOnClickListener { M3.str(t, "energy")?.let { M3DetailSheet.open(p, card, it) } } })
             }
             // Verlauf
-            hist.visibility = if (days != null && M3.bool(card, "show_history", true)) View.VISIBLE else View.GONE
-            val d = days ?: return
-            histTitle.text = M3.t(ctx, "tariff_history").replace("{n}", "$histN")
+            hist.visibility = if (loaded && M3.bool(card, "show_history", true)) View.VISIBLE else View.GONE
+            if (!loaded) return
             val today0 = M3Energy.startOfDay(now.timeInMillis)
-            val keys = (0 until histN).map { M3Energy.dayKey(today0 - (histN - 1 - it) * DAY + 12 * 3_600_000L) }
-            val tot = keys.map { k -> d[k]?.sumOf { it.first ?: 0.0 } ?: 0.0 }
+            val nowMs = now.timeInMillis
+            val lp = linked
+            val cols: List<Col> = if (bk != null && lp != null) {
+                val unit = M3EnergyUsageCard.unitOf(lp.kind)
+                val fmt = java.text.SimpleDateFormat(when (unit) { "hour" -> "HH:mm"; "day" -> "EEE, d. MMM"; else -> "LLLL yyyy" }, I18n.locale)
+                histTitle.text = M3EnergyUsageCard.label(lp, M3.t(ctx, "tariff_today_short"), M3.t(ctx, "tariff_yesterday"))
+                bk.first.mapIndexed { i, t -> val nx = bk.first.getOrNull(i + 1) ?: lp.end
+                    Col(bucketLabel(lp.kind, t, i, bk.first.size - 1), fmt.format(java.util.Date(t)), bk.second[i], t <= nowMs && nowMs < nx) }
+            } else {
+                val d = days ?: return
+                histTitle.text = M3.t(ctx, "tariff_history").replace("{n}", "$histN")
+                val wd = java.text.SimpleDateFormat("EEE", I18n.locale)
+                (0 until histN).map { di -> val t = today0 - (histN - 1 - di) * DAY + 12 * 3_600_000L; val isToday = di == histN - 1
+                    val lbl = if (isToday) M3.t(ctx, "tariff_today_short") else wd.format(java.util.Date(t))
+                    Col(lbl, lbl, d[M3Energy.dayKey(t)] ?: emptyList(), isToday) }
+            }
+            val n = cols.size; val dense = n > 12
+            val gap = ctx.dpi(if (dense) 2 else 8)
+            val hourly = lp?.kind == "day" && bk != null
+            val tot = cols.map { c -> c.cells.sumOf { it.first ?: 0.0 } }
             val mx = Math.max(0.0001, tot.maxOrNull() ?: 0.0)
             val order = ts.indices.sortedWith(compareByDescending<Int> { prices[it] ?: Double.NEGATIVE_INFINITY }.thenBy { it })
-            val wd = java.text.SimpleDateFormat("EEE", I18n.locale)
+            fun kwhD(v: Double?) = if (v == null || v.isNaN()) "–" else java.text.NumberFormat.getNumberInstance(I18n.locale).apply { val dg = if (hourly) 2 else 1; minimumFractionDigits = dg; maximumFractionDigits = dg }.format(v) + " kWh"
             bars.removeAllViews(); labels.removeAllViews()
-            keys.forEachIndexed { di, k ->
-                val isToday = di == histN - 1
-                val cells = d[k] ?: emptyList()
+            cols.forEachIndexed { di, c ->
+                val cells = c.cells
                 val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.BOTTOM }
                 val stack = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
                 var first = true
                 for (i in order) { val v = cells.getOrNull(i)?.first ?: 0.0; if (v <= 0 || tot[di] <= 0) continue
-                    stack.addView(View(ctx).apply { background = M3.rounded(if (isToday) strong[i] else muted[i], 10f, ctx); minimumHeight = ctx.dpi(3) },
-                        LinearLayout.LayoutParams(-1, 0, v.toFloat()).apply { if (!first) topMargin = ctx.dpi(3) }); first = false }
+                    stack.addView(View(ctx).apply { background = M3.rounded(if (c.current) strong[i] else muted[i], if (dense) 3f else 10f, ctx); minimumHeight = ctx.dpi(if (dense) 2 else 3) },
+                        LinearLayout.LayoutParams(-1, 0, (v / tot[di]).toFloat()).apply { if (!first) topMargin = ctx.dpi(if (dense) 1 else 3) }); first = false }
                 val h = Math.max(ctx.dpi(4), (ctx.dpi(150) * tot[di] / mx).toInt())
                 col.addView(stack, LinearLayout.LayoutParams(-1, h))
                 col.setOnClickListener {
                     tipDay = if (tipDay == di) -1 else di
                     tip.visibility = if (tipDay >= 0) View.VISIBLE else View.GONE
-                    tip.text = ts.indices.joinToString("\n") { i -> "● ${M3.str(ts[i], "short") ?: ts[i].optString("name")}   ${kwh(cells.getOrNull(i)?.first)}   ${money(cells.getOrNull(i)?.second)}" }
+                    tip.text = (if (bk != null) c.name + "\n" else "") +
+                        ts.indices.joinToString("\n") { i -> "● ${M3.str(ts[i], "short") ?: ts[i].optString("name")}   ${kwhD(cells.getOrNull(i)?.first)}   ${money(cells.getOrNull(i)?.second)}" }
                 }
-                bars.addView(col, LinearLayout.LayoutParams(0, -1, 1f).apply { if (di > 0) marginStart = ctx.dpi(8) })
-                labels.addView(M3.text(ctx, 12f, if (isToday) 700 else 400).apply { gravity = Gravity.CENTER; if (!isToday) alpha = 0.7f
-                    text = if (isToday) M3.t(ctx, "tariff_today_short") else wd.format(java.util.Date(today0 - (histN - 1 - di) * DAY + 12 * 3_600_000L)) },
-                    LinearLayout.LayoutParams(0, -2, 1f).apply { if (di > 0) marginStart = ctx.dpi(8) })
+                bars.addView(col, LinearLayout.LayoutParams(0, -1, 1f).apply { if (di > 0) marginStart = gap })
+                labels.addView(M3.text(ctx, if (dense) 10f else 12f, if (c.current) 700 else 400).apply { gravity = Gravity.CENTER; if (!c.current) alpha = 0.7f
+                    text = c.label.ifEmpty { "\u00a0" }; if (dense) { maxLines = 1; ellipsize = null; setHorizontallyScrolling(false) } },
+                    LinearLayout.LayoutParams(0, -2, 1f).apply { if (di > 0) marginStart = gap })
             }
         }
         var lastFetch = 0L
+        fun fetchLinked(lp: M3EnergyUsageCard.Period) {
+            val unit = M3EnergyUsageCard.unitOf(lp.kind)
+            val starts = M3EnergyUsageCard.buckets(lp)
+            val end = minOf(lp.end, System.currentTimeMillis())
+            val res = arrayOfNulls<Triple<Map<Long, Double>?, Map<Long, Double>?, Map<Long, Double>?>>(ts.size)
+            var left = ts.size
+            ts.forEachIndexed { i, t ->
+                val e = M3.str(t, "energy"); val c = M3.str(t, "cost"); val pr = t.opt("price") as? String
+                var parts = 3; var en: Map<Long, Double>? = null; var co: Map<Long, Double>? = null; var pm: Map<Long, Double>? = null
+                fun done() { if (--parts > 0) return; res[i] = Triple(en, co, pm); if (--left > 0) return
+                    if (linked !== lp) return
+                    val cells = starts.map { s0 -> ts.indices.map { j -> val r = res[j]; val kw = r?.first?.get(s0); val cs = r?.second?.get(s0)
+                        if (cs != null) kw to cs else { val pp = r?.third?.get(s0) ?: price(ts[j]); kw to (if (kw != null && pp != null) kw * pp else null) } } }
+                    buckets = starts to cells; render() }
+                if (e != null) M3Energy.bucketSeries(p, listOf(e), lp.start, end, unit, "change") { en = it; done() } else done()
+                if (c != null) M3Energy.bucketSeries(p, listOf(c), lp.start, end, unit, "change") { co = it; done() } else done()
+                if (pr != null) M3Energy.bucketSeries(p, listOf(pr), lp.start, end, unit, "mean") { pm = it; done() } else done()
+            }
+        }
         fun fetch() {
             lastFetch = System.currentTimeMillis()
+            linked?.let { fetchLinked(it); return }
             val now = System.currentTimeMillis()
             val histStart = M3Energy.startOfDay(now - (histN - 1) * DAY)
             val ps = when (period) { "month" -> Calendar.getInstance().apply { timeInMillis = M3Energy.startOfDay(now); set(Calendar.DAY_OF_MONTH, 1) }.timeInMillis
@@ -228,6 +283,8 @@ object M3TariffCard : CardType {
                 if (pr != null) M3Energy.daySeries(p, listOf(pr), start, now, "mean") { pm = it; done() } else done()
             }
         }
+        if (key != null) linked = M3EnergyUsageCard.follow(f, key, { M3EnergyUsageCard.periodFor(if (period in setOf("week", "month")) period else "day", System.currentTimeMillis()) }) { np ->
+            linked = np; buckets = null; tipDay = -1; tip.visibility = View.GONE; render(); fetch() }
         render(); fetch()
         val ids = (listOfNotNull(activeEnt, M3.str(card, "active_until")) + ts.flatMap { listOfNotNull(M3.str(it, "energy"), it.opt("price") as? String, M3.str(it, "cost")) }).distinct()
         ids.forEach { p.bind(it) { if (System.currentTimeMillis() - lastFetch > 5 * 60_000) fetch() else render() } }
