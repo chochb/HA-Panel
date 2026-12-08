@@ -37,7 +37,8 @@ wird nicht von Hand installiert.
   nativ aus demselben YAML – Licht, Klima, Wetter, Räume, Medien, Energie, Sicherheit, Saugroboter, Fernbedienung,
   3D-Drucker, Auto, Navigationsleiste und mehr ([Details und bekannte Lücken](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/M3-Cards.md)).
 - Custom Cards: Mushroom (alle Karten), Bubble Card, button-card, clock-weather-card, vacuum-card,
-  berlin-transport-card; weitere Kartentypen als JSON-[Kartenpakete](cards/README.md).
+  berlin-transport-card; in der Beta 2.49b1 außerdem hourly-weather, atomic-calendar-revive, week-planner-card und
+  advanced-camera-card/frigate-card (Live-Bild); weitere Kartentypen als JSON-[Kartenpakete](cards/README.md).
 - HA-Themes, Hell/Dunkel, eigene Symbolsätze.
 - Wischen zwischen Ansichten mit dem Finger, Notch mit der Zielseite; Zoom in 5-%-Stufen (X2/X2i bis 170 %),
   Titelleiste ein/aus, Startseite nach dem Aufwecken.
