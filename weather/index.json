@@ -1,5 +1,5 @@
 {
- "version": 1,
+ "version": 2,
  "photo": {
   "sunny": [
    "photo/sunny-1.jpg",
@@ -8,7 +8,6 @@
    "photo/sunny-4.jpg"
   ],
   "clear-night": [
-   "photo/clear-night-1.jpg",
    "photo/clear-night-2.jpg",
    "photo/clear-night-3.jpg",
    "photo/clear-night-4.jpg"
@@ -20,7 +19,6 @@
    "photo/partlycloudy-4.jpg"
   ],
   "cloudy": [
-   "photo/cloudy-2.jpg",
    "photo/cloudy-3.jpg",
    "photo/fog-2.jpg"
   ],
@@ -31,7 +29,6 @@
    "photo/fog-4.jpg"
   ],
   "rainy": [
-   "photo/rainy-1.jpg",
    "photo/rainy-2.jpg",
    "photo/rainy-3.jpg",
    "photo/rainy-4.jpg"
@@ -64,16 +61,14 @@
    "photo/snowy-2.jpg"
   ],
   "hail": [
-   "photo/hail-1.jpg",
-   "photo/rainy-2.jpg"
+   "photo/rainy-2.jpg",
+   "photo/lightning-3.jpg"
   ],
   "windy": [
-   "photo/windy-1.jpg",
    "photo/partlycloudy-1.jpg",
    "photo/partlycloudy-4.jpg"
   ],
   "windy-variant": [
-   "photo/windy-1.jpg",
    "photo/partlycloudy-1.jpg",
    "photo/partlycloudy-4.jpg"
   ],
