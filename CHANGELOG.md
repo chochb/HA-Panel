@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.50b2 (beta)
+
+- Sonoff NSPanel Pro 120: screen off by touch is now instant – HA Panel uses Android's "lock screen" right (device
+  admin, only the force-lock policy; set by integration 2.4.3b2 via adb) instead of the adb detour. Without that right
+  the 2.50b1 way stays. ([#15](https://github.com/chochb/HA-Panel/issues/15))
+
 ## 2.50b1 (beta)
 
 - Sonoff NSPanel Pro 120 and other displays without permission to sleep: turning the screen off by touch now switches

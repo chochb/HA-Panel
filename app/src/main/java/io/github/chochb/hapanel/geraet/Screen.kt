@@ -276,6 +276,11 @@ object Screen : SensorEventListener {
             // ab 1.62: zuerst goToSleep (Backlight wirklich 0); Rückfall: Timeout + „wach beim Laden“ (1.60/1.61)
             val pm = a.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
             if (powerCall(pm, "goToSleep")) { AppLog.add("Bildschirm aus: goToSleep"); sleepViaAdb = false; return }
+            // ab 2.50b2 (#15): Geräteadministrator (force-lock, per adb vergeben) schaltet sofort ab, ohne Umweg über adb
+            if (AdminReceiver.active(a) && runCatching {
+                    a.runOnUiThread { if (android.os.Build.VERSION.SDK_INT >= 27) a.setShowWhenLocked(true) }
+                    (a.getSystemService(Context.DEVICE_POLICY_SERVICE) as android.app.admin.DevicePolicyManager).lockNow(); true
+                }.getOrElse { AppLog.add("lockNow: ${it.message}"); false }) { AppLog.add("Bildschirm aus: lockNow"); sleepViaAdb = false; return }
             // ab 2.50b1 (#15): ohne goToSleep zählt Androids Timeout (mind. 10 s) ab der letzten Berührung – nach „aus“ per
             // Touch blieb das Bild so lange schwarz mit Licht an. Die Integration schickt dann per adb KEYCODE_SLEEP.
             sleepViaAdb = true

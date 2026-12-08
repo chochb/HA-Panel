@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ab 2.50b2: nur „Bildschirm sperren“ (lockNow = Display sofort aus), vergibt die Integration per adb auf dem NSPanel Pro -->
+<device-admin>
+    <uses-policies>
+        <force-lock />
+    </uses-policies>
+</device-admin>

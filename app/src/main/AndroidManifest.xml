@@ -72,6 +72,18 @@
                 <action android:name="io.github.chochb.hapanel.STARGATE" />
             </intent-filter>
         </receiver>
+        <!-- ab 2.50b2: Display sofort aus per lockNow (nur force-lock), aktiv nur per adb auf dem NSPanel Pro -->
+        <receiver
+            android:name=".AdminReceiver"
+            android:exported="true"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
         <!-- ab 1.54: Rückfall adb in eigenem Prozess (AdbCtl.kt) -->
         <receiver
             android:name=".AdbGuardReceiver"
