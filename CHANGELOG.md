@@ -3,6 +3,27 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.48 (2026-12-08)
+
+Stable release of 2.48b1–2.48b5 (needs integration 2.4.1):
+
+- Screensaver: no more black screen without a photo after the saver was closed and reopened quickly (e.g. by
+  proximity).
+- Settings page: “Dynamic badges” is now called “Live badges”, as in the Home Assistant sidebar (7 languages); new
+  help dialogs and setup instructions per device type come with the integration.
+- Original interface (eWeLink, tablet launcher): HA Panel no longer takes the screen back when Android starts it as
+  home screen; it hands over to the stored original home instead. ([#15](https://github.com/chochb/HA-Panel/issues/15))
+- Sonoff NSPanel Pro 86 Gen2 (**experimental**, not yet confirmed on real hardware): both relays as switches in
+  Home Assistant; they can be turned off per display under *Features*. ([#15](https://github.com/chochb/HA-Panel/issues/15))
+- Includes the 2.47.1 fix (Diagnostics › *Findings* available again).
+
+## 2.47.1 (2026-12-07)
+
+- Fix: Diagnostics › *Findings* was "not available" on every display since 2.47. Three M3 card specs (appliance,
+  button, camera) were broken JSON, so the app could not report its capabilities and the integration stopped checking
+  dashboards. Specs repaired; a broken spec now only affects its own card, and a unit test checks all specs.
+  ([#15](https://github.com/chochb/HA-Panel/issues/15))
+
 ## 2.48b5 (beta)
 
 - Sonoff NSPanel Pro 86 Gen2: the relay switches appear again after a reboot. The integration (2.4.1b3) switches the
