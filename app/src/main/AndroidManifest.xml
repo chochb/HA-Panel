@@ -70,6 +70,7 @@
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="io.github.chochb.hapanel.STARGATE" />
+                <action android:name="io.github.chochb.hapanel.ADMIN_OFF" />
             </intent-filter>
         </receiver>
         <!-- ab 2.50b2: Display sofort aus per lockNow (nur force-lock), aktiv nur per adb auf dem NSPanel Pro -->
