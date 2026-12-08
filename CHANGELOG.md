@@ -3,6 +3,11 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.51b5 (beta)
+
+- Weather animation "windy" redone: gusts that swell and ease off, cloud wisps racing across the sky, dust and seeds
+  in three depths with motion blur, faint haze veils; no more drawn lines and leaves.
+
 ## 2.51b4 (beta)
 
 - Statistics graph and history graph: `logarithmic_scale` is supported (base 10, ticks per power of ten, values ≤ 0 are

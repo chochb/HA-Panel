@@ -96,8 +96,9 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
     private class Hit(var x: Float, var y: Float, val x0: Float, val y0: Float, val r: Float, var vx: Float, var vy: Float) { var t = 0f; var left = false }
     private class Star(val x: Float, val y: Float, val r: Float, val f: Float, val ph: Float)
     private class Speck(val x: Float, val y: Float, val r: Float, val smear: Boolean)
-    private class Gust { var x = 0f; var y = 0f; var l = 0f; var v = 0f; var ph = 0f; var a = 0f; var amp = 0f }
-    private class Leaf { var x = 0f; var y = 0f; var v = 0f; var vy = 0f; var rot = 0f; var spin = 0f; var s = 0f; var col = 0; var ph = 0f }
+    /** ab 2.51b5 (Windig neu): Staub/Samen in drei Tiefen, zarte Dunstschleier */
+    private class Mote(var x: Float, var y: Float, val r: Float, val v: Float, val a: Float, val z: Int, val ph: Float)
+    private class Veil { var x = 0f; var y = 0f; var w = 0f; var h = 0f; var v = 0f; var a = 0f; var ph = 0f }
     private class Shadow(var x: Float, val y: Float, val w: Float, val v: Float)
     private class Bolt(val pts: FloatArray, val br: List<FloatArray>) { var t = 0f }
 
@@ -110,8 +111,11 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
     private val hits = ArrayList<Hit>()
     private val starList = ArrayList<Star>()
     private val specks = ArrayList<Speck>()
-    private val gusts = ArrayList<Gust>()
-    private val leaves = ArrayList<Leaf>()
+    private val motes = ArrayList<Mote>()
+    private val veils = ArrayList<Veil>()
+    private var gust = 0.5f
+    private val windX = FloatArray(2)
+    private var wisps: List<Bitmap>? = null
     private val shadows = ArrayList<Shadow>()
     private var bolt: Bolt? = null
     private var flash = 0f
@@ -140,6 +144,8 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
     private val dot: Bitmap by lazy { sprite(64) { cv, s -> opaque().shader = RadialGradient(s / 2f, s / 2f, s / 2f, intArrayOf(Color.WHITE, Color.argb(153, 255, 255, 255), Color.TRANSPARENT), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP); cv.drawCircle(s / 2f, s / 2f, s / 2f, paint); paint.shader = null } }
     private val streak: Bitmap by lazy { Bitmap.createBitmap(4, 64, Bitmap.Config.ARGB_8888).also { b ->
         val cv = Canvas(b); opaque().shader = LinearGradient(0f, 0f, 0f, 64f, Color.TRANSPARENT, Color.WHITE, Shader.TileMode.CLAMP); cv.drawRect(0f, 0f, 4f, 64f, paint); paint.shader = null } }
+    private val hstreak: Bitmap by lazy { Bitmap.createBitmap(64, 4, Bitmap.Config.ARGB_8888).also { b ->
+        val cv = Canvas(b); opaque().shader = LinearGradient(0f, 0f, 64f, 0f, Color.TRANSPARENT, Color.WHITE, Shader.TileMode.CLAMP); cv.drawRect(0f, 0f, 64f, 4f, paint); paint.shader = null } }
     private val band: Bitmap by lazy { Bitmap.createBitmap(64, 1, Bitmap.Config.ARGB_8888).also { b ->
         val cv = Canvas(b); opaque().shader = LinearGradient(0f, 0f, 64f, 0f, intArrayOf(Color.TRANSPARENT, Color.WHITE, Color.TRANSPARENT), null, Shader.TileMode.CLAMP); cv.drawRect(0f, 0f, 64f, 1f, paint); paint.shader = null } }
     /** Tropfen ohne Bild: Füllung, dunkle Sichel oben, heller Rand unten, Glanzpunkt (wie echte Glastropfen, rainy-4.jpg) */
@@ -217,7 +223,7 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
     // ---------- Aufbau je Wetter ----------
     private fun seed() {
         layers.clear(); curtains.clear(); beads.clear(); drops.clear(); flakes.clear(); stuck.clear(); hits.clear()
-        starList.clear(); specks.clear(); gusts.clear(); leaves.clear(); shadows.clear(); bolt = null; flash = 0f; shootT = -1f
+        starList.clear(); specks.clear(); motes.clear(); veils.clear(); shadows.clear(); bolt = null; flash = 0f; shootT = -1f
         condBmp = null; condCv = null; frosted = null; frost = null
         last = 0L; seeded = false
         W = width.toFloat(); H = height.toFloat()
@@ -255,11 +261,14 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
         if (dust) repeat((160 * q).toInt()) { specks += Speck(r() * W, r() * H, (0.6f + r() * r() * 2.6f) * dens, r() < 0.08f) }
         if (stars) seedStars()
         if (windy) {
-            repeat((18 * q).toInt().coerceAtLeast(8)) { gusts += Gust().also { g -> resetGust(g, r() * W) } }
-            repeat(10) { leaves += Leaf().also { l -> resetLeaf(l, r() * W) } }
+            for ((n, r0, r1, v, a, z) in listOf(Spec(260, 0.6f, 1.1f, 260f, 0.3f, 0f), Spec(90, 1f, 2f, 520f, 0.42f, 1f), Spec(10, 3f, 6f, 950f, 0.18f, 2f)))
+                repeat((n * q).toInt().coerceAtLeast(5)) { motes += Mote(r() * W, r() * H, (r0 + r() * (r1 - r0)) * dens, v * (0.7f + r() * 0.6f) * dens, a, z.toInt(), r() * 6) }
+            repeat(7) { veils += Veil().also { u -> resetVeil(u, r() * W) } }
+            // Wolkenfetzen: Rauschtextur oben dicht, nach unten weg
+            wisps = wisps ?: listOf(fogBitmap(11, 256, 192, 3, 4, 0.9f, 0.1f), fogBitmap(23, 256, 192, 2, 3, 0.8f, 0f))
         }
         if (c == "cloudy" || windy || (c == "partlycloudy" && !night)) repeat(5) {
-            shadows += Shadow(r() * W * 1.4f - W * 0.2f, H * (0.35f + r() * 0.6f), (300 + r() * 400) * dens, (10 + r() * 12) * dens * (if (windy) 3 else 1))
+            shadows += Shadow(r() * W * 1.4f - W * 0.2f, H * (0.35f + r() * 0.6f), (300 + r() * 400) * dens, (10 + r() * 12) * dens * (if (windy) 4 else 1))
         }
         seeded = true
         // Vorlauf: Scheibe schon benetzt, Tropfen unterwegs (wie im Mockup warm=8)
@@ -314,12 +323,7 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
         d.x = r() * W; d.y = y; d.r = (3 + r() * r() * 7) * dens; d.vy = 0f; d.slide = false; d.wob = r() * 6; d.acc = 0f; d.born = 0f; d.pn = 0; d.ph = 0
     }
     private fun resetStuck(k: Stuck, age: Float) { k.x = r() * W; k.y = r() * H; k.r = (6 + r() * 9) * dens; k.age = age; k.life = 7 + r() * 6; k.rot = r() * 6 }
-    private fun resetGust(u: Gust, x: Float) { u.x = x; u.y = H * (0.1f + r() * 0.8f); u.l = (120 + r() * 260) * dens; u.v = (500 + r() * 500) * dens; u.ph = r() * 6; u.a = 0.14f + r() * 0.14f; u.amp = (8 + r() * 20) * dens }
-    private fun resetLeaf(l: Leaf, x: Float) {
-        l.x = x; l.y = H * (0.1f + r() * 0.8f); l.v = (260 + r() * 320) * dens; l.vy = (r() - 0.4f) * 60 * dens; l.rot = r() * 6; l.spin = (r() - 0.5f) * 10
-        l.s = (8 + r() * 9) * dens; l.col = if (r() < 0.5f) Color.rgb(120, 90, 40) else Color.rgb(90, 110, 40); l.ph = r() * 6
-    }
-
+    private fun resetVeil(u: Veil, x: Float) { u.x = x; u.y = H * (0.15f + r() * 0.75f); u.w = (300 + r() * 500) * dens; u.h = (14 + r() * 40) * dens; u.v = (700 + r() * 500) * dens; u.a = 0.035f + r() * 0.05f; u.ph = r() * 6 }
     // ---------- Bewegung ----------
     private fun step(dt: Float) {
         val rk = rainK; val wd = wind
@@ -355,11 +359,16 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
             if (shootT >= 0f) { shootT += dt; if (shootT > 0.9f) shootT = -1f }
         }
         if (windy) {
-            for (u in gusts) { u.x += u.v * dt; if (u.x - u.l > W) resetGust(u, -r() * W * 0.5f) }
-            for (l in leaves) {
-                l.x += l.v * dt; l.y += (l.vy + sin(simT / 0.3 + l.ph).toFloat() * 40 * dens) * dt; l.rot += l.spin * dt
-                if (l.x > W + 30) resetLeaf(l, -30 - r() * W * 0.8f)
+            // Böen: langsames An- und Abschwellen, nie ganz still
+            val tt = simT * 1000
+            gust = (0.55 + 0.3 * sin(tt / 2900) * sin(tt / 1300 + 1.3) + 0.25 * sin(tt / 5100 + 2)).toFloat().coerceIn(0.15f, 1f)
+            val k = 0.35f + gust * 0.9f
+            for (m in motes) {
+                m.x += m.v * k * dt; m.y += sin(tt / 700 + m.ph + m.x * 0.004f / dens).toFloat() * 30 * dens * dt
+                if (m.x - 60 > W) { m.x = -r() * 80; m.y = r() * H }
             }
+            for (u in veils) { u.x += u.v * k * dt; if (u.x - u.w > W) resetVeil(u, -u.w - r() * W * 0.4f) }
+            wisps?.let { ws -> for (i in 0..1) { val kk = W * 1.4f / ws[i].width; windX[i] = (windX[i] + (if (i == 1) 1.6f else 1f) * k * 60 * dens * dt) % (ws[i].width * kk) } }
         }
         for (s in shadows) { s.x += s.v * dt; if (s.x - s.w > W) s.x = -s.w * 1.2f }
         for (b in beads) b.a = min(1f, b.a + dt * 8)
@@ -540,17 +549,34 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
             for (f in flakes) { paint.color = Color.argb((f.a * 255).toInt(), 240, 248, 255); cv.drawCircle(f.x, f.y, f.r, paint) }
         }
         if (windy) {
-            strokePaint.color = Color.WHITE; strokePaint.strokeWidth = 1.6f * dens
-            for (u in gusts) {
-                path.reset()
-                for (i in 0..20) { val x = u.x - u.l + u.l * i / 20; val y = u.y + sin(x * 0.012f / dens + u.ph + t / 0.7).toFloat() * u.amp; if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }
-                strokePaint.alpha = (u.a * 255).toInt(); cv.drawPath(path, strokePaint)
+            val k = 0.35f + gust * 0.9f
+            // Wolkenfetzen ziehen schnell durch den Himmel
+            wisps?.let { ws ->
+                for (i in 0..1) {
+                    val bm = ws[i]; val kk = W * 1.4f / bm.width
+                    fogM.setScale(kk, kk * 0.55f); fogM.postTranslate(windX[i] - bm.width * kk, -H * 0.05f)
+                    val sh = BitmapShader(bm, Shader.TileMode.REPEAT, Shader.TileMode.CLAMP); sh.setLocalMatrix(fogM)
+                    fogPaint.shader = sh; fogPaint.colorFilter = if (night || phase == "night") PorterDuffColorFilter(Color.rgb(64, 70, 86), PorterDuff.Mode.MULTIPLY) else null
+                    fogPaint.alpha = ((if (i == 0) 0.16f else 0.11f) * (0.55f + gust * 0.65f) * 255).toInt()
+                    cv.drawRect(0f, 0f, W, H * 0.75f, fogPaint)
+                }
+                fogPaint.shader = null
             }
-            strokePaint.alpha = 255
-            for (l in leaves) {
-                cv.save(); cv.translate(l.x, l.y); cv.rotate(Math.toDegrees(l.rot.toDouble()).toFloat()); cv.scale(1f, abs(sin(l.rot * 1.7f)) * 0.8f + 0.2f)
-                paint.color = (l.col and 0x00FFFFFF) or (230 shl 24); cv.drawOval(-l.s, -l.s * 0.45f, l.s, l.s * 0.45f, paint); cv.restore()
+            // Dunstschleier: lange, sehr zarte Bänder
+            for (u in veils) {
+                val y = u.y + sin(t / 2.2 + u.ph).toFloat() * 18 * dens
+                bmpPaint.colorFilter = tint(Color.rgb(235, 238, 242)); bmpPaint.alpha = (u.a * (0.5f + gust) * 255).toInt().coerceAtMost(255)
+                rect.set(u.x - u.w, y - u.h, u.x + u.w, y + u.h); cv.drawBitmap(dot, null, rect, bmpPaint)
             }
+            // Staub/Samen: Schliere = Weg in 1/30 s, nahe groß und unscharf
+            bmpPaint.colorFilter = tint(Color.rgb(240, 235, 220))
+            for (m in motes) {
+                if (m.z == 2) continue
+                val len = m.v * k / 30 + m.r
+                bmpPaint.alpha = (m.a * 255).toInt(); rect.set(m.x - len, m.y - m.r, m.x, m.y + m.r); cv.drawBitmap(hstreak, null, rect, bmpPaint)
+            }
+            bmpPaint.colorFilter = null; bmpPaint.alpha = 255
+            for (m in motes) if (m.z == 2) soft(cv, m.x, m.y, m.r * 1.6f, Color.rgb(240, 235, 220), m.a)
         }
     }
 
