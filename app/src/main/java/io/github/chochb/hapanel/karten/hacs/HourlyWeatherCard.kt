@@ -65,7 +65,7 @@ object HourlyWeatherCard : CardType {
     }
 
     @SuppressLint("ViewConstructor")
-    private class HourlyView(private val p: Panel, private val card: JSONObject, private val id: String) : LinearLayout(p.act) {
+    private class HourlyView(private val p: Panel, private val card: JSONObject, private val eid: String) : LinearLayout(p.act) {
         private val segs = card.optInt("num_segments", 12).coerceIn(1, 48)
         private val offset = card.optInt("offset", 0).coerceAtLeast(0)
         private val spacing = card.optInt("label_spacing", 2).coerceIn(1, 24)
@@ -81,24 +81,24 @@ object HourlyWeatherCard : CardType {
             addView(title, LayoutParams(MATCH, WRAP).apply { bottomMargin = context.dpi(8) })
             addView(bar, LayoutParams(MATCH, WRAP))
             val tap = card.optJSONObject("tap_action")
-            if (p.actionOf(tap, "more-info") != "none") { isClickable = true; setOnClickListener { p.run(tap, id, "more-info") } }
-            p.bind(id) { bindTitle() }
+            if (p.actionOf(tap, "more-info") != "none") { isClickable = true; setOnClickListener { p.run(tap, eid, "more-info") } }
+            p.bind(eid) { bindTitle() }
             val type = card.optString("forecast_type", "hourly").ifEmpty { "hourly" }
             p.subscription { c ->
-                c.subscribe(JSONObject().put("type", "weather/subscribe_forecast").put("forecast_type", type).put("entity_id", id)) { ev ->
+                c.subscribe(JSONObject().put("type", "weather/subscribe_forecast").put("forecast_type", type).put("entity_id", eid)) { ev ->
                     fc = ev.optJSONArray("forecast"); bar.rebuild()
                 }
             }
         }
 
         private fun bindTitle() {
-            val st = p.state(id)
-            val name = if (card.has("name")) card.optString("name") else st?.let { Ha.friendly(it, id) } ?: id
+            val st = p.state(eid)
+            val name = if (card.has("name")) card.optString("name") else st?.let { Ha.friendly(it, eid) } ?: eid
             title.text = name
             title.visibility = if (name.isEmpty()) GONE else VISIBLE
         }
 
-        private fun label(cond: String): String = Registry.translateState(id, cond, "") ?: if (I18n.de) Ha.COND[cond] ?: cond else cond
+        private fun label(cond: String): String = Registry.translateState(eid, cond, "") ?: if (I18n.de) Ha.COND[cond] ?: cond else cond
 
         private fun parse(s: String): Date? = try {
             java.time.OffsetDateTime.parse(s).toInstant().let { Date.from(it) }
@@ -207,14 +207,14 @@ object HourlyWeatherCard : CardType {
                     if (showDate) row(d?.let { df.format(it) } ?: "", small, C.DIM)
                     if (!hideTemps) row(h.optDouble("temperature").takeIf { !it.isNaN() }?.let { fmtTemp(it) } ?: "", txt, C.TEXT)
                     if (wind) row(h.optDouble("wind_speed").takeIf { !it.isNaN() }?.let { ws ->
-                        val unit = p.state(id)?.attrs?.optString("wind_speed_unit").orEmpty()
+                        val unit = p.state(eid)?.attrs?.optString("wind_speed_unit").orEmpty()
                         val dir = h.opt("wind_bearing")?.let { bearing(it) }.orEmpty()
                         "${ws.roundToInt()} $unit $dir".trim()
                     } ?: "", small, C.DIM)
                     if (amount || prob) {
                         val parts = ArrayList<String>()
                         if (amount) h.optDouble("precipitation").takeIf { !it.isNaN() && it > 0 }?.let { mm ->
-                            parts += "${String.format(I18n.locale, "%.1f", mm)} ${p.state(id)?.attrs?.optString("precipitation_unit").orEmpty()}".trim()
+                            parts += "${String.format(I18n.locale, "%.1f", mm)} ${p.state(eid)?.attrs?.optString("precipitation_unit").orEmpty()}".trim()
                         }
                         if (prob) h.optDouble("precipitation_probability").takeIf { !it.isNaN() }?.let { parts += "${it.roundToInt()} %" }
                         row(parts.joinToString(" "), small, C.DIM)
