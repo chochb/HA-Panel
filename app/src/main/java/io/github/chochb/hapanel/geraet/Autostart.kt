@@ -85,12 +85,22 @@ object Autostart {
 }
 
 const val ACTION_STARGATE = "io.github.chochb.hapanel.STARGATE"
+const val ACTION_ADMIN_OFF = "io.github.chochb.hapanel.ADMIN_OFF"
 
 class AutostartReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         AppLog.init(ctx)
         AdbCtl.schedule(ctx)  // Rückfall adb nach Neustart/Update neu planen (auch ohne Autostart)
         // ab 2.11 (HP-088): Stargate-Modus per adb (am broadcast -a io.github.chochb.hapanel.STARGATE --ez on true|false)
+        // ab 2.50b2: Geräteadministrator abgeben (vor „pm uninstall“; dpm remove-active-admin geht nur bei Test-Apps)
+        if (intent.action == ACTION_ADMIN_OFF) {
+            runCatching {
+                (ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as android.app.admin.DevicePolicyManager)
+                    .removeActiveAdmin(AdminReceiver.component(ctx))
+            }.onFailure { AppLog.add("Geräteadministrator: ${it.message}") }
+            AppLog.add("Geräteadministrator abgegeben")
+            return
+        }
         if (intent.action == ACTION_STARGATE) {
             val on = intent.getBooleanExtra("on", true)
             AdbCtl.setStargate(ctx, on, intent.getStringExtra("home"))   // ab 2.48b2: --es home pkg/activity (non-Shelly)

@@ -3,6 +3,76 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.51 (2026-12-08)
+
+Stable release of 2.50b1–2.51b5:
+
+- Screensaver: **weather behind glass** (inspired by Apple Weather). Photo → weather in depth → clear glass pane →
+  clock and infos. Rain in three depths with drops on the glass that slide, merge and refract the photo; snow with
+  crystals melting on the glass; hail bouncing off; lightning; fogged-up glass; sun rays, lens flares and dust in the
+  light; stars and shooting stars; gusts with cloud wisps for windy. The photo is tinted per weather. Android 8 devices
+  use half the particles and 20 fps. "Test weather" now shows the test weather in the weather line too.
+- Weather photos (repository): five unfitting photos replaced, two rain photos and one overcast photo added (CC0).
+- Statistics graph and history graph: `logarithmic_scale` ([#15](https://github.com/chochb/HA-Panel/issues/15)).
+- Sonoff NSPanel Pro (now supported; Gen2 relays experimental), 120: screen off by touch switches the backlight off right away (device admin
+  "lock screen" right, set by integration 2.4.3 or later via adb; fallback via adb), no black picture with backlight on, waking
+  shortly after works, HA Panel shows above Android's lock screen ([#15](https://github.com/chochb/HA-Panel/issues/15)).
+
+## 2.51b5 (beta)
+
+- Weather animation "windy" redone: gusts that swell and ease off, cloud wisps racing across the sky, dust and seeds
+  in three depths with motion blur, faint haze veils; no more drawn lines and leaves.
+
+## 2.51b4 (beta)
+
+- Statistics graph and history graph: `logarithmic_scale` is supported (base 10, ticks per power of ten, values ≤ 0 are
+  left out like in Home Assistant) (#15).
+
+## 2.51b3 (beta)
+
+- Weather animation: the glass also shows dust in the light when partly cloudy or windy, and weaker lens flares when
+  partly cloudy.
+
+## 2.51b2 (beta)
+
+- Weather photos (repository, without Pixabay): removed five that did not fit (flower close-up, hailstones close-up,
+  sunny beach for cloudy, snowy road for windy, colourful galaxy montage); added two rain photos and one overcast photo (CC0). Takes effect once merged into main.
+- Weather animation: the night/dawn/dusk tint flickered (its strength followed the last drawn star or drop), and every
+  settings update started an extra drawing loop, so frame rate and CPU load crept up over time. Drop highlights were
+  drawn too faint.
+
+## 2.51b1 (beta)
+
+- Screensaver weather animations redone ("weather behind glass", inspired by Apple Weather): photo → weather in depth →
+  clear glass pane → widgets. Rain as fine streaks in three depths with wind and rain curtains; drops on the glass that
+  grow, slide down jerkily, merge and leave a trail, with real refraction of the photo. Snow in three depths with
+  crystals landing on the glass and melting, frost in the corners; hail bouncing off the glass; lightning with a
+  branching bolt; fogged-up glass that runnels wipe clear; sun rays, lens flares and dust in the light; twinkling stars
+  only in dark parts of the photo plus shooting stars; wind gusts with leaves; drifting cloud shadows. The photo is
+  tinted per weather (rain desaturated and darker). Weaker devices (Android 8) use half the particles and 20 fps.
+- "Test weather" now also shows the test weather in the weather line (it showed the real weather, so the test looked broken).
+- Repository photos that already show drops on glass are skipped when the animation is on.
+
+## 2.50b3 (beta)
+
+- NSPanel Pro 120: waking by touch or proximity shortly after turning the screen off no longer leaves a black screen
+  with the backlight on (the first tap was ignored as an echo of the screen-off). HA Panel also shows above Android's
+  lock screen right from the start and removes a simple lock screen (without PIN) when waking. ([#15](https://github.com/chochb/HA-Panel/issues/15))
+- Emulator test setup: HwSim simulates a locked backlight (`--ez hwsim_screen true`, default for NSPanel profiles), so
+  screen off/on can be tested without hardware.
+
+## 2.50b2 (beta)
+
+- Sonoff NSPanel Pro 120: screen off by touch is now instant – HA Panel uses Android's "lock screen" right (device
+  admin, only the force-lock policy; set by integration 2.4.3b2 via adb) instead of the adb detour. Without that right
+  the 2.50b1 way stays. ([#15](https://github.com/chochb/HA-Panel/issues/15))
+
+## 2.50b1 (beta)
+
+- Sonoff NSPanel Pro 120 and other displays without permission to sleep: turning the screen off by touch now switches
+  the backlight off right away (with integration 2.4.3b1 and adb on) instead of showing a black picture with the
+  backlight on for about 10 s. ([#15](https://github.com/chochb/HA-Panel/issues/15))
+
 ## 2.49 (2026-12-08)
 
 Stable release of 2.49b1–2.49b3 (needs integration 2.4.2):

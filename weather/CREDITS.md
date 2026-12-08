@@ -8,7 +8,6 @@ Free images (CC0 / Public Domain) found via Openverse, resized to 1280 px. Used 
 | photo/sunny-2.jpg | Landscape Grass | Adam Kool | CC0 | https://stocksnap.io/photo/landscape-grass-PLZ6SRPHFG |
 | photo/sunny-3.jpg | Trees Plant | Paul Gilmore | CC0 | https://stocksnap.io/photo/trees-plant-WUB1QV1JCC |
 | photo/sunny-4.jpg | Ojai California | Jay Mantri | CC0 | https://stocksnap.io/photo/ojai-california-VEY9TVBZEN |
-| photo/clear-night-1.jpg | Starry night sky | - | CC0 | https://www.rawpixel.com/image/5906021/starry-night-sky |
 | photo/clear-night-2.jpg | Starry night sky | - | CC0 | https://www.rawpixel.com/image/6034019/starry-night-sky-free-public-domain-cc0-image |
 | photo/clear-night-3.jpg | Starry night sky | - | CC0 | https://www.rawpixel.com/image/6034431/starry-night-sky-free-public-domain-cc0-image |
 | photo/clear-night-4.jpg | Galaxy starry night sky background | - | CC0 | https://www.rawpixel.com/image/5923990/photo-image-public-domain-tree-stars |
@@ -16,13 +15,11 @@ Free images (CC0 / Public Domain) found via Openverse, resized to 1280 px. Used 
 | photo/partlycloudy-2.jpg | Yellow Field | Pawel Kadysz | CC0 | https://stocksnap.io/photo/yellow-field-OGU0CPHVVD |
 | photo/partlycloudy-3.jpg | Landscape Field | Piotr Lohunko | CC0 | https://stocksnap.io/photo/landscape-field-LV4AFQREZC |
 | photo/partlycloudy-4.jpg | Blue Sky | Donald Tong | CC0 | https://stocksnap.io/photo/blue-sky-6YECHNHRSW |
-| photo/cloudy-2.jpg | Two neatly shaped bushes with rounded tops sit on either side of a concrete path. The bushes are surrounded by small patches of grass enclosed in rectangular metal borders. In the background, a serene waterfront scene is visible, with a few ships on the water and a gray, overcast sky. The cobblestone path leads toward a building, partially hidden, on the right side of the image. | christina | CC0 | https://wordpress.org/photos/photo/9763de5ae0/ |
 | photo/cloudy-3.jpg | imposing snow-capped summit overcast sky | - | CC0 | https://www.rawpixel.com/image/3291161/free-photo-image-cc0-cloud-pictures-images-creative-commons |
 | photo/fog-1.jpg | Green Grass | Lili Popper | CC0 | https://stocksnap.io/photo/green-grass-T1VA15FJXL |
 | photo/fog-2.jpg | Rural Road | Olivier Guillard | CC0 | https://stocksnap.io/photo/rural-road-XEGOHGW4DE |
 | photo/fog-3.jpg | Trees Forest | Carmine De Fazio | CC0 | https://stocksnap.io/photo/trees-forest-WESKZ53XLY |
 | photo/fog-4.jpg | Landscape Lake | Ahmed Radwan | CC0 | https://stocksnap.io/photo/landscape-lake-APPWJS9JBX |
-| photo/rainy-1.jpg | Rain Flower | Bernard Spragg | CC0 | https://stocksnap.io/photo/rain-flower-ERM78DQMOZ |
 | photo/rainy-2.jpg | Raining Raindrops | Reza Shayestehpour | CC0 | https://stocksnap.io/photo/raining-raindrops-HURPJAWUZC |
 | photo/rainy-3.jpg | Rain Raining | Negative Space | CC0 | https://stocksnap.io/photo/rain-raining-3SEGDBCEQF |
 | photo/rainy-4.jpg | Raindrops Raining | %u0141ukasz%20Popardowski | CC0 | https://stocksnap.io/photo/raindrops-raining-8638XE4Z4H |
@@ -35,8 +32,6 @@ Free images (CC0 / Public Domain) found via Openverse, resized to 1280 px. Used 
 | photo/snowy-2.jpg | Snow landscape hill. Sunset Adolph | - | CC0 | https://www.rawpixel.com/image/8922878/snow-landscape-with-hillsunset |
 | photo/snowy-3.jpg | Free snow landscape photo | - | CC0 | https://www.rawpixel.com/image/5908787/image-public-domain-nature-snow |
 | photo/snowy-4.jpg | Lake Mountains | Elliott Chau | CC0 | https://stocksnap.io/photo/lake-mountains-VZBJUVPO25 |
-| photo/hail-1.jpg | Hail Storm_Auburn, AL | - | CC0 | https://www.rawpixel.com/image/6073937/hail-storm_auburn |
-| photo/windy-1.jpg | Winding winter road snowy forest | - | CC0 | https://www.rawpixel.com/image/3300332/free-photo-image-abies-blizzard-cc0 |
 | photo/any-dawn-1.jpg | Serene mountain sunrise landscape | - | CC0 | https://www.rawpixel.com/image/6077012/_dsc0885 |
 | photo/any-dawn-2.jpg | Tree Field | Negative Space | CC0 | https://stocksnap.io/photo/tree-field-ONV344KX9K |
 | photo/any-dawn-3.jpg | Mountains Mountain | Elliott Chau | CC0 | https://stocksnap.io/photo/mountains-mountain-AXGGPGUUML |
@@ -55,3 +50,6 @@ Free images (CC0 / Public Domain) found via Openverse, resized to 1280 px. Used 
 | photo/snowy-night-3.jpg | Night Dark | Hide Obara | CC0 | https://stocksnap.io/photo/night-dark-CAFBCCFF6D |
 | photo/fog-night-2.jpg | Night Dark | Robin%20R%F6cker | CC0 | https://stocksnap.io/photo/night-dark-F97C70F16D |
 | photo/fog-night-3.jpg | Mountain Valley | Connor Vercueil | CC0 | https://stocksnap.io/photo/mountain-valley-07IZQQ96PG |
+| photo/rainy-5.jpg | Road Path | Tyson Dudley | CC0 | https://stocksnap.io/photo/road-path-8WMTX23VI0 |
+| photo/rainy-6.jpg | Rain shower over a pasture (Wikimedia) | - | CC0 | https://www.rawpixel.com/image/3295064/free-photo-image-rain-sky-animal-animals-images-pictures |
+| photo/cloudy-4.jpg | Storm Weather | Ian Livesey | CC0 | https://stocksnap.io/photo/storm-weather-HTBA70U3U6 |

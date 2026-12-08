@@ -14,6 +14,7 @@ import java.io.File
  * - Relays: plain files in the app's files dir instead of sysfs, so HA can switch them and tests can read them back.
  * - Buttons/input: `--es hwsim_key button_1:short|double|triple|long`, `--ez hwsim_input true|false`.
  * - Climate (profiles with sht3x, X2): `--es hwsim_climate 21.5:45` (temperature °C : humidity %).
+ * - Screen (ab 2.50b3): `--ez hwsim_screen true` simulates a locked backlight (on by default for NSPanel profiles).
  * - Lux and proximity use the emulator's virtual sensors (`adb emu sensor set light 120`, `… proximity 0`).
  */
 object HwSim {
@@ -33,6 +34,15 @@ object HwSim {
     val profile: String? by lazy { if (!emulator) null else prefs()?.getString("profile", null)?.takeIf { it.isNotEmpty() && it != "off" } }
 
     val active: Boolean get() = profile != null
+
+    /**
+     * ab 2.50b3: Bildschirmsteuerung wie auf einem Gerät mit gesperrtem Backlight (NSPanel Pro, X2i): Fenster-Helligkeit,
+     * schwarze Abdeckung und Abschalten über goToSleep/lockNow/Timeout. Emulatoren haben keine Backlight-Datei, ohne das
+     * lief Bildschirm aus/an dort gar nicht. Standard bei den NSPanel-Profilen, sonst `--ez hwsim_screen true`.
+     */
+    val screen: Boolean by lazy {
+        active && (prefs()?.getBoolean("screen", false) == true || profile?.startsWith("NSPanelPro") == true)
+    }
 
     fun relayPath(i: Int): String? {
         val dir = File(app?.filesDir ?: return null, "hwsim").apply { mkdirs() }
@@ -54,12 +64,13 @@ object HwSim {
         var hit = false
         i.getStringExtra("hwsim")?.let { prefs()?.edit()?.putString("profile", it.trim())?.commit(); AppLog.add("HwSim: Profil $it (wirkt nach Neustart)"); hit = true }
         i.getStringExtra("hwsim_climate")?.let { prefs()?.edit()?.putString("climate", it.trim())?.commit(); Hardware.poll(); Hardware.notifyChanged(); hit = true }
+        if (i.hasExtra("hwsim_screen")) { prefs()?.edit()?.putBoolean("screen", i.getBooleanExtra("hwsim_screen", false))?.commit(); AppLog.add("HwSim: Bildschirm (wirkt nach Neustart)"); hit = true }
         if (i.hasExtra("hwsim_input")) { Hardware.simInput(i.getBooleanExtra("hwsim_input", false)); hit = true }
         i.getStringExtra("hwsim_key")?.let { k ->
             val p = k.split(":")
             Hardware.simPress(p[0].trim(), p.getOrNull(1)?.trim() ?: "short"); hit = true
         }
-        for (k in listOf("hwsim", "hwsim_climate", "hwsim_input", "hwsim_key")) i.removeExtra(k)
+        for (k in listOf("hwsim", "hwsim_climate", "hwsim_input", "hwsim_key", "hwsim_screen")) i.removeExtra(k)
         return hit
     }
 }

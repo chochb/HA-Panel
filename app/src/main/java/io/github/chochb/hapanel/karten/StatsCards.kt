@@ -51,6 +51,8 @@ class SeriesChart(ctx: Context) : View(ctx) {
     var t0 = 0L; var t1 = 0L
     var unit = ""
     var minY: Double? = null; var maxY: Double? = null; var fitY = false
+    /** logarithmic_scale (HA: echarts type "log", Basis 10; Werte <= 0 entfallen). */
+    var log = false
     var message: String? = null; set(v) { field = v; invalidate() }
     var autoHeightDp = 200
 
@@ -99,26 +101,39 @@ class SeriesChart(ctx: Context) : View(ctx) {
         if (lo == Double.MAX_VALUE) return
         minY?.let { lo = if (fitY) min(lo, it) else it }
         maxY?.let { hi = if (fitY) max(hi, it) else it }
-        if (lo == hi) { lo -= 1; hi += 1 }
+        val logScale = log && hi > 0
+        if (logScale) {
+            if (lo <= 0) lo = series.flatMap { s -> s.pts.map { it[1] } }.filter { it > 0 }.minOrNull() ?: hi
+            minY?.takeIf { it > 0 && !fitY }?.let { lo = it }
+        }
+        if (lo == hi) { if (logScale) { lo /= 10; hi *= 10 } else { lo -= 1; hi += 1 } }
         val step = ChartAxis.step(hi - lo)
-        val yMin = if (minY != null && !fitY) lo else floor(lo / step) * step
-        val yMax = if (maxY != null && !fitY) hi else ceil(hi / step) * step
+        val yMin = if (logScale) floor(log10(lo)) else if (minY != null && !fitY) lo else floor(lo / step) * step
+        val yMax = if (logScale) ceil(log10(hi)).let { if (it <= yMin) yMin + 1 else it } else if (maxY != null && !fitY) hi else ceil(hi / step) * step
+        // Beschriftungen: linear je Schritt, logarithmisch je Zehnerpotenz
+        val ticks = ArrayList<Pair<Double, String>>()
+        if (logScale) {
+            var k = yMin
+            while (k <= yMax + 0.5) { val tv = 10.0.pow(k); ticks.add(k to fmt(tv, if (k >= 0) 1.0 else tv)); k += 1 }
+        } else {
+            var v = yMin
+            while (v <= yMax + step / 2) { ticks.add(v to fmt(v, step)); v += step }
+        }
         var lw = 0f
-        var v = yMin
-        while (v <= yMax + step / 2) { lw = max(lw, text.measureText(fmt(v, step))); v += step }
+        for ((_, s) in ticks) lw = max(lw, text.measureText(s))
         val left = lw + 8 * dp; val right = width - 4 * dp
         val top = if (unit.isNotEmpty()) 18 * dp else 8 * dp
         val bottom = height - 20 * dp
         fun X(t: Double) = left + ((t - t0) / (t1 - t0) * (right - left)).toFloat()
-        fun Y(y: Double) = bottom - ((y - yMin) / (yMax - yMin) * (bottom - top)).toFloat()
+        fun pos(y: Double) = if (logScale) log10(if (y > 0) y else 10.0.pow(yMin)) else y
+        val vMin = if (logScale) 10.0.pow(yMin) else yMin; val vMax = if (logScale) 10.0.pow(yMax) else yMax
+        fun Y(y: Double) = bottom - ((pos(y) - yMin) / (yMax - yMin) * (bottom - top)).toFloat()
         grid.color = Theme.color("divider-color", HaUi.alpha(C.DIM, 0.3f))
         text.color = C.DIM; text.textAlign = Paint.Align.RIGHT
-        v = yMin
-        while (v <= yMax + step / 2) {
-            val y = Y(v)
+        for ((tv, s) in ticks) {
+            val y = bottom - ((tv - yMin) / (yMax - yMin) * (bottom - top)).toFloat()
             c.drawLine(left, y, right, y, grid)
-            c.drawText(fmt(v, step), left - 6 * dp, y + text.textSize / 3, text)
-            v += step
+            c.drawText(s, left - 6 * dp, y + text.textSize / 3, text)
         }
         if (unit.isNotEmpty()) { text.textAlign = Paint.Align.LEFT; c.drawText(unit, 2 * dp, 11 * dp, text) }
         xAxis(c, left, right, height - 6 * dp)
@@ -130,7 +145,7 @@ class SeriesChart(ctx: Context) : View(ctx) {
             val acc = if (q[1] >= 0) posAcc else negAcc
             val base = acc[q[0]] ?: 0.0; val top2 = base + q[1]; acc[q[0]] = top2
             val x0 = X(q[0] + s.barMs * 0.1); val x1 = X(q[0] + s.barMs * 0.9)
-            val y0 = Y(base.coerceIn(yMin, yMax)); val y1 = Y(top2.coerceIn(yMin, yMax))
+            val y0 = Y(base.coerceIn(vMin, vMax)); val y1 = Y(top2.coerceIn(vMin, vMax))
             fill.color = HaUi.alpha(s.color, 0.5f); c.drawRect(x0, min(y0, y1), x1, max(y0, y1), fill)
             line.color = s.color; c.drawRect(x0, min(y0, y1), x1, max(y0, y1), line)
         }
@@ -139,7 +154,7 @@ class SeriesChart(ctx: Context) : View(ctx) {
             val slot = s.barMs * 0.8 / bars.size
             for (q in s.pts) {
                 val x0 = X(q[0] + s.barMs * 0.1 + slot * bi); val x1 = X(q[0] + s.barMs * 0.1 + slot * (bi + 1))
-                val y0 = Y(0.0.coerceIn(yMin, yMax)); val y1 = Y(q[1])
+                val y0 = Y(0.0.coerceIn(vMin, vMax)); val y1 = Y(q[1])
                 fill.color = HaUi.alpha(s.color, 0.5f); c.drawRect(x0, min(y0, y1), x1, max(y0, y1), fill)
                 line.color = s.color; c.drawRect(x0, min(y0, y1), x1, max(y0, y1), line)
             }
@@ -161,7 +176,7 @@ class SeriesChart(ctx: Context) : View(ctx) {
             }
             if (s.toNow) path.lineTo(X(t1.toDouble()), py)
             if (s.area && s.pts.size > 1) {
-                val y0 = Y(0.0.coerceIn(yMin, yMax))
+                val y0 = Y(0.0.coerceIn(vMin, vMax))
                 val ap = Path(path).apply { lineTo(X(s.pts.last()[0]), y0); lineTo(X(s.pts.first()[0]), y0); close() }
                 val peak = s.pts.maxOf { abs(it[1]) }.let { v -> if (s.pts.any { it[1] < 0 } && s.pts.none { it[1] > 0 }) Y(-v) else Y(v) }
                 fill.shader = android.graphics.LinearGradient(0f, peak, 0f, y0, HaUi.alpha(s.color, 0.75f), HaUi.alpha(s.color, 0.25f), android.graphics.Shader.TileMode.CLAMP)
@@ -259,13 +274,12 @@ object StatisticsGraphCard : CardType {
     override val specs = mapOf("statistics-graph" to """
         {
           "keys": ["entities", "title", "days_to_show", "period", "chart_type", "stat_types", "min_y_axis", "max_y_axis",
-                   "fit_y_data", "hide_legend", "unit"],
+                   "fit_y_data", "hide_legend", "unit", "logarithmic_scale"],
           "values": {
             "period": {"allowed": ["5minute", "hour", "day", "week", "month"]},
             "chart_type": {"allowed": ["line", "bar"]}
           },
           "partial": {
-            "logarithmic_scale": {"en": "Shown with a linear scale", "de": "Wird linear dargestellt"},
             "energy_date_selection": {"en": "Ignored: the display has no energy date selection", "de": "Ohne Wirkung: Das Display hat keine Energie-Datumsauswahl"}
           },
           "superfluous": ["expand_legend", "collection_key"]
@@ -291,6 +305,7 @@ object StatisticsGraphCard : CardType {
         chart.minY = card.optDouble("min_y_axis", Double.NaN).takeIf { !it.isNaN() }
         chart.maxY = card.optDouble("max_y_axis", Double.NaN).takeIf { !it.isNaN() }
         chart.fitY = card.optBoolean("fit_y_data")
+        chart.log = card.optBoolean("logarithmic_scale")
         fun load() {
             // noch nicht verbunden (Start): gleich erneut versuchen statt erst zum nächsten Intervall
             val c = p.client?.takeIf { it.ready } ?: run { p.act.later(2000) { load() }; return }
@@ -349,9 +364,8 @@ object HistoryGraphCard : CardType {
     override val types = setOf("history-graph")
     override val specs = mapOf("history-graph" to """
         {
-          "keys": ["entities", "title", "hours_to_show", "min_y_axis", "max_y_axis", "fit_y_data", "hide_legend"],
+          "keys": ["entities", "title", "hours_to_show", "min_y_axis", "max_y_axis", "fit_y_data", "hide_legend", "logarithmic_scale"],
           "partial": {
-            "logarithmic_scale": {"en": "Shown with a linear scale", "de": "Wird linear dargestellt"},
             "split_device_classes": {"en": "Charts are split by unit only", "de": "Diagramme werden nur nach Einheit getrennt"},
             "label_position": {"en": "Labels always beside the chart", "de": "Beschriftung immer neben dem Diagramm"}
           },
@@ -407,6 +421,7 @@ object HistoryGraphCard : CardType {
                             minY = card.optDouble("min_y_axis", Double.NaN).takeIf { !it.isNaN() }
                             maxY = card.optDouble("max_y_axis", Double.NaN).takeIf { !it.isNaN() }
                             fitY = card.optBoolean("fit_y_data")
+                            log = card.optBoolean("logarithmic_scale")
                         }, LinearLayout.LayoutParams(MATCH, 0, 1f))
                         val leg = StatsUtil.legend(ctx)
                         StatsUtil.setLegend(leg, if (card.optBoolean("hide_legend")) emptyList() else list.map { it.name to it.color })

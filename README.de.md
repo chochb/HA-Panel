@@ -88,8 +88,7 @@ Aufgenommen an unseren eigenen Displays (Shelly Wall Display XL) mit einer neutr
 | Shelly Wall Display **X2** (Android 8.1), **X2i** und **XL** (Android 11) | ✅ getestet, täglich im Einsatz – stabil |
 | Shelly Wall Display **X1i** | ✅ Nutzer-Rückmeldung ([#16](https://github.com/chochb/HA-Panel-Integration/issues/16)) |
 | Shelly Wall Display **X1** | 🟡 erste Nutzer-Rückmeldung, läuft – [bitte melden](https://github.com/chochb/HA-Panel-Integration/issues/new), wie es läuft |
-| Sonoff **NSPanel Pro** 86 und 120 (Gen1, ohne Relais) | 🟡 Nutzerberichte ([#15](https://github.com/chochb/HA-Panel/issues/15)), läuft |
-| Sonoff **NSPanel Pro** 86 **Gen2** (2 Relais) | 🧪 experimentell – erster Nutzerbericht ([#15](https://github.com/chochb/HA-Panel/issues/15)) |
+| Sonoff **NSPanel Pro** 86 und 120 (Gen1, ohne Relais), 86 Gen2 (Relais experimentell) | ✅ unterstützt (von Nutzern getestet, [#15](https://github.com/chochb/HA-Panel/issues/15)) |
 | Android-Tablets (ab Android 7.0), z. B. **Teclast T65** | ✅ laut Nutzern funktionsfähig – Akkustand und Lade-Sensor; Kamera als Bewegungsmelder (experimentell, opt-in) |
 | Weitere Android-Wandpanels | 🟡 sollte laufen – bitte melden |
 
