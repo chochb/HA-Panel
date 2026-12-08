@@ -8,6 +8,12 @@ object Capabilities {
     fun build(ctx: Context): JSONObject {
         val caps = JSONObject(ctx.assets.open("capabilities-base.json").bufferedReader().use { it.readText() })
         caps.put("app", "HA Panel").put("app_version", BuildConfigLite.VERSION)
+        // ab 2.49b1 (#15): below 600 px HA's masonry view has one column too – there it looks the same on the display
+        val dm = ctx.resources.displayMetrics
+        if (dm.widthPixels / dm.density < 600f) caps.optJSONObject("view")?.optJSONObject("values")?.optJSONObject("type")?.let { t ->
+            t.optJSONArray("allowed")?.put("masonry")
+            t.optJSONArray("partial")?.let { p -> for (i in p.length() - 1 downTo 0) if (p.optString(i) == "masonry") p.remove(i) }
+        }
         val cards = JSONObject()
         // ab 2.48b4: a broken spec costs only its own card – before, one JSONException dropped all capabilities and
         // the integration stopped checking dashboards (Diagnostics › Findings „not available“ since 2.47)

@@ -3,7 +3,8 @@
     "keys": [
       "views",
       "title",
-      "background"
+      "background",
+      "resources"
     ],
     "superfluous": [
       "kiosk_mode"

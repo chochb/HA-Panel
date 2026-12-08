@@ -3,6 +3,24 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.49b1 (beta)
+
+New cards and quieter findings ([#15](https://github.com/chochb/HA-Panel/issues/15)):
+
+- `custom:hourly-weather`: colour band of the hourly forecast (same conditions merged, label or icon), hours,
+  temperatures and optional wind/precipitation below; `colors`, `num_segments`, `offset`, `label_spacing` and the
+  hide/show options.
+- `custom:atomic-calendar-revive`: event list per day (date, calendar colour bar, title, time, location, optional
+  description); allow/block lists, `maxDaysToShow`, `maxEventCount`, `startDaysAhead`, hide/dim finished events.
+  Calendar mode is shown as the list.
+- `custom:week-planner-card`: days as tiles (columns by width, `columns`), today/tomorrow named, events with colour
+  border, time, title and location, optional daily weather; `startingDay`, `days` (also `month`), `hideWeekend`,
+  `hidePastEvents`, `hideDaysWithoutEvents`, `maxEvents`, `compact`, `texts`.
+- `custom:advanced-camera-card` / `custom:frigate-card`: live view of the first camera (tap: next camera, or open it
+  large). No clips, snapshots, timeline or menu.
+- Findings: `masonry` views are no longer reported on displays narrower than 600 dp (Home Assistant shows one
+  column there too); `resources` on a YAML dashboard is accepted.
+
 ## 2.48 (2026-12-08)
 
 Stable release of 2.48b1–2.48b5 (needs integration 2.4.1):
