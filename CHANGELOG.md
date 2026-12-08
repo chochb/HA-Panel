@@ -3,6 +3,22 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.49b2 (beta)
+
+M3 Cards 2.16.0 ([#36](https://github.com/chochb/HA-Panel/issues/36)), on top of 2.49b1:
+
+- Aquarium: new layout (water against target band, lighting day, equipment as button group with confirm/read-only,
+  care list with “Fed” button and undo), `variant: compact`, `collapsible`; the old layout stays as `variant: classic`.
+- Media: `style: cassette` (animated tape with aging label), output speakers (`output_players`, `output_mode`,
+  `artwork_action: output`), `volume_only_title`, `icon_toggle`, compact `show_device_chip`/`show_volume`.
+- Calendar: calendar filter chips, add event (`show_add_event`), per-calendar label, include/exclude, `all_day_until`.
+- Battery: charging state (`show_charging`, `charging_entity`, `charging_color`).
+- Vacuum: `layout` row/tile/compact/medium, `show_battery`.
+- Top consumers / tariff: `collection_key` follows the energy date picker or an M3 energy usage card.
+- Heading `style: card` + `subtitle`, heating `off_style`, multi-graph `show_chip_values`/`show_subtitle`/`summary: focus`,
+  power list `show_idle`/`source: energy`, room `icon_tap_action` + nested card visibility, camera `show_header`/
+  `live_button_color`/`show_still_time`, network router `latency`.
+
 ## 2.49b1 (beta)
 
 New cards and quieter findings ([#15](https://github.com/chochb/HA-Panel/issues/15)):
