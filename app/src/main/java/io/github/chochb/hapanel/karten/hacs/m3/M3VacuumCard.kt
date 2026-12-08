@@ -265,7 +265,7 @@ object M3VacuumCard : CardType {
                         val l = if (i == 0 && !(main && busy)) r else r8; val rr = if (i == btns.size - 1) r else if (main && busy) r8 else ctx.dpf(8f)
                         val bg = if (main) ac else M3.tint(ac, 14f)
                         val v = FrameLayout(ctx).apply {
-                            background = GradientDrawable().apply { setColor(bg); cornerRadii = floatArrayOf(l, l, rr, rr, rr, rr, l, l) }
+                            background = android.graphics.drawable.GradientDrawable().apply { setColor(bg); cornerRadii = floatArrayOf(l, l, rr, rr, rr, rr, l, l) }
                             addView(IconView(ctx, 22, false).apply { gravity = Gravity.CENTER; set(icon, if (main) M3.on(ac) else ac, false); alpha = if (en || main) 1f else 0.38f }, FrameLayout.LayoutParams(-1, -1))
                             if (main && !en) alpha = 0.5f
                             setOnClickListener { if (en) run() } }
