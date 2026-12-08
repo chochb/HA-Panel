@@ -37,7 +37,7 @@ import kotlin.math.roundToInt
  */
 object M3MultiGraphCard : CardType {
     override val types = setOf("custom:m3-multi-graph-card")
-    override val specs = mapOf("custom:m3-multi-graph-card" to """{"keys": ["accent_color", "animation", "auto_discover", "card_background", "card_version", "corners", "decimals", "default_focus", "default_range", "detail_mode", "device_class", "entities", "exclude_area", "exclude_entities", "exclude_labels", "exclude_state", "glass_background", "grid_lines", "haptics", "height", "icon", "include_area", "include_entities", "include_labels", "include_state", "name", "name_strip", "palette", "radius", "ranges", "rooms", "secondary_text_color", "show_axis", "show_chips", "show_extremes", "show_focus_range", "show_header", "show_now_marker", "show_ranges", "show_y_labels", "sort", "summary", "summary_entity", "summary_name", "text_color", "y_ticks"]}""")
+    override val specs = mapOf("custom:m3-multi-graph-card" to """{"keys": ["accent_color", "animation", "auto_discover", "card_background", "card_version", "corners", "decimals", "default_focus", "default_range", "detail_mode", "device_class", "entities", "exclude_area", "exclude_entities", "exclude_labels", "exclude_state", "glass_background", "grid_lines", "haptics", "height", "icon", "include_area", "include_entities", "include_labels", "include_state", "name", "name_strip", "palette", "radius", "ranges", "rooms", "secondary_text_color", "show_axis", "show_chip_values", "show_chips", "show_extremes", "show_focus_range", "show_header", "show_now_marker", "show_ranges", "show_subtitle", "show_y_labels", "sort", "summary", "summary_entity", "summary_name", "text_color", "y_ticks"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -367,6 +367,10 @@ object M3MultiGraphCard : CardType {
             val summaryMode = M3.str(card, "summary") ?: if (prof.sum) "sum" else "mean"
             var heroUnit = unit
             val (value, label) = when {
+                // focus (2.16.0): Wert des Chips im Fokus groß, sein Name darunter
+                summaryMode == "focus" -> (rs.getOrNull(focus) ?: rs.firstOrNull()).let { r ->
+                    if (r != null && r.unit.isNotEmpty()) heroUnit = r.unit
+                    (if (r != null && !r.foreign) r.live else null) to (r?.name ?: "") }
                 summaryMode == "entity" && M3.str(card, "summary_entity") != null -> {
                     val sid = card.optString("summary_entity"); val st = p.state(sid)
                     heroUnit = st?.attrs?.optString("unit_of_measurement") ?: unit
@@ -380,7 +384,8 @@ object M3MultiGraphCard : CardType {
             heroL.text = label
             var hi = -1
             rs.forEachIndexed { i, r -> if (!r.foreign && r.live != null && (hi < 0 || r.live > rs[hi].live!!)) hi = i }
-            val subtitle = when { rs.isEmpty() -> M3.t(ctx, "multigraph_no_entities")
+            val subtitle = when { card.optBoolean("show_subtitle", true).not() -> ""
+                rs.isEmpty() -> M3.t(ctx, "multigraph_no_entities")
                 hi >= 0 -> classText("highest").replace("{name}", rs[hi].name)
                 else -> M3.t(ctx, "multigraph_no_data") }
             header.bind(M3.str(card, "icon") ?: prof.icon, accent, 20f, M3.str(card, "name") ?: classText("title"), subtitle)
@@ -401,7 +406,8 @@ object M3MultiGraphCard : CardType {
                     alpha = if (hasData && !r.foreign) 1f else 0.5f
                     addView(M3Dot(ctx).apply { color = M3.fill(r.color) }, LinearLayout.LayoutParams(ctx.dpi(10), ctx.dpi(10)))
                     addView(M3.text(ctx, 14f, 400).apply { text = r.name }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(7) })
-                    addView(M3.text(ctx, 14f, 600).apply { text = v?.let { short(it) } ?: "–" }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(7) })
+                    if (card.optBoolean("show_chip_values", true))
+                        addView(M3.text(ctx, 14f, 600).apply { text = v?.let { short(it) } ?: "–" }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(7) })
                     minimumHeight = ctx.dpi(34)
                     setOnClickListener { if (focusId != r.e.id) { focusId = r.e.id; render() } }
                 })
@@ -431,7 +437,7 @@ object M3MultiGraphCard : CardType {
                 val act = r == range
                 segs.addView(M3.text(ctx, 13f, 600, if (act) M3.ink(C.TEXT, segFill, 4.5) else C.TEXT).apply { gravity = Gravity.CENTER
                     text = M3.t(ctx, "multigraph_range_$r"); alpha = if (act) 1f else 0.75f; setPadding(ctx.dpi(14), 0, ctx.dpi(14), 0)
-                    background = if (act) GradientDrawable().apply { cornerRadius = ctx.dpf(10f); setColor(segFill) } else null
+                    background = if (act) GradientDrawable().apply { cornerRadius = ctx.dpf(16f); setColor(segFill) } else null
                     setOnClickListener { if (range != r) { range = r; chart.scrub = null; ensure(); render() } }
                 }, LinearLayout.LayoutParams(-2, ctx.dpi(32)).apply { if (segs.childCount > 0) marginStart = ctx.dpi(2) })
             }

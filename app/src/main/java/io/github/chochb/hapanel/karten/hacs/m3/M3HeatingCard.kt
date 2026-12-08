@@ -30,7 +30,7 @@ import kotlin.math.roundToInt
  */
 object M3HeatingCard : CardType {
     override val types = setOf("custom:m3-heating-card")
-    override val specs = mapOf("custom:m3-heating-card" to """{"keys": ["animation", "card_background", "card_version", "chips", "collapse_memory", "collapse_state_entity", "collapsible", "color", "color_by_temperature", "columns", "corners", "default_collapsed", "detail_mode", "entities", "entity", "glass_background", "humidity_entity", "icon", "name", "radius", "scroll_duration", "scroll_on_expand", "secondary_text_color", "shape_by_state", "show_arrows", "show_header", "show_humidity", "show_now_line", "step", "text_color", "tile_height", "tile_size"]}""")
+    override val specs = mapOf("custom:m3-heating-card" to """{"keys": ["animation", "card_background", "card_version", "chips", "collapse_memory", "collapse_state_entity", "collapsible", "color", "color_by_temperature", "columns", "corners", "default_collapsed", "detail_mode", "entities", "entity", "glass_background", "humidity_entity", "icon", "name", "off_style", "radius", "scroll_duration", "scroll_on_expand", "secondary_text_color", "shape_by_state", "show_arrows", "show_header", "show_humidity", "show_now_line", "step", "text_color", "tile_height", "tile_size"]}""")
     override fun defaultSize(card: JSONObject) = if (card.has("entity")) SectionGrid.LP(6, 0) else SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -144,7 +144,8 @@ object M3HeatingCard : CardType {
             val heat = heatCfg
             val ratio = card.optDouble("tile_ratio", 1.0).toFloat().takeIf { it > 0f } ?: 1f
             val t = Tile(ctx, ratio, if (card.has("tile_height")) ctx.dpi(card.optInt("tile_height")) else 0, ctx.dpi(120))
-            val bg = if (active) M3.tint(heat, 6f) else M3.tint(sec, 14f)
+            // off_style: plain (2.16.0) = aus wie eine ausgeschaltete Knopf-Karte: bloßes Glas
+            val bg = if (active) M3.tint(heat, 6f) else if (card.optString("off_style") == "plain") HaUi.alpha(M3.surface, 0.55f) else M3.tint(sec, 14f)
             t.background = GradientDrawable().apply { cornerRadius = ctx.dpf(24f); setColor(bg); if (single) setStroke(1, 0x40646464) }
             t.fill = if (active && v != null) level(v) else 0f
             t.fillColor = M3.tint(heat, if (r.heating) 62f else 22f)

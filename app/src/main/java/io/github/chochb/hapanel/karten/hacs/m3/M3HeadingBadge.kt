@@ -19,7 +19,7 @@ import org.json.JSONObject
  */
 object M3HeadingCard : CardType {
     override val types = setOf("custom:m3-heading-card")
-    override val specs = mapOf("custom:m3-heading-card" to """{"keys": ["action", "animation", "badge", "card_version", "collapse_memory", "collapse_state_entity", "color", "count_entities", "default_collapsed", "icon", "label", "scroll_duration", "scroll_on_expand", "show_icon", "style", "tap_action", "title", "title_size"]}""")
+    override val specs = mapOf("custom:m3-heading-card" to """{"keys": ["action", "animation", "badge", "card_version", "collapse_memory", "collapse_state_entity", "color", "count_entities", "default_collapsed", "icon", "label", "scroll_duration", "scroll_on_expand", "show_icon", "style", "subtitle", "tap_action", "title", "title_size"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     const val TAG = "m3-heading"
 
@@ -44,6 +44,7 @@ object M3HeadingCard : CardType {
             }
             return row
         }
+        if (style == "card") return cardStyle(card, p, color)
         val root = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(ctx.dpi(2), ctx.dpi(4), ctx.dpi(2), ctx.dpi(12)); tag = TAG }
         if (card.optBoolean("show_icon", true)) {
@@ -112,6 +113,48 @@ object M3HeadingCard : CardType {
             })
         } else attachActions(root, p, card, null, "none", defHold = "none")
         return root
+    }
+
+    /** Text des Zähler-Chips (status) bzw. Untertitel-Rückfall (card): count_entities „n an“, sonst badge (Entität oder Text). */
+    private fun badgeText(card: JSONObject, p: Panel): String? {
+        val counts = M3.list(card.optJSONArray("count_entities")).map { it.toString() }
+        if (counts.isNotEmpty()) return M3.t(p.act, "heading_badge_active", "n" to counts.count { p.state(it)?.state == "on" })
+        val b = M3.str(card, "badge") ?: return null
+        return if (p.state(b) != null) M3.stateWithUnit(b, p.state(b)) else b
+    }
+
+    /**
+     * style: card (2.16.0, #99): Kopf wie die anderen M3-Karten (Feld 44/16, Titel über subtitle, Aktion rechts),
+     * ohne eigenen Innenabstand. subtitle darf eine Vorlage sein; fehlt er, der Text des Zähler-Chips.
+     */
+    private fun cardStyle(card: JSONObject, p: Panel, color: Int): View {
+        val ctx = p.act
+        val h = M3Header(ctx).apply { tag = TAG }
+        val title = M3.str(card, "title") ?: M3.t(ctx, "heading_default_title")
+        val icon = M3.str(card, "icon") ?: "mdi:format-title"
+        val sub = M3.str(card, "subtitle")
+        fun bind(text: String) { h.bind(icon, color, 20f, title, text); h.sub.alpha = 1f }
+        when {
+            sub != null && TemplateText.isTemplate(sub) -> { bind(""); Templates.render(p, sub) { bind(it.trim()) } }
+            sub != null -> bind(sub)
+            else -> {
+                val ids = M3.list(card.optJSONArray("count_entities")).map { it.toString() } +
+                    listOfNotNull(M3.str(card, "badge")?.takeIf { it.contains('.') })
+                bind(badgeText(card, p) ?: "")
+                ids.forEach { id -> p.bind(id) { bind(badgeText(card, p) ?: "") } }
+            }
+        }
+        card.optJSONObject("action")?.let { a ->
+            val awell = M3.tint(color, 8f)
+            val btn = M3Button(ctx, 15f, 9f)
+            btn.setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0)
+            btn.bind(awell, M3.ink(color, awell, 4.5), M3.str(a, "icon"), M3.str(a, "name"), 16f)
+            btn.label.textSize = 11f; btn.label.typeface = Theme.typeface(600)
+            attachActions(btn, p, a, null, "none", defHold = "none")
+            h.right.addView(btn, LinearLayout.LayoutParams(-2, ctx.dpi(30)))
+        }
+        if (card.optJSONObject("tap_action") != null) attachActions(h, p, card, null, "none", defHold = "none")
+        return h
     }
 
     /** Geschwister nach der Überschrift bis zur nächsten M3-Überschrift aus-/einblenden. */

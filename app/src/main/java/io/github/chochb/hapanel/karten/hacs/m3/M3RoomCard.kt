@@ -18,7 +18,7 @@ import kotlin.math.roundToInt
  */
 object M3RoomCard : CardType {
     override val types = setOf("custom:m3-room-card")
-    override val specs = mapOf("custom:m3-room-card" to """{"keys": ["accent_color", "animation", "area", "area_picture", "card_background", "card_version", "cards", "cards_columns", "categories", "category_order", "category_tap", "collapse_memory", "collapse_state_entity", "collapsible", "corners", "default_collapsed", "detail_mode", "detail_path", "door_entities", "excluded_entities", "extra_domains", "extra_sensors", "folded_sensors", "glass_background", "hidden_categories", "humidity_entity", "icon", "mode", "name", "power_entities", "power_entity", "power_threshold", "presence_entity", "presence_style", "radius", "scroll_duration", "scroll_on_expand", "secondary_text_color", "shape_by_state", "show_active_names", "show_sensors", "show_windows", "strip_area_name", "tap_action", "temperature_entity", "text_color", "window_entities"]}""")
+    override val specs = mapOf("custom:m3-room-card" to """{"keys": ["accent_color", "animation", "area", "area_picture", "card_background", "card_version", "cards", "cards_columns", "categories", "category_order", "category_tap", "collapse_memory", "collapse_state_entity", "collapsible", "corners", "default_collapsed", "detail_mode", "detail_path", "door_entities", "excluded_entities", "extra_domains", "extra_sensors", "folded_sensors", "glass_background", "hidden_categories", "humidity_entity", "icon", "icon_tap_action", "mode", "name", "power_entities", "power_entity", "power_threshold", "presence_entity", "presence_style", "radius", "scroll_duration", "scroll_on_expand", "secondary_text_color", "shape_by_state", "show_active_names", "show_sensors", "show_windows", "strip_area_name", "tap_action", "temperature_entity", "text_color", "window_entities"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -248,12 +248,19 @@ object M3RoomCard : CardType {
         body.addView(empty, M3.lp().apply { topMargin = ctx.dpi(12) })
         body.addView(cardsGrid, M3.lp().apply { topMargin = ctx.dpi(12) })
         f.add(body)
+        // 2.16.0 (room-cards.ts): verschachtelte Karten mit hidden / visible (Bedingungen wie Fahrzeugkarte, Rückfall: entity der Karte)
+        val nested = ArrayList<Pair<JSONObject, View>>()
         for (c in M3.objs(card.optJSONArray("cards"))) Cards.create(c, p)?.let { v ->
             val full = c.optJSONObject("grid_options")?.let { g -> g.opt("columns").let { it == "full" || (it as? Number)?.toInt() == 12 } } == true
             v.tag = if (full) M3Flow.FULL else null
-            cardsGrid.addView(v)
+            cardsGrid.addView(v); nested += c to v
         }
-        cardsGrid.visibility = if (cardsGrid.childCount > 0) View.VISIBLE else View.GONE
+        fun applyNested() {
+            nested.forEach { (c, v) -> v.visibility = if (M3Cond.cardVisible(p, c)) View.VISIBLE else View.GONE }
+            cardsGrid.visibility = if (nested.any { it.second.visibility == View.VISIBLE }) View.VISIBLE else View.GONE
+        }
+        applyNested()
+        nested.flatMap { (c, _) -> M3Cond.entities(c) }.distinct().forEach { p.bind(it) { applyNested() } }
 
         var folded = M3.bool(card, "default_collapsed", false)
         val foldEntity = M3.str(card, "collapse_state_entity")
@@ -267,6 +274,10 @@ object M3RoomCard : CardType {
         val tapAction = card.optJSONObject("tap_action")
         header.setOnClickListener {
             if (tapAction != null) M3.run(p, tapAction, null, card = card) else if (collapsible) pill.performClick()
+        }
+        // icon_tap_action (2.16.0, #113): eigene Aktion am Raumsymbol, Kopf (z. B. Zuklappen) bleibt
+        card.optJSONObject("icon_tap_action")?.let { a ->
+            if (a.optString("action", "none") != "none") well.setOnClickListener { M3.run(p, a, null, card = card) }
         }
         M3.str(card, "detail_path")?.let { path -> header.setOnLongClickListener { p.run(JSONObject().put("action", "navigate").put("navigation_path", path), null, "none"); true } }
 
@@ -469,5 +480,56 @@ class M3Flow(ctx: android.content.Context, val hGap: Int, val vGap: Int, val min
                 x += c.measuredWidth + hGap; rowH = max(rowH, c.measuredHeight)
             }
         }
+    }
+}
+
+/**
+ * Sichtbarkeit verschachtelter Karten (m3-cards shared/room-cards.ts + vehicle.ts allMet): hidden: true bzw. wahrer
+ * Klartext blendet aus; visible = Bedingung(en) {entity, attribute, value|above|below|regex, for_minutes}, Rückfall entity der Karte.
+ */
+object M3Cond {
+    private val MISSING = setOf("unavailable", "unknown", "none", "")
+    private val ON_LIKE = setOf("on", "true", "yes", "1", "connected", "plugged", "plugged_in", "charging", "open", "unlocked")
+    private val FALSY = setOf("", "false", "0", "off", "no", "none")
+
+    fun cardVisible(p: Panel, c: JSONObject): Boolean {
+        when (val h = c.opt("hidden")) {
+            true -> return false
+            is String -> if (!TemplateText.isTemplate(h) && h.trim().lowercase() !in FALSY) return false
+        }
+        return allMet(p, c.opt("visible"), M3.str(c, "entity"), System.currentTimeMillis())
+    }
+
+    fun entities(c: JSONObject): List<String> {
+        val w = c.opt("visible") ?: return emptyList()
+        val list = when (w) { is JSONObject -> listOf(w); is org.json.JSONArray -> (0 until w.length()).mapNotNull { w.optJSONObject(it) }; else -> emptyList() }
+        val fb = M3.str(c, "entity")
+        return list.mapNotNull { M3.str(it, "entity") ?: fb }
+    }
+
+    fun allMet(p: Panel, w: Any?, fb: String?, now: Long): Boolean = when (w) {
+        null -> true
+        is JSONObject -> met(p, w, fb, now)
+        is org.json.JSONArray -> (0 until w.length()).all { i -> w.optJSONObject(i)?.let { met(p, it, fb, now) } ?: true }
+        else -> true
+    }
+
+    private fun met(p: Panel, c: JSONObject, fb: String?, now: Long): Boolean {
+        if (c.has("template")) { val tp = c.optString("template"); if (TemplateText.isTemplate(tp)) return false
+            if (tp.trim().lowercase() in FALSY) return false
+            if (!c.has("entity") && !c.has("value") && !c.has("above") && !c.has("below") && !c.has("regex")) return true }
+        val id = M3.str(c, "entity") ?: fb ?: return false; val st = p.state(id) ?: return false
+        val raw = if (c.has("attribute")) st.attrs.opt(c.optString("attribute"))?.takeIf { it != JSONObject.NULL }?.toString() ?: return false else st.state
+        val lower = raw.lowercase()
+        val ok = when {
+            c.has("value") -> { val v = c.opt("value"); (if (v is org.json.JSONArray) (0 until v.length()).map { v.opt(it).toString() } else listOf(v.toString())).any { it.lowercase() == lower } }
+            lower in MISSING -> return false
+            c.has("regex") || c.has("above") || c.has("below") -> { val n = raw.replace(',', '.').toDoubleOrNull()
+                (!c.has("regex") || Regex(c.optString("regex")).containsMatchIn(raw)) && (!c.has("above") || (n != null && n > c.optDouble("above"))) && (!c.has("below") || (n != null && n < c.optDouble("below"))) }
+            else -> lower in ON_LIKE
+        }
+        if (!ok) return false
+        val fm = c.optDouble("for_minutes", 0.0); if (fm > 0 && now - (st.lc * 1000).toLong() < fm * 60_000) return false
+        return true
     }
 }

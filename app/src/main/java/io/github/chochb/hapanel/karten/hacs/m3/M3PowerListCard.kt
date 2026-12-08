@@ -13,7 +13,7 @@ import org.json.JSONObject
  */
 object M3PowerListCard : CardType {
     override val types = setOf("custom:m3-power-list-card")
-    override val specs = mapOf("custom:m3-power-list-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "auto_discover", "bar_tint_color", "card_background", "card_version", "corners", "detail_mode", "entities", "exclude_entities", "glass_background", "icon", "include_area", "include_label", "max_visible", "name", "notify_automation_id", "notify_duration_hours", "notify_enabled", "notify_exclude_entities", "notify_message", "notify_mode", "notify_power_threshold", "notify_service", "notify_time", "notify_title", "notify_weekday", "producer_color", "producer_opacity", "radius", "secondary_text_color", "show_idle_toggle", "sort", "subtitle", "text_color", "threshold"]}""")
+    override val specs = mapOf("custom:m3-power-list-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "auto_discover", "bar_tint_color", "card_background", "card_version", "corners", "detail_mode", "entities", "exclude_entities", "glass_background", "icon", "include_area", "include_label", "max_visible", "name", "notify_automation_id", "notify_duration_hours", "notify_enabled", "notify_exclude_entities", "notify_message", "notify_mode", "notify_power_threshold", "notify_service", "notify_time", "notify_title", "notify_weekday", "producer_color", "producer_opacity", "radius", "secondary_text_color", "show_idle", "show_idle_toggle", "sort", "source", "subtitle", "text_color", "threshold"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -43,9 +43,11 @@ object M3PowerListCard : CardType {
         val more = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         f.add(empty); f.add(list); f.add(toggle, LinearLayout.LayoutParams(-1, ctx.dpi(44))); f.add(more)
         var expanded = false
-        val cfgEnts = M3.objs(card.optJSONArray("entities")).associateBy { it.optString("entity") }
+        val cfgEnts = M3.objs(card.optJSONArray("entities")).associateBy { it.optString("entity") }.toMutableMap()
+        // source: energy (2.16.0): Leistungssensoren (stat_rate) der Geräte im Energie-Dashboard, mit deren Namen
+        val fromEnergy = card.optString("source") == "energy"
         val auto = M3.bool(card, "auto_discover", false)
-        var ids: List<String> = if (auto) emptyList() else M3.objs(card.optJSONArray("entities")).map { it.optString("entity") }.filter { it.isNotEmpty() } +
+        var ids: List<String> = if (auto || fromEnergy) emptyList() else M3.objs(card.optJSONArray("entities")).map { it.optString("entity") }.filter { it.isNotEmpty() } +
             M3.list(card.optJSONArray("entities")).filterIsInstance<String>()
 
         fun rows() = ids.mapIndexed { i, id ->
@@ -94,12 +96,14 @@ object M3PowerListCard : CardType {
             (producers.map { it to "producer" } + vis.map { it to "active" }).forEach { (r, k) ->
                 list.addView(row(r, k, maxP), LinearLayout.LayoutParams(-1, ctx.dpi(52)).apply { if (list.childCount > 0) topMargin = ctx.dpi(6) }) }
             list.visibility = if (list.childCount > 0) View.VISIBLE else View.GONE
-            val showT = M3.bool(card, "show_idle_toggle", true) && hidden > 0
+            // show_idle (2.16.0): alle Geräte immer sichtbar, ohne Umschalter
+            val showIdle = card.optBoolean("show_idle", false)
+            val showT = !showIdle && M3.bool(card, "show_idle_toggle", true) && hidden > 0
             toggle.visibility = if (showT) View.VISIBLE else View.GONE
             tLabel.text = "$hidden " + M3.t(ctx, if (over.isNotEmpty()) (if (expanded) "power_list_hide_more" else "power_list_show_more") else (if (expanded) "power_list_hide_idle" else "power_list_show_idle"))
             chev.rotation = if (expanded) 180f else 0f; toggleBg.cornerRadius = ctx.dpf(if (expanded) 14f else 18f)
             more.removeAllViews()
-            if (showT && expanded) {
+            if ((showT && expanded) || (showIdle && hidden > 0)) {
                 over.forEach { more.addView(row(it, "active", maxP), LinearLayout.LayoutParams(-1, ctx.dpi(52)).apply { topMargin = ctx.dpi(6) }) }
                 idle.forEach { more.addView(row(it, "idle", maxP), LinearLayout.LayoutParams(-1, ctx.dpi(40)).apply { topMargin = ctx.dpi(6) }) }
             }
@@ -109,7 +113,14 @@ object M3PowerListCard : CardType {
         val bound = HashSet<String>()
         fun bindAll() { for (id in ids) if (bound.add(id)) p.bind(id) { render() } }
         render(); bindAll()
-        if (auto) M3.discoverByClass(p, f, setOf("sensor"), setOf("power")) { found -> ids = M3BatteryCard.filterIds(card, found); bindAll(); render() }
+        if (fromEnergy) Energy.prefs(p) { prefs ->
+            val excl = M3.list(card.optJSONArray("exclude_entities")).map { it.toString() }.toSet()
+            val devs = prefs?.optJSONArray("device_consumption")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } ?: emptyList()
+            val list = devs.mapNotNull { d -> d.optString("stat_rate").ifEmpty { null }?.takeIf { it !in excl }?.let { it to d.optString("name").ifEmpty { null } } }
+            list.forEach { (id, n) -> if (n != null && id !in cfgEnts) cfgEnts[id] = JSONObject().put("entity", id).put("name", n) }
+            ids = list.map { it.first }; bindAll(); render()
+        }
+        else if (auto) M3.discoverByClass(p, f, setOf("sensor"), setOf("power")) { found -> ids = M3BatteryCard.filterIds(card, found); bindAll(); render() }
         return f
     }
 }
