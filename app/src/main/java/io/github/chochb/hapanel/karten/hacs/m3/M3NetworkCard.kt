@@ -280,7 +280,14 @@ object M3NetworkCard : CardType {
             st("signal")?.state?.toDoubleOrNull()?.let { v -> val th = r?.optJSONObject("signal_thresholds"); val g = th?.optDouble("good", -90.0) ?: -90.0; val fa = th?.optDouble("fair", -105.0) ?: -105.0
                 val q = if (v >= g) "good" else if (v >= fa) "fair" else "weak"
                 tiles += tile("mdi:signal", M3.t(ctx, "net_signal"), M3.t(ctx, "net_q_$q"), "${Math.round(v)} dBm", when (q) { "good" -> M3.fill(okC, 3.0); "fair" -> M3.fill(WARN, 3.0); else -> BAD }) }
-            if (tiles.isNotEmpty()) f.add(M3Flow(ctx, ctx.dpi(8), ctx.dpi(8), 0, tiles.size, true).apply { tiles.forEach { addView(it) } })
+            st("latency")?.takeIf { it.state != "unavailable" && it.state != "unknown" }?.let { ls -> ls.state.toDoubleOrNull()?.takeIf { !it.isNaN() }?.let { raw ->
+                val u = (ls.attrs.optString("unit_of_measurement").ifEmpty { "ms" }).trim().lowercase()
+                val ms = if (u == "s") raw * 1000 else if (u == "µs" || u == "us") raw / 1000 else raw
+                val th = r?.optJSONObject("latency_thresholds"); val g = th?.optDouble("good", 30.0) ?: 30.0; val fa = th?.optDouble("fair", 80.0) ?: 80.0
+                val q = if (ms <= g) "good" else if (ms <= fa) "fair" else "weak"
+                val msTx = java.text.NumberFormat.getNumberInstance(I18n.locale).apply { maximumFractionDigits = if (ms < 10) 1 else 0 }.format(ms)
+                tiles += tile("mdi:timer-outline", M3.t(ctx, "net_latency"), M3.t(ctx, "net_q_$q"), "$msTx ms", when (q) { "good" -> M3.fill(okC, 3.0); "fair" -> M3.fill(WARN, 3.0); else -> BAD }) } }
+            if (tiles.isNotEmpty()) f.add(M3Flow(ctx, ctx.dpi(8), ctx.dpi(8), 0, if (tiles.size == 4) 2 else tiles.size, true).apply { tiles.forEach { addView(it) } })
             st("data_used")?.let { du -> val v = du.state.toDoubleOrNull(); val txt = if (v != null) "${M3Router.fmt(v, 1).replace(Regex("[.,]0$"), "")} ${du.attrs.optString("unit_of_measurement")}".trim() else du.state
                 f.add(LinearLayout(ctx).apply { addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0); background = M3.rounded(M3.tint(C.TEXT, 6f), 15f, ctx)
                     addView(IconView(ctx, 16, false).apply { set("mdi:chart-donut", sec, false) })
@@ -356,7 +363,7 @@ object M3NetworkCard : CardType {
         val refreshR = Runnable { refresh() }
         syncLater = Runnable { syncKnown(); render() }
         bindAll = { val ids = trackerIds() + sources().map { it.optString("entity") } + overrides.mapNotNull { M3.str(it, "signal") } +
-            (card.optJSONObject("router")?.let { r -> listOf("status", "uptime", "connection_type", "download", "upload", "signal", "data_used").mapNotNull { M3.str(r, it) } } ?: emptyList())
+            (card.optJSONObject("router")?.let { r -> listOf("status", "uptime", "connection_type", "download", "upload", "signal", "latency", "data_used").mapNotNull { M3.str(r, it) } } ?: emptyList())
             for (id in ids.toSet()) if (bound.add(id)) { p.bind(id) { f.removeCallbacks(refreshR); f.postDelayed(refreshR, 300) }
                 if (p.state(id) == null) p.client?.watch(id) { f.post { f.removeCallbacks(refreshR); f.postDelayed(refreshR, 300) } } } }
         val tick = object : Runnable { override fun run() { if (!f.isAttachedToWindow) return; refresh(); f.postDelayed(this, 60_000) } }
