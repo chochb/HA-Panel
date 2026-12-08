@@ -3,6 +3,21 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.51 (2026-12-08)
+
+Stable release of 2.50b1–2.51b5:
+
+- Screensaver: **weather behind glass** (inspired by Apple Weather). Photo → weather in depth → clear glass pane →
+  clock and infos. Rain in three depths with drops on the glass that slide, merge and refract the photo; snow with
+  crystals melting on the glass; hail bouncing off; lightning; fogged-up glass; sun rays, lens flares and dust in the
+  light; stars and shooting stars; gusts with cloud wisps for windy. The photo is tinted per weather. Android 8 devices
+  use half the particles and 20 fps. "Test weather" now shows the test weather in the weather line too.
+- Weather photos (repository): five unfitting photos replaced, two rain photos and one overcast photo added (CC0).
+- Statistics graph and history graph: `logarithmic_scale` ([#15](https://github.com/chochb/HA-Panel/issues/15)).
+- Sonoff NSPanel Pro (now supported; Gen2 relays experimental), 120: screen off by touch switches the backlight off right away (device admin
+  "lock screen" right, set by integration 2.4.3 or later via adb; fallback via adb), no black picture with backlight on, waking
+  shortly after works, HA Panel shows above Android's lock screen ([#15](https://github.com/chochb/HA-Panel/issues/15)).
+
 ## 2.51b5 (beta)
 
 - Weather animation "windy" redone: gusts that swell and ease off, cloud wisps racing across the sky, dust and seeds
