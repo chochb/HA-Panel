@@ -3,6 +3,15 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.49b3 (beta)
+
+Fixes from [#15](https://github.com/chochb/HA-Panel/issues/15), on top of 2.49b2:
+
+- picture-elements `state-label`: timestamp sensors show a relative time (or `format`: date, time, datetime) like Home Assistant instead of the raw ISO text.
+- Timestamp sensors show date and time everywhere the plain state is shown, instead of the raw ISO text.
+- history-graph: timelines (person, device tracker, switches …) show the state name inside each bar when it fits, like Home Assistant.
+- Wiki: new page [Supported cards](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Cards.md), generated from the app by `tools/cards_wiki.py`.
+
 ## 2.49b2 (beta)
 
 M3 Cards 2.16.0 ([#36](https://github.com/chochb/HA-Panel/issues/36)), on top of 2.49b1:

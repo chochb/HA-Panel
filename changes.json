@@ -1,6 +1,14 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "2.49b3", "date": "2026-12-08", "kind": "card", "type": "picture-elements", "text": "state-label: timestamp sensors as relative time or format date/time/datetime instead of raw ISO text (#15)"},
+    {"version": "2.49b3", "date": "2026-12-08", "kind": "card", "type": "history-graph", "text": "Timelines show the state name inside each bar when it fits (#15)"},
+    {"version": "2.49b3", "date": "2026-12-08", "kind": "app", "type": "state", "text": "Timestamp sensors show date and time instead of raw ISO text (#15)"},
+    {"version": "2.49b1", "date": "2026-12-08", "kind": "card", "type": "custom:hourly-weather", "text": "New card: hourly forecast bar with temperatures, wind and precipitation (#15)"},
+    {"version": "2.49b1", "date": "2026-12-08", "kind": "card", "type": "custom:atomic-calendar-revive", "text": "New card: upcoming events per day (#15)"},
+    {"version": "2.49b1", "date": "2026-12-08", "kind": "card", "type": "custom:week-planner-card", "text": "New card: week planner with columns by width and daily weather (#15)"},
+    {"version": "2.49b1", "date": "2026-12-08", "kind": "card", "type": "custom:advanced-camera-card", "text": "New card: live view of the configured cameras, tap cycles cameras (#15)"},
+    {"version": "2.49b1", "date": "2026-12-08", "kind": "card", "type": "custom:frigate-card", "text": "New card: live view like advanced-camera-card (#15)"},
     {"version": "2.47b3", "date": "2026-12-07", "kind": "card", "type": "timer-list", "text": "New card (HA 2026.12): timers of a timer_list entity – add, +1:00, pause/resume, cancel/remove, progress bar (#31)"},
     {"version": "2.47b3", "date": "2026-12-07", "kind": "card", "type": "gas-sankey", "text": "New card (HA 2026.12): gas consumption as Sankey chart, like water-sankey (#31)"},
     {"version": "2.47b3", "date": "2026-12-07", "kind": "card", "type": "gas-flow-sankey", "text": "New card (HA 2026.12): current gas flow as Sankey chart, like water-flow-sankey (#31)"},

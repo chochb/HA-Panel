@@ -2,6 +2,7 @@ package io.github.chochb.hapanel
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Color
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -378,7 +379,7 @@ object HistoryGraphCard : CardType {
                 val res = msg.optJSONObject("result")
                 // je Einheit ein Diagramm (HA: nach Einheit/Geräteklasse), Rest als Zeitleiste
                 val byUnit = LinkedHashMap<String, MutableList<SeriesChart.Series>>()
-                val tl = ArrayList<Pair<String, List<Pair<Long, String>>>>()
+                val tl = ArrayList<Triple<String, String, List<Pair<Long, String>>>>()
                 ents.forEachIndexed { i, (id, name, color) ->
                     val arr = res?.optJSONArray(id) ?: return@forEachIndexed
                     val st = p.state(id)
@@ -396,7 +397,7 @@ object HistoryGraphCard : CardType {
                     if (unit.isNotEmpty() && pts.isNotEmpty()) {
                         val col = color?.let { Theme.parse(if (it.startsWith("#")) it else "var(--$it-color)") } ?: StatsUtil.color(byUnit.values.sumOf { it.size })
                         byUnit.getOrPut(unit) { ArrayList() } += SeriesChart.Series(id, label, col, pts, step = true, toNow = true)
-                    } else tl += label to segs
+                    } else tl += Triple(id, label, segs)
                 }
                 box.post {
                     box.removeAllViews()
@@ -411,7 +412,7 @@ object HistoryGraphCard : CardType {
                         StatsUtil.setLegend(leg, if (card.optBoolean("hide_legend")) emptyList() else list.map { it.name to it.color })
                         box.addView(leg, LinearLayout.LayoutParams(MATCH, WRAP))
                     }
-                    for ((label, segs) in tl) box.addView(Timeline(ctx, label, segs, start, now), LinearLayout.LayoutParams(MATCH, ctx.dpi(44)))
+                    for ((tid, label, segs) in tl) box.addView(Timeline(ctx, label, segs, start, now) { s -> Registry.translateState(tid, s, p.state(tid)?.attrs?.optString("device_class").orEmpty()) ?: s }, LinearLayout.LayoutParams(MATCH, ctx.dpi(44)))
                     if (!ok || (byUnit.isEmpty() && tl.isEmpty())) box.addView(loading.apply { text = I18n.s(if (!ok) R.string.history_error else R.string.history_none) })
                 }
             }
@@ -421,7 +422,9 @@ object HistoryGraphCard : CardType {
     }
 
     /** Zeitleiste: Name, darunter Balken je Zustand (Farbfolge, nicht verfügbar durchsichtig). */
-    private class Timeline(ctx: Context, val label: String, val segs: List<Pair<Long, String>>, val t0: Long, val t1: Long) : View(ctx) {
+    private class Timeline(ctx: Context, val label: String, val segs: List<Pair<Long, String>>, val t0: Long, val t1: Long,
+                           val stateLabel: (String) -> String = { it }) : View(ctx) {
+        private val inner = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 11f, ctx.resources.displayMetrics) }
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 11f, ctx.resources.displayMetrics) }
         override fun onDraw(c: Canvas) {
@@ -436,6 +439,14 @@ object HistoryGraphCard : CardType {
                 paint.color = StatsUtil.color(order.indexOf(s))
                 val x0 = (t - t0).toFloat() / (t1 - t0) * width; val x1 = (e - t0).toFloat() / (t1 - t0) * width
                 c.drawRect(x0, top, x1, bot, paint)
+                // ab 2.49b3: Zustandstext im Balken wie HA-Zeitleiste, nur wenn er ganz hineinpasst
+                val txt = stateLabel(s); val tw = inner.measureText(txt)
+                if (x1 - x0 > tw + 8 * dp) {
+                    val col = paint.color
+                    val yiq = (Color.red(col) * 299 + Color.green(col) * 587 + Color.blue(col) * 114) / 1000
+                    inner.color = if (yiq >= 150) Color.BLACK else Color.WHITE
+                    c.drawText(txt, x0 + 4 * dp, (top + bot) / 2 - (inner.ascent() + inner.descent()) / 2, inner)
+                }
             }
         }
     }
