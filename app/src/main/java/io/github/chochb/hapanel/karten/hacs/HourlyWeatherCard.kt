@@ -194,12 +194,12 @@ object HourlyWeatherCard : CardType {
                     val h = hours[i]
                     val x = i * seg + seg / 2
                     var ly = y
-                    fun row(s: String, p: Paint, col: Int) {
+                    fun row(s: String, pt: Paint, col: Int) {
                         ly += lineH
                         if (s.isEmpty()) return
-                        p.color = col
-                        val tw = p.measureText(s)
-                        c.drawText(s, (x - tw / 2).coerceIn(0f, w - tw), ly - context.dpi(4), p)
+                        pt.color = col
+                        val tw = pt.measureText(s)
+                        c.drawText(s, (x - tw / 2).coerceIn(0f, w - tw), ly - context.dpi(4), pt)
                     }
                     if (!hideBar) c.drawLine(x, y - context.dpi(6), x, y - context.dpi(1), line)
                     val d = parse(h.optString("datetime"))
