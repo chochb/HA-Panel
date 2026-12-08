@@ -3,6 +3,11 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.51b4 (beta)
+
+- Statistics graph and history graph: `logarithmic_scale` is supported (base 10, ticks per power of ten, values ≤ 0 are
+  left out like in Home Assistant) (#15).
+
 ## 2.51b3 (beta)
 
 - Weather animation: the glass also shows dust in the light when partly cloudy or windy, and weaker lens flares when
