@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.51b2 (beta)
+
+- Weather animation: the night/dawn/dusk tint flickered (its strength followed the last drawn star or drop), and every
+  settings update started an extra drawing loop, so frame rate and CPU load crept up over time. Drop highlights were
+  drawn too faint.
+
 ## 2.51b1 (beta)
 
 - Screensaver weather animations redone ("weather behind glass", inspired by Apple Weather): photo → weather in depth →

@@ -124,6 +124,9 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
     private var frame = 0
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val tick = Runnable { invalidate() }
+    /** ab 2.51b2: Verläufe mit voller Deckkraft zeichnen – die Farbe des letzten Sterns/Tropfens dimmte sonst die Tönung (Flackern) */
+    private fun opaque(): Paint = paint.apply { color = Color.BLACK }
     private val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
     private val rect = RectF()
@@ -134,21 +137,21 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
     private fun tint(col: Int) = tints.getOrPut(col) { PorterDuffColorFilter(col or 0xFF000000.toInt(), PorterDuff.Mode.SRC_IN) }
 
     // ---- Sprites (einmal erzeugt): weicher Punkt, Regenschliere, Schleier, Tropfen-Glanz ----
-    private val dot: Bitmap by lazy { sprite(64) { cv, s -> paint.shader = RadialGradient(s / 2f, s / 2f, s / 2f, intArrayOf(Color.WHITE, Color.argb(153, 255, 255, 255), Color.TRANSPARENT), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP); cv.drawCircle(s / 2f, s / 2f, s / 2f, paint); paint.shader = null } }
+    private val dot: Bitmap by lazy { sprite(64) { cv, s -> opaque().shader = RadialGradient(s / 2f, s / 2f, s / 2f, intArrayOf(Color.WHITE, Color.argb(153, 255, 255, 255), Color.TRANSPARENT), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP); cv.drawCircle(s / 2f, s / 2f, s / 2f, paint); paint.shader = null } }
     private val streak: Bitmap by lazy { Bitmap.createBitmap(4, 64, Bitmap.Config.ARGB_8888).also { b ->
-        val cv = Canvas(b); paint.shader = LinearGradient(0f, 0f, 0f, 64f, Color.TRANSPARENT, Color.WHITE, Shader.TileMode.CLAMP); cv.drawRect(0f, 0f, 4f, 64f, paint); paint.shader = null } }
+        val cv = Canvas(b); opaque().shader = LinearGradient(0f, 0f, 0f, 64f, Color.TRANSPARENT, Color.WHITE, Shader.TileMode.CLAMP); cv.drawRect(0f, 0f, 4f, 64f, paint); paint.shader = null } }
     private val band: Bitmap by lazy { Bitmap.createBitmap(64, 1, Bitmap.Config.ARGB_8888).also { b ->
-        val cv = Canvas(b); paint.shader = LinearGradient(0f, 0f, 64f, 0f, intArrayOf(Color.TRANSPARENT, Color.WHITE, Color.TRANSPARENT), null, Shader.TileMode.CLAMP); cv.drawRect(0f, 0f, 64f, 1f, paint); paint.shader = null } }
+        val cv = Canvas(b); opaque().shader = LinearGradient(0f, 0f, 64f, 0f, intArrayOf(Color.TRANSPARENT, Color.WHITE, Color.TRANSPARENT), null, Shader.TileMode.CLAMP); cv.drawRect(0f, 0f, 64f, 1f, paint); paint.shader = null } }
     /** Tropfen ohne Bild: Füllung, dunkle Sichel oben, heller Rand unten, Glanzpunkt (wie echte Glastropfen, rainy-4.jpg) */
     private val gloss: Bitmap by lazy { sprite(96) { cv, s ->
         val o = RectF(0f, 0f, s.toFloat(), s.toFloat()); val rr = s / 2f
         cv.save(); val clip = Path().apply { addOval(o, Path.Direction.CW) }; cv.clipPath(clip)
         paint.color = Color.argb(26, 255, 255, 255); cv.drawOval(o, paint)
         val p = Path().apply { fillType = Path.FillType.EVEN_ODD; addOval(o, Path.Direction.CW); addOval(RectF(rr - rr * 0.86f, rr + rr * 0.22f - rr * 0.82f, rr + rr * 0.86f, rr + rr * 0.22f + rr * 0.82f), Path.Direction.CW) }
-        paint.shader = LinearGradient(0f, 0f, 0f, s.toFloat(), intArrayOf(Color.argb(199, 0, 0, 0), Color.argb(90, 0, 0, 0), Color.TRANSPARENT, Color.TRANSPARENT), floatArrayOf(0f, 0.16f, 0.28f, 1f), Shader.TileMode.CLAMP)
+        opaque().shader = LinearGradient(0f, 0f, 0f, s.toFloat(), intArrayOf(Color.argb(199, 0, 0, 0), Color.argb(90, 0, 0, 0), Color.TRANSPARENT, Color.TRANSPARENT), floatArrayOf(0f, 0.16f, 0.28f, 1f), Shader.TileMode.CLAMP)
         cv.drawPath(p, paint)
         val lo = Path().apply { fillType = Path.FillType.EVEN_ODD; addOval(o, Path.Direction.CW); addOval(RectF(rr - rr * 0.8f, rr - rr * 0.12f - rr * 0.8f, rr + rr * 0.8f, rr - rr * 0.12f + rr * 0.8f), Path.Direction.CW) }
-        paint.shader = LinearGradient(0f, rr, 0f, s.toFloat(), Color.TRANSPARENT, Color.argb(90, 255, 255, 255), Shader.TileMode.CLAMP)
+        opaque().shader = LinearGradient(0f, rr, 0f, s.toFloat(), Color.TRANSPARENT, Color.argb(90, 255, 255, 255), Shader.TileMode.CLAMP)
         cv.drawPath(lo, paint); paint.shader = null
         cv.restore()
         paint.color = Color.argb(191, 255, 255, 255)
@@ -177,6 +180,8 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
         }
         return ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(s); postConcat(ColorMatrix().apply { setScale(b, b, b, 1f) }) })
     }
+
+    override fun onDetachedFromWindow() { removeCallbacks(tick); super.onDetachedFromWindow() }
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         super.onSizeChanged(w, h, ow, oh)
@@ -441,7 +446,9 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
         step(dt)
         drawDepth(cv)
         drawGlass(cv)
-        if (isShown) postInvalidateDelayed(frameMs)
+        // ab 2.51b2: genau eine Bildschleife (jedes invalidate() der Setter startete sonst eine weitere → immer mehr Bilder/s)
+        removeCallbacks(tick)
+        if (isShown) postDelayed(tick, frameMs)
     }
 
     private fun soft(cv: Canvas, x: Float, y: Float, rr: Float, col: Int, a: Float, mode: PorterDuffXfermode? = null) {
@@ -465,6 +472,7 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
             // Strahlen, langsam drehend
             cv.save(); cv.translate(sx, sy); cv.rotate((t / 60.0 * 57.3).toFloat())
             val maxL = W * 0.9f
+            opaque()
             paint.shader = RadialGradient(0f, 0f, maxL, Color.argb((26 * pul * k).toInt(), 255, 240, 210), Color.TRANSPARENT, Shader.TileMode.CLAMP)
             paint.xfermode = add
             for (i in 0 until 14) {
@@ -580,12 +588,14 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
         if (hail) for (h in hits) {
             val a = max(0f, 1 - h.t / 0.9f)
             if (h.t < 0.2f) { strokePaint.color = Color.argb(((0.2f - h.t) * 2.5f * 255).toInt(), 255, 255, 255); strokePaint.strokeWidth = 1.2f * dens; cv.drawCircle(h.x0, h.y0, h.r * (1 + h.t * 14), strokePaint) }
+            opaque()
             paint.shader = RadialGradient(h.x - h.r * 0.3f, h.y - h.r * 0.3f, h.r * 1.3f, intArrayOf(Color.argb((a * 255).toInt(), 255, 255, 255), Color.argb((a * 0.9f * 255).toInt(), 215, 230, 245), Color.argb((a * 0.7f * 255).toInt(), 150, 170, 195)), floatArrayOf(0f, 0.55f, 0.8f), Shader.TileMode.CLAMP)
             cv.drawCircle(h.x, h.y, h.r, paint); paint.shader = null
         }
         if (specks.isNotEmpty()) dust(cv)
         if (sunny && c == "sunny") flare(cv, t)
         // die Scheibe selbst: hauchzarter Reflex
+        opaque()
         paint.shader = LinearGradient(0f, 0f, W, H, intArrayOf(Color.argb(9, 255, 255, 255), Color.TRANSPARENT, Color.argb(5, 255, 255, 255)), floatArrayOf(0f, 0.4f, 1f), Shader.TileMode.CLAMP)
         cv.drawRect(0f, 0f, W, H, paint); paint.shader = null
     }
@@ -674,6 +684,7 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
 
     /** Tageszeit über dem Foto: Nacht dunkelblau, Morgen/Abend warmer Horizont (Fotos sind meist bei Tag aufgenommen). */
     private fun tintPhase(cv: Canvas, w: Float, h: Float, light: Boolean = false) {
+        opaque()
         when (phase) {
             "night" -> { paint.shader = if (light) LinearGradient(0f, 0f, 0f, h, Color.argb(120, 4, 6, 20), Color.argb(90, 6, 10, 28), Shader.TileMode.CLAMP)
                 else LinearGradient(0f, 0f, 0f, h, Color.argb(170, 6, 10, 32), Color.argb(130, 12, 18, 45), Shader.TileMode.CLAMP) }
