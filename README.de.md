@@ -47,8 +47,8 @@ wird nicht von Hand installiert.
 - Eigene Gesten am Display aufnehmen, mit Systemfunktionen belegen oder als Ereignis an HA schicken.
 - Display-Hardware in HA: Bildschirm, Helligkeit, Licht-/Annäherungs-/Temperatur-/Feuchtesensor, Relais,
   Eingänge, Tasten, Wisch- und Gesten-Ereignisse.
-- Bildschirmschoner (Uhr, Fotos, Dashboard-Seite) mit Wetterbildern – Fotos, Fotos mit bewegtem Wetter oder
-  animierte Szene, passend zur Tageszeit – und Einstellungen für Bildwechsel und Übergang.
+- Bildschirmschoner (Uhr, Fotos, Dashboard-Seite) mit Wetterbildern – Fotos mit **Wetter hinter Glas** (Regen,
+  Schnee, Hagel, Blitze, Nebel, Wind, Sonne und Sterne zwischen Foto und einer Scheibe mit Tropfen), passend zur Tageszeit – und Einstellungen für Bildwechsel und Übergang.
 - Bildschirmzustände Aus < Schoner < Dashboard; Annäherung und Mitteilungen wecken nach nichts, Schoner oder
   Dashboard; HA kann den Schoner zeigen und halten.
 - Thermostat mit Bluetooth-Sensor direkt am Display, der auch ohne HA regelt (Bluetooth wird selbst
@@ -75,7 +75,7 @@ Aufgenommen an unseren eigenen Displays (Shelly Wall Display XL) mit einer neutr
 
 ![Links: zwei Live-Aktivitäten mit Fortschritt und Countdown; rechts: dieselben Aktivitäten als Live-Badges](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/screens/live-activities.jpg)
 
-![Schoner: Digitaluhr, Wetterfoto mit Analoguhr, Schnee-Animation, Gewitter mit Regen und Blitz](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/screens/screensaver.jpg)
+![Schoner-Animation: Regen hinter Glas, Tropfen auf der Scheibe brechen das Foto](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/weather/rainy.webp)
 
 ![M3 Cards nativ gezeichnet: Ansichten Start, Energie, Status und Geräte](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/screens/m3-overview-light.jpg)
 

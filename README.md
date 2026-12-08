@@ -47,8 +47,8 @@ by hand.
 - Own gestures recorded on the display, assigned to system functions or sent to HA as events.
 - Display hardware in HA: screen, brightness, light/proximity/temperature/humidity sensors, relays, inputs,
   buttons, swipe and gesture events.
-- Screensaver (clock, photos, dashboard page) with weather images – photos, photos with moving weather or an
-  animated scene, following the time of day – and photo change/transition options.
+- Screensaver (clock, photos, dashboard page) with weather images – photos with **weather behind glass** (rain,
+  snow, hail, lightning, fog, wind, sun and stars between photo and a pane with drops), following the time of day – and photo change/transition options.
 - Screen states off < screensaver < dashboard; proximity and notifications wake to nothing, screensaver or
   dashboard; HA can show and hold the screensaver.
 - Thermostat with a Bluetooth sensor connected directly to the display that regulates without HA (Bluetooth
@@ -75,7 +75,7 @@ Taken on our own displays (Shelly Wall Display XL) with a neutral test view – 
 
 ![Left: two live activities with progress and countdown; right: the same activities as live badges in the badge row](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/screens/live-activities.jpg)
 
-![Screensaver: digital clock, weather photo with analog clock, snow animation, thunderstorm with rain and lightning](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/screens/screensaver.jpg)
+![Screensaver animation: rain behind glass, drops on the pane refract the photo](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/weather/rainy.webp)
 
 ![M3 Cards drawn natively: home, energy, status and devices views](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/screens/m3-overview-light.jpg)
 
