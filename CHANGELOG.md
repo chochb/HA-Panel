@@ -3,6 +3,11 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.51b3 (beta)
+
+- Weather animation: the glass also shows dust in the light when partly cloudy or windy, and weaker lens flares when
+  partly cloudy.
+
 ## 2.51b2 (beta)
 
 - Weather photos (repository, without Pixabay): removed five that did not fit (flower close-up, hailstones close-up,

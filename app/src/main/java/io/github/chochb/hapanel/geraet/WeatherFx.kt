@@ -250,7 +250,8 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
             seedFog()
             repeat(3) { drops += newDrop(r() * H * 0.5f) }
         }
-        val dust = (sunny && c == "sunny") || stars || c == "cloudy"
+        // ab 2.51b3: Staub auf dem Glas bei jedem Wetter ohne Niederschlag (auch teilweise bewölkt und windig)
+        val dust = sunny || stars || c == "cloudy" || windy
         if (dust) repeat((160 * q).toInt()) { specks += Speck(r() * W, r() * H, (0.6f + r() * r() * 2.6f) * dens, r() < 0.08f) }
         if (stars) seedStars()
         if (windy) {
@@ -593,7 +594,7 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
             cv.drawCircle(h.x, h.y, h.r, paint); paint.shader = null
         }
         if (specks.isNotEmpty()) dust(cv)
-        if (sunny && c == "sunny") flare(cv, t)
+        if (sunny) flare(cv, t, if (c == "sunny") 1f else 0.5f)
         // die Scheibe selbst: hauchzarter Reflex
         opaque()
         paint.shader = LinearGradient(0f, 0f, W, H, intArrayOf(Color.argb(9, 255, 255, 255), Color.TRANSPARENT, Color.argb(5, 255, 255, 255)), floatArrayOf(0f, 0.4f, 1f), Shader.TileMode.CLAMP)
@@ -638,9 +639,9 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
 
     /** Staub und Schlieren auf dem Glas: nur sichtbar, wo Licht hinfällt */
     private fun dust(cv: Canvas) {
-        val sun = sunny && c == "sunny"
+        val sun = sunny
         val lx = (if (sun) sunX else 0.5f) * W; val ly = (if (sun) sunY else 0.2f) * H
-        val R = if (sun) W * 0.6f else W * 0.45f; val base = if (sun) 0.55f else 0.12f
+        val R = if (sun) W * 0.6f else W * 0.45f; val base = if (sun) (if (c == "sunny") 0.55f else 0.35f) else 0.12f
         for (p in specks) {
             val d = hypot(p.x - lx, p.y - ly) / R; if (d > 1f) continue
             val a = base * (1 - d) * (1 - d)
@@ -649,8 +650,8 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
     }
 
     /** Linsenreflexe: Geisterbilder entlang der Linie Sonne → Bildmitte */
-    private fun flare(cv: Canvas, t: Double) {
-        val sx = sunX * W; val sy = sunY * H; val cx = W / 2; val cy = H / 2; val pul = 0.8f + 0.2f * sin(t / 1.9).toFloat()
+    private fun flare(cv: Canvas, t: Double, k: Float = 1f) {
+        val sx = sunX * W; val sy = sunY * H; val cx = W / 2; val cy = H / 2; val pul = (0.8f + 0.2f * sin(t / 1.9).toFloat()) * k
         strokePaint.xfermode = add; strokePaint.strokeWidth = 1.5f * dens
         for ((k, rr, col, a) in FLARE) {
             val x = sx + (cx - sx) * k * 2; val y = sy + (cy - sy) * k * 2
