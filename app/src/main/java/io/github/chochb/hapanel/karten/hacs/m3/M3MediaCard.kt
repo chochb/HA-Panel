@@ -32,14 +32,14 @@ import kotlin.math.sin
  */
 object M3MediaCard : CardType {
     override val types = setOf("custom:m3-media-card")
-    override val specs = mapOf("custom:m3-media-card" to """{"keys": ["accent_color", "accent_opacity", "active_fill", "animation", "browse_height", "card_background", "card_version", "collapse_memory", "collapse_state_entity", "collapsible", "compact_buttons", "corners", "default_collapsed", "default_tab", "detail_mode", "entity", "fold_when_idle", "glass_background", "icon", "meta_chips", "name", "playing_layout", "radius", "scroll_duration", "scroll_on_expand", "secondary_text_color", "shape_by_state", "show_browser", "show_device_chip", "show_shuffle_repeat", "show_source_chip", "show_source_select", "show_volume", "strip_track_number", "text_color", "time_display", "use_artwork_color", "volume_down_action", "volume_only", "volume_up_action"]}""")
+    override val specs = mapOf("custom:m3-media-card" to """{"keys": ["accent_color", "accent_opacity", "active_fill", "aging", "animation", "artwork_action", "browse_height", "card_background", "card_version", "collapse_memory", "collapse_state_entity", "collapsible", "compact_buttons", "corners", "default_collapsed", "default_tab", "detail_mode", "entity", "fold_when_idle", "glass_background", "icon", "icon_toggle", "meta_chips", "name", "output_mode", "output_players", "playing_layout", "radius", "scroll_duration", "scroll_on_expand", "secondary_text_color", "shape_by_state", "show_browser", "show_device_chip", "show_shuffle_repeat", "show_source_chip", "show_source_select", "show_volume", "side_label", "strip_track_number", "style", "text_color", "time_display", "use_artwork_color", "volume_down_action", "volume_only", "volume_only_title", "volume_up_action", "year"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
     private const val PAUSE = 1; private const val SEEK = 2; private const val VOLUME_SET = 4; private const val VOLUME_MUTE = 8
     private const val PREV = 16; private const val NEXT = 32; private const val TURN_ON = 128; private const val TURN_OFF = 256
     private const val VOLUME_STEP = 1024; private const val SELECT_SOURCE = 2048; private const val STOP = 4096
-    private const val PLAY = 16384; private const val SHUFFLE = 32768; private const val BROWSE = 131072; private const val REPEAT = 262144
+    private const val PLAY = 16384; private const val SHUFFLE = 32768; private const val BROWSE = 131072; private const val REPEAT = 262144; private const val GROUPING = 524288
     private val OFF = setOf("off", "standby", "unavailable", "unknown")
     private val IDLE = setOf("idle", "on")
 
@@ -83,6 +83,36 @@ object M3MediaCard : CardType {
         val volumeOnly = M3.bool(card, "volume_only", false)
         fun accent() = cfgAccent ?: (if (useArt) artColor else null) ?: M3.MEDIA
         fun call(svc: String, data: JSONObject = JSONObject()) = p.callEntity("media_player.$svc", id, data)
+        val cassetteStyle = card.optString("style") == "cassette"
+
+        // ---------- output_players (2.16.0, shared/media-output.ts): Lautsprecher-Liste, transfer (Music Assistant) oder join
+        val outPlayers = M3.list(card.optJSONArray("output_players")).mapNotNull { when (it) { is String -> JSONObject().put("entity", it); is JSONObject -> it; else -> null } }
+            .filter { it.optString("entity").startsWith("media_player.") }
+        fun outputMode(): String? {
+            if (outPlayers.isEmpty()) return null
+            val canJoin = (p.state(id)?.attrs?.optInt("supported_features", 0) ?: 0) and GROUPING != 0
+            val transfer = Registry.platformOf(id) == "music_assistant"
+            return when (card.optString("output_mode", "auto")) { "transfer" -> if (transfer) "transfer" else null; "join" -> if (canJoin) "join" else null
+                else -> if (canJoin) "join" else if (transfer) "transfer" else null }
+        }
+        fun openOutput(anchor: View) {
+            val mode = outputMode() ?: return
+            val members = p.state(id)?.attrs?.optJSONArray("group_members")?.let { a -> (0 until a.length()).map { a.optString(it) } }?.toSet() ?: emptySet()
+            val byId = outPlayers.associateBy { it.optString("entity") }
+            val ids = (listOf(id) + outPlayers.map { it.optString("entity") }).distinct().filter { it == id || p.state(it) != null }
+            val menu = android.widget.PopupMenu(ctx, anchor)
+            ids.forEachIndexed { i, e -> val label = M3.str(byId[e] ?: JSONObject(), "name") ?: p.state(e)?.attrs?.optString("friendly_name")?.ifEmpty { null } ?: e
+                menu.menu.add(0, i, i, label).apply { isCheckable = true; isChecked = e == id || (mode == "join" && e in members) } }
+            menu.setOnMenuItemClickListener { item -> val target = ids[item.itemId]
+                if (target != id) when {
+                    mode == "transfer" -> p.call("music_assistant.transfer_queue", JSONObject().put("entity_id", target), JSONObject().put("source_player", id))
+                    target in members -> p.call("media_player.unjoin", JSONObject().put("entity_id", target))
+                    else -> p.call("media_player.join", JSONObject().put("entity_id", id), JSONObject().put("group_members", org.json.JSONArray().put(target)))
+                }
+                true }
+            menu.show()
+        }
+        fun artTap(v: View) { if (card.optString("artwork_action") == "output" && outputMode() != null) openOutput(v) else M3DetailSheet.open(p, card, id) }
 
         // ---------- compact (off / idle / volume_only header)
         val swBg = GradientDrawable().apply { cornerRadius = ctx.dpf(16f) }
@@ -100,6 +130,18 @@ object M3MediaCard : CardType {
         }
         compact.setOnClickListener { M3DetailSheet.open(p, card, id) }
 
+        // ---------- style: cassette (2.16.0): Kopf (Pille Quelle/Name + Zufall/Wiederholen/Warteschlange) + Kassette
+        val cassPillTxt = M3.text(ctx, 13f, 600)
+        val cassPillIcon = IconView(ctx, 16, false)
+        val cassPill = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(10), 0, ctx.dpi(12), 0)
+            addView(cassPillIcon); addView(cassPillTxt, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(6) }) }
+        val cassBtns = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val cassHead = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(cassPill, LinearLayout.LayoutParams(-2, ctx.dpi(32))); addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f)); addView(cassBtns) }
+        val cass = M3CassetteView(ctx).apply { setOnClickListener { artTap(it) } }
+        val cassBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE
+            addView(cassHead, M3.lp()); addView(cass, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(10) }) }
+
         // ---------- full playback
         val artBg = GradientDrawable().apply { cornerRadius = ctx.dpf(24f) }
         val artImg = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
@@ -109,7 +151,7 @@ object M3MediaCard : CardType {
             outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, ctx.dpf(24f)) } }
             addView(artIcon, FrameLayout.LayoutParams(-1, -1)); addView(artImg, FrameLayout.LayoutParams(-1, -1))
         }
-        art.setOnClickListener { M3DetailSheet.open(p, card, id) }
+        art.setOnClickListener { artTap(it) }
         val title = M3.text(ctx, 16f, 700, lines = 2)
         val artistIcon = IconView(ctx, 15, false)
         val artist = M3.text(ctx, 13f, 400)
@@ -145,8 +187,9 @@ object M3MediaCard : CardType {
         val play = roundBtn("mdi:play", 62, 30, 31f)
         val next = roundBtn("mdi:skip-next", 48, 24, 24f)
         val repeat = roundBtn("mdi:repeat", 40, 20, 20f)
+        val output = roundBtn("mdi:speaker-multiple", 40, 20, 20f).apply { setOnClickListener { openOutput(it) } }
         val transport = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
-            for ((i, b) in listOf(shuffle, prev, play, next, repeat).withIndex()) { (b.layoutParams as LinearLayout.LayoutParams).marginStart = if (i > 0) ctx.dpi(10) else 0; addView(b) } }
+            for ((i, b) in listOf(shuffle, prev, play, next, repeat, output).withIndex()) { (b.layoutParams as LinearLayout.LayoutParams).marginStart = if (i > 0) ctx.dpi(10) else 0; addView(b) } }
 
         val muteBg = GradientDrawable()
         val muteIcon = IconView(ctx, 20, false).apply { gravity = Gravity.CENTER }
@@ -185,16 +228,20 @@ object M3MediaCard : CardType {
             outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, ctx.dpf(18f)) } }
             addView(cArtIcon, FrameLayout.LayoutParams(-1, -1)); addView(cArtImg, FrameLayout.LayoutParams(-1, -1)) }
         val cTitle = M3.text(ctx, 14f, 700); val cArtist = M3.text(ctx, 12f, 400).apply { alpha = 0.7f }
+        // show_device_chip in compact/mini (2.16.0): Gerätename klein über dem Titel
+        val cDevIcon = IconView(ctx, 12, false); val cDevTxt = M3.text(ctx, 11f, 600)
+        val cDevice = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE
+            addView(cDevIcon); addView(cDevTxt, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(4) }) }
         val cBar = View(ctx); val cBarFill = View(ctx)
         val cBarBox = FrameLayout(ctx).apply { addView(cBar, FrameLayout.LayoutParams(-1, -1)); addView(cBarFill, FrameLayout.LayoutParams(0, -1)) }
         val cButtons = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val cRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             addView(cArt, LinearLayout.LayoutParams(ctx.dpi(56), ctx.dpi(56)))
-            addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(cTitle); addView(cArtist)
+            addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(cDevice); addView(cTitle); addView(cArtist)
                 addView(cBarBox, LinearLayout.LayoutParams(-1, ctx.dpi(4)).apply { topMargin = ctx.dpi(6) }) },
                 LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(12) })
             addView(cButtons, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(8) }) }
-        cArt.setOnClickListener { M3DetailSheet.open(p, card, id) }
+        cArt.setOnClickListener { artTap(it) }
         val cProgress = WaveBar(ctx, 20f, 5f, 2.6f, 20f, 8f) { frac -> if (duration > 0) call("media_seek", JSONObject().put("seek_position", frac * duration)) }
         val cTimes = FrameLayout(ctx)
         val cStart = M3.text(ctx, 10f, 400).apply { alpha = 0.55f }; val cEnd = M3.text(ctx, 10f, 400).apply { alpha = 0.55f }
@@ -210,7 +257,7 @@ object M3MediaCard : CardType {
         val compactPlaying = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
             addView(cRow, M3.lp()); addView(cWave, M3.lp().apply { topMargin = ctx.dpi(10) }) }
 
-        f.add(compact); f.add(full); f.add(compactPlaying)
+        f.add(cassBox); f.add(compact); f.add(full); f.add(compactPlaying)
         val volOnlyRow = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
 
         var lastPic: String? = null
@@ -218,10 +265,10 @@ object M3MediaCard : CardType {
         fun loadArt(pic: String?) {
             if (pic == lastPic) return
             lastPic = pic
-            if (pic == null) { artImg.setImageDrawable(null); cArtImg.setImageDrawable(null); artColor = null; return }
+            if (pic == null) { artImg.setImageDrawable(null); cArtImg.setImageDrawable(null); cass.picture = null; artColor = null; return }
             Images.load(pic, artImg, ctx.dpi(176)) { ok ->
                 val bmp = (artImg.drawable as? BitmapDrawable)?.bitmap
-                if (ok && bmp != null) { cArtImg.setImageBitmap(bmp); artColor = artworkColor(bmp); artImg.post { render() } }
+                if (ok && bmp != null) { cArtImg.setImageBitmap(bmp); cass.picture = bmp; artColor = artworkColor(bmp); artImg.post { render() } }
             }
         }
 
@@ -250,7 +297,15 @@ object M3MediaCard : CardType {
             val offOrUnav = state in OFF
             // compact header (also volume_only)
             swBg.setColor(well); swIcon.set(if (volumeOnly) M3.str(card, "icon") ?: "mdi:speaker" else "mdi:speaker", M3.ink(acc, well), false)
-            cName.text = name
+            // volume_only_title: source (2.16.0) = laufende Quelle als Titel, aus = Name
+            val srcNow = a.optString("source").takeIf { it.isNotBlank() && it != "null" }
+            cName.text = if (volumeOnly && card.optString("volume_only_title") == "source" && !offOrUnav && srcNow != null) srcNow else name
+            // icon_toggle (2.16.0, volume_only): Symbol schaltet ein/aus, Einschaltknopf entfällt; aus = rund 22 + 60 %
+            val iconToggle = volumeOnly && card.optBoolean("icon_toggle", false) && (has(TURN_ON) || has(TURN_OFF))
+            swBg.cornerRadius = ctx.dpf(if (iconToggle && offOrUnav) 22f else 16f)
+            swatch.alpha = if (iconToggle && offOrUnav) 0.6f else 1f
+            if (iconToggle) swatch.setOnClickListener { if (state != "unavailable") call(if (offOrUnav) "turn_on" else "turn_off") }
+            else { swatch.setOnClickListener(null); swatch.isClickable = false }
             val vol = a.optDouble("volume_level", 0.0); val muted = a.optBoolean("is_volume_muted")
             cStatus.text = when {
                 state == "unavailable" -> M3.t(ctx, "unavailable")
@@ -259,21 +314,58 @@ object M3MediaCard : CardType {
                 else -> M3.t(ctx, "media_idle")
             }
             val pb = M3.tint(acc, 14f); powerBg.setColor(pb); powerIcon.set("mdi:power", M3.ink(acc, pb), false)
-            power.visibility = if (has(TURN_ON) || has(TURN_OFF)) View.VISIBLE else View.GONE
+            power.visibility = if ((has(TURN_ON) || has(TURN_OFF)) && !iconToggle) View.VISIBLE else View.GONE
             power.setOnClickListener { call(if (offOrUnav) "turn_on" else "turn_off") }
             val layout = if (volumeOnly) "volume" else if (!isPlayback) "compact" else layoutCfg
             compact.visibility = if (layout == "compact" || layout == "volume") View.VISIBLE else View.GONE
             full.visibility = if (layout == "full") View.VISIBLE else View.GONE
             compactPlaying.visibility = if (layout == "compact" && isPlayback || layout == "mini") View.VISIBLE else View.GONE
             if (layout == "compact" && isPlayback) { compact.visibility = View.GONE; compactPlaying.visibility = View.VISIBLE }
+            // Kassette: spielend nur im Layout full (statt Cover/Meta), Ruhe immer (leere Kassette über der Kompaktzeile)
+            val cassNow = cassetteStyle && !volumeOnly && (if (isPlayback) layout == "full" else true)
+            cassBox.visibility = if (cassNow) View.VISIBLE else View.GONE
+            top.visibility = if (cassNow && isPlayback) View.GONE else View.VISIBLE
+            if (cassNow) {
+                cass.accent = acc; cass.state = state; cass.notice = if (state == "unavailable") M3.t(ctx, "unavailable") else ""
+                cass.spinning = M3.bool(card, "animation", true)
+                val pb2 = M3.tint(acc, 14f); cassPill.background = M3.rounded(pb2, 16f, ctx)
+                cassPillIcon.set(M3.str(card, "icon") ?: "mdi:speaker", M3.ink(acc, pb2), false)
+                cassPillTxt.setTextColor(M3.ink(acc, pb2)); cassPillTxt.text = if (card.optBoolean("show_source_chip", true)) srcNow ?: name else name
+                cassBtns.removeAllViews()
+                if (isPlayback) {
+                    val tb0 = M3.tint(acc, 8f); val on0 = M3.tint(acc, 24f)
+                    fun hb(icon: String, active: Boolean, run: () -> Unit) = cassBtns.addView(FrameLayout(ctx).apply {
+                        background = M3.rounded(if (active) on0 else tb0, 20f, ctx)
+                        addView(IconView(ctx, 20, false).apply { gravity = Gravity.CENTER; set(icon, if (active) M3.ink(acc, on0) else C.TEXT, false) }, FrameLayout.LayoutParams(-1, -1))
+                        setOnClickListener { run() } }, LinearLayout.LayoutParams(ctx.dpi(40), ctx.dpi(40)).apply { marginStart = ctx.dpi(6) })
+                    val sr0 = card.optBoolean("show_shuffle_repeat", true)
+                    val shOn = a.optBoolean("shuffle"); val rp = a.optString("repeat", "off").ifEmpty { "off" }
+                    if (sr0 && has(SHUFFLE)) hb("mdi:shuffle-variant", shOn) { call("shuffle_set", JSONObject().put("shuffle", !shOn)) }
+                    if (sr0 && has(REPEAT)) hb(if (rp == "one") "mdi:repeat-once" else "mdi:repeat", rp != "off") { call("repeat_set", JSONObject().put("repeat", when (rp) { "off" -> "all"; "all" -> "one"; else -> "off" })) }
+                    if (M3.bool(card, "show_browser", true) && has(BROWSE)) hb("mdi:playlist-music", false) { M3MediaLibrary.show(p, card, id, accent()) }
+                    cass.trackTitle = a.optString("media_title").takeIf { it.isNotEmpty() && it != "null" }?.let { if (M3.bool(card, "strip_track_number", true)) stripTrack(it) else it } ?: name
+                    cass.artist = a.optString("media_artist").takeIf { it.isNotEmpty() && it != "null" } ?: ""
+                    cass.album = a.optString("media_album_name").takeIf { it.isNotEmpty() && it != "null" } ?: ""
+                    cass.year = M3CassetteView.localYear(card.opt("year"), a, p)
+                    cass.side = M3.str(card, "side_label") ?: "A"; cass.aging = card.optBoolean("aging", true)
+                    cass.position = a.optDouble("media_position").takeIf { !it.isNaN() }; cass.duration = a.optDouble("media_duration").takeIf { !it.isNaN() }
+                    cass.updatedAt = WeatherMoreInfo.parseIso(a.optString("media_position_updated_at"))?.time
+                }
+                cass.update()
+            }
             f.bindSurface(if (M3.bool(card, "active_fill", false) && playing) M3.tint(acc, 10f) else null, null)
             if (M3.bool(card, "shape_by_state", false)) f.setCorner(ctx.dpf(if (playing) M3.R_ROW_ACTIVE else M3.R_CARD))
 
             // volume row (shared)
             val stepsCustom = card.has("volume_down_action") || card.has("volume_up_action")
             val showVol = M3.bool(card, "show_volume", true) && (stepsCustom || has(VOLUME_SET) || has(VOLUME_STEP)) && !(volumeOnly && offOrUnav)
-            volRow.visibility = if (showVol && (layout == "full" || layout == "volume")) View.VISIBLE else View.GONE
+            // show_volume in compact/mini (2.16.0): nur wenn ausdrücklich true, Zeile unter der Kompaktzeile
+            val compactPlay = isPlayback && (layout == "compact" || layout == "mini")
+            val compactVol = compactPlay && card.optBoolean("show_volume", false) && (stepsCustom || has(VOLUME_SET) || has(VOLUME_STEP))
+            volRow.visibility = if (showVol && (layout == "full" || layout == "volume") || compactVol) View.VISIBLE else View.GONE
             if (layout == "volume" && volRow.parent !== f) { (volRow.parent as? android.view.ViewGroup)?.removeView(volRow); f.add(volRow) }
+            else if (compactPlay && volRow.parent !== compactPlaying) { (volRow.parent as? android.view.ViewGroup)?.removeView(volRow); compactPlaying.addView(volRow, M3.lp().apply { topMargin = ctx.dpi(10) }) }
+            else if (layout == "full" && volRow.parent !== full) { (volRow.parent as? android.view.ViewGroup)?.removeView(volRow); full.addView(volRow, 3, M3.lp().apply { topMargin = ctx.dpi(12) }) }
             mute.visibility = if (has(VOLUME_MUTE)) View.VISIBLE else View.GONE
             muteBg.cornerRadius = ctx.dpf(if (muted) 12f else 20f)
             val muteOn = M3.tint(acc, 20f)
@@ -306,6 +398,9 @@ object M3MediaCard : CardType {
             val year = a.opt("media_year")?.toString()?.takeIf { it.isNotEmpty() && it != "null" }
             val albumLine = if (alb != null) (if (year != null) "$alb · $year" else alb) else if (art0 == channel) null else channel
             title.text = t; cTitle.text = t
+            val showDev = card.optBoolean("show_device_chip", false) && name != t
+            cDevice.visibility = if (showDev && (layout == "compact" || layout == "mini")) View.VISIBLE else View.GONE
+            cDevIcon.set(M3.str(card, "icon") ?: "mdi:speaker", M3.ink(acc, surf, 4.5), false); cDevTxt.text = name; cDevTxt.setTextColor(M3.ink(acc, surf, 4.5))
             artistRow.visibility = if (art0 != null) View.VISIBLE else View.GONE
             artist.text = art0 ?: ""; cArtist.text = art0 ?: ""; cArtist.visibility = if (art0 != null) View.VISIBLE else View.GONE
             artistIcon.set(if (art0 != null && art0 == channel) "mdi:radio-tower" else "mdi:account-music", C.TEXT, false)
@@ -369,8 +464,10 @@ object M3MediaCard : CardType {
             val pillOn = M3.tint(acc, 24f)
             style(shuffle, if (shufOn) pillOn else tb, if (shufOn) M3.ink(acc, pillOn) else C.TEXT, "mdi:shuffle-variant")
             style(repeat, if (rep != "off") pillOn else tb, if (rep != "off") M3.ink(acc, pillOn) else C.TEXT, if (rep == "one") "mdi:repeat-once" else "mdi:repeat")
-            shuffle.visibility = if (sr && has(SHUFFLE)) View.VISIBLE else View.GONE
-            repeat.visibility = if (sr && has(REPEAT)) View.VISIBLE else View.GONE
+            shuffle.visibility = if (sr && has(SHUFFLE) && !cassNow) View.VISIBLE else View.GONE
+            repeat.visibility = if (sr && has(REPEAT) && !cassNow) View.VISIBLE else View.GONE
+            style(output, tb, C.TEXT, "mdi:speaker-multiple")
+            output.visibility = if (outputMode() != null) View.VISIBLE else View.GONE
             shuffle.setOnClickListener { call("shuffle_set", JSONObject().put("shuffle", !shufOn)) }
             repeat.setOnClickListener { call("repeat_set", JSONObject().put("repeat", when (rep) { "off" -> "all"; "all" -> "one"; else -> "off" })) }
             // sources
@@ -385,7 +482,7 @@ object M3MediaCard : CardType {
             }
             sources.visibility = if (sources.childCount > 0) View.VISIBLE else View.GONE
             // browse
-            browse.visibility = if (M3.bool(card, "show_browser", true) && has(BROWSE)) View.VISIBLE else View.GONE
+            browse.visibility = if (M3.bool(card, "show_browser", true) && has(BROWSE) && !cassNow) View.VISIBLE else View.GONE
             browseBg.setColor(tb); browseIconBg.setColor(well); browseIcon.set("mdi:music-box-multiple", M3.ink(acc, well), false)
             browseLabel.text = M3.t(ctx, "media_browse_open")
             // compact buttons
@@ -394,6 +491,7 @@ object M3MediaCard : CardType {
             val btns = card.optJSONArray("compact_buttons")?.let { M3.list(it).map { x -> x.toString() } } ?: if (mini) listOf("browse", "play", "next") else listOf("previous", "play", "next", "browse")
             (cBrowse.background as GradientDrawable).setColor(tb); (cBrowse.getChildAt(0) as IconView).set("mdi:playlist-music", C.TEXT, false)
             cBrowse.visibility = if (!mini && "browse" in btns && has(BROWSE)) View.VISIBLE else View.GONE
+            if (outputMode() != null) cButtons.addView(roundBtn("mdi:speaker-multiple", 40, 20, 20f).also { style(it, tb, C.TEXT, "mdi:speaker-multiple"); it.setOnClickListener { v -> openOutput(v) } })
             for (b in btns) {
                 if (b == "browse" && !mini) continue
                 val v = when (b) {
