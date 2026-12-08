@@ -37,7 +37,7 @@ wird nicht von Hand installiert.
   nativ aus demselben YAML – Licht, Klima, Wetter, Räume, Medien, Energie, Sicherheit, Saugroboter, Fernbedienung,
   3D-Drucker, Auto, Navigationsleiste und mehr ([Details und bekannte Lücken](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/M3-Cards.md)).
 - Custom Cards: Mushroom (alle Karten), Bubble Card, button-card, clock-weather-card, vacuum-card,
-  berlin-transport-card; in der Beta 2.49b1 außerdem hourly-weather, atomic-calendar-revive, week-planner-card und
+  berlin-transport-card; außerdem hourly-weather, atomic-calendar-revive, week-planner-card und
   advanced-camera-card/frigate-card (Live-Bild); weitere Kartentypen als JSON-[Kartenpakete](cards/README.md). Vollständige Liste mit Optionen: [Supported cards](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Cards.md) (Englisch).
 - HA-Themes, Hell/Dunkel, eigene Symbolsätze.
 - Wischen zwischen Ansichten mit dem Finger, Notch mit der Zielseite; Zoom in 5-%-Stufen (X2/X2i bis 170 %),
@@ -56,9 +56,9 @@ wird nicht von Hand installiert.
 - Mitteilungen im Companion-App-Format: Banner gestapelt wie bei iOS, Live-Aktivitäten mit Fortschritt und
   Countdown, Stumm (15 Min bis 7 Uhr), Ton, Tipp-/Halte-Aktionen.
 - **Dynamic Badges (Live-Badges):** Live-Aktivität wegwischen, sie läuft als pulsierendes Badge in der
-  Badge-Leiste der Ansicht weiter (alle Seiten oder nur Startseite; mittig, links oder rechts). Optional (Beta)
+  Badge-Leiste der Ansicht weiter (alle Seiten oder nur Startseite; mittig, links oder rechts). Optional
   gleich als Badge, im Bildschirmschoner und nur, wenn jemand da ist (Anwesenheit).
-- **Android-Tablets – Akkuautomatik** (Beta): hält den Akku zwischen 20 und 80 % – stoppt und startet das
+- **Android-Tablets – Akkuautomatik**: hält den Akku zwischen 20 und 80 % – stoppt und startet das
   Android-eigene Laden am Gerät (braucht Kernel-Lade-Schalter, meist root) oder schaltet eine optionale
   Steckdose. [Details](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Battery-Automation.md)
 - **Spracheingabe:** Die Mikrofon-Taste der Bildschirmtastatur diktiert in jedes Textfeld (Android-Spracherkennung,

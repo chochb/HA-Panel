@@ -37,7 +37,7 @@ by hand.
   drawn natively from the same YAML – lights, climate, weather, rooms, media, energy, security, vacuum, remote,
   3D printer, vehicle, navigation bar and more ([details and known gaps](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/M3-Cards.md)).
 - Custom cards: Mushroom (all cards), Bubble Card, button-card, clock-weather-card, vacuum-card,
-  berlin-transport-card; in beta 2.49b1 also hourly-weather, atomic-calendar-revive, week-planner-card and
+  berlin-transport-card; also hourly-weather, atomic-calendar-revive, week-planner-card and
   advanced-camera-card/frigate-card (live view); more card types as JSON [card packages](cards/README.md). Full list with options: [Supported cards](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Cards.md).
 - HA themes, light/dark mode, custom icon sets.
 - Swipe between views with the finger, notch with the target view; zoom in 5 % steps (X2/X2i up to 170 %),
@@ -56,9 +56,9 @@ by hand.
 - Notifications in Companion App format: banners stacked like on iOS, live activities with progress and
   countdown, mute (15 min to until 7 am), sound, tap/hold actions.
 - **Dynamic badges:** swipe a live activity away and it keeps running as a pulsing badge in the view's badge
-  row (all views or start page only; centre, left or right). Optionally (beta) as a badge right away, in the
+  row (all views or start page only; centre, left or right). Optionally as a badge right away, in the
   screensaver, and only while someone is there (presence).
-- **Android tablets – battery automation** (beta): keeps the battery between 20 and 80 % – stops and starts
+- **Android tablets – battery automation**: keeps the battery between 20 and 80 % – stops and starts
   Android's own charging on the device (needs a kernel charging switch, usually root) or switches an optional
   outlet. [Details](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Battery-Automation.md)
 - **Voice typing:** the microphone key of the on-screen keyboard dictates into any text field (Android speech
