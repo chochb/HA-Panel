@@ -144,8 +144,17 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
     private val dot: Bitmap by lazy { sprite(64) { cv, s -> opaque().shader = RadialGradient(s / 2f, s / 2f, s / 2f, intArrayOf(Color.WHITE, Color.argb(153, 255, 255, 255), Color.TRANSPARENT), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP); cv.drawCircle(s / 2f, s / 2f, s / 2f, paint); paint.shader = null } }
     private val streak: Bitmap by lazy { Bitmap.createBitmap(4, 64, Bitmap.Config.ARGB_8888).also { b ->
         val cv = Canvas(b); opaque().shader = LinearGradient(0f, 0f, 0f, 64f, Color.TRANSPARENT, Color.WHITE, Shader.TileMode.CLAMP); cv.drawRect(0f, 0f, 4f, 64f, paint); paint.shader = null } }
-    private val hstreak: Bitmap by lazy { Bitmap.createBitmap(64, 4, Bitmap.Config.ARGB_8888).also { b ->
-        val cv = Canvas(b); opaque().shader = LinearGradient(0f, 0f, 64f, 0f, Color.TRANSPARENT, Color.WHITE, Shader.TileMode.CLAMP); cv.drawRect(0f, 0f, 64f, 4f, paint); paint.shader = null } }
+    /** Staubschliere: nach hinten auslaufend, oben/unten weich, vorn rund (wie lineCap round mit Verlauf) */
+    private val hstreak: Bitmap by lazy {
+        val w = 64; val h = 12
+        val px = IntArray(w * h) { i ->
+            val x = (i % w) / (w - 1f); val y = abs((i / w) - (h - 1) / 2f) / (h / 2f)
+            val head = if (x > 0.85f) 1f - ((x - 0.85f) / 0.15f).pow(2) else 1f
+            val a = x * x * (1f - y * y).coerceAtLeast(0f) * head.coerceAtLeast(0f)
+            Color.argb((a * 255).toInt().coerceIn(0, 255), 255, 255, 255)
+        }
+        Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
+    }
     private val band: Bitmap by lazy { Bitmap.createBitmap(64, 1, Bitmap.Config.ARGB_8888).also { b ->
         val cv = Canvas(b); opaque().shader = LinearGradient(0f, 0f, 64f, 0f, intArrayOf(Color.TRANSPARENT, Color.WHITE, Color.TRANSPARENT), null, Shader.TileMode.CLAMP); cv.drawRect(0f, 0f, 64f, 1f, paint); paint.shader = null } }
     /** Tropfen ohne Bild: Füllung, dunkle Sichel oben, heller Rand unten, Glanzpunkt (wie echte Glastropfen, rainy-4.jpg) */
@@ -573,7 +582,7 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
             for (m in motes) {
                 if (m.z == 2) continue
                 val len = m.v * k / 30 + m.r
-                bmpPaint.alpha = (m.a * 255).toInt(); rect.set(m.x - len, m.y - m.r, m.x, m.y + m.r); cv.drawBitmap(hstreak, null, rect, bmpPaint)
+                bmpPaint.alpha = (m.a * 255).toInt(); rect.set(m.x - len, m.y - m.r * 1.6f, m.x + m.r, m.y + m.r * 1.6f); cv.drawBitmap(hstreak, null, rect, bmpPaint)
             }
             bmpPaint.colorFilter = null; bmpPaint.alpha = 255
             for (m in motes) if (m.z == 2) soft(cv, m.x, m.y, m.r * 1.6f, Color.rgb(240, 235, 220), m.a)
