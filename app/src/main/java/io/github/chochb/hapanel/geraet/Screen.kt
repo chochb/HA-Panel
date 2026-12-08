@@ -129,6 +129,8 @@ object Screen : SensorEventListener {
     const val PREBUILD_MAX = 16
     /** Rückmeldung an die Integration (Zustand geändert). */
     var onChange: (() -> Unit)? = null
+    /** ab 2.50b1: Abschalten braucht adb (goToSleep nicht erlaubt), siehe [displayPower]; in [stateJson] als sleep_adb. */
+    @Volatile private var sleepViaAdb = false
 
     private var swallow = false
     private val sleepLater = Runnable { if (enabled && !(saverShown && saverHold) && presenceFloor == "none") setOn(false, "Bildschirmschoner") }
@@ -273,7 +275,10 @@ object Screen : SensorEventListener {
             a.runOnUiThread { a.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
             // ab 1.62: zuerst goToSleep (Backlight wirklich 0); Rückfall: Timeout + „wach beim Laden“ (1.60/1.61)
             val pm = a.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
-            if (powerCall(pm, "goToSleep")) { AppLog.add("Bildschirm aus: goToSleep"); return }
+            if (powerCall(pm, "goToSleep")) { AppLog.add("Bildschirm aus: goToSleep"); sleepViaAdb = false; return }
+            // ab 2.50b1 (#15): ohne goToSleep zählt Androids Timeout (mind. 10 s) ab der letzten Berührung – nach „aus“ per
+            // Touch blieb das Bild so lange schwarz mit Licht an. Die Integration schickt dann per adb KEYCODE_SLEEP.
+            sleepViaAdb = true
             if (!canWrite) { AppLog.add("Bildschirm aus: WRITE_SETTINGS fehlt"); return }
             runCatching {
                 val cur = android.provider.Settings.System.getInt(cr, android.provider.Settings.System.SCREEN_OFF_TIMEOUT, 60000)
@@ -289,6 +294,7 @@ object Screen : SensorEventListener {
                 }
             }.onFailure { AppLog.add("Bildschirm aus (wach beim Laden): ${it.message}") }
         } else {
+            sleepViaAdb = false
             restoreTimeout(a)
             a.runOnUiThread { if (enabled) a.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
             val pm = a.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
@@ -573,7 +579,7 @@ object Screen : SensorEventListener {
         return stateJson()
     }
 
-    private fun stateJson(): JSONObject = JSONObject().put("available", available).put("enabled", enabled).put("on", on)
+    private fun stateJson(): JSONObject = JSONObject().put("available", available).put("enabled", enabled).put("on", on).put("sleep_adb", sleepViaAdb && !on)
         .put("brightness", if (on && current > 0) current else level())
         .put("auto_brightness", autoBrightness).put("min_brightness", minBrightness).put("lux_dark", luxDark.toDouble()).put("lux_bright", luxBright.toDouble())
         .put("density", density).put("system_density", android.content.res.Resources.getSystem().displayMetrics.densityDpi)

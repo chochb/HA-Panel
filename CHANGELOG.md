@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.50b1 (beta)
+
+- Sonoff NSPanel Pro 120 and other displays without permission to sleep: turning the screen off by touch now switches
+  the backlight off right away (with integration 2.4.3b1 and adb on) instead of showing a black picture with the
+  backlight on for about 10 s. ([#15](https://github.com/chochb/HA-Panel/issues/15))
+
 ## 2.49 (2026-12-08)
 
 Stable release of 2.49b1–2.49b3 (needs integration 2.4.2):
