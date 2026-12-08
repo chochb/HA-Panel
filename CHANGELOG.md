@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.50b3 (beta)
+
+- NSPanel Pro 120: waking by touch or proximity shortly after turning the screen off no longer leaves a black screen
+  with the backlight on (the first tap was ignored as an echo of the screen-off). HA Panel also shows above Android's
+  lock screen right from the start and removes a simple lock screen (without PIN) when waking. ([#15](https://github.com/chochb/HA-Panel/issues/15))
+- Emulator test setup: HwSim simulates a locked backlight (`--ez hwsim_screen true`, default for NSPanel profiles), so
+  screen off/on can be tested without hardware.
+
 ## 2.50b2 (beta)
 
 - Sonoff NSPanel Pro 120: screen off by touch is now instant – HA Panel uses Android's "lock screen" right (device

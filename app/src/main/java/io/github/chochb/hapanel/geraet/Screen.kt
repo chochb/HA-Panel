@@ -50,7 +50,7 @@ object Screen : SensorEventListener {
     private var act: Activity? = null
     private val file: File? by lazy { FILES.map { File(it) }.firstOrNull { it.exists() && it.canWrite() } }
     /** ab 1.59: Backlight vorhanden, aber für Apps gesperrt → Helligkeit über das Fenster */
-    private val windowMode: Boolean by lazy { file == null && FILES.any { File(it).exists() } }
+    private val windowMode: Boolean by lazy { file == null && (FILES.any { File(it).exists() } || HwSim.screen) }
     private var cover: android.view.View? = null
     /** ab 1.60: Display per System-Timeout abschalten (X2i) */
     private const val OFF_TIMEOUT = 1000
@@ -131,6 +131,8 @@ object Screen : SensorEventListener {
     var onChange: (() -> Unit)? = null
     /** ab 2.50b1: Abschalten braucht adb (goToSleep nicht erlaubt), siehe [displayPower]; in [stateJson] als sleep_adb. */
     @Volatile private var sleepViaAdb = false
+    /** ab 2.50b3: zuletzt per Timeout abgeschaltet (nicht goToSleep/lockNow) – nur dann gilt der 5-s-Schutz in [screenTurnedOn]. */
+    private var offViaTimeout = false
 
     private var swallow = false
     private val sleepLater = Runnable { if (enabled && !(saverShown && saverHold) && presenceFloor == "none") setOn(false, "Bildschirmschoner") }
@@ -223,6 +225,16 @@ object Screen : SensorEventListener {
         apply()
         // ab 1.59: Fenster-Helligkeit gilt nur für dieses Fenster → nach jedem Aufbau neu setzen
         if (windowMode) { if (on) restoreTimeout(a); write(if (on) level() else 0) }
+        // ab 2.50b3 (#15): nach lockNow über der Sperre zeigen – schon beim Aufbau, nicht erst beim Abschalten
+        if (AdminReceiver.active(a) && android.os.Build.VERSION.SDK_INT >= 27) a.setShowWhenLocked(true)
+    }
+
+    /** ab 2.50b3: nach lockNow eine einfache Sperre (ohne PIN) wegnehmen, damit die App direkt vorn ist. */
+    private fun dismissKeyguard() {
+        val a = act ?: return
+        if (android.os.Build.VERSION.SDK_INT < 26 || !AdminReceiver.active(a)) return
+        val km = a.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+        if (km.isKeyguardLocked && !km.isKeyguardSecure) runCatching { km.requestDismissKeyguard(a, null) }
     }
 
     fun detach() { handler.removeCallbacks(sleepLater); handler.removeCallbacks(saverLater); handler.removeCallbacks(applyAuto); anim?.cancel(); sensors(false); cover = null; act = null }
@@ -275,6 +287,7 @@ object Screen : SensorEventListener {
             a.runOnUiThread { a.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
             // ab 1.62: zuerst goToSleep (Backlight wirklich 0); Rückfall: Timeout + „wach beim Laden“ (1.60/1.61)
             val pm = a.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+            offViaTimeout = false
             if (powerCall(pm, "goToSleep")) { AppLog.add("Bildschirm aus: goToSleep"); sleepViaAdb = false; return }
             // ab 2.50b2 (#15): Geräteadministrator (force-lock, per adb vergeben) schaltet sofort ab, ohne Umweg über adb
             if (AdminReceiver.active(a) && runCatching {
@@ -284,6 +297,7 @@ object Screen : SensorEventListener {
             // ab 2.50b1 (#15): ohne goToSleep zählt Androids Timeout (mind. 10 s) ab der letzten Berührung – nach „aus“ per
             // Touch blieb das Bild so lange schwarz mit Licht an. Die Integration schickt dann per adb KEYCODE_SLEEP.
             sleepViaAdb = true
+            offViaTimeout = true
             if (!canWrite) { AppLog.add("Bildschirm aus: WRITE_SETTINGS fehlt"); return }
             runCatching {
                 val cur = android.provider.Settings.System.getInt(cr, android.provider.Settings.System.SCREEN_OFF_TIMEOUT, 60000)
@@ -303,6 +317,7 @@ object Screen : SensorEventListener {
             restoreTimeout(a)
             a.runOnUiThread { if (enabled) a.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
             val pm = a.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+            handler.postDelayed({ dismissKeyguard() }, 300)   // ab 2.50b3: nach lockNow keine Sperre zeigen
             if (!pm.isInteractive && powerCall(pm, "wakeUp")) return
             if (!pm.isInteractive) runCatching {
                 @Suppress("DEPRECATION")
@@ -327,10 +342,20 @@ object Screen : SensorEventListener {
 
     /** Aus MainActivity (ACTION_SCREEN_ON): Display wurde von außen eingeschaltet → Zustand „an“. */
     fun screenTurnedOn() {
+        dismissKeyguard()
         if (!windowMode || on) return
-        if (android.os.SystemClock.elapsedRealtime() - offAt < 5000) { AppLog.add("Bildschirm an kurz nach aus: ignoriert"); return }
+        // ab 2.50b3 (#15): der 5-s-Schutz gilt nur fürs Abschalten per Timeout (X2i meldet dort gleich danach SCREEN_ON).
+        // Nach goToSleep/lockNow ist das Display wirklich aus – SCREEN_ON heißt: Berührung/Näherung hat es geweckt.
+        if (offViaTimeout && android.os.SystemClock.elapsedRealtime() - offAt < 5000) {
+            AppLog.add("Bildschirm an kurz nach aus: ignoriert")
+            // Absicherung: ist es nach Ablauf des Schutzes wirklich an, App auch auf „an“ (sonst schwarz bei Licht an)
+            handler.postDelayed({ if (!on && interactive()) setOn(true, "von außen") }, 5000)
+            return
+        }
         setOn(true, "von außen")
     }
+
+    private fun interactive(): Boolean = (act?.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager)?.isInteractive == true
 
     private fun save() {
         act?.getSharedPreferences("screen", Context.MODE_PRIVATE)?.edit()
