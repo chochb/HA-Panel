@@ -134,7 +134,12 @@ object HourlyWeatherCard : CardType {
             private val barH = context.dpi(30)
             private val lineH = context.dpi(18)
 
+            /** ab 2.49b2: no forecast after 15 s (e.g. entity without hourly forecast) → "no data" instead of loading. */
+            private var gaveUp = false
+            init { postDelayed({ gaveUp = true; invalidate() }, 15_000) }
+
             fun rebuild() {
+                gaveUp = true
                 val a = fc ?: JSONArray()
                 hours = (offset until minOf(a.length(), offset + segs)).mapNotNull { a.optJSONObject(it) }
                 val out = ArrayList<Block>()
@@ -161,7 +166,7 @@ object HourlyWeatherCard : CardType {
                 val w = width.toFloat()
                 if (hours.isEmpty()) {
                     txt.color = C.DIM
-                    c.drawText(I18n.s(R.string.history_loading), 0f, context.dpi(24).toFloat(), txt); return
+                    c.drawText(I18n.s(if (gaveUp) R.string.history_none else R.string.history_loading), 0f, context.dpi(24).toFloat(), txt); return
                 }
                 val seg = w / hours.size
                 val r = context.dpi(6).toFloat()
