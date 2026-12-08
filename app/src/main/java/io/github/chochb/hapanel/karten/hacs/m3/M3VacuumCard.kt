@@ -20,9 +20,10 @@ import org.json.JSONObject
  */
 object M3VacuumCard : CardType {
     override val types = setOf("custom:m3-vacuum-card")
-    override val specs = mapOf("custom:m3-vacuum-card" to """{"keys": ["accent_color", "accent_opacity", "active_fill", "animation", "area_entity", "buttons", "buttons_justify", "buttons_stretch", "buttons_wrap", "card_background", "card_version", "child_lock_switch", "cleaning_mode_entity", "collapse_blocks", "collapse_memory", "collapse_state_entity", "collapsible", "corners", "default_collapsed", "detail_mode", "dnd_switch", "empty_mode_entity", "entity", "fold_when_idle", "glass_background", "icon", "map_entity", "map_fit", "map_height", "map_max_zoom", "map_tap_action", "map_zoom", "max_chips", "mop_intensity_entity", "mop_mode_entity", "name", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "optimistic_timeout", "popup", "progress_area", "progress_entity", "radius", "reminders", "rooms", "scroll_duration", "scroll_on_expand", "secondary_actions", "secondary_text_color", "shape_by_state", "show_cleaning_mode", "show_fan_speed", "show_map", "show_mop_intensity", "show_mop_mode", "show_progress", "show_rooms", "show_station_chips", "states", "status_entity", "tap_action", "text_color", "time_entity", "volume_entity"]}""")
-    override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
-    override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
+    override val specs = mapOf("custom:m3-vacuum-card" to """{"keys": ["accent_color", "accent_opacity", "active_fill", "animation", "area_entity", "buttons", "buttons_justify", "buttons_stretch", "buttons_wrap", "card_background", "card_version", "child_lock_switch", "cleaning_mode_entity", "collapse_blocks", "collapse_memory", "collapse_state_entity", "collapsible", "corners", "default_collapsed", "detail_mode", "dnd_switch", "empty_mode_entity", "entity", "fold_when_idle", "glass_background", "icon", "layout", "map_entity", "map_fit", "map_height", "map_max_zoom", "map_tap_action", "map_zoom", "max_chips", "mop_intensity_entity", "mop_mode_entity", "name", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "optimistic_timeout", "popup", "progress_area", "progress_entity", "radius", "reminders", "rooms", "scroll_duration", "scroll_on_expand", "secondary_actions", "secondary_text_color", "shape_by_state", "show_cleaning_mode", "show_fan_speed", "show_map", "show_mop_intensity", "show_mop_mode", "show_progress", "show_battery", "show_rooms", "show_station_chips", "states", "status_entity", "tap_action", "text_color", "time_entity", "volume_entity"]}""")
+    // layout (2.16.0): tile 6×3, compact 6 breit, row/medium 12; sonst volle Karte
+    override fun defaultSize(card: JSONObject) = when (card.optString("layout")) { "tile" -> SectionGrid.LP(6, 3); "compact" -> SectionGrid.LP(6, 0); else -> SectionGrid.LP(12, 0) }
+    override fun minSize(card: JSONObject) = when (card.optString("layout")) { "tile" -> SectionGrid.LP(4, 2); "compact" -> SectionGrid.LP(4, 0); else -> SectionGrid.LP(6, 0) }
 
     private const val CLEAN_AREA = 16384
     private val FEAT = mapOf("PAUSE" to 4, "STOP" to 8, "RETURN_HOME" to 16, "FAN_SPEED" to 32, "LOCATE" to 512, "START" to 8192, "CLEAN_AREA" to CLEAN_AREA)
@@ -185,15 +186,111 @@ object M3VacuumCard : CardType {
             val statusId = ent("status_entity", found.status)
             val statusTxt = if (pending) t("vacuum_$a") else statusId?.let { id -> p.state(id)?.takeIf { it.state != "unknown" && it.state != "unavailable" }?.let { Ha.stateText(id, it) } } ?: t("vacuum_$a")
             head.bind(M3.str(card, "icon") ?: when (a) { "error" -> "mdi:robot-vacuum-alert"; "unavailable" -> "mdi:robot-vacuum-off"; else -> "mdi:robot-vacuum" }, ac, 16f, name, statusTxt)
-            val lvl = st.attrs.opt("battery_level").let { (it as? Number)?.toDouble() } ?: num(found.battery ?: found.sensors.firstOrNull { p.state(it)?.attrs?.optString("device_class") == "battery" })
-            if (lvl != null) { val charging = found.binary["charging"]?.let { p.state(it)?.state == "on" } == true || a == "docked"
-                val base = if (lvl > 40) ac else if (lvl > 15) color("paused") else color("error"); val bg = M3.tint(base, 16f)
-                val step = (Math.round(lvl / 10).toInt().coerceIn(0, 10)) * 10
+            val rawLvl = st.attrs.opt("battery_level").let { (it as? Number)?.toDouble() } ?: num(found.battery ?: found.sensors.firstOrNull { p.state(it)?.attrs?.optString("device_class") == "battery" })
+            val charging = found.binary["charging"]?.let { p.state(it)?.state == "on" } == true || a == "docked"
+            // show_battery (2.16.0): always | not_full (nur unter 100 % oder beim Laden) | never
+            val lvl = when (card.optString("show_battery", "always")) { "never" -> null; "not_full" -> rawLvl?.takeIf { it < 100 || charging }; else -> rawLvl }
+            fun batteryPill(): View? = lvl?.let { lv ->
+                val base = if (lv > 40) ac else if (lv > 15) color("paused") else color("error"); val bg = M3.tint(base, 16f)
+                val step = (Math.round(lv / 10).toInt().coerceIn(0, 10)) * 10
                 val icon = if (charging) "mdi:battery-charging" else if (step >= 100) "mdi:battery" else if (step <= 0) "mdi:battery-outline" else "mdi:battery-$step"
-                head.right.addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(10), 0, ctx.dpi(10), 0); background = M3.rounded(bg, 15f, ctx)
+                LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(10), 0, ctx.dpi(10), 0); background = M3.rounded(bg, 15f, ctx)
                     addView(IconView(ctx, 16, false).apply { set(icon, M3.ink(base, bg), false) }, LinearLayout.LayoutParams(ctx.dpi(16), ctx.dpi(16)).apply { marginEnd = ctx.dpi(4) })
-                    addView(M3.text(ctx, 12f, 700, M3.ink(base, bg)).apply { text = "${Math.round(lvl)} %" }) }, LinearLayout.LayoutParams(-2, ctx.dpi(30))) }
-            head.setOnClickListener { M3.run(p, card.optJSONObject("tap_action"), vac, JSONObject().put("action", if (card.optJSONObject("popup")?.has("content") == true) "popup" else "more-info"), card = card) }
+                    addView(M3.text(ctx, 12f, 700, M3.ink(base, bg)).apply { text = "${Math.round(lv)} %" }) } }
+            val headTap = { M3.run(p, card.optJSONObject("tap_action"), vac, JSONObject().put("action", if (card.optJSONObject("popup")?.has("content") == true) "popup" else "more-info"), card = card) }
+            val layout = card.optString("layout")
+            /** Start/Pause/Stopp/Fortsetzen als runder Knopf 68×56 (Radius 28, beschäftigt 18). */
+            fun roundPrimary(): View {
+                val intent = if (a == "returning" && supports(sfv, "STOP")) "stop" else when (a) { "cleaning" -> if (supports(sfv, "PAUSE")) "pause" else if (supports(sfv, "STOP")) "stop" else "none"
+                    "paused" -> if (supports(sfv, "START")) "resume" else "none"; "docked", "idle" -> if (supports(sfv, "START")) "start" else "none"; else -> "none" }
+                val busy = a == "cleaning" || a == "returning"
+                val enabled = !unavailable && intent != "none"
+                return M3Button(ctx, if (busy) 18f else 28f, 14f) { if (enabled) command(intent) }.apply {
+                    bind(ac, M3.on(ac), when (intent) { "pause" -> "mdi:pause"; "stop" -> "mdi:stop"; else -> "mdi:play" }, null, 26f)
+                    contentDescription = when (intent) { "pause" -> t("vacuum_pause"); "stop" -> t("vacuum_stop"); "resume" -> t("vacuum_resume"); else -> t("vacuum_start") }
+                    alpha = if (!enabled) 0.4f else if (pending) 0.62f else 1f }
+            }
+            fun mapBox(h: Int): View? {
+                val mapId = ent("map_entity", found.map) ?: return null
+                if (!M3.bool(card, "show_map", true)) return null
+                val pic = p.state(mapId)?.attrs?.optString("entity_picture")?.takeIf { it.isNotEmpty() } ?: return null
+                (mapImg.parent as? android.view.ViewGroup)?.removeView(mapImg)
+                if (pic != mapUrl) { mapUrl = pic; Images.load(pic, mapImg, ctx.dpi(h), false) }
+                return FrameLayout(ctx).apply { background = M3.rounded(M3.tint(C.TEXT, 5f), 20f, ctx); clipToOutline = true
+                    addView(mapImg, FrameLayout.LayoutParams(-1, -1))
+                    setOnClickListener { val ta = card.optJSONObject("map_tap_action"); if (ta != null) M3.run(p, ta, mapId, card = card) else M3DetailSheet.open(p, card, mapId) } }
+            }
+            when (layout) {
+                "row" -> {
+                    batteryPill()?.let { head.right.addView(it, LinearLayout.LayoutParams(-2, ctx.dpi(30)).apply { marginEnd = ctx.dpi(8) }) }
+                    head.right.addView(roundPrimary(), LinearLayout.LayoutParams(ctx.dpi(68), ctx.dpi(56)))
+                    head.minimumHeight = ctx.dpi(56)
+                    head.setOnClickListener { headTap() }
+                    f.add(head); f.unavailableLook(false); return@render
+                }
+                "tile" -> {
+                    val well = IconView(ctx, 24, false).apply { gravity = Gravity.CENTER; background = M3.rounded(M3.tint(ac, card.optDouble("accent_opacity", 16.0).toFloat()), 16f, ctx)
+                        set(M3.str(card, "icon") ?: when (a) { "error" -> "mdi:robot-vacuum-alert"; "unavailable" -> "mdi:robot-vacuum-off"; else -> "mdi:robot-vacuum" }, ac, false) }
+                    val top = LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL
+                        addView(well, LinearLayout.LayoutParams(ctx.dpi(44), ctx.dpi(44))); addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
+                        batteryPill()?.let { addView(it, LinearLayout.LayoutParams(-2, ctx.dpi(30))) } }
+                    val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
+                        addView(M3.text(ctx, 16f, 600, lines = 2).apply { text = name })
+                        addView(M3.text(ctx, 13f, 400, lines = 2).apply { text = statusTxt; alpha = 0.65f }) }
+                    val bottom = LinearLayout(ctx).apply { gravity = Gravity.BOTTOM
+                        addView(texts, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = ctx.dpi(8) })
+                        addView(roundPrimary(), LinearLayout.LayoutParams(ctx.dpi(68), ctx.dpi(56))) }
+                    val tile = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; minimumHeight = ctx.dpi(140)
+                        addView(top); addView(View(ctx), LinearLayout.LayoutParams(1, 0, 1f).apply { topMargin = ctx.dpi(12) }); addView(bottom)
+                        setOnClickListener { headTap() } }
+                    f.add(tile, LinearLayout.LayoutParams(-1, -1)); f.unavailableLook(false); return@render
+                }
+                "compact" -> {
+                    head.bind(M3.str(card, "icon") ?: when (a) { "error" -> "mdi:robot-vacuum-alert"; "unavailable" -> "mdi:robot-vacuum-off"; else -> "mdi:robot-vacuum" }, ac, 16f, name,
+                        lvl?.let { "${Math.round(it)} % · $statusTxt" } ?: statusTxt)
+                    head.setOnClickListener { headTap() }
+                    f.add(head)
+                    // verbundene Knopfgruppe (M3 Expressive): außen rund 24, innen 8, 2 dp Abstand
+                    val intent = when (a) { "cleaning" -> if (supports(sfv, "PAUSE")) "pause" else "none"; "paused" -> if (supports(sfv, "START")) "resume" else "none"
+                        "docked", "idle" -> if (supports(sfv, "START")) "start" else "none"; else -> "none" }
+                    val btns = ArrayList<Triple<String, Boolean, () -> Unit>>()
+                    btns += Triple(if (intent == "pause") "mdi:pause" else "mdi:play", !unavailable && intent != "none") { command(intent) }
+                    if (supports(sfv, "STOP")) btns += Triple("mdi:stop", !unavailable && a != "docked") { command("stop") }
+                    if (supports(sfv, "RETURN_HOME")) btns += Triple("mdi:home-import-outline", !unavailable && a != "docked" && a != "returning") { command("return") }
+                    val busy = a == "cleaning" || a == "returning"
+                    val group = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; alpha = if (pending) 0.62f else 1f }
+                    btns.forEachIndexed { i, (icon, en, run) ->
+                        val main = i == 0
+                        val r = ctx.dpf(24f); val r8 = ctx.dpf(if (main && busy) 12f else 8f)
+                        val l = if (i == 0 && !(main && busy)) r else r8; val rr = if (i == btns.size - 1) r else if (main && busy) r8 else ctx.dpf(8f)
+                        val bg = if (main) ac else M3.tint(ac, 14f)
+                        val v = FrameLayout(ctx).apply {
+                            background = GradientDrawable().apply { setColor(bg); cornerRadii = floatArrayOf(l, l, rr, rr, rr, rr, l, l) }
+                            addView(IconView(ctx, 22, false).apply { gravity = Gravity.CENTER; set(icon, if (main) M3.on(ac) else ac, false); alpha = if (en || main) 1f else 0.38f }, FrameLayout.LayoutParams(-1, -1))
+                            if (main && !en) alpha = 0.5f
+                            setOnClickListener { if (en) run() } }
+                        group.addView(v, LinearLayout.LayoutParams(0, ctx.dpi(48), 1f).apply { if (i > 0) marginStart = ctx.dpi(2) })
+                    }
+                    f.add(group); f.unavailableLook(false); return@render
+                }
+                "medium" -> {
+                    batteryPill()?.let { head.right.addView(it, LinearLayout.LayoutParams(-2, ctx.dpi(30))) }
+                    head.setOnClickListener { headTap() }
+                    f.add(head)
+                    val mb = mapBox(150)
+                    val body = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = if (mb == null) Gravity.END else Gravity.TOP }
+                    mb?.let { body.addView(it, LinearLayout.LayoutParams(0, ctx.dpi(150), 1f).apply { marginEnd = ctx.dpi(12) }) }
+                    val acts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
+                        addView(roundPrimary(), LinearLayout.LayoutParams(ctx.dpi(68), ctx.dpi(56)))
+                        if (a != "docked" && supports(sfv, "RETURN_HOME")) addView(M3Button(ctx, 28f, 14f) { if (!unavailable) command("return") }.apply {
+                            bind(M3.tint(ac, 8f), ac, "mdi:home-import-outline"); alpha = if (unavailable) 0.4f else 1f; contentDescription = t("vacuum_return") },
+                            LinearLayout.LayoutParams(ctx.dpi(68), ctx.dpi(56)).apply { topMargin = ctx.dpi(12) }) }
+                    body.addView(acts)
+                    f.add(body); f.unavailableLook(false); return@render
+                }
+            }
+            batteryPill()?.let { head.right.addView(it, LinearLayout.LayoutParams(-2, ctx.dpi(30))) }
+            head.setOnClickListener { headTap() }
             f.add(head)
             // Fortschritt
             if (M3.bool(card, "show_progress", false) && (a == "cleaning" || a == "paused")) {

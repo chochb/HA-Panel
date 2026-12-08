@@ -18,14 +18,15 @@ import kotlin.math.roundToInt
  */
 object M3BatteryCard : CardType {
     override val types = setOf("custom:m3-battery-card")
-    override val specs = mapOf("custom:m3-battery-card" to """{"keys": ["animation", "auto_discover", "card_background", "card_version", "corners", "critical_color", "detail_mode", "entities", "exclude_entities", "glass_background", "icon", "include_area", "include_label", "low_color", "max_visible", "medium_color", "name", "name_strip", "notify_automation_id", "notify_enabled", "notify_exclude_entities", "notify_message", "notify_mode", "notify_service", "notify_threshold", "notify_time", "notify_title", "notify_weekday", "ok_color", "radius", "secondary_text_color", "show_healthy_toggle", "show_trend", "stage_tint_opacity", "text_color", "thresholds", "unavailable_color"]}""")
+    override val specs = mapOf("custom:m3-battery-card" to """{"keys": ["animation", "auto_discover", "card_background", "card_version", "charging_color", "charging_entity", "corners", "critical_color", "detail_mode", "entities", "exclude_entities", "glass_background", "icon", "include_area", "include_label", "low_color", "max_visible", "medium_color", "name", "name_strip", "notify_automation_id", "notify_enabled", "notify_exclude_entities", "notify_message", "notify_mode", "notify_service", "notify_threshold", "notify_time", "notify_title", "notify_weekday", "ok_color", "radius", "secondary_text_color", "show_charging", "show_healthy_toggle", "show_trend", "stage_tint_opacity", "text_color", "thresholds", "unavailable_color"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
     private val STRIP = listOf(" Battery Level$", " Batteriestand$", " Battery$", " Batterie$")
     private val ORDER = mapOf("unavailable" to 0, "critical" to 1, "low" to 2, "medium" to 3, "ok" to 4)
 
-    private class Row(val id: String, val name: String, val icon: String, val value: Double, val un: Boolean, val stage: String)
+    private class Row(val id: String, val name: String, val icon: String, val value: Double, val un: Boolean, val stage: String, val charging: Boolean = false)
+    private val CHARGING_STATES = setOf("charging", "fast_charging", "wireless_charging")
 
     /** Treffer der Suche nach include_area/exclude_entities/ausgeblendet filtern. */
     fun filterIds(card: JSONObject, ids: List<String>): List<String> {
@@ -77,6 +78,23 @@ object M3BatteryCard : CardType {
         f.add(compact)
         var expanded = false
 
+        // show_charging (2.16.0, #112): Blitz + Chip beim Laden. Quelle charging_entity, sonst Lade-Sensor am selben Gerät
+        // (binary_sensor device_class battery_charging bzw. sensor.*battery_state).
+        val showCharging = card.optBoolean("show_charging", false)
+        val chargeCol = M3.color(card.opt("charging_color")) ?: M3.OK
+        val chargeCache = HashMap<String, String?>()
+        fun chargingEntityFor(id: String): String? {
+            M3.str(overrides[id] ?: JSONObject(), "charging_entity")?.let { return it }
+            return chargeCache.getOrPut(id) {
+                val dev = Registry.deviceOf(id) ?: return@getOrPut null
+                val sib = Registry.deviceEntities()[dev].orEmpty().filter { it != id }
+                sib.firstOrNull { it.startsWith("binary_sensor.") && p.state(it)?.attrs?.optString("device_class") == "battery_charging" }
+                    ?: sib.firstOrNull { it.startsWith("binary_sensor.") && p.state(it) == null && it.endsWith("charging") }
+                    ?: sib.firstOrNull { it.startsWith("sensor.") && it.endsWith("battery_state") }
+            }
+        }
+        fun isCharging(cid: String): Boolean { val s = p.state(cid)?.state ?: return false
+            return if (cid.startsWith("binary_sensor.")) s == "on" else s.lowercase() in CHARGING_STATES }
         fun rows(): List<Row> = ids.map { id ->
             val st = p.state(id); val o = overrides[id]
             val un = st == null || st.state == "unavailable" || st.state == "unknown"
@@ -87,16 +105,32 @@ object M3BatteryCard : CardType {
             if (raw == null) { for (pat in strip) try { nm = nm.replace(Regex(pat, RegexOption.IGNORE_CASE), "") } catch (_: Exception) {}; nm = nm.trim().ifEmpty { raw ?: id } }
             val icon = o?.optString("icon")?.takeIf { it.isNotEmpty() } ?: st?.attrs?.optString("icon")?.takeIf { it.isNotEmpty() }
                 ?: if (stage == "critical") "mdi:battery-alert-variant-outline" else "mdi:battery-70"
-            Row(id, nm, icon, v, un, stage)
+            val ch = showCharging && !un && chargingEntityFor(id)?.let { isCharging(it) } == true
+            Row(id, nm, if (ch && o?.optString("icon").isNullOrEmpty()) "mdi:battery-charging" else icon, v, un, stage, ch)
         }.sortedWith(compareBy<Row>({ !it.un }, { it.value }))
 
+        val animate = M3.bool(card, "animation", true)
+        /** Blitz vor dem Wert, „atmet“ (1,6 s, Deckkraft 1→0,55, Größe 1→0,85). */
+        fun bolt(dp: Int, color: Int): View = IconView(ctx, dp, false).apply { set("mdi:lightning-bolt", color, false)
+            if (animate) addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                var a: android.animation.ValueAnimator? = null
+                override fun onViewAttachedToWindow(v: View) { a = android.animation.ValueAnimator.ofFloat(0f, 1f).apply { duration = 1600; repeatCount = android.animation.ValueAnimator.INFINITE
+                    addUpdateListener { val k = (1 - kotlin.math.cos(it.animatedFraction * 2 * Math.PI)).toFloat() / 2; v.alpha = 1f - 0.45f * k; v.scaleX = 1f - 0.15f * k; v.scaleY = v.scaleX }; start() } }
+                override fun onViewDetachedFromWindow(v: View) { a?.cancel(); a = null }
+            }) }
         fun fullRow(r: Row): View {
             val c = stageColor(r.stage)
             val row = M3Row(ctx, 56, 18f, 32, 12f)
             row.bindBg(); row.bindIcon(r.icon, c, tintPct)
             row.bindBar(if (r.un) null else (min(100.0, max(0.0, r.value)) / 100).toFloat(), c)
             row.middle.addView(M3.text(ctx, 13f, 500).apply { text = r.name })
-            row.right.addView(M3.text(ctx, 14f, 700, M3.ink(c, M3.wash, 4.5)).apply { gravity = Gravity.END; minWidth = ctx.dpi(42)
+            if (r.charging) {
+                val cbg = M3.tint(chargeCol, 22f); val ink = M3.ink(chargeCol, cbg, 4.5)
+                row.right.addView(LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    setPadding(ctx.dpi(6), 0, ctx.dpi(10), 0); background = M3.rounded(cbg, 14f, ctx)
+                    addView(bolt(16, ink)); addView(M3.text(ctx, 14f, 700, ink).apply { text = "${r.value.roundToInt()} %" }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(2) })
+                }, LinearLayout.LayoutParams(-2, ctx.dpi(28)))
+            } else row.right.addView(M3.text(ctx, 14f, 700, M3.ink(c, M3.wash, 4.5)).apply { gravity = Gravity.END; minWidth = ctx.dpi(42)
                 text = if (r.un) M3.t(ctx, "battery_value_unavailable") else "${r.value.roundToInt()} %" })
             row.setOnClickListener { M3DetailSheet.open(p, card, r.id) }
             return row
@@ -115,14 +149,15 @@ object M3BatteryCard : CardType {
                     override fun setColorFilter(cf: android.graphics.ColorFilter?) {}
                     @Suppress("OVERRIDE_DEPRECATION") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT }
                 addView(M3.text(ctx, 12f, 400).apply { text = r.name }, LinearLayout.LayoutParams(0, -2, 1f))
-                addView(M3.text(ctx, 12f, 700, c).apply { gravity = Gravity.END; minWidth = ctx.dpi(34)
+                if (r.charging) addView(bolt(14, M3.ink(chargeCol, M3.surface, 4.5)))
+                addView(M3.text(ctx, 12f, 700, if (r.charging) M3.ink(chargeCol, M3.surface, 4.5) else c).apply { gravity = Gravity.END; minWidth = ctx.dpi(34)
                     text = if (r.un) M3.t(ctx, "battery_value_unavailable") else "${r.value.roundToInt()} %" }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(8) })
                 setOnClickListener { M3DetailSheet.open(p, card, r.id) } }
         }
         var lastKey = ""
         fun render() {
             val rs = rows()
-            val key = rs.joinToString("|") { "${it.id}:${it.value}:${it.un}:${it.name}" } + expanded
+            val key = rs.joinToString("|") { "${it.id}:${it.value}:${it.un}:${it.name}:${it.charging}" } + expanded
             if (key == lastKey) return
             lastKey = key
             val attention = rs.count { it.stage != "ok" }
@@ -150,7 +185,11 @@ object M3BatteryCard : CardType {
         }
         toggle.setOnClickListener { expanded = !expanded; render() }
         val bound = HashSet<String>()
-        fun bindAll() { for (id in ids) if (bound.add(id)) p.bind(id) { render() } }
+        val watched = HashSet<String>()
+        fun bindAll() { for (id in ids) if (bound.add(id)) p.bind(id) { render() }
+            // Lade-Entitäten sind meist nicht abonniert: zusätzlich beobachten
+            if (showCharging) for (id in ids) chargingEntityFor(id)?.let { cid -> if (bound.add(cid)) { p.bind(cid) { render() }
+                if (p.state(cid) == null && watched.add(cid)) p.client?.watch(cid) { f.post { lastKey = ""; render() } } } } }
         render(); bindAll()
         if (auto) M3.discoverByClass(p, f, setOf("sensor", "binary_sensor"), setOf("battery")) { found ->
             val n = filterIds(card, found)
