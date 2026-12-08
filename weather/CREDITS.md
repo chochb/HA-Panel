@@ -50,3 +50,6 @@ Free images (CC0 / Public Domain) found via Openverse, resized to 1280 px. Used 
 | photo/snowy-night-3.jpg | Night Dark | Hide Obara | CC0 | https://stocksnap.io/photo/night-dark-CAFBCCFF6D |
 | photo/fog-night-2.jpg | Night Dark | Robin%20R%F6cker | CC0 | https://stocksnap.io/photo/night-dark-F97C70F16D |
 | photo/fog-night-3.jpg | Mountain Valley | Connor Vercueil | CC0 | https://stocksnap.io/photo/mountain-valley-07IZQQ96PG |
+| photo/rainy-5.jpg | Road Path | Tyson Dudley | CC0 | https://stocksnap.io/photo/road-path-8WMTX23VI0 |
+| photo/rainy-6.jpg | Rain shower over a pasture (Wikimedia) | - | CC0 | https://www.rawpixel.com/image/3295064/free-photo-image-rain-sky-animal-animals-images-pictures |
+| photo/cloudy-4.jpg | Storm Weather | Ian Livesey | CC0 | https://stocksnap.io/photo/storm-weather-HTBA70U3U6 |

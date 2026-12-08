@@ -19,6 +19,7 @@
    "photo/partlycloudy-4.jpg"
   ],
   "cloudy": [
+   "photo/cloudy-4.jpg",
    "photo/cloudy-3.jpg",
    "photo/fog-2.jpg"
   ],
@@ -30,6 +31,8 @@
   ],
   "rainy": [
    "photo/rainy-2.jpg",
+   "photo/rainy-5.jpg",
+   "photo/rainy-6.jpg",
    "photo/rainy-3.jpg",
    "photo/rainy-4.jpg"
   ],

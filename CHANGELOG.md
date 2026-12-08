@@ -6,7 +6,7 @@ Per-card details: [changes.json](changes.json). Integration changes:
 ## 2.51b2 (beta)
 
 - Weather photos (repository, without Pixabay): removed five that did not fit (flower close-up, hailstones close-up,
-  sunny beach for cloudy, snowy road for windy, colourful galaxy montage). Takes effect once merged into main.
+  sunny beach for cloudy, snowy road for windy, colourful galaxy montage); added two rain photos and one overcast photo (CC0). Takes effect once merged into main.
 - Weather animation: the night/dawn/dusk tint flickered (its strength followed the last drawn star or drop), and every
   settings update started an extra drawing loop, so frame rate and CPU load crept up over time. Drop highlights were
   drawn too faint.
