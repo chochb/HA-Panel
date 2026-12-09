@@ -45,7 +45,12 @@ object CoverMoreInfo {
         var drag: CoverDrawing.Drag? = null
 
         // Zeichnung: clamp(200, 45vh, 300), quadratisch
-        val sizeDp = MoreInfoControls.bigHeight(ctx).coerceIn(200f, 300f)
+        // ab 2.52b2 (#39): auf kleinen Bildschirmen (NSPanel Pro 480 × 480) so klein, dass Zeichnung, Umschalter, Tasten und
+        // Favoriten ohne Scrollen ins Unterblatt passen (Blatt max. 90 % Höhe, Griff 16, Kopf ~76, Ränder ~24)
+        val hDp = dm.heightPixels / dm.density
+        val controlsDp = 88f + (if (has(SET_POS) || has(SET_TILT)) 60f else 0f) + (if (hasPos && hasTilt) 64f else 0f)
+        val fitDp = hDp * 0.9f - 16f - 76f - 24f - controlsDp
+        val sizeDp = min(MoreInfoControls.bigHeight(ctx).coerceIn(200f, 300f), fitDp.coerceAtLeast(120f))
         val drawing = CoverDrawing(ctx).apply {
             frameColor = over(C.DIALOG, C.DISABLED, 0.2f)
             dark = Theme.dark
@@ -146,7 +151,7 @@ object CoverMoreInfo {
             }
             // flex 1, max 104: Reihe höchstens so breit wie die Tasten
             buttonRow.layoutParams = (buttonRow.layoutParams as? LinearLayout.LayoutParams ?: LinearLayout.LayoutParams(WRAP, WRAP)).apply {
-                width = min(ctx.dpi(360), list.size * maxW + (list.size - 1).coerceAtLeast(0) * ctx.dpi(12)); gravity = Gravity.CENTER_HORIZONTAL
+                width = min(min(ctx.dpi(360), dm.widthPixels - ctx.dpi(32)), list.size * maxW + (list.size - 1).coerceAtLeast(0) * ctx.dpi(12)); gravity = Gravity.CENTER_HORIZONTAL
             }
         }
 

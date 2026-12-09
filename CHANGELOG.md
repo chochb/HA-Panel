@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.52b2 (beta)
+
+- Cover details on small screens (Sonoff NSPanel Pro 480 × 480): the cover drawing shrinks so that it, the
+  position/tilt switch, the buttons and the favorite positions fit without scrolling; the button row is never wider than
+  the screen ([#39](https://github.com/chochb/HA-Panel/issues/39)).
+
 ## 2.52b1 (beta)
 
 - Buttons, scenes and events show their state like Home Assistant as relative time ("Yesterday", "3 months ago")

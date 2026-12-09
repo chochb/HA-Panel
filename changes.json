@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "2.52b2", "date": "2026-12-09", "kind": "app", "type": "more-info-cover", "text": "Cover details fit small screens (NSPanel Pro 480 x 480) without scrolling (#39)"},
     {"version": "2.52b1", "date": "2026-12-09", "kind": "card", "type": "tile", "text": "Buttons, scenes and events show their state as relative time (\"Yesterday\", \"3 months ago\") like Home Assistant (#41)"},
     {"version": "2.52b1", "date": "2026-12-09", "kind": "card", "type": "entities", "text": "Buttons, scenes and events show their state as relative time (\"Yesterday\", \"3 months ago\") like Home Assistant (#41)"},
     {"version": "2.51b4", "date": "2026-12-08", "kind": "card", "type": "statistics-graph", "text": "logarithmic_scale: logarithmic y axis (base 10) (#15)"},
