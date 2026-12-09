@@ -36,7 +36,11 @@ object MoreInfoControls {
         return m.heightPixels / m.density < 600f
     }
 
-    fun bigHeight(ctx: Context) = (ctx.resources.displayMetrics.heightPixels / ctx.resources.displayMetrics.density * 0.45f).coerceIn(200f, 320f)
+    fun bigHeight(ctx: Context): Float {
+        val h = ctx.resources.displayMetrics.heightPixels / ctx.resources.displayMetrics.density
+        // ab 2.52b5 (#39): kleine Bildschirme (NSPanel Pro 120 quer, 86) – große Regler bis 120 dp statt min. 200 dp
+        return if (smallScreen(ctx)) (h * 0.45f).coerceIn(120f, 200f) else (h * 0.45f).coerceIn(200f, 320f)
+    }
 
     fun centered(ctx: Context, v: View, wDp: Int, hDp: Float): FrameLayout = FrameLayout(ctx).apply {
         addView(v, FrameLayout.LayoutParams(ctx.dpi(wDp), (hDp * ctx.resources.displayMetrics.density).roundToInt(), Gravity.CENTER_HORIZONTAL))
@@ -390,16 +394,20 @@ object MoreInfoControls {
     fun media(p: Panel, id: String, into: LinearLayout) {
         val ctx = p.act
         MediaExtras.prefetch(p, id)   // Medienbrowser und Lautsprecher-Liste vorladen
-        val gap = ctx.dpi(24)
+        // ab 2.52b5 (#39): kleine Bildschirme – Albumcover und Abstände kleiner (Box 320 → bis 45 % der Höhe)
+        val small = smallScreen(ctx)
+        val artScale = if (small) (ctx.resources.displayMetrics.heightPixels / ctx.resources.displayMetrics.density * 0.45f / 320f).coerceIn(0.4f, 1f) else 1f
+        fun art(dp: Int) = ctx.dpi((dp * artScale).roundToInt())
+        val gap = ctx.dpi(if (small) 12 else 24)
         val lp = { LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = gap } }
         val cover = android.widget.ImageView(ctx).apply { scaleType = android.widget.ImageView.ScaleType.CENTER_CROP; clipToOutline = true
             outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, ctx.dpf(Theme.len("var(--ha-border-radius-sm)") ?: 4f)) } } }
         val empty = IconView(ctx, 64, false)
         val coverBox = FrameLayout(ctx).apply {
-            addView(cover, FrameLayout.LayoutParams(ctx.dpi(240), ctx.dpi(240), Gravity.CENTER))
-            addView(empty, FrameLayout.LayoutParams(ctx.dpi(240), ctx.dpi(240), Gravity.CENTER).apply { })
+            addView(cover, FrameLayout.LayoutParams(art(240), art(240), Gravity.CENTER))
+            addView(empty, FrameLayout.LayoutParams(art(240), art(240), Gravity.CENTER).apply { })
         }
-        into.addView(coverBox, LinearLayout.LayoutParams(MATCH, ctx.dpi(320)))
+        into.addView(coverBox, LinearLayout.LayoutParams(MATCH, art(320)))
         val title = android.widget.TextView(ctx).apply { haFont("xl", 20f); setTextColor(C.TEXT); maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END; typeface = android.graphics.Typeface.DEFAULT_BOLD }
         val artist = android.widget.TextView(ctx).apply { haFont("l", 16f); setTextColor(C.DIM); maxLines = 1
@@ -480,7 +488,7 @@ object MoreInfoControls {
             val sf = a.optInt("supported_features", 0)
             val playing = st?.state == "playing"
             val pic = Ha.str(a, "entity_picture_local").ifEmpty { Ha.str(a, "entity_picture") }
-            val sz = ctx.dpi(if (playing) 320 else 240).coerceAtMost(ctx.resources.displayMetrics.widthPixels - ctx.dpi(48))
+            val sz = art(if (playing) 320 else 240).coerceAtMost(ctx.resources.displayMetrics.widthPixels - ctx.dpi(48))
             (cover.layoutParams as FrameLayout.LayoutParams).apply { width = sz; height = sz }; cover.requestLayout()
             if (pic.isNotEmpty() && st?.state != "unavailable") { cover.visibility = View.VISIBLE; empty.visibility = View.GONE; Images.load(pic, cover, sz) }
             else { cover.visibility = View.GONE; empty.visibility = View.VISIBLE; empty.set("mdi:music", C.DIM, false)

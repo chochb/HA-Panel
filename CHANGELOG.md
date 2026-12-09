@@ -3,6 +3,16 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.53b1 (beta)
+
+- Details on small screens (Sonoff NSPanel Pro 86, 120 in landscape): big controls (light, fan, lock, switch) shrink
+  down to 120 high instead of at least 200, the media player artwork and spacing scale with the screen height
+  ([#39](https://github.com/chochb/HA-Panel/issues/39)).
+- Bubble Card `card_layout: large-2-rows`: sub-buttons stacked like Bubble Card – columns of two, 20 high, 4 apart,
+  left-aligned, centered on the right; the card keeps its one-row height ([#43](https://github.com/chochb/HA-Panel/issues/43)).
+- Thermostat: temperature correction from the integration (2.4.6b1 or later) is applied to the measured temperature,
+  for control and display ([HA-Panel-Integration#34](https://github.com/chochb/HA-Panel-Integration/issues/34)).
+
 ## 2.52 (2026-12-09)
 
 Stable release of 2.52b1–2.52b4:
