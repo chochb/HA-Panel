@@ -109,7 +109,12 @@ object LocalThermostat {
     /** ab 1.95: eingebauter Sensor des Displays als einzige Quelle (Auswahl „display“ in der Integration). */
     val useDisplaySensor get() = sensorEntity == DISPLAY_SENSOR
 
-    fun current(): Measure? {
+    /** ab 2.52b5 (Int#34): Korrektur des Sensors in °C (Integration „temp_offset“, −5 … +5), gilt für Regelung und Anzeige. */
+    val tempOffset: Double get() = cfg.optDouble("temp_offset", 0.0).let { if (it.isNaN()) 0.0 else it.coerceIn(-5.0, 5.0) }
+
+    fun current(): Measure? = rawCurrent()?.let { m -> if (tempOffset == 0.0) m else m.copy(value = m.value + tempOffset) }
+
+    private fun rawCurrent(): Measure? {
         if (useDisplaySensor) return Hardware.displayTemperature()?.let { Measure(it, "display", null) }
         val age = BleSensor.ageSeconds()
         val t = BleSensor.temperature
