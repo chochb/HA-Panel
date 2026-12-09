@@ -89,7 +89,8 @@ object M3TodoCard : CardType {
             setTextColor(C.TEXT); textSize = 14f; typeface = Theme.typeface(400); hint = M3.t(ctx, "todo_add_placeholder")
             setHintTextColor(HaUi.alpha(sec, 0.45f)); setPadding(ctx.dpi(18), 0, ctx.dpi(18), 0); imeOptions = EditorInfo.IME_ACTION_DONE
             val bg = GradientDrawable().apply { cornerRadius = ctx.dpf(25f); setColor(M3.tint(C.TEXT, 7f)) }; background = bg
-            setOnFocusChangeListener { _, has -> bg.cornerRadius = ctx.dpf(if (has) 16f else 25f); bg.setColor(M3.tint(C.TEXT, if (has) 11f else 7f)) } }
+            // ab 2.54 (HP-125): Spracheingabe (Mikro im Feld) wie beim HA-Todo-Feld
+            Dictate.attach(this) { _, has -> bg.cornerRadius = ctx.dpf(if (has) 16f else 25f); bg.setColor(M3.tint(C.TEXT, if (has) 11f else 7f)) } }
         fun add(text0: String) {
             val text = text0.trim(); val id = active() ?: return; if (text.isEmpty() || !available(id)) return
             if (M3.bool(card, "prevent_duplicates", true)) items.firstOrNull { !it.done && it.summary.equals(text, true) }?.let { hit ->

@@ -46,6 +46,9 @@ class VoiceIme : InputMethodService() {
         return root
     }
 
+    /** ab 2.54 (HP-125): nie Vollbild-Eingabe (Querformat zeigte sonst einen weißen Textkasten statt des Feldes). */
+    override fun onEvaluateFullscreenMode(): Boolean = false
+
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         if (restarting && Dictate.imeActive()) return

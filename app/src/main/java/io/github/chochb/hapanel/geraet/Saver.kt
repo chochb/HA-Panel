@@ -145,6 +145,8 @@ object Saver {
         // ab 2.29b9: Hinterlegung auf Fotos: tiles (getönte Kacheln, Standard) | scrim (weicher Verlauf) | none
         val backdrop = cfg.optString("backdrop", "tiles").takeIf { it in setOf("tiles", "scrim", "none") } ?: "tiles"
         val clockBackdrop = cfg.optBoolean("clock_backdrop", false)
+        // ab 2.54 (HP-120): Deckkraft der Hinterlegung fest einstellbar (0–100 %), fehlt/-1 = automatisch nach Bildhelligkeit
+        val opacity = cfg.optInt("backdrop_opacity", -1).takeIf { it in 0..100 }?.let { it / 100f }
         fun hasElement(e: String) = when (e) {
             "weather" -> cfg.optString("weather").isNotEmpty()
             "entities" -> (cfg.optJSONArray("entities")?.length() ?: 0) > 0
@@ -227,7 +229,7 @@ object Saver {
             // auf Fotos: Zifferblatt auf heller bzw. dunkler Scheibe (Theme-Farben der Uhr), damit es lesbar bleibt;
             // ab 2.33b3 immer rund (auch bei Kacheln), ohne eckigen Rahmen
             if (photosMode && clockBackdrop) box.background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL; setColor((C.BG and 0x00FFFFFF) or 0xCC000000.toInt())
+                shape = android.graphics.drawable.GradientDrawable.OVAL; setColor((C.BG and 0x00FFFFFF) or (((opacity ?: 0.8f) * 255).toInt() shl 24))
             }
             add("clock", box, 0f, want.toInt(), want.toInt())
             clockView = clock
@@ -277,7 +279,7 @@ object Saver {
         val clockCell = cells[slot("clock")]
         // Feld der Uhr ohne Hinterlegung, solange dort nur Uhr und Datum stehen
         val onlyClock = clockCell != null && listOf("weather", "entities", "media").none { slot(it) == slot("clock") && hasElement(it) }
-        if (photosMode && backdrop != "none") scrim = Scrim(a, backdrop == "tiles", small * 0.6f).also {
+        if (photosMode && backdrop != "none") scrim = Scrim(a, backdrop == "tiles", small * 0.6f, opacity).also {
             // ab 2.33b3: Analoguhr mit Hintergrund bekommt nur die runde Scheibe, keine Kachel
             it.targets = cells.values.filter { c -> !onlyClock || c !== clockCell || (clockBackdrop && !analog) }; r.addView(it, FrameLayout.LayoutParams(-1, -1)) }
         val grid = SlotGrid(a, cells).apply { setPadding(pad, pad, pad, pad) }
@@ -357,7 +359,9 @@ object Saver {
         for (m in mediaRows) {
             val st = p.state(m.id)
             val playing = st?.state == "playing"
-            m.row.visibility = if (playing) View.VISIBLE else View.GONE
+            val vis = if (playing) View.VISIBLE else View.GONE
+            // ab 2.54 (HP-119): Kachel unter der Wiedergabe nach dem Layout neu zeichnen (blieb nach Ende stehen)
+            if (m.row.visibility != vis) { m.row.visibility = vis; content?.post { scrim?.invalidate() } }
             if (!playing || st == null) continue
             val title = st.attrs.optString("media_title")
             val artist = st.attrs.optString("media_artist").ifEmpty { st.attrs.optString("media_album_name") }
@@ -910,7 +914,7 @@ private class SlotGrid(ctx: Context, cells: Map<String, View>) : LinearLayout(ct
  * ab 2.29b3: Lesbarkeit auf hellen Fotos. Hinter jedem belegten Feld ein weicher, runder Verlauf nach Schwarz;
  * die Stärke folgt der mittleren Helligkeit des Fotos unter dem Feld (dunkle Bilder: fast keine Abdunklung).
  */
-private class Scrim(ctx: Context, private val tiles: Boolean = false, private val inset: Float = 24f) : View(ctx) {
+private class Scrim(ctx: Context, private val tiles: Boolean = false, private val inset: Float = 24f, private val opacity: Float? = null) : View(ctx) {
     private val rect = android.graphics.RectF()
     var targets: List<View> = emptyList()
     private val strength = HashMap<View, Float>()
@@ -941,12 +945,16 @@ private class Scrim(ctx: Context, private val tiles: Boolean = false, private va
         invalidate()
     }
 
+    /** ab 2.54 (HP-119): Feld ohne sichtbaren Inhalt (z. B. Wiedergabe beendet) bekommt keine Kachel. */
+    private fun shows(t: View): Boolean = t.visibility == View.VISIBLE &&
+        (t !is android.view.ViewGroup || (0 until t.childCount).any { t.getChildAt(it).visibility == View.VISIBLE })
+
     override fun onDraw(c: android.graphics.Canvas) {
         getLocationOnScreen(me)
         for (t in targets) {
-            if (t.width == 0) continue
+            if (t.width == 0 || !shows(t)) continue
             // ab 2.29b9: Kacheln immer (vor der Messung mittlere Tönung), Verlauf nur bei hellen Bildern
-            val s = strength[t] ?: if (tiles) 0.2f else continue
+            val s = opacity ?: strength[t] ?: if (tiles) 0.2f else continue
             if (!tiles && s < 0.02f) continue
             t.getLocationOnScreen(loc)
             val sx = t.scaleX.takeIf { it > 0f } ?: 1f
@@ -955,7 +963,7 @@ private class Scrim(ctx: Context, private val tiles: Boolean = false, private va
                 val x = (loc[0] - me[0]).toFloat(); val y = (loc[1] - me[1]).toFloat(); val p = inset * sx
                 rect.set(x - p, y - p * 0.8f, x + w + p, y + h + p * 0.8f)
                 paint.shader = null
-                paint.color = Color.argb(((0.32f + s * 0.5f) * 255).toInt(), 0, 0, 0)
+                paint.color = Color.argb(((opacity ?: (0.32f + s * 0.5f)) * 255).toInt(), 0, 0, 0)
                 c.drawRoundRect(rect, p * 1.2f, p * 1.2f, paint)
                 continue
             }

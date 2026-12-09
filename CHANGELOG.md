@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.54b1 (beta)
+
+- Text fields in M3 popups (e.g. the M3 to-do card): microphone for dictation in the field, the keyboard no longer
+  covers the popup, and the keyboard's microphone no longer opens a full-screen white text box (HP-125).
+- Screensaver: the tile behind "now playing" disappears when playback ends (HP-119); backdrop opacity can be set in
+  HA (integration 2.4.7b1), also for the disc behind the analog clock (HP-120).
+- Live badges in the screensaver are on by default (HP-132).
+
 ## 2.53 (2026-12-09)
 
 Stable release of 2.53b1–2.53b3:

@@ -133,7 +133,9 @@ object M3Sheet {
 
         val maxH = if (full) dm.heightPixels else (dm.heightPixels * if (centered) 0.85f else 0.92f).toInt()
         val sheet = object : LinearLayout(ctx) {
-            override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, MeasureSpec.makeMeasureSpec(maxH, MeasureSpec.AT_MOST))
+            // ab 2.54 (HP-125): nie höher als der Platz über der Tastatur (Abstand unten aus KeyboardOut.avoid)
+            override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, MeasureSpec.makeMeasureSpec(
+                if (MeasureSpec.getMode(h) == MeasureSpec.UNSPECIFIED) maxH else minOf(maxH, MeasureSpec.getSize(h)), MeasureSpec.AT_MOST))
         }.apply {
             orientation = LinearLayout.VERTICAL
             isClickable = true
@@ -228,6 +230,7 @@ object M3Sheet {
             } else then?.invoke()
         }
         d.setContentView(root)
+        KeyboardOut.avoid(root)  // ab 2.54 (HP-125): Tastatur überdeckt das Blatt nicht mehr
         d.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)

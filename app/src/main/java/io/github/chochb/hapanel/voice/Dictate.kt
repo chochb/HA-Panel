@@ -294,4 +294,7 @@ object Dictate {
     fun attach(e: EditText, other: View.OnFocusChangeListener? = null) {
         e.setOnFocusChangeListener { v, f -> other?.onFocusChange(v, f); focus(e, f) }
     }
+
+    /** ab 2.54 (HP-125): Feld ist verrutscht (Tastatur, KeyboardOut.avoid) → Mikro neu an das Feld setzen. */
+    fun reposition() { val e = target ?: return; if (popup?.isShowing == true && e.isAttachedToWindow) show(e) }
 }

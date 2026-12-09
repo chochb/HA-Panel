@@ -77,7 +77,7 @@ object Notifications {
     fun liveMode(): String = host?.prefs?.getString("live_mode", "bar")?.takeIf { it in LIVE_MODES } ?: "bar"
     fun setLiveMode(v: String) { host?.prefs?.edit()?.putString("live_mode", v)?.apply(); expanded.clear(); collapsed.clear(); dynChanged() }
     private fun badgeMode() = dynEnabled() && liveMode() == "badge"
-    fun saverLive(): Boolean = host?.prefs?.getBoolean("live_saver", false) ?: false
+    fun saverLive(): Boolean = host?.prefs?.getBoolean("live_saver", true) ?: true  // ab 2.54 (HP-132): Standard an
     fun setSaverLive(v: Boolean) { host?.prefs?.edit()?.putBoolean("live_saver", v)?.apply(); refresh(); reportDyn() }
     val SAVER_TAPS = listOf("keep", "close")
     fun saverTap(): String = host?.prefs?.getString("live_saver_tap", "keep")?.takeIf { it in SAVER_TAPS } ?: "keep"

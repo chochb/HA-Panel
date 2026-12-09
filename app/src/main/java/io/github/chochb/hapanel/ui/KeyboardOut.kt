@@ -30,6 +30,27 @@ object KeyboardOut {
         f.clearFocus()
     }
 
+    /**
+     * ab 2.54 (HP-125): Fenster im Vollbild (FLAG_FULLSCREEN/LAYOUT_NO_LIMITS) bekommen von Android kein adjustResize –
+     * die Tastatur legt sich über das Popup. Hier wird die Tastaturhöhe aus dem sichtbaren Fensterbereich gemessen und
+     * als Abstand unten gesetzt; Inhalte mit Gravity CENTER/BOTTOM rücken dadurch über die Tastatur.
+     */
+    fun avoid(root: android.view.ViewGroup) {
+        val vis = Rect()
+        val base = root.paddingBottom
+        root.viewTreeObserver.addOnGlobalLayoutListener {
+            if (!root.isAttachedToWindow) return@addOnGlobalLayoutListener
+            root.getWindowVisibleDisplayFrame(vis)
+            val full = root.rootView.height
+            val ime = (full - vis.bottom).takeIf { it > root.context.dpi(80) } ?: 0
+            val want = base + ime
+            if (root.paddingBottom != want) {
+                root.setPadding(root.paddingLeft, root.paddingTop, root.paddingRight, want)
+                root.post { Dictate.reposition() }
+            }
+        }
+    }
+
     /** IME-Aktion „Fertig“ (ohne eigene Behandlung): Tastatur schließen. true = verbraucht. */
     fun done(f: EditText, actionId: Int): Boolean {
         if (actionId != EditorInfo.IME_ACTION_DONE) return false
