@@ -107,6 +107,15 @@ object EntitiesCard : CardType {
                 setBackgroundColor(HaUi.alpha(C.DIM, 0.25f)); minimumHeight = ctx.dpi(1)
                 layoutParams = LinearLayout.LayoutParams(MATCH, ctx.dpi(1))
             }
+            // hui-conditional-row: Zeile nur bei erfüllten Bedingungen
+            "conditional" -> {
+                val inner = cfg.optJSONObject("row") ?: return null
+                val v = row(inner, p, stateColor) ?: return null
+                p.visibility(v, cfg.optJSONArray("conditions"), inner.optString("entity").ifEmpty { null })
+                return v
+            }
+            // hui-text-entity-row: Symbol, Name, Text
+            "text" -> return textRow(ctx, cfg)
             "", "simple-entity" -> Unit
             else -> return null  // weitere Sonderzeilen (attribute, buttons, weblink …) noch nicht
         }
@@ -122,6 +131,9 @@ object EntitiesCard : CardType {
         val info = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         info.addView(icon, LinearLayout.LayoutParams(ctx.dpi(40), ctx.dpi(40)))
         val iconCfg = cfg.optString("icon").ifEmpty { null }
+        // state_names (Kartenpakete, z. B. program_names): Anzeigenamen für Zustände/Optionen, gesendet wird der Originalwert
+        val names = cfg.optJSONObject("state_names")
+        fun shown(s: String?): String? = s?.let { names?.optString(it)?.ifEmpty { null } }
 
         // Auswahl: HA zeigt hier den Namen als Feldbeschriftung statt als eigene Spalte
         if (d == "select" || d == "input_select") {
@@ -132,7 +144,7 @@ object EntitiesCard : CardType {
                 val st = p.state(id)
                 icon.set(iconCfg ?: Icons.forEntity(id, st), StdUtil.iconColor(id, st, stateColor || cfg.has("color"), cfg.optString("color").ifEmpty { null }), false)
                 val opts = st?.attrs?.optJSONArray("options").toList()
-                sel.set(Ha.cardName(cfg, "name", st, id) ?: id, st?.state, opts, { o -> Registry.translateState(id, o, "") ?: o }) { o ->
+                sel.set(Ha.cardName(cfg, "name", st, id) ?: id, st?.state, opts, { o -> shown(o) ?: Registry.translateState(id, o, "") ?: o }) { o ->
                     p.callEntity("$d.select_option", id, JSONObject().put("option", o))
                 }
             }
@@ -181,9 +193,27 @@ object EntitiesCard : CardType {
             val st = p.state(id)
             name.text = Ha.cardName(cfg, "name", st, id) ?: id
             icon.set(iconCfg ?: Icons.forEntity(id, st), StdUtil.iconColor(id, st, stateColor || cfg.has("color"), cfg.optString("color").ifEmpty { null }), false)
-            if (value == null) text.text = Ha.stateText(id, st)
+            if (value == null) text.text = shown(st?.state) ?: Ha.stateText(id, st)
         }
         attachActions(info, p, cfg, id, "more-info")
+        return line
+    }
+
+    private fun textRow(ctx: Context, cfg: JSONObject): View {
+        val line = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(40)
+        }
+        val icon = IconView(ctx, 40, false).apply { setTextSize(TypedValue.COMPLEX_UNIT_DIP, 24f); gravity = Gravity.CENTER }
+        cfg.optString("icon").ifEmpty { null }?.let { icon.set(it, StateColor.ICON, false) }
+        line.addView(icon, LinearLayout.LayoutParams(ctx.dpi(40), ctx.dpi(40)))
+        line.addView(TextView(ctx).apply {
+            haFont("m", 14f); setTextColor(C.TEXT); maxLines = 2; ellipsize = TextUtils.TruncateAt.END; text = cfg.optString("name")
+        }, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(16) })
+        cfg.optString("text").ifEmpty { null }?.let { t ->
+            line.addView(TextView(ctx).apply {
+                haFont("m", 14f); setTextColor(C.TEXT); gravity = Gravity.END or Gravity.CENTER_VERTICAL; maxLines = 1; text = t
+            }, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = ctx.dpi(8) })
+        }
         return line
     }
 

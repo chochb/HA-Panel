@@ -3,6 +3,18 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.52b3 (beta)
+
+- Home Connect cards (card package **home-connect 1.1.0**): all options of home-connect-card-pack 1.9 are shown –
+  dishwasher (AquaStop, Hygiene Plus, VarioSpeed, half load, silent, filter and care warnings), dryer, washer, oven
+  (rapid preheat, Crisp, microwave power, timer, child lock, display and tone settings) and the new coffee machine card.
+  `program_names` show your own program names, `default_expanded` folds the details under the tile like the original
+  (tap the arrow), and `extra_status`, `extra_program` and `extra_warnings` add your own rows, shown only while their
+  conditions hold. Older apps keep working with the package, without these extras.
+- Entities card: conditional rows (`type: conditional`) and text rows (`type: text`) like Home Assistant.
+- Card packages ([cards/README](cards/README.md)): a placeholder that stands alone in a list and holds a list inserts its
+  entries; entity rows understand `state_names`; vertical stacks understand `collapse`.
+
 ## 2.52b2 (beta)
 
 - Cover details on small screens (Sonoff NSPanel Pro 480 × 480): the cover drawing shrinks so that it, the

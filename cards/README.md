@@ -40,6 +40,12 @@ Both ways use the same format. [PROMPT.md](PROMPT.md) is a ready-made prompt for
   (falling back to `defaults`). A string that is only `"${key}"` keeps the value's type (lists, numbers, objects);
   inside longer text the value is inserted as text.
 - List entries whose `entity` ends up empty are dropped, so optional entities can simply be listed.
+- From app 2.52: a list entry that is only `"${key}"` and whose value is a list inserts the entries of that list (own
+  rows, for example). An inserted entry with `conditions` (as in Home Assistant's conditional row, `{entity, state}` or
+  `{entity, state_not}`) becomes a conditional row; without `entity` it shows a text row (`name`, `icon`, `text`).
+- From app 2.52: entity rows understand `state_names` (`{"raw state or option": "shown name"}`; the original value is
+  still sent), and a `vertical-stack` understands `collapse`: `{"after": 1, "expanded": false}` folds the cards from
+  index 1 on under an arrow. Older apps ignore both.
 - `visibility`, `grid_options`, `view_layout` and `card_mod` of the dashboard card are applied to the result.
 - Built-in card types always win; a package cannot replace a card the app already draws.
 - `index.json`: `{"version": 1, "packages": ["my-package.json"]}`.
@@ -48,4 +54,4 @@ Both ways use the same format. [PROMPT.md](PROMPT.md) is a ready-made prompt for
 
 | Package | Card types |
 |---|---|
-| [home-connect.json](home-connect.json) | `custom:home-connect-dishwasher-card`, `-dryer-card`, `-washer-card`, `-oven-card` |
+| [home-connect.json](home-connect.json) | `custom:home-connect-dishwasher-card`, `-dryer-card`, `-washer-card`, `-oven-card`, `-coffee-card` |

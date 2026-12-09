@@ -1,14 +1,15 @@
 {
  "id": "home-connect",
  "name": "Home Connect appliance cards",
- "version": "1.0.0",
+ "version": "1.1.0",
  "min_app": "2.27",
- "description": "Replaces custom:home-connect-*-card with a tile, an entities list of the configured status entities and start/pause/resume/stop buttons.",
+ "description": "Replaces custom:home-connect-*-card (dishwasher, dryer, washer, oven, coffee) with a tile, an entities list of the configured status, program, option and setting entities, and start/pause/resume/stop buttons. From app 2.52: program_names, default_expanded (details fold under the tile) and extra_status/extra_program/extra_warnings rows.",
  "cards": {
   "custom:home-connect-dishwasher-card": {
    "defaults": {
     "name": "",
-    "icon": "mdi:dishwasher"
+    "icon": "mdi:dishwasher",
+    "default_expanded": false
    },
    "template": {
     "type": "vertical-stack",
@@ -27,13 +28,18 @@
         "entity": "${status_entity}"
        },
        {
+        "entity": "${status_text_entity}"
+       },
+       {
         "entity": "${operating_state_entity}"
        },
        {
-        "entity": "${active_program_entity}"
+        "entity": "${active_program_entity}",
+        "state_names": "${program_names}"
        },
        {
-        "entity": "${selected_program_entity}"
+        "entity": "${selected_program_entity}",
+        "state_names": "${program_names}"
        },
        {
         "entity": "${phase_entity}"
@@ -61,6 +67,39 @@
        },
        {
         "entity": "${water_entity}"
+       },
+       {
+        "entity": "${filter_check_entity}"
+       },
+       {
+        "entity": "${filter_entity}"
+       },
+       {
+        "entity": "${aquastop_entity}"
+       },
+       {
+        "entity": "${care_entity}"
+       },
+       {
+        "entity": "${heater_scale_entity}"
+       },
+       "${extra_status}",
+       "${extra_warnings}",
+       "${extra_program}",
+       {
+        "entity": "${power_entity}"
+       },
+       {
+        "entity": "${vario_speed_entity}"
+       },
+       {
+        "entity": "${hygiene_entity}"
+       },
+       {
+        "entity": "${half_load_entity}"
+       },
+       {
+        "entity": "${silent_entity}"
        }
       ]
      },
@@ -131,13 +170,18 @@
        }
       ]
      }
-    ]
+    ],
+    "collapse": {
+     "after": 1,
+     "expanded": "${default_expanded}"
+    }
    }
   },
   "custom:home-connect-dryer-card": {
    "defaults": {
     "name": "",
-    "icon": "mdi:tumble-dryer"
+    "icon": "mdi:tumble-dryer",
+    "default_expanded": false
    },
    "template": {
     "type": "vertical-stack",
@@ -156,13 +200,18 @@
         "entity": "${status_entity}"
        },
        {
+        "entity": "${status_text_entity}"
+       },
+       {
         "entity": "${operating_state_entity}"
        },
        {
-        "entity": "${active_program_entity}"
+        "entity": "${active_program_entity}",
+        "state_names": "${program_names}"
        },
        {
-        "entity": "${selected_program_entity}"
+        "entity": "${selected_program_entity}",
+        "state_names": "${program_names}"
        },
        {
         "entity": "${phase_entity}"
@@ -178,6 +227,66 @@
        },
        {
         "entity": "${door_entity}"
+       },
+       {
+        "entity": "${reload_entity}"
+       },
+       {
+        "entity": "${condensate_entity}"
+       },
+       {
+        "entity": "${lint_filter_entity}"
+       },
+       {
+        "entity": "${care_entity}"
+       },
+       {
+        "entity": "${load_recommendation_entity}"
+       },
+       "${extra_status}",
+       "${extra_warnings}",
+       {
+        "entity": "${drying_target_entity}"
+       },
+       {
+        "entity": "${duration_entity}"
+       },
+       "${extra_program}",
+       {
+        "entity": "${power_entity}"
+       },
+       {
+        "entity": "${speed_perfect_entity}"
+       },
+       {
+        "entity": "${hygiene_entity}"
+       },
+       {
+        "entity": "${half_load_entity}"
+       },
+       {
+        "entity": "${gentle_entity}"
+       },
+       {
+        "entity": "${wrinkle_guard_entity}"
+       },
+       {
+        "entity": "${silent_entity}"
+       },
+       {
+        "entity": "${drum_light_entity}"
+       },
+       {
+        "entity": "${door_light_entity}"
+       },
+       {
+        "entity": "${signal_volume_entity}"
+       },
+       {
+        "entity": "${brightness_entity}"
+       },
+       {
+        "entity": "${auto_power_off_entity}"
        }
       ]
      },
@@ -248,13 +357,18 @@
        }
       ]
      }
-    ]
+    ],
+    "collapse": {
+     "after": 1,
+     "expanded": "${default_expanded}"
+    }
    }
   },
   "custom:home-connect-washer-card": {
    "defaults": {
     "name": "",
-    "icon": "mdi:washing-machine"
+    "icon": "mdi:washing-machine",
+    "default_expanded": false
    },
    "template": {
     "type": "vertical-stack",
@@ -273,13 +387,18 @@
         "entity": "${status_entity}"
        },
        {
+        "entity": "${status_text_entity}"
+       },
+       {
         "entity": "${operating_state_entity}"
        },
        {
-        "entity": "${active_program_entity}"
+        "entity": "${active_program_entity}",
+        "state_names": "${program_names}"
        },
        {
-        "entity": "${selected_program_entity}"
+        "entity": "${selected_program_entity}",
+        "state_names": "${program_names}"
        },
        {
         "entity": "${phase_entity}"
@@ -295,6 +414,30 @@
        },
        {
         "entity": "${door_entity}"
+       },
+       {
+        "entity": "${drum_clean_reminder_entity}"
+       },
+       "${extra_status}",
+       "${extra_warnings}",
+       {
+        "entity": "${washing_temperature_entity}"
+       },
+       {
+        "entity": "${spin_speed_entity}"
+       },
+       "${extra_program}",
+       {
+        "entity": "${power_entity}"
+       },
+       {
+        "entity": "${prewash_entity}"
+       },
+       {
+        "entity": "${less_ironing_entity}"
+       },
+       {
+        "entity": "${drum_light_entity}"
        }
       ]
      },
@@ -365,13 +508,18 @@
        }
       ]
      }
-    ]
+    ],
+    "collapse": {
+     "after": 1,
+     "expanded": "${default_expanded}"
+    }
    }
   },
   "custom:home-connect-oven-card": {
    "defaults": {
     "name": "",
-    "icon": "mdi:stove"
+    "icon": "mdi:stove",
+    "default_expanded": false
    },
    "template": {
     "type": "vertical-stack",
@@ -390,13 +538,18 @@
         "entity": "${status_entity}"
        },
        {
+        "entity": "${status_text_entity}"
+       },
+       {
         "entity": "${operating_state_entity}"
        },
        {
-        "entity": "${active_program_entity}"
+        "entity": "${active_program_entity}",
+        "state_names": "${program_names}"
        },
        {
-        "entity": "${selected_program_entity}"
+        "entity": "${selected_program_entity}",
+        "state_names": "${program_names}"
        },
        {
         "entity": "${phase_entity}"
@@ -421,6 +574,211 @@
        },
        {
         "entity": "${duration_entity}"
+       },
+       {
+        "entity": "${child_lock_entity}"
+       },
+       {
+        "entity": "${water_tank_entity}"
+       },
+       "${extra_status}",
+       "${extra_warnings}",
+       {
+        "entity": "${level_entity}"
+       },
+       {
+        "entity": "${microwave_power_entity}"
+       },
+       "${extra_program}",
+       {
+        "entity": "${power_entity}"
+       },
+       {
+        "entity": "${rapid_preheat_entity}"
+       },
+       {
+        "entity": "${crisp_entity}"
+       },
+       {
+        "entity": "${alarm_entity}"
+       },
+       {
+        "entity": "${display_brightness_entity}"
+       },
+       {
+        "entity": "${key_tones_entity}"
+       },
+       {
+        "entity": "${cooling_fan_entity}"
+       },
+       {
+        "entity": "${tone_duration_entity}"
+       }
+      ]
+     },
+     {
+      "type": "grid",
+      "columns": 4,
+      "square": false,
+      "cards": [
+       {
+        "type": "button",
+        "entity": "${start_entity}",
+        "name": "Start",
+        "icon": "mdi:play",
+        "show_state": false,
+        "icon_height": "28px",
+        "tap_action": {
+         "action": "perform-action",
+         "perform_action": "button.press",
+         "target": {
+          "entity_id": "${start_entity}"
+         }
+        }
+       },
+       {
+        "type": "button",
+        "entity": "${pause_entity}",
+        "name": "Pause",
+        "icon": "mdi:pause",
+        "show_state": false,
+        "icon_height": "28px",
+        "tap_action": {
+         "action": "perform-action",
+         "perform_action": "button.press",
+         "target": {
+          "entity_id": "${pause_entity}"
+         }
+        }
+       },
+       {
+        "type": "button",
+        "entity": "${resume_entity}",
+        "name": "Resume",
+        "icon": "mdi:play-pause",
+        "show_state": false,
+        "icon_height": "28px",
+        "tap_action": {
+         "action": "perform-action",
+         "perform_action": "button.press",
+         "target": {
+          "entity_id": "${resume_entity}"
+         }
+        }
+       },
+       {
+        "type": "button",
+        "entity": "${cancel_entity}",
+        "name": "Stop",
+        "icon": "mdi:stop",
+        "show_state": false,
+        "icon_height": "28px",
+        "tap_action": {
+         "action": "perform-action",
+         "perform_action": "button.press",
+         "target": {
+          "entity_id": "${cancel_entity}"
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "collapse": {
+     "after": 1,
+     "expanded": "${default_expanded}"
+    }
+   }
+  },
+  "custom:home-connect-coffee-card": {
+   "defaults": {
+    "name": "",
+    "icon": "mdi:coffee-maker",
+    "default_expanded": false
+   },
+   "template": {
+    "type": "vertical-stack",
+    "cards": [
+     {
+      "type": "tile",
+      "entity": "${entity}",
+      "name": "${name}",
+      "icon": "${icon}",
+      "vertical": false
+     },
+     {
+      "type": "entities",
+      "entities": [
+       {
+        "entity": "${status_entity}"
+       },
+       {
+        "entity": "${status_text_entity}"
+       },
+       {
+        "entity": "${operating_state_entity}"
+       },
+       {
+        "entity": "${active_program_entity}",
+        "state_names": "${program_names}"
+       },
+       {
+        "entity": "${selected_program_entity}",
+        "state_names": "${program_names}"
+       },
+       {
+        "entity": "${phase_entity}"
+       },
+       {
+        "entity": "${finish_at_entity}"
+       },
+       {
+        "entity": "${progress_entity}"
+       },
+       {
+        "entity": "${door_entity}"
+       },
+       {
+        "entity": "${water_tank_entity}"
+       },
+       {
+        "entity": "${beans_empty_entity}"
+       },
+       {
+        "entity": "${drip_tray_entity}"
+       },
+       "${extra_status}",
+       "${extra_warnings}",
+       {
+        "entity": "${bean_amount_entity}"
+       },
+       {
+        "entity": "${fill_quantity_entity}"
+       },
+       {
+        "entity": "${coffee_temperature_entity}"
+       },
+       {
+        "entity": "${milk_ratio_entity}"
+       },
+       {
+        "entity": "${bean_container_entity}"
+       },
+       {
+        "entity": "${water_temperature_entity}"
+       },
+       {
+        "entity": "${flow_rate_entity}"
+       },
+       {
+        "entity": "${multiple_beverages_entity}"
+       },
+       "${extra_program}",
+       {
+        "entity": "${power_entity}"
+       },
+       {
+        "entity": "${cup_warmer_entity}"
        },
        {
         "entity": "${child_lock_entity}"
@@ -494,7 +852,11 @@
        }
       ]
      }
-    ]
+    ],
+    "collapse": {
+     "after": 1,
+     "expanded": "${default_expanded}"
+    }
    }
   }
  }

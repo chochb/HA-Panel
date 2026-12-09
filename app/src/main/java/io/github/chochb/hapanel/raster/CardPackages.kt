@@ -100,7 +100,18 @@ object CardPackages {
         fun sub(x: Any?): Any? = when (x) {
             is JSONObject -> JSONObject().also { o -> for (k in x.keys()) sub(x.opt(k))?.let { o.put(k, it) } }
             // Listeneinträge mit leerer Entität (Platzhalter ohne Wert) fallen weg
-            is JSONArray -> JSONArray().also { a -> for (i in 0 until x.length()) sub(x.opt(i))?.let { v -> if (!(v is JSONObject && v.has("entity") && v.optString("entity").isEmpty())) a.put(v) } }
+            is JSONArray -> JSONArray().also { a ->
+                for (i in 0 until x.length()) {
+                    val raw = x.opt(i)
+                    val v = sub(raw) ?: continue
+                    // ab 2.52: ganzer Platzhalter mit einer Liste als Wert fügt deren Einträge ein (z. B. eigene Zeilen)
+                    if (v is JSONArray && raw is String && whole.matches(raw)) {
+                        for (j in 0 until v.length()) spliced(v.opt(j))?.let { a.put(it) }
+                        continue
+                    }
+                    if (!(v is JSONObject && v.has("entity") && v.optString("entity").isEmpty())) a.put(v)
+                }
+            }
             is String -> whole.find(x)?.let { value(it.groupValues[1]) }
                 ?: if (whole.matches(x)) null else x.replace(inner) { m -> value(m.groupValues[1])?.toString() ?: "" }
             else -> x
@@ -109,6 +120,19 @@ object CardPackages {
         // Sichtbarkeit, Rastergröße und card_mod der Paketkarte gelten für die erzeugte Karte
         for (k in listOf("visibility", "grid_options", "view_layout", "card_mod")) if (card.has(k)) out.put(k, card.opt(k))
         return out
+    }
+
+    /**
+     * Eingefügter Listeneintrag: Objekt mit "conditions" (Liste wie bei HA-Bedingungszeilen, {entity, state|state_not})
+     * wird zur Bedingungszeile (type conditional); ohne "entity" zeigt sie eine Textzeile (Name, Symbol, Text).
+     */
+    private fun spliced(item: Any?): Any? {
+        if (item !is JSONObject) return item
+        val conds = item.optJSONArray("conditions")
+        if (conds == null || item.has("type")) return item
+        val row = JSONObject(item.toString()).apply { remove("conditions") }
+        if (row.optString("entity").isEmpty()) row.put("type", "text").put("text", row.optString("text"))
+        return JSONObject().put("type", "conditional").put("conditions", conds).put("row", row)
     }
 
     /** Für die Fähigkeitsliste an die Integration: Paket-Typen mit ihren Schlüsseln (defaults). */
