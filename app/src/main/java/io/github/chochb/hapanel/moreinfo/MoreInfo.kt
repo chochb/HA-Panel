@@ -132,14 +132,22 @@ object MoreInfo {
         sheet.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
         fill()
 
-        d.setContentView(sheet)
+        // ab 2.52b4 (#39): auf kleinen Bildschirmen Fenster über die ganze Höhe, Blatt unten darin; Tippen daneben schließt
+        val fullH = small && !dialogMode
+        if (fullH) {
+            sheet.isClickable = true
+            d.setContentView(android.widget.FrameLayout(ctx).apply {
+                addView(sheet, android.widget.FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
+                setOnClickListener { d.dismiss() }
+            })
+        } else d.setContentView(sheet)
         d.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             if (dialogMode) {
                 setLayout(minOf(ctx.dpi(580), (dm.widthPixels * 0.95f).toInt()), WRAP)
                 setGravity(Gravity.CENTER)
             } else {
-                setLayout(dm.widthPixels, WRAP)
+                setLayout(dm.widthPixels, if (fullH) realH else WRAP)
                 setGravity(Gravity.BOTTOM)
             }
             // Abdunklung zeichnet Backdrop.scrim (Farbe + backdrop-filter wie ha-bottom-sheet), nicht Android
@@ -448,7 +456,11 @@ object MoreInfo {
 
     private class MaxHeight(ctx: Context, private val max: Int) : LinearLayout(ctx) {
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST))
+            // ab 2.52b4 (#39): nie höher als der Platz, den das Fenster wirklich gibt (sonst wird der untere Teil abgeschnitten
+            // und die Rollo-Anpassung misst gegen eine zu große Höhe)
+            val avail = MeasureSpec.getSize(heightMeasureSpec)
+            val h = if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED && avail > 0) minOf(max, avail) else max
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(h, MeasureSpec.AT_MOST))
         }
     }
 }
