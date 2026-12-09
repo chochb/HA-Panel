@@ -139,6 +139,12 @@ object MoreInfo {
             }
             // Abdunklung zeichnet Backdrop.scrim (Farbe + backdrop-filter wie ha-bottom-sheet), nicht Android
             clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            // ab 2.52b3 (#39): Vollbild der App beibehalten wie M3DetailSheet – beim Zeigen nicht fokussierbar (sonst holt
+            // Android Status- und Navigationsleiste zurück und das Blatt verliert auf kleinen Bildschirmen Höhe),
+            // Leisten-Flags der Activity übernehmen; Fokus nach show() zurück
+            addFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN or android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+            @Suppress("DEPRECATION")
+            p.act.window?.decorView?.systemUiVisibility?.let { decorView.systemUiVisibility = it }
         }
         d.setCanceledOnTouchOutside(true)
         d.setOnDismissListener {
@@ -153,6 +159,7 @@ object MoreInfo {
             Theme.parse("var(--ha-bottom-sheet-scrim-color, var(--mdc-dialog-scrim-color, transparent))"),
             "var(--ha-bottom-sheet-scrim-backdrop-filter, var(--ha-dialog-scrim-backdrop-filter, var(--dialog-backdrop-filter, none)))")
         d.show()
+        d.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
         // Glasfläche richtet sich nach der Bildschirmlage; während der Einblendung des Fensters ändert sie sich ohne Neuzeichnen
         for (ms in longArrayOf(120, 350, 700)) sheet.postDelayed({ sheet.invalidate() }, ms)
         sheet.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> v.invalidate() }
