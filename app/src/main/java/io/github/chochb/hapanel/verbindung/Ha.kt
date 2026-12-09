@@ -133,6 +133,8 @@ object Ha {
         if (d == "input_datetime") datetimeText(st)?.let { return it }
         // ab 2.49b3: Zeitstempel-Sensoren wie HA computeStateDisplay als Datum + Uhrzeit statt ISO-Text
         if (d == "sensor") StdUtil.timestamp(st, "datetime")?.let { return it }
+        // ab 2.52b1 (#41): Tasten/Szenen/Ereignisse wie HA state-display relativ („Gestern“, „Vor 3 Monaten“)
+        if (d in StdUtil.TIMESTAMP_DOMAINS) StdUtil.timestamp(st, null, id)?.let { return it }
         val dc = st.attrs.optString("device_class")
         val label = Registry.translateState(id, s, dc) ?: return if (I18n.de) stateTextDe(id, st) else s
         return when (d) {

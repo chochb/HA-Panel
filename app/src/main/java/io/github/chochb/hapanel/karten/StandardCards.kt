@@ -60,8 +60,12 @@ object StdUtil {
 
     /** ha-relative-time format short: „vor 37 Sek.“, „vor 5 Min.“, „vor 2 Std.“, „vor 3 Tg.“ */
     /** hui-timestamp-display: time_format relative|date|time|datetime für Zeitstempel-Sensoren (Standard relative). */
-    fun timestamp(st: EntityState?, fmt: String?): String? {
-        if (st?.attrs?.optString("device_class") != "timestamp") return null
+    /** HA state-display: Zustand dieser Domänen ist der Zeitstempel der letzten Auslösung, Anzeige wie Zeitstempel-Sensor (#41). */
+    val TIMESTAMP_DOMAINS = setOf("button", "input_button", "scene", "event")
+
+    fun timestamp(st: EntityState?, fmt: String?, id: String? = null): String? {
+        if (st == null) return null
+        if (st.attrs.optString("device_class") != "timestamp" && (id == null || Ha.domain(id) !in TIMESTAMP_DOMAINS)) return null
         val d = WeatherMoreInfo.parseIso(st.state) ?: return null
         val loc = java.util.Locale.getDefault()
         // HA-Format (de): Datum „22. November 2026“, Zeit „7:00“, beides „22. November 2026 um 07:00“
@@ -77,7 +81,8 @@ object StdUtil {
     /** ha-relative-time mit Zukunft: „In 4 Stunden“ bzw. Vergangenheit wie WeatherMoreInfo.relative. */
     fun relFuture(epochSec: Double): String {
         val s = (epochSec - System.currentTimeMillis() / 1000.0).toLong()
-        if (s <= 0) return WeatherMoreInfo.relative(epochSec)
+        // ab 2.52b1 (#41): Vergangenheit wie ha-relative-time mit Wochen/Monaten/Jahren („vor 3 Monaten“) statt nur Tagen
+        if (s <= 0) return TodoListCard.relative(java.time.Instant.ofEpochMilli((epochSec * 1000).toLong()).atZone(java.time.ZoneId.systemDefault()))
         fun f(n: Long, one: Int, many: Int) = I18n.s(if (n == 1L) one else many, n)
         return when {
             s < 60 -> f(s, R.string.in_second, R.string.in_seconds)
@@ -270,7 +275,7 @@ object GlanceCardType : CardType {
                 icon.set(cfgIcon ?: Icons.forEntity(id, st), StdUtil.iconColor(id, st, stateColor, e.optString("color").ifEmpty { null }), false)
                 state.text = when {
                     e.optBoolean("show_last_changed") && st != null && st.lc > 0 -> WeatherMoreInfo.relative(st.lc)
-                    else -> StdUtil.timestamp(st, e.optString("time_format").ifEmpty { null }) ?: Ha.stateText(id, st)
+                    else -> StdUtil.timestamp(st, e.optString("time_format").ifEmpty { null }, id) ?: Ha.stateText(id, st)
                 }
             }
             attachActions(cell, p, e, id, "more-info")

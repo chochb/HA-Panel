@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.52b1 (beta)
+
+- Buttons, scenes and events show their state like Home Assistant as relative time ("Yesterday", "3 months ago")
+  instead of date and time – in tiles, entity rows, badges and picture elements. Relative times of timestamp sensors
+  now also use weeks, months and years instead of only days ([#41](https://github.com/chochb/HA-Panel/issues/41)).
+
 ## 2.51 (2026-12-08)
 
 Stable release of 2.50b1–2.51b5:
