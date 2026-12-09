@@ -45,12 +45,8 @@ object CoverMoreInfo {
         var drag: CoverDrawing.Drag? = null
 
         // Zeichnung: clamp(200, 45vh, 300), quadratisch
-        // ab 2.52b2 (#39): auf kleinen Bildschirmen (NSPanel Pro 480 × 480) so klein, dass Zeichnung, Umschalter, Tasten und
-        // Favoriten ohne Scrollen ins Unterblatt passen (Blatt max. 90 % Höhe, Griff 16, Kopf ~76, Ränder ~24)
-        val hDp = dm.heightPixels / dm.density
-        val controlsDp = 88f + (if (has(SET_POS) || has(SET_TILT)) 60f else 0f) + (if (hasPos && hasTilt) 64f else 0f)
-        val fitDp = hDp * 0.9f - 16f - 76f - 24f - controlsDp
-        val sizeDp = min(MoreInfoControls.bigHeight(ctx).coerceIn(200f, 300f), fitDp.coerceAtLeast(120f))
+        // Zeichnung: clamp(200, 45vh, 300), quadratisch; auf kleinen Bildschirmen per fitToSheet() kleiner (#39)
+        val sizeDp = MoreInfoControls.bigHeight(ctx).coerceIn(200f, 300f)
         val drawing = CoverDrawing(ctx).apply {
             frameColor = over(C.DIALOG, C.DISABLED, 0.2f)
             dark = Theme.dark
@@ -211,6 +207,28 @@ object CoverMoreInfo {
         into.addView(buttonRow, (buttonRow.layoutParams as LinearLayout.LayoutParams).apply { topMargin = ctx.dpi(24) })
         into.addView(favBox, LinearLayout.LayoutParams(min(ctx.dpi(384), dm.widthPixels), WRAP).apply { topMargin = ctx.dpi(24); gravity = Gravity.CENTER_HORIZONTAL })
         favBox.visibility = View.GONE
+
+        // ab 2.52b3 (#39): auf kleinen Bildschirmen (NSPanel Pro 480 × 480) die Zeichnung so weit verkleinern (min. 96 dp),
+        // dass Umschalter, Tasten und Favoriten im sichtbaren Teil des Blatts liegen. Gemessen statt geschätzt: Kopf und
+        // Systemleisten sind je Gerät verschieden hoch. Nur verkleinern, nie wieder vergrößern (keine Layout-Schleife).
+        var fitSize = sizePx
+        fun fitToSheet() {
+            var sv: View? = into
+            while (sv != null && sv !is android.widget.ScrollView) sv = sv.parent as? View
+            val scroll = sv as? android.widget.ScrollView ?: return
+            if (scroll.height <= 0) return
+            val last = if (favBox.visibility == View.VISIBLE) favBox else buttonRow
+            if (last.height <= 0) return
+            val r = android.graphics.Rect(); last.getDrawingRect(r)
+            scroll.offsetDescendantRectToMyCoords(last, r)
+            val over = r.bottom + ctx.dpi(12) - scroll.height
+            if (over <= 0) return
+            val next = (fitSize - over).coerceAtLeast(ctx.dpi(96))
+            if (next >= fitSize) return
+            fitSize = next
+            drawing.layoutParams = (drawing.layoutParams as LinearLayout.LayoutParams).apply { width = next; height = next }
+        }
+        into.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> into.post { fitToSheet() } }
 
         // Lieblingspositionen aus der Registrierung (nur mit Eintrag, wie HA)
         p.subscription { cl ->
