@@ -3,6 +3,20 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.53 (2026-12-09)
+
+Stable release of 2.53b1–2.53b3:
+
+- Details on small screens: light and media pages are compact too (NSPanel and similar)
+  ([#39](https://github.com/chochb/HA-Panel/issues/39)).
+- Bubble Card: `large-2-rows` lays out sub-buttons in columns of two ([#43](https://github.com/chochb/HA-Panel/issues/43)).
+- Lock details: "Done" after opening the door stays visible.
+- Thermostat: temperature correction for the sensor (with integration 2.4.6,
+  [HA-Panel-Integration#34](https://github.com/chochb/HA-Panel-Integration/issues/34)).
+- New native card: **TrashCard** (`custom:trash-card`).
+- Wall Display X1 and other Android 7 devices: detail pages no longer close the app
+  ([HA-Panel-Integration#35](https://github.com/chochb/HA-Panel-Integration/issues/35)).
+
 ## 2.53b3 (beta)
 
 - Wall Display X1 and other Android 7 devices: opening a detail page (e.g. tapping a lock tile) no longer closes the
