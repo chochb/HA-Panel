@@ -3,6 +3,13 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.53b2 (beta)
+
+- New native card: **TrashCard** (`custom:trash-card`, idaho/hassio-trash-card) – next waste collections from one or more
+  calendars, recognised by `pattern` with label, icon or picture and colour; `card_style` card, chip or icon, `layout`
+  vertical/horizontal, `day_style` date or counter, `color_mode`, `event_grouping`, `next_days`, `filter_events`,
+  `use_summary`, `drop_todayevents_from`, `hide_time_range` ([HA-Panel-Integration#35](https://github.com/chochb/HA-Panel-Integration/issues/35)).
+
 ## 2.53b1 (beta)
 
 - Details on small screens (Sonoff NSPanel Pro 86, 120 in landscape): big controls (light, fan, lock, switch) shrink
