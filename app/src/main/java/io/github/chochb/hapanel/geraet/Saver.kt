@@ -996,6 +996,10 @@ private class Scrim(ctx: Context, private val mode: String, private val inset: F
     private fun shows(t: View): Boolean = t.visibility == View.VISIBLE &&
         (t !is android.view.ViewGroup || (0 until t.childCount).any { t.getChildAt(it).visibility == View.VISIBLE })
 
+    init { if (mode == "scrim") setLayerType(LAYER_TYPE_SOFTWARE, null) }
+    private var blurR = -1f
+    private fun blur(r: Float) { if (r != blurR) { blurR = r; paint.maskFilter = android.graphics.BlurMaskFilter(r.coerceAtLeast(1f), android.graphics.BlurMaskFilter.Blur.NORMAL) } }
+
     override fun onDraw(c: android.graphics.Canvas) {
         if (mode == "none") return
         getLocationOnScreen(me)
@@ -1013,15 +1017,11 @@ private class Scrim(ctx: Context, private val mode: String, private val inset: F
                 c.drawRoundRect(rect, p * 1.2f, p * 1.2f, paint)
                 continue
             }
-            // weicher Schein in Feldform: 8 Stufen nach außen auslaufend (ohne Blur-Layer, auch auf Android 8)
-            val steps = 8; val spread = p * 2.2f
-            for (k in steps downTo 1) {
-                val f = k / steps.toFloat()
-                val g = spread * f
-                rect.set(x - p * 0.4f - g, y - p * 0.3f - g, x + w + p * 0.4f + g, y + h + p * 0.3f + g)
-                paint.color = Color.argb((a * 255 / steps * 1.15f).toInt().coerceAtMost(255), 0, 0, 0)
-                c.drawRoundRect(rect, p + g, p + g, paint)
-            }
+            // weicher Schein in Feldform: weichgezeichnete Fläche (Software-Ebene, nur bei Bild-/Inhaltswechsel neu)
+            blur(p * 1.6f)
+            rect.set(x - p * 0.3f, y - p * 0.2f, x + w + p * 0.3f, y + h + p * 0.2f)
+            paint.color = Color.argb((a * 255).toInt(), 0, 0, 0)
+            c.drawRoundRect(rect, p, p, paint)
         }
     }
 }
