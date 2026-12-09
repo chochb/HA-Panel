@@ -38,16 +38,24 @@ object KeyboardOut {
     fun avoid(root: android.view.ViewGroup) {
         val vis = Rect()
         val base = root.paddingBottom
-        root.viewTreeObserver.addOnGlobalLayoutListener {
-            if (!root.isAttachedToWindow) return@addOnGlobalLayoutListener
-            root.getWindowVisibleDisplayFrame(vis)
-            val full = root.rootView.height
-            val ime = (full - vis.bottom).takeIf { it > root.context.dpi(80) } ?: 0
+        fun apply(ime: Int) {
             val want = base + ime
             if (root.paddingBottom != want) {
                 root.setPadding(root.paddingLeft, root.paddingTop, root.paddingRight, want)
                 root.post { Dictate.reposition() }
             }
+        }
+        // Android 11+: Tastaturhöhe aus den Fenster-Insets (der sichtbare Bereich schrumpft bei LAYOUT_NO_LIMITS nicht)
+        if (android.os.Build.VERSION.SDK_INT >= 30) root.setOnApplyWindowInsetsListener { v, ins ->
+            apply(ins.getInsets(android.view.WindowInsets.Type.ime()).bottom)
+            v.onApplyWindowInsets(ins)
+        }
+        // älter: sichtbarer Fensterbereich
+        root.viewTreeObserver.addOnGlobalLayoutListener {
+            if (!root.isAttachedToWindow || android.os.Build.VERSION.SDK_INT >= 30) return@addOnGlobalLayoutListener
+            root.getWindowVisibleDisplayFrame(vis)
+            val full = root.rootView.height
+            apply((full - vis.bottom).takeIf { it > root.context.dpi(80) } ?: 0)
         }
     }
 

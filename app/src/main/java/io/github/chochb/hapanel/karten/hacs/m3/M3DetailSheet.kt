@@ -231,6 +231,8 @@ object M3Sheet {
         }
         d.setContentView(root)
         KeyboardOut.avoid(root)  // ab 2.54 (HP-125): Tastatur überdeckt das Blatt nicht mehr
+        d.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        if (android.os.Build.VERSION.SDK_INT >= 30) d.window?.setDecorFitsSystemWindows(false)
         d.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
