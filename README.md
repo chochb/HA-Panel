@@ -23,7 +23,7 @@ by hand.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/performance/performance-en-dark.svg">
-  <img alt="Indicative performance comparison on low/mid-range wall panels: WebView solutions vs. HA Panel (page switch, memory, smooth frames)" src="https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/performance/performance-en-light.svg" width="100%">
+  <img alt="Indicative performance comparison on low/mid-range wall panels: WebView solutions vs. HA Panel (page switch, detail views, charts, images, dynamic content, memory, stutter)" src="https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/performance/performance-en-light.svg" width="100%">
 </picture>
 
 ## Highlights
