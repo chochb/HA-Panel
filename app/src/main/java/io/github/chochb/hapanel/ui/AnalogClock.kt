@@ -51,6 +51,13 @@ class AnalogClock(ctx: Context, card: JSONObject, private val tz: String?, priva
 
     // Zifferblatt (Rand, Teilung, Zahlen, Datum) als Bild zwischenspeichern; je Bild nur noch die Zeiger zeichnen.
     private var dial: Bitmap? = null
+    /** ab 2.54 (HP-119/120): Farbe von Zeigern, Teilung und Zahlen (Schoner auf Fotos), null = Theme-Text; mit Schatten. */
+    var ink: Int? = null
+        set(v) { if (field != v) { field = v; dial?.recycle(); dial = null; invalidate() } }
+    var halo: Int = 0
+        set(v) { if (field != v) { field = v; dial?.recycle(); dial = null; invalidate() } }
+    private fun ink() = ink ?: C.TEXT
+    private fun shade(pt: Paint) { if (halo != 0) pt.setShadowLayer(3 * dp, 0f, dp, halo) else pt.clearShadowLayer() }
     private var dialDate: String? = null
     private var dateMinute = -1
     private var dateText: String? = null
@@ -85,14 +92,16 @@ class AnalogClock(ctx: Context, card: JSONObject, private val tz: String?, priva
         dial?.let { c.drawBitmap(it, 0f, 0f, null) }
 
         // Reihenfolge wie HA: Stunde, Sekunde, Minute, Mittelpunkt.
-        hand(c, cx, cy, hour * 30f, s * 0.25f, 4 * dp, C.TEXT)
+        shade(p)
+        hand(c, cx, cy, hour * 30f, s * 0.25f, 4 * dp, ink())
         if (seconds) {
             val sv = if (tick) cal.get(Calendar.SECOND).toFloat() else sec
             hand(c, cx, cy, sv * 6f, s * 0.42f, 2 * dp, SECOND_COLOR)
         }
-        hand(c, cx, cy, min * 6f, s * 0.35f, 3 * dp, (C.TEXT and 0x00FFFFFF) or (230 shl 24))
-        p.color = C.TEXT
+        hand(c, cx, cy, min * 6f, s * 0.35f, 3 * dp, (ink() and 0x00FFFFFF) or (230 shl 24))
+        p.color = ink()
         c.drawCircle(cx, cy, 4 * dp, p)
+        p.clearShadowLayer()
 
         // Nächstes Bild: fließend 10 Bilder/s, sonst zur nächsten vollen Sekunde. Auf feste Zeitpunkte
         // gerastert, damit mehrere Uhren in dasselbe Bild fallen; außerhalb des Bildschirms nur jede Sekunde prüfen.
@@ -111,6 +120,7 @@ class AnalogClock(ctx: Context, card: JSONObject, private val tz: String?, priva
             c.drawCircle(cx, cy, cx - dp, p)
         }
         p.style = Paint.Style.FILL
+        text.color = ink(); shade(text); shade(p)
 
         // Teilung: Striche ab Rand nach innen, Zahlen darunter.
         val count = when (ticks) { "quarter" -> 4; "minute" -> 60; "none" -> 0; else -> 12 }
@@ -120,7 +130,7 @@ class AnalogClock(ctx: Context, card: JSONObject, private val tz: String?, priva
             val isHour = count != 60 || i % 5 == 0
             val len = s * if (isHour) (if (showNumbers) 0.03f else 0.07f) else (if (showNumbers) 0.015f else 0.04f)
             val w = if (isHour) 2 * dp else 1 * dp
-            p.color = C.TEXT; p.alpha = if (isHour) 204 else 128
+            p.color = ink(); p.alpha = if (isHour) 204 else 128
             c.save(); c.rotate(deg, cx, cy)
             // mit Rand (border 2px) beginnen die Striche wie in HA innerhalb des Rings (Bezug: Innenkante)
             val y0 = if (border) 2 * dp else 0f
@@ -138,6 +148,7 @@ class AnalogClock(ctx: Context, card: JSONObject, private val tz: String?, priva
             c.restore()
         }
         p.alpha = 255
+        p.clearShadowLayer()
 
         // Datum im Zifferblatt (68 % Höhe).
         dateText?.let { d ->

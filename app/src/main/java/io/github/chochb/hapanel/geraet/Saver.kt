@@ -229,8 +229,11 @@ object Saver {
             // auf Fotos: Zifferblatt auf heller bzw. dunkler Scheibe (Theme-Farben der Uhr), damit es lesbar bleibt;
             // ab 2.33b3 immer rund (auch bei Kacheln), ohne eckigen Rahmen
             if (photosMode && clockBackdrop) box.background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL; setColor((C.BG and 0x00FFFFFF) or (((opacity ?: 0.8f) * 255).toInt() shl 24))
+                // ab 2.54 (HP-120): dunkle Scheibe, Deckkraft fest oder nach Bildhelligkeit (adapt)
+                shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(Color.argb(((opacity ?: 0.6f) * 255).toInt(), 0, 0, 0))
             }
+            // ab 2.54: auf Fotos helle Zeiger/Zahlen mit Schatten statt Theme-Textfarbe (helles Theme = dunkle Zeiger)
+            if (photosMode) { clock.ink = Color.WHITE; clock.halo = 0x99000000.toInt() }
             add("clock", box, 0f, want.toInt(), want.toInt())
             clockView = clock
         } else {
@@ -279,9 +282,15 @@ object Saver {
         val clockCell = cells[slot("clock")]
         // Feld der Uhr ohne Hinterlegung, solange dort nur Uhr und Datum stehen
         val onlyClock = clockCell != null && listOf("weather", "entities", "media").none { slot(it) == slot("clock") && hasElement(it) }
-        if (photosMode && backdrop != "none") scrim = Scrim(a, backdrop == "tiles", small * 0.6f, opacity).also {
-            // ab 2.33b3: Analoguhr mit Hintergrund bekommt nur die runde Scheibe, keine Kachel
-            it.targets = cells.values.filter { c -> !onlyClock || c !== clockCell || (clockBackdrop && !analog) }; r.addView(it, FrameLayout.LayoutParams(-1, -1)) }
+        // ab 2.54 (HP-119/120): immer messen (auch ohne Hinterlegung), Schrift/Schatten/Uhr folgen der Helligkeit
+        if (photosMode) scrim = Scrim(a, backdrop, small * 0.6f, opacity).also {
+            // ab 2.33b3: Analoguhr mit Hintergrund bekommt nur die runde Scheibe, keine Kachel;
+            // ab 2.54: beim weichen Schein bekommt auch die freie Uhr einen (sonst auf hellen Fotos unlesbar)
+            it.targets = cells.values.filter { c -> !onlyClock || c !== clockCell || (clockBackdrop && !analog) ||
+                (backdrop == "scrim" && !(clockBackdrop && analog)) }
+            it.probes = cells.values.toList()
+            it.onLum = { v, l -> adapt(v, l, backdrop, clockBackdrop, it) }
+            r.addView(it, FrameLayout.LayoutParams(-1, -1)) }
         val grid = SlotGrid(a, cells).apply { setPadding(pad, pad, pad, pad) }
         content = grid
         r.addView(grid, FrameLayout.LayoutParams(-1, -1))
@@ -389,6 +398,28 @@ object Saver {
     }
 
     /** Zeile einer Info-Entität: Kalender = nächster Termin, To-do = offene Einträge, Wiedergabe = Titel, sonst Zustand. */
+    /**
+     * ab 2.54 (HP-119/120): Lesbarkeit nach Helligkeit l (0..1) unter dem Feld. Mit Hinterlegung bleibt die Schrift weiß,
+     * der Schatten wird mit der Helligkeit kräftiger. Ohne Hinterlegung kippt sie auf sehr hellen Fotos in dunkles Grau
+     * mit hellem Schein. Die Scheibe der Analoguhr dunkelt auf hellen Fotos stärker ab.
+     */
+    private val inkOrig = java.util.WeakHashMap<TextView, Int>()
+    private fun adapt(cell: View, l: Float, backdrop: String, clockBackdrop: Boolean, sc: Scrim) {
+        val darkInk = backdrop == "none" && l > 0.62f
+        val ink = if (darkInk) 0xFF1E1E1E.toInt() else Color.WHITE
+        val halo = if (darkInk) Color.argb(150, 255, 255, 255) else Color.argb((150 + 100 * l).toInt().coerceAtMost(255), 0, 0, 0)
+        fun walk(v: View) {
+            when (v) {
+                is TextView -> { val sz = v.textSize; val orig = inkOrig.getOrPut(v) { v.currentTextColor }; v.setTextColor(if (darkInk) ink else orig)
+                    v.setShadowLayer(sz * (0.08f + 0.10f * l), 0f, sz * 0.03f, halo) }
+                is AnalogClock -> { v.ink = ink; v.halo = halo
+                    if (clockBackdrop) (v.parent as? View)?.background?.let { bg -> (bg as? android.graphics.drawable.GradientDrawable)?.setColor(Color.argb((sc.alphaFor(l).coerceAtLeast(0.45f) * 255).toInt(), 0, 0, 0)) } }
+                is ViewGroup -> for (i in 0 until v.childCount) walk(v.getChildAt(i))
+            }
+        }
+        walk(cell)
+    }
+
     /** ab 2.29 (HP-110): 12-Stunden-Uhr nach time_format (wie die HA-Uhrkarte; „language“ = Sprache des Displays). */
     private fun use12h(): Boolean = when (cfg.optString("time_format", "language")) {
         "12" -> true
@@ -911,68 +942,86 @@ private class SlotGrid(ctx: Context, cells: Map<String, View>) : LinearLayout(ct
 }
 
 /**
- * ab 2.29b3: Lesbarkeit auf hellen Fotos. Hinter jedem belegten Feld ein weicher, runder Verlauf nach Schwarz;
- * die Stärke folgt der mittleren Helligkeit des Fotos unter dem Feld (dunkle Bilder: fast keine Abdunklung).
+ * Hinterlegung auf Fotos. ab 2.54 (HP-119/120): misst die Helligkeit unter jedem Feld (auch Uhr) und meldet sie über
+ * [onLum], damit Schrift, Schatten und Uhr sich anpassen. Zeichnen: tiles = getönte Kachel, scrim = weicher Schein
+ * in Form des Felds (abgestufte Ränder statt Kreis), none = nichts. Deckkraft fest ([opacity]) oder nach Helligkeit.
  */
-private class Scrim(ctx: Context, private val tiles: Boolean = false, private val inset: Float = 24f, private val opacity: Float? = null) : View(ctx) {
+private class Scrim(ctx: Context, private val mode: String, private val inset: Float = 24f, private val opacity: Float? = null) : View(ctx) {
     private val rect = android.graphics.RectF()
+    /** Felder mit Hinterlegung */
     var targets: List<View> = emptyList()
-    private val strength = HashMap<View, Float>()
+    /** Felder, deren Helligkeit gemessen wird (alle) */
+    var probes: List<View> = emptyList()
+    var onLum: ((View, Float) -> Unit)? = null
+    private val lum = HashMap<View, Float>()
     private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     private val me = IntArray(2); private val loc = IntArray(2)
 
-    /** Helligkeit unter jedem Feld aus dem Bild der Ebene (centerCrop) messen. */
+    /** Helligkeit 0..1 unter dem Feld (null = noch nicht gemessen). */
+    fun lumOf(v: View): Float? = lum[v]
+
+    /** Helligkeit unter jedem Feld aus dem Bild der Ebene (centerCrop) messen; helle Stellen zählen stärker. */
     fun measure(iv: ImageView) {
         val bmp = (iv.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap ?: return
         if (bmp.config == android.graphics.Bitmap.Config.HARDWARE || width == 0 || height == 0) return
         val sc = maxOf(width.toFloat() / bmp.width, height.toFloat() / bmp.height)
         val ox = (width - bmp.width * sc) / 2f; val oy = (height - bmp.height * sc) / 2f
         getLocationOnScreen(me)
-        strength.clear()
-        for (t in targets) {
+        lum.clear()
+        for (t in probes) {
             if (t.width == 0) continue
             t.getLocationOnScreen(loc)
             val x0 = loc[0] - me[0]; val y0 = loc[1] - me[1]
-            var sum = 0f; var n = 0
+            val vals = ArrayList<Float>(48)
             for (i in 0..7) for (j in 0..5) {
                 val bx = ((x0 + t.width * (i + 0.5f) / 8f - ox) / sc).toInt().coerceIn(0, bmp.width - 1)
                 val by = ((y0 + t.height * (j + 0.5f) / 6f - oy) / sc).toInt().coerceIn(0, bmp.height - 1)
                 val c = runCatching { bmp.getPixel(bx, by) }.getOrNull() ?: continue
-                sum += (0.2126f * Color.red(c) + 0.7152f * Color.green(c) + 0.0722f * Color.blue(c)) / 255f; n++
+                vals += (0.2126f * Color.red(c) + 0.7152f * Color.green(c) + 0.0722f * Color.blue(c)) / 255f
             }
-            if (n > 0) strength[t] = ((sum / n - 0.25f) / 0.5f).coerceIn(0f, 1f) * 0.6f
+            if (vals.isEmpty()) continue
+            // Mittel aus Durchschnitt und hellem Viertel: einzelne helle Lichter/Wolken stören die Lesbarkeit auch
+            vals.sort()
+            val avg = vals.average().toFloat(); val hi = vals[(vals.size * 3) / 4]
+            lum[t] = (avg * 0.5f + hi * 0.5f).coerceIn(0f, 1f)
         }
+        for ((v, l) in lum) onLum?.invoke(v, l)
         invalidate()
     }
 
-    /** ab 2.54 (HP-119): Feld ohne sichtbaren Inhalt (z. B. Wiedergabe beendet) bekommt keine Kachel. */
+    /** Deckkraft der Hinterlegung für Helligkeit l: dunkles Foto leicht, helles kräftig. */
+    fun alphaFor(l: Float?): Float = opacity ?: (0.28f + ((l ?: 0.35f) - 0.15f).coerceIn(0f, 0.6f) / 0.6f * 0.5f)
+
+    /** ab 2.54 (HP-119): Feld ohne sichtbaren Inhalt (z. B. Wiedergabe beendet) bekommt keine Hinterlegung. */
     private fun shows(t: View): Boolean = t.visibility == View.VISIBLE &&
         (t !is android.view.ViewGroup || (0 until t.childCount).any { t.getChildAt(it).visibility == View.VISIBLE })
 
     override fun onDraw(c: android.graphics.Canvas) {
+        if (mode == "none") return
         getLocationOnScreen(me)
+        paint.shader = null
         for (t in targets) {
             if (t.width == 0 || !shows(t)) continue
-            // ab 2.29b9: Kacheln immer (vor der Messung mittlere Tönung), Verlauf nur bei hellen Bildern
-            val s = opacity ?: strength[t] ?: if (tiles) 0.2f else continue
-            if (!tiles && s < 0.02f) continue
+            val a = alphaFor(lum[t])
             t.getLocationOnScreen(loc)
             val sx = t.scaleX.takeIf { it > 0f } ?: 1f
             val w = t.width * sx; val h = t.height * sx
-            if (tiles) {
-                val x = (loc[0] - me[0]).toFloat(); val y = (loc[1] - me[1]).toFloat(); val p = inset * sx
+            val x = (loc[0] - me[0]).toFloat(); val y = (loc[1] - me[1]).toFloat(); val p = inset * sx
+            if (mode == "tiles") {
                 rect.set(x - p, y - p * 0.8f, x + w + p, y + h + p * 0.8f)
-                paint.shader = null
-                paint.color = Color.argb(((opacity ?: (0.32f + s * 0.5f)) * 255).toInt(), 0, 0, 0)
+                paint.color = Color.argb((a * 255).toInt(), 0, 0, 0)
                 c.drawRoundRect(rect, p * 1.2f, p * 1.2f, paint)
                 continue
             }
-            val cx = loc[0] - me[0] + w / 2f; val cy = loc[1] - me[1] + h / 2f
-            val rad = maxOf(w, h) * 0.75f + 48f
-            val a = (s * 255).toInt()
-            paint.shader = android.graphics.RadialGradient(cx, cy, rad, intArrayOf(Color.argb(a, 0, 0, 0), Color.argb(a * 6 / 10, 0, 0, 0), Color.TRANSPARENT),
-                floatArrayOf(0f, 0.55f, 1f), android.graphics.Shader.TileMode.CLAMP)
-            c.drawCircle(cx, cy, rad, paint)
+            // weicher Schein in Feldform: 8 Stufen nach außen auslaufend (ohne Blur-Layer, auch auf Android 8)
+            val steps = 8; val spread = p * 2.2f
+            for (k in steps downTo 1) {
+                val f = k / steps.toFloat()
+                val g = spread * f
+                rect.set(x - p * 0.4f - g, y - p * 0.3f - g, x + w + p * 0.4f + g, y + h + p * 0.3f + g)
+                paint.color = Color.argb((a * 255 / steps * 1.15f).toInt().coerceAtMost(255), 0, 0, 0)
+                c.drawRoundRect(rect, p + g, p + g, paint)
+            }
         }
     }
 }

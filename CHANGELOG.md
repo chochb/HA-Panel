@@ -7,8 +7,11 @@ Per-card details: [changes.json](changes.json). Integration changes:
 
 - Text fields in M3 popups (e.g. the M3 to-do card): microphone for dictation in the field, the keyboard no longer
   covers the popup, and the keyboard's microphone no longer opens a full-screen white text box (HP-125).
-- Screensaver: the tile behind "now playing" disappears when playback ends (HP-119); backdrop opacity can be set in
-  HA (integration 2.4.7b1), also for the disc behind the analog clock (HP-120).
+- Screensaver on photos: readability adapts to the photo. The brightness under every element (also the clock) is
+  measured; the soft gradient now follows the element's shape and gets stronger on bright photos, text shadows grow
+  with the brightness, and without a backdrop text switches to dark grey on very bright photos. The analog clock uses
+  light hands and numbers with a shadow, its disc darkens more on bright photos. The tile behind "now playing"
+  disappears when playback ends (HP-119). Backdrop opacity can also be fixed in HA (integration 2.4.7b1) (HP-120).
 - Live badges in the screensaver are on by default (HP-132).
 
 ## 2.53 (2026-12-09)
