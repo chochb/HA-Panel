@@ -69,7 +69,7 @@ object TrashCard : CardType {
         private var evs: List<CalSource.Ev> = emptyList()
 
         init {
-            orientation = if (layout == "horizontal" || style != "card") HORIZONTAL else VERTICAL
+            orientation = if (layout == "horizontal" && style == "card") HORIZONTAL else VERTICAL
             gravity = Gravity.CENTER_VERTICAL or when (card.optString("alignment_style", "left")) {
                 "center" -> Gravity.CENTER_HORIZONTAL; "right" -> Gravity.END; else -> Gravity.START }
             val days = card.optInt("next_days", 2).coerceIn(1, 365)
@@ -135,6 +135,13 @@ object TrashCard : CardType {
             if (list.isEmpty()) { visibility = GONE; return }
             visibility = VISIBLE
             val fill = card.optBoolean("fill_container")
+            if (style == "chip" || style == "icon") {
+                // wie das Original (flex-wrap): Chips/Symbole umbrechen statt abschneiden, Ausrichtung alignment_style
+                val flow = FlowRow(ctx).apply { align = when (card.optString("alignment_style", "left")) { "center", "space" -> 0; "right" -> 1; else -> -1 } }
+                list.forEach { flow.addView(if (style == "chip") chip(it) else icon(it)) }
+                addView(flow, LayoutParams(MATCH, WRAP))
+                return
+            }
             list.forEachIndexed { i, it ->
                 val v = when (style) { "chip" -> chip(it); "icon" -> icon(it); else -> row(it) }
                 val lp = if (orientation == HORIZONTAL)
