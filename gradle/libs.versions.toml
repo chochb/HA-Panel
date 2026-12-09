@@ -5,8 +5,10 @@ junit = "4.13.2"
 orgjson = "20250517"
 litert = "2.1.6"
 media3 = "1.8.0"
+desugar = "2.1.5"
 
 [libraries]
+desugar = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "desugar" }
 okhttpbom = { group = "com.squareup.okhttp3", name = "okhttp-bom", version.ref = "okhttp" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }

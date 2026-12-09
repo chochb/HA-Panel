@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.chochb.hapanel"
         minSdk = 24
         targetSdk = 36
-        versionCode = 360
-        versionName = "2.53b2"
+        versionCode = 361
+        versionName = "2.53b3"
         // ab 1.94 (HP-085): Mel-Frontend fürs Aktivwort als native Bibliothek; X2/XL 32 Bit, X2i 64 Bit
         // ab 2.25: Architekturen über splits (unten); cmake baut nur diese beiden
         externalNativeBuild { cmake { cppFlags("-std=c++17"); abiFilters(*abis.toTypedArray()) } }
@@ -76,6 +76,8 @@ android {
     // Unit-Tests (app/src/test) laufen auf der JVM: android.jar nur als Attrappe, org.json echt (siehe dependencies)
     testOptions { unitTests.isReturnDefaultValues = true }
     compileOptions {
+        // ab 2.53b3 (Int#35): java.time u. a. auch auf Android 7 (X1, API 24/25) – sonst NoClassDefFoundError
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -88,6 +90,7 @@ kotlin {
 }
 
 dependencies {
+    coreLibraryDesugaring(libs.desugar)
     implementation(platform(libs.okhttpbom))
     implementation(libs.okhttp)
     // ab 1.94 (HP-085): Aktivwort-Modelle (microWakeWord) über LiteRT

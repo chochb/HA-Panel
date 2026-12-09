@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.53b3 (beta)
+
+- Wall Display X1 and other Android 7 devices: opening a detail page (e.g. tapping a lock tile) no longer closes the
+  app. Java time classes are now bundled for Android older than 8
+  ([HA-Panel-Integration#35](https://github.com/chochb/HA-Panel-Integration/issues/35)).
+
 ## 2.53b2 (beta)
 
 - New native card: **TrashCard** (`custom:trash-card`, idaho/hassio-trash-card) – next waste collections from one or more
