@@ -145,6 +145,7 @@ object MoreInfoDomains {
         jammed.addView(MoreInfoControls.ControlButton(ctx, null, I18n.s(R.string.mi_lock), Theme.px("ha-border-radius-3xl") ?: 24f) { p.callEntity("lock.lock", id) }, LinearLayout.LayoutParams(0, ctx.dpi(60), 1f).apply { marginStart = ctx.dpi(12) })
         into.addView(jammed, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(24) })
         var openBtn: MoreInfoControls.ControlButton? = null
+        var openDone = false  // ab 2.53b1: „Fertig“ ohne Fläche (HA .open-done), nicht von Zustandsupdates übermalen
         if (has(p, id, 1)) {
             var confirm = false
             val b = MoreInfoControls.ControlButton(ctx, null, I18n.s(R.string.mi_open_door), Theme.px("ha-border-radius-3xl") ?: 24f) {}
@@ -152,11 +153,11 @@ object MoreInfoDomains {
                 if (!confirm) { confirm = true; b.label?.text = I18n.s(R.string.mi_open_door_confirm); b.setFill(C.WARNING)
                     b.postDelayed({ if (confirm) { confirm = false; b.label?.text = I18n.s(R.string.mi_open_door); b.setFill(StateColor.tileColor(id, p.state(id), null)) } }, 5000)
                 } else {
-                    confirm = false; p.callEntity("lock.open", id)
+                    confirm = false; openDone = true; p.callEntity("lock.open", id)
                     // HA .open-done: Text „Fertig“ in --success-color ohne Fläche
                     b.label?.text = I18n.s(R.string.mi_open_door_done); b.setFill(android.graphics.Color.TRANSPARENT)
                     b.label?.setTextColor(Theme.color("success-color", 0xFF43A047.toInt()))
-                    b.postDelayed({ b.label?.text = I18n.s(R.string.mi_open_door); b.label?.setTextColor(android.graphics.Color.WHITE)
+                    b.postDelayed({ openDone = false; b.label?.text = I18n.s(R.string.mi_open_door); b.label?.setTextColor(android.graphics.Color.WHITE)
                         b.setFill(StateColor.tileColor(id, p.state(id), null)) }, 3000)
                 }
             }
@@ -177,7 +178,7 @@ object MoreInfoDomains {
             statusBox.visibility = if (isJammed) View.VISIBLE else View.GONE
             if (isJammed) status.set(Icons.forEntity(id, st), StateColor.tileColor(id, st, null), true)
             jammed.visibility = if (isJammed) View.VISIBLE else View.GONE
-            openBtn?.let { it.setFill(StateColor.tileColor(id, st, null)); it.isEnabled = s != "unavailable" && s != "open" && s != "opening" }
+            openBtn?.let { if (!openDone) it.setFill(StateColor.tileColor(id, st, null)); it.isEnabled = s != "unavailable" && s != "open" && s != "opening" }
         }
     }
 

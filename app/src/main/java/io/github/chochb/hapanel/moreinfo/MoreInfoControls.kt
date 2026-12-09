@@ -38,7 +38,7 @@ object MoreInfoControls {
 
     fun bigHeight(ctx: Context): Float {
         val h = ctx.resources.displayMetrics.heightPixels / ctx.resources.displayMetrics.density
-        // ab 2.52b5 (#39): kleine Bildschirme (NSPanel Pro 120 quer, 86) – große Regler bis 120 dp statt min. 200 dp
+        // ab 2.53b1 (#39): kleine Bildschirme (NSPanel Pro 120 quer, 86) – große Regler bis 120 dp statt min. 200 dp
         return if (smallScreen(ctx)) (h * 0.45f).coerceIn(120f, 200f) else (h * 0.45f).coerceIn(200f, 320f)
     }
 
@@ -394,9 +394,9 @@ object MoreInfoControls {
     fun media(p: Panel, id: String, into: LinearLayout) {
         val ctx = p.act
         MediaExtras.prefetch(p, id)   // Medienbrowser und Lautsprecher-Liste vorladen
-        // ab 2.52b5 (#39): kleine Bildschirme – Albumcover und Abstände kleiner (Box 320 → bis 45 % der Höhe)
+        // ab 2.53b1 (#39): kleine Bildschirme – Albumcover und Abstände kleiner (Box 320 → 22 % der Höhe)
         val small = smallScreen(ctx)
-        val artScale = if (small) (ctx.resources.displayMetrics.heightPixels / ctx.resources.displayMetrics.density * 0.45f / 320f).coerceIn(0.4f, 1f) else 1f
+        val artScale = if (small) (ctx.resources.displayMetrics.heightPixels / ctx.resources.displayMetrics.density * 0.22f / 320f).coerceIn(0.3f, 1f) else 1f
         fun art(dp: Int) = ctx.dpi((dp * artScale).roundToInt())
         val gap = ctx.dpi(if (small) 12 else 24)
         val lp = { LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = gap } }

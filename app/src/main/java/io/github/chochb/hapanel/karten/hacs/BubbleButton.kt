@@ -108,7 +108,7 @@ object BubbleButton {
         // Unterknöpfe: large-2-rows bzw. Raster in zwei Reihen
         Bubble.subButtons(card, p)?.let { sb ->
             if (layout == "large-2-rows" && sb is LinearLayout && sb.childCount > 1) {
-                // ab 2.52b5 (#43): .rows-2 .bubble-sub-button-container = Raster mit 2 Zeilen, grid-auto-flow column (Spalten
+                // ab 2.53b1 (#43): .rows-2 .bubble-sub-button-container = Raster mit 2 Zeilen, grid-auto-flow column (Spalten
                 // zu je 2 Knöpfen), Abstand 4, Knöpfe 20 hoch und linksbündig (justify-content start); Block mittig rechts,
                 // die Karte bleibt eine Zeile (56) hoch
                 val kids = (0 until sb.childCount).map { sb.getChildAt(it) }
