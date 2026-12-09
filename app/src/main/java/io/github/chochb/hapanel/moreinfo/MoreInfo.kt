@@ -85,7 +85,11 @@ object MoreInfo {
         val bg = Theme.color(arrayOf("ha-bottom-sheet-surface-background", "ha-dialog-surface-background", "card-background-color", "ha-color-surface-default"), C.DIALOG)
         val dm = ctx.resources.displayMetrics
         val dialogMode = isDialogMode(dm.widthPixels / dm.density, dm.heightPixels / dm.density)
-        val sheet = MaxHeight(ctx, (dm.heightPixels * 0.9f).toInt()).apply {
+        // ab 2.52b4 (#39): Höhe aus der echten Bildschirmgröße (heightPixels zieht die ausgeblendete Navigationsleiste ab);
+        // auf kleinen Bildschirmen (< 600 dp hoch, NSPanel Pro 480 × 480) fast volle Höhe statt 90 %
+        val realH = android.util.DisplayMetrics().also { @Suppress("DEPRECATION") p.act.windowManager.defaultDisplay.getRealMetrics(it) }.heightPixels
+        val maxH = if (realH / dm.density < 600f) realH - ctx.dpi(8) else (realH * 0.9f).toInt()
+        val sheet = MaxHeight(ctx, maxH).apply {
             orientation = LinearLayout.VERTICAL
             if (dialogMode) {
                 val r = ctx.dpf(Theme.len("var(--ha-dialog-border-radius, var(--ha-border-radius-3xl))") ?: 24f)
