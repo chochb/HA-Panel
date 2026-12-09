@@ -29,6 +29,13 @@ import kotlin.math.sin
  * Großer Regler/Schalter: 130 breit, 45 % der Höhe (200…320), Radius 36 (ha-border-radius-6xl).
  */
 object MoreInfoControls {
+    /** ab 2.52b4 (#39): kleiner Bildschirm (echte Höhe < 600 dp, z. B. NSPanel Pro 480 × 480) – Detailfenster kompakter. */
+    fun smallScreen(ctx: Context): Boolean {
+        val m = android.util.DisplayMetrics()
+        @Suppress("DEPRECATION") (ctx.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay.getRealMetrics(m)
+        return m.heightPixels / m.density < 600f
+    }
+
     fun bigHeight(ctx: Context) = (ctx.resources.displayMetrics.heightPixels / ctx.resources.displayMetrics.density * 0.45f).coerceIn(200f, 320f)
 
     fun centered(ctx: Context, v: View, wDp: Int, hDp: Float): FrameLayout = FrameLayout(ctx).apply {

@@ -139,7 +139,7 @@ object PictureElementsCardType : CardType {
                         val attr = e.optString("attribute").ifEmpty { null }
                         // ab 2.49b3: Zeitstempel-Sensoren wie hui-state-label-element über hui-timestamp-display (format, Standard relativ)
                         val value = if (attr != null) st?.attrs?.opt(attr)?.toString() ?: ""
-                            else StdUtil.timestamp(st, e.optString("format").ifEmpty { null }) ?: Ha.stateText(id, st)
+                            else StdUtil.timestamp(st, e.optString("format").ifEmpty { null }, id) ?: Ha.stateText(id, st)
                         text = e.optString("prefix") + value + e.optString("suffix")
                     }
                     attachActions(this, p, e, id, "more-info")

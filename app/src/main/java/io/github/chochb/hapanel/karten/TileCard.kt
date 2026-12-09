@@ -213,7 +213,7 @@ object TileCard : CardType {
             if (b == null) badge.visibility = View.GONE
             else { badge.visibility = View.VISIBLE; badge.text = Mdi.glyph(b.first); badgeBg.setColor(b.second) }
             // time_format (state-display): Zeitstempel-Sensoren ohne state_content relativ/Datum/Zeit
-            if (!hideState) state.text = (if (!card.has("state_content")) StdUtil.timestamp(st, card.optString("time_format").ifEmpty { null }) else null)
+            if (!hideState) state.text = (if (!card.has("state_content")) StdUtil.timestamp(st, card.optString("time_format").ifEmpty { null }, id) else null)
                 ?: (if (card.has("state_content")) Ha.stateContent(id, st, card.opt("state_content")) else Ha.tileDefault(id, st))
             if (showPic) {
                 val u = st?.attrs?.optString("entity_picture")?.takeIf { it.isNotEmpty() }

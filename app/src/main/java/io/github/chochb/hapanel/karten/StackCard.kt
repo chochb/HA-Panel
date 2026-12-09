@@ -47,11 +47,47 @@ object StackCard : CardType {
             showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
         }
         val cards = card.optJSONArray("cards") ?: return null
+        // collapse (Kartenpakete, ab 2.52): {"after": n, "expanded": bool} – Karten ab Index n auf- und zuklappbar
+        val col = if (horizontal) null else card.optJSONObject("collapse")
+        val after = col?.optInt("after", -1) ?: -1
+        var details: LinearLayout? = null
         for (i in 0 until cards.length()) {
             val v = cards.optJSONObject(i)?.let { Cards.create(it, p) } ?: continue
             val lp = if (horizontal) LinearLayout.LayoutParams(0, WRAP, 1f) else LinearLayout.LayoutParams(MATCH, WRAP)
-            box.addView(v, lp)
+            if (col != null && after in 1..i) {
+                val d = details ?: LinearLayout(ctx).apply {
+                    orientation = LinearLayout.VERTICAL
+                    dividerDrawable = android.graphics.drawable.GradientDrawable().apply { setColor(0); setSize(gap, gap) }
+                    showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
+                }.also { details = it }
+                d.addView(v, lp)
+            } else box.addView(v, lp)
         }
+        details?.let { d -> addCollapse(box, d, card, col!!, p) }
         return if (box.childCount == 0) null else box
+    }
+
+    /** Auf-/Zuklappen merken, solange die App läuft (Neuaufbau nach Zustandswechsel oder Drehen). */
+    private val expandedState = HashMap<Int, Boolean>()
+
+    private fun addCollapse(box: LinearLayout, details: LinearLayout, card: JSONObject, col: JSONObject, p: Panel) {
+        val ctx = p.act
+        val key = card.toString().hashCode()
+        val ex = col.opt("expanded")
+        var open = expandedState[key] ?: (ex == true || ex == "true")
+        val chevron = IconView(ctx, 24, false).apply { set("mdi:chevron-down", StateColor.ICON, false) }
+        val toggle = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; minimumHeight = ctx.dpi(32)
+            addView(chevron, LinearLayout.LayoutParams(ctx.dpi(32), ctx.dpi(32)))
+            isClickable = true; isFocusable = true
+        }
+        fun show() {
+            details.visibility = if (open) View.VISIBLE else View.GONE
+            chevron.rotation = if (open) 180f else 0f
+        }
+        toggle.setOnClickListener { open = !open; expandedState[key] = open; show() }
+        box.addView(toggle, LinearLayout.LayoutParams(MATCH, WRAP))
+        box.addView(details, LinearLayout.LayoutParams(MATCH, WRAP))
+        show()
     }
 }

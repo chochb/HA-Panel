@@ -85,7 +85,12 @@ object MoreInfo {
         val bg = Theme.color(arrayOf("ha-bottom-sheet-surface-background", "ha-dialog-surface-background", "card-background-color", "ha-color-surface-default"), C.DIALOG)
         val dm = ctx.resources.displayMetrics
         val dialogMode = isDialogMode(dm.widthPixels / dm.density, dm.heightPixels / dm.density)
-        val sheet = MaxHeight(ctx, (dm.heightPixels * 0.9f).toInt()).apply {
+        // ab 2.52b4 (#39): Höhe aus der echten Bildschirmgröße (heightPixels zieht die ausgeblendete Navigationsleiste ab);
+        // auf kleinen Bildschirmen (< 600 dp hoch, NSPanel Pro 480 × 480) fast volle Höhe statt 90 %
+        val realH = android.util.DisplayMetrics().also { @Suppress("DEPRECATION") p.act.windowManager.defaultDisplay.getRealMetrics(it) }.heightPixels
+        val small = MoreInfoControls.smallScreen(ctx)
+        val maxH = if (small) realH - ctx.dpi(8) else (realH * 0.9f).toInt()
+        val sheet = MaxHeight(ctx, maxH).apply {
             orientation = LinearLayout.VERTICAL
             if (dialogMode) {
                 val r = ctx.dpf(Theme.len("var(--ha-dialog-border-radius, var(--ha-border-radius-3xl))") ?: 24f)
@@ -127,18 +132,34 @@ object MoreInfo {
         sheet.addView(scroll, LinearLayout.LayoutParams(MATCH, 0, 1f))
         fill()
 
-        d.setContentView(sheet)
+        // ab 2.52b4 (#39): auf kleinen Bildschirmen Fenster über die ganze Höhe, Blatt unten darin; Tippen daneben schließt
+        val fullH = small && !dialogMode
+        if (fullH) {
+            sheet.isClickable = true
+            d.setContentView(android.widget.FrameLayout(ctx).apply {
+                addView(sheet, android.widget.FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
+                setOnClickListener { d.dismiss() }
+            })
+        } else d.setContentView(sheet)
         d.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             if (dialogMode) {
                 setLayout(minOf(ctx.dpi(580), (dm.widthPixels * 0.95f).toInt()), WRAP)
                 setGravity(Gravity.CENTER)
             } else {
-                setLayout(dm.widthPixels, WRAP)
+                setLayout(dm.widthPixels, if (fullH) realH else WRAP)
                 setGravity(Gravity.BOTTOM)
             }
             // Abdunklung zeichnet Backdrop.scrim (Farbe + backdrop-filter wie ha-bottom-sheet), nicht Android
             clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            // ab 2.52b3 (#39): Vollbild der App beibehalten wie M3DetailSheet – beim Zeigen nicht fokussierbar (sonst holt
+            // Android Status- und Navigationsleiste zurück und das Blatt verliert auf kleinen Bildschirmen Höhe),
+            // Leisten-Flags der Activity übernehmen; Fokus nach show() zurück
+            addFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN or android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+            // ab 2.52b4 (#39): sonst begrenzt Android das Fenster auf die Fläche ohne (ausgeblendete) Navigationsleiste
+            if (small) addFlags(android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+            @Suppress("DEPRECATION")
+            p.act.window?.decorView?.systemUiVisibility?.let { decorView.systemUiVisibility = it }
         }
         d.setCanceledOnTouchOutside(true)
         d.setOnDismissListener {
@@ -153,6 +174,7 @@ object MoreInfo {
             Theme.parse("var(--ha-bottom-sheet-scrim-color, var(--mdc-dialog-scrim-color, transparent))"),
             "var(--ha-bottom-sheet-scrim-backdrop-filter, var(--ha-dialog-scrim-backdrop-filter, var(--dialog-backdrop-filter, none)))")
         d.show()
+        d.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
         // Glasfläche richtet sich nach der Bildschirmlage; während der Einblendung des Fensters ändert sie sich ohne Neuzeichnen
         for (ms in longArrayOf(120, 350, 700)) sheet.postDelayed({ sheet.invalidate() }, ms)
         sheet.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> v.invalidate() }
@@ -327,12 +349,13 @@ object MoreInfo {
     private fun stateHeader(p: Panel, id: String): View {
         val ctx = p.act
         val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-        val state = TextView(ctx).apply { setTextSize(TypedValue.COMPLEX_UNIT_DIP, 36f); setTextColor(C.TEXT); gravity = Gravity.CENTER }
+        val small = MoreInfoControls.smallScreen(ctx)  // ab 2.52b4 (#39): kompakter auf 480 × 480
+        val state = TextView(ctx).apply { setTextSize(TypedValue.COMPLEX_UNIT_DIP, if (small) 28f else 36f); setTextColor(C.TEXT); gravity = Gravity.CENTER }
         val time = TextView(ctx).apply {
             haFont("l", 16f); setTextColor(C.TEXT); gravity = Gravity.CENTER
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); setPadding(0, ctx.dpi(4), 0, ctx.dpi(4))
         }
-        col.addView(state); col.addView(time, LinearLayout.LayoutParams(WRAP, WRAP).apply { bottomMargin = ctx.dpi(20) })
+        col.addView(state); col.addView(time, LinearLayout.LayoutParams(WRAP, WRAP).apply { bottomMargin = ctx.dpi(if (small) 8 else 20) })
         // Abdeckung (HA 2026.12): Ziehen/Anforderung überschreiben Zustand und Zeile darunter
         CoverMoreInfo.header = Triple(id, state, time)
         p.bind(id) {
@@ -433,7 +456,11 @@ object MoreInfo {
 
     private class MaxHeight(ctx: Context, private val max: Int) : LinearLayout(ctx) {
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST))
+            // ab 2.52b4 (#39): nie höher als der Platz, den das Fenster wirklich gibt (sonst wird der untere Teil abgeschnitten
+            // und die Rollo-Anpassung misst gegen eine zu große Höhe)
+            val avail = MeasureSpec.getSize(heightMeasureSpec)
+            val h = if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED && avail > 0) minOf(max, avail) else max
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(h, MeasureSpec.AT_MOST))
         }
     }
 }
