@@ -33,6 +33,8 @@ class CardPackagesTest {
         assertEquals(false, out.getJSONObject("collapse").get("expanded"))
         assertEquals(1, out.getJSONObject("collapse").getInt("after"))
         assertTrue((0 until rows(out).length()).none { rows(out).get(it) is JSONArray })
+        // Knöpfe nur für gesetzte Entitäten (ohne start/pause/resume/cancel keine Knöpfe)
+        assertEquals(0, out.getJSONArray("cards").getJSONObject(2).getJSONArray("cards").length())
     }
 
     @Test fun programmNamenUndAufgeklappt() {

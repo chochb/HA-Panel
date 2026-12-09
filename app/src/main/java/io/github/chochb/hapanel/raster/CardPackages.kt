@@ -14,7 +14,7 @@ import org.json.JSONObject
  *  2. eigene Pakete in Home Assistant unter /config/www/hapanel/cards/ (URL /local/hapanel/cards/).
  * Paket: {"id", "name", "version", "min_app", "cards": {"custom:typ": {"defaults": {…}, "template": {Kartenkonfiguration}}}}.
  * Im template ersetzt "${schlüssel}" den Wert aus der Kartenkonfiguration (ganzer String: JSON-Typ bleibt), sonst aus defaults;
- * "${schlüssel}" mitten im Text wird als Text eingesetzt; Listeneinträge mit leerer "entity" entfallen. Lokale Pakete überschreiben Katalog-Pakete gleichen Typs.
+ * "${schlüssel}" mitten im Text wird als Text eingesetzt; Listeneinträge mit leerer oder weggefallener "entity" entfallen. Lokale Pakete überschreiben Katalog-Pakete gleichen Typs.
  * Letzter Stand liegt in den Einstellungen und gilt sofort beim nächsten Start; neu geladene Pakete wirken beim nächsten Aufbau.
  */
 object CardPackages {
@@ -109,7 +109,9 @@ object CardPackages {
                         for (j in 0 until v.length()) spliced(v.opt(j))?.let { a.put(it) }
                         continue
                     }
-                    if (!(v is JSONObject && v.has("entity") && v.optString("entity").isEmpty())) a.put(v)
+                    // auch wenn der Platzhalter der Entität ohne Wert ganz wegfiel (z. B. Knopf ohne pause_entity)
+                    val noEntity = v is JSONObject && v.optString("entity").isEmpty() && (v.has("entity") || (raw is JSONObject && raw.has("entity")))
+                    if (!noEntity) a.put(v)
                 }
             }
             is String -> whole.find(x)?.let { value(it.groupValues[1]) }
