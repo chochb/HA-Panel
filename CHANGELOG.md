@@ -3,6 +3,18 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.52 (2026-12-09)
+
+Stable release of 2.52b1–2.52b4:
+
+- Home Connect cards (card package **home-connect 1.1.0**): all options of home-connect-card-pack 1.9, the new coffee
+  machine card, own program names, foldable details and extra rows; entities card with conditional and text rows.
+- Buttons, scenes and events show their state as relative time ("Yesterday", "3 months ago") like Home Assistant
+  ([#41](https://github.com/chochb/HA-Panel/issues/41)).
+- Details on small screens (Sonoff NSPanel Pro 480 × 480): the sheet uses the full height and keeps the app full
+  screen; cover drawing, switch, buttons and favorite positions fit without scrolling
+  ([#39](https://github.com/chochb/HA-Panel/issues/39)).
+
 ## 2.52b4 (beta)
 
 - Details dialog on small screens (NSPanel Pro 480 × 480): the sheet may use almost the full screen height (before:
