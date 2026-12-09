@@ -14,6 +14,8 @@ Per-card details: [changes.json](changes.json). Integration changes:
 - Entities card: conditional rows (`type: conditional`) and text rows (`type: text`) like Home Assistant.
 - Card packages ([cards/README](cards/README.md)): a placeholder that stands alone in a list and holds a list inserts its
   entries; entity rows understand `state_names`; vertical stacks understand `collapse`.
+- Cover details on small screens (NSPanel Pro 480 × 480): the drawing now shrinks to what is really visible, and the
+  details dialog keeps the app full screen (no status/navigation bar) ([#39](https://github.com/chochb/HA-Panel/issues/39)).
 
 ## 2.52b2 (beta)
 
