@@ -88,7 +88,8 @@ object MoreInfo {
         // ab 2.52b4 (#39): Höhe aus der echten Bildschirmgröße (heightPixels zieht die ausgeblendete Navigationsleiste ab);
         // auf kleinen Bildschirmen (< 600 dp hoch, NSPanel Pro 480 × 480) fast volle Höhe statt 90 %
         val realH = android.util.DisplayMetrics().also { @Suppress("DEPRECATION") p.act.windowManager.defaultDisplay.getRealMetrics(it) }.heightPixels
-        val maxH = if (realH / dm.density < 600f) realH - ctx.dpi(8) else (realH * 0.9f).toInt()
+        val small = MoreInfoControls.smallScreen(ctx)
+        val maxH = if (small) realH - ctx.dpi(8) else (realH * 0.9f).toInt()
         val sheet = MaxHeight(ctx, maxH).apply {
             orientation = LinearLayout.VERTICAL
             if (dialogMode) {
@@ -147,6 +148,8 @@ object MoreInfo {
             // Android Status- und Navigationsleiste zurück und das Blatt verliert auf kleinen Bildschirmen Höhe),
             // Leisten-Flags der Activity übernehmen; Fokus nach show() zurück
             addFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN or android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+            // ab 2.52b4 (#39): sonst begrenzt Android das Fenster auf die Fläche ohne (ausgeblendete) Navigationsleiste
+            if (small) addFlags(android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
             @Suppress("DEPRECATION")
             p.act.window?.decorView?.systemUiVisibility?.let { decorView.systemUiVisibility = it }
         }
@@ -338,12 +341,13 @@ object MoreInfo {
     private fun stateHeader(p: Panel, id: String): View {
         val ctx = p.act
         val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-        val state = TextView(ctx).apply { setTextSize(TypedValue.COMPLEX_UNIT_DIP, 36f); setTextColor(C.TEXT); gravity = Gravity.CENTER }
+        val small = MoreInfoControls.smallScreen(ctx)  // ab 2.52b4 (#39): kompakter auf 480 × 480
+        val state = TextView(ctx).apply { setTextSize(TypedValue.COMPLEX_UNIT_DIP, if (small) 28f else 36f); setTextColor(C.TEXT); gravity = Gravity.CENTER }
         val time = TextView(ctx).apply {
             haFont("l", 16f); setTextColor(C.TEXT); gravity = Gravity.CENTER
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); setPadding(0, ctx.dpi(4), 0, ctx.dpi(4))
         }
-        col.addView(state); col.addView(time, LinearLayout.LayoutParams(WRAP, WRAP).apply { bottomMargin = ctx.dpi(20) })
+        col.addView(state); col.addView(time, LinearLayout.LayoutParams(WRAP, WRAP).apply { bottomMargin = ctx.dpi(if (small) 8 else 20) })
         // Abdeckung (HA 2026.12): Ziehen/Anforderung überschreiben Zustand und Zeile darunter
         CoverMoreInfo.header = Triple(id, state, time)
         p.bind(id) {

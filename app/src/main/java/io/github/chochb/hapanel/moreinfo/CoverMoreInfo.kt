@@ -47,6 +47,8 @@ object CoverMoreInfo {
         // Zeichnung: clamp(200, 45vh, 300), quadratisch
         // Zeichnung: clamp(200, 45vh, 300), quadratisch; auf kleinen Bildschirmen per fitToSheet() kleiner (#39)
         val sizeDp = MoreInfoControls.bigHeight(ctx).coerceIn(200f, 300f)
+        val small = MoreInfoControls.smallScreen(ctx)  // ab 2.52b4 (#39): engere Abstände, niedrigere Tasten
+        fun gap(dp: Int) = ctx.dpi(if (small) dp / 2 else dp)
         val drawing = CoverDrawing(ctx).apply {
             frameColor = over(C.DIALOG, C.DISABLED, 0.2f)
             dark = Theme.dark
@@ -142,7 +144,7 @@ object CoverMoreInfo {
             list.forEachIndexed { i, (action, _, icon) ->
                 val label = I18n.s(when (action) { "open" -> R.string.cover_open; "stop" -> R.string.cover_stop; else -> R.string.cover_close })
                 val b = LabeledButton(ctx, icon, label) { command(mode, action, null) }
-                buttonRow.addView(b, LinearLayout.LayoutParams(0, ctx.dpi(64), 1f).apply { if (i > 0) marginStart = ctx.dpi(12) })
+                buttonRow.addView(b, LinearLayout.LayoutParams(0, ctx.dpi(if (small) 52 else 64), 1f).apply { if (i > 0) marginStart = ctx.dpi(12) })
                 buttons += action to b
             }
             // flex 1, max 104: Reihe höchstens so breit wie die Tasten
@@ -200,15 +202,15 @@ object CoverMoreInfo {
                 toggles += cell to m
             }
             markToggles()
-            main.addView(group, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = ctx.dpi(16) })
+            main.addView(group, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = gap(16) })
         }
         drawing.mode = mode
         buildButtons()
-        into.addView(buttonRow, (buttonRow.layoutParams as LinearLayout.LayoutParams).apply { topMargin = ctx.dpi(24) })
-        into.addView(favBox, LinearLayout.LayoutParams(min(ctx.dpi(384), dm.widthPixels), WRAP).apply { topMargin = ctx.dpi(24); gravity = Gravity.CENTER_HORIZONTAL })
+        into.addView(buttonRow, (buttonRow.layoutParams as LinearLayout.LayoutParams).apply { topMargin = gap(24) })
+        into.addView(favBox, LinearLayout.LayoutParams(min(ctx.dpi(384), dm.widthPixels), WRAP).apply { topMargin = gap(24); gravity = Gravity.CENTER_HORIZONTAL })
         favBox.visibility = View.GONE
 
-        // ab 2.52b3 (#39): auf kleinen Bildschirmen (NSPanel Pro 480 × 480) die Zeichnung so weit verkleinern (min. 96 dp),
+        // ab 2.52b3 (#39): auf kleinen Bildschirmen (NSPanel Pro 480 × 480) die Zeichnung so weit verkleinern (min. 80 dp),
         // dass Umschalter, Tasten und Favoriten im sichtbaren Teil des Blatts liegen. Gemessen statt geschätzt: Kopf und
         // Systemleisten sind je Gerät verschieden hoch. Nur verkleinern, nie wieder vergrößern (keine Layout-Schleife).
         var fitSize = sizePx
@@ -223,7 +225,7 @@ object CoverMoreInfo {
             scroll.offsetDescendantRectToMyCoords(last, r)
             val over = r.bottom + ctx.dpi(12) - scroll.height
             if (over <= 0) return
-            val next = (fitSize - over).coerceAtLeast(ctx.dpi(96))
+            val next = (fitSize - over).coerceAtLeast(ctx.dpi(80))
             if (next >= fitSize) return
             fitSize = next
             drawing.layoutParams = (drawing.layoutParams as LinearLayout.LayoutParams).apply { width = next; height = next }

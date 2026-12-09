@@ -5,8 +5,9 @@ Per-card details: [changes.json](changes.json). Integration changes:
 
 ## 2.52b4 (beta)
 
-- Details dialog on small screens (NSPanel Pro 480 × 480): the sheet uses almost the full screen height (before: 90 % of
-  the height without the hidden navigation bar), so the cover buttons and favorite positions fit without scrolling
+- Details dialog on small screens (NSPanel Pro 480 × 480): the sheet may use almost the full screen height (before:
+  90 % of the height without the hidden navigation bar), the state header is smaller and the cover controls use
+  tighter spacing and lower buttons, so drawing, switch, buttons and favorite positions fit without scrolling
   ([#39](https://github.com/chochb/HA-Panel/issues/39)).
 
 ## 2.52b3 (beta)
