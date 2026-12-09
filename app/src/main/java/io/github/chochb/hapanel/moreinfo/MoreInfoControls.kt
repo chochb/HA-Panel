@@ -394,9 +394,9 @@ object MoreInfoControls {
     fun media(p: Panel, id: String, into: LinearLayout) {
         val ctx = p.act
         MediaExtras.prefetch(p, id)   // Medienbrowser und Lautsprecher-Liste vorladen
-        // ab 2.52b5 (#39): kleine Bildschirme – Albumcover und Abstände kleiner (Box 320 → bis 45 % der Höhe)
+        // ab 2.52b5 (#39): kleine Bildschirme – Albumcover und Abstände kleiner (Box 320 → 30 % der Höhe)
         val small = smallScreen(ctx)
-        val artScale = if (small) (ctx.resources.displayMetrics.heightPixels / ctx.resources.displayMetrics.density * 0.45f / 320f).coerceIn(0.4f, 1f) else 1f
+        val artScale = if (small) (ctx.resources.displayMetrics.heightPixels / ctx.resources.displayMetrics.density * 0.3f / 320f).coerceIn(0.35f, 1f) else 1f
         fun art(dp: Int) = ctx.dpi((dp * artScale).roundToInt())
         val gap = ctx.dpi(if (small) 12 else 24)
         val lp = { LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = gap } }
