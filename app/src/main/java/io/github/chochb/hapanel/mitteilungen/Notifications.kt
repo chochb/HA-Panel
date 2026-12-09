@@ -82,6 +82,14 @@ object Notifications {
     val SAVER_TAPS = listOf("keep", "close")
     fun saverTap(): String = host?.prefs?.getString("live_saver_tap", "keep")?.takeIf { it in SAVER_TAPS } ?: "keep"
     fun setSaverTap(v: String) { host?.prefs?.edit()?.putString("live_saver_tap", v)?.apply(); reportDyn() }
+    /** ab 2.54 (HP-130): Tippen auf ein Live-Badge – „live“ (Standard) klappt die Aktivität auf, Halten bzw. Tippen auf
+     *  die Aktivität zeigt die Entität; „entity“ = Verhalten bis 2.53 (Tippen = Entität, Halten = Aktivität). */
+    val BADGE_TAPS = listOf("live", "entity")
+    fun badgeTap(): String = host?.prefs?.getString("live_badge_tap", "live")?.takeIf { it in BADGE_TAPS } ?: "live"
+    fun setBadgeTap(v: String) { host?.prefs?.edit()?.putString("live_badge_tap", v)?.apply(); reportDyn() }
+    private fun entOf(d: JSONObject): String? = d.optString("entity_id").ifEmpty { d.optString("entity") }.ifEmpty { null }
+    /** Entität als Pop-up (Mehr-Infos), solange das Dashboard noch lädt über openEntity. */
+    private fun entityPopup(ent: String) { val a = host ?: return; if (a.panelReady) MoreInfo.show(a.panel, ent) else a.openEntity(ent) }
     /** Live-Aktivität eingeklappt (als Badge)? */
     private fun isCollapsed(tag: String) = if (asBadge(tag)) tag !in expanded else tag in collapsed
     /** ab 2.47b2: je Mitteilung überstimmt data.badge (true/false) den Modus des Displays. */
@@ -145,8 +153,8 @@ object Notifications {
         val tag = id.removePrefix(LIVE_TARGET)
         val n = items.firstOrNull { it.optString("tag") == tag } ?: return
         val d = data(n)
-        val ent = d.optString("entity_id").ifEmpty { d.optString("entity") }.ifEmpty { null }
-        if (ent != null) { if (a.panelReady) MoreInfo.show(a.panel, ent) else a.openEntity(ent); return }
+        val ent = entOf(d)
+        if (ent != null && badgeTap() == "entity") { entityPopup(ent); return }
         if (Screen.saverShown) { peekTag = tag; handler.removeCallbacks(unpeek); handler.postDelayed(unpeek, 8000); refresh() }
         else { if (asBadge(tag)) expanded.add(tag) else collapsed.remove(tag); refresh() }
     }
@@ -156,7 +164,7 @@ object Notifications {
     /** ab 2.28: Einstellungen auch in der Integration (Seitenleiste); Änderungen am Display melden (op „badges“). */
     fun dynJson(): JSONObject = JSONObject().put("enabled", dynEnabled()).put("row", dynRow())
         .put("views", org.json.JSONArray(dynViews())).put("pos", dynPos())
-        .put("mode", liveMode()).put("saver", saverLive()).put("saver_tap", saverTap())
+        .put("mode", liveMode()).put("saver", saverLive()).put("saver_tap", saverTap()).put("badge_tap", badgeTap())
     private fun reportDyn() { send(JSONObject().put("op", "badges").put("badges", dynJson())) }
 
     /** Von der Integration (notify_sync / notify_badges): übernehmen, ohne zurückzumelden. */
@@ -171,6 +179,7 @@ object Notifications {
         b.optString("mode").takeIf { it in LIVE_MODES }?.let { if (it != liveMode()) { expanded.clear(); collapsed.clear() }; e.putString("live_mode", it) }
         if (b.has("saver")) e.putBoolean("live_saver", b.optBoolean("saver"))
         b.optString("saver_tap").takeIf { it in SAVER_TAPS }?.let { e.putString("live_saver_tap", it) }
+        b.optString("badge_tap").takeIf { it in BADGE_TAPS }?.let { e.putString("live_badge_tap", it) }  // ab 2.54 (HP-130)
         val before = dynJson().toString()
         e.apply()
         if (dynJson().toString() != before) dynChanged(report = false)
@@ -312,6 +321,8 @@ object Notifications {
             wakeFor(d)
             if (wantsSound(d)) playSound()
             if (!live) showBanner(n)
+            // ab 2.54 (HP-129): data.popup = Karte sofort zeigen
+            if (truthy(d.opt("popup")) && d.has("card")) handler.postDelayed({ if (showCard(n) && !live) hideBanner() }, 300)
         }
         if (bannerTag == tag) { if (live) hideBanner() else showBanner(n) }
         refresh()
@@ -449,10 +460,10 @@ object Notifications {
      * sonst als Text bzw. `clickAction`/`url` (Tippen) und `longClickAction` (Halten). Bezugs-Entität: `entity_id`.
      * false = nichts festgelegt.
      */
-    private fun runAction(n: JSONObject, hold: Boolean): Boolean {
+    private fun runAction(n: JSONObject, hold: Boolean, popup: Boolean = false): Boolean {
         val a = host ?: return false
         val d = data(n)
-        val ent = d.optString("entity_id").ifEmpty { d.optString("entity") }.ifEmpty { null }
+        val ent = entOf(d)
         val key = if (hold) "hold_action" else "tap_action"
         d.optJSONObject(key)?.let { act ->
             val kind = act.optString("action")
@@ -463,11 +474,33 @@ object Notifications {
         }
         val s = d.optString(key).ifEmpty { if (hold) d.optString("longClickAction") else d.optString("clickAction").ifEmpty { d.optString("url") } }
         if (s.isEmpty()) {
+            // ab 2.54 (HP-129): mitgegebene Karte(n) als Pop-up
+            if (!hold && showCard(n)) return true
             // nur Entität angegeben: Tippen öffnet Mehr-Infos
-            if (!hold && ent != null) { open("entityId:$ent"); return true }
+            if (!hold && ent != null) { if (popup) entityPopup(ent) else open("entityId:$ent"); return true }
             return false
         }
         open(s); return true
+    }
+
+    /**
+     * ab 2.54 (HP-129): data.card – eine Karte (wie im Dashboard) oder eine Liste davon – als Pop-up in Größe card_size
+     * (normal | wide | fullscreen), Titel = Titel der Mitteilung. false = keine Karte oder nicht darstellbar.
+     */
+    fun showCard(n: JSONObject): Boolean {
+        val a = host ?: return false
+        if (!a.panelReady) return false
+        val d = data(n)
+        val content = when (val c = d.opt("card")) {
+            is JSONObject -> c
+            is org.json.JSONArray -> if (c.length() == 1 && c.opt(0) is JSONObject) c.getJSONObject(0)
+                else JSONObject().put("type", "vertical-stack").put("cards", c)
+            is String -> runCatching { JSONObject(c) }.getOrNull()
+            else -> null
+        } ?: return false
+        val title = n.optString("title").ifEmpty { null }
+        return runCatching { M3CardPopup.show(a.panel, JSONObject(), title, d.optString("card_size").ifEmpty { null }, content); true }
+            .onFailure { AppLog.add("Mitteilung: Karte nicht darstellbar (${it.message})") }.getOrDefault(false)
     }
 
     /** clickAction/uri: Pfad im Dashboard, entityId:<id> (ab 2.05: Ansicht mit der Entität + Mehr-Infos, sonst Pop-up) oder #pop-up. */
@@ -586,11 +619,9 @@ object Notifications {
         if (inSaver) return pill
         pill.isClickable = true
         fun open() { if (asBadge(tag)) expanded.add(tag) else collapsed.remove(tag); refresh() }
-        pill.setOnClickListener {
-            if (ent != null) { if (a.panelReady) MoreInfo.show(a.panel, ent) else a.openEntity(ent) }
-            else open()
-        }
-        pill.setOnLongClickListener { open(); true }
+        val entFirst = badgeTap() == "entity"
+        pill.setOnClickListener { if (ent != null && entFirst) entityPopup(ent) else open() }
+        pill.setOnLongClickListener { if (ent != null && !entFirst) entityPopup(ent) else open(); true }
         return pill
     }
 
@@ -793,7 +824,8 @@ object Notifications {
         }
         if (live) {
             // Live-Aktivität (ab 1.83) in voller Größe in der Live-Leiste; Tippen ohne Aktion: nichts
-            card.setOnClickListener { runAction(n, false) }
+            // ab 2.54 (HP-130): ohne eigene Aktion zeigt Tippen die Entität als Pop-up
+            card.setOnClickListener { if (!runAction(n, false, popup = true)) entOf(d)?.let { entityPopup(it) } }
             // nach oben, rechts und ab 2.27b5 auch ganz links: einklappen, läuft als Dynamic Badge weiter;
             // löschen nur über halbes Wischen nach links und „Löschen“
             outer.swipe = SwipeAway(card, under, a.dpf(REVEAL_DP), { swipeDir() }, { collapse(tag) }, { collapse(tag) }, { collapse(tag) })

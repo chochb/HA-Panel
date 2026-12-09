@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.54b2 (beta)
+
+- Notifications can carry cards: `data.card` (one card or a list, like in the dashboard) opens as a pop-up when the
+  notification is tapped; `card_size` normal/wide/fullscreen, `popup: true` opens it as soon as it arrives (HP-129,
+  integration 2.4.7b2).
+- Live badges: tapping a badge now expands the live activity; holding the badge, or tapping the activity, shows the
+  entity as a pop-up. The previous behaviour can be chosen in HA ("Tapping a badge": Open entity) (HP-130).
+
 ## 2.54b1 (beta)
 
 - Text fields in M3 popups (e.g. the M3 to-do card): microphone for dictation in the field, the keyboard no longer
