@@ -6,7 +6,7 @@ Per-card details: [changes.json](changes.json). Integration changes:
 ## 2.52b5 (beta)
 
 - Details on small screens (Sonoff NSPanel Pro 86, 120 in landscape): big controls (light, fan, lock, switch) shrink
-  down to 120 high instead of at least 200, the media player artwork (30 % of the screen height) and spacing are
+  down to 120 high instead of at least 200, the media player artwork (22 % of the screen height) and spacing are
   smaller, so volume and source buttons fit ([#39](https://github.com/chochb/HA-Panel/issues/39)).
 - Bubble Card `card_layout: large-2-rows`: sub-buttons stacked like Bubble Card – columns of two, 20 high, 4 apart,
   left-aligned, centered on the right; the card keeps its one-row height ([#43](https://github.com/chochb/HA-Panel/issues/43)).
