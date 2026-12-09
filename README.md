@@ -21,6 +21,11 @@ the X2i and XL but is sluggish there. It is installed and configured by the Home
 integration [HA-Panel-Integration](https://github.com/chochb/HA-Panel-Integration) – you do not install this APK
 by hand.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/performance/performance-en-dark.svg">
+  <img alt="Indicative performance comparison on low/mid-range wall panels: WebView solutions vs. HA Panel (page switch, detail views, charts, images, dynamic content, memory, stutter)" src="https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/performance/performance-en-light.svg" width="100%">
+</picture>
+
 ## Highlights
 
 - Lovelace rendered natively: sections and masonry views, tiles with features, entities, buttons, headings,
