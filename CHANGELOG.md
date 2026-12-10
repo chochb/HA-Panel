@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.54b9 (beta)
+
+- Grafit dashboard responds faster (integration 2.4.7b7): a tapped key switches at once and the live answer confirms
+  it (or reverts after 5 s); a live answer only rebuilds the regions that changed instead of the whole card. The perf
+  log shows the time from tap to live answer.
+
 ## 2.54b8 (beta)
 
 - Screensaver: a swiped live badge or activity now follows the finger and slides out. Swiping the expanded activity

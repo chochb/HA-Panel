@@ -36,14 +36,21 @@ object Grafit {
     /** Live-Karten nach Dashboard und Schlüssel (schwach gehalten: ein neu gebautes Dashboard ersetzt sie). */
     private val live = HashMap<String, WeakReference<GrafitView>>()
 
+    /** Zeitpunkt des letzten Tastendrucks (Messung Tipp → Live-Antwort im Perf-Log). */
+    @Volatile var lastTap = 0L
+
     fun register(dashboard: String, key: String, v: GrafitView) { live["$dashboard|$key"] = WeakReference(v) }
 
     /** dashboard_live der Integration: neue hp je Karte. */
     fun update(dashboard: String, cards: JSONObject) {
+        val t0 = android.os.SystemClock.uptimeMillis()
+        val tap = lastTap.takeIf { it > 0 }?.let { t0 - it }
+        var n = 0
         for (k in cards.keys()) {
             val v = live["$dashboard|$k"]?.get() ?: continue
-            cards.optJSONObject(k)?.let { v.bind(it) }
+            cards.optJSONObject(k)?.let { v.bind(it); n++ }
         }
+        Perf.log("grafit", "live cards=$n ms=${android.os.SystemClock.uptimeMillis() - t0}" + (tap?.takeIf { it < 30_000 }?.let { " seitTipp=$it" } ?: ""))
         live.entries.removeAll { it.value.get() == null }
     }
 
@@ -486,6 +493,9 @@ class GKeyGrid(ctx: Context, private val cardPad: Int, private val fixedMin: Int
 
 private val G_INLINE = setOf("#t", "span", "b", "strong", "i", "em", "u", "small", "sup", "sub", "time", "abbr", "bdi", "label")
 
+/** So lange zeigt eine Taste nach dem Tippen den erwarteten Zustand, wenn keine Live-Antwort kommt. */
+private const val PENDING_MS = 5000L
+
 /** Eine Grafit-Karte. */
 class GrafitView(private val p: Panel, private val card: JSONObject, private var hp: JSONObject) : LinearLayout(p.act) {
     private val ctx = p.act
@@ -494,6 +504,15 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
     private var armed: String? = null
     private var mediaSel: String? = null
     private var clock: TextView? = null
+    private var clockRegion: String? = null
+    /** Gezeichnete Regionen: HTML + Ansicht, damit eine Live-Antwort nur geänderte Regionen neu aufbaut. */
+    private val drawn = LinkedHashMap<String, Pair<String, View>>()
+    private var drawnShell = ""
+    private var drawnBody = 0
+    /** Sofortige Rückmeldung je Taste: erwarteter Zustand bis die Live-Antwort ihn bestätigt (höchstens PENDING_MS). */
+    private val pending = HashMap<String, Pair<Boolean, Long>>()
+    private val keyOn = HashMap<String, (Boolean) -> Unit>()
+    private val keyState = HashMap<String, Boolean>()
     // Schriftgröße nach Kartenbreite wie 84-layout.js SIZE (xs < 360 body 15, s < 600 16, m < 900 17, l < 1440 19, sonst 22);
     // die Stile unten sind für body 16 (s) angegeben und werden mit body/16 skaliert, die Uhr hat eigene Stufen.
     private var body = 16
@@ -530,7 +549,38 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
 
     fun bind(n: JSONObject) {
         hp = n
-        try { rebuild() } catch (e: Exception) { AppLog.add("Grafit live: $e") }
+        try { update() } catch (e: Exception) { AppLog.add("Grafit live: $e"); try { rebuild() } catch (_: Exception) {} }
+    }
+
+    /** Live-Antwort: nur Regionen mit geändertem HTML neu bauen; Reihenfolge, Schriftstufe oder Schale anders → alles. */
+    private fun update() {
+        val regs = hp.optJSONObject("regions") ?: return rebuild()
+        val order = regionOrder().filter { regs.optString(it).trim().isNotEmpty() }
+        if (hp.optString("shell") != drawnShell || body != drawnBody || order != drawn.keys.toList() || armed != null) return rebuild()
+        for (r in order) {
+            val html = regs.optString(r).trim()
+            val (old, view) = drawn[r] ?: return rebuild()
+            if (old == html) continue
+            val idx = indexOfChild(view)
+            if (idx < 0) return rebuild()
+            if (clockRegion == r) clock = null
+            val box = region(r, html)
+            if (box.childCount == 0) return rebuild()
+            val lp = view.layoutParams
+            removeViewAt(idx)
+            addView(box, idx, lp)
+            drawn[r] = html to box
+        }
+        if (clock != null && isAttachedToWindow) { removeCallbacks(tick); post(tick) }
+    }
+
+    private fun region(r: String, html: String): LinearLayout {
+        val root = GHtml.parse(html)
+        val box = LinearLayout(ctx).apply { orientation = VERTICAL }
+        val hadClock = clock
+        if (r == "head" && root.find { it.has("rm-title") } != null) head(root, box) else render(root, box, Style(color = pal.ink))
+        if (clock != null && clock !== hadClock) clockRegion = r
+        return box
     }
 
     private fun regionOrder(): List<String> {
@@ -544,16 +594,20 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
     private fun rebuild() {
         removeAllViews()
         clock = null
+        clockRegion = null
+        drawn.clear()
+        keyOn.clear()
+        drawnShell = hp.optString("shell")
+        drawnBody = body
         val regs = hp.optJSONObject("regions") ?: return
         var first = true
         for (r in regionOrder()) {
             val html = regs.optString(r).trim()
             if (html.isEmpty()) continue
-            val root = GHtml.parse(html)
-            val box = LinearLayout(ctx).apply { orientation = VERTICAL }
-            if (r == "head" && root.find { it.has("rm-title") } != null) head(root, box) else render(root, box, Style(color = pal.ink))
-            if (box.childCount == 0) continue
+            val box = region(r, html)
+            if (box.childCount == 0) { drawnShell = "\u0000"; continue }   // leere Region: nächste Live-Antwort baut alles neu
             addView(box, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { if (!first) topMargin = ctx.dpi(if (type == "grafit-card") 16 else 8) })
+            drawn[r] = html to box
             first = false
         }
         if (clock != null && isAttachedToWindow) { removeCallbacks(tick); post(tick) }
@@ -858,8 +912,13 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
     /** Taste (keys.css, Zeilenform der Raumkarte): Glyphe | Name über Zustand | LED; an = Signalrand, offline = gestrichelt. */
     private fun key(n: GHtml.N): View {
         val id = n.a["data-p"] ?: ""
-        val on = n.has("on")
+        val real = n.has("on")
+        val now = android.os.SystemClock.uptimeMillis()
+        pending[id]?.let { (want, at) -> if (want == real || now - at > PENDING_MS) pending.remove(id) }
+        var on = pending[id]?.first ?: real
+        if (id.isNotEmpty()) keyState[id] = real
         val offline = n.has("off-line")
+        var led: Led? = null
         val v = object : LinearLayout(ctx) {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
             val rect = RectF()
@@ -891,8 +950,9 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
         texts.addView(tv(Style(sp = 16f, weight = 600, color = pal.ink, lines = 3)).apply { text = name; tag = "kn" })
         if (state.isNotEmpty()) texts.addView(tv(Style(sp = 14.7f, color = if (on || armed == id) pal.ink else pal.gr, lines = 2)).apply { text = state }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = ctx.dpi(1) })
         v.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = ctx.dpi(6); rightMargin = ctx.dpi(7) })
-        if (n.find { it.has("led") } != null) v.addView(Led(ctx, pal, on), LinearLayout.LayoutParams(ctx.dpi(16), ctx.dpi(16)))
+        if (n.find { it.has("led") } != null) v.addView(Led(ctx, pal, on).also { led = it }, LinearLayout.LayoutParams(ctx.dpi(16), ctx.dpi(16)))
         if (id.isNotEmpty()) {
+            keyOn[id] = { b -> on = b; led?.let { it.on = b; it.invalidate() }; v.invalidate() }
             v.setOnClickListener { tap(id) }
             n.a["data-hold"]?.let { h -> v.setOnLongClickListener { MoreInfo.show(p, h); true } }
         }
@@ -900,7 +960,7 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
     }
 
     /** LED: Taste (keys.css: Ring mit Punkt / grauer Punkt) oder Liste (base.css .led: 12 px Ring, an = Signalfarbe mit Hof). */
-    private class Led(ctx: Context, val pal: Grafit.Pal, val on: Boolean, val plain: Boolean = false) : View(ctx) {
+    private class Led(ctx: Context, val pal: Grafit.Pal, var on: Boolean, val plain: Boolean = false) : View(ctx) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         override fun onDraw(c: Canvas) {
             val cx = width / 2f; val cy = height / 2f; val d = context.resources.displayMetrics.density
@@ -1163,6 +1223,15 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
         }
         armed = null
         t.optJSONObject("call")?.let { c ->
+            Grafit.lastTap = android.os.SystemClock.uptimeMillis()
+            // sofort umschalten wie eine HA-Kachel; die Live-Antwort bestätigt oder korrigiert (spätestens nach PENDING_MS)
+            val cur = pending[id]?.first ?: keyState[id]
+            val want = when (c.optString("service")) { "toggle" -> cur?.not(); "turn_on" -> true; "turn_off" -> false; else -> null }
+            if (want != null && confirm == null) {
+                pending[id] = want to Grafit.lastTap
+                keyOn[id]?.invoke(want)
+                postDelayed({ pending[id]?.let { (_, at) -> if (android.os.SystemClock.uptimeMillis() - at >= PENDING_MS) { pending.remove(id); keyState[id]?.let { r -> keyOn[id]?.invoke(r) } } } }, PENDING_MS + 50)
+            }
             val data = JSONObject(c.optJSONObject("data")?.toString() ?: "{}")
             val ent = data.remove("entity_id")
             val target = if (ent != null) JSONObject().put("entity_id", ent) else null
