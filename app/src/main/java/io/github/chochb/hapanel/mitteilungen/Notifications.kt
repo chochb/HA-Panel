@@ -192,6 +192,20 @@ object Notifications {
         else { if (asBadge(tag)) expanded.add(tag) else collapsed.remove(tag); refresh() }
     }
 
+    /** ab 3.0b7: Berührung auf der im Schoner aufgeklappten Aktivität geht an die Karte selbst (gleiche Wisch-Optionen wie im Dashboard). */
+    fun saverPassThrough(id: String?): Boolean {
+        if (id == null || !id.startsWith(LIVE_CARD) || saverViewOf(id) == null) return false
+        handler.removeCallbacks(unpeek)  // während der Bedienung nicht zuklappen
+        return true
+    }
+
+    /** ab 3.0b7: nach jeder Bedienung der aufgeklappten Aktivität im Schoner bleibt sie wieder 8 s (offene Tasten/Stumm-Auswahl länger). */
+    fun saverPassEnd() {
+        if (!Screen.saverShown || peekTag == null) return
+        handler.removeCallbacks(unpeek); handler.postDelayed(unpeek, PEEK_OPEN_MS)
+    }
+    private const val PEEK_OPEN_MS = 15_000L
+
     fun isLiveTarget(id: String) = id.startsWith(LIVE_TARGET) || id.startsWith(LIVE_CARD)
 
     /** ab 2.54b8: Ansicht zum Ziel im Schoner (Live-Badge in der Reihe oder die aufgeklappte Aktivität). */
@@ -359,7 +373,11 @@ object Notifications {
     fun detach(a: MainActivity) { if (host === a) { glow?.stop(); host = null; layer = null; liveBox = null; bannerBox = null; glow = null; col = null; dynBox = null } }
 
     /** Live-Aktivität nach oben wegwischen: läuft weiter, ab 2.27 als Dynamic Badge (vorher Leuchtbalken). */
-    fun collapse(tag: String) { if (asBadge(tag)) expanded.remove(tag) else collapsed.add(tag); refresh() }
+    fun collapse(tag: String) {
+        // ab 3.0b7: im Schoner klappt nur die angetippte Aktivität zu (Badge bleibt), am Dashboard ändert sich nichts
+        if (Screen.saverShown && peekTag == tag) { peekTag = null; handler.removeCallbacks(unpeek); AppLog.add("Live-Aktivität im Schoner zugeklappt: $tag"); refresh(); return }
+        if (asBadge(tag)) expanded.remove(tag) else collapsed.add(tag); refresh()
+    }
 
     /** Nach unten wischen am oberen Rand: alle laufenden Aktivitäten wieder zeigen. */
     fun expandAll() {
@@ -896,7 +914,11 @@ object Notifications {
         if (live) {
             // Live-Aktivität (ab 1.83) in voller Größe in der Live-Leiste; Tippen ohne Aktion: nichts
             // ab 2.54 (HP-130): ohne eigene Aktion zeigt Tippen die Entität als Pop-up
-            card.setOnClickListener { if (!runAction(n, false, popup = true)) entOf(d)?.let { entityPopup(it) } }
+            card.setOnClickListener {
+                // ab 3.0b7: im Schoner wie bisher (2.54b5) – „Schoner schließen“ beendet ihn beim Tippen
+                if (Screen.saverShown && peekTag == tag && saverTap() != "keep") Screen.hideSaver("Berührung")
+                if (!runAction(n, false, popup = true)) entOf(d)?.let { entityPopup(it) }
+            }
             // nach oben, rechts und ab 2.27b5 auch ganz links: einklappen, läuft als Dynamic Badge weiter;
             // löschen nur über halbes Wischen nach links und „Löschen“
             outer.swipe = SwipeAway(card, under, a.dpf(REVEAL_DP), { swipeDir() }, { collapse(tag) }, { collapse(tag) }, { collapse(tag) })
