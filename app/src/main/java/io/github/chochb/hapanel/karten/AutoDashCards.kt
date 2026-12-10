@@ -184,7 +184,8 @@ object Simon42ClimateGroupCard : CardType {
             fun flush() {
                 if (tiles.length() == 0) return
                 head?.let { h -> Cards.create(h, p)?.let { col.addView(it, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = p.act.dpi(8) }) } }
-                val grid = JSONObject().put("type", "grid").put("square", false).put("columns", AutoDash.gridColumns(p)).put("cards", tiles)
+                // wie HA: Kachel in der Abschnittsspalte = 6 von 12 Rasterspalten → 2 nebeneinander
+                val grid = JSONObject().put("type", "grid").put("square", false).put("columns", 2).put("cards", tiles)
                 Cards.create(grid, p)?.let { col.addView(it, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = p.act.dpi(8) }) }
                 tiles = JSONArray()
             }
