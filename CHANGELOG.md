@@ -3,6 +3,11 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.0b7 (beta)
+
+- Card packages removed (HP-136): no more download from the catalog or from `/config/www/hapanel/cards/`.
+  The Home Connect cards (dishwasher, dryer, washer, oven, coffee) are built into the app and work as before.
+
 ## 3.0b6 (beta)
 
 - card_mod with Jinja ([#25](https://github.com/chochb/HA-Panel/issues/25)): templates in `card_mod.style` are

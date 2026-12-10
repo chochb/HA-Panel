@@ -2,7 +2,6 @@
  "id": "home-connect",
  "name": "Home Connect appliance cards",
  "version": "1.1.0",
- "min_app": "2.27",
  "description": "Replaces custom:home-connect-*-card (dishwasher, dryer, washer, oven, coffee) with a tile, an entities list of the configured status, program, option and setting entities, and start/pause/resume/stop buttons. From app 2.52: program_names, default_expanded (details fold under the tile) and extra_status/extra_program/extra_warnings rows.",
  "cards": {
   "custom:home-connect-dishwasher-card": {

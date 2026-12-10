@@ -19,8 +19,8 @@ object Capabilities {
         // the integration stopped checking dashboards (Diagnostics › Findings „not available“ since 2.47)
         for (t in CardRegistry.ALL) for ((type, spec) in t.specs) try { cards.put(type, JSONObject(spec)) }
             catch (e: Exception) { AppLog.add("Kartenangaben $type: ${e.message}") }
-        // ab 2.27 (HP-034): Typen aus Kartenpaketen
-        for ((type, spec) in CardPackages.specs()) if (!cards.has(type)) cards.put(type, spec)
+        // ab 2.27 (HP-034), ab 3.0 eingebaut (HP-136): Typen aus Kartenvorlagen
+        for ((type, spec) in CardTemplates.specs()) if (!cards.has(type)) cards.put(type, spec)
         caps.put("cards", cards)
         // ab 2.42: M3 Cards m3-badge als unterstützter Badge melden
         caps.optJSONObject("badges")?.put(M3Badge.TYPE, JSONObject(M3Badge.SPEC))
