@@ -10,6 +10,7 @@
     <string name="settings_proximity" formatted="false">À l’approche</string>
     <string name="settings_touch_wake" formatted="false">Réveiller au toucher</string>
     <string name="settings_touch_sound" formatted="false">"Son des touches"</string>
+    <string name="settings_touch_volume" formatted="false">"Volume du son des touches"</string>
     <string name="settings_screen_off" formatted="false">Éteindre l’écran</string>
     <string name="settings_off" formatted="false">Désactivé</string>
     <string name="settings_settings" formatted="false">Paramètres</string>

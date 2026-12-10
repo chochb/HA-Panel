@@ -19,7 +19,6 @@ import android.view.ViewGroup
  */
 object TouchSound {
     private const val MAX_TAP_MS = 600L
-    private const val VOLUME = 0.8f
     private var downX = 0f
     private var downY = 0f
     private var downAt = 0L
@@ -43,12 +42,15 @@ object TouchSound {
         }
     }
 
+    /** Probeklick (Einstellungen: Lautstärke geändert), auch bei ausgeschaltetem Tippton. */
+    fun test(ctx: Context) = click(ctx)
+
     /** Kurzer Klick (~12 ms): 2,4-kHz-Ton mit schnellem Abklingen, einmal erzeugt, statisch wiederverwendet. */
     private fun buildTrack(): AudioTrack {
         val n = RATE * 12 / 1000
         val pcm = ShortArray(n) { i ->
             val t = i.toDouble() / RATE
-            (Math.sin(2 * Math.PI * 2400 * t) * Math.exp(-t * 450) * Short.MAX_VALUE * VOLUME).toInt().toShort()
+            (Math.sin(2 * Math.PI * 2400 * t) * Math.exp(-t * 450) * Short.MAX_VALUE * 0.9).toInt().toShort()
         }
         @Suppress("DEPRECATION")
         val tr = AudioTrack(AudioManager.STREAM_MUSIC, RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT, n * 2, AudioTrack.MODE_STATIC)
@@ -60,6 +62,7 @@ object TouchSound {
         try {
             val t = track ?: buildTrack().also { track = it }
             if (t.playState == AudioTrack.PLAYSTATE_PLAYING) t.stop()
+            @Suppress("DEPRECATION") t.setStereoVolume(Screen.touchVolume / 100f, Screen.touchVolume / 100f)
             t.reloadStaticData()
             t.play()
         } catch (_: Exception) {

@@ -10,6 +10,7 @@
     <string name="settings_proximity" formatted="false">Bei Annäherung</string>
     <string name="settings_touch_wake" formatted="false">Durch Berührung aufwecken</string>
     <string name="settings_touch_sound" formatted="false">"Tippton"</string>
+    <string name="settings_touch_volume" formatted="false">"Lautstärke Tippton"</string>
     <string name="settings_screen_off" formatted="false">Bildschirm ausschalten</string>
     <string name="settings_off" formatted="false">Aus</string>
     <string name="settings_settings" formatted="false">Einstellungen</string>

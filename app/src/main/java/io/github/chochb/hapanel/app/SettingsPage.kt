@@ -195,6 +195,8 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     switchRow(sBox, "mdi:gesture-tap", I18n.s(R.string.settings_touch_wake), { Screen.wakeTouch }) { localScreen("wake_touch", it) }
     // ab 2.54b10: Tippton statt Haptik (kein Vibrationsmotor)
     switchRow(sBox, "mdi:volume-high", I18n.s(R.string.settings_touch_sound), { Screen.touchSound }) { localScreen("touch_sound", it) }
+    // ab 3.0b3: Lautstärke des Tipptons (Test-Klick beim Loslassen)
+    sliderRow(sBox, "mdi:volume-medium", I18n.s(R.string.settings_touch_volume), 5.0, 100.0, 5.0, { Screen.touchVolume.toDouble() }, { "${it.toInt()} %" }) { localScreen("touch_volume", it.toInt()); TouchSound.test(ctx) }
     actionRow(sBox, "mdi:power-sleep", I18n.s(R.string.settings_screen_off), I18n.s(R.string.settings_off)) { Screen.setOn(false, I18n.s(R.string.settings_settings)) }
 
     // --- Darstellung ---

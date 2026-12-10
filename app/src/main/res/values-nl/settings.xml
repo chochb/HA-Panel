@@ -10,6 +10,7 @@
     <string name="settings_proximity" formatted="false">"Bij nadering"</string>
     <string name="settings_touch_wake" formatted="false">"Wekken bij aanraking"</string>
     <string name="settings_touch_sound" formatted="false">"Aanraakgeluid"</string>
+    <string name="settings_touch_volume" formatted="false">"Volume aanraakgeluid"</string>
     <string name="settings_screen_off" formatted="false">"Scherm uitschakelen"</string>
     <string name="settings_off" formatted="false">"Uit"</string>
     <string name="settings_settings" formatted="false">"Instellingen"</string>

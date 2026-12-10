@@ -10,6 +10,7 @@
     <string name="settings_proximity" formatted="false">"All'avvicinamento"</string>
     <string name="settings_touch_wake" formatted="false">"Riattiva al tocco"</string>
     <string name="settings_touch_sound" formatted="false">"Suono al tocco"</string>
+    <string name="settings_touch_volume" formatted="false">"Volume suono al tocco"</string>
     <string name="settings_screen_off" formatted="false">"Spegni schermo"</string>
     <string name="settings_off" formatted="false">"Spento"</string>
     <string name="settings_settings" formatted="false">"Impostazioni"</string>
