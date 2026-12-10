@@ -179,10 +179,16 @@ object LocalThermostat {
 
     // --- Regelung ---
 
+    /** ab 2.54b10 (HP-127): Auslöser der nächsten Schaltung (Bedienung) und letzter Sollwert (Wechsel = Zeitplan). */
+    private var pendingCause: String? = null
+    private var lastTarget: Double? = null
+
     fun regulate(reason: String?) {
         if (!enabled) { if (heating) { heating = false }; fireChanged(); return }
         val cur = current()
         val tgt = target()
+        val cause = pendingCause ?: if (lastTarget != null && tgt != lastTarget) "schedule" else "sensor"
+        pendingCause = null; lastTarget = tgt
         val hyst = cfg.optDouble("hysteresis", 0.3).coerceIn(0.05, 3.0)
         val want = when {
             mode == "off" || cur == null || tgt == null -> false
@@ -196,6 +202,8 @@ object LocalThermostat {
             if (Hardware.setRelayInternal(relay, want)) {
                 heating = want; lastSwitch = now
                 AppLog.add("Thermostat: Heizung ${if (want) "ein" else "aus"} (${cur?.value ?: "kein Messwert"} → ${tgt ?: "aus"}${reason?.let { ", $it" } ?: ""})")
+                Trace.add("thermostat", if (want) "heating" else "idle", cause, reason,
+                    "${cur?.value?.let { Math.round(it * 10) / 10.0 } ?: "–"} → ${tgt?.let { "$it °C" } ?: "aus"}")
             }
         } else if (want == heating && Hardware.relay(relay) != heating) {
             Hardware.setRelayInternal(relay, heating)  // Relais von außen verstellt (z. B. nach Neustart)
@@ -210,7 +218,7 @@ object LocalThermostat {
 
     // --- Bedienung (HA-Auftrag „set_thermostat“, Karte, Einstellungsseite) ---
 
-    fun set(newMode: String?, newPreset: String?, newTarget: Double?): Boolean {
+    fun set(newMode: String?, newPreset: String?, newTarget: Double?, source: String = "display"): Boolean {
         if (!enabled) return false
         if (newMode == "heat" || newMode == "off") mode = newMode
         if (newPreset != null && (newPreset == "schedule" || newPreset in TEMPS)) { preset = newPreset; manualTarget = null }
@@ -222,6 +230,9 @@ object LocalThermostat {
             if (mode == "off") mode = "heat"
         }
         saveRuntime()
+        // ab 2.54b10 (HP-127): Änderung mit Auslöser (Display oder HA) ins Ablaufprotokoll
+        Trace.add("thermostat", "set", source, null, listOfNotNull(newMode, newPreset, newTarget?.let { "${manualTarget ?: it} °C" }).joinToString(", "))
+        pendingCause = source
         regulate("Bedienung")
         return true
     }
@@ -280,13 +291,13 @@ object LocalThermostat {
     }
 
     /** climate-Dienst für die lokale Entität. */
-    fun handleService(service: String, data: JSONObject): Boolean = when (service) {
-        "set_temperature" -> data.optDouble("temperature", Double.NaN).takeIf { !it.isNaN() }?.let { set(null, null, it) } ?: false
-        "set_hvac_mode" -> set(data.optString("hvac_mode"), null, null)
-        "set_preset_mode" -> set(null, data.optString("preset_mode"), null)
-        "turn_on" -> set("heat", null, null)
-        "turn_off" -> set("off", null, null)
-        "toggle" -> set(if (mode == "off") "heat" else "off", null, null)
+    fun handleService(service: String, data: JSONObject, source: String = "display"): Boolean = when (service) {
+        "set_temperature" -> data.optDouble("temperature", Double.NaN).takeIf { !it.isNaN() }?.let { set(null, null, it, source) } ?: false
+        "set_hvac_mode" -> set(data.optString("hvac_mode"), null, null, source)
+        "set_preset_mode" -> set(null, data.optString("preset_mode"), null, source)
+        "turn_on" -> set("heat", null, null, source)
+        "turn_off" -> set("off", null, null, source)
+        "toggle" -> set(if (mode == "off") "heat" else "off", null, null, source)
         else -> false
     }
 }

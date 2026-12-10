@@ -99,6 +99,12 @@ class MainActivity : Activity(), HaClient.Listener {
         Screen.saverTarget = { x, y -> Notifications.saverTargetAt(x, y) ?: Saver.targetAt(x, y) }
         Screen.saverTapKeeps = { id -> Notifications.saverTapKeeps(id) }
         Screen.onSaverSwipe = { id, dx -> Notifications.swipeFromSaver(id, dx) }
+        // ab 2.54b10 (HP-127): Ablaufprotokoll an die Integration (Logbuch, Verlauf)
+        Trace.sender = { ev, done ->
+            val c = client
+            if (c == null || !connected || deviceId.isEmpty()) false
+            else { c.request(JSONObject().put("type", "hapanel/device/trace").put("device_id", deviceId).put("event", ev)) { ok, msg -> val unknown = !ok && msg.optJSONObject("error")?.optString("code") == "unknown_command"; handler.post { done(!unknown) } }; true }
+        }
         Screen.onSaverDrag = { id, dx, end -> Notifications.dragInSaver(id, dx, end) }
         Screen.saverGesture = { kind -> Saver.gesture(kind) }
         Screen.saverGesturesOn = { Saver.gesturesOn() }
@@ -819,6 +825,7 @@ class MainActivity : Activity(), HaClient.Listener {
     private val reportScreen = Runnable {
         val c = client ?: return@Runnable
         if (deviceId.isEmpty()) return@Runnable
+        Trace.flush()
         c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("screen", Screen.state())
             .put("takes_over", org.json.JSONArray(Stats.takesOver(this))).also { if (hardwareOk) it.put("hardware", Stats.hardware(this)) }) { _, _ -> }
     }

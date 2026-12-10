@@ -215,14 +215,26 @@ object ThemeCss {
     fun popProps(n: Int) { repeat(n) { if (current.isNotEmpty()) current.removeLast() } }
 
     /** Karte (oder Badge) mit den card-mod-Stilen des Themes bauen: Variablen als Theme-Ebene, Eigenschaften für die Fläche. */
-    fun <T> build(key: String, host: Host, targets: List<String>, block: () -> T): T {
-        if (Theme.raw(key) == null) return block()
+    /**
+     * [extra] = eigenes card_mod der Karte (ohne Jinja): kommt nach den Theme-Stilen und gewinnt wie in HA
+     * (späteres &lt;style&gt;); seine Variablen gelten wie CSS-Variablen auch für enthaltene Karten.
+     */
+    fun <T> build(key: String, host: Host, targets: List<String>, extra: String? = null, block: () -> T): T {
+        if (Theme.raw(key) == null && extra == null) return block()
         val vars = LinkedHashMap<String, String>()
         val props = HashMap<String, Map<String, String>>()
         for (t in targets) {
             val st = style(key, host, t)
             vars.putAll(st.vars)
             props[t] = st.props
+        }
+        if (extra != null) {
+            val src = if (extra.contains('{')) extra else "ha-card { $extra }"
+            for (t in targets) {
+                val st = styleOf(src, host, t)
+                vars.putAll(st.vars)
+                if (st.props.isNotEmpty()) props[t] = (props[t] ?: emptyMap()) + st.props
+            }
         }
         current.addLast(props)
         Theme.pushScope(vars)

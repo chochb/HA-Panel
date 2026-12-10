@@ -1,7 +1,7 @@
 {
   "version": 1,
   "note": "Stil-Standard von HA Panel (Entscheidung 21.11.2026): eine Stil-Schicht fuer card_mod, Bubble-styles und Theme-CSS. Unterstuetzt wird nur, was hier steht; Unbekanntes meldet die Pruefung. Gelesen von App, Integration und hapanel-dev.",
-  "properties": ["--*", "background", "background-color", "color", "border", "border-radius", "opacity", "box-shadow",
+  "properties": ["--*", "background", "background-color", "color", "border", "border-width", "border-color", "border-style", "border-radius", "opacity", "box-shadow",
                  "font-size", "font-weight", "backdrop-filter", "content"],
   "selectors": {
     "card_mod": {

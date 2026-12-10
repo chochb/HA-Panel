@@ -125,7 +125,7 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
             "set_thermostat_config" -> runOnUiThread { ev.optJSONObject("config")?.let { LocalThermostat.setConfig(it) }; thermoWatchSensor() }
             "set_thermostat" -> runOnUiThread {
                 val ok = LocalThermostat.set(ev.optString("mode").ifEmpty { null }, ev.optString("preset").ifEmpty { null },
-                    if (ev.has("target")) ev.optDouble("target") else null)
+                    if (ev.has("target")) ev.optDouble("target") else null, "ha")
                 ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", ok)) { _, _ -> } }
             }
             // ab 2.13 (HP-095): Bluetooth-Proxy (ESPHome-API) ein/aus, Name (Integration ab 0.54.0)

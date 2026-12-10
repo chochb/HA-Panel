@@ -43,7 +43,7 @@ object CardMod {
         /** `border-radius` an `ha-card` in dp (erster Wert). */
         val radius: Float? get() = card.props["border-radius"]?.trim()?.split(Regex("\\s+"))?.firstOrNull()?.let { Theme.len(it) }
         /** `opacity` an `ha-card` (0..1, auch Prozent). */
-        val opacity: Float? get() = card.props["opacity"]?.trim()?.let { if (it.endsWith("%")) it.dropLast(1).toFloatOrNull()?.div(100f) else it.toFloatOrNull() }?.coerceIn(0f, 1f)
+        val opacity: Float? get() = card.props["opacity"]?.let { opacity(it) }
 
         /** `font-size`/`font-weight` an `ha-card` auf ererbenden Text anwenden (z. B. Markdown). */
         fun applyFont(tv: android.widget.TextView) {
@@ -56,6 +56,9 @@ object CardMod {
         /** Mushroom-Farbname mit überschriebenem --mush-rgb-<name> ("r, g, b"). */
         fun mushColor(name: String): Int? = vars["mush-rgb-$name"]?.let { color("rgb($it)") }
     }
+
+    /** CSS-opacity (0..1, auch Prozent). */
+    fun opacity(v: String): Float? = v.trim().let { if (it.endsWith("%")) it.dropLast(1).toFloatOrNull()?.div(100f) else it.toFloatOrNull() }?.coerceIn(0f, 1f)
 
     private val LOCAL_VAR = Regex("var\\(\\s*--([a-zA-Z0-9_-]+)\\s*\\)")
 

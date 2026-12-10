@@ -200,6 +200,7 @@ object Screen : SensorEventListener {
         saverShown = true
         cause = causeOf(why)
         AppLog.add("Bildschirmschoner an ($why)")
+        Trace.add("saver", "on", Trace.causeOf(why), why)
         onSaver?.invoke(true)
         handler.removeCallbacks(homeBehindSaver); homedBehindSaver = false
         if (homeOnWake) handler.postDelayed(homeBehindSaver, HOME_AFTER_MS)
@@ -215,6 +216,7 @@ object Screen : SensorEventListener {
         handler.removeCallbacks(homeBehindSaver)
         cause = causeOf(why)
         AppLog.add("Bildschirmschoner aus ($why)")
+        Trace.add("saver", "off", Trace.causeOf(why), why)
         onSaver?.invoke(false)
         fadeTo(level())
         rearm()
@@ -454,10 +456,11 @@ object Screen : SensorEventListener {
         on = v
         cause = causeOf(why)
         if (!v) { offAt = android.os.SystemClock.elapsedRealtime(); saverHold = false }
-        if (!v && saverShown) { saverShown = false; onSaver?.invoke(false) }
+        if (!v && saverShown) { saverShown = false; onSaver?.invoke(false); Trace.add("saver", "off", Trace.causeOf(why), why) }
         anim?.cancel(); handler.removeCallbacks(applyAuto)
         write(if (v) level() else 0)
         AppLog.add((if (v) "Bildschirm an" else "Bildschirm aus") + (why?.let { " ($it)" } ?: ""))
+        Trace.add("screen", if (v) "on" else "off", Trace.causeOf(why), why)
         if (v) rearm() else { handler.removeCallbacks(sleepLater); handler.removeCallbacks(saverLater) }
         // ab 2.04: nach 10 s aus schon umschalten (beim Einschalten kein sichtbarer Sprung); kürzer aus = Seite bleibt
         handler.removeCallbacks(homeLater)

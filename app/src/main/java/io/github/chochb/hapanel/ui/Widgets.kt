@@ -206,7 +206,8 @@ fun cardBg(ctx: Context, fill: Int = C.TILE, border: Boolean = true, radiusDp: F
     }
 
 /** Fläche nach den card-mod-Stilen des Themes (Ziel und dessen ::before), siehe [ThemeCss]. */
-class CmSurface(val fill: Int, val border: Boolean, val shadows: List<Shadows.Shadow>, val glass: Boolean)
+class CmSurface(val fill: Int, val border: Boolean, val shadows: List<Shadows.Shadow>, val glass: Boolean,
+                val borderWidth: Float? = null, val borderColor: Int? = null)
 
 /**
  * card-mod des Themes auf eine Fläche anwenden: `background` (Farbe, none/transparent), `border: none`, `box-shadow`,
@@ -216,7 +217,18 @@ fun cardMod(target: String, fill: Int, border: Boolean, shadows: List<Shadows.Sh
     fun bg(v: String): Int? = when (v) { "none", "transparent" -> Color.TRANSPARENT; else -> Theme.parse(v) }
     var f = fill; var b = border; var sh = shadows; var glass: Boolean? = null
     ThemeCss.prop(target, "background")?.let { v -> bg(v)?.let { f = it } }
-    ThemeCss.prop(target, "border")?.let { if (it == "none" || it.startsWith("0")) b = false }
+    var bw: Float? = null; var bc: Int? = null
+    // border: none | 0 | <breite> <stil> <farbe> (HP-126), dazu border-width/border-color
+    ThemeCss.prop(target, "border")?.let { v ->
+        if (v == "none" || v.startsWith("0")) b = false
+        else for (part in v.split(Regex("\\s+(?![^(]*\\))"))) {
+            if (part.firstOrNull()?.let { it.isDigit() || it == '.' } == true) bw = Theme.len(part)
+            else if (part !in BORDER_STYLES) Theme.parse(part)?.let { bc = it }
+        }
+    }
+    ThemeCss.prop(target, "border-width")?.let { Theme.len(it.trim().split(Regex("\\s+")).first()) }?.let { bw = it; if (it <= 0f) b = false }
+    ThemeCss.prop(target, "border-color")?.let { Theme.parse(it) }?.let { bc = it }
+    if (ThemeCss.prop(target, "border-style")?.trim() == "none") b = false
     ThemeCss.prop(target, "box-shadow")?.let { sh = Shadows.parse(it) }
     ThemeCss.prop(target, "backdrop-filter")?.let { glass = it != "none" }
     val content = ThemeCss.prop("$target::before", "content")
@@ -225,8 +237,10 @@ fun cardMod(target: String, fill: Int, border: Boolean, shadows: List<Shadows.Sh
         ThemeCss.prop("$target::before", "box-shadow")?.let { sh = sh + Shadows.parse(it) }
         ThemeCss.prop("$target::before", "backdrop-filter")?.let { if (it != "none") glass = true }
     }
-    return CmSurface(f, b, sh, (glass ?: true) && Backdrop.glass(f))
+    return CmSurface(f, b, sh, (glass ?: true) && Backdrop.glass(f), bw, bc)
 }
+
+private val BORDER_STYLES = setOf("solid", "dashed", "dotted", "double", "groove", "ridge", "inset", "outset", "hidden")
 
 fun cardShape(ctx: Context, fill0: Int = C.TILE, border0: Boolean = true, radiusDp: Float? = null): android.graphics.drawable.Drawable {
     val cm = cardMod("ha-card", fill0, border0, Shadows.card())
@@ -235,17 +249,17 @@ fun cardShape(ctx: Context, fill0: Int = C.TILE, border0: Boolean = true, radius
     val fill = cm.fill; val border = cm.border
     val glass = cm.glass
     val shadows = cm.shadows
+    val bw = if (border) cm.borderWidth ?: Theme.cardBorderWidth() else 0f
+    val bc = cm.borderColor ?: Theme.cardBorderColor()
     if (glass || shadows.isNotEmpty()) {
-        val w = if (border) Theme.cardBorderWidth() else 0f
         val dm = ctx.resources.displayMetrics
         return CardSurface(fill, ctx.dpf(radiusDp ?: Theme.cardRadius()),
-            if (w > 0f) Math.max(1, (w * dm.density + 0.5f).toInt()) else 0, Theme.cardBorderColor(), shadows, dm.density, glass)
+            if (bw > 0f) Math.max(1, (bw * dm.density + 0.5f).toInt()) else 0, bc, shadows, dm.density, glass)
     }
     return GradientDrawable().apply {
         setColor(fill)
         cornerRadius = ctx.dpf(radiusDp ?: Theme.cardRadius())
-        val w = if (border) Theme.cardBorderWidth() else 0f
-        if (w > 0f) setStroke(Math.max(1, (w * ctx.resources.displayMetrics.density + 0.5f).toInt()), Theme.cardBorderColor())
+        if (bw > 0f) setStroke(Math.max(1, (bw * ctx.resources.displayMetrics.density + 0.5f).toInt()), bc)
     }
 }
 

@@ -105,7 +105,7 @@ object MarkdownCard : CardType {
                 "double_tap_action"
               ],
               "partial": {
-                "card_mod": {"en": "Custom styling (card_mod): the display takes over background, border: none and text/icon colours set via variables (also with Jinja) – other CSS (fonts, spacing, layout) stays default", "de": "Eigenes Styling (card_mod): Das Display übernimmt Hintergrund, „border: none“ und Text-/Symbolfarben über Variablen (auch mit Jinja) – übriges CSS (Schrift, Abstände, Aufbau) bleibt Standard"}
+                "card_mod": {"en": "Custom styling (card_mod): the display takes over background, border (none, width, colour), border-radius, box-shadow, opacity and colours/variables on ha-card (Jinja on supported cards) – other CSS (fonts, spacing, layout) stays default", "de": "Eigenes Styling (card_mod): Das Display übernimmt an ha-card Hintergrund, Rahmen (none, Breite, Farbe), Eckenradius, Schatten, Deckkraft und Farben/Variablen (Jinja bei unterstützten Karten) – übriges CSS (Schrift, Abstände, Aufbau) bleibt Standard"}
               },
               "superfluous": [
                 "entity_id", "entity_ids", "card_size"
@@ -156,7 +156,7 @@ object MushroomTemplateCard : CardType {
               ],
               "partial": {
                 "features_position": {"en": "inline: only the first feature sits next to the content", "de": "inline: nur die erste Funktion steht neben dem Inhalt"},
-                "card_mod": {"en": "Custom styling (card_mod): the display takes over background, border: none and text/icon colours set via variables (also with Jinja) – other CSS (fonts, spacing, layout) stays default", "de": "Eigenes Styling (card_mod): Das Display übernimmt Hintergrund, „border: none“ und Text-/Symbolfarben über Variablen (auch mit Jinja) – übriges CSS (Schrift, Abstände, Aufbau) bleibt Standard"}
+                "card_mod": {"en": "Custom styling (card_mod): the display takes over background, border (none, width, colour), border-radius, box-shadow, opacity and colours/variables on ha-card (Jinja on supported cards) – other CSS (fonts, spacing, layout) stays default", "de": "Eigenes Styling (card_mod): Das Display übernimmt an ha-card Hintergrund, Rahmen (none, Breite, Farbe), Eckenradius, Schatten, Deckkraft und Farben/Variablen (Jinja bei unterstützten Karten) – übriges CSS (Schrift, Abstände, Aufbau) bleibt Standard"}
               }
             }
         """.trimIndent(),

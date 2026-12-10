@@ -46,11 +46,11 @@ object Cards {
         // Option `theme` (wie HA applyThemesOnElement am Kartenelement), darin card-mod-Stile des Themes: Variablen und Fläche
         val t0 = android.os.SystemClock.uptimeMillis()
         val v = Theme.withVars(if (type in THEMED) Theme.themeVars(card.optString("theme")) else emptyMap()) {
+            // HP-126: eigenes card_mod (ohne Jinja) wie die Theme-Stile auf jede native Kartenfläche
             ThemeCss.build("card-mod-card", ThemeCss.cardHost(card),
-                listOf("ha-card", "ha-card::before", "bubble-container", "bubble-container::before")) {
+                listOf("ha-card", "ha-card::before", "bubble-container", "bubble-container::before"), CardMod.static(card)?.css) {
                 t.create(card, p)?.also { v ->
-                    // opacity (Stil-Standard): card_mod vor Theme
-                    (CardMod.static(card)?.opacity ?: ThemeCss.prop("ha-card", "opacity")?.trim()?.toFloatOrNull())?.let { v.alpha = it.coerceIn(0f, 1f) }
+                    ThemeCss.prop("ha-card", "opacity")?.let { CardMod.opacity(it) }?.let { v.alpha = it }
                 }
             }
         } ?: return null
