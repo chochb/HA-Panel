@@ -9,6 +9,8 @@ import org.json.JSONObject
  *  - jemand da: „present_action“ none | saver | on – weckt und hält den Bildschirm, solange jemand da ist, mindestens
  *    dort (saver: nicht aus, on: weder Schoner noch aus; ab 2.47, vorher nur Wecken beim Wechsel von abwesend)
  *  - „live“: Live-Aktivitäten nur bei Anwesenheit; sie laufen verborgen weiter und erscheinen bei Rückkehr.
+ *    Ab 2.54b4 hebt jedes Einschalten, das nicht von der Anwesenheit kommt (Hand, Automation, Berührung), die Sperre
+ *    auf, bis der Bildschirm wieder aus ist: wer das Display einschaltet, will es ansehen.
  */
 object Presence {
     /** null = unbekannt (aus oder nichts gewählt) */
@@ -16,6 +18,7 @@ object Presence {
     private var absentAction = "none"
     private var presentAction = "none"
     private var liveOnly = false
+    private var screenOverride = false
 
     fun apply(ev: JSONObject) {
         val known = ev.optBoolean("known", false)
@@ -25,7 +28,7 @@ object Presence {
         val now: Boolean? = if (known) ev.optBoolean("present", true) else null
         val before = present
         present = now
-        Notifications.setPresenceHides(liveOnly && now == false)
+        updateLive()
         // ab 2.47: solange jemand da ist, fällt der Bildschirm nicht unter „Bei Rückkehr“ (vorher nur Wecken beim Wechsel,
         // ging der Bildschirm per Zeitablauf aus, während der Melder an blieb, kam nichts mehr)
         Screen.presenceFloor = if (now == true) presentAction else "none"
@@ -43,6 +46,16 @@ object Presence {
             null -> AppLog.add("Anwesenheit: aus")
         }
     }
+
+    /** Aus Screen.setOn: eingeschaltet ohne Anwesenheit → Live-Aktivitäten zeigen, bis der Bildschirm aus ist. */
+    fun onScreen(on: Boolean, why: String?) {
+        val o = on && why != "Anwesenheit"
+        if (o == screenOverride) return
+        screenOverride = o
+        updateLive()
+    }
+
+    private fun updateLive() = Notifications.setPresenceHides(liveOnly && present == false && !screenOverride)
 
     /** Bildschirm mindestens auf [target] bringen (Schoner auch ohne steuerbare Helligkeit beenden). */
     private fun ensure(target: String) {

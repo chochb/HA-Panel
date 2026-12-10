@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.54b4 (beta)
+
+- Presence: with "live activities only when someone is present", switching the display on (by hand, automation or
+  touch) now shows the running live activities until the display goes off again. Activities that arrived while the
+  display was off keep running in the background and appear as soon as it is switched on.
+
 ## 2.54b3 (beta)
 
 - simon42 dashboards: the climate group card of the next simon42 release (`custom:simon42-climate-group-card`) is

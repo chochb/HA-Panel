@@ -443,6 +443,7 @@ object Screen : SensorEventListener {
         // ab 2.04: nach 10 s aus schon umschalten (beim Einschalten kein sichtbarer Sprung); kürzer aus = Seite bleibt
         handler.removeCallbacks(homeLater)
         if (!v && homeOnWake) handler.postDelayed(homeLater, HOME_AFTER_MS)
+        Presence.onScreen(v, why)
         onChange?.invoke()
     }
 
