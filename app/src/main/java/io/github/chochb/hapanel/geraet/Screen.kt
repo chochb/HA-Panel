@@ -161,6 +161,16 @@ object Screen : SensorEventListener {
     var saverTapKeeps: ((String?) -> Boolean)? = null
     private var saverKeep = false
     private var saverTapId: String? = null
+    /** ab 2.54b5 (HP-115): Gesten im Schoner – Berührung ohne Ziel beendet ihn erst, wenn sie keine belegte Geste ist */
+    var saverGesture: ((String) -> Boolean)? = null
+    var saverGesturesOn: (() -> Boolean)? = null
+    var saverDoubleOn: (() -> Boolean)? = null
+    private var saverGest = false
+    private var saverMulti = false
+    private var lastSaverTap = 0L
+    private var lastSaverTapX = 0f
+    private var lastSaverTapY = 0f
+    private val saverSingle = Runnable { if (saverShown) hideSaver("Berührung") }
     private val saverLater = Runnable { if ((saverEnabled || saverHold) && on && !saverShown && presenceFloor != "on") showSaver("Wartezeit") }
 
     fun configureSaver(c: JSONObject) {
@@ -448,6 +458,7 @@ object Screen : SensorEventListener {
     }
 
     private const val SAVER_FIRST_MS = 150L
+    private const val DOUBLE_MS = 300L
     const val TOUCH_PASS = 0
     const val TOUCH_SWALLOW = 1
     const val TOUCH_CANCEL = 2
@@ -466,7 +477,38 @@ object Screen : SensorEventListener {
             saverTapId = saverTarget?.invoke(e.rawX, e.rawY); wakeX = e.rawX; wakeY = e.rawY
             saverSwallow = true
             saverKeep = saverTapKeeps?.invoke(saverTapId) == true
-            if (!saverKeep) hideSaver("Berührung")
+            // ab 2.54b5 (HP-115): ohne Ziel entscheidet erst das Loslassen (Wischen, Doppeltippen, Tippen)
+            saverGest = saverTapId == null && saverGesturesOn?.invoke() == true
+            saverMulti = false
+            if (saverGest) handler.removeCallbacks(saverSingle)
+            if (!saverKeep && !saverGest) hideSaver("Berührung")
+        }
+        if (saverSwallow && saverGest) {
+            if (e.actionMasked == MotionEvent.ACTION_POINTER_DOWN && !saverMulti) { saverMulti = true; handler.removeCallbacks(saverSingle); hideSaver("Berührung") }
+            if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) {
+                saverSwallow = false; saverGest = false; rearm()
+                if (e.actionMasked == MotionEvent.ACTION_CANCEL || saverMulti || !saverShown) return TOUCH_SWALLOW
+                val dens = act?.resources?.displayMetrics?.density ?: 1f
+                val dx = e.rawX - wakeX; val dy = e.rawY - wakeY
+                val th = 48 * dens
+                val kind = when {
+                    Math.abs(dx) >= th && Math.abs(dx) > Math.abs(dy) -> if (dx < 0) "left" else "right"
+                    Math.abs(dy) >= th -> if (dy < 0) "up" else "down"
+                    else -> null
+                }
+                if (kind != null) { handler.removeCallbacks(saverSingle); if (saverGesture?.invoke(kind) != true) hideSaver("Berührung"); return TOUCH_SWALLOW }
+                val now = android.os.SystemClock.uptimeMillis()
+                val near = Math.abs(e.rawX - lastSaverTapX) < th && Math.abs(e.rawY - lastSaverTapY) < th
+                if (now - lastSaverTap < DOUBLE_MS && near) {
+                    lastSaverTap = 0L; handler.removeCallbacks(saverSingle)
+                    if (saverGesture?.invoke("double") != true) hideSaver("Berührung")
+                    return TOUCH_SWALLOW
+                }
+                lastSaverTap = now; lastSaverTapX = e.rawX; lastSaverTapY = e.rawY
+                // einfaches Tippen beendet den Schoner; mit belegtem Doppeltippen erst nach dessen Wartezeit
+                if (saverDoubleOn?.invoke() == true) handler.postDelayed(saverSingle, DOUBLE_MS) else hideSaver("Berührung")
+            }
+            return TOUCH_SWALLOW
         }
         if (saverSwallow) {
             val slop = act?.let { android.view.ViewConfiguration.get(it).scaledTouchSlop } ?: 16

@@ -108,7 +108,7 @@ object Saver {
     private val tick = object : Runnable {
         override fun run() { update(); handler.postDelayed(this, 1000L - System.currentTimeMillis() % 1000L + 5) }
     }
-    private val nextPhoto = Runnable { showPhoto() }
+    private val nextPhoto = Runnable { if (!paused) showPhoto() }
 
     /** Gespeicherte Einstellungen laden (MainActivity.onCreate, nach Screen.attach). */
     fun attach(a: MainActivity) {
@@ -254,7 +254,7 @@ object Saver {
         for (i in 0 until (ents?.length() ?: 0)) {
             val id = ents!!.optString(i)
             val t = text(small * k("entities"), dim, "entities")
-            add("entities", t, if (i == 0) small * 0.9f else small * 0.25f)
+            add("entities", t, if (i == 0) small * 0.9f else small * (if (multiline()) 0.5f else 0.25f))
             infoRows += id to t
         }
         // ab 2.22: Wiedergabe – Cover klein links, Titel/Künstler; ohne Tasten
@@ -342,7 +342,7 @@ object Saver {
         root?.let { (it.parent as? ViewGroup)?.removeView(it) }
         root = null; content = null; clockText = null; clockView = null; dateText = null; clockDateText = null; weatherText = null; weatherIcon = null; photo = null; photoNext = null; caption = null; scrim = null; fx = null
         infoRows.clear(); mediaRows.clear(); targets.clear(); kenBurns?.cancel(); kenBurns = null; shownUrl = null
-        gridViews.clear(); entItem = null
+        gridViews.clear(); entItem = null; paused = false; pauseMark = null; history.clear(); pinUrl = null
         if (had) Notifications.detachSaver()
     }
 
@@ -438,12 +438,17 @@ object Saver {
         val def = listOf("name", "state")
         val parts = ArrayList<String>()
         val full = info(id, st)
-        val name = Ha.friendly(st, id)
+        val name = nameOf(id, st)
         val value = if (full.startsWith("$name: ")) full.removePrefix("$name: ") else if (st == null) "" else full
         if (has("entity_content", "name", def)) parts += name
         if (has("entity_content", "state", def) && value.isNotEmpty()) parts += value
         if (has("entity_content", "last_changed", def) && st != null && st.lc > 0) parts += WeatherMoreInfo.relative(st.lc)
-        val txt = parts.joinToString(if (parts.size == 2 && has("entity_content", "name", def)) ": " else " · ")
+        // ab 2.54b5 (HP-121): mehrzeilig – Name oben, Wert (etwas kleiner) darunter
+        val two = multiline() && parts.size >= 2 && has("entity_content", "name", def)
+        val txt: CharSequence = if (two) android.text.SpannableStringBuilder(parts.first()).apply {
+            append("\n"); val st0 = length; append(parts.drop(1).joinToString(" · "))
+            setSpan(android.text.style.RelativeSizeSpan(0.85f), st0, length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        } else parts.joinToString(if (parts.size == 2 && has("entity_content", "name", def)) ": " else " · ")
         if (!has("entity_content", "icon", def)) return txt
         val g = Mdi.glyph(Ha.icon(id, st)) ?: return txt
         return android.text.SpannableStringBuilder().apply {
@@ -452,8 +457,13 @@ object Saver {
         }
     }
 
+    /** ab 2.54b5 (HP-121): Name je Entität – eigener Text oder wie bei der Kachelkarte (Entität, Gerät, Bereich, Etage). */
+    private fun nameOf(id: String, st: EntityState?): String =
+        cfg.optJSONObject("entity_names")?.takeIf { it.has(id) }?.let { Ha.cardName(it, id, st, id) } ?: Ha.friendly(st, id)
+    private fun multiline(): Boolean = cfg.optBoolean("entity_multiline", false)
+
     private fun info(id: String, st: EntityState?): String {
-        val name = Ha.friendly(st, id)
+        val name = nameOf(id, st)
         if (st == null) return name
         val a = st.attrs
         val value = when (Ha.domain(id)) {
@@ -598,6 +608,68 @@ object Saver {
         }
         forceNew = true
         showPhoto()
+    }
+
+    // --- ab 2.54b5 (HP-115): Gesten im Schoner ---
+
+    /** Belegbare Gesten und Aktionen; Werkseinstellung wie im Vorschlag (links = nächstes Bild …). */
+    val GESTURE_KINDS = listOf("left", "right", "up", "down", "double")
+    val GESTURE_ACTIONS = listOf("none", "next", "prev", "pause", "close", "screen_off", "ha")
+    private val GESTURE_DEFAULTS = mapOf("left" to "next", "right" to "prev", "up" to "close", "down" to "screen_off", "double" to "pause")
+    private var paused = false
+    private var pauseMark: TextView? = null
+    private val history = mutableListOf<String>()
+    private var pinUrl: String? = null
+
+    fun gesturesOn(): Boolean = cfg.optBoolean("gestures", true)
+    fun gestureAction(kind: String): String =
+        cfg.optJSONObject("gesture_actions")?.optString(kind)?.takeIf { it in GESTURE_ACTIONS } ?: GESTURE_DEFAULTS[kind] ?: "none"
+    fun doubleOn(): Boolean = gesturesOn() && gestureAction("double") != "none"
+
+    /** Screen: Geste im Schoner ausführen; false = nicht belegt (dann beendet die Berührung den Schoner wie bisher). */
+    fun gesture(kind: String): Boolean {
+        val a = act ?: return false
+        val action = gestureAction(kind)
+        AppLog.add("Bildschirmschoner: Geste $kind → $action")
+        when (action) {
+            "next" -> if (root != null) next(false)
+            "prev" -> prev()
+            "pause" -> togglePause()
+            "close" -> Screen.hideSaver("Geste")
+            "screen_off" -> Screen.setOn(false, "Geste")
+            "ha" -> a.sendGesture(if (kind == "double") "tap" else "swipe", "saver_$kind")
+            else -> return false
+        }
+        return true
+    }
+
+    /** Voriges Bild (Verlauf der gezeigten Bilder); ohne Verlauf ein neues. */
+    fun prev() {
+        if (root == null) return
+        if (history.size >= 2) { history.removeAt(history.size - 1); pinUrl = history.removeAt(history.size - 1) }
+        forceNew = true
+        showPhoto()
+    }
+
+    /** Diashow anhalten/fortsetzen; angehalten zeigt ein kleines Pause-Zeichen. */
+    fun togglePause() {
+        val r = root ?: return
+        val a = act ?: return
+        paused = !paused
+        if (paused) {
+            handler.removeCallbacks(nextPhoto); kenBurns?.pause()
+            val t = TextView(a).apply {
+                typeface = Mdi.typeface; text = Mdi.glyph("mdi:pause-circle-outline") ?: "II"
+                textSize = 28f; setTextColor(0xE6FFFFFF.toInt()); setShadowLayer(8f, 0f, 1f, 0x99000000.toInt())
+            }
+            val m = a.dpi(16)
+            r.addView(t, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { setMargins(m, m, m, m) })
+            pauseMark = t
+        } else {
+            pauseMark?.let { r.removeView(it) }; pauseMark = null
+            kenBurns?.resume()
+            showPhoto()
+        }
     }
 
     /** ab 2.30b6: Wetter testen (Konfigseite): Zustand für 2 Minuten statt des echten Wetters, leer = Ende */
@@ -771,6 +843,7 @@ object Saver {
                 if (next !== photo && next !== photoNext) return@load
                 if (!ok) { AppLog.add("Bildschirmschoner: Bild nicht ladbar"); if (mode == "off") handler.postDelayed(nextPhoto, 30_000L); return@load }
                 shownUrl = url
+                if (history.lastOrNull() != url) { history.add(url); if (history.size > 20) history.removeAt(0) }
                 scrim?.measure(next)
                 // ab 2.51b1: Foto als Quelle für die Brechung in den Glastropfen
                 fx?.photo = (next.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
@@ -804,6 +877,8 @@ object Saver {
             }
             if (mode != "off") handler.postDelayed(nextPhoto, interval)
         }
+        // ab 2.54b5 (HP-115): voriges Bild per Geste
+        pinUrl?.let { u -> pinUrl = null; forceNew = false; load(u); return }
         if (item == "mo:") {
             caption?.visibility = View.GONE
             motifPhotos(a) { list ->

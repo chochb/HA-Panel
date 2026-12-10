@@ -38,7 +38,9 @@ object Gestures {
     }
 
     /** Werkseinstellung: Notfall-Neustart wie im Auftrag (5× Tippen, dann nach unten wischen). */
-    val DEFAULTS = listOf(Combo("Notfall-Neustart", listOf("tap1", "tap1", "tap1", "tap1", "tap1", "down1"), "restart"))
+    val DEFAULTS = listOf(Combo("Notfall-Neustart", listOf("tap1", "tap1", "tap1", "tap1", "tap1", "down1"), "restart"),
+        // ab 2.54b5 (HP-115): mit 2 Fingern nach unten wischen startet den Schoner
+        Combo("Bildschirmschoner", listOf("down2"), "saver"))
 
     data class Combo(val name: String, val seq: List<String>, val action: String, val target: String = "", val data: String = "") {
         fun json(): JSONObject = JSONObject().put("name", name).put("seq", seq.joinToString(",")).put("action", action).apply {

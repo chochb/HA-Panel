@@ -108,6 +108,8 @@ object Notifications {
     // --- Schoner (ab 2.47): Badge-Reihe oben im Schoner ---
     private var saverRow: java.lang.ref.WeakReference<FlowRow>? = null
     private const val LIVE_TARGET = "live:"
+    /** ab 2.54b5: aufgeklappte Aktivität im Schoner („livecard:<tag>“) */
+    private const val LIVE_CARD = "livecard:"
 
     /** Saver.show: Reihe für Live-Badges im Schoner anlegen (oben mittig). */
     fun attachSaver(root: FrameLayout) {
@@ -141,15 +143,30 @@ object Notifications {
             v.getLocationOnScreen(loc)
             if (x >= loc[0] && x <= loc[0] + v.width && y >= loc[1] && y <= loc[1] + v.height) return v.tag as? String
         }
+        // ab 2.54b5: die im Schoner aufgeklappte Aktivität selbst
+        val tag = peekTag ?: return null
+        val box = liveBox?.takeIf { it.isShown } ?: return null
+        for (i in 0 until box.childCount) {
+            val v = box.getChildAt(i)
+            v.getLocationOnScreen(loc)
+            if (x >= loc[0] && x <= loc[0] + v.width && y >= loc[1] && y <= loc[1] + v.height) return LIVE_CARD + tag
+        }
         return null
     }
 
     /** Screen: Tippen auf ein Live-Badge lässt den Schoner stehen? */
-    fun saverTapKeeps(id: String?): Boolean = id?.startsWith(LIVE_TARGET) == true && saverTap() == "keep"
+    fun saverTapKeeps(id: String?): Boolean = id != null && isLiveTarget(id) && saverTap() == "keep"
 
     /** Tippen auf ein Live-Badge im Schoner: Bezugs-Entität als Pop-up, sonst die Aktivität groß (im Schoner 8 s). */
     fun tapFromSaver(id: String) {
         val a = host ?: return
+        // ab 2.54b5: Tippen auf die aufgeklappte Aktivität im Schoner → Pop-up (Karte/Entität) über dem Schoner
+        if (id.startsWith(LIVE_CARD)) {
+            val n = items.firstOrNull { it.optString("tag") == id.removePrefix(LIVE_CARD) } ?: return
+            if (Screen.saverShown) { handler.removeCallbacks(unpeek); handler.postDelayed(unpeek, 8000) }
+            if (!runAction(n, false, popup = true)) entOf(data(n))?.let { entityPopup(it) }
+            return
+        }
         val tag = id.removePrefix(LIVE_TARGET)
         val n = items.firstOrNull { it.optString("tag") == tag } ?: return
         val d = data(n)
@@ -159,7 +176,7 @@ object Notifications {
         else { if (asBadge(tag)) expanded.add(tag) else collapsed.remove(tag); refresh() }
     }
 
-    fun isLiveTarget(id: String) = id.startsWith(LIVE_TARGET)
+    fun isLiveTarget(id: String) = id.startsWith(LIVE_TARGET) || id.startsWith(LIVE_CARD)
 
     /** ab 2.28: Einstellungen auch in der Integration (Seitenleiste); Änderungen am Display melden (op „badges“). */
     fun dynJson(): JSONObject = JSONObject().put("enabled", dynEnabled()).put("row", dynRow())

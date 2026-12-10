@@ -98,6 +98,9 @@ class MainActivity : Activity(), HaClient.Listener {
         // ab 2.47 (HP-116): Live-Badges im Schoner zuerst
         Screen.saverTarget = { x, y -> Notifications.saverTargetAt(x, y) ?: Saver.targetAt(x, y) }
         Screen.saverTapKeeps = { id -> Notifications.saverTapKeeps(id) }
+        Screen.saverGesture = { kind -> Saver.gesture(kind) }
+        Screen.saverGesturesOn = { Saver.gesturesOn() }
+        Screen.saverDoubleOn = { Saver.doubleOn() }
         Screen.onSaverTap = { id -> handler.postDelayed({ if (Notifications.isLiveTarget(id)) Notifications.tapFromSaver(id) else if (panelReady) MoreInfo.show(panel, id) }, 150) }
         Screen.onChange = { handler.removeCallbacks(reportScreen); handler.postDelayed(reportScreen, 300); handler.post { SettingsUi.update() } }
         // ab 1.57 (HP-039/HP-040): Sensoren, Relais, Tasten/Eingang

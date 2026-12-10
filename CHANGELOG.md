@@ -3,6 +3,16 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.54b5 (beta)
+
+- Screensaver gestures (HP-115, integration 2.4.7b6): swiping left/right shows the next/previous photo, up goes to the
+  dashboard, down turns the screen off, a double tap pauses the slideshow (small pause mark); a single tap still closes
+  the screensaver. Assignable in HA, including "Send to HA". Swiping down with two fingers starts the screensaver.
+- Screensaver info entities (HP-121): multi-line layout (name above, smaller value below) and a name per entity like
+  the tile card (entity, device, area, floor or own text).
+- Live activities in the screensaver: tapping the expanded activity now opens its card or entity pop-up on top of the
+  screensaver instead of closing it.
+
 ## 2.54b4 (beta)
 
 - Presence: with "live activities only when someone is present", switching the display on (by hand, automation or
