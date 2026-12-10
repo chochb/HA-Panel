@@ -7,6 +7,7 @@ Per-card details: [changes.json](changes.json). Integration changes:
 
 - Card packages removed (HP-136): no more download from the catalog or from `/config/www/hapanel/cards/`.
   The Home Connect cards (dishwasher, dryer, washer, oven, coffee) are built into the app and work as before.
+- M3 departures card: hero_time_format (countdown, clock, both) and clock times follow the 12/24-hour setting (m3-cards 2.16).
 
 ## 3.0b6 (beta)
 
