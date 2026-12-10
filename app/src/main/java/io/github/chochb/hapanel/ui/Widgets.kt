@@ -207,7 +207,8 @@ fun cardBg(ctx: Context, fill: Int = C.TILE, border: Boolean = true, radiusDp: F
 
 /** Fläche nach den card-mod-Stilen des Themes (Ziel und dessen ::before), siehe [ThemeCss]. */
 class CmSurface(val fill: Int, val border: Boolean, val shadows: List<Shadows.Shadow>, val glass: Boolean,
-                val borderWidth: Float? = null, val borderColor: Int? = null)
+                val borderWidth: Float? = null, val borderColor: Int? = null,
+                val grad: Backdrop.Grad? = null, val borderDash: Int = 0)
 
 /**
  * card-mod des Themes auf eine Fläche anwenden: `background` (Farbe, none/transparent), `border: none`, `box-shadow`,
@@ -216,19 +217,26 @@ class CmSurface(val fill: Int, val border: Boolean, val shadows: List<Shadows.Sh
 fun cardMod(target: String, fill: Int, border: Boolean, shadows: List<Shadows.Shadow>): CmSurface {
     fun bg(v: String): Int? = when (v) { "none", "transparent" -> Color.TRANSPARENT; else -> Theme.parse(v) }
     var f = fill; var b = border; var sh = shadows; var glass: Boolean? = null
-    ThemeCss.prop(target, "background")?.let { v -> bg(v)?.let { f = it } }
-    var bw: Float? = null; var bc: Int? = null
+    var grad: Backdrop.Grad? = null
+    ThemeCss.prop(target, "background")?.let { v ->
+        bg(v)?.let { f = it } ?: run {
+            // linear-gradient (card_mod, HP-126): erste Farbe als Fläche für andere Aufrufer, Verlauf zeichnet CardSurface
+            Backdrop.parse(v).grad?.let { g -> grad = g; f = g.colors.first() }
+        }
+    }
+    var bw: Float? = null; var bc: Int? = null; var dash = 0
     // border: none | 0 | <breite> <stil> <farbe> (HP-126), dazu border-width/border-color
     ThemeCss.prop(target, "border")?.let { v ->
         if (v == "none" || v.startsWith("0")) b = false
         else for (part in v.split(Regex("\\s+(?![^(]*\\))"))) {
             if (part.firstOrNull()?.let { it.isDigit() || it == '.' } == true) bw = Theme.len(part)
-            else if (part !in BORDER_STYLES) Theme.parse(part)?.let { bc = it }
+            else if (part in BORDER_STYLES) dash = dashOf(part)
+            else Theme.parse(part)?.let { bc = it }
         }
     }
     ThemeCss.prop(target, "border-width")?.let { Theme.len(it.trim().split(Regex("\\s+")).first()) }?.let { bw = it; if (it <= 0f) b = false }
     ThemeCss.prop(target, "border-color")?.let { Theme.parse(it) }?.let { bc = it }
-    if (ThemeCss.prop(target, "border-style")?.trim() == "none") b = false
+    ThemeCss.prop(target, "border-style")?.trim()?.let { if (it == "none") b = false else dash = dashOf(it) }
     ThemeCss.prop(target, "box-shadow")?.let { sh = Shadows.parse(it) }
     ThemeCss.prop(target, "backdrop-filter")?.let { glass = it != "none" }
     val content = ThemeCss.prop("$target::before", "content")
@@ -237,8 +245,11 @@ fun cardMod(target: String, fill: Int, border: Boolean, shadows: List<Shadows.Sh
         ThemeCss.prop("$target::before", "box-shadow")?.let { sh = sh + Shadows.parse(it) }
         ThemeCss.prop("$target::before", "backdrop-filter")?.let { if (it != "none") glass = true }
     }
-    return CmSurface(f, b, sh, (glass ?: true) && Backdrop.glass(f), bw, bc)
+    return CmSurface(f, b, sh, (glass ?: true) && Backdrop.glass(f), bw, bc, grad, dash)
 }
+
+/** Rahmenstil: 0 durchgehend, 1 gestrichelt, 2 gepunktet. */
+private fun dashOf(style: String): Int = when (style) { "dashed" -> 1; "dotted" -> 2; else -> 0 }
 
 private val BORDER_STYLES = setOf("solid", "dashed", "dotted", "double", "groove", "ridge", "inset", "outset", "hidden")
 
@@ -251,10 +262,10 @@ fun cardShape(ctx: Context, fill0: Int = C.TILE, border0: Boolean = true, radius
     val shadows = cm.shadows
     val bw = if (border) cm.borderWidth ?: Theme.cardBorderWidth() else 0f
     val bc = cm.borderColor ?: Theme.cardBorderColor()
-    if (glass || shadows.isNotEmpty()) {
+    if (glass || shadows.isNotEmpty() || cm.grad != null || cm.borderDash != 0) {
         val dm = ctx.resources.displayMetrics
         return CardSurface(fill, ctx.dpf(radiusDp ?: Theme.cardRadius()),
-            if (bw > 0f) Math.max(1, (bw * dm.density + 0.5f).toInt()) else 0, bc, shadows, dm.density, glass)
+            if (bw > 0f) Math.max(1, (bw * dm.density + 0.5f).toInt()) else 0, bc, shadows, dm.density, glass, cm.grad, cm.borderDash)
     }
     return GradientDrawable().apply {
         setColor(fill)

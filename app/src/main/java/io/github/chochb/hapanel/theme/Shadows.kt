@@ -2,6 +2,9 @@ package io.github.chochb.hapanel
 
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
+import android.graphics.LinearGradient
+import android.graphics.Shader
 import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.Path
@@ -172,7 +175,8 @@ object Shadows {
  */
 class CardSurface(
     private val fill: Int, private val radius: Float, private val strokePx: Int, private val stroke: Int,
-    private val shadows: List<Shadows.Shadow>, private val density: Float, private val glass: Boolean
+    private val shadows: List<Shadows.Shadow>, private val density: Float, private val glass: Boolean,
+    private val grad: Backdrop.Grad? = null, private val dash: Int = 0
 ) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val path = Path()
@@ -196,12 +200,27 @@ class CardSurface(
         if (glass && v != null) Backdrop.drawGlass(c, v, path, bounds, paint)
         paint.style = Paint.Style.FILL; paint.color = fill
         // ab 2.35b10: drawRoundRect statt drawPath – Skia tessellierte den Pfad sonst je Bild neu (X2/X2i: Ruckeln)
-        if (Color.alpha(fill) > 0) c.drawRoundRect(rect, radius, radius, paint)
+        if (grad != null) {
+            // card_mod `background: linear-gradient(...)` (CSS-Winkel: 0deg = nach oben, im Uhrzeigersinn)
+            val a = Math.toRadians(grad.angle.toDouble())
+            val dx = Math.sin(a).toFloat(); val dy = -Math.cos(a).toFloat()
+            val w = rect.width(); val h = rect.height()
+            val len = (Math.abs(w * dx) + Math.abs(h * dy)) / 2f
+            val cx = rect.centerX(); val cy = rect.centerY()
+            paint.color = Color.BLACK
+            paint.shader = LinearGradient(cx - dx * len, cy - dy * len, cx + dx * len, cy + dy * len, grad.colors, grad.pos, Shader.TileMode.CLAMP)
+            c.drawRoundRect(rect, radius, radius, paint)
+            paint.shader = null
+        } else if (Color.alpha(fill) > 0) c.drawRoundRect(rect, radius, radius, paint)
         Shadows.drawInset(c, rect, radius, shadows, density, paint, path)
         if (strokePx > 0) {
             paint.style = Paint.Style.STROKE; paint.strokeWidth = strokePx.toFloat(); paint.color = stroke
+            // border-style dashed/dotted wie im Browser: Strich 3×/Lücke 3× bzw. Punkt 1×/Lücke 1× Rahmenbreite
+            if (dash == 1) paint.pathEffect = DashPathEffect(floatArrayOf(strokePx * 3f, strokePx * 3f), 0f)
+            else if (dash == 2) { paint.pathEffect = DashPathEffect(floatArrayOf(0.01f, strokePx * 2f), 0f); paint.strokeCap = Paint.Cap.ROUND }
             val r2 = RectF(rect); r2.inset(strokePx / 2f, strokePx / 2f)
             c.drawRoundRect(r2, radius, radius, paint)
+            paint.pathEffect = null; paint.strokeCap = Paint.Cap.BUTT
         }
     }
 

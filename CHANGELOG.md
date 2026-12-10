@@ -3,6 +3,11 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.0b5 (beta)
+
+- card_mod (HP-126): `background: linear-gradient(...)` is drawn as a gradient on native cards, and `border-style`
+  `dashed`/`dotted` (also inside `border: 2px dashed …`) draws a dashed or dotted frame instead of a solid line.
+
 ## 3.0b4 (beta)
 
 - Self-check (HP-128, integration 3.0.0b2): the hardware report now includes the display's clock and time zone, so the
