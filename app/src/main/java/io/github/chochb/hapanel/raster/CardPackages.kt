@@ -62,8 +62,9 @@ object CardPackages {
     }
 
     private fun parseAll(pkgs: JSONArray): Pair<Map<String, JSONObject>, Map<String, String>> {
-        val d = LinkedHashMap<String, JSONObject>(); val s = HashMap<String, String>()
-        // Katalog zuerst, lokale Pakete danach (überschreiben)
+        val d = LinkedHashMap<String, JSONObject>(); val s = HashMap<String, String>(); val ver = HashMap<String, String>()
+        // Katalog zuerst, lokale Pakete danach (überschreiben) – ab 3.0b5 aber nur, wenn sie nicht älter sind:
+        // eine vergessene lokale Kopie (z. B. home-connect 1.0.0) verdeckte sonst den neueren Katalog (1.1.0)
         val list = (0 until pkgs.length()).mapNotNull { pkgs.optJSONObject(it) }.sortedBy { if (it.optString("_origin") == "local") 1 else 0 }
         for (p in list) {
             val cards = p.optJSONObject("cards") ?: continue
@@ -71,10 +72,23 @@ object CardPackages {
                 if (CardRegistry.of(type) != null) continue   // eingebaute Karten haben Vorrang
                 val def = cards.optJSONObject(type) ?: continue
                 if (def.optJSONObject("template") == null) continue
-                d[type] = def; s[type] = "${p.optString("id")} ${p.optString("version")} (${p.optString("_origin")})"
+                val v = p.optString("version")
+                if (ver[type]?.let { newer(it, v) } == true) {
+                    AppLog.add("Kartenpaket ${p.optString("id")} $v (${p.optString("_origin")}) älter als ${ver[type]} – übersprungen für $type")
+                    continue
+                }
+                d[type] = def; s[type] = "${p.optString("id")} $v (${p.optString("_origin")})"; ver[type] = v
             }
         }
         return d to s
+    }
+
+    /** true, wenn Paketversion [a] neuer ist als [b] (Zahlenteile, fehlende = 0). */
+    private fun newer(a: String, b: String): Boolean {
+        fun parts(v: String) = v.split('.').map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
+        val x = parts(a); val y = parts(b)
+        for (i in 0 until maxOf(x.size, y.size)) { val p = x.getOrElse(i) { 0 }; val q = y.getOrElse(i) { 0 }; if (p != q) return p > q }
+        return false
     }
 
     private fun compatible(min: String): Boolean {

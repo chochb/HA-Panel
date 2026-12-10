@@ -7,6 +7,8 @@ Per-card details: [changes.json](changes.json). Integration changes:
 
 - card_mod (HP-126): `background: linear-gradient(...)` is drawn as a gradient on native cards, and `border-style`
   `dashed`/`dotted` (also inside `border: 2px dashed …`) draws a dashed or dotted frame instead of a solid line.
+- Card packages: an older local copy in `/config/www/hapanel/cards/` no longer hides a newer catalog version of the
+  same card (fixes findings like "option aquastop_entity unknown" on Home Connect cards with a local 1.0.0 copy).
 
 ## 3.0b4 (beta)
 
