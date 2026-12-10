@@ -172,6 +172,7 @@ class MainActivity : Activity(), HaClient.Listener {
                 super.dispatchTouchEvent(c); c.recycle(); return true
             }
         }
+        TouchSound.onTouch(window.decorView, ev)  // ab 2.54b10: Tippton
         return super.dispatchTouchEvent(ev)
     }
 

@@ -9,6 +9,7 @@
     <string name="settings_off_delay" formatted="false">"Czas do wyłączenia ekranu"</string>
     <string name="settings_proximity" formatted="false">"Przy zbliżeniu"</string>
     <string name="settings_touch_wake" formatted="false">"Wybudzanie dotykiem"</string>
+    <string name="settings_touch_sound" formatted="false">"Dźwięk dotyku"</string>
     <string name="settings_screen_off" formatted="false">"Wyłącz ekran"</string>
     <string name="settings_off" formatted="false">"Wył."</string>
     <string name="settings_settings" formatted="false">"Ustawienia"</string>

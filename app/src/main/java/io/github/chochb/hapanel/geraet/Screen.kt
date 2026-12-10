@@ -90,6 +90,8 @@ object Screen : SensorEventListener {
     var keepAwake = 10; private set
     /** ab 2.02 (HP-090): beim Einschalten des Bildschirms zur Startseite (Schalter der Integration ab 0.51.0) */
     var homeOnWake = false; private set
+    /** ab 2.54b10: Tippton (kurzer Klick bei Tippen auf Bedienelemente; Displays haben keinen Vibrationsmotor). */
+    var touchSound = false; private set
     /** ab 2.47: Kartenstil des Displays „standard“ oder „m3“ (Badges als m3-badge, Mehr-Infos als M3-Blatt); Integration ab 2.4.0. */
     var cardStyle = "standard"; private set
     var onStyle: (() -> Unit)? = null
@@ -229,7 +231,7 @@ object Screen : SensorEventListener {
         proximityAction = p.getString("prox_action", null) ?: if (wakeProximity) "saver" else "none"
         proximityTarget = p.getString("prox_target", null)?.takeIf { it in TARGETS } ?: oldToTarget(proximityAction)
         notifTarget = p.getString("notif_target", null)?.takeIf { it in TARGETS } ?: "on"
-        keepAwake = p.getInt("keep_awake", 10); homeOnWake = p.getBoolean("home_on_wake", false); homeView = p.getString("home_view", "") ?: ""; cardStyle = p.getString("card_style", "standard") ?: "standard"; prebuildPages = p.getInt("prebuild_pages", -1)
+        keepAwake = p.getInt("keep_awake", 10); homeOnWake = p.getBoolean("home_on_wake", false); touchSound = p.getBoolean("touch_sound", false); homeView = p.getString("home_view", "") ?: ""; cardStyle = p.getString("card_style", "standard") ?: "standard"; prebuildPages = p.getInt("prebuild_pages", -1)
         autoBrightness = p.getBoolean("auto_brightness", false); minBrightness = p.getInt("min_brightness", 48)
         luxDark = p.getFloat("lux_dark", 1f); luxBright = p.getFloat("lux_bright", 15f)
         density = p.getInt("density", 0)
@@ -376,7 +378,7 @@ object Screen : SensorEventListener {
     private fun save() {
         act?.getSharedPreferences("screen", Context.MODE_PRIVATE)?.edit()
             ?.putBoolean("enabled", enabled)?.putInt("delay", delay)?.putBoolean("wake_proximity", wakeProximity)
-            ?.putString("prox_action", proximityAction)?.putString("prox_target", proximityTarget)?.putString("notif_target", notifTarget)?.putBoolean("wake_touch", wakeTouch)?.putInt("keep_awake", keepAwake)?.putBoolean("home_on_wake", homeOnWake)?.putString("home_view", homeView)?.putString("card_style", cardStyle)?.putInt("prebuild_pages", prebuildPages)?.putInt("brightness", brightness)
+            ?.putString("prox_action", proximityAction)?.putString("prox_target", proximityTarget)?.putString("notif_target", notifTarget)?.putBoolean("wake_touch", wakeTouch)?.putInt("keep_awake", keepAwake)?.putBoolean("home_on_wake", homeOnWake)?.putBoolean("touch_sound", touchSound)?.putString("home_view", homeView)?.putString("card_style", cardStyle)?.putInt("prebuild_pages", prebuildPages)?.putInt("brightness", brightness)
             ?.putBoolean("auto_brightness", autoBrightness)?.putInt("min_brightness", minBrightness)
             ?.putFloat("lux_dark", luxDark)?.putFloat("lux_bright", luxBright)?.putInt("density", density)?.apply()
     }
@@ -398,6 +400,7 @@ object Screen : SensorEventListener {
         if (c.has("wake_touch")) wakeTouch = c.optBoolean("wake_touch")
         if (c.has("keep_awake")) keepAwake = c.optInt("keep_awake").coerceIn(0, 600)
         if (c.has("home_on_wake")) homeOnWake = c.optBoolean("home_on_wake")
+        if (c.has("touch_sound")) touchSound = c.optBoolean("touch_sound")
         if (c.has("home_view")) homeView = c.optString("home_view")
         if (c.has("card_style")) c.optString("card_style").takeIf { it in CARD_STYLES && it != cardStyle }?.let { cardStyle = it; onStyle?.invoke() }
         if (c.has("prebuild_pages")) c.optInt("prebuild_pages", -1).coerceIn(-1, PREBUILD_MAX).let { if (it != prebuildPages) { prebuildPages = it; onPrebuild?.invoke() } }
@@ -682,7 +685,7 @@ object Screen : SensorEventListener {
         .put("density", density).put("system_density", android.content.res.Resources.getSystem().displayMetrics.densityDpi)
         .put("lux", if (lux >= 0) Math.round(lux * 10) / 10.0 else JSONObject.NULL)
         .put("delay", delay).put("wake_proximity", wakeProximity).put("proximity_action", proximityAction).put("wake_touch", wakeTouch).put("keep_awake", keepAwake)
-        .put("home_on_wake", homeOnWake).put("home_view", homeView).put("card_style", cardStyle).put("prebuild_pages", prebuildPages)
+        .put("home_on_wake", homeOnWake).put("touch_sound", touchSound).put("home_view", homeView).put("card_style", cardStyle).put("prebuild_pages", prebuildPages)
         .put("saver", saverShown).put("saver_enabled", saverEnabled).put("saver_after", saverAfter)
         .put("proximity_target", proximityTarget).put("notif_target", notifTarget).put("saver_hold", saverHold).put("cause", cause)
 }

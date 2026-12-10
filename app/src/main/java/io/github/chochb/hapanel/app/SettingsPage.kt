@@ -193,6 +193,8 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     selectRow(sBox, "mdi:motion-sensor", I18n.s(R.string.settings_proximity), { Screen.TARGETS }, { Notifications.targetLabel(it) },
         { Screen.proximityTarget }) { localScreen("proximity_target", it) }
     switchRow(sBox, "mdi:gesture-tap", I18n.s(R.string.settings_touch_wake), { Screen.wakeTouch }) { localScreen("wake_touch", it) }
+    // ab 2.54b10: Tippton statt Haptik (kein Vibrationsmotor)
+    switchRow(sBox, "mdi:volume-high", I18n.s(R.string.settings_touch_sound), { Screen.touchSound }) { localScreen("touch_sound", it) }
     actionRow(sBox, "mdi:power-sleep", I18n.s(R.string.settings_screen_off), I18n.s(R.string.settings_off)) { Screen.setOn(false, I18n.s(R.string.settings_settings)) }
 
     // --- Darstellung ---
