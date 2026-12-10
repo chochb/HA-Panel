@@ -3,6 +3,11 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.54b7 (beta)
+
+- Grafit dashboard: `palette: ha` in the strategy (or on a Grafit card) now uses the Home Assistant theme colours
+  instead of Grafit's own palette, with the same contrast fallback as Grafit in the browser.
+
 ## 2.54b6 (beta)
 
 - Screensaver: swiping a live activity (badge or expanded card) sideways dismisses it; the screensaver stays open.

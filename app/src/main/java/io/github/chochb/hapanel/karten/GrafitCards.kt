@@ -47,17 +47,64 @@ object Grafit {
         live.entries.removeAll { it.value.get() == null }
     }
 
-    /** Palette grafit-dark / grafit-day (theme.css), je nach Hell/Dunkel des HA-Themes. */
-    class Pal(dark: Boolean) {
-        val cap = if (dark) 0xFF1A1A19.toInt() else 0xFFFFFFFF.toInt()
-        val line = if (dark) 0xFF3A3A38.toInt() else 0xFFBDBDBD.toInt()
-        val lineS = if (dark) 0xFF2A2A29.toInt() else 0xFFDCDCDC.toInt()
-        val tick = if (dark) 0xFF5A5956.toInt() else 0xFF9A9A9A.toInt()
-        val gr = if (dark) 0xFFB3AEA7.toInt() else 0xFF4A4A4A.toInt()
-        val ink = if (dark) 0xFFE8E5E0.toInt() else 0xFF141414.toInt()
-        val signal = if (dark) 0xFFF0703A.toInt() else 0xFFE5531A.toInt()
-        val alarm = if (dark) 0xFFF0675F.toInt() else 0xFFC4261D.toInt()
-        val warn = if (dark) 0xFFE0A04A.toInt() else 0xFFB35A00.toInt()
+    /**
+     * Palette grafit-dark / grafit-day (theme.css), je nach Hell/Dunkel des HA-Themes. Mit `palette: ha` (Strategie oder
+     * Karte) die Farben des Themes wie 86-theme.js themeTokens('ha'): HA-Variablen je Token, Textfarben ab 4.5:1,
+     * Zeichen/LEDs ab 3:1 auf dem Kartengrund, sonst Grafit-Wert (oder Schwarz/Weiß); reicht auch das nicht, ganz Grafit.
+     */
+    class Pal(val cap: Int, val line: Int, val lineS: Int, val tick: Int, val gr: Int, val ink: Int, val signal: Int, val alarm: Int, val warn: Int) {
+        constructor(dark: Boolean) : this(
+            cap = if (dark) 0xFF1A1A19.toInt() else 0xFFFFFFFF.toInt(),
+            line = if (dark) 0xFF3A3A38.toInt() else 0xFFBDBDBD.toInt(),
+            lineS = if (dark) 0xFF2A2A29.toInt() else 0xFFDCDCDC.toInt(),
+            tick = if (dark) 0xFF5A5956.toInt() else 0xFF9A9A9A.toInt(),
+            gr = if (dark) 0xFFB3AEA7.toInt() else 0xFF4A4A4A.toInt(),
+            ink = if (dark) 0xFFE8E5E0.toInt() else 0xFF141414.toInt(),
+            signal = if (dark) 0xFFF0703A.toInt() else 0xFFE5531A.toInt(),
+            alarm = if (dark) 0xFFF0675F.toInt() else 0xFFC4261D.toInt(),
+            warn = if (dark) 0xFFE0A04A.toInt() else 0xFFB35A00.toInt(),
+        )
+    }
+
+    /** Palette einer Karte: `palette: ha` → Theme-Farben, sonst Grafit hell/dunkel nach Theme. */
+    fun palFor(card: JSONObject): Pal = if (card.optString("palette") == "ha") haPal() else Pal(Theme.dark)
+
+    /** Deckende Theme-Farbe der ersten gesetzten Variable; durchscheinende zählen wie in 86-theme.js als fehlend. */
+    private fun opaque(vararg names: String): Int? {
+        for (n in names) { val c = Theme.colorOrNull(n) ?: continue; return if (c ushr 24 == 0xFF) c else null }
+        return null
+    }
+
+    private fun lum(c: Int): Double {
+        fun ch(v: Int): Double { val x = v / 255.0; return if (x <= 0.03928) x / 12.92 else Math.pow((x + 0.055) / 1.055, 2.4) }
+        return 0.2126 * ch((c shr 16) and 0xFF) + 0.7152 * ch((c shr 8) and 0xFF) + 0.0722 * ch(c and 0xFF)
+    }
+
+    private fun contrast(a: Int, b: Int): Double { val x = lum(a); val y = lum(b); return (maxOf(x, y) + 0.05) / (minOf(x, y) + 0.05) }
+
+    /** Grelle Textfarbe (Chroma über 25 %) wird wie in 86-theme.js durch Grafit ersetzt. */
+    private fun loud(c: Int): Boolean {
+        val r = (c shr 16) and 0xFF; val g = (c shr 8) and 0xFF; val b = c and 0xFF
+        return (maxOf(r, g, b) - minOf(r, g, b)) / 255.0 > 0.25
+    }
+
+    fun haPal(): Pal {
+        val bg = opaque("ha-card-background", "card-background-color") ?: return Pal(Theme.dark)
+        val base = Pal(lum(bg) < 0.18)
+        fun pick(theme: Int?, fallback: Int, min: Double, text: Boolean): Int {
+            if (theme != null && contrast(theme, bg) >= min && !(text && loud(theme))) return theme
+            if (contrast(fallback, bg) >= min) return fallback
+            return if (contrast(0xFF000000.toInt(), bg) >= contrast(0xFFFFFFFF.toInt(), bg)) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
+        }
+        val ink = pick(opaque("ha-color-text-primary", "primary-text-color"), base.ink, 4.5, true)
+        val gr = pick(opaque("ha-color-text-secondary", "secondary-text-color"), base.gr, 4.5, true)
+        val signal = pick(opaque("state-active-color"), base.signal, 3.0, false)
+        val alarm = pick(null, base.alarm, 3.0, false)
+        val warn = pick(null, base.warn, 3.0, false)
+        val line = opaque("ha-color-border-neutral-quiet", "divider-color") ?: base.line
+        val ok = listOf(ink, gr).all { contrast(it, bg) >= 4.5 } && listOf(signal, alarm, warn).all { contrast(it, bg) >= 3.0 }
+        if (!ok) return base
+        return Pal(cap = bg, line = line, lineS = base.lineS, tick = base.tick, gr = gr, ink = ink, signal = signal, alarm = alarm, warn = warn)
     }
 }
 
@@ -442,7 +489,7 @@ private val G_INLINE = setOf("#t", "span", "b", "strong", "i", "em", "u", "small
 /** Eine Grafit-Karte. */
 class GrafitView(private val p: Panel, private val card: JSONObject, private var hp: JSONObject) : LinearLayout(p.act) {
     private val ctx = p.act
-    private val pal = Grafit.Pal(Theme.dark)
+    private val pal = Grafit.palFor(card)
     private val type = hp.optString("grafit")
     private var armed: String? = null
     private var mediaSel: String? = null
