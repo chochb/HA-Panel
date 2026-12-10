@@ -3,6 +3,15 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.0b1 (beta)
+
+- History (HP-127, integration 3.0.0b1): the display reports what switched the screen, the screensaver or the local
+  thermostat and why (touch, proximity, gesture, key, presence, motion, notification, timeout, schedule, temperature,
+  Home Assistant). Shown in the Home Assistant logbook and the new "History" card in the sidebar.
+- card_mod on the card itself (HP-126) now works on all native cards like theme styles: background, border (none,
+  width, colour), border-radius, box-shadow, opacity and CSS variables on `ha-card` (without Jinja; with Jinja on the
+  cards that already supported it).
+
 ## 2.54b9 (beta)
 
 - Grafit dashboard responds faster (integration 2.4.7b7): a tapped key switches at once and the live answer confirms
