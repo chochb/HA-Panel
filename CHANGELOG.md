@@ -3,6 +3,13 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.54b8 (beta)
+
+- Screensaver: a swiped live badge or activity now follows the finger and slides out. Swiping the expanded activity
+  only collapses it (the badge stays); swiping the badge removes the activity.
+- Screensaver: when live badges would cover a widget (e.g. the clock on a portrait X2), that widget slides down below
+  them with a short animation and slides back once the badges are gone. Widgets that are not covered stay in place.
+
 ## 2.54b7 (beta)
 
 - Grafit dashboard: `palette: ha` in the strategy (or on a Grafit card) now uses the Home Assistant theme colours

@@ -118,7 +118,23 @@ object Notifications {
         root.addView(row, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP)
             .apply { setMargins(a.dpi(16), a.dpi(16), a.dpi(16), 0) })
         saverRow = java.lang.ref.WeakReference(row)
+        // ab 2.54b8: Felder des Schoners weichen den Badges aus, nur wenn sie verdeckt würden
+        row.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> v.post { Saver.avoid(badgeRect(row)) } }
         refresh()
+    }
+
+    /** Bildschirmfläche der Badges im Schoner (Vereinigung), null = keine. */
+    private fun badgeRect(row: FlowRow): android.graphics.Rect? {
+        if (row.childCount == 0 || !row.isShown) return null
+        val r = android.graphics.Rect(); val loc = IntArray(2)
+        for (i in 0 until row.childCount) {
+            val c = row.getChildAt(i)
+            if (c.visibility != View.VISIBLE || c.width == 0) continue
+            c.getLocationOnScreen(loc)
+            val x = loc[0] - c.translationX.toInt()
+            r.union(x, loc[1], x + c.width, loc[1] + c.height)
+        }
+        return r.takeIf { !it.isEmpty }
     }
 
     fun detachSaver() { saverRow = null; peekTag = null; handler.removeCallbacks(unpeek); refresh() }
@@ -178,14 +194,41 @@ object Notifications {
 
     fun isLiveTarget(id: String) = id.startsWith(LIVE_TARGET) || id.startsWith(LIVE_CARD)
 
-    /** ab 2.54b6: Live-Badge oder aufgeklappte Aktivität im Schoner seitlich weggewischt → löschen, Schoner bleibt. */
-    fun swipeFromSaver(id: String): Boolean {
+    /** ab 2.54b8: Ansicht zum Ziel im Schoner (Live-Badge in der Reihe oder die aufgeklappte Aktivität). */
+    private fun saverViewOf(id: String): View? {
+        if (id.startsWith(LIVE_CARD)) return liveBox?.takeIf { peekTag != null && it.childCount > 0 }?.getChildAt(0)
+        val row = saverRow?.get() ?: return null
+        return (0 until row.childCount).map { row.getChildAt(it) }.firstOrNull { it.tag == id }
+    }
+
+    /** ab 2.54b8: beim Wischen folgt das Live-Element dem Finger; losgelassen gleitet es zurück. */
+    fun dragInSaver(id: String, dx: Float, end: Boolean) {
+        if (!isLiveTarget(id)) return
+        val v = saverViewOf(id) ?: return
+        if (end) { v.animate().translationX(0f).alpha(1f).setDuration(160).start(); return }
+        v.animate().cancel()
+        v.translationX = dx
+        v.alpha = (1f - Math.abs(dx) / (v.width.coerceAtLeast(1) * 1.2f)).coerceIn(0.3f, 1f)
+    }
+
+    /**
+     * Live-Element im Schoner seitlich weggewischt (ab 2.54b6), Schoner bleibt.
+     * ab 2.54b8 (wie in der Ansicht seit 2.27b6): Badge → Aktivität löschen; aufgeklappte Aktivität → nur zuklappen, Badge bleibt.
+     * Das Element gleitet in Wischrichtung hinaus.
+     */
+    fun swipeFromSaver(id: String, dx: Float): Boolean {
         if (!isLiveTarget(id)) return false
+        val card = id.startsWith(LIVE_CARD)
         val tag = id.removePrefix(LIVE_CARD).removePrefix(LIVE_TARGET)
         if (items.none { it.optString("tag") == tag }) return false
-        if (peekTag == tag) { peekTag = null; handler.removeCallbacks(unpeek) }
-        AppLog.add("Live-Aktivität im Schoner weggewischt: $tag")
-        dismiss(tag)
+        fun done() {
+            if (card) { if (peekTag == tag) { peekTag = null; handler.removeCallbacks(unpeek); refresh() }; AppLog.add("Live-Aktivität im Schoner zugeklappt: $tag") }
+            else { if (peekTag == tag) { peekTag = null; handler.removeCallbacks(unpeek) }; AppLog.add("Live-Aktivität im Schoner weggewischt: $tag"); dismiss(tag) }
+        }
+        val v = saverViewOf(id)
+        if (v == null) { done(); return true }
+        val out = (if (dx < 0) -1 else 1) * (v.width + Math.abs(v.translationX)).coerceAtLeast(200f)
+        v.animate().translationX(out).alpha(0f).setDuration(180).withEndAction { done() }.start()
         return true
     }
 

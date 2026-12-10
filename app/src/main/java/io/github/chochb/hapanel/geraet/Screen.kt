@@ -169,7 +169,9 @@ object Screen : SensorEventListener {
     private var saverGestOn = false
     private var saverDownId: String? = null
     /** ab 2.54b6: seitliches Wischen auf einem Ziel im Schoner (Live-Aktivität wegwischen); true = erledigt */
-    var onSaverSwipe: ((String) -> Boolean)? = null
+    var onSaverSwipe: ((String, Float) -> Boolean)? = null
+    /** ab 2.54b8: Ziel folgt beim Wischen dem Finger (dx), end = losgelassen ohne Wegwischen → zurückgleiten */
+    var onSaverDrag: ((String, Float, Boolean) -> Unit)? = null
     private var saverMulti = false
     private var lastSaverTap = 0L
     private var lastSaverTapX = 0f
@@ -520,13 +522,14 @@ object Screen : SensorEventListener {
         if (saverSwallow) {
             val slop = act?.let { android.view.ViewConfiguration.get(it).scaledTouchSlop } ?: 16
             if (e.actionMasked == MotionEvent.ACTION_MOVE && (Math.abs(e.rawX - wakeX) > slop || Math.abs(e.rawY - wakeY) > slop)) saverTapId = null
+            if (e.actionMasked == MotionEvent.ACTION_MOVE && saverTapId == null) saverDownId?.let { onSaverDrag?.invoke(it, e.rawX - wakeX, false) }
             if (e.actionMasked == MotionEvent.ACTION_POINTER_DOWN) saverTapId = null
             if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) {
                 val keep = saverKeep
                 saverSwallow = false; saverKeep = false; rearm()
                 val id = saverTapId; saverTapId = null
                 val down = saverDownId; saverDownId = null
-                if (e.actionMasked == MotionEvent.ACTION_CANCEL || !saverShown) return TOUCH_SWALLOW
+                if (e.actionMasked == MotionEvent.ACTION_CANCEL || !saverShown) { down?.let { onSaverDrag?.invoke(it, 0f, true) }; return TOUCH_SWALLOW }
                 if (id != null) { if (!keep) hideSaver("Berührung"); onSaverTap?.invoke(id); return TOUCH_SWALLOW }
                 if (down == null) return TOUCH_SWALLOW
                 // ab 2.54b6: Wischen, das auf einem Ziel beginnt – Live-Aktivität seitlich wegwischen, sonst wie Schoner-Geste
@@ -534,7 +537,8 @@ object Screen : SensorEventListener {
                 val dx = e.rawX - wakeX; val dy = e.rawY - wakeY
                 val th = 48 * dens
                 val horiz = Math.abs(dx) >= th && Math.abs(dx) > Math.abs(dy)
-                if (horiz && onSaverSwipe?.invoke(down) == true) return TOUCH_SWALLOW
+                if (horiz && onSaverSwipe?.invoke(down, dx) == true) return TOUCH_SWALLOW
+                onSaverDrag?.invoke(down, 0f, true)
                 val kind = when { horiz -> if (dx < 0) "left" else "right"; Math.abs(dy) >= th -> if (dy < 0) "up" else "down"; else -> null }
                 if (!(saverGestOn && kind != null && saverGesture?.invoke(kind) == true)) hideSaver("Berührung")
             }

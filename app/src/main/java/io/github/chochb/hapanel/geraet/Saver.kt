@@ -100,6 +100,29 @@ object Saver {
     private var caption: TextView? = null
     /** ab 2.29b3: Abdunklung hinter den Inhalten, Stärke nach Bildhelligkeit */
     private var scrim: Scrim? = null
+    private var cellViews: List<View> = emptyList()
+
+    /**
+     * ab 2.54b8: Live-Badges oben im Schoner – Felder, die sie verdecken würden, gleiten kurz darunter;
+     * sonst bleiben sie stehen (bzw. gleiten zurück, wenn die Badges weg sind). badges = Bildschirmfläche, null = keine.
+     */
+    fun avoid(badges: android.graphics.Rect?) {
+        val a = act ?: return
+        if (root == null) return
+        val gap = a.dpi(8)
+        val loc = IntArray(2)
+        for (v in cellViews) {
+            if (v.width == 0 || !v.isShown) continue
+            v.getLocationOnScreen(loc)
+            val top = loc[1] - v.translationY.toInt()
+            val x = loc[0] - v.translationX.toInt()
+            val hit = badges != null && x < badges.right && x + v.width > badges.left && top < badges.bottom + gap && top + v.height > badges.top
+            val dy = if (hit) (badges!!.bottom + gap - top).toFloat().coerceAtLeast(0f) else 0f
+            if (Math.abs(v.translationY - dy) < 1f) continue
+            v.animate().translationY(dy).setDuration(260).setInterpolator(android.view.animation.DecelerateInterpolator())
+                .setUpdateListener { scrim?.invalidate() }.start()
+        }
+    }
     private var photos: MutableList<String> = mutableListOf()
     private var photoIdx = 0
     private var prevView: Int? = null
@@ -291,6 +314,7 @@ object Saver {
             it.probes = cells.values.toList()
             it.onLum = { v, l -> adapt(v, l, backdrop, clockBackdrop, it) }
             r.addView(it, FrameLayout.LayoutParams(-1, -1)) }
+        cellViews = cells.values.toList()
         val grid = SlotGrid(a, cells).apply { setPadding(pad, pad, pad, pad) }
         content = grid
         r.addView(grid, FrameLayout.LayoutParams(-1, -1))
@@ -340,7 +364,7 @@ object Saver {
         watches.forEach { c?.unsubscribe(it) }; watches.clear()
         val had = root != null
         root?.let { (it.parent as? ViewGroup)?.removeView(it) }
-        root = null; content = null; clockText = null; clockView = null; dateText = null; clockDateText = null; weatherText = null; weatherIcon = null; photo = null; photoNext = null; caption = null; scrim = null; fx = null
+        root = null; content = null; clockText = null; clockView = null; dateText = null; clockDateText = null; weatherText = null; weatherIcon = null; photo = null; photoNext = null; caption = null; scrim = null; fx = null; cellViews = emptyList()
         infoRows.clear(); mediaRows.clear(); targets.clear(); kenBurns?.cancel(); kenBurns = null; shownUrl = null
         gridViews.clear(); entItem = null; paused = false; pauseMark = null; history.clear(); pinUrl = null
         if (had) Notifications.detachSaver()
