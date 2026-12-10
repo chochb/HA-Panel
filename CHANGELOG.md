@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.54b3 (beta)
+
+- simon42 dashboards: the climate group card of the next simon42 release (`custom:simon42-climate-group-card`) is
+  drawn natively; thermostats move live between heating, cooling, idle and off, with area headings when
+  "group by areas" is on (integration 2.4.7b3).
+
 ## 2.54b2 (beta)
 
 - Notifications can carry cards: `data.card` (one card or a list, like in the dashboard) opens as a pop-up when the

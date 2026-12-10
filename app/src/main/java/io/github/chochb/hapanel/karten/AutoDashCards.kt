@@ -140,6 +140,68 @@ object Simon42CoversGroupCard : CardType {
     }
 }
 
+/**
+ * simon42 (ab Strategie 1.5.1, #577): Klima-Gruppe (heizen / kühlen / Leerlauf / aus). hp.cards = Kacheln aller Thermostate,
+ * bei group_by_areas mit Bereichs-Überschriften davor; die App behält live die Thermostate dieser Gruppe
+ * (getClimateGroup) und lässt Bereichs-Überschriften ohne Kachel weg. Reihenfolge wie die Strategie, nicht nach Änderung.
+ */
+object Simon42ClimateGroupCard : CardType {
+    override val types = setOf("custom:simon42-climate-group-card")
+    override val specs = mapOf("custom:simon42-climate-group-card" to """{"keys": ["hp", "config", "group_type", "group_by_areas", "hidden_areas", "grid_options", "visibility"]}""")
+
+    /** simon42 getClimateGroup: hvac_action entscheidet, ohne Aktion der Modus (heat/cool). */
+    fun group(state: String?, action: String?): String = when {
+        state == null || state == "off" || state == "unavailable" || state == "unknown" -> "off"
+        action == "heating" || (action.isNullOrEmpty() && state == "heat") -> "heating"
+        action == "cooling" || (action.isNullOrEmpty() && state == "cool") -> "cooling"
+        else -> "idle"
+    }
+
+    override fun create(card: JSONObject, p: Panel): View? {
+        val hp = card.optJSONObject("hp") ?: return null
+        val type = card.optString("group_type", "heating")
+        val all = AutoDash.ids(hp)
+        val cards = hp.optJSONArray("cards") ?: JSONArray()
+        val box = FrameLayout(p.act)
+        var shown: List<String>? = null
+        fun member(id: String): Boolean {
+            val st = p.state(id) ?: return type == "off"
+            return group(st.state, st.attrs.opt("hvac_action") as? String) == type
+        }
+        fun rebuild() {
+            val now = all.filter(::member)
+            if (now == shown) return
+            shown = now
+            box.removeAllViews()
+            box.visibility = if (now.isEmpty()) View.GONE else View.VISIBLE
+            if (now.isEmpty()) return
+            val keep = now.toSet()
+            val col = LinearLayout(p.act).apply { orientation = LinearLayout.VERTICAL }
+            AutoDash.heading(hp, now)?.let { h -> Cards.create(h, p)?.let { col.addView(it, LinearLayout.LayoutParams(MATCH, WRAP)) } }
+            // Blöcke: Bereichs-Überschrift (optional) + Kacheln bis zur nächsten Überschrift
+            var head: JSONObject? = null
+            var tiles = JSONArray()
+            fun flush() {
+                if (tiles.length() == 0) return
+                head?.let { h -> Cards.create(h, p)?.let { col.addView(it, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = p.act.dpi(8) }) } }
+                val grid = JSONObject().put("type", "grid").put("square", false).put("columns", AutoDash.gridColumns(p)).put("cards", tiles)
+                Cards.create(grid, p)?.let { col.addView(it, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = p.act.dpi(8) }) }
+                tiles = JSONArray()
+            }
+            for (i in 0 until cards.length()) {
+                val c = cards.optJSONObject(i) ?: continue
+                if (c.optString("type") == "heading") { flush(); head = c; continue }
+                if (c.optString("entity") in keep) tiles.put(c)
+            }
+            flush()
+            box.addView(col, FrameLayout.LayoutParams(MATCH, WRAP))
+        }
+        for (id in all) p.bind(id) { box.post { rebuild() } }
+        rebuild()
+        return box
+    }
+}
+
 /** simon42: Zusammenfassung (Lichter, Rollos, Sicherheit, Batterien, Klima): Symbol + Text, Tippen öffnet die Ansicht. */
 object Simon42SummaryCard : CardType {
     override val types = setOf("custom:simon42-summary-card")

@@ -52,7 +52,7 @@ object CardRegistry {
         UpdatesCardType, RepairsCardType, DateCardType, AlertCardType, PlantStatusCardType, LogbookCardType, CalendarCardType,
         HumidifierCardType, PictureElementsCardType,
         // ab 2.35: eigene Karten automatischer Dashboards (Daten von der Integration)
-        Simon42SummaryCard, Simon42LightsGroupCard, Simon42CoversGroupCard,
+        Simon42SummaryCard, Simon42LightsGroupCard, Simon42CoversGroupCard, Simon42ClimateGroupCard,
         // ab 2.35b3: Grafit nativ (Regionen und Tastenaktionen von der Integration, live per dashboard_live)
         GrafitCardType, GrafitColumnsType,
     ) + M3Cards.ALL // ab 2.41: M3 Cards (j0sp0r/m3-cards)

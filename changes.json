@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "2.54b3", "date": "2026-12-10", "kind": "card", "type": "custom:simon42-climate-group-card", "text": "New: simon42 climate group card native (live regrouping heating / cooling / idle / off, area headings)"},
     {"version": "2.53b2", "date": "2026-12-09", "kind": "card", "type": "custom:trash-card", "text": "New: TrashCard (idaho/hassio-trash-card) native – card, chip and icon style, date or counter"},
     {"version": "2.52b3", "date": "2026-12-09", "kind": "card", "type": "custom:home-connect-dishwasher-card", "text": "Card package home-connect 1.1.0: all options of home-connect-card-pack 1.9 (option switches, warnings, settings), program_names, default_expanded, extra_status/extra_program/extra_warnings"},
     {"version": "2.52b3", "date": "2026-12-09", "kind": "card", "type": "entities", "text": "Conditional rows (type: conditional) and text rows (type: text) like Home Assistant"},
