@@ -43,13 +43,28 @@ object Cards {
             p.visibility(v, card.optJSONArray("visibility"), card.optString("entity").ifEmpty { null })
             return v
         }
+        // ab 3.0b6 (Issue #25): card_mod mit Jinja – HA rendert die Vorlage live, die Karte wird mit dem Ergebnis neu
+        // gebaut (statischer Stil, eigene Abos der Karte bleiben je Aufbau); vorher eine leere Hülle an ihrer Stelle
+        if (CardMod.hasTemplate(card)) {
+            val box = android.widget.FrameLayout(p.act)
+            var last: String? = null
+            Templates.render(p, CardMod.raw(card)!!) { css ->
+                if (css == last) return@render
+                last = css
+                val c2 = JSONObject(card.toString()).put("card_mod", JSONObject().put("style", css))
+                val v = create(c2, p) ?: return@render
+                box.removeAllViews()
+                box.addView(v, android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT))
+            }
+            return box
+        }
         // Option `theme` (wie HA applyThemesOnElement am Kartenelement), darin card-mod-Stile des Themes: Variablen und Fläche
         val t0 = android.os.SystemClock.uptimeMillis()
         val v = Theme.withVars(if (type in THEMED) Theme.themeVars(card.optString("theme")) else emptyMap()) {
             // HP-126: eigenes card_mod (ohne Jinja) wie die Theme-Stile auf jede native Kartenfläche
             ThemeCss.build("card-mod-card", ThemeCss.cardHost(card),
                 listOf("ha-card", "ha-card::before", "bubble-container", "bubble-container::before"), CardMod.static(card)?.css) {
-                t.create(card, p)?.also { v ->
+                CardMod.withIcon(CardMod.static(card)?.css?.let { CardMod.iconStyleOf(it, ThemeCss.cardHost(card)) }) { t.create(card, p) }?.also { v ->
                     ThemeCss.prop("ha-card", "opacity")?.let { CardMod.opacity(it) }?.let { v.alpha = it }
                 }
             }

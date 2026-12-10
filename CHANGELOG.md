@@ -3,6 +3,13 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.0b6 (beta)
+
+- card_mod with Jinja ([#25](https://github.com/chochb/HA-Panel/issues/25)): templates in `card_mod.style` are
+  rendered live by Home Assistant on every native card; the card restyles when the result changes.
+- card_mod icon styling: `ha-state-icon` takes `color` (or `--card-mod-icon-color`), `opacity`, `--mdc-icon-size`
+  (also `vw`/`vh`) and a glow via `filter: drop-shadow(…)`.
+
 ## 3.0b5 (beta)
 
 - card_mod (HP-126): `background: linear-gradient(...)` is drawn as a gradient on native cards, and `border-style`

@@ -78,6 +78,44 @@ object CardMod {
         Templates.render(p, css) { onStyle(Style(it, host)) }
     }
 
+    /** Enthält der card_mod-Stil eine Jinja-Vorlage? */
+    fun hasTemplate(card: JSONObject): Boolean = raw(card)?.let { it.contains("{{") || it.contains("{%") } == true
+
+    /**
+     * Symbol-Stil `ha-state-icon` aus card_mod (ab 3.0b6, Issue #25): Farbe, Deckkraft, Größe (`--mdc-icon-size`,
+     * auch vw/vh) und Leuchten (`filter: drop-shadow(x y blur farbe)`). Gilt für die Symbole ([IconView]) der Karte,
+     * die gerade gebaut wird – nicht für enthaltene Karten (wie im Browser: eigenes Shadow-DOM).
+     */
+    class IconStyle(val color: Int?, val opacity: Float?, val size: String?, val glowBlur: Float?, val glowColor: Int?)
+
+    private val iconTl = ThreadLocal<IconStyle?>()
+    val icon: IconStyle? get() = iconTl.get()
+
+    fun iconStyleOf(css: String, host: ThemeCss.Host): IconStyle? {
+        val src = if (css.contains('{')) css else "ha-card { $css }"
+        val st = ThemeCss.styleOf(src, host, "ha-state-icon")
+        val color = (st.vars["card-mod-icon-color"] ?: st.props["color"])?.let { Theme.parse(it) }
+        val opacity = st.props["opacity"]?.let { opacity(it) }
+        val size = st.vars["mdc-icon-size"] ?: st.props["--mdc-icon-size"]
+        var blur: Float? = null; var glow: Int? = null
+        st.props["filter"]?.let { f ->
+            Regex("drop-shadow\\((.*)\\)").find(f)?.groupValues?.get(1)?.let { a ->
+                val parts = Theme.splitTop(a, ' ').filter { it.isNotEmpty() }
+                val lens = parts.mapNotNull { p -> if (p.first().isDigit() || p.first() == '-' || p.first() == '.') Theme.len(p) else null }
+                blur = lens.getOrNull(2) ?: lens.getOrNull(0)
+                glow = parts.firstNotNullOfOrNull { p -> if (p.first().isDigit() || p.first() == '-' || p.first() == '.') null else Theme.parse(p) }
+            }
+        }
+        if (color == null && opacity == null && size == null && blur == null) return null
+        return IconStyle(color, opacity, size, blur, glow)
+    }
+
+    /** [block] mit dem Symbol-Stil dieser Karte bauen (vorheriger Stil danach zurück). */
+    fun <T> withIcon(style: IconStyle?, block: () -> T): T {
+        val old = iconTl.get(); iconTl.set(style)
+        try { return block() } finally { iconTl.set(old) }
+    }
+
     /** Statischer Stil (ohne Jinja) für Stellen, die nicht abonnieren; Vorlagen werden übergangen. */
     fun static(card: JSONObject): Style? = raw(card)?.takeUnless { it.contains("{{") || it.contains("{%") }?.let { Style(it, ThemeCss.cardHost(card)) }
 }

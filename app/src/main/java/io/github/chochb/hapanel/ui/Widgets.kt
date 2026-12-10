@@ -24,12 +24,24 @@ import kotlin.math.abs
 class IconView(ctx: Context, val sizeDp: Int, circle: Boolean) : TextView(ctx) {
     private val bg = if (circle) GradientDrawable().apply { shape = GradientDrawable.OVAL } else null
 
+    /** card_mod `ha-state-icon` der Karte, in der das Symbol gebaut wird (ab 3.0b6, Issue #25). */
+    private val cm: CardMod.IconStyle? = CardMod.icon
+
     init {
         typeface = Mdi.typeface
         gravity = Gravity.CENTER
         includeFontPadding = false
-        setTextSize(TypedValue.COMPLEX_UNIT_DIP, if (circle) sizeDp * 0.6f else sizeDp.toFloat())
+        val dm = ctx.resources.displayMetrics
+        // --mdc-icon-size: px wie dp, vw/vh relativ zur Bildschirmgröße (in dp)
+        val cmSize = cm?.size?.trim()?.let { v ->
+            Regex("^([0-9.]+)(vw|vh)$").find(v)?.let { m -> m.groupValues[1].toFloat() / 100f * (if (m.groupValues[2] == "vw") dm.widthPixels else dm.heightPixels) / dm.density }
+                ?: Theme.len(v)
+        }
+        val base = cmSize ?: sizeDp.toFloat()
+        setTextSize(TypedValue.COMPLEX_UNIT_DIP, if (circle) base * 0.6f else base)
         if (bg != null) background = bg
+        cm?.opacity?.let { alpha = it }
+        cm?.glowBlur?.let { b -> if (b > 0f) setShadowLayer(b * dm.density, 0f, 0f, cm.glowColor ?: android.graphics.Color.WHITE) }
     }
 
     /** Fremdsymbol (ios:, phu: …) aus der Integration; wird in onDraw gezeichnet statt als Zeichen. */
@@ -52,8 +64,9 @@ class IconView(ctx: Context, val sizeDp: Int, circle: Boolean) : TextView(ctx) {
             if (!icon.isNullOrEmpty()) Icons.logMissing(icon)
             Mdi.glyph("mdi:circle-outline")
         }
-        setTextColor(color)
-        bg?.setColor(if (tint) (color and 0x00FFFFFF) or 0x33000000 else neutralBg ?: C.BTN)
+        val c = cm?.color ?: color
+        setTextColor(c)
+        bg?.setColor(if (tint) (c and 0x00FFFFFF) or 0x33000000 else neutralBg ?: C.BTN)
     }
 
     /** Ohne Text wuerde WRAP_CONTENT 0 ergeben: Fremdsymbol so gross messen wie ein MDI-Zeichen. */
