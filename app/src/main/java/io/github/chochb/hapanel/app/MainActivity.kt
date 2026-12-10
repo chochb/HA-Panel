@@ -98,6 +98,7 @@ class MainActivity : Activity(), HaClient.Listener {
         // ab 2.47 (HP-116): Live-Badges im Schoner zuerst
         Screen.saverTarget = { x, y -> Notifications.saverTargetAt(x, y) ?: Saver.targetAt(x, y) }
         Screen.saverTapKeeps = { id -> Notifications.saverTapKeeps(id) }
+        Screen.onSaverSwipe = { id -> Notifications.swipeFromSaver(id) }
         Screen.saverGesture = { kind -> Saver.gesture(kind) }
         Screen.saverGesturesOn = { Saver.gesturesOn() }
         Screen.saverDoubleOn = { Saver.doubleOn() }

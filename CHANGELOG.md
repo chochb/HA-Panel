@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 2.54b6 (beta)
+
+- Screensaver: swiping a live activity (badge or expanded card) sideways dismisses it; the screensaver stays open.
+- Screensaver gestures also work when the swipe starts on an entity or badge; previously touching any element closed
+  the screensaver immediately.
+
 ## 2.54b5 (beta)
 
 - Screensaver gestures (HP-115, integration 2.4.7b6): swiping left/right shows the next/previous photo, up goes to the

@@ -166,6 +166,10 @@ object Screen : SensorEventListener {
     var saverGesturesOn: (() -> Boolean)? = null
     var saverDoubleOn: (() -> Boolean)? = null
     private var saverGest = false
+    private var saverGestOn = false
+    private var saverDownId: String? = null
+    /** ab 2.54b6: seitliches Wischen auf einem Ziel im Schoner (Live-Aktivität wegwischen); true = erledigt */
+    var onSaverSwipe: ((String) -> Boolean)? = null
     private var saverMulti = false
     private var lastSaverTap = 0L
     private var lastSaverTapX = 0f
@@ -478,10 +482,13 @@ object Screen : SensorEventListener {
             saverSwallow = true
             saverKeep = saverTapKeeps?.invoke(saverTapId) == true
             // ab 2.54b5 (HP-115): ohne Ziel entscheidet erst das Loslassen (Wischen, Doppeltippen, Tippen)
-            saverGest = saverTapId == null && saverGesturesOn?.invoke() == true
+            saverGestOn = saverGesturesOn?.invoke() == true
+            saverGest = saverTapId == null && saverGestOn
+            saverDownId = saverTapId
             saverMulti = false
             if (saverGest) handler.removeCallbacks(saverSingle)
-            if (!saverKeep && !saverGest) hideSaver("Berührung")
+            // ab 2.54b6: mit Ziel entscheidet ebenfalls erst das Loslassen (Tippen oder Wischen), sonst ging der Schoner beim Aufsetzen zu
+            if (!saverKeep && !saverGest && saverTapId == null) hideSaver("Berührung")
         }
         if (saverSwallow && saverGest) {
             if (e.actionMasked == MotionEvent.ACTION_POINTER_DOWN && !saverMulti) { saverMulti = true; handler.removeCallbacks(saverSingle); hideSaver("Berührung") }
@@ -513,10 +520,23 @@ object Screen : SensorEventListener {
         if (saverSwallow) {
             val slop = act?.let { android.view.ViewConfiguration.get(it).scaledTouchSlop } ?: 16
             if (e.actionMasked == MotionEvent.ACTION_MOVE && (Math.abs(e.rawX - wakeX) > slop || Math.abs(e.rawY - wakeY) > slop)) saverTapId = null
+            if (e.actionMasked == MotionEvent.ACTION_POINTER_DOWN) saverTapId = null
             if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) {
+                val keep = saverKeep
                 saverSwallow = false; saverKeep = false; rearm()
                 val id = saverTapId; saverTapId = null
-                if (id != null && e.actionMasked == MotionEvent.ACTION_UP) onSaverTap?.invoke(id)
+                val down = saverDownId; saverDownId = null
+                if (e.actionMasked == MotionEvent.ACTION_CANCEL || !saverShown) return TOUCH_SWALLOW
+                if (id != null) { if (!keep) hideSaver("Berührung"); onSaverTap?.invoke(id); return TOUCH_SWALLOW }
+                if (down == null) return TOUCH_SWALLOW
+                // ab 2.54b6: Wischen, das auf einem Ziel beginnt – Live-Aktivität seitlich wegwischen, sonst wie Schoner-Geste
+                val dens = act?.resources?.displayMetrics?.density ?: 1f
+                val dx = e.rawX - wakeX; val dy = e.rawY - wakeY
+                val th = 48 * dens
+                val horiz = Math.abs(dx) >= th && Math.abs(dx) > Math.abs(dy)
+                if (horiz && onSaverSwipe?.invoke(down) == true) return TOUCH_SWALLOW
+                val kind = when { horiz -> if (dx < 0) "left" else "right"; Math.abs(dy) >= th -> if (dy < 0) "up" else "down"; else -> null }
+                if (!(saverGestOn && kind != null && saverGesture?.invoke(kind) == true)) hideSaver("Berührung")
             }
             return TOUCH_SWALLOW
         }

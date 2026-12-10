@@ -178,6 +178,17 @@ object Notifications {
 
     fun isLiveTarget(id: String) = id.startsWith(LIVE_TARGET) || id.startsWith(LIVE_CARD)
 
+    /** ab 2.54b6: Live-Badge oder aufgeklappte Aktivität im Schoner seitlich weggewischt → löschen, Schoner bleibt. */
+    fun swipeFromSaver(id: String): Boolean {
+        if (!isLiveTarget(id)) return false
+        val tag = id.removePrefix(LIVE_CARD).removePrefix(LIVE_TARGET)
+        if (items.none { it.optString("tag") == tag }) return false
+        if (peekTag == tag) { peekTag = null; handler.removeCallbacks(unpeek) }
+        AppLog.add("Live-Aktivität im Schoner weggewischt: $tag")
+        dismiss(tag)
+        return true
+    }
+
     /** ab 2.28: Einstellungen auch in der Integration (Seitenleiste); Änderungen am Display melden (op „badges“). */
     fun dynJson(): JSONObject = JSONObject().put("enabled", dynEnabled()).put("row", dynRow())
         .put("views", org.json.JSONArray(dynViews())).put("pos", dynPos())
