@@ -176,6 +176,11 @@ object Screen : SensorEventListener {
     var onSaverSwipe: ((String, Float) -> Boolean)? = null
     /** ab 2.54b8: Ziel folgt beim Wischen dem Finger (dx), end = losgelassen ohne Wegwischen → zurückgleiten */
     var onSaverDrag: ((String, Float, Boolean) -> Unit)? = null
+    /** ab 3.0b7: Berührung auf diesem Ziel geht unverändert an die Ansicht (aufgeklappte Live-Aktivität: Wischen/Tasten wie im Dashboard) */
+    var saverPassThrough: ((String?) -> Boolean)? = null
+    /** ab 3.0b7: Berührung im Durchreichen beendet (Schoner-Zeit neu, Aktivität länger stehen lassen) */
+    var onSaverPassEnd: (() -> Unit)? = null
+    private var saverPass = false
     private var saverMulti = false
     private var lastSaverTap = 0L
     private var lastSaverTapX = 0f
@@ -488,8 +493,15 @@ object Screen : SensorEventListener {
      */
     fun onTouch(e: MotionEvent): Int {
         // ab 2.16: Berührung beendet den Schoner; die Geste geht nicht an die Ansicht
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) saverPass = false
         if (e.actionMasked == MotionEvent.ACTION_DOWN && on && saverShown) {
             saverTapId = saverTarget?.invoke(e.rawX, e.rawY); wakeX = e.rawX; wakeY = e.rawY
+            // ab 3.0b7: aufgeklappte Live-Aktivität bedient sich selbst (halb wischen → Stumm/Löschen, Halten → Tasten, Stumm-Auswahl)
+            if (saverPassThrough?.invoke(saverTapId) == true) {
+                saverPass = true; saverSwallow = false; saverGest = false; saverTapId = null; saverDownId = null
+                handler.removeCallbacks(sleepLater); handler.removeCallbacks(saverLater)
+                return TOUCH_PASS
+            }
             saverSwallow = true
             saverKeep = saverTapKeeps?.invoke(saverTapId) == true
             // ab 2.54b5 (HP-115): ohne Ziel entscheidet erst das Loslassen (Wischen, Doppeltippen, Tippen)
@@ -500,6 +512,10 @@ object Screen : SensorEventListener {
             if (saverGest) handler.removeCallbacks(saverSingle)
             // ab 2.54b6: mit Ziel entscheidet ebenfalls erst das Loslassen (Tippen oder Wischen), sonst ging der Schoner beim Aufsetzen zu
             if (!saverKeep && !saverGest && saverTapId == null) hideSaver("Berührung")
+        }
+        if (saverPass) {
+            if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) { saverPass = false; rearm(); onSaverPassEnd?.invoke() }
+            return TOUCH_PASS
         }
         if (saverSwallow && saverGest) {
             if (e.actionMasked == MotionEvent.ACTION_POINTER_DOWN && !saverMulti) { saverMulti = true; handler.removeCallbacks(saverSingle); hideSaver("Berührung") }
