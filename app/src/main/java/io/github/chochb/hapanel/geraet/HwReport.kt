@@ -22,6 +22,8 @@ object HwReport {
         return JSONObject()
             .put("app", BuildConfigLite.VERSION)
             .put("profile", Hardware.model?.name ?: JSONObject.NULL)
+            // ab 3.0b4 (HP-128): Uhr und Zeitzone für die Selbstprüfung der Integration (3.0.0b2)
+            .put("clock", JSONObject().put("ms", System.currentTimeMillis()).put("tz", java.util.TimeZone.getDefault().id))
             .put("build", JSONObject()
                 .put("model", Build.MODEL).put("device", Build.DEVICE).put("product", Build.PRODUCT)
                 .put("board", Build.BOARD).put("hardware", Build.HARDWARE).put("manufacturer", Build.MANUFACTURER)

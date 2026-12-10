@@ -3,6 +3,11 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.0b4 (beta)
+
+- Self-check (HP-128, integration 3.0.0b2): the hardware report now includes the display's clock and time zone, so the
+  self-check can compare them with Home Assistant.
+
 ## 3.0b1 (beta)
 
 - History (HP-127, integration 3.0.0b1): the display reports what switched the screen, the screensaver or the local
