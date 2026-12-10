@@ -23,7 +23,7 @@ import kotlin.math.roundToInt
  */
 object M3DeparturesCard : CardType {
     override val types = setOf("custom:m3-departures-card")
-    override val specs = mapOf("custom:m3-departures-card" to """{"keys": ["card_background", "card_version", "corners", "detail_mode", "entities", "entity", "exclude_destinations", "fields", "glass_background", "hide_unreachable", "icon", "layout", "lines", "max", "name", "now_threshold", "radius", "secondary_text_color", "show_delay", "show_header", "show_hero", "show_notes", "show_platform", "source", "text_color", "time_format", "types", "walking_time"]}""")
+    override val specs = mapOf("custom:m3-departures-card" to """{"keys": ["card_background", "card_version", "corners", "detail_mode", "entities", "entity", "exclude_destinations", "fields", "glass_background", "hero_time_format", "hide_unreachable", "icon", "layout", "lines", "max", "name", "now_threshold", "radius", "secondary_text_color", "show_delay", "show_header", "show_hero", "show_notes", "show_platform", "source", "text_color", "time_format", "types", "walking_time"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -230,7 +230,9 @@ object M3DeparturesCard : CardType {
         val nowTh = card.optInt("now_threshold", 0)
         val showHero = layout != "row" && M3.bool(card, "show_hero", true)
         val showHeader = layout != "row" && (card.opt("show_header") as? Boolean ?: !M3.bool(card, "show_hero", true))
-        val clock = SimpleDateFormat("HH:mm", I18n.locale)
+        // Uhrzeit folgt der 12/24-h-Einstellung des Profils (Upstream 2.16: hass.locale.time_format)
+        val clock = SimpleDateFormat(if (M3.use12h(JSONObject(), ctx)) "hh:mm a" else "HH:mm", I18n.locale)
+        val heroFmt = card.optString("hero_time_format").takeIf { it in setOf("clock", "both") } ?: "countdown"
         fun list(k: String) = strList(card.opt(k))
         val stops: List<JSONObject> = (listOfNotNull(M3.str(card, "entity")?.let { JSONObject().put("entity", it) }) +
             (card.optJSONArray("entities")?.let { a -> (0 until a.length()).map { val o = a.opt(it); if (o is JSONObject) o else JSONObject().put("entity", o.toString()) } } ?: emptyList()))
@@ -299,7 +301,7 @@ object M3DeparturesCard : CardType {
 
         fun hero(d: Departure, now: Long): View {
             val mins = minutesUntil(d, now)
-            val big = when { d.cancelled -> M3.t(ctx, "departures_cancelled"); mins <= nowTh -> M3.t(ctx, "departures_now"); else -> M3.t(ctx, "departures_in", "n" to mins) }
+            val big = when { d.cancelled -> M3.t(ctx, "departures_cancelled"); heroFmt == "clock" -> clock.format(Date(d.expected)); mins <= nowTh -> M3.t(ctx, "departures_now"); else -> M3.t(ctx, "departures_in", "n" to mins) }
             val sub = listOfNotNull("${d.line} → ${d.destination}", if (M3.bool(card, "show_delay", true) && (d.delay ?: 0) > 0 && !d.cancelled) "+${d.delay}" else null,
                 if (M3.bool(card, "show_platform", true) && d.platform != null) M3.t(ctx, "departures_platform", "p" to d.platform) else null).joinToString(" · ")
             val leave = d.walk?.takeIf { !d.cancelled }?.let { w -> val slack = ((d.expected - now) / 60_000L).toInt() - w
@@ -312,7 +314,13 @@ object M3DeparturesCard : CardType {
                         FrameLayout.LayoutParams(ctx.dpi(28), ctx.dpi(28), Gravity.CENTER)) }, LinearLayout.LayoutParams(ctx.dpi(56), ctx.dpi(56)))
                 addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
                     addView(M3.text(ctx, 12f, 400, sec).apply { text = "${stopName(d)} · ${M3.t(ctx, "departures_next")}"; alpha = 0.7f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
-                    addView(M3.text(ctx, 23f, 700, if (d.cancelled) M3.ink(M3.HEAT, bg, 4.5) else M3.ink(accent, bg, 4.5)).apply { text = big; includeFontPadding = false })
+                    addView(M3.text(ctx, 23f, 700, if (d.cancelled) M3.ink(M3.HEAT, bg, 4.5) else M3.ink(accent, bg, 4.5)).apply { includeFontPadding = false
+                        // hero_time_format both: „in 4 min · 12:54“, Uhrzeit 0,8 em, 500, Sekundärfarbe
+                        text = if (heroFmt == "both" && !d.cancelled) android.text.SpannableString("$big · ${clock.format(Date(d.expected))}").apply {
+                            val st = big.length
+                            setSpan(android.text.style.RelativeSizeSpan(0.8f), st, length, 0)
+                            setSpan(android.text.style.ForegroundColorSpan((sec and 0x00FFFFFF) or (0xA6 shl 24)), st, length, 0)
+                            setSpan(android.text.style.TypefaceSpan("sans-serif-medium"), st, length, 0) } else big })
                     addView(M3.text(ctx, 13f, 400).apply { text = sub; alpha = 0.85f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
                     leave?.let { t -> val goBg = M3.tint(M3.OK, 16f); val goInk = M3.ink(M3.OK, goBg, 4.5)
                         addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(6), ctx.dpi(2), ctx.dpi(10), ctx.dpi(2)); background = M3.rounded(goBg, 15f, ctx)
