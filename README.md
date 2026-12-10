@@ -3,7 +3,7 @@
 [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors)](https://github.com/sponsors/chochb)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/chochb)
 
-**Native Home Assistant dashboard for wall displays.** For Android tablets and wall displays (Shelly X1/X2/XL, Sonoff NSPanel Pro, …).
+**Native Home Assistant dashboard for wall displays and tablets.** For Android wall displays and tablets: Shelly Wall Display X1/X2/XL, Sonoff NSPanel Pro, Android tablets and other Android wall panels.
 
 [Deutsch](README.de.md) · [Integration & installation](https://github.com/chochb/HA-Panel-Integration) ·
 [Wiki](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Home.md)
@@ -15,9 +15,10 @@ Install the integration first (the app is installed from Home Assistant):
 ![HA Panel on a Shelly Wall Display XL: native dashboard with tiles, weather forecast, chips and media](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/screens/hero-xl.jpg)
 <sub>Screenshot from a Shelly Wall Display XL.</sub>
 
-HA Panel replaces the Shelly app on the display and renders your Lovelace dashboard natively in Android Views:
-no WebView, no browser, fast on the X2's small CPU – and much quicker than the HA Companion App, which runs on
-the X2i and XL but is sluggish there. It is installed and configured by the Home Assistant
+HA Panel renders your Lovelace dashboard natively in Android Views: no WebView, no browser, fast even on small,
+slow panels such as the Shelly X2 or the NSPanel Pro – and much quicker than the HA Companion App or a kiosk browser.
+On a wall display it takes the place of the maker's app (Shelly, Sonoff eWeLink), on a tablet the place of a kiosk
+browser; the original app stays installed and you can switch back at any time. It is installed and configured by the Home Assistant
 integration [HA-Panel-Integration](https://github.com/chochb/HA-Panel-Integration) – you do not install this APK
 by hand.
 

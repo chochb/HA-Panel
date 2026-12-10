@@ -3,7 +3,7 @@
 [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors)](https://github.com/sponsors/chochb)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/chochb)
 
-**Natives Home-Assistant-Dashboard für Wanddisplays.** Für Android-Tablets und Wanddisplays (Shelly X1/X2/XL, Sonoff NSPanel Pro, …).
+**Natives Home-Assistant-Dashboard für Wanddisplays und Tablets.** Für Android-Wanddisplays und -Tablets: Shelly Wall Display X1/X2/XL, Sonoff NSPanel Pro, Android-Tablets und andere Android-Wandpanels.
 
 [English](README.md) · [Integration & Installation](https://github.com/chochb/HA-Panel-Integration/blob/main/README.de.md) ·
 [Wiki](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Home.md)
@@ -15,9 +15,11 @@ Zuerst die Integration installieren (die App wird aus Home Assistant installiert
 ![HA Panel auf einem Shelly Wall Display XL: natives Dashboard mit Kacheln, Wettervorhersage, Chips und Medien](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/screens/hero-xl.jpg)
 <sub>Screenshot von einem Shelly Wall Display XL (englische Oberfläche).</sub>
 
-HA Panel ersetzt die Shelly-App auf dem Display und stellt dein Lovelace-Dashboard nativ mit Android-Views dar:
-kein WebView, kein Browser, flüssig auch auf der kleinen CPU des X2 und deutlich schneller als die HA Companion App, die auf X2i und XL
-läuft, dort aber träge ist. Installiert und eingerichtet wird die App
+HA Panel stellt dein Lovelace-Dashboard nativ mit Android-Views dar: kein WebView, kein Browser, flüssig auch auf
+kleinen, langsamen Panels wie dem Shelly X2 oder dem NSPanel Pro – und deutlich schneller als die HA Companion App
+oder ein Kiosk-Browser. Auf einem Wanddisplay tritt es an die Stelle der Hersteller-App (Shelly, Sonoff eWeLink), auf
+einem Tablet an die Stelle eines Kiosk-Browsers; die Original-App bleibt installiert, zurückwechseln geht jederzeit.
+Installiert und eingerichtet wird die App
 von der Home-Assistant-Integration [HA-Panel-Integration](https://github.com/chochb/HA-Panel-Integration) – die APK
 wird nicht von Hand installiert.
 
