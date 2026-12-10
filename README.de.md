@@ -43,7 +43,7 @@ wird nicht von Hand installiert.
   3D-Drucker, Auto, Navigationsleiste und mehr ([Details und bekannte Lücken](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/M3-Cards.md)).
 - Custom Cards: Mushroom (alle Karten), Bubble Card, button-card, clock-weather-card, vacuum-card,
   berlin-transport-card; außerdem hourly-weather, atomic-calendar-revive, week-planner-card, trash-card und
-  advanced-camera-card/frigate-card (Live-Bild); weitere Kartentypen als JSON-[Kartenpakete](cards/README.md). Vollständige Liste mit Optionen: [Supported cards](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Cards.md) (Englisch).
+  advanced-camera-card/frigate-card (Live-Bild). Vollständige Liste mit Optionen: [Supported cards](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Cards.md) (Englisch).
 - HA-Themes, Hell/Dunkel, eigene Symbolsätze.
 - Wischen zwischen Ansichten mit dem Finger, Notch mit der Zielseite; Zoom in 5-%-Stufen (X2/X2i bis 170 %),
   Titelleiste ein/aus, Startseite nach dem Aufwecken.
