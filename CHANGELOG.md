@@ -7,7 +7,7 @@ Per-card details: [changes.json](changes.json). Integration changes:
 
 - simon42 dashboards: the climate group card of the next simon42 release (`custom:simon42-climate-group-card`) is
   drawn natively; thermostats move live between heating, cooling, idle and off, with area headings when
-  "group by areas" is on (integration 2.4.7b3).
+  "group by areas" is on (integration 2.4.7b4).
 
 ## 2.54b2 (beta)
 
