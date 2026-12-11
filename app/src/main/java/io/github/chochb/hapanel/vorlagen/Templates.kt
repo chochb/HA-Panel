@@ -36,10 +36,13 @@ object Templates {
         val ids = when (entityIds) { is String -> entityIds.ifEmpty { null }?.let { org.json.JSONArray().put(it) }; is org.json.JSONArray -> entityIds; else -> null }
         p.subscription { c ->
             val payload = JSONObject().put("type", "render_template").put("template", tpl).put("strict", false).apply { vars?.let { put("variables", it) }; ids?.let { put("entity_ids", it) } }
+            // ohne report_errors schweigt HA bei einer Vorlage, die mit Fehler abbricht (kein Ergebnis, kein Fehler)
+            if (onError != null) payload.put("report_errors", true)
             val onRes: ((Boolean, JSONObject) -> Unit)? = onError?.let { e -> { ok, _ -> if (!ok) Theme.withScopes(sn) { e() } } }
             c.subscribe(payload, onRes) { ev ->
                 if (ev.has("result")) Theme.withScopes(sn) { onResult(ev.opt("result")?.let { jsText(it) } ?: "") }
-                else if (ev.has("error")) onError?.let { Theme.withScopes(sn) { it() } }
+                // Warnungen (z. B. unbekannte Variable, gerendert als leer) folgen mit Ergebnis: nur echte Fehler
+                else if (ev.has("error") && ev.optString("level") != "WARNING") onError?.let { Theme.withScopes(sn) { it() } }
             }
         }
     }

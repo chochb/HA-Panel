@@ -135,7 +135,7 @@ object ThemeCss {
     /** Ziel: Name (`ha-card`, `ha-card::before`, `.bubble-container` …) und Klassen am Ziel; null = nicht unterstützt. */
     private fun target(t: String): Pair<String, Set<String>>? {
         if (t == "host") return "host" to emptySet()
-        if (t == "ha-state-icon") return "ha-state-icon" to emptySet()
+        if (t == "ha-state-icon" || t == "ha-icon" || t == "ha-tile-icon") return t to emptySet()  // ha-icon/ha-tile-icon ab 3.0b9 (#25)
         val before = t.endsWith("::before")
         val base = t.removeSuffix("::before")
         val m = Regex("^(ha-card|ha-badge)?((?:\\.[A-Za-z0-9_-]+)*)$").find(base) ?: return null
