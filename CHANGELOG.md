@@ -9,6 +9,7 @@ Per-card details: [changes.json](changes.json). Integration changes:
 
 - Sonoff NSPanel Pro (HA-Panel-Integration#38): the proximity sensor in HA now follows the sensor. "Near" is held for at least 3 s, so that short approaches reach HA (120 Gen1 always read "free"). On the 86 Gen2 the "far" level is learned from the values, because the sensor never reaches its maximum range (it always read "near").
 - Proximity: raw value and range (and on the NSPanel Pro the learned levels) are reported to HA for diagnosis.
+- Wall Display XL: the 3.1b2 change to reading the screen state is reverted; instead the app restores its brightness when the backlight is changed from outside (the Shelly service writes the Android minimum).
 
 ## 3.1b2 (beta)
 
