@@ -264,6 +264,8 @@ class HaSlider(ctx: Context, private val onCommit: (Float) -> Unit) : View(ctx) 
     var vertical = false
     /** Eckenradius in dp (Kacheln 12, großer Regler im Dialog 36). */
     var radiusDp = HaUi.RADIUS
+    /** Griff auch bei 0 (ha-control-slider show-handle), z. B. Rollo-Position (ab 3.0b9, #25). */
+    var showHandle = false
     private var frac = 0f
     private var dragging = false
     private var downX = 0f; private var downY = 0f
@@ -295,7 +297,7 @@ class HaSlider(ctx: Context, private val onCommit: (Float) -> Unit) : View(ctx) 
         // Griff: 4 dp breiter Strich, Abstand = Hoehe/8 zum Ende der Fuellung
         val hw = context.dpf(4f); val m = height / 8f
         val x = if (g != null) (width * frac).coerceIn(m + hw / 2, width - m - hw / 2) else (width * frac - m - hw / 2).coerceAtLeast(m + hw / 2)
-        if (g != null || frac > 0f) {
+        if (g != null || showHandle || frac > 0f) {
             p.color = if (g != null) Color.WHITE else HaUi.alpha(Color.WHITE, 0.9f)
             rect.set(x - hw / 2, height * 0.25f, x + hw / 2, height * 0.75f)
             c.drawRoundRect(rect, hw, hw, p)
@@ -320,7 +322,7 @@ class HaSlider(ctx: Context, private val onCommit: (Float) -> Unit) : View(ctx) 
         c.restore()
         val hw = context.dpf(4f); val m = width / 8f
         val y = if (g != null) top.coerceIn(m + hw / 2, height - m - hw / 2) else (top + m + hw / 2).coerceAtMost(height - m - hw / 2)
-        if (g != null || frac > 0f) {
+        if (g != null || showHandle || frac > 0f) {
             p.color = if (g != null) Color.WHITE else HaUi.alpha(Color.WHITE, 0.9f)
             rect.set(width * 0.25f, y - hw / 2, width * 0.75f, y + hw / 2)
             c.drawRoundRect(rect, hw, hw, p)

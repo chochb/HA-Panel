@@ -55,9 +55,17 @@ object CoverPositionFeature : FeatureType {
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
-            slider({ a().optDouble("current_position", 0.0).toFloat() / 100f }) { fr ->
-            call("cover.set_cover_position", JSONObject().put("position", (fr * 100).roundToInt()))
-        }
+            // wie hui-cover-position-card-feature (HA 2026.12): geschlossen in der Farbe von „offen“ statt grau
+            // (--state-cover-inactive-color = openColor), Griff immer sichtbar (show-handle) – sonst fehlte bei 0 % die Spur (#25)
+            HaSlider(ctx) { fr -> call("cover.set_cover_position", JSONObject().put("position", (fr * 100).roundToInt())) }.also { s ->
+                s.showHandle = true
+                p.bind(id, own) {
+                    val st = st()
+                    s.color = if (cfgColor.isNullOrEmpty() && st != null && st.state != "unavailable" && !StateColor.isActive(id, st))
+                        StateColor.stateColor(id, EntityState("open", st.attrs)) ?: StateColor.ICON else col()
+                    s.set(if (StateColor.isActive(id, st)) a().optDouble("current_position", 0.0).toFloat() / 100f else 0f)
+                }
+            }
     } }
 }
 

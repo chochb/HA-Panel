@@ -110,6 +110,8 @@ class Panel(val act: MainActivity) : StateSource {
         val origin = subOrigin.remove(id)
         subIds.remove(id)
         if (origin == null) { AppLog.add("Abo abgelehnt: $text"); return true }
+        // fehlerhafte Vorlage (ab 3.0b9, #25): Wiederholen bringt nichts, kein Hinweis am Display
+        if (error.optString("code") == "template_error") { AppLog.add("Vorlage abgelehnt: $text"); return true }
         val (make, attempt) = origin
         if (attempt >= 6) { act.notify(text); return true }
         AppLog.add("Abo abgelehnt, neuer Versuch in 10 s: $text")

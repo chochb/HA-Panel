@@ -27,13 +27,38 @@ object Badges {
                 .put("show_name", src.opt("show_name") ?: true).apply { src.optString("color").ifEmpty { null }?.let { put("color", it) } } }
             // hui-entity-filter-badge: passende Entitäten als eigene Badges (Bedingungen wie entity-filter-Karte)
             if (card.optString("type") == "entity-filter") { filterBadges(card, p, flow); continue }
-            val v = ThemeCss.build("card-mod-badge", ThemeCss.Host("hui-" + card.optString("type").ifEmpty { "entity" } + "-badge"),
-                listOf("badge")) { badge(card, p) } ?: continue
+            val v = styled(card, p) ?: continue
             flow.addView(v)
             p.visibility(v, card.optJSONArray("visibility"), card.optString("entity").ifEmpty { null })
         }
         return flow
     }
+
+    /**
+     * Badge mit Theme-Stilen und eigenem card_mod (ab 3.0b9, #25): Symbolfarbe/-größe über `ha-icon`/`ha-state-icon`,
+     * Jinja live wie bei Karten (Variablen config/entity); scheitert die Vorlage, erscheint das Badge ohne Stil.
+     * Das Mushroom-Vorlagen-Badge wertet card_mod selbst aus.
+     */
+    private fun styled(card: JSONObject, p: Panel): View? {
+        val host = ThemeCss.Host("hui-" + card.optString("type").ifEmpty { "entity" } + "-badge")
+        fun build(c: JSONObject): View? = ThemeCss.build("card-mod-badge", host, listOf("badge")) {
+            CardMod.withIcon(CardMod.static(c)?.css?.let { CardMod.iconStyleOf(it, host) }) { badge(c, p) }
+        }
+        if (card.optString("type") == MUSH_BADGE || !CardMod.hasTemplate(card)) return build(card)
+        val box = android.widget.FrameLayout(p.act)
+        var last: String? = null
+        fun show(c: JSONObject) { val v = build(c) ?: return; box.removeAllViews(); box.addView(v) }
+        Templates.renderIds(p, CardMod.raw(card)!!, Templates.mushVars(card), null, {
+            if (last == null) { last = ""; AppLog.add("card_mod: Vorlage fehlerhaft (Badge), ohne Stil"); show(JSONObject(card.toString()).apply { remove("card_mod") }) }
+        }) { css ->
+            if (css == last) return@renderIds
+            last = css
+            show(JSONObject(card.toString()).put("card_mod", JSONObject().put("style", css)))
+        }
+        return box
+    }
+
+    private const val MUSH_BADGE = "custom:mushroom-template-badge"
 
     private fun filterBadges(cfg: JSONObject, p: Panel, flow: FlowRow) {
         val arr = cfg.optJSONArray("entities") ?: return

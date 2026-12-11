@@ -27,13 +27,19 @@ object Templates {
     /** entityIds (ab 2.27, HP-029): mushroom „entity_id“ (Text oder Liste) als entity_ids an render_template. */
     fun render(p: Panel, tpl: String, vars: JSONObject?, onResult: (String) -> Unit) = renderIds(p, tpl, vars, null, onResult)
 
-    fun renderIds(p: Panel, tpl: String, vars: JSONObject?, entityIds: Any?, onResult: (String) -> Unit) {
+    fun renderIds(p: Panel, tpl: String, vars: JSONObject?, entityIds: Any?, onResult: (String) -> Unit) = renderIds(p, tpl, vars, entityIds, null, onResult)
+
+    /** [onError] (ab 3.0b9, #25): HA lehnt die Vorlage ab (template_error) oder meldet einen Fehler beim Neuberechnen. */
+    fun renderIds(p: Panel, tpl: String, vars: JSONObject?, entityIds: Any?, onError: (() -> Unit)?, onResult: (String) -> Unit) {
         if (!TemplateText.isTemplate(tpl)) { onResult(tpl); return }
         val sn = Theme.snapshot()
         val ids = when (entityIds) { is String -> entityIds.ifEmpty { null }?.let { org.json.JSONArray().put(it) }; is org.json.JSONArray -> entityIds; else -> null }
         p.subscription { c ->
-            c.subscribe(JSONObject().put("type", "render_template").put("template", tpl).put("strict", false).apply { vars?.let { put("variables", it) }; ids?.let { put("entity_ids", it) } }) { ev ->
+            val payload = JSONObject().put("type", "render_template").put("template", tpl).put("strict", false).apply { vars?.let { put("variables", it) }; ids?.let { put("entity_ids", it) } }
+            val onRes: ((Boolean, JSONObject) -> Unit)? = onError?.let { e -> { ok, _ -> if (!ok) Theme.withScopes(sn) { e() } } }
+            c.subscribe(payload, onRes) { ev ->
                 if (ev.has("result")) Theme.withScopes(sn) { onResult(ev.opt("result")?.let { jsText(it) } ?: "") }
+                else if (ev.has("error")) onError?.let { Theme.withScopes(sn) { it() } }
             }
         }
     }

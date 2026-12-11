@@ -44,17 +44,22 @@ object Cards {
             return v
         }
         // ab 3.0b6 (Issue #25): card_mod mit Jinja – HA rendert die Vorlage live, die Karte wird mit dem Ergebnis neu
-        // gebaut (statischer Stil, eigene Abos der Karte bleiben je Aufbau); vorher eine leere Hülle an ihrer Stelle
+        // gebaut (statischer Stil, eigene Abos der Karte bleiben je Aufbau); vorher eine leere Hülle an ihrer Stelle.
+        // ab 3.0b9: Variablen wie card-mod (config, entity); scheitert die Vorlage, erscheint die Karte ohne Stil
         if (CardMod.hasTemplate(card)) {
             val box = android.widget.FrameLayout(p.act)
             var last: String? = null
-            Templates.render(p, CardMod.raw(card)!!) { css ->
-                if (css == last) return@render
-                last = css
-                val c2 = JSONObject(card.toString()).put("card_mod", JSONObject().put("style", css))
-                val v = create(c2, p) ?: return@render
+            fun show(c2: JSONObject) {
+                val v = create(c2, p) ?: return
                 box.removeAllViews()
                 box.addView(v, android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT))
+            }
+            Templates.renderIds(p, CardMod.raw(card)!!, Templates.mushVars(card), null, {
+                if (last == null) { last = ""; AppLog.add("card_mod: Vorlage fehlerhaft (${card.optString("type")}), Karte ohne Stil"); show(JSONObject(card.toString()).apply { remove("card_mod") }) }
+            }) { css ->
+                if (css == last) return@renderIds
+                last = css
+                show(JSONObject(card.toString()).put("card_mod", JSONObject().put("style", css)))
             }
             return box
         }

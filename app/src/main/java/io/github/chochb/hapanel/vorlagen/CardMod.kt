@@ -11,10 +11,12 @@ import org.json.JSONObject
  * --card-background-color, --primary-text-color, --secondary-text-color, --card-mod-icon-color, --mush-rgb-<farbe>).
  */
 object CardMod {
-    class Style(val css: String, host: ThemeCss.Host = ThemeCss.Host("")) {
-        private val src = if (css.contains('{')) css else "ha-card { $css }"
+    class Style(raw: String, host: ThemeCss.Host = ThemeCss.Host("")) {
+        /** Gerenderter Stil mit aufgelöstem `ha-tile-info$`-Teil (immer mit Selektoren). */
+        val css: String = expand(raw)
+        private val src = css
         private val card = ThemeCss.styleOf(src, host, "ha-card")
-        private val iconSt = ThemeCss.styleOf(src, host, "ha-state-icon")
+        private val iconSt = ICON_TARGETS.map { ThemeCss.styleOf(src, host, it) }.let { l -> ThemeCss.Style(l.fold(emptyMap()) { a, b -> a + b.vars }, l.fold(emptyMap()) { a, b -> a + b.props }) }
         /** Variablen von `:host`, `ha-card` und `ha-state-icon` (spätere Ziele überschreiben). */
         val vars: Map<String, String> = LinkedHashMap<String, String>().also { it.putAll(card.vars); it.putAll(iconSt.vars) }
         val noBorder: Boolean = card.props["border"]?.let { it == "none" || it.startsWith("0") } == true
@@ -51,7 +53,7 @@ object CardMod {
             card.props["font-weight"]?.let { tv.typeface = Theme.typeface(Theme.fw(it, 400)) }
         }
         val secondary: Int? get() = varColor("secondary-text-color")
-        val icon: Int? get() = varColor("card-mod-icon-color") ?: color(iconSt.props["color"])
+        val icon: Int? get() = varColor("card-mod-icon-color") ?: color(iconSt.vars["tile-icon-color"]) ?: color(iconSt.props["color"])
 
         /** Mushroom-Farbname mit überschriebenem --mush-rgb-<name> ("r, g, b"). */
         fun mushColor(name: String): Int? = vars["mush-rgb-$name"]?.let { color("rgb($it)") }
@@ -62,20 +64,64 @@ object CardMod {
 
     private val LOCAL_VAR = Regex("var\\(\\s*--([a-zA-Z0-9_-]+)\\s*\\)")
 
+    /** Symbol-Ziele in card_mod (ab 3.0b9, #25: ha-icon, ha-tile-icon); spätere überschreiben frühere. */
+    val ICON_TARGETS = listOf("ha-icon", "ha-state-icon", "ha-tile-icon")
+
     fun raw(card: JSONObject): String? = when (val cm = card.opt("card_mod")) {
         is JSONObject -> when (val s = cm.opt("style")) {
             is String -> s
-            is JSONObject -> s.optString(".", "").ifEmpty { s.optString("ha-card", "") }.ifEmpty { null }
+            is JSONObject -> {
+                val main = s.optString(".", "").ifEmpty { s.optString("ha-card", "") }
+                // Shadow-Teil erst nach dem Rendern auflösen (Jinja darin enthält geschweifte Klammern)
+                val info = s.optString("ha-tile-info$", "").trim()
+                (main + if (info.isEmpty()) "" else "\n$TILE_INFO_MARK\n$info").trim().ifEmpty { null }
+            }
             else -> null
         }
         else -> null
+    }
+
+    private const val TILE_INFO_MARK = "/*ha-tile-info$*/"
+
+    /** Stil (gerendert) → CSS mit Selektoren; `ha-tile-info$`-Teil als Variablen an `ha-card`. */
+    internal fun expand(css: String): String {
+        val i = css.indexOf(TILE_INFO_MARK)
+        val main = (if (i < 0) css else css.substring(0, i)).trim()
+        val mainSrc = if (main.isEmpty() || main.contains('{')) main else "ha-card { $main }"
+        val info = if (i < 0) "" else tileInfo(css.substring(i + TILE_INFO_MARK.length))
+        return if (info.isEmpty()) mainSrc else "$mainSrc\nha-card { $info }".trim()
+    }
+
+    private val INFO_RULE = Regex("\\.(primary|secondary)\\s*\\{([^}]*)\\}")
+
+    /**
+     * `ha-tile-info$` (Shadow-DOM der Tile-Beschriftung, ab 3.0b9, #25): `.primary`/`.secondary` mit color,
+     * font-size, font-weight als Variablen wie in ha-tile-info (--tile-info-primary-color …). Jinja bleibt erhalten.
+     */
+    internal fun tileInfo(css: String): String {
+        if (css.isBlank()) return ""
+        val out = StringBuilder()
+        for (m in INFO_RULE.findAll(css)) {
+            val part = m.groupValues[1]
+            for (d in m.groupValues[2].split(';')) {
+                val i = d.indexOf(':'); if (i < 0) continue
+                val k = d.substring(0, i).trim(); val v = d.substring(i + 1).trim()
+                if (v.isEmpty()) continue
+                when (k) {
+                    "color" -> out.append("--tile-info-$part-color: $v; ")
+                    "font-size", "font-weight", "line-height" -> out.append("--ha-tile-info-$part-$k: $v; ")
+                }
+            }
+        }
+        return out.toString().trim()
     }
 
     /** Stil sofort (ohne Vorlage) bzw. bei jeder Änderung der Vorlage; ohne card_mod nie. */
     fun watch(card: JSONObject, p: Panel, onStyle: (Style) -> Unit) {
         val css = raw(card) ?: return
         val host = ThemeCss.cardHost(card)
-        Templates.render(p, css) { onStyle(Style(it, host)) }
+        // ab 3.0b9 (#25): Variablen wie card-mod im Browser (config = Kartenkonfiguration, entity)
+        Templates.render(p, css, Templates.mushVars(card)) { onStyle(Style(it, host)) }
     }
 
     /** Enthält der card_mod-Stil eine Jinja-Vorlage? */
@@ -93,8 +139,11 @@ object CardMod {
 
     fun iconStyleOf(css: String, host: ThemeCss.Host): IconStyle? {
         val src = if (css.contains('{')) css else "ha-card { $css }"
-        val st = ThemeCss.styleOf(src, host, "ha-state-icon")
-        val color = (st.vars["card-mod-icon-color"] ?: st.props["color"])?.let { Theme.parse(it) }
+        // ab 3.0b9 (#25): auch `ha-icon` (Badges, Buttons) und `ha-tile-icon` (Tile, --tile-icon-color); spätere gewinnen
+        val vars = HashMap<String, String>(); val props = HashMap<String, String>()
+        for (t in ICON_TARGETS) ThemeCss.styleOf(src, host, t).let { vars.putAll(it.vars); props.putAll(it.props) }
+        val st = ThemeCss.Style(vars, props)
+        val color = (st.vars["card-mod-icon-color"] ?: st.vars["tile-icon-color"] ?: st.props["color"])?.let { Theme.parse(it) }
         val opacity = st.props["opacity"]?.let { opacity(it) }
         val size = st.vars["mdc-icon-size"] ?: st.props["--mdc-icon-size"]
         var blur: Float? = null; var glow: Int? = null

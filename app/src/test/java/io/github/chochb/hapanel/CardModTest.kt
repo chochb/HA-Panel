@@ -31,4 +31,23 @@ class CardModTest {
         val r = ThemeCss.build("card-mod-card-test-none", ThemeCss.cardHost(card), listOf("ha-card"), s.css) { ThemeCss.prop("ha-card", "border") }
         assertEquals("none", r)
     }
+
+    /** #25 (3.0b9): `ha-tile-info$` wird nach dem Rendern zu Variablen an ha-card (Jinja mit Klammern bleibt heil). */
+    @Test fun tileInfoShadowPart() {
+        val card = JSONObject("""{"type":"tile","card_mod":{"style":{".":"ha-card { border: none }","ha-tile-info$":".primary { color: {{ 'red' }}; font-size: 18px } .secondary { color: gray }"}}}""")
+        val raw = CardMod.raw(card)!!
+        assertEquals(true, CardMod.hasTemplate(card))
+        // Ergebnis von HA: Jinja ersetzt
+        val s = CardMod.Style(raw.replace("{{ 'red' }}", "red"), ThemeCss.cardHost(card))
+        assertEquals("red", s.vars["tile-info-primary-color"])
+        assertEquals("18px", s.vars["ha-tile-info-primary-font-size"])
+        assertEquals("gray", s.vars["tile-info-secondary-color"])
+        assertEquals(true, s.noBorder)
+    }
+
+    @Test fun tileInfoOnlyAndPlainMain() {
+        assertEquals("ha-card { --tile-info-primary-color: blue; }", CardMod.expand("/*ha-tile-info$*/ .primary { color: blue }"))
+        assertEquals("ha-card { border: none }", CardMod.expand("border: none"))
+        assertEquals("", CardMod.tileInfo(".icon { color: red }"))
+    }
 }

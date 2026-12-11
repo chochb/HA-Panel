@@ -99,14 +99,14 @@ object TileCard : CardType {
         val iconBg = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL }
         val icon = IconView(ctx, 36, false).apply { setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 24f); background = iconBg }
         val name = TextView(ctx).apply {
-            haFont("var(--ha-tile-info-primary-font-size, var(--ha-font-size-m))", 14f); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            haFont("var(--ha-tile-info-primary-font-size, var(--ha-font-size-m))", 14f); setTextColor(Theme.color("tile-info-primary-color", C.TEXT)); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             typeface = Theme.typeface(Theme.fw("var(--ha-tile-info-primary-font-weight, var(--ha-font-weight-medium))", 500)); letterSpacing = 0.1f / 14f
             includeFontPadding = false; setLineSpacing(0f, 1f)
             haLine("var(--ha-tile-info-primary-line-height, var(--ha-line-height-normal))")
             gravity = if (vertical) Gravity.CENTER else Gravity.START or Gravity.CENTER_VERTICAL
         }
         val state = TextView(ctx).apply {
-            haFont("var(--ha-tile-info-secondary-font-size, var(--ha-font-size-s))", 12f, "var(--ha-tile-info-secondary-font-weight, var(--ha-font-weight-normal))"); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            haFont("var(--ha-tile-info-secondary-font-size, var(--ha-font-size-s))", 12f, "var(--ha-tile-info-secondary-font-weight, var(--ha-font-weight-normal))"); setTextColor(Theme.color("tile-info-secondary-color", C.TEXT)); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             letterSpacing = 0.4f / 12f; includeFontPadding = false
             haLine("var(--ha-tile-info-secondary-line-height, var(--ha-line-height-condensed))")
             gravity = if (vertical) Gravity.CENTER else Gravity.START
@@ -208,7 +208,7 @@ object TileCard : CardType {
             val col = StateColor.tileColor(id, st, cfgColor)
             icon.set(iconCfg ?: Icons.forEntity(id, st), col, false)
             // ha-tile-icon: Hintergrund nur bei interaktivem Symbol (Standard: toggle-fähige Domänen wie HA DOMAINS_TOGGLE), HP-105
-            iconBg.setColor(if (iconInteractive) HaUi.mul(col, 0.2f) else android.graphics.Color.TRANSPARENT)
+            iconBg.setColor(if (iconInteractive) HaUi.mul(icon.currentTextColor, 0.2f) else android.graphics.Color.TRANSPARENT)  // inkl. card_mod-Farbe (#25)
             val b = TileBadge.of(id, st)
             if (b == null) badge.visibility = View.GONE
             else { badge.visibility = View.VISIBLE; badge.text = Mdi.glyph(b.first); badgeBg.setColor(b.second) }

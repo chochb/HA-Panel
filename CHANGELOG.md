@@ -3,6 +3,17 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.0b9 (beta)
+
+- card_mod templates ([#25](https://github.com/chochb/HA-Panel/issues/25)): `config` (the card's configuration, e.g.
+  `config.entity`) and `entity` are available like in card-mod. A template Home Assistant rejects no longer leaves an
+  empty space: the card is shown without its style.
+- card_mod on badges (`entity`, `shortcut`, `state-label`): icon colour, size, opacity and glow via `ha-icon` /
+  `ha-state-icon`, with Jinja.
+- card_mod on tiles: `ha-tile-icon` (`color`, `--tile-icon-color`) and `ha-tile-info$` (`.primary` / `.secondary`:
+  `color`, `font-size`, `font-weight`).
+- Cover position feature: a closed cover (0 %) shows the track in the "open" colour and the handle, like Home Assistant.
+
 ## 3.0b8 (beta)
 
 - Card packages removed (HP-136): no more download from the catalog or from `/config/www/hapanel/cards/`.
