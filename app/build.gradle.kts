@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.chochb.hapanel"
         minSdk = 24
         targetSdk = 36
-        versionCode = 382
-        versionName = "3.0rc1"
+        versionCode = 383
+        versionName = "3.0"
         // ab 1.94 (HP-085): Mel-Frontend fürs Aktivwort als native Bibliothek; X2/XL 32 Bit, X2i 64 Bit
         // ab 2.25: Architekturen über splits (unten); cmake baut nur diese beiden
         externalNativeBuild { cmake { cppFlags("-std=c++17"); abiFilters(*abis.toTypedArray()) } }

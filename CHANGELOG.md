@@ -3,6 +3,42 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.0
+
+Major release: everything since 2.53. Some features need integration 3.0.0.
+
+### New features
+
+- **Screensaver gestures**: swipe left/right for the next/previous photo, up to the dashboard, down to turn the screen off, double tap pauses (small pause mark); two-finger swipe down starts the screensaver. Gestures also work when the swipe starts on an entity or badge.
+- **Live activities in the screensaver**: swipe a badge or activity away (it follows the finger), swipe the expanded activity to collapse it, tap it to open its card or entity pop-up; the same mute/delete and hold options as on the dashboard. Widgets covered by live badges slide aside.
+- **Cards in notifications**: `data.card` opens as a pop-up when the notification is tapped (`card_size`, `popup: true`).
+- **History**: the display reports what switched the screen, the screensaver or the local thermostat and why; actions from the display name the display in Home Assistant's logbook and *What happened*.
+- **Touch sound**: short click when tapping controls, with its own volume slider in the device settings; works in silent ringer mode.
+- **card_mod on all native cards**: background (also `linear-gradient`), border (width, colour, dashed/dotted), radius, shadow, opacity and CSS variables; Jinja templates rendered live; icon styling via `ha-state-icon`, `ha-icon` and `ha-tile-icon`; tile text via `ha-tile-info`; `config` and `entity` variables like card-mod (#25).
+- **simon42 climate group card** drawn natively (live regrouping by heating, cooling, idle, off).
+- **Grafit `palette: ha`** uses the Home Assistant theme colours.
+
+### Improvements
+
+- **Screensaver readability adapts to the photo**: brightness measured under every element, soft backdrop in the element's shape, stronger on bright photos, text shadows, analog clock with light hands and an adaptive disc.
+- **Screensaver info entities**: multi-line layout and a name per entity.
+- **Live badges**: tapping a badge expands the live activity; holding it shows the entity. On by default in the screensaver.
+- Switching the display on lifts the "only when someone is present" lock for live activities until it goes off.
+- **Text fields in M3 pop-ups**: dictation microphone, the keyboard no longer covers the pop-up, no full-screen white text box.
+- M3 departures card: `hero_time_format` and 12/24-hour clock (m3-cards 2.16).
+- Self-check: the hardware report includes the clock and time zone.
+- Card packages removed; the Home Connect cards are built in and work as before.
+- README shorter, all device types on equal footing.
+
+### Optimisations
+
+- Grafit dashboard: a tapped key switches at once and the live answer confirms it; live answers only rebuild the regions that changed.
+
+### Bug fixes
+
+- A card_mod template Home Assistant rejects no longer leaves an empty space; the card is shown without its style (#25).
+- A closed cover (0 %) shows the position track and handle like Home Assistant.
+
 ## 3.0rc1 (beta)
 
 - Actions from the display (switching a light, a scene, a script …) name the display in Home Assistant: the logbook and
