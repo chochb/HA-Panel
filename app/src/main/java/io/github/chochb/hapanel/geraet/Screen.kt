@@ -696,8 +696,10 @@ object Screen : SensorEventListener {
     override fun onAccuracyChanged(s: Sensor?, a: Int) {}
 
     fun state(): JSONObject {
-        // ohne eigenen Bildschirmschoner: Stand aus der Datei lesen
-        if (!enabled) read()?.let { on = it > 0 }
+        // ohne eigenen Bildschirmschoner: Stand aus der Datei lesen. Ab 3.1b2: nicht, wenn die App selbst ausgeschaltet
+        // hat (current 0) – Android hält die Hintergrundbeleuchtung am XL auf seinem Minimum (Datei liest 1), sonst galt
+        // der Bildschirm bei jedem set_screen (z. B. light.turn_off im Abwesend-Skript) still als „an“ und der Schoner kam.
+        if (!enabled && current != 0) read()?.let { on = it > 0 }
         return stateJson()
     }
 
