@@ -32,6 +32,8 @@ import java.lang.ref.WeakReference
  * sie nur die geänderten Karten (dashboard_live). Die App zeichnet das HTML mit dem kleinen Vokabular von Grafit
  * nativ nach (Farben und Maße aus base.css, room.css, keys.css, glance.css). Ohne `hp` bleibt der Platzhalter.
  */
+private const val CAM_REFRESH_MS = 10_000L
+
 object Grafit {
     /** Live-Karten nach Dashboard und Schlüssel (schwach gehalten: ein neu gebautes Dashboard ersetzt sie). */
     private val live = HashMap<String, WeakReference<GrafitView>>()
@@ -218,7 +220,7 @@ object GHtml {
 
 /** Kartentypen grafit-room/-card/-glance/-media/-key: eine native Ansicht je Karte, aus hp. */
 object GrafitCardType : CardType {
-    override val types = setOf("custom:grafit-room", "custom:grafit-card", "custom:grafit-glance", "custom:grafit-media", "custom:grafit-key")
+    override val types = setOf("custom:grafit-room", "custom:grafit-card", "custom:grafit-glance", "custom:grafit-media", "custom:grafit-key", "custom:grafit-cameras")
 
     // ab 2.44: der Integration melden (sonst prüft sie die Karten als „geht nicht“). Schlüssel wie die Grafit-Strategie sie
     // erzeugt; gezeichnet wird nur aus hp (die Integration rechnet die Regionen mit dem Original-Code der Karte).
@@ -229,6 +231,8 @@ object GrafitCardType : CardType {
         "custom:grafit-glance" to listOf("topic"),
         "custom:grafit-media" to listOf("entity", "entities"),
         "custom:grafit-key" to listOf("entity", "name", "icon", "tap"),
+        // Grafit 0.1.2 (#45): Kamerabilder je Raum; Plan-Schlüssel wie die Strategie sie mitgibt
+        "custom:grafit-cameras" to listOf("area", "floor", "hide", "cameras", "include", "exclude", "switches", "areas", "layout", "favorites_auto", "screen", "language", "palette", "font"),
     )
     override val specs = keys.mapValues { (_, k) -> org.json.JSONObject().put("keys", org.json.JSONArray(common + k)).toString() }
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
@@ -544,8 +548,89 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
         super.onMeasure(ws, hs)
     }
 
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); if (clock != null) { removeCallbacks(tick); post(tick) } }
-    override fun onDetachedFromWindow() { removeCallbacks(tick); super.onDetachedFromWindow() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); if (clock != null) { removeCallbacks(tick); post(tick) }
+        if (camPics.isNotEmpty()) { removeCallbacks(camTick); postDelayed(camTick, CAM_REFRESH_MS) } }
+    override fun onDetachedFromWindow() { removeCallbacks(tick); removeCallbacks(camTick); super.onDetachedFromWindow() }
+
+    // ---------- grafit-cameras (0.1.2, #45): Standbild je Kamera, alle 10 s neu, solange die Karte zu sehen ist ----------
+    private val camPics = LinkedHashMap<String, ImageView>()
+    private var camN = 0L
+    private val camTick = object : Runnable {
+        override fun run() {
+            val r = android.graphics.Rect()
+            if (isShown && getGlobalVisibleRect(r) && p.act.hasWindowFocus()) { camN++; for ((id, iv) in camPics) camLoad(id, iv) }
+            postDelayed(this, CAM_REFRESH_MS)
+        }
+    }
+
+    /** Bild-URL wie camPic (73-cameras.js): entity_picture des aktuellen Zustands (Token wechselt), Breite in 160er-Stufen, Zähler gegen den Cache. */
+    private fun camUrl(id: String, wPx: Int): String? {
+        val st = p.state(id) ?: return null
+        if (st.state == "unavailable") return null
+        val pic = st.attrs.optString("entity_picture").takeIf { it.startsWith("/") && !it.startsWith("//") } ?: return null
+        val extra = ArrayList<String>()
+        if (wPx > 0 && pic.startsWith("/api/camera_proxy/")) extra += "width=${minOf(1280, (wPx + 159) / 160 * 160)}"
+        if (camN > 0) extra += "grafit_t=$camN"
+        return if (extra.isEmpty()) pic else pic + (if ('?' in pic) "&" else "?") + extra.joinToString("&")
+    }
+
+    private fun camLoad(id: String, iv: ImageView) {
+        val w = iv.width.takeIf { it > 0 } ?: ctx.dpi(320)
+        val url = camUrl(id, w)
+        if (url == null) { iv.setImageDrawable(null); return }
+        Images.load(url, iv, w, false) {}
+    }
+
+    /** section.cams: Überschrift, Gruppen je Raum (h3.cam-gh) oder eine Liste, Kacheln ab 240 dp (cameras.css). */
+    private fun cams(n: GHtml.N): View {
+        camPics.clear()
+        val box = LinearLayout(ctx).apply { orientation = VERTICAL }
+        n.find { it.has("cam-h") }?.let { box.addView(tv(Style(sp = 19f, weight = 650, color = pal.ink)).apply { text = it.txt().trim() }, lp(0)) }
+        n.find { it.has("cam-e") }?.let { box.addView(tv(Style(color = pal.gr)).apply { text = it.txt().trim() }, lp(ctx.dpi(8))) }
+        fun list(ul: GHtml.N): View {
+            val g = M3Flow(ctx, ctx.dpi(12), ctx.dpi(12), ctx.dpi(240))
+            ul.all({ it.tag == "button" && it.has("cam") }).forEach { g.addView(camTile(it)) }
+            return g
+        }
+        val groups = n.all({ it.has("cam-g") })
+        if (groups.isEmpty()) n.find { it.has("cam-l") }?.let { box.addView(list(it), lp(ctx.dpi(8))) }
+        else groups.forEachIndexed { i, g ->
+            g.find { it.has("cam-gh") }?.let { box.addView(tv(Style(sp = 14.7f, weight = 600, color = pal.gr)).apply { text = it.txt().trim() }, lp(ctx.dpi(if (i == 0) 8 else 20))) }
+            g.find { it.has("cam-l") }?.let { box.addView(list(it), lp(ctx.dpi(8))) }
+        }
+        if (camPics.isNotEmpty() && isAttachedToWindow) { removeCallbacks(camTick); postDelayed(camTick, CAM_REFRESH_MS) }
+        return box
+    }
+
+    private fun camTile(b: GHtml.N): View {
+        val id = b.a["data-p"] ?: ""
+        val tile = LinearLayout(ctx).apply {
+            orientation = VERTICAL
+            background = GradientDrawable().apply { setColor(pal.cap); cornerRadius = ctx.dpf(8f); setStroke(ctx.dpi(1), pal.line) }
+            clipToOutline = true
+            b.a["aria-label"]?.let { contentDescription = it }
+            setOnClickListener { if (id.isNotEmpty()) CameraFull.show(p, id) }
+        }
+        b.find { it.has("cam-pic") }?.let { picN ->
+            val pic = object : FrameLayout(ctx) {
+                override fun onMeasure(w: Int, h: Int) { super.onMeasure(w, MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(w) * 9 / 16, MeasureSpec.EXACTLY)) }
+            }.apply { setBackgroundColor(pal.lineS) }
+            pic.addView(IconView(ctx, 28, false).apply { gravity = Gravity.CENTER; set("mdi:cctv", pal.tick, false) }, FrameLayout.LayoutParams(-1, -1))
+            if (picN.find { it.tag == "img" } != null) {
+                val iv = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+                pic.addView(iv, FrameLayout.LayoutParams(-1, -1))
+                camPics[id] = iv
+                iv.post { camLoad(id, iv) }
+            }
+            tile.addView(pic, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        }
+        val cap = LinearLayout(ctx).apply { orientation = HORIZONTAL; gravity = Gravity.BOTTOM; setPadding(ctx.dpi(12), ctx.dpi(10), ctx.dpi(12), ctx.dpi(10)) }
+        cap.addView(tv(Style(weight = 600, color = pal.ink, lines = 2)).apply { text = b.find { it.has("cam-n") }?.txt()?.trim() ?: "" }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        cap.addView(tv(Style(sp = 14.7f, color = pal.gr)).apply { text = b.find { it.has("cam-s") }?.txt()?.trim() ?: ""; maxLines = 1 }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = ctx.dpi(12) })
+        if (tile.childCount > 0) tile.addView(View(ctx).apply { setBackgroundColor(pal.lineS) }, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(1)))
+        tile.addView(cap, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        return tile
+    }
 
     fun bind(n: JSONObject) {
         hp = n
@@ -706,6 +791,7 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
         val top = if (parent.childCount > 0) ctx.dpi(8) else 0
         when {
             n.tag == "main" && n.has("mu") -> parent.addView(media(n), lp(top))
+            n.has("cams") -> parent.addView(cams(n), lp(top))
             n.tag == "svg" -> { if (n.text?.contains("class=\"wi") == true) parent.addView(svg(n.text, 40, pal.ink), LayoutParams(ctx.dpi(40), ctx.dpi(40)).apply { topMargin = top }) }
             n.tag == "button" && n.a["data-a"] == "key" -> parent.addView(key(n), lp(top))
             n.has("rm-grid") || n.has("homekeys") || n.has("gk") || (n.has("keys") && n.find { it.a["data-a"] == "key" } != null) -> {
@@ -773,7 +859,11 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
         val row = LinearLayout(ctx).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(32) }
         val title = n.find { it.has("rm-title") }
         val read = n.find { it.has("rm-read") }
-        row.addView(tv(Style(sp = 19f, weight = 650, color = pal.ink)).apply { text = title?.txt()?.trim() ?: "" }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        // Grafit 0.1.2 (#5): Name und Messwert führen in den Raum (Link zur Raumansicht bzw. Blatt), Pfeil hinter dem Namen
+        val open = n.find { it.has("rm-open") }
+        val name = (title?.txt()?.trim() ?: "") + if (open != null) " ›" else ""
+        row.addView(tv(Style(sp = 19f, weight = 650, color = pal.ink)).apply { text = name }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        if (open != null) row.setOnClickListener { action(open.a["data-a"], open.a["data-p"]) }
         if (read != null) row.addView(tv(Style(sp = 14.5f, weight = 600, color = pal.ink)).apply { text = read.txt().trim(); maxLines = 1 }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = ctx.dpi(12) })
         parent.addView(row, lp(0))
     }
@@ -1249,7 +1339,34 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
             "nav" -> param?.let { navTo(it) }
             "room-more" -> param?.let { navTo("room-$it") }
             "key" -> param?.let { tap(it) }
+            "batteries" -> batteries()
+            "cam-open" -> param?.let { CameraFull.show(p, it) }
         }
+    }
+
+    /** Grafit 0.1.2: „N Batterien schwach“ öffnet die Liste je Gerät (batterySheet, von der Integration als hp.batteries mitgerechnet). */
+    private fun batteries() {
+        val b = hp.optJSONObject("batteries") ?: return
+        val dlg = M3SheetDialog(p, card, b.optString("title"), "mdi:battery-alert-variant-outline", pal.warn)
+        val cap = b.optString("cap")
+        if (cap.isNotEmpty()) dlg.content.addView(dlg.text(cap))
+        val root = GHtml.parse(b.optString("html"))
+        root.find { it.has("bt-empty") }?.let { dlg.content.addView(dlg.text(it.txt().trim())) }
+        for (r in root.all({ it.has("bt-row") })) {
+            val id = r.a["data-p"] ?: continue
+            val row = LinearLayout(ctx).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(56)
+                setPadding(0, ctx.dpi(6), 0, ctx.dpi(6)); r.a["aria-label"]?.let { contentDescription = it }
+                setOnClickListener { dlg.dismiss(); MoreInfo.show(p, id) } }
+            val tx = LinearLayout(ctx).apply { orientation = VERTICAL }
+            tx.addView(M3.text(ctx, 15f, 600, C.TEXT).apply { text = r.find { it.has("bt-n") }?.txt()?.trim() ?: id })
+            val sub = listOfNotNull(r.find { it.has("bt-a") }?.txt()?.trim(), r.find { it.has("bt-ty") }?.txt()?.trim()).filter { it.isNotEmpty() }.joinToString(" · ")
+            if (sub.isNotEmpty()) tx.addView(M3.text(ctx, 13f, 400, C.TEXT).apply { text = sub; alpha = 0.65f })
+            row.addView(tx, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(M3.text(ctx, 15f, 600, pal.warn).apply { text = r.find { it.has("bt-v") }?.txt()?.trim() ?: "" }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = ctx.dpi(12) })
+            if (dlg.content.childCount > 0) dlg.content.addView(View(ctx).apply { setBackgroundColor(M3.tint(C.TEXT, 10f)) }, LayoutParams(LayoutParams.MATCH_PARENT, ctx.dpi(1)))
+            dlg.content.addView(row, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        }
+        dlg.show()
     }
 
     private fun navTo(path: String) {

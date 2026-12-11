@@ -16,7 +16,7 @@ import java.util.Calendar
  */
 object M3CostCard : CardType {
     override val types = setOf("custom:m3-cost-card")
-    override val specs = mapOf("custom:m3-cost-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "base_fee", "budget", "card_background", "card_version", "corners", "currency", "daily_fee", "detail_mode", "entity", "glass_background", "icon", "name", "notify_automation_id", "notify_budget_percent", "notify_cost_entity", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "period", "price", "price_entity", "price_quantity_factor", "price_source", "price_unit", "price_unit_label", "radius", "secondary_text_color", "show_comparison", "show_projection", "statistic_type", "subtitle", "text_color"]}""")
+    override val specs = mapOf("custom:m3-cost-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "base_fee", "budget", "card_background", "card_version", "corners", "currency", "currency_position", "daily_fee", "daily_fee_entity", "detail_mode", "entity", "export_compensation", "glass_background", "icon", "name", "notify_automation_id", "notify_budget_percent", "notify_cost_entity", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "period", "price", "price_entity", "price_quantity_factor", "price_source", "price_unit", "price_unit_label", "radius", "secondary_text_color", "show_comparison", "show_projection", "statistic_type", "subtitle", "text_color"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
     private const val DAY = 86_400_000L
@@ -53,9 +53,15 @@ object M3CostCard : CardType {
         val icon = IconView(ctx, 26, false).apply { gravity = Gravity.CENTER }
         val label = M3.text(ctx, 12f, 400).apply { alpha = 0.6f }
         val amount = M3.text(ctx, 32f, 700).apply { includeFontPadding = false }
+        // export_compensation (2.17, #133): Zeile „Bezug … · Einspeisung −…“ unter dem Betrag
+        val breakdown = M3.text(ctx, 12f, 400).apply { alpha = 0.6f; fontFeatureSettings = "tnum"; visibility = View.GONE }
+        var importSoFar: Double? = null; var exportSoFar: Double? = null
+        val symBefore = card.optString("currency_position") == "before"
+        /** daily_fee_entity (2.17, #124): feste Gebühr je Tag aus dem Sensor, sonst daily_fee. */
+        fun dailyFee(): Double = M3.str(card, "daily_fee_entity")?.let { p.state(it)?.state?.toDoubleOrNull() }?.takeIf { it.isFinite() } ?: card.optDouble("daily_fee", 0.0)
         val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             addView(FrameLayout(ctx).apply { background = iconBg; addView(icon, FrameLayout.LayoutParams(-1, -1)) }, LinearLayout.LayoutParams(ctx.dpi(52), ctx.dpi(52)))
-            addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(label); addView(amount) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(14) }) }
+            addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; addView(label); addView(amount); addView(breakdown) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(14) }) }
         val chips = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         val bars = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM }
         val bubble = M3.text(ctx, 11f, 600).apply { setPadding(ctx.dpi(8), ctx.dpi(3), ctx.dpi(8), ctx.dpi(3)); visibility = View.GONE }
@@ -116,7 +122,12 @@ object M3CostCard : CardType {
                 "year" -> M3.t(ctx, "cost_subtitle_year").replace("{year}", "${s.get(Calendar.YEAR)}")
                 else -> M3.t(ctx, "cost_subtitle_month").replace("{month}", monthName + yr) }
             val txt = if (loaded) money(Math.abs(total)).replace(sym, "").trim() else "–"
-            amount.text = android.text.SpannableStringBuilder(txt).apply { if (loaded) { val i = length; append(sym); setSpan(android.text.style.AbsoluteSizeSpan(16, true), i, length, 0) } }
+            amount.text = android.text.SpannableStringBuilder(txt).apply { if (loaded) {
+                if (symBefore) { insert(0, sym); setSpan(android.text.style.AbsoluteSizeSpan(16, true), 0, sym.length, 0) }
+                else { val i = length; append(sym); setSpan(android.text.style.AbsoluteSizeSpan(16, true), i, length, 0) } } }
+            val imp = importSoFar; val exp = exportSoFar
+            breakdown.visibility = if (loaded && imp != null && exp != null) View.VISIBLE else View.GONE
+            if (imp != null && exp != null) breakdown.text = M3.t(ctx, "cost_export_breakdown").replace("{import}", money(imp)).replace("{export}", money(exp))
             amount.setTextColor(if (credit) M3.OK else C.TEXT)
             // Chips
             chips.removeAllViews()
@@ -138,18 +149,19 @@ object M3CostCard : CardType {
             // Balken
             if (period != "day") {
                 val avg = if (elapsed > 0) total / elapsed else 0.0
-                val mx = maxOf(buckets.maxOrNull() ?: 0.0, avg, 0.01)
+                val mx = maxOf(buckets.maxOfOrNull { Math.abs(it) } ?: 0.0, avg, 0.01)
                 bars.removeAllViews()
                 for (i in 0 until tot) {
                     val fut = i >= elapsed; val cur0 = i == elapsed - 1
                     val v = if (fut) avg else buckets.getOrElse(i) { 0.0 }
-                    val h = Math.max(ctx.dpi(5), (Math.min(1.0, v / mx) * ctx.dpi(76)).toInt())
+                    val h = Math.max(ctx.dpi(5), (Math.min(1.0, Math.abs(v) / mx) * ctx.dpi(76)).toInt())
                     val bg = GradientDrawable().apply { cornerRadius = ctx.dpf(5f)
                         if (fut) { setColor(0); setStroke(Math.max(1, ctx.dpf(1.5f).toInt()), M3.tint(accent, 55f), ctx.dpf(3f), ctx.dpf(2f)) }
-                        else setColor(if (cur0) M3.fill(accent) else M3.tint(accent, 30f)) }
+                        else setColor(if (v < 0) M3.tint(M3.OK, 55f) else if (cur0) M3.fill(accent) else M3.tint(accent, 30f)) }
                     val col0 = FrameLayout(ctx)
                     col0.addView(View(ctx).apply { background = bg }, FrameLayout.LayoutParams(-1, h, Gravity.BOTTOM))
-                    col0.setOnClickListener { activeBar = if (activeBar == i) -1 else i; bubble.visibility = if (activeBar >= 0) View.VISIBLE else View.GONE; bubble.text = money(v) }
+                    col0.setOnClickListener { activeBar = if (activeBar == i) -1 else i; bubble.visibility = if (activeBar >= 0) View.VISIBLE else View.GONE
+                        bubble.text = if (symBefore) sym + money(v).replace(sym, "").trim() else money(v) }
                     bars.addView(col0, LinearLayout.LayoutParams(0, -1, 1f).apply { if (i > 0) marginStart = ctx.dpi(3) })
                 }
                 bubble.background = M3.rounded(M3.tint(accent, 30f), 8f, ctx)
@@ -179,7 +191,7 @@ object M3CostCard : CardType {
                 var t = cm.values.sum() * factor
                 val complete = e.timeInMillis <= now
                 val elapsed = if (complete) tot else when (period) { "day" -> 1; "year" -> Calendar.getInstance().get(Calendar.MONTH) + 1; else -> Calendar.getInstance().get(Calendar.DAY_OF_MONTH) }
-                val baseFee = card.optDouble("base_fee", 0.0); val dailyFee = card.optDouble("daily_fee", 0.0)
+                val baseFee = card.optDouble("base_fee", 0.0); val dailyFee = dailyFee()
                 if (period == "month" && baseFee > 0) t += baseFee / s.getActualMaximum(Calendar.DAY_OF_MONTH) * elapsed
                 fun daysBegun(a: Long, b: Long): Int { var n = 0; var d = a; while (d < b && d <= now) { n++; d += DAY }; return n }
                 if (dailyFee > 0) t += dailyFee * daysBegun(s.timeInMillis, if (complete) e.timeInMillis else now)
@@ -193,10 +205,20 @@ object M3CostCard : CardType {
                     if (my != gen) return@sources
                     val ids = srcs?.gridCost.orEmpty()
                     if (ids.isEmpty()) { noPrice = true; render(); return@sources }
+                    val comp = if (M3.bool(card, "export_compensation", false)) srcs?.comp.orEmpty() else emptyList()
                     M3Energy.daySeries(p, ids, s.timeInMillis, Math.min(e.timeInMillis, now), "change") { cm ->
-                        M3Energy.daySeries(p, ids, ps.timeInMillis, pe.timeInMillis, "change") { pm -> apply(cm ?: emptyMap(), pm ?: emptyMap(), 1.0) } }
+                        M3Energy.daySeries(p, ids, ps.timeInMillis, pe.timeInMillis, "change") { pm ->
+                            if (comp.isEmpty()) { importSoFar = null; exportSoFar = null; apply(cm ?: emptyMap(), pm ?: emptyMap(), 1.0); return@daySeries }
+                            // Einspeisevergütung je Tag abziehen, wie die Netto-Zahl des Energie-Dashboards
+                            M3Energy.daySeries(p, comp, s.timeInMillis, Math.min(e.timeInMillis, now), "change") { cc ->
+                                M3Energy.daySeries(p, comp, ps.timeInMillis, pe.timeInMillis, "change") { pc ->
+                                    fun sub(a: Map<String, Double>, b: Map<String, Double>) = HashMap(a).also { o -> b.forEach { (k, v) -> o[k] = (o[k] ?: 0.0) - v } }
+                                    val c0 = cm ?: emptyMap(); val e0 = cc ?: emptyMap()
+                                    importSoFar = c0.values.sum(); exportSoFar = e0.values.sum()
+                                    apply(sub(c0, e0), sub(pm ?: emptyMap(), pc ?: emptyMap()), 1.0) } } } }
                 }
             } else {
+                importSoFar = null; exportSoFar = null
                 val price = M3Energy.currentPrice(p, JSONObject(card.toString()).put("price_source", src))
                 val ent = M3.str(card, "entity")
                 if (price == null || ent == null) { noPrice = true; render(); return }
@@ -212,6 +234,7 @@ object M3CostCard : CardType {
         val ticker = object : Runnable { override fun run() { if (f.isAttachedToWindow) { fetch(); f.postDelayed(this, 5 * 60_000L) } } }
         f.postDelayed(ticker, 5 * 60_000L)
         M3.str(card, "price_entity")?.let { p.bind(it) { fetch() } }
+        M3.str(card, "daily_fee_entity")?.let { p.bind(it) { fetch() } }
         return f
     }
 }

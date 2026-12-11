@@ -261,6 +261,28 @@ object M3 {
 
     fun list(a: JSONArray?): List<Any> = if (a == null) emptyList() else (0 until a.length()).map { a.get(it) }
 
+    /** Text oder Liste (z. B. include_label: "x" bzw. ["x", "y"]) als Menge. */
+    fun strSet(card: JSONObject, vararg keys: String): Set<String> {
+        val out = HashSet<String>()
+        for (k in keys) when (val v = card.opt(k)) {
+            is String -> v.trim().takeIf { it.isNotEmpty() }?.let { out += it }
+            is JSONArray -> for (i in 0 until v.length()) v.optString(i).trim().takeIf { it.isNotEmpty() }?.let { out += it }
+        }
+        return out
+    }
+
+    /**
+     * Label-Filter wie m3-cards labelFilter (2.17, #118): Labels der Entität und ihres Geräts; ein
+     * ausgeschlossenes Label gewinnt immer, include_* behält nur, was eines der Labels trägt. Nur auf gefundene
+     * Entitäten anwenden (eine von Hand genannte Liste gilt wie sie ist). Ab 3.1b1 (#46).
+     */
+    fun labelFilter(card: JSONObject): (String) -> Boolean {
+        val inc = strSet(card, "include_label", "include_labels")
+        val exc = strSet(card, "exclude_label", "exclude_labels")
+        if (inc.isEmpty() && exc.isEmpty()) return { true }
+        return { id -> val l = Registry.labelsOf(id); l.none { it in exc } && (inc.isEmpty() || l.any { it in inc }) }
+    }
+
     fun objs(a: JSONArray?): List<JSONObject> = if (a == null) emptyList() else (0 until a.length()).mapNotNull { a.optJSONObject(it) }
 
     /** Einträge als Strings oder {entity: …}. */

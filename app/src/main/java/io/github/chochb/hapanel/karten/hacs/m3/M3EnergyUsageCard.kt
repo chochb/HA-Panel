@@ -16,7 +16,7 @@ import java.util.Calendar
  */
 object M3EnergyUsageCard : CardType {
     override val types = setOf("custom:m3-energy-usage-card")
-    override val specs = mapOf("custom:m3-energy-usage-card" to """{"keys": ["animation", "battery_color", "card_background", "card_version", "collection_key", "corners", "daily_fee", "detail_mode", "export_color", "glass_background", "grid_color", "max_devices", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "period", "periods", "radius", "secondary_text_color", "show_date", "show_devices", "show_graph", "show_self_sufficiency", "show_table", "solar_color", "sources", "text_color", "title", "y_axis"]}""")
+    override val specs = mapOf("custom:m3-energy-usage-card" to """{"keys": ["animation", "battery_color", "card_background", "card_version", "collection_key", "corners", "daily_fee", "detail_mode", "export_color", "glass_background", "grid_color", "max_devices", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "period", "periods", "radius", "secondary_text_color", "show_date", "show_devices", "show_graph", "show_self_sufficiency", "show_table", "solar_color", "sources", "split_grid", "text_color", "title", "y_axis"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -129,6 +129,7 @@ object M3EnergyUsageCard : CardType {
 
         var src: M3Energy.Src? = null; var noDash = false
         var data: Triple<List<Flows>, Pair<Double?, Double?>, List<Pair<String, Double>>>? = null; var dataKey = ""
+        var gridFlowData: List<Triple<String, Double, Double?>> = emptyList()
         fun money(v: Double?) = if (v == null) "–" else M3Energy.currency(v, cur)
         var tipI = -1
         var setP: (Period) -> Unit = {}
@@ -188,7 +189,11 @@ object M3EnergyUsageCard : CardType {
             if (showTable && tot != null && s != null) {
                 class R(val c: Int?, val ic: String?, val lbl: String, val kwh: String, val money: String, val ent: String?)
                 val rows = ArrayList<R>()
-                if (s.gridFrom.isNotEmpty()) rows += R(cGrid, null, M3.t(ctx, "usage_grid"), energy(d!!.first.sumOf { it.gridIn }), money(d.second.first), s.gridFrom[0])
+                // split_grid (2.17, #132): jeder Netzbezug eigene Zeile, Name des Zählers, Netzfarbe je Zähler heller
+                val gf = gridFlowData
+                if (M3.bool(card, "split_grid", false) && gf.size > 1) gf.forEachIndexed { i, (gid, kwh, mon) ->
+                    rows += R(HaUi.alpha(cGrid, Math.max(35, 100 - i * 25) / 100f), null, p.state(gid)?.attrs?.optString("friendly_name")?.ifEmpty { null } ?: gid, energy(kwh), money(mon), gid) }
+                else if (s.gridFrom.isNotEmpty()) rows += R(cGrid, null, M3.t(ctx, "usage_grid"), energy(d!!.first.sumOf { it.gridIn }), money(d.second.first), s.gridFrom[0])
                 if (s.solar.isNotEmpty()) rows += R(cSolar, null, M3.t(ctx, "usage_solar"), energy(tot.solar), "–", s.solar[0])
                 if (s.batteryFrom.isNotEmpty()) rows += R(cBat, null, M3.t(ctx, "usage_battery"), energy(tot.battery), "–", s.batteryFrom[0])
                 if (s.gridTo.isNotEmpty()) rows += R(cExp, null, M3.t(ctx, "usage_export"), energy(tot.export), money(d!!.second.second), s.gridTo[0])
@@ -240,6 +245,9 @@ object M3EnergyUsageCard : CardType {
                         fun sumIds(l: List<String>) = if (l.isEmpty() || c == null) null else l.sumOf { M3Energy.sumOf(c.optJSONArray(it)) }
                         val devs = if (M3.bool(card, "show_devices", false)) s.devices.map { (id, _) -> var t = 0.0
                             e?.optJSONArray(id)?.let { a -> for (i in 0 until a.length()) t += Math.max(0.0, a.optJSONObject(i)?.optDouble("change", 0.0) ?: 0.0) }; id to t }.filter { it.second > 0 }.sortedByDescending { it.second } else emptyList()
+                        gridFlowData = s.gridFlows.map { (fid, cid) -> var t = 0.0
+                            e?.optJSONArray(fid)?.let { a -> for (i in 0 until a.length()) { val o = a.optJSONObject(i) ?: continue; if (o.has("change") && !o.isNull("change")) t += Math.max(0.0, o.optDouble("change")) } }
+                            Triple(fid, t, cid?.let { sumIds(listOf(it)) }) }
                         data = Triple(b, sumIds(s.gridCost) to sumIds(s.comp), devs)
                         render()
                     }

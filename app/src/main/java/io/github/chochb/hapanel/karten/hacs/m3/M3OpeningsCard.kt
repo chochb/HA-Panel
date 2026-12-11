@@ -64,7 +64,7 @@ object M3Held {
  */
 object M3OpeningsCard : CardType {
     override val types = setOf("custom:m3-openings-card")
-    override val specs = mapOf("custom:m3-openings-card" to """{"keys": ["animation", "auto_discover", "card_background", "card_version", "cold_below", "color_closed", "color_open", "color_warn", "corners", "detail_mode", "entities", "exclude_entities", "glass_background", "haptics", "icon", "include_area", "include_label", "max_chips", "outdoor_temperature", "radius", "secondary_text_color", "tap_action", "text_color", "title", "warn_after_minutes"]}""")
+    override val specs = mapOf("custom:m3-openings-card" to """{"keys": ["animation", "auto_discover", "card_background", "card_version", "cold_below", "color_closed", "color_open", "color_warn", "corners", "detail_mode", "entities", "exclude_entities", "exclude_label", "glass_background", "haptics", "icon", "include_area", "include_label", "max_chips", "outdoor_temperature", "radius", "secondary_text_color", "show_chips_when_closed", "tap_action", "text_color", "title", "warn_after_minutes"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -170,7 +170,8 @@ object M3OpeningsCard : CardType {
                 }
                 f.add(group)
             }
-            if (summary != "clear") {
+            // show_chips_when_closed (2.17, #119): Chips auch, wenn alles zu ist
+            if (summary != "clear" || M3.bool(card, "show_chips_when_closed", false)) {
                 val all = missing.sortedWith(compareBy(coll) { it.name }) + closed.sortedWith(compareBy(coll) { it.name })
                 if (all.isNotEmpty()) {
                     val max = Math.max(0, card.optInt("max_chips", 4))
@@ -197,7 +198,8 @@ object M3OpeningsCard : CardType {
         if (auto) M3.discoverByClass(p, f, setOf("binary_sensor"), setOf("door", "window", "opening", "garage_door")) { ids ->
             val inc = card.optJSONArray("include_area")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
             val exc = card.optJSONArray("exclude_entities")?.let { a -> (0 until a.length()).map { a.optString(it) } }?.toSet() ?: emptySet()
-            discovered = ids.filter { it !in exc && !Registry.isHidden(it) && (inc.isEmpty() || Registry.areaIdOf(it) in inc) }
+            val lab = M3.labelFilter(card)
+            discovered = ids.filter { it !in exc && !Registry.isHidden(it) && (inc.isEmpty() || Registry.areaIdOf(it) in inc) && lab(it) }
             bindAll(); render(); fetchHistory()
         }
         bindAll(); render(); fetchHistory()

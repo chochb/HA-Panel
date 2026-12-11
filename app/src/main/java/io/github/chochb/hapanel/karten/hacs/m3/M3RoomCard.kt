@@ -18,7 +18,7 @@ import kotlin.math.roundToInt
  */
 object M3RoomCard : CardType {
     override val types = setOf("custom:m3-room-card")
-    override val specs = mapOf("custom:m3-room-card" to """{"keys": ["accent_color", "animation", "area", "area_picture", "card_background", "card_version", "cards", "cards_columns", "categories", "category_order", "category_tap", "collapse_memory", "collapse_state_entity", "collapsible", "corners", "default_collapsed", "detail_mode", "detail_path", "door_entities", "excluded_entities", "extra_domains", "extra_sensors", "folded_sensors", "glass_background", "hidden_categories", "humidity_entity", "icon", "icon_tap_action", "mode", "name", "power_entities", "power_entity", "power_threshold", "presence_entity", "presence_style", "radius", "scroll_duration", "scroll_on_expand", "secondary_text_color", "shape_by_state", "show_active_names", "show_sensors", "show_windows", "strip_area_name", "tap_action", "temperature_entity", "text_color", "window_entities"]}""")
+    override val specs = mapOf("custom:m3-room-card" to """{"keys": ["accent_color", "animation", "area", "area_picture", "card_background", "card_version", "cards", "cards_columns", "categories", "categories[].active_color", "categories[].active_entity", "categories[].active_icon", "categories[].active_style", "category_order", "category_tap", "collapse_memory", "collapse_state_entity", "collapsible", "corners", "default_collapsed", "detail_mode", "detail_path", "door_entities", "exclude_labels", "excluded_entities", "extra_domains", "extra_sensors", "folded_sensors", "glass_background", "hidden_categories", "humidity_entity", "icon", "icon_tap_action", "include_labels", "mode", "name", "power_entities", "power_entity", "power_threshold", "presence_entity", "presence_style", "radius", "scroll_duration", "scroll_on_expand", "secondary_text_color", "shape_by_state", "show_active_names", "show_sensors", "show_windows", "strip_area_name", "tap_action", "temperature_entity", "text_color", "window_entities"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -38,6 +38,8 @@ object M3RoomCard : CardType {
     fun watched(card: JSONObject): List<String> {
         val out = mutableListOf<String>()
         M3.str(card, "area")?.let { out += Registry.entitiesInArea(it) }
+        // active_entity je Kategorie (2.17, #131)
+        M3.objs(card.optJSONArray("categories")).mapNotNullTo(out) { M3.str(it, "active_entity") }
         return out
     }
 
@@ -60,7 +62,15 @@ object M3RoomCard : CardType {
     }
 
     private class Cat(val def: Def, val name: String, val icon: String, val color: Int, val entities: List<String>, val live: List<String>,
-                      val active: Int, val badge: String, val tap: JSONObject?)
+                      val active: Int, val badge: String, val tap: JSONObject?, val activeStyle: String = "tint", val markIcon: String = icon)
+
+    /** Was ein active_entity im aktiven Zustand meldet (2.17, #131): an, offen, heizt, spielt … oder eine Zahl > 0. */
+    private val ACTIVE_ENTITY_STATES = setOf("on", "open", "opening", "heat", "heating", "cool", "cooling", "playing", "home", "active", "true")
+    private fun activeEntityOn(state: String?): Boolean {
+        if (state == null) return false
+        if (state in ACTIVE_ENTITY_STATES) return true
+        return state.trim().isNotEmpty() && (state.toDoubleOrNull()?.let { it.isFinite() && it > 0 } ?: false)
+    }
 
     override fun create(card: JSONObject, p: Panel): View? {
         val area = M3.str(card, "area")
@@ -81,8 +91,9 @@ object M3RoomCard : CardType {
         fun st(id: String?) = id?.let { p.state(it) }
 
         // areaEntityIds: no entity_category, not hidden, with a state, sorted
+        val labelled = M3.labelFilter(card)  // include_labels/exclude_labels (2.17, #118)
         fun areaEntities(): List<String> = Registry.entitiesInArea(area).sorted().filter { id ->
-            if (id in excluded || Registry.isHidden(id) || Registry.categoryOf(id) != null || p.state(id) == null) return@filter false
+            if (id in excluded || Registry.isHidden(id) || Registry.categoryOf(id) != null || p.state(id) == null || !labelled(id)) return@filter false
             val keep = only[id.substringBefore('.')]
             keep == null || id in keep
         }
@@ -137,7 +148,12 @@ object M3RoomCard : CardType {
                 if (domain in hiddenCats || o?.optBoolean("hidden") == true) continue
                 val def = DEFS.firstOrNull { it.domain == domain } ?: Def(domain, "mdi:shape-outline", M3.HOME, "homeassistant")
                 val live = ents.filter { st(it)?.state !in DEAD && st(it) != null }
-                val active = live.count { isActive(domain, st(it)) }
+                val deviceActive = live.count { isActive(domain, st(it)) }
+                // eigene Entität entscheidet, wo gesetzt (2.17, #131): z. B. Relais der Fußbodenheizung statt Thermostat
+                val own = o?.let { M3.str(it, "active_entity") }
+                val isOn = if (own != null) activeEntityOn(st(own)?.state) else deviceActive > 0
+                val active = if (own != null) (if (isOn) maxOf(1, deviceActive) else 0) else deviceActive
+                val activeStyle = o?.optString("active_style")?.ifEmpty { null } ?: "tint"
                 val dehum = domain == "humidifier" && ents.all { st(it)?.attrs?.optString("device_class") == "dehumidifier" }
                 val name = M3.str(o ?: JSONObject(), "name") ?: run {
                     if (ents.size == 1) st(ents[0])?.attrs?.optString("friendly_name")?.takeIf { it.isNotEmpty() }?.let { own ->
@@ -146,16 +162,18 @@ object M3RoomCard : CardType {
                         else own
                     } else null
                 } ?: if (dehum) M3.t(ctx, "room_cat_dehumidifier") else M3.t(ctx, "room_cat_$domain").let { if (it == "room_cat_$domain") domain else it }
-                val icon = M3.str(o ?: JSONObject(), "icon") ?: if (dehum) "mdi:water-percent" else def.icon
-                val color = M3.color(o?.opt("color")) ?: def.color
+                val baseIcon = M3.str(o ?: JSONObject(), "icon") ?: if (dehum) "mdi:water-percent" else def.icon
+                val activeIcon = o?.let { M3.str(it, "active_icon") }
+                val icon = if (isOn && activeIcon != null && activeStyle != "badge") activeIcon else baseIcon
+                val color = (if (isOn) M3.color(o?.opt("active_color")) else null) ?: M3.color(o?.opt("color")) ?: def.color
                 val mode = o?.optString("badge")?.ifEmpty { null } ?: "auto"
                 val badge = when {
                     mode == "none" -> ""
                     live.isEmpty() -> "—"
-                    mode == "count" || (mode == "auto" && ents.size > 1) -> "$active/${ents.size}"
+                    mode == "count" || (mode == "auto" && ents.size > 1) -> "$deviceActive/${ents.size}"
                     else -> st(live[0])?.let { singleBadge(domain, it, live[0]) } ?: "—"
                 }
-                out += Cat(def, name, icon, color, ents, live, active, badge, o?.optJSONObject("tap_action"))
+                out += Cat(def, name, icon, color, ents, live, active, badge, o?.optJSONObject("tap_action"), activeStyle, activeIcon ?: baseIcon)
             }
             return out
         }
@@ -253,12 +271,24 @@ object M3RoomCard : CardType {
         for (c in M3.objs(card.optJSONArray("cards"))) Cards.create(c, p)?.let { v ->
             val full = c.optJSONObject("grid_options")?.let { g -> g.opt("columns").let { it == "full" || (it as? Number)?.toInt() == 12 } } == true
             v.tag = if (full) M3Flow.FULL else null
-            cardsGrid.addView(v); nested += c to v
+            // 2.17.0 (#116): Jinja in hidden / visible[].template rendert die Raumkarte (Kopie mit Ergebnis statt Vorlage)
+            cardsGrid.addView(v); nested += JSONObject(c.toString()) to v
+        }
+        lateinit var applyNestedRef: () -> Unit
+        for ((rc, _) in nested) {
+            (rc.opt("hidden") as? String)?.takeIf { TemplateText.isTemplate(it) }?.let { tpl ->
+                rc.put("hidden", false)
+                Templates.render(p, tpl, Templates.mushVars(card)) { r -> rc.put("hidden", r.trim()); applyNestedRef() } }
+            val vis = rc.opt("visible")
+            val conds = when (vis) { is JSONObject -> listOf(vis); is org.json.JSONArray -> (0 until vis.length()).mapNotNull { vis.optJSONObject(it) }; else -> emptyList() }
+            for (cond in conds) (cond.opt("template") as? String)?.takeIf { TemplateText.isTemplate(it) }?.let { tpl ->
+                Templates.render(p, tpl, Templates.mushVars(card)) { r -> cond.put("template", r.trim().ifEmpty { "false" }); applyNestedRef() } }
         }
         fun applyNested() {
             nested.forEach { (c, v) -> v.visibility = if (M3Cond.cardVisible(p, c)) View.VISIBLE else View.GONE }
             cardsGrid.visibility = if (nested.any { it.second.visibility == View.VISIBLE }) View.VISIBLE else View.GONE
         }
+        applyNestedRef = { applyNested() }
         applyNested()
         nested.flatMap { (c, _) -> M3Cond.entities(c) }.distinct().forEach { p.bind(it) { applyNested() } }
 
@@ -359,7 +389,9 @@ object M3RoomCard : CardType {
             grid.removeAllViews()
             val shaped = M3.bool(card, "shape_by_state", false)
             for (c in cats) {
-                val on = c.active > 0; val dead = c.live.isEmpty()
+                // nur `tint` färbt die ganze Kachel; badge/dot markieren eine neutrale (2.17, #131)
+                val on = c.active > 0 && c.activeStyle == "tint"; val dead = c.live.isEmpty()
+                val mark = if (c.active > 0 && (c.activeStyle == "badge" || c.activeStyle == "dot")) c.activeStyle else null
                 val bg = if (on) M3.tint(c.color, 14f) else M3.tint(C.TEXT, 6f)
                 val wb = if (on) fill(c.color) else M3.tint(C.TEXT, 12f)
                 val wInk = if (on) inkOn(wb) else M3.ink(C.TEXT, wb, 3.0)
@@ -381,7 +413,16 @@ object M3RoomCard : CardType {
                         }
                     }
                 }
-                grid.addView(tile)
+                if (mark == null) grid.addView(tile) else grid.addView(FrameLayout(ctx).apply {
+                    addView(tile, FrameLayout.LayoutParams(-1, -1))
+                    val mc = fill(c.color)
+                    val m = if (mark == "badge") FrameLayout(ctx).apply {
+                        background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(mc) }
+                        addView(IconView(ctx, 14, false).apply { gravity = Gravity.CENTER; set(c.markIcon, inkOn(mc), false) }, FrameLayout.LayoutParams(-1, -1))
+                    } else View(ctx).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(mc) } }
+                    val sz = ctx.dpi(if (mark == "badge") 22 else 10)
+                    addView(m, FrameLayout.LayoutParams(sz, sz, Gravity.TOP or Gravity.END).apply { topMargin = ctx.dpi(8); marginEnd = ctx.dpi(8) })
+                })
             }
             grid.visibility = if (!manual && cats.isNotEmpty()) View.VISIBLE else View.GONE
             empty.visibility = if (!manual && cats.isEmpty()) View.VISIBLE else if (manual && cardsGrid.childCount == 0) View.VISIBLE else View.GONE

@@ -18,7 +18,7 @@ import kotlin.math.roundToInt
  */
 object M3BatteryCard : CardType {
     override val types = setOf("custom:m3-battery-card")
-    override val specs = mapOf("custom:m3-battery-card" to """{"keys": ["animation", "auto_discover", "card_background", "card_version", "charging_color", "charging_entity", "corners", "critical_color", "detail_mode", "entities", "exclude_entities", "glass_background", "icon", "include_area", "include_label", "low_color", "max_visible", "medium_color", "name", "name_strip", "notify_automation_id", "notify_enabled", "notify_exclude_entities", "notify_message", "notify_mode", "notify_service", "notify_threshold", "notify_time", "notify_title", "notify_weekday", "ok_color", "radius", "secondary_text_color", "show_charging", "show_healthy_toggle", "show_trend", "stage_tint_opacity", "text_color", "thresholds", "unavailable_color"]}""")
+    override val specs = mapOf("custom:m3-battery-card" to """{"keys": ["animation", "auto_discover", "card_background", "card_version", "charging_color", "charging_entity", "corners", "critical_color", "detail_mode", "entities", "exclude_entities", "exclude_label", "glass_background", "icon", "include_area", "include_label", "low_color", "max_visible", "medium_color", "name", "name_strip", "notify_automation_id", "notify_enabled", "notify_exclude_entities", "notify_message", "notify_mode", "notify_service", "notify_threshold", "notify_time", "notify_title", "notify_weekday", "ok_color", "radius", "secondary_text_color", "show_charging", "show_healthy_toggle", "show_trend", "stage_tint_opacity", "text_color", "thresholds", "unavailable_color"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -28,11 +28,12 @@ object M3BatteryCard : CardType {
     private class Row(val id: String, val name: String, val icon: String, val value: Double, val un: Boolean, val stage: String, val charging: Boolean = false)
     private val CHARGING_STATES = setOf("charging", "fast_charging", "wireless_charging")
 
-    /** Treffer der Suche nach include_area/exclude_entities/ausgeblendet filtern. */
+    /** Treffer der Suche nach include_area/exclude_entities/ausgeblendet und Labels (ab 3.1b1) filtern. */
     fun filterIds(card: JSONObject, ids: List<String>): List<String> {
         val excl = M3.list(card.optJSONArray("exclude_entities")).map { it.toString() }.toSet()
         val areas = M3.list(card.optJSONArray("include_area")).map { it.toString() }.toSet()
-        return ids.filter { id -> id !in excl && !Registry.isHidden(id) && (areas.isEmpty() || Registry.areaIdOf(id) in areas) }
+        val lab = M3.labelFilter(card)
+        return ids.filter { id -> id !in excl && !Registry.isHidden(id) && (areas.isEmpty() || Registry.areaIdOf(id) in areas) && lab(id) }
     }
 
     override fun create(card: JSONObject, p: Panel): View? {

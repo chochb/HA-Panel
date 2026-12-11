@@ -17,7 +17,7 @@ import kotlin.math.roundToInt
  */
 object M3UpdatesCard : CardType {
     override val types = setOf("custom:m3-updates-card")
-    override val specs = mapOf("custom:m3-updates-card" to """{"keys": ["accent_opacity", "addon_color", "animation", "auto_discover", "backup_entity", "backup_warn_days", "card_background", "card_version", "corners", "detail_mode", "entities", "exclude_entities", "firmware_color", "glass_background", "group_order", "hacs_color", "icon", "include_types", "inline_install", "max_visible", "name", "no_install_types", "notify_automation_id", "notify_enabled", "notify_exclude_entities", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "ok_color", "progress_color", "radius", "remote_color", "require_confirm", "secondary_text_color", "show_release_notes", "show_skipped", "show_uptodate", "text_color", "type_patterns", "update_color"]}""")
+    override val specs = mapOf("custom:m3-updates-card" to """{"keys": ["accent_opacity", "addon_color", "animation", "auto_discover", "backup_entity", "backup_warn_days", "card_background", "card_version", "corners", "detail_mode", "entities", "exclude_entities", "exclude_label", "firmware_color", "glass_background", "group_order", "hacs_color", "icon", "include_label", "include_types", "inline_install", "max_visible", "name", "no_install_types", "notify_automation_id", "notify_enabled", "notify_exclude_entities", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "ok_color", "progress_color", "radius", "remote_color", "require_confirm", "secondary_text_color", "show_release_notes", "show_skipped", "show_uptodate", "text_color", "type_patterns", "update_color"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -70,7 +70,8 @@ object M3UpdatesCard : CardType {
             return a.optString("title").takeIf { it.isNotEmpty() && it != "null" } ?: fr?.replace(Regex(" Update$"), "") ?: id }
         val noInstall = strs("no_install_types") ?: listOf("firmware")
         fun ids(): List<String> { val exc = (strs("exclude_entities") ?: emptyList()).toSet()
-            return if (auto) Registry.idsIn(setOf("update")).filter { it !in exc && !Registry.isHidden(it) } else (strs("entities") ?: emptyList()).filter { it !in exc } }
+            val lab = M3.labelFilter(card)
+            return if (auto) Registry.idsIn(setOf("update")).filter { it !in exc && !Registry.isHidden(it) && lab(it) } else (strs("entities") ?: emptyList()).filter { it !in exc } }
 
         lateinit var render: () -> Unit
         fun install(r: Row) {

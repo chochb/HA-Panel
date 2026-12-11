@@ -31,7 +31,7 @@ object M3RoomIcons {
  */
 object M3OccupancyCard : CardType {
     override val types = setOf("custom:m3-occupancy-card")
-    override val specs = mapOf("custom:m3-occupancy-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "auto_discover", "battery_critical", "battery_warn", "card_background", "card_version", "corners", "detail_mode", "exclude_entities", "glass_background", "icon", "include_area", "lqi_warn", "max_visible", "name", "name_strip", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "radius", "secondary_text_color", "sensors", "show_timeline", "show_timeout", "sort", "text_color", "timeline_hours", "timeline_segments"]}""")
+    override val specs = mapOf("custom:m3-occupancy-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "auto_discover", "battery_critical", "battery_warn", "card_background", "card_version", "corners", "detail_mode", "exclude_entities", "exclude_label", "glass_background", "icon", "include_area", "include_label", "lqi_warn", "max_visible", "name", "name_strip", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "radius", "secondary_text_color", "sensors", "show_timeline", "show_timeout", "sort", "text_color", "timeline_hours", "timeline_segments"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
     private val STRIP = listOf("^Präsenzsensor \\d+ ?", " Occupancy$", " Bewegung$")
@@ -182,8 +182,9 @@ object M3OccupancyCard : CardType {
             val inc = card.optJSONArray("include_area")?.let { a -> (0 until a.length()).map { a.optString(it) } }?.takeIf { it.isNotEmpty() }
             val exc = card.optJSONArray("exclude_entities")?.let { a -> (0 until a.length()).map { a.optString(it) } }?.toSet() ?: emptySet()
             val map = LinkedHashMap<String, Room>()
+            val lab = M3.labelFilter(card)
             for (id in ids) {
-                if (id in exc || Registry.isHidden(id)) continue
+                if (id in exc || Registry.isHidden(id) || !lab(id)) continue
                 val area = Registry.areaIdOf(id)
                 if (inc != null && (area == null || area !in inc)) continue
                 val dev = Registry.deviceOf(id)

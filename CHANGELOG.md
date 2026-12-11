@@ -3,6 +3,23 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.1b1 (beta)
+
+### New features
+
+- **M3 Cards 2.17.0** ([#46](https://github.com/chochb/HA-Panel/issues/46)):
+  - Label filters `include_label` / `exclude_label` on battery, leak, occupancy, openings, power list, presence, top consumers and updates; `include_labels` / `exclude_labels` on the room card. Device labels count too.
+  - Media card: `players` (hold or "+N" to switch, the playing one comes first), `player_grouping` (join/leave, group volume), `hide_when_idle`; a custom `icon` shows in every state.
+  - Room card: per category `active_entity`, `active_style` (tint, badge, dot, none), `active_icon`, `active_color`; Jinja in `hidden` / `visible` of nested cards.
+  - Cost card: `export_compensation` (minus export earnings), `daily_fee_entity`, `currency_position`.
+  - Energy usage: `split_grid` (one row per grid import). Climate overview: `collapsible`, `default_collapsed`, `collapse_memory`, `collapse_state_entity`.
+  - Calendar `all_day_style: compact`, aquarium `leak_entities`, openings `show_chips_when_closed`.
+- **Grafit Cards 0.1.2** ([#45](https://github.com/chochb/HA-Panel/issues/45), needs integration 3.0.1b1): camera card `grafit-cameras` (still image every 10 s while visible, tap opens live), "N batteries low" opens the list per device, the room name opens the room.
+
+### Bugfixes
+
+- Vacuum `show_battery: not_full` hides a full battery on the dock even when the robot still reports charging (M3 2.17.0).
+
 ## 3.0
 
 Major release: everything since 2.53. Some features need integration 3.0.0.

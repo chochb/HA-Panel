@@ -21,6 +21,8 @@ object Registry {
     private val transKey = HashMap<String, String>()      // entity_id -> translation_key (tk)
     private val precision = HashMap<String, Int>()        // entity_id -> Anzeigegenauigkeit (dp)
     private val tr = HashMap<String, String>()            // Übersetzungen (component.….state.…)
+    private val entityLabels = HashMap<String, List<String>>()  // entity_id -> Labels (lb), ab 3.1b1 (M3 Label-Filter)
+    private val deviceLabels = HashMap<String, List<String>>()  // device_id -> Labels
     @Volatile var loaded = false; private set
 
     /**
@@ -132,7 +134,8 @@ object Registry {
             val d = a.optJSONObject(i) ?: continue
             out.put(JSONObject().put("id", d.optString("id")).put("name", d.optString("name"))
                 .put("name_by_user", d.optString("name_by_user")).put("area_id", d.optString("area_id"))
-                .apply { if (d.optString("entry_type") == "service") put("svc", true) })
+                .apply { if (d.optString("entry_type") == "service") put("svc", true)
+                    d.optJSONArray("labels")?.takeIf { it.length() > 0 }?.let { put("labels", it) } })
         }
         return out
     }
@@ -159,7 +162,7 @@ object Registry {
         if (withLanguage) applyLanguage(snap)
         entityName.clear(); entityDevice.clear(); entityArea.clear(); platform.clear(); transKey.clear()
         precision.clear(); hidden.clear(); category.clear(); deviceName.clear(); deviceArea.clear(); serviceDevices.clear()
-        areaName.clear(); areaInfo.clear(); tr.clear()
+        areaName.clear(); areaInfo.clear(); tr.clear(); entityLabels.clear(); deviceLabels.clear()
         snap.optJSONArray("entities")?.let { a ->
             for (i in 0 until a.length()) {
                 val e = a.optJSONObject(i) ?: continue
@@ -172,6 +175,7 @@ object Registry {
                 if (e.has("dp")) precision[id] = e.optInt("dp")
                 if (e.optBoolean("hb")) hidden += id
                 if (e.has("ec")) category[id] = e.optInt("ec")
+                e.optJSONArray("lb")?.takeIf { it.length() > 0 }?.let { l -> entityLabels[id] = (0 until l.length()).map { l.optString(it) } }
             }
         }
         snap.optJSONArray("devices")?.let { a ->
@@ -182,6 +186,7 @@ object Registry {
                 if (n.isNotEmpty() && n != "null") deviceName[id] = n
                 d.optString("area_id").takeIf { it.isNotEmpty() && it != "null" }?.let { deviceArea[id] = it }
                 if (d.optBoolean("svc")) serviceDevices += id
+                d.optJSONArray("labels")?.let { l -> deviceLabels[id] = (0 until l.length()).map { l.optString(it) } }
             }
         }
         snap.optJSONArray("areas")?.let { a ->
@@ -193,6 +198,15 @@ object Registry {
         }
         snap.optJSONObject("tr")?.let { t -> val it = t.keys(); while (it.hasNext()) { val k = it.next(); tr[k] = t.optString(k) } }
         loaded = true
+    }
+
+    /** Labels der Entität und ihres Geräts (wie M3 Cards labelFilter, ab 3.1b1). */
+    @Synchronized
+    fun labelsOf(entityId: String): Set<String> {
+        val out = HashSet<String>()
+        entityLabels[entityId]?.let { out += it }
+        entityDevice[entityId]?.let { d -> deviceLabels[d]?.let { out += it } }
+        return out
     }
 
     /**

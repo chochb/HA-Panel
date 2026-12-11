@@ -188,8 +188,8 @@ object M3VacuumCard : CardType {
             head.bind(M3.str(card, "icon") ?: when (a) { "error" -> "mdi:robot-vacuum-alert"; "unavailable" -> "mdi:robot-vacuum-off"; else -> "mdi:robot-vacuum" }, ac, 16f, name, statusTxt)
             val rawLvl = st.attrs.opt("battery_level").let { (it as? Number)?.toDouble() } ?: num(found.battery ?: found.sensors.firstOrNull { p.state(it)?.attrs?.optString("device_class") == "battery" })
             val charging = found.binary["charging"]?.let { p.state(it)?.state == "on" } == true || a == "docked"
-            // show_battery (2.16.0): always | not_full (nur unter 100 % oder beim Laden) | never
-            val lvl = when (card.optString("show_battery", "always")) { "never" -> null; "not_full" -> rawLvl?.takeIf { it < 100 || charging }; else -> rawLvl }
+            // show_battery: always | not_full (nur unter 100 %, Laden egal – Roboter melden am Dock oft dauerhaft „lädt“, 2.17.0 #105) | never
+            val lvl = when (card.optString("show_battery", "always")) { "never" -> null; "not_full" -> rawLvl?.takeIf { Math.round(it.toDouble()) < 100 }; else -> rawLvl }
             fun batteryPill(): View? = lvl?.let { lv ->
                 val base = if (lv > 40) ac else if (lv > 15) color("paused") else color("error"); val bg = M3.tint(base, 16f)
                 val step = (Math.round(lv / 10).toInt().coerceIn(0, 10)) * 10

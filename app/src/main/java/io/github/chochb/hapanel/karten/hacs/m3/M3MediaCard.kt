@@ -32,7 +32,7 @@ import kotlin.math.sin
  */
 object M3MediaCard : CardType {
     override val types = setOf("custom:m3-media-card")
-    override val specs = mapOf("custom:m3-media-card" to """{"keys": ["accent_color", "accent_opacity", "active_fill", "aging", "animation", "artwork_action", "browse_height", "card_background", "card_version", "collapse_memory", "collapse_state_entity", "collapsible", "compact_buttons", "corners", "default_collapsed", "default_tab", "detail_mode", "entity", "fold_when_idle", "glass_background", "icon", "icon_toggle", "meta_chips", "name", "output_mode", "output_players", "playing_layout", "radius", "scroll_duration", "scroll_on_expand", "secondary_text_color", "shape_by_state", "show_browser", "show_device_chip", "show_shuffle_repeat", "show_source_chip", "show_source_select", "show_volume", "side_label", "strip_track_number", "style", "text_color", "time_display", "use_artwork_color", "volume_down_action", "volume_only", "volume_only_title", "volume_up_action", "year"]}""")
+    override val specs = mapOf("custom:m3-media-card" to """{"keys": ["accent_color", "accent_opacity", "active_fill", "aging", "animation", "artwork_action", "browse_height", "card_background", "card_version", "collapse_memory", "collapse_state_entity", "collapsible", "compact_buttons", "corners", "default_collapsed", "default_tab", "detail_mode", "entity", "fold_when_idle", "glass_background", "hide_when_idle", "icon", "icon_toggle", "meta_chips", "name", "output_mode", "output_players", "player_grouping", "players", "playing_layout", "radius", "scroll_duration", "scroll_on_expand", "secondary_text_color", "shape_by_state", "show_browser", "show_device_chip", "show_shuffle_repeat", "show_source_chip", "show_source_select", "show_volume", "side_label", "strip_track_number", "style", "text_color", "time_display", "use_artwork_color", "volume_down_action", "volume_only", "volume_only_title", "volume_up_action", "year"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -73,6 +73,8 @@ object M3MediaCard : CardType {
 
     override fun create(card: JSONObject, p: Panel): View? {
         val id = M3.str(card, "entity") ?: return null
+        // players / hide_when_idle (2.17, #125): Hülle wählt den Player und blendet aus
+        if (M3MediaPlayers.needed(card)) return M3MediaPlayers.wrap(card, p) { c -> create(c, p) }
         val ctx = p.act
         val f = M3Frame(p, card)
         val surf = M3.surface
@@ -296,7 +298,7 @@ object M3MediaCard : CardType {
             f.unavailableLook(state == "unavailable")
             val offOrUnav = state in OFF
             // compact header (also volume_only)
-            swBg.setColor(well); swIcon.set(if (volumeOnly) M3.str(card, "icon") ?: "mdi:speaker" else "mdi:speaker", M3.ink(acc, well), false)
+            swBg.setColor(well); swIcon.set(M3.str(card, "icon") ?: "mdi:speaker", M3.ink(acc, well), false)
             // volume_only_title: source (2.16.0) = laufende Quelle als Titel, aus = Name
             val srcNow = a.optString("source").takeIf { it.isNotBlank() && it != "null" }
             cName.text = if (volumeOnly && card.optString("volume_only_title") == "source" && !offOrUnav && srcNow != null) srcNow else name
@@ -413,7 +415,7 @@ object M3MediaCard : CardType {
             chips.removeAllViews()
             val extras = M3.list(card.optJSONArray("meta_chips")).map { it.toString() }
             val list = mutableListOf<Triple<String, String, Boolean>>()
-            if (M3.bool(card, "show_device_chip", true)) list += Triple(name, "mdi:speaker", true)
+            if (M3.bool(card, "show_device_chip", true)) list += Triple(name, M3.str(card, "icon") ?: "mdi:speaker", true)
             val src = a.optString("source").takeIf { it.isNotEmpty() && it != "null" } ?: a.optString("app_name").takeIf { it.isNotEmpty() && it != "null" }
             if (src != null && M3.bool(card, "show_source_chip", true)) list += Triple(src, "mdi:music-box-outline", false)
             if ("track" in extras && a.opt("media_track") is Number) list += Triple(

@@ -27,7 +27,7 @@ import kotlin.math.roundToInt
  */
 object M3ClimateOverviewCard : CardType {
     override val types = setOf("custom:m3-climate-overview-card")
-    override val specs = mapOf("custom:m3-climate-overview-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "auto_discover", "card_background", "card_version", "cold_color", "comfortable_color", "cool_color", "corners", "detail_mode", "double_tap_action", "exclude_area", "exclude_entities", "exclude_labels", "exclude_state", "glass_background", "hold_action", "hot_color", "humidity_range", "humidity_tap_action", "humidity_warn_color", "icon", "include_area", "include_entities", "include_labels", "include_state", "max_visible", "mode", "name", "name_strip", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "popup", "radius", "rooms", "scale_max", "scale_min", "secondary_text_color", "show_header", "show_humidity_trend", "show_mold_warning", "show_outlier_chip", "show_scale", "show_scale_labels", "show_trend", "sort", "tap_action", "temp_thresholds", "text_color", "tile_tap_action", "tile_tint_opacity", "warm_color"]}""")
+    override val specs = mapOf("custom:m3-climate-overview-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "auto_discover", "card_background", "card_version", "cold_color", "comfortable_color", "cool_color", "corners", "detail_mode", "double_tap_action", "exclude_area", "exclude_entities", "exclude_labels", "exclude_state", "collapse_memory", "collapse_state_entity", "collapsible", "default_collapsed", "glass_background", "hold_action", "hot_color", "humidity_range", "humidity_tap_action", "humidity_warn_color", "icon", "include_area", "include_entities", "include_labels", "include_state", "max_visible", "mode", "name", "name_strip", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "popup", "radius", "rooms", "scale_max", "scale_min", "secondary_text_color", "show_header", "show_humidity_trend", "show_mold_warning", "show_outlier_chip", "show_scale", "show_scale_labels", "show_trend", "sort", "tap_action", "temp_thresholds", "text_color", "tile_tap_action", "tile_tint_opacity", "warm_color"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -111,7 +111,7 @@ object M3ClimateOverviewCard : CardType {
                 val area = Registry.areaIdOf(id); val dev = Registry.deviceOf(id)
                 if (incA.isNotEmpty() && area !in incA && id !in incE) return
                 if (area != null && area in excA) return
-                val labels = emptyList<String>()  // Labels nicht in der lokalen Registry
+                val labels = Registry.labelsOf(id)  // Entität + Gerät (ab 3.1b1)
                 if (incL.isNotEmpty() && labels.none { it in incL } && id !in incE) return
                 if (labels.any { it in excL }) return
                 val key = if (area != null) "area:$area" else if (dev != null) "device:$dev" else "solo:$id"
@@ -209,6 +209,13 @@ object M3ClimateOverviewCard : CardType {
             }
         }
 
+        // collapsible (#46, upstream #126): zugeklappt ist der Kopf mit Ausreißer-Chip die Karte; ohne Kopf kein Pfeil.
+        val collapsible = card.optBoolean("collapsible", false) && card.optBoolean("show_header", true)
+        val foldEntity = M3.str(card, "collapse_state_entity")
+        val foldKey = "m3fold:climate-overview:" + (M3.str(card, "name") ?: "")
+        val prefs = ctx.getSharedPreferences("m3", Context.MODE_PRIVATE)
+        var folded = collapsible && (foldEntity?.let { p.state(it)?.state == "on" }
+            ?: prefs.getBoolean(foldKey, card.optBoolean("default_collapsed", false)))
         render = render@{
             f.removeAllViews()
             val ts = tiles()
@@ -236,8 +243,16 @@ object M3ClimateOverviewCard : CardType {
                             setOnClickListener { M3DetailSheet.open(p, card, t.tap) } }, LinearLayout.LayoutParams(-2, ctx.dpi(30)))
                     }
                 }
+                if (collapsible) header.right.addView(M3Button(ctx, 22f, 14f) {
+                    folded = !folded
+                    if (foldEntity != null) p.callEntity("input_boolean.turn_${if (folded) "on" else "off"}", foldEntity)
+                    else if (card.optString("collapse_memory", "device") == "device") prefs.edit().putBoolean(foldKey, folded).apply()
+                    render() }.apply { bind(M3.tint(accent, 7f), accent, "mdi:chevron-down"); icon.rotation = if (folded) 0f else 180f
+                        contentDescription = M3.str(card, "name") ?: "" },
+                    LinearLayout.LayoutParams(ctx.dpi(44), ctx.dpi(44)).apply { marginStart = ctx.dpi(8) })
                 f.add(header)
             }
+            if (folded) return@render
             if (ts.isEmpty()) { f.add(M3.text(ctx, 13f, 400, sec).apply { text = M3.t(ctx, "climate_overview_empty"); gravity = Gravity.CENTER; alpha = 0.6f; setPadding(0, ctx.dpi(16), 0, ctx.dpi(16)) }); return@render }
             val maxV = card.optInt("max_visible", 0)
             val vis = if (maxV > 0 && !showAll) ts.take(maxV) else ts
@@ -337,6 +352,7 @@ object M3ClimateOverviewCard : CardType {
             else discovered.flatMap { listOfNotNull(it.temp, it.hum, it.climate) }
         fun bindAll() { for (id in ids()) if (bound.add(id)) p.bind(id) { myRender() } }
         if (auto || card.optString("tile_tap_action") == "thermostat") discover(p, f, card) { r -> discovered = r; bindAll(); myRender() }
+        if (collapsible && foldEntity != null) p.bind(foldEntity) { val c = p.state(foldEntity)?.state == "on"; if (c != folded) { folded = c; myRender() } }
         bindAll(); render()
         return f
     }

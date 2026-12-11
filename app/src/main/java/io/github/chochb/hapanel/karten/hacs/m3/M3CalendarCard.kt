@@ -21,7 +21,7 @@ import java.util.Locale
  */
 object M3CalendarCard : CardType {
     override val types = setOf("custom:m3-calendar-card")
-    override val specs = mapOf("custom:m3-calendar-card" to """{"keys": ["accent_color", "animation", "card_background", "card_version", "corners", "days_ahead", "detail_mode", "entities", "font_scale", "glass_background", "hide_past_today", "icon", "max_events", "name", "navigation_path", "radius", "secondary_text_color", "show_add_event", "show_adjacent_days", "show_calendar_filter", "show_calendar_name", "show_next_chip", "show_view_switch", "tap_action", "text_color", "view"]}""")
+    override val specs = mapOf("custom:m3-calendar-card" to """{"keys": ["accent_color", "all_day_style", "animation", "card_background", "card_version", "corners", "days_ahead", "detail_mode", "entities", "font_scale", "glass_background", "hide_past_today", "icon", "max_events", "name", "navigation_path", "radius", "secondary_text_color", "show_add_event", "show_adjacent_days", "show_calendar_filter", "show_calendar_name", "show_next_chip", "show_view_switch", "tap_action", "text_color", "view"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -259,19 +259,22 @@ object M3CalendarCard : CardType {
             val span = ((dayStart(e.end) - dayStart(e.start)) / DAY + 1).toInt()
             val subParts = listOfNotNull(if (span > 1) M3.t(ctx, "calendar_day_of", "n" to ((dayStart(day) - dayStart(e.start)) / DAY + 1), "m" to span) else e.loc,
                 if (M3.bool(card, "show_calendar_name", false)) cal?.name else null)
+            // all_day_style: compact (2.17, #115): Balken, Markierung und Titel, ohne Zeitspalte, etwa halb so hoch
+            val compact = e.allDay && card.optString("all_day_style") == "compact"
             return LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL
-                setPadding(ctx.dpi(12), ctx.dpi(9), ctx.dpi(12), ctx.dpi(9))
+                val pv = if (compact) 5 else 9
+                setPadding(ctx.dpi(12), ctx.dpi(pv), ctx.dpi(12), ctx.dpi(pv))
                 background = M3.rounded(if (running) M3.tint(color, 12f) else M3.tint(sec, 5f), 16f, ctx)
                 if (past && !running) alpha = 0.45f
-                addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
+                if (!compact) addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
                     if (e.allDay) addView(M3.text(ctx, 9f * scale, 700, color).apply { text = M3.t(ctx, "calendar_all_day").uppercase(); letterSpacing = 0.03f }, lh(9f))
                     else { addView(M3.text(ctx, 12f * scale, 700).apply { text = timeFmt.format(Date(e.start)); fontFeatureSettings = "tnum" }, lh(12f))
                         addView(M3.text(ctx, 9f * scale, 400).apply { text = timeFmt.format(Date(e.end)); alpha = 0.4f; fontFeatureSettings = "tnum" }, lh(9f)) } },
                     LinearLayout.LayoutParams(ctx.dpi(((if (h12) 62 else 44) * scale).toInt()), -2).apply { gravity = Gravity.CENTER_VERTICAL })
-                addView(View(ctx).apply { background = M3.rounded(color, 2f, ctx) }, LinearLayout.LayoutParams(ctx.dpi(4), -1).apply { marginStart = ctx.dpi(10) })
+                addView(View(ctx).apply { background = M3.rounded(color, 2f, ctx) }, LinearLayout.LayoutParams(ctx.dpi(4), -1).apply { marginStart = if (compact) 0 else ctx.dpi(10) })
                 addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL
                     addView(titleRow(e, M3.text(ctx, 12f * scale, 600, cal?.text ?: C.TEXT).apply { text = e.summary.replace('\n', ' '); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, 12f * scale, color), lh(12f))
-                    if (subParts.isNotEmpty()) addView(M3.text(ctx, 10f * scale, 400, sec).apply { text = subParts.joinToString(" · ").replace(Regex("\\s*\\n\\s*"), " "); alpha = 0.45f; maxLines = 1
+                    if (subParts.isNotEmpty() && !compact) addView(M3.text(ctx, 10f * scale, 400, sec).apply { text = subParts.joinToString(" · ").replace(Regex("\\s*\\n\\s*"), " "); alpha = 0.45f; maxLines = 1
                         ellipsize = android.text.TextUtils.TruncateAt.END }, lh(10f).apply { topMargin = ctx.dpi(1) }) },
                     LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(10); gravity = Gravity.CENTER_VERTICAL })
                 if (running) addView(M3.text(ctx, 10f * scale, 700, M3.on(color)).apply { text = M3.t(ctx, "calendar_now").uppercase(); letterSpacing = 0.04f

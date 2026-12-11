@@ -13,7 +13,7 @@ import org.json.JSONObject
  */
 object M3PowerListCard : CardType {
     override val types = setOf("custom:m3-power-list-card")
-    override val specs = mapOf("custom:m3-power-list-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "auto_discover", "bar_tint_color", "card_background", "card_version", "corners", "detail_mode", "entities", "exclude_entities", "glass_background", "icon", "include_area", "include_label", "max_visible", "name", "notify_automation_id", "notify_duration_hours", "notify_enabled", "notify_exclude_entities", "notify_message", "notify_mode", "notify_power_threshold", "notify_service", "notify_time", "notify_title", "notify_weekday", "producer_color", "producer_opacity", "radius", "secondary_text_color", "show_idle", "show_idle_toggle", "sort", "source", "subtitle", "text_color", "threshold"]}""")
+    override val specs = mapOf("custom:m3-power-list-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "auto_discover", "bar_tint_color", "card_background", "card_version", "corners", "detail_mode", "entities", "exclude_entities", "exclude_label", "glass_background", "icon", "include_area", "include_label", "max_visible", "name", "notify_automation_id", "notify_duration_hours", "notify_enabled", "notify_exclude_entities", "notify_message", "notify_mode", "notify_power_threshold", "notify_service", "notify_time", "notify_title", "notify_weekday", "producer_color", "producer_opacity", "radius", "secondary_text_color", "show_idle", "show_idle_toggle", "sort", "source", "subtitle", "text_color", "threshold"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 

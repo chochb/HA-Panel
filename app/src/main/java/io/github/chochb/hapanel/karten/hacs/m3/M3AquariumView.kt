@@ -209,6 +209,9 @@ object M3AquariumView {
             val devs = devices(card)
             // Pflege
             val rows = ArrayList<Row>()
+            // leak_entities (2.17, #117): ein nasser Melder steht rot vor allem anderen
+            for (id in M3.list(card.optJSONArray("leak_entities")).map { it.toString() }) { val ls = st(id) ?: continue
+                if (ls.state == "on") rows += Row("mdi:water-alert", t("aq_leak"), ls.attrs.optString("friendly_name").ifEmpty { id }, true, true, null, null, id) }
             for (task in tasks(card)) { val s = st(task.entity); val ss = taskStatus(task, s?.state, now, num(task.intervalEntity))
                 val tn = task.name ?: when (task.kind) { "feeding" -> t("aq_feed"); "cleaning" -> t("aq_clean"); else -> s?.attrs?.optString("friendly_name")?.ifEmpty { null } ?: task.entity }
                 val ti = task.icon ?: when (task.kind) { "feeding" -> "mdi:fish"; "cleaning" -> "mdi:water-outline"; else -> "mdi:checkbox-marked-circle-outline" }
@@ -401,6 +404,7 @@ object M3AquariumView {
         }
 
         val ids = (listOf("water_temperature_entity", "target_entity", "heater_power_entity", "ph_entity", "tds_entity", "power_entity", "water_level_entity", "camera_entity", "schedule_entity", "collapse_state_entity").mapNotNull { M3.str(card, it) } +
+            M3.list(card.optJSONArray("leak_entities")).map { it.toString() } +
             devices(card).map { it.entity } + tasks(card).flatMap { listOfNotNull(it.entity, it.intervalEntity) } +
             (card.optJSONArray("schedule")?.let { a -> (0 until a.length()).flatMap { i -> a.optJSONObject(i)?.let { e -> listOfNotNull(M3.str(e, "from"), M3.str(e, "to"), M3.str(e, "start"), M3.str(e, "end")).filter { it.contains('.') } } ?: emptyList() } } ?: emptyList())).toSet()
         for (id in ids) { p.bind(id) { f.post {

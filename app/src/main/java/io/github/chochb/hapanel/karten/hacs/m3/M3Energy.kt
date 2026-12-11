@@ -12,7 +12,7 @@ object M3Energy {
 
     class Src(val gridFrom: List<String>, val gridTo: List<String>, val solar: List<String>, val batteryFrom: List<String>, val batteryTo: List<String>,
               val gridCost: List<String>, val comp: List<String>, val devices: List<Pair<String, String?>>, val gridRate: List<String>, val solarRate: List<String>,
-              val batteryRate: List<String>) {
+              val batteryRate: List<String>, val gridFlows: List<Pair<String, String?>> = emptyList()) {
         val noDashboard get() = gridFrom.size + solar.size + batteryFrom.size == 0
     }
 
@@ -23,13 +23,15 @@ object M3Energy {
         Energy.prefs(p) { prefs ->
             if (prefs == null) { cb(null); return@prefs }
             fun build(costs: JSONObject) {
+                val flows = ArrayList<Pair<String, String?>>()  // je Netzbezug (Zähler, Kosten), split_grid 2.17
                 val from = ArrayList<String>(); val to = ArrayList<String>(); val gc = ArrayList<String>(); val comp = ArrayList<String>(); val gridRate = ArrayList<String>()
                 fun lst(o: JSONObject, k: String) = o.optJSONArray(k)?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } }
                 for (g in Energy.sources(prefs).filter { it.optString("type") == "grid" }) {
                     val fl = lst(g, "flow_from") ?: g.optString("stat_energy_from").takeIf { it.isNotEmpty() }?.let { listOf(JSONObject().put("stat_energy_from", it).put("stat_cost", g.opt("stat_cost"))) } ?: emptyList()
                     val tl = lst(g, "flow_to") ?: g.optString("stat_energy_to").takeIf { it.isNotEmpty() }?.let { listOf(JSONObject().put("stat_energy_to", it).put("stat_compensation", g.opt("stat_compensation"))) } ?: emptyList()
                     for (f in fl) { val s = f.optString("stat_energy_from").ifEmpty { null } ?: continue; from += s
-                        (f.optString("stat_cost").takeIf { it.isNotEmpty() && it != "null" } ?: costs.optString(s).ifEmpty { null })?.let { gc += it } }
+                        val cs = f.optString("stat_cost").takeIf { it.isNotEmpty() && it != "null" } ?: costs.optString(s).ifEmpty { null }
+                        cs?.let { gc += it }; flows += s to cs }
                     for (t in tl) { val s = t.optString("stat_energy_to").ifEmpty { null } ?: continue; to += s
                         (t.optString("stat_compensation").takeIf { it.isNotEmpty() && it != "null" } ?: costs.optString(s).ifEmpty { null })?.let { comp += it } }
                     g.optString("stat_rate").takeIf { it.isNotEmpty() }?.let { gridRate += it }
@@ -38,7 +40,7 @@ object M3Energy {
                 val dev = prefs.optJSONArray("device_consumption")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }
                     .mapNotNull { d -> d.optString("stat_consumption").ifEmpty { null }?.let { it to d.optString("name").ifEmpty { null } } } } ?: emptyList()
                 cb(Src(from, to, of("solar", "stat_energy_from"), of("battery", "stat_energy_from"), of("battery", "stat_energy_to"), gc, comp, dev,
-                    gridRate, of("solar", "stat_rate"), of("battery", "stat_rate")))
+                    gridRate, of("solar", "stat_rate"), of("battery", "stat_rate"), flows))
             }
             val cached = info
             if (cached != null && System.currentTimeMillis() - infoAt < 10 * 60_000) { build(cached.optJSONObject("cost_sensors") ?: JSONObject()); return@prefs }
