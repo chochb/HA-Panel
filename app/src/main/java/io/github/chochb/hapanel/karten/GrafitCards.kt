@@ -517,6 +517,17 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
     private val pending = HashMap<String, Pair<Boolean, Long>>()
     private val keyOn = HashMap<String, (Boolean) -> Unit>()
     private val keyState = HashMap<String, Boolean>()
+    // grafit-cameras (0.1.2, #45): Standbild je Kamera, alle 10 s neu, solange die Karte zu sehen ist (vor init: rebuild nutzt sie)
+    private val camPics = LinkedHashMap<String, ImageView>()
+    private var camN = 0L
+    private val camTick = object : Runnable {
+        override fun run() {
+            val r = android.graphics.Rect()
+            if (isShown && getGlobalVisibleRect(r) && p.act.hasWindowFocus()) { camN++; for ((id, iv) in camPics) camLoad(id, iv) }
+            postDelayed(this, CAM_REFRESH_MS)
+        }
+    }
+
     // Schriftgröße nach Kartenbreite wie 84-layout.js SIZE (xs < 360 body 15, s < 600 16, m < 900 17, l < 1440 19, sonst 22);
     // die Stile unten sind für body 16 (s) angegeben und werden mit body/16 skaliert, die Uhr hat eigene Stufen.
     private var body = 16
@@ -551,17 +562,6 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
     override fun onAttachedToWindow() { super.onAttachedToWindow(); if (clock != null) { removeCallbacks(tick); post(tick) }
         if (camPics.isNotEmpty()) { removeCallbacks(camTick); postDelayed(camTick, CAM_REFRESH_MS) } }
     override fun onDetachedFromWindow() { removeCallbacks(tick); removeCallbacks(camTick); super.onDetachedFromWindow() }
-
-    // ---------- grafit-cameras (0.1.2, #45): Standbild je Kamera, alle 10 s neu, solange die Karte zu sehen ist ----------
-    private val camPics = LinkedHashMap<String, ImageView>()
-    private var camN = 0L
-    private val camTick = object : Runnable {
-        override fun run() {
-            val r = android.graphics.Rect()
-            if (isShown && getGlobalVisibleRect(r) && p.act.hasWindowFocus()) { camN++; for ((id, iv) in camPics) camLoad(id, iv) }
-            postDelayed(this, CAM_REFRESH_MS)
-        }
-    }
 
     /** Bild-URL wie camPic (73-cameras.js): entity_picture des aktuellen Zustands (Token wechselt), Breite in 160er-Stufen, Zähler gegen den Cache. */
     private fun camUrl(id: String, wPx: Int): String? {
