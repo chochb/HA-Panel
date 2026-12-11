@@ -34,3 +34,20 @@ class Reflectance(var delta: Int = DEFAULT_DELTA, private val stuckMs: Long = 10
         const val MAX_DELTA = 500
     }
 }
+
+/**
+ * Distance proximity with a learned "far" level (ab 3.1b3, NSPanel Pro 86 Gen2, Int#38): Android's contract is
+ * "far = maximumRange", but some sensors never reach it and read "near" all the time. Far is therefore the largest
+ * value seen so far (at most maximumRange); near = clearly below it. Until two different values were seen: free.
+ * Pure logic without Android classes (unit tests).
+ */
+class FarLevel {
+    var far = Float.NaN; private set
+
+    fun feed(value: Float, maxRange: Float): Boolean {
+        if (value.isNaN() || value < 0f) return false
+        val v = if (maxRange > 0f) value.coerceAtMost(maxRange) else value
+        if (far.isNaN() || v > far) far = v
+        return v < far
+    }
+}

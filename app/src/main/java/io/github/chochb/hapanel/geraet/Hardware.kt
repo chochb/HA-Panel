@@ -50,7 +50,8 @@ object Hardware : SensorEventListener {
                      val power: Boolean = false, val invertProximity: Boolean = false,
                      val vendor: String = "Shelly", val title: String = "",
                      val relayFiles: List<List<String>>? = null, val reflectance: Boolean = false,
-                     val touchNode: String? = null, val relayExternal: Boolean = false)
+                     val touchNode: String? = null, val relayExternal: Boolean = false,
+                     val learnFar: Boolean = false)
 
     private val MODELS = listOf(
         Model("Stargate", "SAWD-0A1XX10EU1", -2.7, 7.0, 0, 1, 1),
@@ -81,7 +82,9 @@ object Hardware : SensorEventListener {
         // sees them as not writable and reports no relays.
         Model("NSPanelProGen2", "PX30_Android11", 0.0, 0.0, 0, 0, 2, vendor = "Sonoff", title = "NSPanel Pro 86 Gen2",
             relayFiles = listOf(listOf("/sys/class/st_relay/relay1"), listOf("/sys/class/st_relay/relay2")),
-            touchNode = "/dev/input/event1", relayExternal = true),
+            touchNode = "/dev/input/event1", relayExternal = true,
+            // ab 3.1b3 (Int#38): proximity always read "near" in HA (values stay below maximumRange) → far level learned
+            learnFar = true),
     )
 
     val model: Model? by lazy {
@@ -116,6 +119,7 @@ object Hardware : SensorEventListener {
     private const val KEY_F10 = 68; private const val KEY_F11 = 87; private const val KEY_F12 = 88
     private const val LONG_MS = 1000L; private const val MULTI_MS = 400L
     private const val FIRST_MS = 2000L; private const val FALLBACK_MS = 6000L
+    private const val NEAR_HOLD_MS = 3000L
 
     /** Zustand geändert (aus beliebigem Thread). */
     @Volatile var onChange: (() -> Unit)? = null
@@ -258,7 +262,7 @@ object Hardware : SensorEventListener {
     fun stop() {
         if (!started) return
         started = false
-        main.removeCallbacks(reRegister); main.removeCallbacks(fallback)
+        main.removeCallbacks(reRegister); main.removeCallbacks(fallback); main.removeCallbacks(releaseNear)
         remember()
         try { sm?.unregisterListener(this) } catch (_: Exception) {}
         batReceiver?.let { r -> try { app?.unregisterReceiver(r) } catch (_: Exception) {} }; batReceiver = null
@@ -283,8 +287,13 @@ object Hardware : SensorEventListener {
             }
             Sensor.TYPE_PROXIMITY -> {
                 val v = e.values[0]
+                proximityRaw = v; proximityRange = e.sensor.maximumRange
                 if (reflectance) { reflectNear(v); return }
-                val n = if (model?.invertProximity == true) v > 0f else v < e.sensor.maximumRange
+                val n = when {
+                    model?.invertProximity == true -> v > 0f
+                    model?.learnFar == true -> farLevel.feed(v, e.sensor.maximumRange)
+                    else -> v < e.sensor.maximumRange
+                }
                 nearMeasured = true
                 setNear(n)
             }
@@ -296,14 +305,32 @@ object Hardware : SensorEventListener {
     /** Android light sensor present (ab 2.37b1: otherwise the camera's brightness estimate feeds Screen). */
     val hasLightSensor: Boolean get() = hasLight
 
-    private fun setNear(n: Boolean) { if (near != n) { near = n; changed() } }
+    /**
+     * ab 3.1b3 (Int#38): "near" is held at least [NEAR_HOLD_MS], so that a short pulse (hand wave, reflectance
+     * sensors) reaches HA – the report is sent 300 ms after a change and would otherwise already read "free".
+     */
+    @Volatile private var nearSince = 0L
+    private val releaseNear = Runnable { setNearNow(false) }
+
+    private fun setNear(n: Boolean) {
+        main.removeCallbacks(releaseNear)
+        val now = SystemClock.elapsedRealtime()
+        if (n) { if (near != true) nearSince = now; setNearNow(true); return }
+        val left = NEAR_HOLD_MS - (now - nearSince)
+        if (near == true && left > 0) main.postDelayed(releaseNear, left) else setNearNow(false)
+    }
+
+    private fun setNearNow(n: Boolean) { if (near != n) { near = n; changed() } }
 
     // --- Reflectance proximity (ab 2.32, NSPanel Pro) ---
 
     /** Proximity sensor reports reflectance; Screen then leaves waking to Hardware. */
     val reflectance: Boolean get() = model?.reflectance == true
     private val reflect = Reflectance()
+    /** ab 3.1b3 (Int#38): last raw value and range of the Android proximity sensor, as attributes in HA. */
     @Volatile var proximityRaw: Float = -1f; private set
+    @Volatile private var proximityRange: Float = -1f
+    private val farLevel = FarLevel()
 
     /** Threshold above the resting level (5–500), from HA (set_proximity), kept in prefs „hw“. */
     fun setProximityDelta(d: Int) {
@@ -316,8 +343,7 @@ object Hardware : SensorEventListener {
     }
 
     private fun reflectNear(v: Float) {
-        proximityRaw = v
-        val was = near
+        val was = reflect.near   // ab 3.1b3: raw state, [near] is held (NEAR_HOLD_MS)
         val n = reflect.feed(v, SystemClock.elapsedRealtime())
         nearMeasured = true
         setNear(n)
@@ -593,6 +619,10 @@ object Hardware : SensorEventListener {
         if (ChargeCtl.can) { o.put("charge_ctl", true); ChargeCtl.wanted?.let { o.put("charge_on", it) } }
         MotionCam.state(o)
         if (reflectance && "proximity" !in off) { o.put("proximity_delta", reflect.delta); reflect.baseline.takeIf { !it.isNaN() }?.let { o.put("proximity_base", Math.round(it).toInt()) } }
+        if (hasProxSensor && "proximity" !in off && proximityRaw >= 0f) {
+            o.put("proximity_raw", proximityRaw.toDouble()).put("proximity_range", proximityRange.toDouble())
+            if (model?.learnFar == true) farLevel.far.takeIf { !it.isNaN() }?.let { o.put("proximity_far", it.toDouble()) }
+        }
         return o
     }
 }
