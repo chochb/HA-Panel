@@ -58,6 +58,7 @@ object M3MediaPlayers {
 
         // hide_when_idle: sichtbar bei Wiedergabe/Pause/Puffern; „idle“ nur mit Rest in der Warteschlange (einmal je Stopp)
         var idleKey: String? = null; var idleQueue: Boolean? = null
+        lateinit var applyHiddenRef: () -> Unit
         fun resumable(id: String): Boolean {
             val s = p.state(id) ?: return false
             if (s.state in ACTIVE) return true
@@ -67,7 +68,7 @@ object M3MediaPlayers {
                 p.client?.request(JSONObject().put("type", "media_player/browse_media").put("entity_id", id).put("media_content_id", "").put("media_content_type", "queue")) { ok, msg ->
                     val ch = if (ok) msg.optJSONObject("result")?.optJSONArray("children") else null
                     val left = ch != null && (0 until ch.length()).any { ch.optJSONObject(it)?.optBoolean("can_play") == true }
-                    box.post { if (idleKey == key) { idleQueue = left; applyHidden() } } } }
+                    box.post { if (idleKey == key) { idleQueue = left; applyHiddenRef() } } } }
             return idleQueue ?: (box.visibility == View.VISIBLE)
         }
         fun applyHidden() {
@@ -75,6 +76,7 @@ object M3MediaPlayers {
             val vis = if (shown?.let { resumable(it) } == true) View.VISIBLE else View.GONE
             if (box.visibility != vis) box.visibility = vis
         }
+        applyHiddenRef = { applyHidden() }
         fun rebuild() {
             val r = rows(p, all)
             // gewählter Player wird freigegeben, wenn er nach dem Spielen ruht und ein anderer spielt (releasePick)
