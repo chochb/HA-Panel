@@ -125,6 +125,25 @@ object Screen : SensorEventListener {
     private var pending = -1
     private var anim: android.animation.ValueAnimator? = null
     private val applyAuto = Runnable { val t = pending; pending = -1; fadeTo(t) }
+
+    /**
+     * ab 3.1b3: Fremde Änderung der Hintergrundbeleuchtung zurücknehmen. Am XL setzt der Shelly-Systemdienst nach der
+     * Näherung Android-Helligkeit 0 → Android schreibt sein Minimum (1) in die Datei: „aus“ zeigte das Dashboard schwach,
+     * „an“ war fast schwarz. Alle 2 s prüfen, bei Abweichung den Wert der App erneut schreiben (nicht während Überblendung).
+     */
+    private var guardLogAt = 0L
+    private val guard: Runnable = object : Runnable {
+        override fun run() {
+            handler.postDelayed(this, GUARD_MS)
+            if (file == null || act == null || current < 0 || anim?.isRunning == true) return
+            val v = read() ?: return
+            if (v == current) return
+            val want = current
+            write(want)
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - guardLogAt > 60_000) { guardLogAt = now; AppLog.add("Helligkeit von außen geändert ($v), zurück auf $want") }
+        }
+    }
     /** Anzeigedichte nur für HA Panel (dpi, 0 = Systemwert); Änderung → Activity neu aufbauen. */
     var density = 0; private set
     var onDensity: (() -> Unit)? = null
@@ -250,6 +269,7 @@ object Screen : SensorEventListener {
         // tatsächlicher Stand (Bildschirm kann bereits abgeschaltet sein)
         if (now != null) on = now > 0
         apply()
+        handler.removeCallbacks(guard); if (file != null) handler.postDelayed(guard, GUARD_MS)
         // ab 1.59: Fenster-Helligkeit gilt nur für dieses Fenster → nach jedem Aufbau neu setzen
         if (windowMode) { if (on) restoreTimeout(a); write(if (on) level() else 0) }
         // ab 2.50b3 (#15): nach lockNow über der Sperre zeigen – schon beim Aufbau, nicht erst beim Abschalten
@@ -264,7 +284,7 @@ object Screen : SensorEventListener {
         if (km.isKeyguardLocked && !km.isKeyguardSecure) runCatching { km.requestDismissKeyguard(a, null) }
     }
 
-    fun detach() { handler.removeCallbacks(sleepLater); handler.removeCallbacks(saverLater); handler.removeCallbacks(applyAuto); anim?.cancel(); sensors(false); cover = null; act = null }
+    fun detach() { handler.removeCallbacks(guard); handler.removeCallbacks(sleepLater); handler.removeCallbacks(saverLater); handler.removeCallbacks(applyAuto); anim?.cancel(); sensors(false); cover = null; act = null }
 
     private fun read(): Int? = runCatching { file?.readText()?.trim()?.toInt() }.getOrNull()
     private fun write(v: Int) {
@@ -478,6 +498,7 @@ object Screen : SensorEventListener {
     }
 
     private const val SAVER_FIRST_MS = 150L
+    private const val GUARD_MS = 2000L
     private const val DOUBLE_MS = 300L
     const val TOUCH_PASS = 0
     const val TOUCH_SWALLOW = 1
@@ -696,10 +717,8 @@ object Screen : SensorEventListener {
     override fun onAccuracyChanged(s: Sensor?, a: Int) {}
 
     fun state(): JSONObject {
-        // ohne eigenen Bildschirmschoner: Stand aus der Datei lesen. Ab 3.1b2: nicht, wenn die App selbst ausgeschaltet
-        // hat (current 0) – Android hält die Hintergrundbeleuchtung am XL auf seinem Minimum (Datei liest 1), sonst galt
-        // der Bildschirm bei jedem set_screen (z. B. light.turn_off im Abwesend-Skript) still als „an“ und der Schoner kam.
-        if (!enabled && current != 0) read()?.let { on = it > 0 }
+        // ohne eigenen Bildschirmschoner: Stand aus der Datei lesen
+        if (!enabled) read()?.let { on = it > 0 }
         return stateJson()
     }
 
