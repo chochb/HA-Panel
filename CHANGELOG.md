@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.1b2 (beta)
+
+### Bugfixes
+
+- Wall Display XL: the screen no longer turns itself back on after `light.turn_off` with auto-off. The backlight file reads the Android minimum while the app has the screen off, which was taken as "on".
+
 ## 3.1b1 (beta)
 
 ### New features
