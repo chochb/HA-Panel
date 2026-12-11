@@ -3,6 +3,13 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.0rc1 (beta)
+
+- Actions from the display (switching a light, a scene, a script …) name the display in Home Assistant: the logbook and
+  *Activity › What happened* show e.g. "triggered by Living room Shelly Wall Display XL" instead of only the HA Panel
+  user (HP-127, needs integration 3.0.0rc3; with an older integration the app calls Home Assistant directly as before).
+- README shorter, all device types on equal footing, screenshots as a slideshow.
+
 ## 3.0b9 (beta)
 
 - card_mod templates ([#25](https://github.com/chochb/HA-Panel/issues/25)): `config` (the card's configuration, e.g.

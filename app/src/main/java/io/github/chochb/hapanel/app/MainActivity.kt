@@ -412,6 +412,7 @@ class MainActivity : Activity(), HaClient.Listener {
         Images.tokenSource = { force -> auth.accessToken(force) }
         client = HaClient(url, { force -> auth.accessToken(force) }, this).also { c ->
             c.onToken = { t -> Images.token = t }
+            c.deviceIdOf = { deviceId }
             c.start()
         }
     }

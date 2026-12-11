@@ -67,6 +67,34 @@ class HaClient(
         }
     }
     private var nextId = 1
+
+    /** ab 3.0rc1: Dienstaufrufe über die Integration („hapanel/device/call_service“), damit HA im Logbuch und unter
+     *  „Was ist passiert“ das Display nennt; null = noch unbekannt, false = Integration zu alt (dann direkt call_service). */
+    var deviceIdOf: () -> String = { "" }
+    private var viaHub: Boolean? = null
+    private val viaHubMsgs = HashMap<Int, JSONObject>()
+
+    /** call_service über die Integration schicken (ohne Antwortdaten, mit Display-ID); merkt sich die Nachricht für den Rückfall. */
+    private fun routeCall(msg: JSONObject) {
+        val dev = deviceIdOf()
+        if (viaHub == false || dev.isEmpty() || msg.optString("type") != "call_service" || msg.optBoolean("return_response")) return
+        viaHubMsgs[msg.getInt("id")] = JSONObject(msg.toString())
+        msg.put("type", "hapanel/device/call_service").put("device_id", dev)
+    }
+
+    /** Antwort auf einen umgeleiteten Aufruf: bei unbekanntem Befehl direkt erneut senden (neue ID). true = erledigt. */
+    private fun rerouteFallback(id: Int, ok: Boolean, msg: JSONObject): Boolean {
+        val orig = viaHubMsgs.remove(id) ?: return false
+        if (ok) { viaHub = true; return false }
+        if (msg.optJSONObject("error")?.optString("code") != "unknown_command") return false
+        viaHub = false
+        val s = ws ?: return true
+        val nid = nextId++
+        callbacks.remove(id)?.let { callbacks[nid] = it }
+        predCalls.remove(id)?.let { predCalls[nid] = it }
+        s.send(orig.put("id", nid).toString())
+        return true
+    }
     private var backoffMs = 1000L
     private var stopped = false
     private var authOk = false
@@ -178,7 +206,7 @@ class HaClient(
                 authRetried = false
                 backoffMs = 1000L
                 entitySubId = -1
-                callbacks.clear(); eventHandlers.clear(); layoutReqs.clear(); resolveReqs.clear()
+                callbacks.clear(); eventHandlers.clear(); layoutReqs.clear(); resolveReqs.clear(); viaHubMsgs.clear(); viaHub = null
                 // Zusatz-Abos legen die Panels nach dem Verbinden neu an (resubscribe), alte Marken gelten nicht mehr
                 extraSubId = -1; extra.clear(); watchTokens.clear(); firstWaiters.clear(); main.removeCallbacks(syncExtras)
                 listener.onConnection(I18n.s(R.string.conn_ok), true)
@@ -217,6 +245,7 @@ class HaClient(
             "result" -> {
                 val id = msg.optInt("id", -1)
                 val ok = msg.optBoolean("success", true)
+                if (rerouteFallback(id, ok, msg)) return
                 // abgelehntes Abo: ohne Ereignis-Handler, damit es später nicht abgemeldet wird („Subscription not found“)
                 val failedSub = !ok && eventHandlers.remove(id) != null
                 val cb = callbacks.remove(id)
@@ -380,7 +409,9 @@ class HaClient(
         val id = nextId++
         val sn = Theme.snapshot()
         callbacks[id] = if (sn.empty) cb else ({ ok, r -> Theme.withScopes(sn) { cb(ok, r) } })
-        s.send(payload.put("id", id).toString())
+        payload.put("id", id)
+        routeCall(payload)
+        s.send(payload.toString())
         return id
     }
 
@@ -452,6 +483,7 @@ class HaClient(
             .put("service_data", data)
         if (target != null && target.length() > 0) msg.put("target", target)
         if (track != null) pending[track] = SystemClock.uptimeMillis()
+        routeCall(msg)
         val sent = s.send(msg.toString())
         if (sent) predict(callId, domain, service, target, data)
         return sent
@@ -476,6 +508,7 @@ class HaClient(
             .put("service_data", data)
         if (tgt != null) msg.put("target", tgt)
         if (track != null) pending[track] = SystemClock.uptimeMillis()
+        routeCall(msg)
         val sent = s.send(msg.toString())
         if (sent) predict(callId, domain, service, tgt, data)
         return sent
