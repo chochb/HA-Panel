@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.1b4 (beta)
+
+### Bugfixes
+
+- Wall Display XL: the brightness guard from 3.1b3 is removed again – it made the screen flash briefly while "off". The real cause was Shelly Stargate's own brightness automation in the background, which the integration (3.0.1b5) now switches off.
+
 ## 3.1b3 (beta)
 
 ### Bugfixes
