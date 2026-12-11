@@ -519,6 +519,7 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
     private val keyState = HashMap<String, Boolean>()
     // grafit-cameras (0.1.2, #45): Standbild je Kamera, alle 10 s neu, solange die Karte zu sehen ist (vor init: rebuild nutzt sie)
     private val camPics = LinkedHashMap<String, ImageView>()
+    private val camSrc = HashMap<String, String>()
     private var camN = 0L
     private val camTick = object : Runnable {
         override fun run() {
@@ -563,15 +564,15 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
         if (camPics.isNotEmpty()) { removeCallbacks(camTick); postDelayed(camTick, CAM_REFRESH_MS) } }
     override fun onDetachedFromWindow() { removeCallbacks(tick); removeCallbacks(camTick); super.onDetachedFromWindow() }
 
-    /** Bild-URL wie camPic (73-cameras.js): entity_picture des aktuellen Zustands (Token wechselt), Breite in 160er-Stufen, Zähler gegen den Cache. */
+    /** Bild-URL wie camPic (73-cameras.js): src aus der Region (Token kommt mit jeder Live-Antwort der Integration neu), Breite in
+     *  160er-Stufen, Zähler gegen den Cache. Kameras stehen nicht im Zustands-Abo der App, daher nicht aus p.state. */
     private fun camUrl(id: String, wPx: Int): String? {
-        val st = p.state(id) ?: return null
-        if (st.state == "unavailable") return null
-        val pic = st.attrs.optString("entity_picture").takeIf { it.startsWith("/") && !it.startsWith("//") } ?: return null
+        val pic = camSrc[id]?.substringBefore("&grafit_t=")?.substringBefore("?grafit_t=")?.takeIf { it.startsWith("/") && !it.startsWith("//") } ?: return null
+        var base = pic.replace(Regex("([?&])width=\\d+&?"), "$1").trimEnd('&', '?')
         val extra = ArrayList<String>()
-        if (wPx > 0 && pic.startsWith("/api/camera_proxy/")) extra += "width=${minOf(1280, (wPx + 159) / 160 * 160)}"
+        if (wPx > 0 && base.startsWith("/api/camera_proxy/")) extra += "width=${minOf(1280, (wPx + 159) / 160 * 160)}"
         if (camN > 0) extra += "grafit_t=$camN"
-        return if (extra.isEmpty()) pic else pic + (if ('?' in pic) "&" else "?") + extra.joinToString("&")
+        return if (extra.isEmpty()) base else base + (if ('?' in base) "&" else "?") + extra.joinToString("&")
     }
 
     private fun camLoad(id: String, iv: ImageView) {
@@ -588,7 +589,7 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
         n.find { it.has("cam-h") }?.let { box.addView(tv(Style(sp = 19f, weight = 650, color = pal.ink)).apply { text = it.txt().trim() }, lp(0)) }
         n.find { it.has("cam-e") }?.let { box.addView(tv(Style(color = pal.gr)).apply { text = it.txt().trim() }, lp(ctx.dpi(8))) }
         fun list(ul: GHtml.N): View {
-            val g = M3Flow(ctx, ctx.dpi(12), ctx.dpi(12), ctx.dpi(240))
+            val g = GAutoFill(ctx, ctx.dpi(240), ctx.dpi(12))
             ul.all({ it.tag == "button" && it.has("cam") }).forEach { g.addView(camTile(it)) }
             return g
         }
@@ -616,7 +617,8 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
                 override fun onMeasure(w: Int, h: Int) { super.onMeasure(w, MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(w) * 9 / 16, MeasureSpec.EXACTLY)) }
             }.apply { setBackgroundColor(pal.lineS) }
             pic.addView(IconView(ctx, 28, false).apply { gravity = Gravity.CENTER; set("mdi:cctv", pal.tick, false) }, FrameLayout.LayoutParams(-1, -1))
-            if (picN.find { it.tag == "img" } != null) {
+            picN.find { it.tag == "img" }?.a?.get("src")?.let { src ->
+                camSrc[id] = src.replace("&amp;", "&")
                 val iv = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
                 pic.addView(iv, FrameLayout.LayoutParams(-1, -1))
                 camPics[id] = iv
@@ -1531,5 +1533,34 @@ class GSlider(ctx: Context, private val pal: Grafit.Pal, private var value: Floa
         onMove(value); invalidate()
         if (e.actionMasked == android.view.MotionEvent.ACTION_UP) onSet(value)
         return true
+    }
+}
+
+/** CSS grid repeat(auto-fill, minmax(min(100%, min), 1fr)) mit gap (cameras.css): Spalten aus der Breite, auch bei wenigen Kacheln. */
+class GAutoFill(ctx: Context, private val min: Int, private val gap: Int) : ViewGroup(ctx) {
+    private var cols = 1
+    override fun onMeasure(ws: Int, hs: Int) {
+        val w = MeasureSpec.getSize(ws)
+        cols = maxOf(1, (w + gap) / (min + gap))
+        val cw = (w - (cols - 1) * gap) / cols
+        var h = 0; var rowH = 0
+        for (i in 0 until childCount) {
+            val c = getChildAt(i)
+            c.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            rowH = maxOf(rowH, c.measuredHeight)
+            if (i % cols == cols - 1 || i == childCount - 1) { h += rowH + if (h > 0 || i >= cols) 0 else 0; if (i != childCount - 1) h += gap; rowH = 0 }
+        }
+        setMeasuredDimension(w, h)
+    }
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val cw = (width - (cols - 1) * gap) / cols
+        var y = 0; var rowH = 0
+        for (i in 0 until childCount) {
+            val c = getChildAt(i); val col = i % cols
+            if (col == 0 && i > 0) { y += rowH + gap; rowH = 0 }
+            val x = col * (cw + gap)
+            c.layout(x, y, x + cw, y + c.measuredHeight)
+            rowH = maxOf(rowH, c.measuredHeight)
+        }
     }
 }
