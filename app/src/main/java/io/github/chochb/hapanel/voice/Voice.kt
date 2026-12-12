@@ -32,11 +32,13 @@ object Voice {
     var sound = true; private set
     /** ab 3.2b1 (HA-Panel#48): Ton beim Aktivwort (ToneSynth.IDS) und seine Lautstärke 0–100. */
     var tone = "blip"; private set
-    var toneVolume = 70; private set
+    var toneVolume = 100; private set
     /** ab 3.2b1 (HA-Panel#48, Messmodus): Modelle gleichzeitig (1–4), 0 = aus. Nur per adb, nicht gespeichert. */
     @Volatile var benchModels = 0; private set
     @Volatile var problem: String? = null; private set
     @Volatile var lastScore = 0f; private set
+    /** ab 3.2b3: Mikrofon-Pegel 0–1 der laufenden Sitzung (für VoiceOverlay). */
+    @Volatile var level = 0f; private set
 
     /** Hauptthread: Aktivwort erkannt (Kennung) – VoiceUi startet die Sitzung in HA. */
     var onWake: ((String) -> Unit)? = null
@@ -66,6 +68,8 @@ object Voice {
             sound = p.getBoolean("sound", true)
             tone = p.getString("tone", tone) ?: tone
             toneVolume = p.getInt("tone_volume", toneVolume)
+            VoiceOverlay.mode = p.getString("visual", "off") ?: "off"
+            VoiceOverlay.color = VoiceOverlay.parseColor(p.getString("color", "#4fa3ff"))
         }
         apply()
     }
@@ -78,6 +82,10 @@ object Voice {
         sound = c.optBoolean("sound", true)
         tone = c.optString("tone", tone).takeIf { it in ToneSynth.IDS } ?: "blip"
         toneVolume = c.optInt("tone_volume", toneVolume).coerceIn(0, 100)
+        // ab 3.2b3 (HA-Panel#48): optischer Hinweis off|edge|bubble|both und Farbe des Aktivworts
+        VoiceOverlay.mode = c.optString("visual", "off").takeIf { it in listOf("off", "edge", "bubble", "both") } ?: "off"
+        VoiceOverlay.color = VoiceOverlay.parseColor(c.optString("color", "#4fa3ff"))
+        prefs()?.edit()?.putString("visual", VoiceOverlay.mode)?.putString("color", c.optString("color", "#4fa3ff"))?.apply()
         prefs()?.edit()?.putBoolean("enabled", enabled)?.putString("wake_word", wakeWordId)?.putInt("sensitivity", sensitivity)
             ?.putBoolean("sound", sound)?.putString("tone", tone)?.putInt("tone_volume", toneVolume)?.apply()
         reload = true
@@ -243,6 +251,9 @@ object Voice {
                         }
                     }
                     State.STREAM -> {
+                        var sum = 0.0
+                        for (i in 0 until n) sum += buf[i].toDouble() * buf[i]
+                        level = (Math.sqrt(sum / n) / 8000.0).toFloat().coerceIn(0f, 1f)
                         for (i in 0 until n) {
                             out[outPos++] = (buf[i].toInt() and 0xFF).toByte()
                             out[outPos++] = (buf[i].toInt() shr 8).toByte()

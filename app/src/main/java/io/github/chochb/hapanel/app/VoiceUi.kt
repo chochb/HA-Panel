@@ -41,7 +41,7 @@ private fun MainActivity.sendVoice(op: String, extra: JSONObject = JSONObject())
 /** Sitzung in HA starten: nach dem Aktivwort (wakeWord) oder für eine Rückfrage/Ansage mit Antwort (null). */
 private fun MainActivity.voiceStart(wakeWord: String?) {
     stopPlayer()
-    if (!connected) { notify(I18n.s(R.string.voice_no_connection), 4000); Voice.idle(); return }
+    if (!connected) { notify(I18n.s(R.string.voice_no_connection), 4000); Voice.idle(); VoiceOverlay.hide(); return }
     session = UUID.randomUUID().toString()
     keepTalking = false
     answered = false
@@ -49,7 +49,9 @@ private fun MainActivity.voiceStart(wakeWord: String?) {
     Voice.beep()
     if (!sendVoice("start", JSONObject().apply { wakeWord?.let { put("wake_word", it) } })) { Voice.idle(); return }
     Voice.beginStream()
-    notify(I18n.s(R.string.voice_listening), 15_000, false)
+    // ab 3.2b3 (HA-Panel#48): optischer Hinweis (Leuchtrand/Blase), die Blase ersetzt die Hinweiszeile
+    VoiceOverlay.show(this, VoiceOverlay.Phase.LISTEN, I18n.s(R.string.voice_listening))
+    if (!VoiceOverlay.bubbleOn) notify(I18n.s(R.string.voice_listening), 15_000, false)
 }
 
 /** „voice_event“ der Integration (Ereignisse der Assist-Pipeline). */
@@ -58,9 +60,17 @@ internal fun MainActivity.onVoiceEvent(ev: JSONObject) {
     val data = ev.optJSONObject("data") ?: JSONObject()
     val text = data.optString("text").takeIf { it.isNotEmpty() && it != "null" }
     when (ev.optString("event")) {
-        "stt-vad-end" -> Voice.endStream()
-        "stt-end" -> { Voice.endStream(); text?.let { notify("„$it“", 10_000, false) } }
-        "intent-end" -> { keepTalking = data.optBoolean("continue"); text?.let { notify(it, 15_000, false) } }
+        "stt-vad-end" -> { Voice.endStream(); VoiceOverlay.show(this, VoiceOverlay.Phase.THINK) }
+        "stt-end" -> {
+            Voice.endStream()
+            VoiceOverlay.show(this, VoiceOverlay.Phase.THINK, null, text?.let { "„$it“" })
+            if (!VoiceOverlay.bubbleOn) text?.let { notify("„$it“", 10_000, false) }
+        }
+        "intent-end" -> {
+            keepTalking = data.optBoolean("continue")
+            VoiceOverlay.show(this, VoiceOverlay.Phase.ANSWER, null, text)
+            if (!VoiceOverlay.bubbleOn) text?.let { notify(it, 15_000, false) }
+        }
         "tts-end" -> data.optString("url").takeIf { it.isNotEmpty() && it != "null" }?.let { url ->
             answered = true
             play(listOf(url)) { voiceAfter() }
@@ -68,14 +78,17 @@ internal fun MainActivity.onVoiceEvent(ev: JSONObject) {
         "run-end" -> if (!answered) voiceAfter()
         "error" -> {
             AppLog.add("Sprachassistent: ${data.optString("code")} ${data.optString("message")}")
-            notify(I18n.s(R.string.voice_error, data.optString("message").ifEmpty { I18n.s(R.string.err_generic) }), 6000)
-            Voice.endStream(); answered = true; voiceAfter()
+            val msg = I18n.s(R.string.voice_error, data.optString("message").ifEmpty { I18n.s(R.string.err_generic) })
+            notify(msg, 6000)
+            Voice.endStream(); answered = true; keepTalking = false; voiceAfter()
+            VoiceOverlay.show(this, VoiceOverlay.Phase.ERROR, null, msg)
+            VoiceOverlay.hide(4000)
         }
     }
 }
 
 private fun MainActivity.voiceAfter() {
-    if (keepTalking) { keepTalking = false; voiceStart(null) } else { session = ""; Voice.idle() }
+    if (keepTalking) { keepTalking = false; voiceStart(null) } else { session = ""; Voice.idle(); VoiceOverlay.hide(1200) }
 }
 
 /** „voice_announce“: Ansage abspielen (assist_satellite.announce / start_conversation), danach „done“. */
