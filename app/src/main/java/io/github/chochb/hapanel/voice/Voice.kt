@@ -129,7 +129,9 @@ object Voice {
     fun beep() {
         if (!sound) return
         runCatching {
-            val t = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 70)
+            // ab 3.1b10 (HA-Panel#48): media stream like the touch sound – Shelly Stargate sets the notification
+            // stream to 0 on every boot, the confirmation beep was silent on the XL
+            val t = ToneGenerator(AudioManager.STREAM_MUSIC, 70)
             t.startTone(ToneGenerator.TONE_PROP_BEEP, 150)
             main.postDelayed({ t.release() }, 400)
         }
