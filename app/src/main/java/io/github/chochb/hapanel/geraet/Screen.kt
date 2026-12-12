@@ -671,7 +671,8 @@ object Screen : SensorEventListener {
         when (e.sensor.type) {
             Sensor.TYPE_PROXIMITY -> {
                 // ab 2.32: reflectance sensors (NSPanel Pro) are evaluated by Hardware, which calls onNear()
-                if (Hardware.reflectance) return
+                // ab 3.1b5 (Int#38): all Sonoff NSPanel Pro (0/1 presence) likewise
+                if (Hardware.reflectance || Hardware.sonoffProximity) return
                 val near = e.values[0] < e.sensor.maximumRange
                 if (near) onNear()
             }

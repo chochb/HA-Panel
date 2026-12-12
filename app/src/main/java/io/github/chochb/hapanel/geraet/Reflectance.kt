@@ -51,3 +51,20 @@ class FarLevel {
         return v < far
     }
 }
+
+/**
+ * Presence as 0/1 (ab 3.1b5, Int#38): the Sonoff NSPanel Pro (Gen1 86/120 and 86 Gen2) report their proximity sensor
+ * as 1 = someone in front, 0 = nobody (tester report, same as Sonoff's own MQTT state) – neither a distance nor a
+ * reflectance. As long as only 0 and 1 were seen, the value is the state itself (no threshold, no hold); the first
+ * other value switches to the analog evaluation for good (returns null).
+ * Pure logic without Android classes (unit tests).
+ */
+class BinaryPresence {
+    var analog = false; private set
+
+    fun feed(value: Float): Boolean? {
+        if (analog || value.isNaN() || value < 0f) return null
+        if (value != 0f && value != 1f) { analog = true; return null }
+        return value >= 1f
+    }
+}

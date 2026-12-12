@@ -3,6 +3,13 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.1b5 (beta)
+
+### Bugfixes
+
+- Sonoff NSPanel Pro (HA-Panel-Integration#38): both Gen1 and Gen2 report their proximity sensor as 0/1 (1 = someone in front), like Sonoff's own MQTT state. The app now uses that value directly: occupied/free change at once, without the 3 s hold. The 120 Gen1 never read "occupied" before (it was treated as a reflectance sensor); the threshold entity only applies to real reflectance sensors and stays unavailable otherwise. The screen is woken by the same evaluation.
+- Gestures: edge swipes use the real screen size (a hidden navigation bar was left out) and a slightly wider edge strip (28 dp), so swiping up from the bottom edge is recognised reliably.
+
 ## 3.1b4 (beta)
 
 ### Bugfixes

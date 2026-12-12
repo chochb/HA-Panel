@@ -236,9 +236,9 @@ object Gestures {
     var screenW = 0
     var screenH = 0
 
-    /** Randstreifen des Startpunkts (20 dp). */
+    /** Randstreifen des Startpunkts (ab 3.1b5 28 dp statt 20 dp: auf kleinen Panels wie dem NSPanel Pro schwer zu treffen). */
     private fun edgeOf(x: Float, y: Float): String? {
-        val m = 20 * dp
+        val m = 28 * dp
         return when {
             screenW <= 0 -> null
             x < m -> "left"; x > screenW - m -> "right"; y < m -> "top"; y > screenH - m -> "bottom"

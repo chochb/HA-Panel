@@ -14,7 +14,11 @@ import org.json.JSONObject
 internal fun MainActivity.setupGestures() {
     Gestures.dp = resources.displayMetrics.density
     Gestures.init(prefs)
-    Gestures.screenW = resources.displayMetrics.widthPixels; Gestures.screenH = resources.displayMetrics.heightPixels
+    // ab 3.1b5 (Int#38): real screen size – displayMetrics leaves out a (hidden) navigation bar, so the bottom/right
+    // edge strip lay above the real edge and swipes up from the bottom were only recognised now and then
+    val real = android.util.DisplayMetrics().also { @Suppress("DEPRECATION") windowManager.defaultDisplay.getRealMetrics(it) }
+    Gestures.screenW = real.widthPixels.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+    Gestures.screenH = real.heightPixels.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
     // ab 2.01: ohne passende Kombination Tippgesten (Doppel-/Dreifachtippen, lang, mehrere Finger) als „Tippen“ an HA
     Gestures.onSequence = { seq ->
         val c = Gestures.match(seq, Gestures.combos)

@@ -288,7 +288,17 @@ object Hardware : SensorEventListener {
             Sensor.TYPE_PROXIMITY -> {
                 val v = e.values[0]
                 proximityRaw = v; proximityRange = e.sensor.maximumRange
+                if (sonoffProximity) binary.feed(v)?.let { n ->
+                    // ab 3.1b5 (Int#38): 0/1 presence is the state itself, at once in both directions (no hold)
+                    val was = near == true
+                    nearMeasured = true; main.removeCallbacks(releaseNear)
+                    if (n && !was) nearSince = SystemClock.elapsedRealtime()
+                    setNearNow(n)
+                    if (n && !was) Screen.onNear()
+                    return
+                }
                 if (reflectance) { reflectNear(v); return }
+                val was = near == true
                 val n = when {
                     model?.invertProximity == true -> v > 0f
                     model?.learnFar == true -> farLevel.feed(v, e.sensor.maximumRange)
@@ -296,6 +306,7 @@ object Hardware : SensorEventListener {
                 }
                 nearMeasured = true
                 setNear(n)
+                if (sonoffProximity && n && !was) Screen.onNear()   // ab 3.1b5: Screen leaves Sonoff panels to Hardware
             }
         }
     }
@@ -326,6 +337,11 @@ object Hardware : SensorEventListener {
 
     /** Proximity sensor reports reflectance; Screen then leaves waking to Hardware. */
     val reflectance: Boolean get() = model?.reflectance == true
+    /** ab 3.1b5 (Int#38): Sonoff NSPanel Pro – proximity evaluated (and the screen woken) only here, see [BinaryPresence]. */
+    val sonoffProximity: Boolean get() = model?.vendor == "Sonoff"
+    private val binary = BinaryPresence()
+    /** Threshold only for a real reflectance sensor (not while the sensor reports 0/1). */
+    private val usesThreshold: Boolean get() = reflectance && binary.analog
     private val reflect = Reflectance()
     /** ab 3.1b3 (Int#38): last raw value and range of the Android proximity sensor, as attributes in HA. */
     @Volatile var proximityRaw: Float = -1f; private set
@@ -601,7 +617,7 @@ object Hardware : SensorEventListener {
         .put("vendor", model?.vendor ?: "").put("title", model?.title ?: "")
         .put("camera", MotionCam.hasCamera)
         .put("charge_ctl", ChargeCtl.can)   // ab 2.47b2 (HP-117)
-        .apply { if (reflectance && (hasProxSensor || gpioProximity)) put("proximity_delta", reflect.delta) }
+        .apply { if (usesThreshold && (hasProxSensor || gpioProximity)) put("proximity_delta", reflect.delta) }
 
     /** Aktueller Zustand („hw“ in device/state). */
     fun state(): JSONObject {
@@ -618,10 +634,10 @@ object Hardware : SensorEventListener {
         batteryLevel?.let { o.put("battery", it); o.put("charging", charging == true) }
         if (ChargeCtl.can) { o.put("charge_ctl", true); ChargeCtl.wanted?.let { o.put("charge_on", it) } }
         MotionCam.state(o)
-        if (reflectance && "proximity" !in off) { o.put("proximity_delta", reflect.delta); reflect.baseline.takeIf { !it.isNaN() }?.let { o.put("proximity_base", Math.round(it).toInt()) } }
+        if (usesThreshold && "proximity" !in off) { o.put("proximity_delta", reflect.delta); reflect.baseline.takeIf { !it.isNaN() }?.let { o.put("proximity_base", Math.round(it).toInt()) } }
         if (hasProxSensor && "proximity" !in off && proximityRaw >= 0f) {
             o.put("proximity_raw", proximityRaw.toDouble()).put("proximity_range", proximityRange.toDouble())
-            if (model?.learnFar == true) farLevel.far.takeIf { !it.isNaN() }?.let { o.put("proximity_far", it.toDouble()) }
+            if (model?.learnFar == true && binary.analog) farLevel.far.takeIf { !it.isNaN() }?.let { o.put("proximity_far", it.toDouble()) }
         }
         return o
     }
