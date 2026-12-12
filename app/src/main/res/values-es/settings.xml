@@ -15,7 +15,7 @@
     <string name="settings_off" formatted="false">"Apagado"</string>
     <string name="settings_settings" formatted="false">"Ajustes"</string>
     <string name="settings_appearance" formatted="false">"Apariencia"</string>
-    <string name="settings_mode" formatted="false">"Modo"</string>
+    <string name="settings_mode" formatted="false">Claro/Oscuro</string>
     <string name="settings_light" formatted="false">"Claro"</string>
     <string name="settings_dark" formatted="false">"Oscuro"</string>
     <string name="settings_automatic" formatted="false">"Automático"</string>
@@ -212,5 +212,5 @@
     <string name="mode_1h" formatted="false">"Durante 1 hora"</string>
     <string name="mode_3h" formatted="false">"Durante 3 horas"</string>
     <string name="mode_8h" formatted="false">"Durante 8 horas"</string>
-    <string name="mode_temporary" formatted="false">"temporal"</string>
+    <string name="mode_temporary" formatted="false">"hasta %s"</string>
 </resources>

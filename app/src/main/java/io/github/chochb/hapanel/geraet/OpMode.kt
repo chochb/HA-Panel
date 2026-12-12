@@ -38,5 +38,13 @@ object OpMode {
 
     fun set(modeId: String, minutes: Int? = null) { sender?.invoke(modeId, minutes) }
 
+    /** Ende eines vorübergehenden Modus als lokale Uhrzeit (HH:mm), sonst null. */
+    fun untilClock(): String? = until?.let {
+        runCatching {
+            java.time.OffsetDateTime.parse(it).atZoneSameInstant(java.time.ZoneId.systemDefault())
+                .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+        }.getOrNull()
+    }
+
     fun label(modeId: String) = modes.firstOrNull { it.id == modeId }?.name ?: modeId
 }

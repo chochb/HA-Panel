@@ -15,7 +15,7 @@
     <string name="settings_off" formatted="false">Off</string>
     <string name="settings_settings" formatted="false">Settings</string>
     <string name="settings_appearance" formatted="false">Appearance</string>
-    <string name="settings_mode" formatted="false">Mode</string>
+    <string name="settings_mode" formatted="false">Light/Dark</string>
     <string name="settings_light" formatted="false">Light</string>
     <string name="settings_dark" formatted="false">Dark</string>
     <string name="settings_automatic" formatted="false">Automatic</string>
@@ -212,5 +212,5 @@
     <string name="mode_1h" formatted="false">"For 1 hour"</string>
     <string name="mode_3h" formatted="false">"For 3 hours"</string>
     <string name="mode_8h" formatted="false">"For 8 hours"</string>
-    <string name="mode_temporary" formatted="false">"temporary"</string>
+    <string name="mode_temporary" formatted="false">"until %s"</string>
 </resources>

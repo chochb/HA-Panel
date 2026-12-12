@@ -3,6 +3,13 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.1b11 (beta)
+
+### Bugfixes
+
+- Settings › Screen › Mode: a temporary mode now shows "until HH:MM" under the label instead of a cut-off "temporary".
+- Settings › Appearance: the light/dark selection is now called *Light/Dark* (was *Mode*, same name as the new modes).
+
 ## 3.1b9 (beta)
 
 ### New features

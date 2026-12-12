@@ -15,7 +15,7 @@
     <string name="settings_off" formatted="false">"Wył."</string>
     <string name="settings_settings" formatted="false">"Ustawienia"</string>
     <string name="settings_appearance" formatted="false">"Wygląd"</string>
-    <string name="settings_mode" formatted="false">"Tryb"</string>
+    <string name="settings_mode" formatted="false">Jasny/Ciemny</string>
     <string name="settings_light" formatted="false">"Jasny"</string>
     <string name="settings_dark" formatted="false">"Ciemny"</string>
     <string name="settings_automatic" formatted="false">"Automatyczny"</string>
@@ -212,5 +212,5 @@
     <string name="mode_1h" formatted="false">"Na 1 godzinę"</string>
     <string name="mode_3h" formatted="false">"Na 3 godziny"</string>
     <string name="mode_8h" formatted="false">"Na 8 godzin"</string>
-    <string name="mode_temporary" formatted="false">"tymczasowo"</string>
+    <string name="mode_temporary" formatted="false">"do %s"</string>
 </resources>

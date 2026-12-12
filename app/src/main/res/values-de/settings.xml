@@ -15,7 +15,7 @@
     <string name="settings_off" formatted="false">Aus</string>
     <string name="settings_settings" formatted="false">Einstellungen</string>
     <string name="settings_appearance" formatted="false">Darstellung</string>
-    <string name="settings_mode" formatted="false">Modus</string>
+    <string name="settings_mode" formatted="false">Hell/Dunkel</string>
     <string name="settings_light" formatted="false">Hell</string>
     <string name="settings_dark" formatted="false">Dunkel</string>
     <string name="settings_automatic" formatted="false">Automatisch</string>
@@ -212,5 +212,5 @@
     <string name="mode_1h" formatted="false">"Für 1 Stunde"</string>
     <string name="mode_3h" formatted="false">"Für 3 Stunden"</string>
     <string name="mode_8h" formatted="false">"Für 8 Stunden"</string>
-    <string name="mode_temporary" formatted="false">"vorübergehend"</string>
+    <string name="mode_temporary" formatted="false">"bis %s"</string>
 </resources>

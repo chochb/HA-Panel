@@ -15,7 +15,7 @@
     <string name="settings_off" formatted="false">"Uit"</string>
     <string name="settings_settings" formatted="false">"Instellingen"</string>
     <string name="settings_appearance" formatted="false">"Weergave"</string>
-    <string name="settings_mode" formatted="false">"Modus"</string>
+    <string name="settings_mode" formatted="false">Licht/Donker</string>
     <string name="settings_light" formatted="false">"Licht"</string>
     <string name="settings_dark" formatted="false">"Donker"</string>
     <string name="settings_automatic" formatted="false">"Automatisch"</string>
@@ -212,5 +212,5 @@
     <string name="mode_1h" formatted="false">"1 uur"</string>
     <string name="mode_3h" formatted="false">"3 uur"</string>
     <string name="mode_8h" formatted="false">"8 uur"</string>
-    <string name="mode_temporary" formatted="false">"tijdelijk"</string>
+    <string name="mode_temporary" formatted="false">"tot %s"</string>
 </resources>
