@@ -26,7 +26,7 @@ object CrashRestart {
         val app = ctx.applicationContext
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
-            val handled = try { onCrash(app, e) } catch (_: Throwable) { false }
+            val handled = try { onCrash(app, t, e) } catch (_: Throwable) { false }
             if (handled) {
                 // ab 1.67: Prozess selbst beenden statt Standard-Handler, sonst bleibt der System-Dialog
                 // „HA Panel wurde beendet“ über dem neu gestarteten Dashboard stehen (Test HP-060, 27.11.2026)
@@ -38,8 +38,10 @@ object CrashRestart {
     }
 
     /** true, wenn der Absturz übernommen ist (Autostart an): dann ohne System-Dialog beenden. */
-    private fun onCrash(ctx: Context, e: Throwable): Boolean {
+    private fun onCrash(ctx: Context, t: Thread, e: Throwable): Boolean {
         Log.e("HaPanelLog", "Absturz", e)
+        // ab 3.1b6: Stacktrace für den Diagnose-Download sichern (auch ohne Autostart)
+        try { CrashStore.save(ctx, t, e) } catch (_: Throwable) {}
         if (!Autostart.enabled(ctx)) return false
         val prefs = ctx.getSharedPreferences("cfg", Context.MODE_PRIVATE)
         val now = SystemClock.elapsedRealtime()

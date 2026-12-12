@@ -1,0 +1,58 @@
+name: Bug report
+description: Something does not work as expected (display, app or integration)
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! The **diagnostics file** tells us almost everything, please always attach it:
+        Settings › Devices & services › HA Panel › your display › ⋮ › **Download diagnostics**.
+        It contains no IP/MAC addresses, e-mail addresses, host names, keys or tokens – have a quick look anyway.
+        Step by step: [Reporting issues](https://github.com/chochb/HA-Panel-Integration/wiki/Reporting-Issues)
+  - type: dropdown
+    id: model
+    attributes:
+      label: Display
+      options:
+        - Shelly Wall Display X2 / X2i
+        - Shelly Wall Display XL
+        - Shelly Wall Display X1 / X1i
+        - Sonoff NSPanel Pro (Gen1)
+        - Sonoff NSPanel Pro Gen2
+        - Android tablet
+        - Other (please name it below)
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: App, integration and Home Assistant, e.g. 3.1b6 / 3.0.1b6 / 2026.12.1
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, what happened instead? Roughly when (time)?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: If you can make it happen again, how?
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics file
+      description: Drop the downloaded diagnostics file here. Photo or screenshot welcome too.
+    validations:
+      required: true
+  - type: textarea
+    id: debuglog
+    attributes:
+      label: Debug log (optional)
+      description: |
+        Only if asked or for install / Home Assistant side problems: HA Panel › ⋮ › Enable debug logging,
+        reproduce, Disable debug logging. This log is NOT anonymised – remove IP addresses and names first.

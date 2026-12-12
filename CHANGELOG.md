@@ -3,6 +3,16 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.1b6 (beta)
+
+### New features
+
+- Diagnostics for bug reports: the app now answers the integration's "Download diagnostics" (integration 3.0.1b6) with its log (last 500 lines), crash reports with stack trace, screen and hardware state and memory use. IP/MAC addresses, e-mail addresses, host names and tokens are removed before anything leaves the display. See the wiki page [Reporting issues](https://github.com/chochb/HA-Panel-Integration/wiki/Reporting-Issues).
+
+### Improvements
+
+- Crashes: the stack trace is now kept on the display (last 5 crashes), not only the error message. Before, it was lost with the automatic restart.
+
 ## 3.1b5 (beta)
 
 ### Bugfixes

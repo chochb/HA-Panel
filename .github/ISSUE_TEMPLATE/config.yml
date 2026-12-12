@@ -3,3 +3,6 @@ contact_links:
   - name: Installation, setup, Home Assistant side
     url: https://github.com/chochb/HA-Panel-Integration/issues
     about: Problems with installing or the integration belong there.
+  - name: Reporting issues – what to attach
+    url: https://github.com/chochb/HA-Panel-Integration/wiki/Reporting-Issues
+    about: How to download the diagnostics file and the debug log.

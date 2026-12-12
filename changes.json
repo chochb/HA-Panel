@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "3.1b6", "date": "2026-12-12", "kind": "app", "type": "diagnostics", "text": "Diagnostics report for the integration download: app log, crash reports with stack trace (last 5), screen/hardware state; anonymised"},
     {"version": "3.1b5", "date": "2026-12-12", "kind": "app", "type": "proximity", "text": "Sonoff NSPanel Pro (Gen1 and Gen2): proximity 0/1 is used as presence directly (1 = occupied), no delay and no threshold (#38)"},
     {"version": "3.1b5", "date": "2026-12-12", "kind": "app", "type": "gestures", "text": "Edge swipes use the real screen size and a wider edge strip, so swiping up from the bottom is recognised reliably (#38)"},
     {"version": "3.1b1", "date": "2026-12-11", "kind": "card", "type": "custom:grafit-cameras", "text": "New: Grafit camera card native (still every 10 s while visible, grouped by room, tap opens live)"},
