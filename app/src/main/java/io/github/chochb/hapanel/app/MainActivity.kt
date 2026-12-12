@@ -217,6 +217,15 @@ class MainActivity : Activity(), HaClient.Listener {
         // ab 3.2b1 (HA-Panel#48): Messmodus Aktivwort (--ei voice_bench 1..4, 0 = aus) und Ton vorhören (--es voice_tone chime)
         if (intent.hasExtra("voice_bench")) { Voice.bench(intent.getIntExtra("voice_bench", 0)); return }
         intent.getStringExtra("voice_tone")?.let { Voice.preview(it, intent.getIntExtra("voice_volume", 70)); return }
+        // ab 3.2b3: optischen Hinweis ohne Sprache prüfen (--es voice_overlay listen|think|answer|error|hide, --es voice_visual both)
+        intent.getStringExtra("voice_visual")?.let { VoiceOverlay.mode = it }
+        intent.getStringExtra("voice_overlay")?.let { k ->
+            if (k == "hide") VoiceOverlay.hide() else runCatching { VoiceOverlay.Phase.valueOf(k.uppercase()) }.getOrNull()?.let { ph ->
+                VoiceOverlay.show(this, ph, if (ph == VoiceOverlay.Phase.LISTEN) I18n.s(R.string.voice_listening) else null,
+                    when (ph) { VoiceOverlay.Phase.THINK -> "„Schalte das Licht im Wohnzimmer an“"; VoiceOverlay.Phase.ANSWER -> "Licht im Wohnzimmer ist an."; else -> null })
+            }
+            return
+        }
         intent.getStringExtra("nav")?.let { navigate(it); return }
         // Diagnose Bildschirmschoner: --es screen on|off|state oder JSON wie von der Integration
         intent.getStringExtra("screen")?.let { v ->
