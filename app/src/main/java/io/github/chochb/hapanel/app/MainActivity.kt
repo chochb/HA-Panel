@@ -214,6 +214,9 @@ class MainActivity : Activity(), HaClient.Listener {
         if (intent.getBooleanExtra("log", false)) { showLog(); return }
         // Debug „Vorladen“ schalten (adb … --ez debug true|false)
         if (intent.hasExtra("debug")) { setDebug(intent.getBooleanExtra("debug", false)); return }
+        // ab 3.2b1 (HA-Panel#48): Messmodus Aktivwort (--ei voice_bench 1..4, 0 = aus) und Ton vorhören (--es voice_tone chime)
+        if (intent.hasExtra("voice_bench")) { Voice.bench(intent.getIntExtra("voice_bench", 0)); return }
+        intent.getStringExtra("voice_tone")?.let { Voice.preview(it, intent.getIntExtra("voice_volume", 70)); return }
         intent.getStringExtra("nav")?.let { navigate(it); return }
         // Diagnose Bildschirmschoner: --es screen on|off|state oder JSON wie von der Integration
         intent.getStringExtra("screen")?.let { v ->
