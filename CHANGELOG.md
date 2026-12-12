@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.1b8 (beta)
+
+### Optimizations
+
+- Verbose logging: sensor values are logged at most every 2 s per sensor, with the number of changes and their range (the XL light sensor alone produced several lines per second).
+
 ## 3.1b7 (beta)
 
 ### New features
