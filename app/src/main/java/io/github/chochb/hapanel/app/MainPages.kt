@@ -49,6 +49,10 @@ internal fun MainActivity.buildPageInner(view: JSONObject, p: Panel): LinearLayo
     // Seitenleiste der Ansicht (sidebar, HA 2026.12): eigene Spalte rechts, bei einer Spalte unter dem Inhalt
     val sidebar = view.optJSONObject("sidebar")?.takeIf { secs != null && Visibility.eval(it.optJSONArray("visibility"), p, null) }
     val total = spanSum + (if (sidebar != null) 1 else 0)
+    // ab 3.1b10 (HA-Panel#47): columns and rows depend on which sections are visible. The page is often built before
+    // the first states (cached layout) – conditional sections count as hidden then and the view stays one column.
+    // Like hui-sections-view (_computeSectionsCount on every hass change): rebuild once the visible set changes.
+    if (secs != null) watchSectionLayout(view, secs, p)
     val colCount = if (total > 0) minOf(fit, total) else 1
     val contentCols = if (sidebar != null && colCount > 1) colCount - 1 else colCount
     val contentW = minOf(wDp - 2 * colGap, colCount * colMax + (colCount - 1) * colGap)
@@ -271,4 +275,23 @@ internal fun MainActivity.viewHeader(header: JSONObject?, badges: org.json.JSONA
     // Kopf nur für Dynamic Badges: ohne laufende Aktivität ausgeblendet
     if (dyn && flow != null) Notifications.registerHeader(flow, if (card == null && !hasBadges) box else null)
     return box
+}
+
+/** Visible sections + sidebar as a key; when it differs from the one the page was built with, rebuild the pages. */
+private fun MainActivity.watchSectionLayout(view: JSONObject, secs: org.json.JSONArray, p: Panel) {
+    val conds = org.json.JSONArray()
+    for (i in 0 until secs.length()) secs.optJSONObject(i)?.optJSONArray("visibility")?.let { conds.put(it) }
+    view.optJSONObject("sidebar")?.optJSONArray("visibility")?.let { conds.put(it) }
+    if (conds.length() == 0) return
+    fun key(): String = buildString {
+        for (i in 0 until secs.length()) append(if (Visibility.eval(secs.optJSONObject(i)?.optJSONArray("visibility"), p, null)) '1' else '0')
+        view.optJSONObject("sidebar")?.let { append(if (Visibility.eval(it.optJSONArray("visibility"), p, null)) 'S' else 's') }
+    }
+    val built = key()
+    val ids = mutableSetOf<String>()
+    Visibility.collectEntities(conds, ids)
+    var requested = false
+    for (id in ids) p.bind(id) {
+        if (!requested && key() != built) { requested = true; requestRender("abschnitte", rebuild = true) }
+    }
 }

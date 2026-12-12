@@ -231,6 +231,9 @@ object ClockWeatherCard : CardType {
         private var listData: JSONArray? = null
         private var stripLoaded = false
         private var listLoaded = false
+        // declared before init: subscribe() already runs from the bind calls in init
+        private var stripSubscribed = false
+        private var listSubscribed = false
         private val tick = Runnable { renderAll(); schedule() }
         private val seconds: Boolean
         /** v3.2.0 weather_animation: Wetter-Partikel hinter dem Inhalt */
@@ -286,26 +289,26 @@ object ClockWeatherCard : CardType {
                 val segs = rows.optJSONObject(r)?.optJSONArray("segments") ?: continue
                 for (j in 0 until segs.length()) segs.optJSONObject(j)?.let { sg -> s(sg, "entity_id")?.let { watch += it } }
             }
-            for (w in watch) p.bind(w) { renderAll() }
+            // ab 3.1b10 (HA-Panel#47): forecast subscription needs supported_features – before the first states (page
+            // built from the cached layout) it is unknown, so subscribe again once the weather entity reports
+            for (w in watch) p.bind(w) { if (w == stripEntity || w == listEntity) subscribe(); renderAll() }
             subscribe()
             renderAll()
         }
 
         private fun subscribe() {
-            fun sub(entity: String, type: String, onData: (JSONArray?) -> Unit) {
-                val src = sourceType(entity, type) ?: return
+            fun sub(entity: String, type: String, onData: (JSONArray?) -> Unit): Boolean {
+                val src = sourceType(entity, type) ?: return false
                 p.subscription { c ->
                     c.subscribe(JSONObject().put("type", "weather/subscribe_forecast").put("forecast_type", src).put("entity_id", entity)) { ev ->
                         val f = ev.optJSONArray("forecast")
                         onData(if (f == null || src == type) f else mergeDaily(f, src))
                     }
                 }
+                return true
             }
-            if (!stripHide) sub(stripEntity, stripType) { stripData = it; stripLoaded = true; renderStrip() }
-            if (!listHide) {
-                if (!stripHide && listEntity == stripEntity && listType == stripType) Unit
-                sub(listEntity, listType) { listData = it; listLoaded = true; renderList() }
-            }
+            if (!stripHide && !stripSubscribed) stripSubscribed = sub(stripEntity, stripType) { stripData = it; stripLoaded = true; renderStrip() }
+            if (!listHide && !listSubscribed) listSubscribed = sub(listEntity, listType) { listData = it; listLoaded = true; renderList() }
         }
 
         private fun supports(entity: String, type: String): Boolean {
