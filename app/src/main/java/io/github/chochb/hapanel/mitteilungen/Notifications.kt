@@ -87,6 +87,8 @@ object Notifications {
     val BADGE_TAPS = listOf("live", "entity")
     fun badgeTap(): String = host?.prefs?.getString("live_badge_tap", "live")?.takeIf { it in BADGE_TAPS } ?: "live"
     fun setBadgeTap(v: String) { host?.prefs?.edit()?.putString("live_badge_tap", v)?.apply(); reportDyn() }
+    /** ab 3.1rc2: Symbol des aktiven Modus links in der Badge-Leiste des Schoners (Option, Standard aus). */
+    fun saverMode(): Boolean = host?.prefs?.getBoolean("live_saver_mode", false) ?: false
     private fun entOf(d: JSONObject): String? = d.optString("entity_id").ifEmpty { d.optString("entity") }.ifEmpty { null }
     /** Entität als Pop-up (Mehr-Infos), solange das Dashboard noch lädt über openEntity. */
     private fun entityPopup(ent: String) { val a = host ?: return; if (a.panelReady) MoreInfo.show(a.panel, ent) else a.openEntity(ent) }
@@ -145,8 +147,30 @@ object Notifications {
         val a = host ?: return
         val row = saverRow?.get() ?: return
         row.removeAllViews()
+        // ab 3.1rc2: Modus-Symbol (nicht Standard) links vorn, dann linksbündig; ohne Symbol mittig wie bisher
+        val mode = saverMode() && OpMode.known && OpMode.id != "standard"
+        row.align = if (mode) -1 else 0
+        if (mode) row.addView(modeBadge(a))
         if (!saverLiveOn() || !liveVisible()) return
         for (n in items.filter { isLive(it) }) row.addView(dynBadge(a, n, inSaver = true).apply { tag = LIVE_TARGET + n.optString("tag") })
+    }
+
+    /** Wechsel des Modus (OpMode.apply): Badge-Leiste des Schoners neu füllen. */
+    fun modeChanged() { fillSaver() }
+
+    /** Rundes Badge nur mit dem Symbol des aktiven Modus, Rahmen in der Farbe des Modus. */
+    private fun modeBadge(a: MainActivity): View {
+        val col = OpMode.color?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: C.TEXT
+        return FrameLayout(a).apply {
+            minimumWidth = a.dpi(36); minimumHeight = a.dpi(36)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(surface()); setStroke(a.dpi(2), HaUi.alpha(col, 0.8f))
+            }
+            elevation = a.dpf(6f)
+            contentDescription = OpMode.name
+            addView(IconView(a, 20, false).apply { set(OpMode.icon, col, false); gravity = Gravity.CENTER },
+                FrameLayout.LayoutParams(a.dpi(20), a.dpi(20), Gravity.CENTER))
+        }
     }
 
     /** Screen: Live-Badge unter dem Finger im Schoner („live:<tag>“), sonst null. */
@@ -249,7 +273,7 @@ object Notifications {
     /** ab 2.28: Einstellungen auch in der Integration (Seitenleiste); Änderungen am Display melden (op „badges“). */
     fun dynJson(): JSONObject = JSONObject().put("enabled", dynEnabled()).put("row", dynRow())
         .put("views", org.json.JSONArray(dynViews())).put("pos", dynPos())
-        .put("mode", liveMode()).put("saver", saverLive()).put("saver_tap", saverTap()).put("badge_tap", badgeTap())
+        .put("mode", liveMode()).put("saver", saverLive()).put("saver_tap", saverTap()).put("badge_tap", badgeTap()).put("saver_mode", saverMode())
     private fun reportDyn() { send(JSONObject().put("op", "badges").put("badges", dynJson())) }
 
     /** Von der Integration (notify_sync / notify_badges): übernehmen, ohne zurückzumelden. */
@@ -265,6 +289,7 @@ object Notifications {
         if (b.has("saver")) e.putBoolean("live_saver", b.optBoolean("saver"))
         b.optString("saver_tap").takeIf { it in SAVER_TAPS }?.let { e.putString("live_saver_tap", it) }
         b.optString("badge_tap").takeIf { it in BADGE_TAPS }?.let { e.putString("live_badge_tap", it) }  // ab 2.54 (HP-130)
+        if (b.has("saver_mode")) e.putBoolean("live_saver_mode", b.optBoolean("saver_mode"))  // ab 3.1rc2
         val before = dynJson().toString()
         e.apply()
         if (dynJson().toString() != before) dynChanged(report = false)

@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.1rc2 (beta)
+
+### Changes
+
+- Screensaver mode: instead of the chip under the clock, the icon of the active mode now sits on the left of the badge bar, and only with the new option *Mode icon* (integration 3.0.1rc1, default off).
+
 ## 3.1rc1 (beta)
 
 ### New features

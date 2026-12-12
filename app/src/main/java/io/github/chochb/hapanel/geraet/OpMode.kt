@@ -14,6 +14,8 @@ object OpMode {
     var name = ""; private set
     var icon = "mdi:circle-outline"; private set
     var until: String? = null; private set
+    /** Farbe des Modus (#rrggbb aus der Integration), null = keine. */
+    var color: String? = null; private set
     var modes: List<Mode> = emptyList(); private set
     /** Umschalten über die Integration: (Modus-ID, Minuten oder null). Setzt MainActivity nach der Anmeldung. */
     var sender: ((String, Int?) -> Unit)? = null
@@ -27,13 +29,15 @@ object OpMode {
         name = o.optString("name")
         icon = o.optString("icon").ifEmpty { "mdi:circle-outline" }
         until = o.optString("until").takeIf { it.isNotEmpty() && it != "null" }
+        color = o.optString("color").takeIf { it.startsWith("#") }
         o.optJSONArray("modes")?.let { a ->
             modes = (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map {
                 Mode(it.optString("id"), it.optString("name"), it.optString("icon").ifEmpty { "mdi:tune-variant" }.let { i -> if (i == "null") "mdi:tune-variant" else i })
             }
         }
         AppLog.add("Modus: $name${until?.let { " bis $it" } ?: ""}")
-        Saver.updateModeChip()
+        // ab 3.1rc2: Modus-Symbol in der Badge-Leiste des Schoners (Option)
+        Notifications.modeChanged()
         onChange?.invoke()
     }
 

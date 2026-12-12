@@ -98,8 +98,6 @@ object Saver {
     /** ab 2.20: zweite Ebene zum Überblenden; die Bilder wechseln zwischen [photo] (sichtbar) und [photoNext] */
     private var photoNext: ImageView? = null
     private var caption: TextView? = null
-    // ab 3.1b12: aktiver Modus als Chip (nur wenn nicht Standard)
-    private var modeChip: LinearLayout? = null
     /** ab 2.29b3: Abdunklung hinter den Inhalten, Stärke nach Bildhelligkeit */
     private var scrim: Scrim? = null
     private var cellViews: List<View> = emptyList()
@@ -303,21 +301,6 @@ object Saver {
             mediaRows += MediaRow(id, row, cv, t)
             targets += row to id
         }
-        // ab 3.1rc1: aktiver Modus (Nicht stören, Schlafen …) als Chip unter Uhr und Datum, im selben Feld (gleiche Hinterlegung)
-        modeChip = LinearLayout(a).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            val col = if (photosMode) Color.WHITE else C.TEXT
-            val ph = (small * 0.7f).toInt(); val pv = (small * 0.35f).toInt()
-            setPadding(ph, pv, ph, pv)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = small; setColor(if (photosMode) 0x33FFFFFF else (C.TEXT and 0x00FFFFFF) or 0x1A000000)
-            }
-            addView(TextView(a).apply { typeface = Mdi.typeface; setTextSize(TypedValue.COMPLEX_UNIT_PX, small); setTextColor(col)
-                includeFontPadding = false; setPadding(0, 0, (small * 0.35f).toInt(), 0) })
-            addView(TextView(a).apply { typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); setTextSize(TypedValue.COMPLEX_UNIT_PX, small * 0.8f)
-                setTextColor(col); includeFontPadding = false; maxLines = 1 })
-        }.also { add("clock", it, small * 0.5f) }
-        updateModeChip()
         // ab 2.30b5: die Uhr steht frei auf dem Foto (Schatten); Hinterlegung nur mit „Hintergrund“ der Uhr (clock_backdrop)
         val clockCell = cells[slot("clock")]
         // Feld der Uhr ohne Hinterlegung, solange dort nur Uhr und Datum stehen
@@ -363,15 +346,6 @@ object Saver {
         if (photosMode) startPhotos(a, maxOf(dm.widthPixels, dm.heightPixels))
     }
 
-    /** Chip des aktiven Modus aktualisieren (OpMode.apply ruft das bei jedem Wechsel). */
-    fun updateModeChip() {
-        val chip = modeChip ?: return
-        if (!OpMode.known || OpMode.id == "standard") { chip.visibility = View.GONE; return }
-        (chip.getChildAt(0) as? TextView)?.text = Mdi.glyph(OpMode.icon) ?: ""
-        (chip.getChildAt(1) as? TextView)?.text = OpMode.name + (OpMode.untilClock()?.let { " · " + I18n.s(R.string.mode_temporary, it) } ?: "")
-        chip.visibility = View.VISIBLE
-    }
-
     private fun lp(top: Float) = LinearLayout.LayoutParams(-2, -2).apply { topMargin = top.toInt() }
 
     /** Schoner beenden; restore: bei „dashboard“ zur vorigen Seite zurück. */
@@ -390,7 +364,7 @@ object Saver {
         watches.forEach { c?.unsubscribe(it) }; watches.clear()
         val had = root != null
         root?.let { (it.parent as? ViewGroup)?.removeView(it) }
-        root = null; content = null; clockText = null; clockView = null; dateText = null; clockDateText = null; weatherText = null; weatherIcon = null; photo = null; photoNext = null; caption = null; modeChip = null; scrim = null; fx = null; cellViews = emptyList()
+        root = null; content = null; clockText = null; clockView = null; dateText = null; clockDateText = null; weatherText = null; weatherIcon = null; photo = null; photoNext = null; caption = null; scrim = null; fx = null; cellViews = emptyList()
         infoRows.clear(); mediaRows.clear(); targets.clear(); kenBurns?.cancel(); kenBurns = null; shownUrl = null
         gridViews.clear(); entItem = null; paused = false; pauseMark = null; history.clear(); pinUrl = null
         if (had) Notifications.detachSaver()
