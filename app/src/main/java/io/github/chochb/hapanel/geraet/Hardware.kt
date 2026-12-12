@@ -279,6 +279,7 @@ object Hardware : SensorEventListener {
                 val first = !luxMeasured
                 luxMeasured = true
                 lux = e.values[0].coerceAtLeast(0f)
+                SensorRing.add("lux", lux)  // ab 3.1b7: Rohwerte für die Diagnose
                 if (first) { AppLog.add("Hardware: erster Lux-Wert $lux"); changed(); return }
                 // melden ab 10 % bzw. 5 lx Abweichung, höchstens alle 5 s (sonst minütlich mit den Messwerten)
                 val now = SystemClock.elapsedRealtime()
@@ -288,6 +289,7 @@ object Hardware : SensorEventListener {
             Sensor.TYPE_PROXIMITY -> {
                 val v = e.values[0]
                 proximityRaw = v; proximityRange = e.sensor.maximumRange
+                SensorRing.add("proximity", v)  // ab 3.1b7: Rohwerte für die Diagnose
                 if (sonoffProximity) binary.feed(v)?.let { n ->
                     // ab 3.1b5 (Int#38): 0/1 presence is the state itself, at once in both directions (no hold)
                     val was = near == true

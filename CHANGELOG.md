@@ -3,6 +3,13 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.1b7 (beta)
+
+### New features
+
+- Verbose logging: when *Enable debug logging* is switched on for HA Panel in Home Assistant (integration 3.0.1b8), the displays switch to verbose logging too. Their log lines (anonymised) go into the Home Assistant log, plus sensor values (proximity, lux), every brightness change and brightness changes made by other apps (checked every 5 s). Switching debug logging off returns to normal; verbose ends after 24 h at the latest.
+- Diagnostics: the report now contains the last 120 changes of the proximity and light sensors with time.
+
 ## 3.1b6 (beta)
 
 ### New features

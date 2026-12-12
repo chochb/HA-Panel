@@ -194,6 +194,8 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
                 val rep = try { DiagReport.build(this) } catch (e: Exception) { JSONObject().put("error", e.toString()) }
                 ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", true).put("report", rep)) { _, _ -> } }
             }
+            // ab 3.1b7: Protokoll „ausführlich“ (Integration ab 3.0.1b8, folgt HAs „Debug-Protokollierung aktivieren“)
+            "set_debug" -> AppLog.setVerbose(ev.optBoolean("enabled"))
             "set_features" -> Hardware.setOff((0 until (ev.optJSONArray("off")?.length() ?: 0)).map { ev.getJSONArray("off").optString(it) })
             // ab 1.76 (HP-074/HP-075): Mitteilungen und Live-Aktivitäten (Integration ab 0.41.0)
             "notify" -> runOnUiThread { Notifications.add(ev.optJSONObject("notification")) }

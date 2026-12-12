@@ -22,6 +22,8 @@ object DiagReport {
             .put("screen", safe { Screen.state() })
             .put("hw", safe { Hardware.state() })
             .put("crashes", safe { CrashStore.list(ctx) })
+            .put("sensors", safe { SensorRing.json() })  // ab 3.1b7
+            .put("verbose", AppLog.verbose)
             .put("log", org.json.JSONArray(Redact.text(AppLog.tail(LOG_LINES)).split("\n")))
     }
 

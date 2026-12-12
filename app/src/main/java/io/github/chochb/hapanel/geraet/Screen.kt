@@ -268,6 +268,7 @@ object Screen : SensorEventListener {
 
     private fun read(): Int? = runCatching { file?.readText()?.trim()?.toInt() }.getOrNull()
     private fun write(v: Int) {
+        if (v.coerceIn(0, 255) != current) AppLog.debug("Helligkeit $current → ${v.coerceIn(0, 255)}")
         current = v.coerceIn(0, 255)
         if (file == null) { if (windowMode) { writeWindow(current); displayPower(current > 0) }; return }
         runCatching { file?.writeText(current.toString()) }.onFailure { AppLog.add("Helligkeit nicht schreibbar: ${it.message}") }
@@ -456,6 +457,23 @@ object Screen : SensorEventListener {
         // ab 2.16: erst der Schoner, „aus“ erst ab seinem Beginn; ab 2.28: gehaltener Schoner geht nicht aus
         if ((saverEnabled || saverHold) && !saverShown) { handler.postDelayed(saverLater, maxOf(saverAfter, extra) * 1000L); return }
         if (enabled && !(saverShown && saverHold)) handler.postDelayed(sleepLater, (maxOf(delay, extra)) * 1000L)
+    }
+
+    /**
+     * ab 3.1b7 (Debug-Strategie Stufe 2): im Modus „ausführlich“ alle 5 s die Backlight-Datei lesen und fremde
+     * Änderungen protokollieren (XL 11.12.: Shelly Stargate änderte die Helligkeit im Hintergrund, ohne Spur im Log).
+     */
+    private val foreignWatch = object : Runnable {
+        override fun run() {
+            if (!AppLog.verbose) return
+            read()?.let { v -> if (v != current) AppLog.debug("Helligkeit fremd geändert: Datei $v, App $current") }
+            handler.postDelayed(this, 5_000)
+        }
+    }
+
+    fun onVerbose(on: Boolean) {
+        handler.removeCallbacks(foreignWatch)
+        if (on && file != null) handler.postDelayed(foreignWatch, 5_000)
     }
 
     fun setOn(v: Boolean, why: String? = null) {
