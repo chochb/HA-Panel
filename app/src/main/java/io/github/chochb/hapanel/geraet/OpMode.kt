@@ -33,6 +33,7 @@ object OpMode {
             }
         }
         AppLog.add("Modus: $name${until?.let { " bis $it" } ?: ""}")
+        Saver.updateModeChip()
         onChange?.invoke()
     }
 

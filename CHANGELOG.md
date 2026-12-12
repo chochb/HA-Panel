@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.1b12 (beta)
+
+### New features
+
+- Screensaver: a small chip shows the active mode (e.g. *Do not disturb · until 14:22*) whenever the display is not in *Standard*. It sits in a free spot, bottom centre first.
+
 ## 3.1b11 (beta)
 
 ### Bugfixes
