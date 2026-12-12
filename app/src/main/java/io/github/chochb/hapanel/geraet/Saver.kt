@@ -303,6 +303,21 @@ object Saver {
             mediaRows += MediaRow(id, row, cv, t)
             targets += row to id
         }
+        // ab 3.1rc1: aktiver Modus (Nicht stören, Schlafen …) als Chip unter Uhr und Datum, im selben Feld (gleiche Hinterlegung)
+        modeChip = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            val col = if (photosMode) Color.WHITE else C.TEXT
+            val ph = (small * 0.7f).toInt(); val pv = (small * 0.35f).toInt()
+            setPadding(ph, pv, ph, pv)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = small; setColor(if (photosMode) 0x33FFFFFF else (C.TEXT and 0x00FFFFFF) or 0x1A000000)
+            }
+            addView(TextView(a).apply { typeface = Mdi.typeface; setTextSize(TypedValue.COMPLEX_UNIT_PX, small); setTextColor(col)
+                includeFontPadding = false; setPadding(0, 0, (small * 0.35f).toInt(), 0) })
+            addView(TextView(a).apply { typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); setTextSize(TypedValue.COMPLEX_UNIT_PX, small * 0.8f)
+                setTextColor(col); includeFontPadding = false; maxLines = 1 })
+        }.also { add("clock", it, small * 0.5f) }
+        updateModeChip()
         // ab 2.30b5: die Uhr steht frei auf dem Foto (Schatten); Hinterlegung nur mit „Hintergrund“ der Uhr (clock_backdrop)
         val clockCell = cells[slot("clock")]
         // Feld der Uhr ohne Hinterlegung, solange dort nur Uhr und Datum stehen
@@ -331,27 +346,6 @@ object Saver {
             val g = (if (corner[0] == 't') Gravity.TOP else Gravity.BOTTOM) or (if (corner[1] == 'r') Gravity.END else Gravity.START)
             r.addView(it, FrameLayout.LayoutParams(-2, -2, g).apply { setMargins(pad, pad, pad, pad) })
         }
-        // ab 3.1b12: Chip mit dem aktiven Modus (Nicht stören, Schlafen …) in einer freien Stelle unten bzw. oben
-        modeChip = LinearLayout(a).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            val col = if (photosMode) Color.WHITE else C.TEXT
-            val ph = (small * 0.7f).toInt(); val pv = (small * 0.35f).toInt()
-            setPadding(ph, pv, ph, pv)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = small; setColor(if (photosMode) 0x66000000 else (C.TEXT and 0x00FFFFFF) or 0x1A000000)
-            }
-            addView(TextView(a).apply { typeface = Mdi.typeface; setTextSize(TypedValue.COMPLEX_UNIT_PX, small); setTextColor(col)
-                includeFontPadding = false; setPadding(0, 0, (small * 0.35f).toInt(), 0) })
-            addView(TextView(a).apply { typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL); setTextSize(TypedValue.COMPLEX_UNIT_PX, small * 0.8f)
-                setTextColor(col); includeFontPadding = false; maxLines = 1 })
-        }.also {
-            val used = cells.keys + listOfNotNull(caption?.let { c -> (c.layoutParams as? FrameLayout.LayoutParams)?.gravity?.let { g ->
-                (if (g and Gravity.VERTICAL_GRAVITY_MASK == Gravity.TOP) "t" else "b") + (if (g and Gravity.HORIZONTAL_GRAVITY_MASK == Gravity.START) "l" else "r") } })
-            val spot = listOf("bc", "tc", "br", "bl", "tr", "tl").firstOrNull { sp -> sp !in used } ?: "bc"
-            val g = (if (spot[0] == 't') Gravity.TOP else Gravity.BOTTOM) or when (spot[1]) { 'l' -> Gravity.START; 'r' -> Gravity.END; else -> Gravity.CENTER_HORIZONTAL }
-            r.addView(it, FrameLayout.LayoutParams(-2, -2, g).apply { setMargins(pad, pad, pad, pad) })
-        }
-        updateModeChip()
         (a.window.decorView as? ViewGroup)?.addView(r, ViewGroup.LayoutParams(-1, -1)) ?: return
         root = r
         // ab 2.47 (HP-116): Live-Badges oben im Schoner (Einstellung „Im Bildschirmschoner“)

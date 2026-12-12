@@ -7,7 +7,7 @@ Per-card details: [changes.json](changes.json). Integration changes:
 
 ### New features
 
-- Screensaver: a small chip shows the active mode (e.g. *Do not disturb · until 14:22*) whenever the display is not in *Standard*. It sits in a free spot, bottom centre first.
+- Screensaver: a small chip under the clock shows the active mode (e.g. *Do not disturb · until 14:22*) whenever the display is not in *Standard*.
 
 ## 3.1b11 (beta)
 
