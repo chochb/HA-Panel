@@ -3,7 +3,7 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
-## 3.1b12 (beta)
+## 3.1rc1 (beta)
 
 ### New features
 
