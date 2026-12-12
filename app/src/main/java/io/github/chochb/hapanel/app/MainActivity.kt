@@ -240,7 +240,7 @@ class MainActivity : Activity(), HaClient.Listener {
                 "confirm" -> HaDialog.confirm(this, null, I18n.s(R.string.confirm_action), I18n.s(R.string.yes)) { }
                 "danger" -> HaDialog.confirm(this, I18n.s(R.string.todo_delete_item), I18n.s(R.string.todo_confirm_delete), I18n.s(R.string.delete), danger = true) { }
                 "date" -> HaPickers.date(this, java.time.LocalDate.now(), true) { }
-                "time" -> HaPickers.time(this, 9, 30, android.text.format.DateFormat.is24HourFormat(this)) { _, _ -> }
+                "time" -> HaPickers.time(this, 9, 30, I18n.is24(this)) { _, _ -> }
                 "number" -> HaDialog(this, "Zahl").apply {
                     content.setPadding(space(6), space(6), space(6), 0)
                     content.addView(field().apply { setText("21.5") })

@@ -199,7 +199,7 @@ object ScriptFields {
                 fun show() { t.text = cur?.take(5) ?: "–" }
                 t.setOnClickListener { if (t.isEnabled) {
                     val hm = cur?.split(":")
-                    HaPickers.time(ctx, hm?.getOrNull(0)?.toIntOrNull() ?: 0, hm?.getOrNull(1)?.toIntOrNull() ?: 0, android.text.format.DateFormat.is24HourFormat(ctx)) { h, m ->
+                    HaPickers.time(ctx, hm?.getOrNull(0)?.toIntOrNull() ?: 0, hm?.getOrNull(1)?.toIntOrNull() ?: 0, I18n.is24(ctx)) { h, m ->
                         cur = String.format(java.util.Locale.US, "%02d:%02d:00", h, m); show(); onChange() } } }
                 show(); into.addView(t, LinearLayout.LayoutParams(MATCH, LinearLayout.LayoutParams.WRAP_CONTENT)); { cur }
             }

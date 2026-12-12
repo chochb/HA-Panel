@@ -146,7 +146,7 @@ object BubbleCalendar {
             val empty = groups.isEmpty()
             if (empty) groups[DAY.format(today)] = ArrayList()
             val dm = ctx.resources.displayMetrics
-            val timeFmt = SimpleDateFormat(if (android.text.format.DateFormat.is24HourFormat(ctx) || !I18n.lang.startsWith("en")) "HH:mm" else "h:mm a", I18n.locale)
+            val timeFmt = SimpleDateFormat(if (I18n.is24(ctx) || !I18n.lang.startsWith("en")) "HH:mm" else "h:mm a", I18n.locale)
             for ((k, list2) in groups.toSortedMap()) {
                 val day = DAY.parse(k)!!
                 val wrap = LinearLayout(ctx).apply {

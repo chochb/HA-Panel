@@ -71,5 +71,19 @@ object I18n {
         return if (args.isEmpty()) resources.getString(id) else resources.getString(id, *args)
     }
 
+    /**
+     * 24-hour clock? ab 3.2b1 (HA-Panel-Integration#39): HA profile time_format (language|system|12|24) instead of the
+     * Android setting everywhere; "language" = pattern of [locale], "system" = Android setting.
+     */
+    fun is24(ctx: Context): Boolean = when (timeFormat) {
+        "12" -> false
+        "24" -> true
+        "system" -> android.text.format.DateFormat.is24HourFormat(ctx)
+        else -> {
+            val pat = (java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT, locale) as? java.text.SimpleDateFormat)?.toPattern().orEmpty()
+            !(pat.contains('h') || pat.contains('K'))
+        }
+    }
+
     fun plural(id: Int, n: Int): String = (res ?: app?.resources)?.getQuantityString(id, n, n) ?: n.toString()
 }

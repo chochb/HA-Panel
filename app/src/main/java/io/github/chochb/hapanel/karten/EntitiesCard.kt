@@ -377,7 +377,7 @@ object EntitiesCard : CardType {
                 }
             }
             time.setOnClickListener {
-                HaPickers.time(ctx as android.app.Activity, h, mi, android.text.format.DateFormat.is24HourFormat(ctx)) { nh, nmin ->
+                HaPickers.time(ctx as android.app.Activity, h, mi, I18n.is24(ctx)) { nh, nmin ->
                     p.callEntity("input_datetime.set_datetime", id,
                         JSONObject().put("time", String.format(java.util.Locale.US, "%02d:%02d:00", nh, nmin)))
                 }

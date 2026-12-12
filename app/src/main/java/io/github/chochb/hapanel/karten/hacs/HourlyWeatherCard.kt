@@ -192,7 +192,7 @@ object HourlyWeatherCard : CardType {
                     fill.style = Paint.Style.FILL
                     y = barH + context.dpi(6).toFloat()
                 }
-                val hf = SimpleDateFormat(if (android.text.format.DateFormat.is24HourFormat(context)) "HH:mm" else "h a", I18n.locale)
+                val hf = SimpleDateFormat(if (I18n.is24(context)) "HH:mm" else "h a", I18n.locale)
                 val df = SimpleDateFormat("EEE", I18n.locale)
                 line.color = C.DIM
                 for (i in hours.indices step spacing) {

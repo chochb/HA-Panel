@@ -223,7 +223,7 @@ object TodoListCard : CardType {
                 if (date == null) { due = null; showDue(); return@date }
                 if (!withTime) { due = date.toString(); showDue(); return@date }
                 val hasT = due?.contains('T') == true
-                HaPickers.time(ctx, if (hasT) z.hour else 9, if (hasT) z.minute else 0, android.text.format.DateFormat.is24HourFormat(ctx)) { h, min ->
+                HaPickers.time(ctx, if (hasT) z.hour else 9, if (hasT) z.minute else 0, I18n.is24(ctx)) { h, min ->
                     due = date.atTime(h, min).atZone(ZoneId.systemDefault()).toOffsetDateTime()
                         .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
                     showDue()
