@@ -3,6 +3,38 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.1
+
+Stable release of 3.1b1–3.1rc2. Needs integration 3.0.1 for the features marked *(integration 3.0.1)*.
+
+### New features
+
+- **Modes** *(integration 3.0.1)*: the display knows its mode (Standard, Do not disturb, Focus, Sleep or your own). Settings › Screen shows the active mode; tapping it opens the quick selection with a duration (until changed, 1, 3 or 8 hours). New gesture/key action *Choose mode*. Optional *Mode icon* on the left of the screensaver's badge bar.
+- **Diagnostics for bug reports** *(integration 3.0.1)*: the app answers *Download diagnostics* with its log (last 500 lines), crash reports with stack trace, screen and hardware state, memory use and the last 120 proximity/light sensor changes. IP/MAC addresses, e-mail addresses, host names and tokens are removed on the display.
+- **Verbose logging** *(integration 3.0.1)*: *Enable debug logging* for HA Panel in Home Assistant switches the displays to verbose logging too; their anonymised log lines, sensor values and brightness changes go into the Home Assistant log.
+- **M3 Cards 2.17.0** ([#46](https://github.com/chochb/HA-Panel/issues/46)): label filters on battery, leak, occupancy, openings, power list, presence, top consumers, updates and the room card; media card `players`, `player_grouping`, `hide_when_idle`; room card `active_*` per category; cost card `export_compensation`, `daily_fee_entity`, `currency_position`; energy usage `split_grid`; collapsible climate overview; calendar `all_day_style: compact`; aquarium `leak_entities`; openings `show_chips_when_closed`.
+- **Grafit Cards 0.1.2** ([#45](https://github.com/chochb/HA-Panel/issues/45)): camera card `grafit-cameras` (still image every 10 s while visible, tap opens live), "N batteries low" opens the list per device, the room name opens the room.
+
+### Improvements
+
+- Crashes: the stack trace is kept on the display (last 5 crashes) instead of being lost with the automatic restart.
+- Sonoff NSPanel Pro (Gen1 and Gen2) report their proximity sensor as 0/1 like Sonoff's own MQTT state; occupied/free change at once. Raw value and range are reported to HA for diagnosis ([HA-Panel-Integration#38](https://github.com/chochb/HA-Panel-Integration/issues/38)).
+- Gestures: edge swipes use the real screen size and a slightly wider edge strip (28 dp), so swiping up from the bottom edge is recognised reliably.
+- Settings › Appearance: the light/dark selection is now called *Light/Dark*.
+
+### Optimizations
+
+- Verbose logging writes sensor values at most every 2 s per sensor, with the number of changes and their range.
+
+### Bugfixes
+
+- Sections views with conditional sections no longer start as one column after a restart, and the clock-weather card shows its forecast once the weather entity reports ([#47](https://github.com/chochb/HA-Panel/issues/47)).
+- The wake word confirmation sound plays on the media stream; Stargate mutes the notification stream at boot, so it was silent on Shelly displays ([#48](https://github.com/chochb/HA-Panel/issues/48)).
+- Wall Display XL: the screen no longer turns itself back on after `light.turn_off` with auto-off, and no longer flashes while "off" (Stargate's own brightness automation is switched off by integration 3.0.1).
+- The 120 Gen1 NSPanel Pro never read "occupied" ([HA-Panel-Integration#38](https://github.com/chochb/HA-Panel-Integration/issues/38)).
+- A temporary mode shows "until HH:MM" instead of a cut-off "temporary".
+- Vacuum `show_battery: not_full` hides a full battery on the dock even when the robot still reports charging (M3 2.17.0).
+
 ## 3.1rc2 (beta)
 
 ### Changes
