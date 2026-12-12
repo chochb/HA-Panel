@@ -205,4 +205,12 @@
     <string name="settings_press_long" formatted="false">"long"</string>
     <string name="settings_android_settings" formatted="false">Android settings</string>
     <string name="settings_android_settings_missing" formatted="false">Android settings are not available on this device</string>
+    <string name="mode_title" formatted="false">"Mode"</string>
+    <string name="mode_action" formatted="false">"Choose mode"</string>
+    <string name="mode_unavailable" formatted="false">"Modes need HA Panel integration 3.0.1 or later"</string>
+    <string name="mode_until_changed" formatted="false">"Until changed"</string>
+    <string name="mode_1h" formatted="false">"For 1 hour"</string>
+    <string name="mode_3h" formatted="false">"For 3 hours"</string>
+    <string name="mode_8h" formatted="false">"For 8 hours"</string>
+    <string name="mode_temporary" formatted="false">"temporary"</string>
 </resources>

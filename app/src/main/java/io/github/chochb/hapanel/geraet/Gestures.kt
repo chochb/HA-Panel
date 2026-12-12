@@ -28,11 +28,11 @@ object Gestures {
 
     /** Systemfunktionen (Wert von action); "ha" = als Ereignis „Geste“ an HA senden. Ab 2.29 (HP-108) auch Schoner,
      *  Bildschirm aus und – nur über den Gesten-Builder der Integration – Skript, Dienst, Entität öffnen. */
-    val ACTIONS = listOf("ha", "restart", "settings", "home", "reconnect", "saver", "screen_off")
+    val ACTIONS = listOf("ha", "restart", "settings", "home", "reconnect", "saver", "screen_off", "mode")
     val HA_ACTIONS = listOf("script", "service", "entity", "toggle", "view", "dashboard", "screen")
     fun actionLabel(a: String) = when (a) {
         "ha" -> "An HA senden"; "restart" -> "App neu starten"; "settings" -> "Einstellungen öffnen"
-        "home" -> "Startansicht"; "reconnect" -> "Neu verbinden"; "saver" -> "Bildschirmschoner"; "screen_off" -> "Bildschirm aus"
+        "home" -> "Startansicht"; "reconnect" -> "Neu verbinden"; "saver" -> "Bildschirmschoner"; "screen_off" -> "Bildschirm aus"; "mode" -> "Modus wählen"
         "script" -> "Skript ausführen"; "service" -> "Dienst ausführen"; "entity" -> "Entität öffnen"
         "toggle" -> "Entität umschalten"; "view" -> "Ansicht öffnen"; "dashboard" -> "Dashboard öffnen"; "screen" -> "Bildschirm an/aus"; else -> a
     }

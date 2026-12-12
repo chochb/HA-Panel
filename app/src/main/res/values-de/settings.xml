@@ -205,4 +205,12 @@
     <string name="settings_press_long" formatted="false">"lang"</string>
     <string name="settings_android_settings" formatted="false">Android-Einstellungen</string>
     <string name="settings_android_settings_missing" formatted="false">Android-Einstellungen sind auf diesem Gerät nicht verfügbar</string>
+    <string name="mode_title" formatted="false">"Modus"</string>
+    <string name="mode_action" formatted="false">"Modus wählen"</string>
+    <string name="mode_unavailable" formatted="false">"Modi brauchen die HA-Panel-Integration ab 3.0.1"</string>
+    <string name="mode_until_changed" formatted="false">"Bis zur Änderung"</string>
+    <string name="mode_1h" formatted="false">"Für 1 Stunde"</string>
+    <string name="mode_3h" formatted="false">"Für 3 Stunden"</string>
+    <string name="mode_8h" formatted="false">"Für 8 Stunden"</string>
+    <string name="mode_temporary" formatted="false">"vorübergehend"</string>
 </resources>

@@ -72,6 +72,12 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
         result?.takeIf { it.has("night") }?.let { applyNight(c, it.optBoolean("night"), null) }
         // Bildschirm: gespeicherte Einstellungen der Integration übernehmen, dann Zustand melden (ab Integration 0.10)
         result?.takeIf { it.has("screen") }?.let { r -> runOnUiThread { Screen.configure(r.optJSONObject("screen") ?: JSONObject()) } }
+        // ab 3.1b9: Modus des Displays (Integration ab 3.0.1b9)
+        result?.optJSONObject("op_mode")?.let { m ->
+            OpMode.sender = { mode, minutes -> sendOpMode(mode, minutes) }
+            OpMode.onChange = { if (viewIndex == SETTINGS_INDEX) refreshSettingsPage() }
+            runOnUiThread { OpMode.apply(m) }
+        }
         // ab 2.13 (HP-095): Bluetooth-Proxy laut Integration (ab 0.54.0), danach Zustand melden
         result?.optJSONObject("bt_proxy")?.let { b -> BtProxy.configure(this, b); handler.postDelayed({ reportBtProxy() }, 1500) }
         // HA laedt eigene Integrationen nach dem Start verzoegert: spaeter erneut versuchen
@@ -86,6 +92,8 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
             }
             "rejected" -> runOnUiThread { notify("In Home Assistant abgelehnt") }
             "set_mode" -> applyMode(ev.optString("mode"))
+            // ab 3.1b9: Modus gewechselt (Integration ab 3.0.1b9)
+            "op_mode" -> runOnUiThread { OpMode.apply(ev) }
             "set_header" -> applyHeader(ev.optBoolean("show", true))
             "set_theme" -> applyProfileTheme(ev.optString("theme"))
             // neuer Zugang (Refresh-Token) von der Integration; die laufende Verbindung bleibt, die nächste nutzt ihn
@@ -215,6 +223,28 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
                 ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", true)) { _, _ -> } }
             }
         }
+    }
+}
+
+/** ab 3.1b9: Modus umschalten (Schnellwahl, Einstellungsseite); minutes = vorübergehend. */
+internal fun MainActivity.sendOpMode(mode: String, minutes: Int?) {
+    val c = client ?: return
+    if (deviceId.isEmpty() || !registered) return
+    val p = JSONObject().put("type", "hapanel/device/mode").put("device_id", deviceId).put("mode_id", mode)
+    if (minutes != null) p.put("minutes", minutes)
+    c.request(p) { ok, msg -> if (!ok) AppLog.add("Modus nicht gesetzt: ${msg.optJSONObject("error")?.optString("message")}") }
+}
+
+/** ab 3.1b9: Schnellwahl – Modus wählen, danach Dauer (dauerhaft, 1 h, 3 h, 8 h). */
+internal fun MainActivity.pickOpMode() {
+    if (!OpMode.known) { notify(I18n.s(R.string.mode_unavailable), 4000, error = false); return }
+    val ms = OpMode.modes
+    HaUi.choose(this, I18n.s(R.string.mode_title), ms.map { it.name }, ms.map { it.icon }, ms.indexOfFirst { it.id == OpMode.id }) { i ->
+        val m = ms.getOrNull(i) ?: return@choose
+        if (m.id == "standard") { OpMode.set(m.id); return@choose }
+        val durations = listOf<Int?>(null, 60, 180, 480)
+        val labels = listOf(I18n.s(R.string.mode_until_changed), I18n.s(R.string.mode_1h), I18n.s(R.string.mode_3h), I18n.s(R.string.mode_8h))
+        HaUi.choose(this, m.name, labels, labels.map { "mdi:timer-outline" }, 0) { j -> OpMode.set(m.id, durations.getOrNull(j)) }
     }
 }
 

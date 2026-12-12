@@ -205,4 +205,12 @@
     <string name="settings_press_long" formatted="false">"lang"</string>
     <string name="settings_android_settings" formatted="false">Android-instellingen</string>
     <string name="settings_android_settings_missing" formatted="false">Android-instellingen zijn niet beschikbaar op dit apparaat</string>
+    <string name="mode_title" formatted="false">"Modus"</string>
+    <string name="mode_action" formatted="false">"Modus kiezen"</string>
+    <string name="mode_unavailable" formatted="false">"Modi vereisen HA Panel-integratie 3.0.1 of nieuwer"</string>
+    <string name="mode_until_changed" formatted="false">"Tot wijziging"</string>
+    <string name="mode_1h" formatted="false">"1 uur"</string>
+    <string name="mode_3h" formatted="false">"3 uur"</string>
+    <string name="mode_8h" formatted="false">"8 uur"</string>
+    <string name="mode_temporary" formatted="false">"tijdelijk"</string>
 </resources>

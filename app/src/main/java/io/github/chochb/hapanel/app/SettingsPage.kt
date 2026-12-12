@@ -180,6 +180,8 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
 
     // --- Bildschirm ---
     val (screenCard, sBox) = card(I18n.s(R.string.settings_screen), "mdi:tablet-dashboard")
+    // ab 3.1b9: Modus des Displays (Integration ab 3.0.1b9); Tippen öffnet die Schnellwahl
+    if (OpMode.known) infoRow(sBox, OpMode.icon, I18n.s(R.string.mode_title), { OpMode.name + (OpMode.until?.let { " · " + I18n.s(R.string.mode_temporary) } ?: "") }) { pickOpMode() }
     sliderRow(sBox, "mdi:brightness-6", I18n.s(R.string.settings_brightness), 1.0, 255.0, 1.0, { Screen.brightness.toDouble() }, ::pct) { v ->
         // Helligkeit von Hand schaltet die Automatik aus (wie Licht „Bildschirm“ der Integration)
         localSettings(JSONObject().put("screen", JSONObject().put("brightness", v.toInt()).put("auto_brightness", false).put("on", true)))

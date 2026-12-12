@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.1b9 (beta)
+
+### New features
+
+- **Modes** (integration 3.0.1b9): the display knows its mode (Standard, Do not disturb, Focus, Sleep or your own). Settings › Screen shows the active mode; tapping it opens the quick selection with a duration (until changed, 1, 3 or 8 hours). New gesture/key action *Choose mode*.
+
 ## 3.1b8 (beta)
 
 ### Optimizations
