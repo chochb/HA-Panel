@@ -517,7 +517,7 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
         val l = live(pl)
         msg.visibility = if (engineOk == false || (engineOk == true && players.isEmpty()) || engineOk == null) VISIBLE else GONE
         msg.text = when { engineOk == false -> HomeiiFlow.tr("no_engine"); engineOk == null -> HomeiiFlow.tr("loading"); else -> HomeiiFlow.tr("no_players") }
-        main.visibility = if (msg.visibility == VISIBLE) INVISIBLE else VISIBLE
+        main.visibility = if (msg.visibility == VISIBLE || screenKind != null) INVISIBLE else VISIBLE
         if (pl == null || l == null) return
         val active = l.state == "playing" || l.state == "paused" || l.state == "buffering"
         titleView.text = if (active || l.title.isNotEmpty()) l.title.ifEmpty { pl.name } else HomeiiFlow.tr("nothing")
@@ -703,8 +703,9 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
                 val k = i - offset
                 if (k < 0 || k >= idx.size) { s.layout(0, 0, 0, 0); return@forEachIndexed }
                 val pos = if (idx.size == 5) i else (2 - idx.size / 2 + k)
-                val cx = w / 2f + XS[pos] * w; val cy = YS[pos] * h
                 val sw = s.measuredWidth; val sh = s.measuredHeight
+                // schmale Karten: äußere Plätze bleiben ganz im Fächer
+                val cx = (w / 2f + XS[pos] * w).coerceIn(sw / 2f + ctx.dpf(4f), w - sw / 2f - ctx.dpf(4f)); val cy = YS[pos] * h
                 s.layout((cx - sw / 2).toInt(), (cy - sh / 2).toInt(), (cx + sw / 2).toInt(), (cy + sh / 2).toInt())
             }
             val sw = status.measuredWidth; val sh = status.measuredHeight
@@ -811,7 +812,7 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
         screen.visibility = GONE
         screen.isClickable = true
         screen.addView(screenPanel, LayoutParams(-1, -1).apply { setMargins(ctx.dpi(20), ctx.dpi(18), ctx.dpi(20), ctx.dpi(18)) })
-        screenPanel.background = GradientDrawable().apply { setColor(0x66101010); cornerRadius = ctx.dpf(26f); setStroke(ctx.dpi(1), 0x26FFFFFF) }
+        screenPanel.background = GradientDrawable().apply { setColor(0x8C101010.toInt()); cornerRadius = ctx.dpf(26f); setStroke(ctx.dpi(1), 0x26FFFFFF) }
         rounded(screenPanel, ctx.dpf(26f))
         screenPanel.addView(LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
@@ -996,13 +997,15 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
         val sel = player
         val groupable = sel?.let { HomeiiFlow.groupable(players, it) }.orEmpty().map { it.id }.toSet()
         var row: LinearLayout? = null
-        players.forEachIndexed { i, pl ->
+        // nicht verfügbare Player ans Ende (wie das Original: zuerst nutzbare)
+        val list = players.sortedBy { if (it.available && live(it)?.state != "unavailable") 0 else 1 }
+        list.forEachIndexed { i, pl ->
             if (i % cols == 0) { row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }; box.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ctx.dpi(14) }) }
             row?.addView(playerCard(pl, pl.id == sel?.id, pl.id in groupable, sel), LinearLayout.LayoutParams(0, -2, 1f).apply {
                 if (cols == 2) { if (i % 2 == 0) marginEnd = ctx.dpi(7) else marginStart = ctx.dpi(7) }
             })
         }
-        if (players.size % cols != 0) row?.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = ctx.dpi(7) })
+        if (list.size % cols != 0) row?.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = ctx.dpi(7) })
         sv.addView(box, LayoutParams(-1, -2))
         screenBody.addView(sv, LayoutParams(-1, -1))
         sv.post { sv.scrollTo(0, y) }
