@@ -23,7 +23,7 @@ class MassPlayerCardTest {
     @Test fun sectionsInFixedOrderAndDefault() {
         val c = card("""{"entities": ["media_player.a"], "queue": {"enabled": false}, "default_section": "players"}""")
         val s = MassPlayer.sections(c)
-        assertEquals(listOf("music_player", "players"), s)
+        assertEquals(listOf("music_player", "media_browser", "players"), s)
         assertEquals("players", MassPlayer.startSection(c, s))
         assertEquals("music_player", MassPlayer.startSection(card("""{"default_section": "queue", "queue": {"enabled": false}}"""), s))
     }

@@ -1,7 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
-    {"version": "3.2.1b2", "date": "2026-12-13", "kind": "card", "type": "custom:mass-player-card", "text": "New: Music Assistant Player Card native – player with cover colours (expressive), queue (mass_queue) and players (join, transfer)"},
+    {"version": "3.2.1b2", "date": "2026-12-13", "kind": "card", "type": "custom:mass-player-card", "text": "New: Music Assistant Player Card native – player with cover colours (expressive), queue (mass_queue), media browser (favourites, recents, recommendations, search, albums/playlists) and players (join, transfer)"},
     {"version": "3.2b6", "date": "2026-12-13", "kind": "card", "type": "custom:alarmo-card", "text": "New: Alarmo Card native (#49)"},
     {"version": "3.2b6", "date": "2026-12-13", "kind": "card", "type": "custom:mini-graph-card", "text": "New: Mini Graph Card native (#50)"},
     {"version": "3.2b6", "date": "2026-12-13", "kind": "app", "type": "card_mod", "text": "card_mod @keyframes animations on ha-card and icons, animated GIF/WebP in picture cards, setting Animations (Int#40)"},

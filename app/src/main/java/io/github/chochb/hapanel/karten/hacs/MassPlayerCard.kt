@@ -38,8 +38,8 @@ import kotlin.math.roundToInt
  * navigation-bar*, controller/active-player.ts, queue.ts und den actions-Dateien. Braucht wie das Original die Integration
  * mass_queue (Warteschlange, Favorit entfernen, Gruppierbarkeit).
  *
- * Aufbau: Karte 40em hoch (640 dp, höchstens 90 % der Bildschirmhöhe), Reiter unten (Musik, Warteschlange, Player;
- * Medienbrowser folgt). Musik: Cover als Hintergrund (artwork_size large) bzw. mittig (medium 22em / small 14em), oben
+ * Aufbau: Karte 40em hoch (640 dp, höchstens 90 % der Bildschirmhöhe), Reiter unten (Musik, Warteschlange, Medienbrowser,
+ * Player). Medienbrowser: Favoriten/Zuletzt/Empfehlungen je Medientyp als Collage, Suche, Sammlungen (Titelliste); Musik: Cover als Hintergrund (artwork_size large) bzw. mittig (medium 22em / small 14em), oben
  * Kopf mit Playerwahl, Titel „Media Player“, Gruppen-Menü; darunter Playername, Künstler, Titel – Album (Laufschrift),
  * Zeit und Fortschritt; unten Zurück / Play-Pause / Weiter, Leiste Ein/Aus, Zufall, Wiederholen, Favorit, Lautstärke mit
  * Punkten + Stumm. Warteschlange über mass_queue.get_queue_items (gespielte Titel blass, aktueller hervorgehoben, danach
