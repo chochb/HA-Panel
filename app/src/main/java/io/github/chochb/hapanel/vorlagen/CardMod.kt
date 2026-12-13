@@ -57,6 +57,9 @@ object CardMod {
 
         /** Mushroom-Farbname mit überschriebenem --mush-rgb-<name> ("r, g, b"). */
         fun mushColor(name: String): Int? = vars["mush-rgb-$name"]?.let { color("rgb($it)") }
+
+        /** ab 3.2bX (Int#40): `animation` an ha-card mit den `@keyframes` des Stils; null = keine (lesbare). */
+        val animation: CssAnim.Program? by lazy { CssAnim.program(css, card.props) { color(it) } }
     }
 
     /** CSS-opacity (0..1, auch Prozent). */
@@ -64,8 +67,11 @@ object CardMod {
 
     private val LOCAL_VAR = Regex("var\\(\\s*--([a-zA-Z0-9_-]+)\\s*\\)")
 
-    /** Symbol-Ziele in card_mod (ab 3.0b9, #25: ha-icon, ha-tile-icon); spätere überschreiben frühere. */
-    val ICON_TARGETS = listOf("ha-icon", "ha-state-icon", "ha-tile-icon")
+    /** Symbol-Ziele in card_mod (ab 3.0b9, #25: ha-icon, ha-tile-icon; ab 3.2bX, Int#40: mushroom-shape-icon); spätere überschreiben frühere. */
+    val ICON_TARGETS = listOf("mushroom-shape-icon", "ha-icon", "ha-state-icon", "ha-tile-icon")
+
+    /** ab 3.2bX (Int#40): Shadow-Teile der Symbole in card_mod-Stilkarten (`ha-tile-icon$: .container {…}`) → Ziel. */
+    private val ICON_SHADOW = linkedMapOf("mushroom-shape-icon$" to "mushroom-shape-icon", "ha-state-icon$" to "ha-state-icon", "ha-tile-icon$" to "ha-tile-icon")
 
     fun raw(card: JSONObject): String? = when (val cm = card.opt("card_mod")) {
         is JSONObject -> when (val s = cm.opt("style")) {
@@ -74,7 +80,9 @@ object CardMod {
                 val main = s.optString(".", "").ifEmpty { s.optString("ha-card", "") }
                 // Shadow-Teil erst nach dem Rendern auflösen (Jinja darin enthält geschweifte Klammern)
                 val info = s.optString("ha-tile-info$", "").trim()
-                (main + if (info.isEmpty()) "" else "\n$TILE_INFO_MARK\n$info").trim().ifEmpty { null }
+                // ab 3.2bX (Int#40): auch die Shadow-Teile der Symbole (Animationen wie `.shape { animation: … }`)
+                val icons = ICON_SHADOW.keys.joinToString("") { k -> s.optString(k, "").trim().let { v -> if (v.isEmpty()) "" else "\n/*icon$:$k*/\n$v" } }
+                (main + (if (info.isEmpty()) "" else "\n$TILE_INFO_MARK\n$info") + icons).trim().ifEmpty { null }
             }
             else -> null
         }
@@ -83,13 +91,44 @@ object CardMod {
 
     private const val TILE_INFO_MARK = "/*ha-tile-info$*/"
 
-    /** Stil (gerendert) → CSS mit Selektoren; `ha-tile-info$`-Teil als Variablen an `ha-card`. */
+    private val MARK = Regex("/\\*(ha-tile-info\\$|icon\\$:[a-z-]+\\$)\\*/")
+
+    /**
+     * Stil (gerendert) → CSS mit Selektoren; `ha-tile-info$`-Teil als Variablen an `ha-card`.
+     * ab 3.2bX (Int#40): Text ohne Selektor darf `@keyframes` enthalten (Rest gilt als `ha-card { … }`); Shadow-Teile der
+     * Symbole (`ha-tile-icon$` …) werden zu Regeln am Symbol-Ziel, ihre `@keyframes` bleiben erhalten.
+     */
     internal fun expand(css: String): String {
-        val i = css.indexOf(TILE_INFO_MARK)
-        val main = (if (i < 0) css else css.substring(0, i)).trim()
-        val mainSrc = if (main.isEmpty() || main.contains('{')) main else "ha-card { $main }"
-        val info = if (i < 0) "" else tileInfo(css.substring(i + TILE_INFO_MARK.length))
-        return if (info.isEmpty()) mainSrc else "$mainSrc\nha-card { $info }".trim()
+        val marks = MARK.findAll(css).toList()
+        val main = (if (marks.isEmpty()) css else css.substring(0, marks[0].range.first)).trim()
+        var info = ""
+        val extra = StringBuilder()
+        marks.forEachIndexed { n, m ->
+            val part = css.substring(m.range.last + 1, if (n + 1 < marks.size) marks[n + 1].range.first else css.length)
+            val tag = m.groupValues[1]
+            if (tag == "ha-tile-info$") info = tileInfo(part)
+            else ICON_SHADOW[tag.removePrefix("icon$:")]?.let { extra.append(iconShadow(it, part)) }
+        }
+        val (rest, kf) = if (main.contains("keyframes")) CssAnim.splitKeyframes(main) else main to ""
+        val r = rest.trim()
+        val mainSrc = if (r.isEmpty() || r.contains('{')) main else if (kf.isEmpty()) "ha-card { $main }" else "ha-card { $r }\n${kf.trim()}"
+        val out = if (info.isEmpty()) mainSrc else "$mainSrc\nha-card { $info }".trim()
+        return if (extra.isEmpty()) out else (out + "\n" + extra.toString().trim()).trim()
+    }
+
+    /** ab 3.2bX (Int#40): Regeln eines Symbol-Shadow-Teils → `ziel { … }` (Selektoren darin vereinfacht), `@keyframes` bleiben. */
+    internal fun iconShadow(target: String, css: String): String {
+        val (rest, kf) = CssAnim.splitKeyframes(css)
+        val out = StringBuilder()
+        var i = 0
+        while (i < rest.length) {
+            val o = rest.indexOf('{', i); if (o < 0) break
+            val c = rest.indexOf('}', o); if (c < 0) break
+            val body = rest.substring(o + 1, c).trim()
+            if (body.isNotEmpty() && !rest.substring(i, o).trim().startsWith("@")) out.append(target).append(" { ").append(body).append(" }\n")
+            i = c + 1
+        }
+        return out.append(kf).toString()
     }
 
     private val INFO_RULE = Regex("\\.(primary|secondary)\\s*\\{([^}]*)\\}")
@@ -132,7 +171,9 @@ object CardMod {
      * auch vw/vh) und Leuchten (`filter: drop-shadow(x y blur farbe)`). Gilt für die Symbole ([IconView]) der Karte,
      * die gerade gebaut wird – nicht für enthaltene Karten (wie im Browser: eigenes Shadow-DOM).
      */
-    class IconStyle(val color: Int?, val opacity: Float?, val size: String?, val glowBlur: Float?, val glowColor: Int?)
+    class IconStyle(val color: Int?, val opacity: Float?, val size: String?, val glowBlur: Float?, val glowColor: Int?,
+                    /** ab 3.2bX (Int#40): `animation` an einem Symbol-Ziel. */
+                    val anim: CssAnim.Program? = null)
 
     private val iconTl = ThreadLocal<IconStyle?>()
     val icon: IconStyle? get() = iconTl.get()
@@ -155,8 +196,11 @@ object CardMod {
                 glow = parts.firstNotNullOfOrNull { p -> if (p.first().isDigit() || p.first() == '-' || p.first() == '.') null else Theme.parse(p) }
             }
         }
-        if (color == null && opacity == null && size == null && blur == null) return null
-        return IconStyle(color, opacity, size, blur, glow)
+        // ab 3.2bX (Int#40): Animation am Symbol; Farben mit den Variablen dieses Stils
+        val anim = if (st.props.keys.any { it.startsWith("animation") })
+            CssAnim.program(src, st.props) { v -> Theme.parse(LOCAL_VAR.replace(v) { m -> st.vars[m.groupValues[1]] ?: m.value }) } else null
+        if (color == null && opacity == null && size == null && blur == null && anim == null) return null
+        return IconStyle(color, opacity, size, blur, glow, anim)
     }
 
     /** [block] mit dem Symbol-Stil dieser Karte bauen (vorheriger Stil danach zurück). */

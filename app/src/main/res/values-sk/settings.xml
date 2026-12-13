@@ -10,6 +10,7 @@
     <string name="settings_proximity" formatted="false">Pri priblížení</string>
     <string name="settings_touch_wake" formatted="false">Prebudiť dotykom</string>
     <string name="settings_touch_sound" formatted="false">"Zvuk dotyku"</string>
+    <string name="settings_animations" formatted="false">"Animácie"</string>
     <string name="settings_touch_volume" formatted="false">"Hlasitosť zvuku dotyku"</string>
     <string name="settings_screen_off" formatted="false">Vypnúť obrazovku</string>
     <string name="settings_off" formatted="false">Vypnuté</string>

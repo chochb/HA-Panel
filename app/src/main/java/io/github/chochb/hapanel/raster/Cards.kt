@@ -65,15 +65,18 @@ object Cards {
         }
         // Option `theme` (wie HA applyThemesOnElement am Kartenelement), darin card-mod-Stile des Themes: Variablen und Fläche
         val t0 = android.os.SystemClock.uptimeMillis()
+        val cm = CardMod.static(card)
         val v = Theme.withVars(if (type in THEMED) Theme.themeVars(card.optString("theme")) else emptyMap()) {
             // HP-126: eigenes card_mod (ohne Jinja) wie die Theme-Stile auf jede native Kartenfläche
             ThemeCss.build("card-mod-card", ThemeCss.cardHost(card),
-                listOf("ha-card", "ha-card::before", "bubble-container", "bubble-container::before"), CardMod.static(card)?.css) {
-                CardMod.withIcon(CardMod.static(card)?.css?.let { CardMod.iconStyleOf(it, ThemeCss.cardHost(card)) }) { t.create(card, p) }?.also { v ->
+                listOf("ha-card", "ha-card::before", "bubble-container", "bubble-container::before"), cm?.css) {
+                CardMod.withIcon(cm?.css?.let { CardMod.iconStyleOf(it, ThemeCss.cardHost(card)) }) { t.create(card, p) }?.also { v ->
                     ThemeCss.prop("ha-card", "opacity")?.let { CardMod.opacity(it) }?.let { v.alpha = it }
                 }
             }
         } ?: return null
+        // ab 3.2bX (Int#40): card_mod-Animation an ha-card (mit Jinja: Karte wird bei Änderung neu gebaut → startet/endet mit)
+        cm?.animation?.let { CardAnims.card(v, it) }
         // Leistungsmessung: langsame Karten (inkl. enthaltener Karten) im Log
         (android.os.SystemClock.uptimeMillis() - t0).let { if (it >= 40) Perf.log("card", "type=$type ms=$it") }
         p.visibility(v, card.optJSONArray("visibility"), card.optString("entity").ifEmpty { null })
