@@ -1,6 +1,8 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "3.3b1", "date": "2026-12-13", "kind": "card", "type": "custom:homeii-music-flow", "text": "HOMEii Music Flow native (needs the HOMEii Flow Engine): immersive player, actions and player fan, queue (play, move, remove, clear), players page (volume, mute, transfer queue, join/leave/dissolve groups). Library and search follow"},
+    {"version": "3.3b1", "date": "2026-12-13", "kind": "card", "type": "custom:homeii-music-mobile", "text": "HOMEii Music Flow (mobile type) native, same as custom:homeii-music-flow"},
     {"version": "3.2.1b6", "date": "2026-12-13", "kind": "card", "type": "custom:mass-player-card", "text": "Music Assistant Player Card removed again (no longer supported natively)"},
     {"version": "3.2.1b5", "date": "2026-12-13", "kind": "card", "type": "tile", "text": "Card Style Studio / card_mod: icon size (--tile-icon-size, --mdc-icon-size) and accent colour (--tile-color) on tile cards"},
     {"version": "3.2.1b5", "date": "2026-12-13", "kind": "card", "type": "entity", "text": "Card Style Studio / card_mod: icon colour (ha-state-icon) and icon size on entity cards"},

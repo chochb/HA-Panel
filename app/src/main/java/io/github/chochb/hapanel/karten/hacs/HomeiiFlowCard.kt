@@ -51,44 +51,59 @@ import kotlin.math.roundToInt
 object HomeiiFlowCard : CardType {
     override val types = setOf("custom:homeii-music-flow", "custom:homeii-music-mobile")
 
-    /** Optionen, die die native Karte auswertet. */
-    private val USED = listOf(
-        "entity", "card_id", "homeii_engine_instance_id", "homeii_engine_profile_id", "homeii_engine_mode", "homeii_engine_timeout_ms",
-        "show_source_badge", "show_quality_badge", "action_menu_labels", "mobile_volume_step_buttons", "mobile_volume_step_percent",
-        "pinned_player_entity", "pinned_player_entities", "pinned_player_master", "pinned_players_exclusive", "excluded_player_entities",
-        "player_sort_mode", "player_order_entities", "language", "main_opacity", "player_design",
-    ) + (1..20).map { "player_order_entity_$it" }
+    /** Ausgewertete Optionen (keys ohne superfluous); superfluous = Optionen des Originals ohne Wirkung in der App. */
+    private const val HOMEII_SPEC = """
+            {
+              "keys": ["entity", "card_id", "homeii_engine_instance_id", "homeii_engine_profile_id", "homeii_engine_mode",
+                  "homeii_engine_timeout_ms", "show_source_badge", "show_quality_badge", "action_menu_labels",
+                  "mobile_volume_step_buttons", "mobile_volume_step_percent", "pinned_player_entity", "pinned_player_entities",
+                  "pinned_player_master", "pinned_players_exclusive", "excluded_player_entities", "player_sort_mode",
+                  "player_order_entities", "language", "main_opacity", "player_design", "player_order_entity_1",
+                  "player_order_entity_2", "player_order_entity_3", "player_order_entity_4", "player_order_entity_5",
+                  "player_order_entity_6", "player_order_entity_7", "player_order_entity_8", "player_order_entity_9",
+                  "player_order_entity_10", "player_order_entity_11", "player_order_entity_12", "player_order_entity_13",
+                  "player_order_entity_14", "player_order_entity_15", "player_order_entity_16", "player_order_entity_17",
+                  "player_order_entity_18", "player_order_entity_19", "player_order_entity_20"],
+              "partial": {
+                "player_design": {"en": "Always the immersive player layout", "de": "Immer die immersive Player-Ansicht"}
+              },
+              "superfluous": ["config_entry_id", "active_player_helper_entity", "rtl", "show_ma_button", "ma_interface_url",
+                  "ma_interface_target", "music_assistant_timeout_ms", "theme_mode", "show_theme_toggle", "hotel_mode",
+                  "performance_profile", "performance_mode", "popup_opacity", "layout_mode", "settings_source", "night_mode",
+                  "night_mode_auto_start", "night_mode_auto_end", "night_mode_days", "mobile_show_up_next",
+                  "mobile_custom_color", "mobile_dynamic_theme_mode", "mobile_background_motion_mode",
+                  "mobile_custom_text_tone", "mobile_font_scale", "mobile_icon_scale", "mobile_compact_mode",
+                  "mobile_compact_widget_mode", "mobile_compact_edge_to_edge", "mobile_edge_to_edge", "mobile_layout_mode",
+                  "mobile_cover_flow", "mobile_queue_flow", "mobile_library_default_layout", "mobile_footer_search_enabled",
+                  "mobile_footer_mode", "mobile_studio_shortcut", "volume_wheel", "fan_theme", "fan_style",
+                  "mobile_home_shortcut", "mobile_home_shortcut_path", "mobile_volume_mode", "mobile_mic_mode",
+                  "voice_assistant_enabled", "voice_assistant_mode", "voice_assistant_agent_id",
+                  "voice_assistant_speak_feedback", "flow_assistant_response_timeout_ms", "flow_assistant_listen_timeout_ms",
+                  "flow_assistant_auto_close_ms", "mobile_library_tabs", "mobile_main_bar_items", "show_empty_quick_shelf",
+                  "mobile_quick_actions", "mobile_swipe_mode", "mobile_radio_source_mode", "mobile_radio_browser_country",
+                  "mobile_announcement_presets", "mobile_announcement_volume", "announcement_tts_entity",
+                  "announcement_dictation_mode", "announcement_assist_pipeline", "radio_shortcuts_enabled",
+                  "announcement_tts_language", "ambient_light_enabled", "ambient_light_entities", "ambient_light_player_map",
+                  "ambient_light_brightness", "ambient_light_transition", "ambient_light_cooldown", "screensaver_enabled",
+                  "lrclib_lyrics_enabled", "screensaver_auto_lyrics_when_playing", "screensaver_control_buttons",
+                  "screensaver_clock_mode", "screensaver_timeout_seconds", "screensaver_message", "screensaver_clock_size",
+                  "screensaver_clock_x", "screensaver_clock_y", "power_button_enabled", "power_button_name",
+                  "power_button_icon", "power_button_action", "power_button_entity", "discovery_mode_enabled", "entity_sticky",
+                  "mobile_main_bar_item_1", "mobile_main_bar_item_2", "mobile_main_bar_item_3", "mobile_main_bar_item_4",
+                  "mobile_main_bar_item_5", "mobile_main_bar_item_6", "mobile_main_bar_item_7", "mobile_quick_action_1",
+                  "mobile_quick_action_2", "mobile_quick_action_3", "mobile_quick_action_4", "mobile_quick_action_5",
+                  "mobile_quick_action_6", "mobile_quick_action_7", "mobile_quick_action_8", "mobile_quick_action_9",
+                  "mobile_quick_action_10", "aux_button_2_enabled", "aux_button_2_name", "aux_button_2_icon",
+                  "aux_button_2_action", "aux_button_2_entity", "aux_button_3_enabled", "aux_button_3_name",
+                  "aux_button_3_icon", "aux_button_3_action", "aux_button_3_entity", "aux_button_4_enabled",
+                  "aux_button_4_name", "aux_button_4_icon", "aux_button_4_action", "aux_button_4_entity"]
+            }
+        """
 
-    /** Optionen des Originals ohne Wirkung in der App (Darstellung fest „immersive“, Funktionen anderer Wellen). */
-    private val SUPERFLUOUS = listOf(
-        "config_entry_id", "active_player_helper_entity", "rtl", "show_ma_button", "ma_interface_url", "ma_interface_target",
-        "music_assistant_timeout_ms", "theme_mode", "show_theme_toggle", "hotel_mode", "performance_profile", "performance_mode",
-        "popup_opacity", "layout_mode", "settings_source", "night_mode", "night_mode_auto_start", "night_mode_auto_end", "night_mode_days",
-        "mobile_show_up_next", "mobile_custom_color", "mobile_dynamic_theme_mode", "mobile_background_motion_mode", "mobile_custom_text_tone",
-        "mobile_font_scale", "mobile_icon_scale", "mobile_compact_mode", "mobile_compact_widget_mode", "mobile_compact_edge_to_edge",
-        "mobile_edge_to_edge", "mobile_layout_mode", "mobile_cover_flow", "mobile_queue_flow", "mobile_library_default_layout",
-        "mobile_footer_search_enabled", "mobile_footer_mode", "mobile_studio_shortcut", "volume_wheel", "fan_theme", "fan_style",
-        "mobile_home_shortcut", "mobile_home_shortcut_path", "mobile_volume_mode", "mobile_mic_mode", "voice_assistant_enabled",
-        "voice_assistant_mode", "voice_assistant_agent_id", "voice_assistant_speak_feedback", "flow_assistant_response_timeout_ms",
-        "flow_assistant_listen_timeout_ms", "flow_assistant_auto_close_ms", "mobile_library_tabs", "mobile_main_bar_items",
-        "show_empty_quick_shelf", "mobile_quick_actions", "mobile_swipe_mode", "mobile_radio_source_mode", "mobile_radio_browser_country",
-        "mobile_announcement_presets", "mobile_announcement_volume", "announcement_tts_entity", "announcement_dictation_mode",
-        "announcement_assist_pipeline", "radio_shortcuts_enabled", "announcement_tts_language", "ambient_light_enabled",
-        "ambient_light_entities", "ambient_light_player_map", "ambient_light_brightness", "ambient_light_transition", "ambient_light_cooldown",
-        "screensaver_enabled", "lrclib_lyrics_enabled", "screensaver_auto_lyrics_when_playing", "screensaver_control_buttons",
-        "screensaver_clock_mode", "screensaver_timeout_seconds", "screensaver_message", "screensaver_clock_size", "screensaver_clock_x",
-        "screensaver_clock_y", "power_button_enabled", "power_button_name", "power_button_icon", "power_button_action", "power_button_entity",
-        "discovery_mode_enabled", "entity_sticky",
-    ) + (1..7).map { "mobile_main_bar_item_$it" } + (1..10).map { "mobile_quick_action_$it" } +
-        (2..4).flatMap { n -> listOf("enabled", "name", "icon", "action", "entity").map { "aux_button_${n}_$it" } }
-
-    override val specs: Map<String, String> by lazy {
-        val spec = JSONObject()
-            .put("keys", JSONArray(USED + SUPERFLUOUS))
-            .put("superfluous", JSONArray(SUPERFLUOUS))
-            .toString()
-        types.associateWith { spec }
-    }
+    override val specs = mapOf(
+        "custom:homeii-music-flow" to HOMEII_SPEC.trimIndent(),
+        "custom:homeii-music-mobile" to HOMEII_SPEC.trimIndent(),
+    )
 
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
 
