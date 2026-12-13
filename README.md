@@ -37,7 +37,7 @@ and other Android wall panels. Status per device: [integration README](https://g
 - Notifications in Companion App format, live activities, live badges, presence.
 - Thermostat that keeps regulating without HA, voice assistant with on-device wake word, Bluetooth proxy, gestures
   and hardware buttons as events, battery automation for tablets.
-- Settings page on the display (swipe right from the first view), works without HA; 7 languages.
+- Settings page on the display (swipe right from the first view), works without HA; 8 languages.
 
 ## Contributing
 
