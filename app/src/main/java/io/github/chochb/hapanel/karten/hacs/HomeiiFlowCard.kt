@@ -406,7 +406,7 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
     private val prevBtn = roundButton("mdi:skip-previous-outline", 64, 34, 0, WHITE, "Previous") { command("previous") }
     private val nextBtn = roundButton("mdi:skip-next-outline", 64, 34, 0, WHITE, "Next") { command("next") }
     private val playBtn = FrameLayout(ctx).apply {
-        background = ripple(WHITE, ctx.dpf(38f)); elevation = ctx.dpf(6f)
+        background = ripple(WHITE, ctx.dpf(38f))
         addView(playIcon, LayoutParams(-2, -2, Gravity.CENTER))
         setOnClickListener { val l = live(player); command(if (l?.state == "playing") "pause" else "play") }
     }
@@ -1131,6 +1131,8 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
         addView(scrim, LayoutParams(-1, -1))
         addView(main, LayoutParams(-1, -1))
         addView(fanShade, LayoutParams(-1, -1))
+        // Above main incl. elevated children, without shadows
+        listOf(fanShade to 12f, fan to 12f, screen to 14f, msg to 16f).forEach { (v, z) -> v.outlineProvider = null; v.elevation = ctx.dpf(z) }
         addView(fan, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = ctx.dpi(70) })
         addView(screen, LayoutParams(-1, -1))
         addView(msg, LayoutParams(-1, -1))
