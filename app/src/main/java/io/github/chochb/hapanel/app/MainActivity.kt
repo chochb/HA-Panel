@@ -219,6 +219,8 @@ class MainActivity : Activity(), HaClient.Listener {
         intent.getStringExtra("voice_tone")?.let { Voice.preview(it, intent.getIntExtra("voice_volume", 70)); return }
         // ab 3.2b3: optischen Hinweis ohne Sprache prüfen (--es voice_overlay listen|think|answer|error|hide, --es voice_visual both)
         intent.getStringExtra("voice_visual")?.let { VoiceOverlay.mode = it }
+        // ab 3.2b5: Aktivwort-Erkennung nachstellen (--es voice_wake alexa) – startet eine echte Sitzung in HA
+        intent.getStringExtra("voice_wake")?.let { Voice.onWake?.invoke(it); return }
         intent.getStringExtra("voice_overlay")?.let { k ->
             if (k == "hide") VoiceOverlay.hide() else runCatching { VoiceOverlay.Phase.valueOf(k.uppercase()) }.getOrNull()?.let { ph ->
                 VoiceOverlay.show(this, ph, if (ph == VoiceOverlay.Phase.LISTEN) I18n.s(R.string.voice_listening) else null,

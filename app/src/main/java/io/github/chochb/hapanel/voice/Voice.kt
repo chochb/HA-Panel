@@ -28,6 +28,12 @@ object Voice {
         private set
     var enabled = false; private set
     var wakeWordId = WakeWord.IDS[0]; private set
+    /** ab 3.2b5 (HA-Panel#48): zweites Aktivwort („off“ = keines) mit eigener Empfindlichkeit, Ton und Farbe. */
+    var wakeWord2 = "off"; private set
+    var sensitivity2 = 50; private set
+    var tone2 = "chime"; private set
+    var toneVolume2 = 100; private set
+    var color2 = 0xFFA46BFF.toInt(); private set
     var sensitivity = 50; private set
     var sound = true; private set
     /** ab 3.2b1 (HA-Panel#48): Ton beim Aktivwort (ToneSynth.IDS) und seine Lautstärke 0–100. */
@@ -69,6 +75,11 @@ object Voice {
             tone = p.getString("tone", tone) ?: tone
             toneVolume = p.getInt("tone_volume", toneVolume)
             VoiceOverlay.mode = p.getString("visual", "off") ?: "off"
+            wakeWord2 = p.getString("wake_word_2", "off") ?: "off"
+            sensitivity2 = p.getInt("sensitivity_2", 50)
+            tone2 = p.getString("tone_2", tone2) ?: tone2
+            toneVolume2 = p.getInt("tone_volume_2", toneVolume2)
+            color2 = VoiceOverlay.parseColor(p.getString("color_2", "#a46bff"))
             VoiceOverlay.color = VoiceOverlay.parseColor(p.getString("color", "#4fa3ff"))
         }
         apply()
@@ -86,6 +97,14 @@ object Voice {
         VoiceOverlay.mode = c.optString("visual", "off").takeIf { it in listOf("off", "edge", "bubble", "both") } ?: "off"
         VoiceOverlay.color = VoiceOverlay.parseColor(c.optString("color", "#4fa3ff"))
         prefs()?.edit()?.putString("visual", VoiceOverlay.mode)?.putString("color", c.optString("color", "#4fa3ff"))?.apply()
+        // ab 3.2b5: zweites Aktivwort (ältere Integration schickt nichts → bleibt aus)
+        wakeWord2 = c.optString("wake_word_2", "off").takeIf { it in WakeWord.IDS && it != wakeWordId } ?: "off"
+        sensitivity2 = c.optInt("sensitivity_2", 50).coerceIn(0, 100)
+        tone2 = c.optString("tone_2", tone2).takeIf { it in ToneSynth.IDS } ?: "chime"
+        toneVolume2 = c.optInt("tone_volume_2", toneVolume2).coerceIn(0, 100)
+        color2 = VoiceOverlay.parseColor(c.optString("color_2", "#a46bff"))
+        prefs()?.edit()?.putString("wake_word_2", wakeWord2)?.putInt("sensitivity_2", sensitivity2)?.putString("tone_2", tone2)
+            ?.putInt("tone_volume_2", toneVolume2)?.putString("color_2", c.optString("color_2", "#a46bff"))?.apply()
         prefs()?.edit()?.putBoolean("enabled", enabled)?.putString("wake_word", wakeWordId)?.putInt("sensitivity", sensitivity)
             ?.putBoolean("sound", sound)?.putString("tone", tone)?.putInt("tone_volume", toneVolume)?.apply()
         reload = true
@@ -142,11 +161,18 @@ object Voice {
         main.post { onChange?.invoke() }
     }
 
-    fun beep() {
+    fun beep(wakeWord: String? = null) {
         if (!sound) return
-        // ab 3.1b10 Medien-Pfad (Stargate stellt den Mitteilungs-Stream bei jedem Start auf 0), ab 3.2b1 Ton + Lautstärke wählbar
-        Tones.play(tone, toneVolume)
+        // ab 3.1b10 Medien-Pfad (Stargate stellt den Mitteilungs-Stream bei jedem Start auf 0), ab 3.2b1 Ton + Lautstärke wählbar,
+        // ab 3.2b5 je Aktivwort
+        if (isSecond(wakeWord)) Tones.play(tone2, toneVolume2) else Tones.play(tone, toneVolume)
     }
+
+    /** ab 3.2b5: gehört das erkannte Wort zum zweiten Platz? */
+    fun isSecond(wakeWord: String?) = wakeWord != null && wakeWord == wakeWord2 && wakeWord2 != wakeWordId
+
+    /** Farbe des optischen Hinweises für das erkannte Wort. */
+    fun colorFor(wakeWord: String?) = if (isSecond(wakeWord)) color2 else VoiceOverlay.color
 
     /** ab 3.2b1: Ton vorhören (Auftrag voice_preview der Integration bzw. adb --es voice_tone <id>). */
     fun preview(id: String, volume: Int) = Tones.play(id, volume)
@@ -166,9 +192,9 @@ object Voice {
     private var benchMaxUs = 0L
 
     /** Zusatzmodelle des Messmodus: die anderen Aktivwörter, Treffer werden verworfen. */
-    private fun extras(ctx: Context, main: String): List<WakeWord> {
-        val n = (benchModels - 1).coerceAtLeast(0)
-        extraOpen = WakeWord.IDS.filter { it != main }.take(n).map { WakeWord.load(ctx, it, 0) }
+    private fun extras(ctx: Context, main: String, second: WakeWord?): List<WakeWord> {
+        val n = (benchModels - 1 - (if (second != null) 1 else 0)).coerceAtLeast(0)
+        extraOpen = WakeWord.IDS.filter { it != main && it != second?.id }.take(n).map { WakeWord.load(ctx, it, 0) }
         return extraOpen
     }
 
@@ -188,6 +214,12 @@ object Voice {
         benchSince = now; benchCpu = cpu; benchMaxUs = 0
     }
 
+    private var ww2: WakeWord? = null
+
+    /** ab 3.2b5: Detektor des zweiten Aktivworts (null = aus). */
+    private fun loadSecond(ctx: Context, main: String): WakeWord? =
+        wakeWord2.takeIf { it in WakeWord.IDS && it != main }?.let { WakeWord.load(ctx, it, sensitivity2) }
+
     @SuppressLint("MissingPermission")
     private fun loop() {
         val ctx = app ?: return
@@ -199,7 +231,8 @@ object Voice {
             if (!mel.ok) { problem = "Mel-Frontend nicht verfügbar"; return }
             var w = WakeWord.load(ctx, wakeWordId, sensitivity)
             ww = w
-            var extra = extras(ctx, w.id)
+            var w2 = loadSecond(ctx, w.id); ww2 = w2
+            var extra = extras(ctx, w.id, w2)
             val min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             rec = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT, maxOf(min, CHUNK * 4))
@@ -207,7 +240,8 @@ object Voice {
             rec.startRecording()
             problem = null
             setState(State.LISTEN)
-            AppLog.add("Sprachassistent: hört auf ${w.id} (Schwelle ${"%.2f".format(w.cutoff)})")
+            AppLog.add("Sprachassistent: hört auf ${w.id} (Schwelle ${"%.2f".format(w.cutoff)})" +
+                (w2?.let { " und ${it.id} (Schwelle ${"%.2f".format(it.cutoff)})" } ?: ""))
             val buf = ShortArray(160)
             val out = ByteArray(CHUNK * 2)
             var outPos = 0
@@ -216,37 +250,43 @@ object Voice {
                 if (reload) {
                     reload = false
                     w.close(); w = WakeWord.load(ctx, wakeWordId, sensitivity); ww = w
-                    extra.forEach { it.close() }; extra = extras(ctx, w.id)
+                    w2?.close(); w2 = loadSecond(ctx, w.id); ww2 = w2
+                    extra.forEach { it.close() }; extra = extras(ctx, w.id, w2)
                     benchSince = 0L
-                    AppLog.add("Sprachassistent: Aktivwort ${w.id} (Schwelle ${"%.2f".format(w.cutoff)})")
+                    AppLog.add("Sprachassistent: Aktivwort ${w.id} (Schwelle ${"%.2f".format(w.cutoff)})" +
+                        (w2?.let { " und ${it.id} (Schwelle ${"%.2f".format(it.cutoff)})" } ?: ""))
                 }
                 val n = rec.read(buf, 0, buf.size)
                 if (n <= 0) { if (n < 0) { problem = "Mikrofon liest nicht ($n)"; Thread.sleep(500) }; continue }
                 val s = state
                 if (s != lastState) {
-                    if (s == State.LISTEN) { mel.reset(); w.reset(); extra.forEach { it.reset() } }
+                    if (s == State.LISTEN) { mel.reset(); w.reset(); w2?.reset(); extra.forEach { it.reset() } }
                     outPos = 0
                     lastState = s
                 }
                 val now = System.currentTimeMillis()
                 when (s) {
                     State.LISTEN -> {
-                        var hit = false
+                        var hit: WakeWord? = null
                         val cur = w
+                        val cur2 = w2
                         val ex = extra
                         val t0 = if (benchModels > 0) System.nanoTime() else 0L
                         mel.feed(buf, n) { row, off ->
-                            if (!hit && cur.push(row, off)) hit = true
+                            // beide Modelle bekommen jede Zeile (Zustand im Modell), das erste erkannte gewinnt
+                            if (cur.push(row, off) && hit == null) hit = cur
+                            if (cur2 != null && cur2.push(row, off) && hit == null) hit = cur2
                             for (e in ex) if (e.push(row, off)) e.reset()
                         }
-                        lastScore = cur.lastScore
-                        if (benchModels > 0) benchStep(cur, ex, (System.nanoTime() - t0) / 1000)
-                        if (hit && now - lastWake > COOLDOWN_MS) {
+                        lastScore = maxOf(cur.lastScore, cur2?.lastScore ?: 0f)
+                        if (benchModels > 0) benchStep(cur, listOfNotNull(cur2) + ex, (System.nanoTime() - t0) / 1000)
+                        val got = hit
+                        if (got != null && now - lastWake > COOLDOWN_MS) {
                             lastWake = now
                             waitSince = now
                             setState(State.WAIT)  // VoiceUi schaltet nach dem Start in HA auf STREAM
                             lastState = State.WAIT
-                            val id = cur.id
+                            val id = got.id
                             main.post { onWake?.invoke(id) }
                         }
                     }
@@ -280,7 +320,7 @@ object Voice {
         } finally {
             runCatching { rec?.stop() }
             runCatching { rec?.release() }
-            ww?.close(); mel?.close(); extraOpen.forEach { it.close() }; extraOpen = emptyList()
+            ww?.close(); ww2?.close(); ww2 = null; mel?.close(); extraOpen.forEach { it.close() }; extraOpen = emptyList()
             if (thread === Thread.currentThread()) thread = null
             state = State.OFF
             main.post { onChange?.invoke() }

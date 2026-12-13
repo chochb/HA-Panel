@@ -13,6 +13,8 @@ private var session = ""
 private var player: MediaPlayer? = null
 private var keepTalking = false
 private var answered = false
+/** ab 3.2b5: Aktivwort der laufenden Unterhaltung (Rückfragen bleiben beim selben Assistenten, Ton und Farbe). */
+private var sessionWake: String? = null
 
 internal fun MainActivity.setupVoice() {
     Voice.onWake = { ww -> voiceStart(ww) }
@@ -39,18 +41,19 @@ private fun MainActivity.sendVoice(op: String, extra: JSONObject = JSONObject())
 }
 
 /** Sitzung in HA starten: nach dem Aktivwort (wakeWord) oder für eine Rückfrage/Ansage mit Antwort (null). */
-private fun MainActivity.voiceStart(wakeWord: String?) {
+private fun MainActivity.voiceStart(wakeWord: String?, followUp: Boolean = false) {
     stopPlayer()
+    sessionWake = if (followUp) sessionWake else wakeWord
     if (!connected) { notify(I18n.s(R.string.voice_no_connection), 4000); Voice.idle(); VoiceOverlay.hide(); return }
     session = UUID.randomUUID().toString()
     keepTalking = false
     answered = false
     Screen.setOn(true, "voice")
-    Voice.beep()
-    if (!sendVoice("start", JSONObject().apply { wakeWord?.let { put("wake_word", it) } })) { Voice.idle(); return }
+    Voice.beep(sessionWake)
+    if (!sendVoice("start", JSONObject().apply { sessionWake?.let { put("wake_word", it) } })) { Voice.idle(); return }
     Voice.beginStream()
     // ab 3.2b3 (HA-Panel#48): optischer Hinweis (Leuchtrand/Blase), die Blase ersetzt die Hinweiszeile
-    VoiceOverlay.show(this, VoiceOverlay.Phase.LISTEN, I18n.s(R.string.voice_listening))
+    VoiceOverlay.show(this, VoiceOverlay.Phase.LISTEN, I18n.s(R.string.voice_listening), color = Voice.colorFor(sessionWake))
     if (!VoiceOverlay.bubbleOn) notify(I18n.s(R.string.voice_listening), 15_000, false)
 }
 
@@ -88,7 +91,7 @@ internal fun MainActivity.onVoiceEvent(ev: JSONObject) {
 }
 
 private fun MainActivity.voiceAfter() {
-    if (keepTalking) { keepTalking = false; voiceStart(null) } else { session = ""; Voice.idle(); VoiceOverlay.hide(1200) }
+    if (keepTalking) { keepTalking = false; voiceStart(null, followUp = true) } else { session = ""; Voice.idle(); VoiceOverlay.hide(1200) }
 }
 
 /** „voice_announce“: Ansage abspielen (assist_satellite.announce / start_conversation), danach „done“. */

@@ -41,19 +41,22 @@ object VoiceOverlay {
     /** off | edge | bubble | both */
     var mode = "off"
     var color = 0xFF4FA3FF.toInt()
+    /** ab 3.2b5: Farbe der laufenden Sitzung (Aktivwort 1 oder 2), gesetzt beim Zuhören. */
+    private var current = 0
     val edgeOn get() = mode == "edge" || mode == "both"
     val bubbleOn get() = mode == "bubble" || mode == "both"
 
     fun parseColor(s: String?): Int = runCatching { Color.parseColor(s) }.getOrDefault(0xFF4FA3FF.toInt())
 
-    fun show(a: Activity, phase: Phase, label: String? = null, body: String? = null) {
+    fun show(a: Activity, phase: Phase, label: String? = null, body: String? = null, color: Int? = null) {
         if (mode == "off") return
+        if (color != null) current = color else if (current == 0) current = this.color
         val r = ensure(a)
         hideAt?.let { r.removeCallbacks(it) }; hideAt = null
         (r.parent as? ViewGroup)?.let { p -> if (p.indexOfChild(r) != p.childCount - 1) r.bringToFront() }
         r.visibility = View.VISIBLE
         r.animate().cancel(); r.alpha = 1f
-        val c = when (phase) { Phase.ANSWER -> 0xFF43C463.toInt(); Phase.ERROR -> 0xFFE5484D.toInt(); else -> color }
+        val c = when (phase) { Phase.ANSWER -> 0xFF43C463.toInt(); Phase.ERROR -> 0xFFE5484D.toInt(); else -> current }
         edge?.apply { visibility = if (edgeOn) View.VISIBLE else View.GONE; set(phase, c) }
         orb?.apply { visibility = if (bubbleOn) View.VISIBLE else View.GONE; set(phase, c) }
         text?.apply {
