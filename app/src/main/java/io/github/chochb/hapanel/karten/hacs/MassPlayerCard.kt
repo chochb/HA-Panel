@@ -35,7 +35,7 @@ import kotlin.math.roundToInt
 /**
  * ab 3.2.1b2: Music Assistant Player Card (custom:mass-player-card, droans/mass-player-card v2.9.1), Nachbau nach
  * sections/music-player.ts, player-queue.ts, players.ts, components/player-controls*, volume-row, media-row, player-row,
- * navigation-bar*, controller/active-player.ts, queue.ts und actions/*. Braucht wie das Original die Integration
+ * navigation-bar*, controller/active-player.ts, queue.ts und den actions-Dateien. Braucht wie das Original die Integration
  * mass_queue (Warteschlange, Favorit entfernen, Gruppierbarkeit).
  *
  * Aufbau: Karte 40em hoch (640 dp, höchstens 90 % der Bildschirmhöhe), Reiter unten (Musik, Warteschlange, Player;
