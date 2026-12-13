@@ -80,6 +80,12 @@
     <string name="settings_restart" formatted="false">"Riavvia"</string>
     <string name="settings_restart_question" formatted="false">"Riavviare l'app?"</string>
     <string name="settings_restart_message" formatted="false">"HA Panel si riavvierà e si riconnetterà."</string>
+    <string name="settings_reboot_display" formatted="false">Riavvia display</string>
+    <string name="settings_reboot_question" formatted="false">Riavviare il display?</string>
+    <string name="settings_reboot_message" formatted="false">L\'intero dispositivo si riavvia. HA Panel si avvia poi automaticamente.</string>
+    <string name="reboot_running" formatted="false">Riavvio del display …</string>
+    <string name="reboot_allow_prompt" formatted="false">Consenti il debug USB sul display (spunta «Consenti sempre») per eseguire il riavvio.</string>
+    <string name="reboot_failed" formatted="false">Riavvio del display non riuscito: %1$s</string>
     <string name="settings_clear_cache" formatted="false">"Svuota cache (plancia, registro, icone)"</string>
     <string name="settings_clear" formatted="false">"Svuota"</string>
     <string name="settings_reset_appearance" formatted="false">"Ripristina zoom e tema"</string>

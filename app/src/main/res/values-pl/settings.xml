@@ -80,6 +80,12 @@
     <string name="settings_restart" formatted="false">"Uruchom ponownie"</string>
     <string name="settings_restart_question" formatted="false">"Uruchomić ponownie aplikację?"</string>
     <string name="settings_restart_message" formatted="false">"HA Panel uruchomi się ponownie i połączy się na nowo."</string>
+    <string name="settings_reboot_display" formatted="false">Uruchom ponownie wyświetlacz</string>
+    <string name="settings_reboot_question" formatted="false">Uruchomić ponownie wyświetlacz?</string>
+    <string name="settings_reboot_message" formatted="false">Całe urządzenie uruchomi się ponownie. HA Panel uruchomi się potem automatycznie.</string>
+    <string name="reboot_running" formatted="false">Ponowne uruchamianie wyświetlacza …</string>
+    <string name="reboot_allow_prompt" formatted="false">Zezwól na debugowanie USB na wyświetlaczu (zaznacz „Zawsze zezwalaj”), aby wykonać ponowne uruchomienie.</string>
+    <string name="reboot_failed" formatted="false">Nie udało się uruchomić ponownie wyświetlacza: %1$s</string>
     <string name="settings_clear_cache" formatted="false">"Wyczyść pamięć podręczną (dashboard, rejestr, ikony)"</string>
     <string name="settings_clear" formatted="false">"Wyczyść"</string>
     <string name="settings_reset_appearance" formatted="false">"Resetuj powiększenie i motyw"</string>

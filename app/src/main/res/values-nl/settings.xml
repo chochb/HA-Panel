@@ -80,6 +80,12 @@
     <string name="settings_restart" formatted="false">"Herstarten"</string>
     <string name="settings_restart_question" formatted="false">"App herstarten?"</string>
     <string name="settings_restart_message" formatted="false">"HA Panel wordt herstart en maakt opnieuw verbinding."</string>
+    <string name="settings_reboot_display" formatted="false">Display herstarten</string>
+    <string name="settings_reboot_question" formatted="false">Display herstarten?</string>
+    <string name="settings_reboot_message" formatted="false">Het hele apparaat herstart. HA Panel start daarna automatisch.</string>
+    <string name="reboot_running" formatted="false">Display wordt herstart …</string>
+    <string name="reboot_allow_prompt" formatted="false">Sta USB-foutopsporing toe op het display (vink „Altijd toestaan” aan) zodat de herstart kan worden uitgevoerd.</string>
+    <string name="reboot_failed" formatted="false">Display herstarten mislukt: %1$s</string>
     <string name="settings_clear_cache" formatted="false">"Cache wissen (dashboard, register, pictogrammen)"</string>
     <string name="settings_clear" formatted="false">"Wissen"</string>
     <string name="settings_reset_appearance" formatted="false">"Zoom en thema resetten"</string>

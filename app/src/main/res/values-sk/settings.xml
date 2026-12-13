@@ -80,6 +80,12 @@
     <string name="settings_restart" formatted="false">Reštartovať</string>
     <string name="settings_restart_question" formatted="false">Reštartovať aplikáciu?</string>
     <string name="settings_restart_message" formatted="false">HA Panel sa reštartuje a znova pripojí.</string>
+    <string name="settings_reboot_display" formatted="false">Reštartovať displej</string>
+    <string name="settings_reboot_question" formatted="false">Reštartovať displej?</string>
+    <string name="settings_reboot_message" formatted="false">Celé zariadenie sa reštartuje. HA Panel sa potom spustí automaticky.</string>
+    <string name="reboot_running" formatted="false">Displej sa reštartuje …</string>
+    <string name="reboot_allow_prompt" formatted="false">Povoľte ladenie USB na displeji (zaškrtnite „Vždy povoliť“), aby sa reštart vykonal.</string>
+    <string name="reboot_failed" formatted="false">Reštart displeja zlyhal: %1$s</string>
     <string name="settings_clear_cache" formatted="false">Vymazať vyrovnávaciu pamäť (dashboard, register, ikony)</string>
     <string name="settings_clear" formatted="false">Vymazať</string>
     <string name="settings_reset_appearance" formatted="false">Obnoviť priblíženie a tému</string>

@@ -341,6 +341,8 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     actionRow(rBox, "mdi:restart", I18n.s(R.string.settings_restart_app), I18n.s(R.string.settings_restart)) {
         HaDialog.confirm(this, I18n.s(R.string.settings_restart_question), I18n.s(R.string.settings_restart_message), I18n.s(R.string.settings_restart)) { restartApp() }
     }
+    // ab 3.2b6: whole display, runs on the device itself (local adb), HA only as fallback
+    actionRow(rBox, "mdi:restart-alert", I18n.s(R.string.settings_reboot_display), I18n.s(R.string.settings_restart)) { confirmReboot() }
     actionRow(rBox, "mdi:database-refresh-outline", I18n.s(R.string.settings_clear_cache), I18n.s(R.string.settings_clear)) { clearCaches() }
     actionRow(rBox, "mdi:magnify-remove-outline", I18n.s(R.string.settings_reset_appearance), I18n.s(R.string.settings_reset)) {
         localSettings(JSONObject().put("mode", "auto").put("theme", "").put("header", true).put("screen", JSONObject().put("density", 0)))

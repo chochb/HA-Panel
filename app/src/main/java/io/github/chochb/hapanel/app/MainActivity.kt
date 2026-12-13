@@ -82,6 +82,7 @@ class MainActivity : Activity(), HaClient.Listener {
         }
         handler.postDelayed(statsTick, 15_000)
         AdbCtl.schedule(this)
+        DeviceReboot.afterBoot(this)
         Screen.attach(this)
         Notifications.attach(this)  // ab 1.76 (HP-074): Ebene für Mitteilungen über dem Inhalt
         Screen.onDensity = { handler.post { recreate() } }
