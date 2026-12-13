@@ -65,6 +65,8 @@ object ThemeCss {
     /** Ein Selektor → 0..n Sel (eine :where-Liste um :host(…) ergibt mehrere). */
     private fun selector(sel: String): List<Sel> {
         val parts = splitSpaces(sel)
+        // ab 3.2.1b5 (Card Style Studio, Heading-Stil): Symbol der Überschrift `.content ha-icon` als eigenes Ziel
+        if (parts == listOf(".content", "ha-icon")) return listOf(Sel(null, "content-ha-icon", emptySet()))
         val (hostPart, targetPart) = when (parts.size) {
             1 -> if (parts[0].startsWith(":host") || parts[0].startsWith(":where(:host") || parts[0].startsWith(":is(:host")) parts[0] to "host" else null to parts[0]
             2 -> parts[0] to parts[1]

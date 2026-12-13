@@ -51,7 +51,7 @@ object HeadingCard : CardType {
         // `.content ha-icon { --mdc-icon-size; color }` aus card_mod
         val cm = CardMod.static(card) ?: return heading(card, p, null, null)
         val cont = cm.sub("container")
-        val ic = cm.sub("ha-icon", ThemeCss.Host("div", setOf("content")))
+        val ic = cm.sub("content-ha-icon")
         Theme.pushScope(cont.vars)
         try { return heading(card, p, cont.props["justify-content"], ic) } finally { Theme.popScope() }
     }

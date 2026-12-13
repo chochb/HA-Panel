@@ -46,7 +46,7 @@ class CardStyleStudioTest {
         val cont = s.sub("container")
         assertEquals("center", cont.props["justify-content"])
         assertEquals("28px", cont.vars["ha-heading-card-title-font-size"])
-        val ic = s.sub("ha-icon", ThemeCss.Host("div", setOf("content")))
+        val ic = s.sub("content-ha-icon")
         assertEquals("36px", ic.vars["mdc-icon-size"])
         assertNotNull(ic.props["color"])
     }
