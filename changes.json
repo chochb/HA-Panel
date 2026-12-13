@@ -1,7 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
-    {"version": "3.2.1b6", "date": "2026-12-13", "kind": "card", "type": "custom:mass-player-card", "text": "Music Assistant card: lists really scroll inside the card (gesture kept before the rows see it)"},
+    {"version": "3.2.1b6", "date": "2026-12-13", "kind": "card", "type": "custom:mass-player-card", "text": "Music Assistant Player Card removed again (no longer supported natively)"},
     {"version": "3.2.1b5", "date": "2026-12-13", "kind": "card", "type": "tile", "text": "Card Style Studio / card_mod: icon size (--tile-icon-size, --mdc-icon-size) and accent colour (--tile-color) on tile cards"},
     {"version": "3.2.1b5", "date": "2026-12-13", "kind": "card", "type": "entity", "text": "Card Style Studio / card_mod: icon colour (ha-state-icon) and icon size on entity cards"},
     {"version": "3.2.1b5", "date": "2026-12-13", "kind": "card", "type": "button", "text": "Card Style Studio / card_mod: inactive icon uses --state-icon-color like HA, so accent colours apply"},
