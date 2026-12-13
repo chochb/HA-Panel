@@ -482,6 +482,25 @@ private class MassView(private val p: Panel, private val card: JSONObject, priva
         addView(FrameLayout(ctx).apply { minimumWidth = slot; end?.let { addView(it, LayoutParams(-2, -2, Gravity.CENTER)) } }, LinearLayout.LayoutParams(-2, slot))
     }
 
+    /**
+     * 3.2.1b4: Listen in der Karte scrollen selbst – die Seite (ScrollView) fing die senkrechte Geste sonst ab. Solange
+     * die Liste in die Wischrichtung noch scrollen kann, behält sie die Geste; am Ende scrollt wieder die Seite.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    fun <V : View> V.ownScroll(): V = apply {
+        var lastY = 0f
+        setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { lastY = e.rawY; v.parent?.requestDisallowInterceptTouchEvent(v.canScrollVertically(1) || v.canScrollVertically(-1)) }
+                MotionEvent.ACTION_MOVE -> {
+                    val dy = e.rawY - lastY; lastY = e.rawY
+                    if (dy != 0f) v.parent?.requestDisallowInterceptTouchEvent(v.canScrollVertically(if (dy < 0) 1 else -1))
+                }
+            }
+            false
+        }
+    }
+
     fun <V : View> V.detached(): V { (parent as? ViewGroup)?.removeView(this); return this }
 
     fun call(svc: String, data: JSONObject = JSONObject(), id: String = activeId) = p.callEntity(svc, id, data)
@@ -763,7 +782,7 @@ private class MassView(private val p: Panel, private val card: JSONObject, priva
     // =================================================================================================================
     private inner class QueueSection {
         val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        val list = ListView(ctx).apply { divider = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT); dividerHeight = ctx.dpi(4); selector = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT); isVerticalScrollBarEnabled = false }
+        val list = ListView(ctx).apply { divider = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT); dividerHeight = ctx.dpi(4); selector = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT); isVerticalScrollBarEnabled = false }.ownScroll()
         val listBox = FrameLayout(ctx)
         var items: List<MassPlayer.QItem> = emptyList()
         var loading = false
@@ -889,7 +908,7 @@ private class MassView(private val p: Panel, private val card: JSONObject, priva
     private inner class PlayersSection {
         val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         val listBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        val scroll = android.widget.ScrollView(ctx).apply { isVerticalScrollBarEnabled = false; addView(listBox, ViewGroup.LayoutParams(-1, -2)) }
+        val scroll = android.widget.ScrollView(ctx).apply { isVerticalScrollBarEnabled = false; addView(listBox, ViewGroup.LayoutParams(-1, -2)) }.ownScroll()
         var canGroup: List<String> = emptyList()
         var groupFor: String? = null
         val ids = HashMap<String, String>()
@@ -1179,7 +1198,7 @@ private class MassView(private val p: Panel, private val card: JSONObject, priva
                 repeat(columns - rowCells.size) { row.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = ctx.dpi(4); marginEnd = ctx.dpi(4) }) }
                 col.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ctx.dpi(8) })
             }
-            body.addView(android.widget.ScrollView(ctx).apply { isVerticalScrollBarEnabled = false; addView(col) }, FrameLayout.LayoutParams(-1, -1))
+            body.addView(android.widget.ScrollView(ctx).apply { isVerticalScrollBarEnabled = false; addView(col) }.ownScroll(), FrameLayout.LayoutParams(-1, -1))
         }
 
         /** Quadratisches Bild mit runden Ecken (browser-card-border-radius 28). */
@@ -1286,7 +1305,7 @@ private class MassView(private val p: Panel, private val card: JSONObject, priva
             val rows = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
             col.addView(rows)
             rows.addView(text(14f, 400, scheme.onSurfaceVariant).apply { text = MassPlayerCard.tr(ctx, "browser.loading"); setPadding(ctx.dpi(12), ctx.dpi(8), 0, 0) })
-            body.addView(android.widget.ScrollView(ctx).apply { isVerticalScrollBarEnabled = false; addView(col) }, FrameLayout.LayoutParams(-1, -1))
+            body.addView(android.widget.ScrollView(ctx).apply { isVerticalScrollBarEnabled = false; addView(col) }.ownScroll(), FrameLayout.LayoutParams(-1, -1))
             val (svc, key) = MassPlayer.collectionService(c.mediaType) ?: return
             withEntries { e ->
                 service("mass_queue", svc, JSONObject().put("uri", c.uri).put("config_entry_id", e.optString("mass_queue"))) { r ->
