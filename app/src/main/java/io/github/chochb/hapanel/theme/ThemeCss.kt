@@ -137,6 +137,9 @@ object ThemeCss {
         if (t == "host") return "host" to emptySet()
         if (t == "ha-state-icon" || t == "ha-icon" || t == "ha-tile-icon") return t to emptySet()  // ha-icon/ha-tile-icon ab 3.0b9 (#25)
         if (t == "mushroom-shape-icon") return t to emptySet()  // ab 3.2b6 (Int#40)
+        // ab 3.2.1b5 (Card Style Studio): Gauge-Element und `.container` der Überschrift
+        if (t == "ha-gauge") return t to emptySet()
+        if (t == ".container") return "container" to emptySet()
         val before = t.endsWith("::before")
         val base = t.removeSuffix("::before")
         val m = Regex("^(ha-card|ha-badge)?((?:\\.[A-Za-z0-9_-]+)*)$").find(base) ?: return null

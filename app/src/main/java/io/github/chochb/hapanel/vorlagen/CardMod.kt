@@ -11,7 +11,7 @@ import org.json.JSONObject
  * --card-background-color, --primary-text-color, --secondary-text-color, --card-mod-icon-color, --mush-rgb-<farbe>).
  */
 object CardMod {
-    class Style(raw: String, host: ThemeCss.Host = ThemeCss.Host("")) {
+    class Style(raw: String, private val host: ThemeCss.Host = ThemeCss.Host("")) {
         /** Gerenderter Stil mit aufgelöstem `ha-tile-info$`-Teil (immer mit Selektoren). */
         val css: String = expand(raw)
         private val src = css
@@ -57,6 +57,9 @@ object CardMod {
 
         /** Mushroom-Farbname mit überschriebenem --mush-rgb-<name> ("r, g, b"). */
         fun mushColor(name: String): Int? = vars["mush-rgb-$name"]?.let { color("rgb($it)") }
+
+        /** ab 3.2.1b5 (Card Style Studio): Stil eines weiteren Ziels (`ha-gauge`, `container`, …) dieser Karte. */
+        fun sub(target: String, h: ThemeCss.Host = host): ThemeCss.Style = ThemeCss.styleOf(src, h, target)
 
         /** ab 3.2b6 (Int#40): `animation` an ha-card mit den `@keyframes` des Stils; null = keine (lesbare). */
         val animation: CssAnim.Program? by lazy { CssAnim.program(css, card.props) { color(it) } }
@@ -173,7 +176,9 @@ object CardMod {
      */
     class IconStyle(val color: Int?, val opacity: Float?, val size: String?, val glowBlur: Float?, val glowColor: Int?,
                     /** ab 3.2b6 (Int#40): `animation` an einem Symbol-Ziel. */
-                    val anim: CssAnim.Program? = null)
+                    val anim: CssAnim.Program? = null,
+                    /** ab 3.2.1b5 (Card Style Studio): Kreis der Tile (`--tile-icon-size` an ha-tile-icon). */
+                    val box: String? = null)
 
     private val iconTl = ThreadLocal<IconStyle?>()
     val icon: IconStyle? get() = iconTl.get()
@@ -186,7 +191,10 @@ object CardMod {
         val st = ThemeCss.Style(vars, props)
         val color = (st.vars["card-mod-icon-color"] ?: st.vars["tile-icon-color"] ?: st.props["color"])?.let { Theme.parse(it) }
         val opacity = st.props["opacity"]?.let { opacity(it) }
-        val size = st.vars["mdc-icon-size"] ?: st.props["--mdc-icon-size"]
+        // ab 3.2.1b5 (Card Style Studio): --mdc-icon-size/--ha-icon-size an ha-card erbt wie im Browser bis zum Symbol
+        val inh = ThemeCss.styleOf(src, host, "ha-card").vars
+        val size = st.vars["mdc-icon-size"] ?: st.props["--mdc-icon-size"] ?: inh["mdc-icon-size"] ?: inh["ha-icon-size"]
+        val box = st.vars["tile-icon-size"]
         var blur: Float? = null; var glow: Int? = null
         st.props["filter"]?.let { f ->
             Regex("drop-shadow\\((.*)\\)").find(f)?.groupValues?.get(1)?.let { a ->
@@ -199,8 +207,8 @@ object CardMod {
         // ab 3.2b6 (Int#40): Animation am Symbol; Farben mit den Variablen dieses Stils
         val anim = if (st.props.keys.any { it.startsWith("animation") })
             CssAnim.program(src, st.props) { v -> Theme.parse(LOCAL_VAR.replace(v) { m -> st.vars[m.groupValues[1]] ?: m.value }) } else null
-        if (color == null && opacity == null && size == null && blur == null && anim == null) return null
-        return IconStyle(color, opacity, size, blur, glow, anim)
+        if (color == null && opacity == null && size == null && blur == null && anim == null && box == null) return null
+        return IconStyle(color, opacity, size, blur, glow, anim, box)
     }
 
     /** [block] mit dem Symbol-Stil dieser Karte bauen (vorheriger Stil danach zurück). */

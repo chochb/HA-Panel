@@ -27,17 +27,25 @@ class IconView(ctx: Context, val sizeDp: Int, circle: Boolean) : TextView(ctx) {
     /** card_mod `ha-state-icon` der Karte, in der das Symbol gebaut wird (ab 3.0b6, Issue #25). */
     private val cm: CardMod.IconStyle? = CardMod.icon
 
+    /** --mdc-icon-size aus card_mod in dp (px wie dp, vw/vh relativ zur Bildschirmgröße); null = keine Angabe. */
+    val cmSizeDp: Float? = cm?.size?.let { dpOf(ctx, it) }
+
+    /** ab 3.2.1b5 (Card Style Studio): --tile-icon-size (Kreis der Tile) in dp; null = keine Angabe. */
+    val cmBoxDp: Float? = cm?.box?.let { dpOf(ctx, it) }
+
+    private fun dpOf(ctx: Context, v: String): Float? {
+        val dm = ctx.resources.displayMetrics
+        return Regex("^([0-9.]+)(vw|vh)$").find(v.trim())?.let { m -> m.groupValues[1].toFloat() / 100f * (if (m.groupValues[2] == "vw") dm.widthPixels else dm.heightPixels) / dm.density }
+            ?: Theme.len(v.trim())
+    }
+
     init {
         typeface = Mdi.typeface
         gravity = Gravity.CENTER
         includeFontPadding = false
         val dm = ctx.resources.displayMetrics
         // --mdc-icon-size: px wie dp, vw/vh relativ zur Bildschirmgröße (in dp)
-        val cmSize = cm?.size?.trim()?.let { v ->
-            Regex("^([0-9.]+)(vw|vh)$").find(v)?.let { m -> m.groupValues[1].toFloat() / 100f * (if (m.groupValues[2] == "vw") dm.widthPixels else dm.heightPixels) / dm.density }
-                ?: Theme.len(v)
-        }
-        val base = cmSize ?: sizeDp.toFloat()
+        val base = cmSizeDp ?: sizeDp.toFloat()
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, if (circle) base * 0.6f else base)
         if (bg != null) background = bg
         cm?.opacity?.let { alpha = it }

@@ -138,7 +138,9 @@ object EntityCardType : CardType {
         val name = StdUtil.text(ctx, 16f, C.DIM, 500).apply { gravity = Gravity.CENTER_VERTICAL }
         val icon = IconView(ctx, 24, false)
         header.addView(name, LinearLayout.LayoutParams(0, ctx.dpi(40), 1f))
-        header.addView(icon, LinearLayout.LayoutParams(ctx.dpi(24), ctx.dpi(40)))
+        // ab 3.2.1b5 (Card Style Studio): --mdc-icon-size aus card_mod (Kopfzeile wächst mit)
+        val iconDp = icon.cmSizeDp?.coerceIn(8f, 200f)?.let { Math.round(it) } ?: 24
+        header.addView(icon, LinearLayout.LayoutParams(ctx.dpi(iconDp), ctx.dpi(maxOf(40, iconDp))))
         val info = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(ctx.dpi(16), 0, ctx.dpi(16), ctx.dpi(16))
@@ -331,6 +333,8 @@ class GaugeView(ctx: android.content.Context, card: JSONObject) : View(ctx) {
     private val segments = card.optJSONArray("segments")
     /** HA 2026.12: eine Farbe für den Bogen ohne segments/severity (computeCssColor). */
     private val color = card.optString("color").ifEmpty { null }?.let { StateColor.named(it) ?: Theme.parse(it) }
+    /** ab 3.2.1b5 (Card Style Studio, Akzentfarbe): `ha-gauge { --gauge-color: … !important }` aus card_mod schlägt die Stufen. */
+    private val cmColor = CardMod.static(card)?.let { s -> s.color(s.sub("ha-gauge").vars["gauge-color"]) }
     private var value: Double? = null
     private var text = ""
     private var unit = ""
@@ -362,6 +366,7 @@ class GaugeView(ctx: android.content.Context, card: JSONObject) : View(ctx) {
     }
 
     private fun valueColor(v: Double): Int {
+        cmColor?.let { return it }
         val lv = levels()
         // hui-gauge-card _computeSeverity: ohne Abschnitte normal = --info-color
         if (lv.isEmpty()) return Theme.color("info-color", 0xFF039BE5.toInt())

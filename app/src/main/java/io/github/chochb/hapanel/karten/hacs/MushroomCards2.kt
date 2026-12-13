@@ -27,11 +27,13 @@ object MushroomEntityCard : CardType {
     override fun create(card: JSONObject, p: Panel): View? {
         val id = card.optString("entity").ifEmpty { return null }
         val m = MushCard(p, card, id)
-        val col = Mush.color(card.optString("icon_color")) ?: Mush.state("entity", "blue")
+        // ab 3.2.1b5 (Card Style Studio): --rgb-state-entity aus card_mod vor der Mushroom-Zustandsfarbe
+        val cmRgb = CardMod.static(card)?.vars?.get("rgb-state-entity")?.let { Theme.parse("rgb($it)") }
+        val col = Mush.color(card.optString("icon_color")) ?: cmRgb ?: Mush.state("entity", "blue")
         p.bind(id) {
             val st = p.state(id)
             m.paintIcon(card.optString("icon").ifEmpty { null } ?: Icons.forEntity(id, st), Ha.isActive(st),
-                if (card.has("icon_color")) col else null)
+                if (card.has("icon_color") || cmRgb != null) col else null)
             m.bindInfo(st, Ha.cardName(card, "name", st, id) ?: id, Ha.stateText(id, st))
         }
         return m.finish()

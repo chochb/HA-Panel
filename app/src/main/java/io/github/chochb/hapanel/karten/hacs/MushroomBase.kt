@@ -94,9 +94,12 @@ class MushCard(val p: Panel, val card: JSONObject, val id: String?) {
         setPadding(ctx.dpi(10), ctx.dpi(10), ctx.dpi(10), ctx.dpi(10))
     }
     private val shape = GradientDrawable().apply { shape = GradientDrawable.OVAL }
+    /** --icon-size (Kreis, 36): ab 3.2.1b5 (Card Style Studio) aus card_mod an ha-card. */
+    private val iconDp = CardMod.static(card)?.vars?.get("icon-size")?.let { Theme.len(it) }?.coerceIn(16f, 200f) ?: 36f
+    private val iconPx = ctx.dpi(Math.round(iconDp))
     val icon = IconView(ctx, 36, false).apply { background = shape; gravity = Gravity.CENTER
-        // --icon-symbol-size 0,667 em von 36
-        setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 24f) }
+        // --icon-symbol-size 0,667 em von --icon-size
+        setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, iconDp * 2f / 3f) }
     val pic = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; visibility = View.GONE; clipToOutline = true
         outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: View, o: android.graphics.Outline) { o.setOval(0, 0, v.width, v.height) } } }
     private val badgeBg = GradientDrawable().apply { shape = GradientDrawable.OVAL }
@@ -123,10 +126,10 @@ class MushCard(val p: Panel, val card: JSONObject, val id: String?) {
     }
 
     init {
-        iconFrame.addView(icon, FrameLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)))
-        iconFrame.addView(pic, FrameLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)))
+        iconFrame.addView(icon, FrameLayout.LayoutParams(iconPx, iconPx))
+        iconFrame.addView(pic, FrameLayout.LayoutParams(iconPx, iconPx))
         iconFrame.addView(badge, FrameLayout.LayoutParams(ctx.dpi(16), ctx.dpi(16), Gravity.TOP or Gravity.END).apply { topMargin = -ctx.dpi(3); rightMargin = -ctx.dpi(3) })
-        if (ap.iconType != "none") item.addView(iconFrame, LinearLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)))
+        if (ap.iconType != "none") item.addView(iconFrame, LinearLayout.LayoutParams(iconPx, iconPx))
         if (ap.hasInfo) {
             if (vertical) item.addView(texts, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { if (item.childCount > 0) topMargin = ctx.dpi(10) })
             else item.addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { if (item.childCount > 0) marginStart = ctx.dpi(10) })

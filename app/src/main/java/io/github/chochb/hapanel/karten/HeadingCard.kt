@@ -46,9 +46,17 @@ object HeadingCard : CardType {
         """.trimIndent(),
     )
 
-    override fun create(card: JSONObject, p: Panel): View? = heading(card, p)
+    override fun create(card: JSONObject, p: Panel): View? {
+        // ab 3.2.1b5 (Card Style Studio, Heading-Stil): `.container { --ha-heading-card-*; justify-content }` und
+        // `.content ha-icon { --mdc-icon-size; color }` aus card_mod
+        val cm = CardMod.static(card) ?: return heading(card, p, null, null)
+        val cont = cm.sub("container")
+        val ic = cm.sub("ha-icon", ThemeCss.Host("div", setOf("content")))
+        Theme.pushScope(cont.vars)
+        try { return heading(card, p, cont.props["justify-content"], ic) } finally { Theme.popScope() }
+    }
 
-    private fun heading(card: JSONObject, p: Panel): View {
+    private fun heading(card: JSONObject, p: Panel, justify: String?, iconSt: ThemeCss.Style?): View {
         val ctx = p.act
         val title = card.optString("heading_style", "title") != "subtitle"
         val color = if (title) Theme.color(arrayOf("ha-heading-card-title-color", "primary-text-color"), C.TEXT)
@@ -61,8 +69,10 @@ object HeadingCard : CardType {
             // line-height: Titel 1.6 × 16, Untertitel 1.2 × 14
             minimumHeight = Math.round(ctx.dpf(if (title) 25.6f else 16.8f))
         }
+        val icColor = (iconSt?.props?.get("color") ?: iconSt?.vars?.get("card-mod-icon-color"))?.let { Theme.parse(Theme.expand(it, 0)) }
+        val icSize = (iconSt?.vars?.get("mdc-icon-size"))?.let { Theme.len(it) }?.coerceIn(8f, 200f)
         card.optString("icon").takeIf { it.isNotEmpty() }?.let {
-            content.addView(IconView(ctx, 18, false).apply { set(it, color, false) },
+            content.addView(IconView(ctx, 18, false).apply { icSize?.let { s -> setTextSize(TypedValue.COMPLEX_UNIT_DIP, s) }; set(it, icColor ?: color, false) },
                 LinearLayout.LayoutParams(WRAP, WRAP).apply { marginEnd = ctx.space(2) })
         }
         val text = card.optString("heading")
@@ -82,14 +92,18 @@ object HeadingCard : CardType {
             // HA: nur tap_action (actionHandler ohne hold/double_tap)
             attachActions(content, p, JSONObject().put("tap_action", tap), null, "none", defHold = "none")
         }
-        return HeadingRow(ctx, content, HeadingBadges.row(card, p))
+        return HeadingRow(ctx, content, HeadingBadges.row(card, p), when (justify?.trim()) {
+            "center" -> Gravity.CENTER_HORIZONTAL
+            "flex-end", "end", "right" -> Gravity.END
+            else -> Gravity.START
+        })
     }
 
     /**
      * `.container` der Überschrift: Inhalt links (flex 1 0 150px, höchstens so breit wie nötig),
      * Badges rechts (flex 0 auto, schrumpfen), Abstand 8, Innenabstand 0 4, senkrecht mittig, mindestens 24 hoch.
      */
-    class HeadingRow(ctx: Context, private val content: View, private val badges: View?) : ViewGroup(ctx) {
+    class HeadingRow(ctx: Context, private val content: View, private val badges: View?, private val align: Int = Gravity.START) : ViewGroup(ctx) {
         private val gap = ctx.space(2)
         private val minContent = ctx.dpi(150)
 
@@ -126,7 +140,10 @@ object HeadingCard : CardType {
             val rowH = maxOf(content.measuredHeight, if (badgesShown()) badges!!.measuredHeight else 0, suggestedMinimumHeight)
             val top = (b - t) - rowH
             val ct = top + (rowH - content.measuredHeight) / 2
-            content.layout(paddingLeft, ct, paddingLeft + content.measuredWidth, ct + content.measuredHeight)
+            // ab 3.2.1b5: justify-content der .container (Card Style Studio „Ausrichtung“); Badges bleiben rechts
+            val free = (r - l) - paddingLeft - paddingRight - content.measuredWidth - (if (badgesShown()) badges!!.measuredWidth + gap else 0)
+            val cl = paddingLeft + when (align) { Gravity.CENTER_HORIZONTAL -> maxOf(0, free) / 2; Gravity.END -> maxOf(0, free); else -> 0 }
+            content.layout(cl, ct, cl + content.measuredWidth, ct + content.measuredHeight)
             if (badgesShown()) {
                 val bv = badges!!
                 val bt = top + (rowH - bv.measuredHeight) / 2

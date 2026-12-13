@@ -97,7 +97,10 @@ object TileCard : CardType {
         val iconInteractive = card.optJSONObject("icon_tap_action")?.optString("action")?.let { it.isNotEmpty() && it != "none" }
             ?: (Ha.domain(id) in setOf("fan", "input_boolean", "light", "switch", "group", "automation", "humidifier", "valve"))
         val iconBg = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL }
-        val icon = IconView(ctx, 36, false).apply { setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 24f); background = iconBg }
+        val icon = IconView(ctx, 36, false).apply { setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, cmSizeDp ?: 24f); background = iconBg }
+        // ab 3.2.1b5 (Card Style Studio): --tile-icon-size (Kreis) und --mdc-icon-size (Zeichen) aus card_mod
+        val boxDp = icon.cmBoxDp?.coerceIn(16f, 200f) ?: 36f
+        val boxPx = ctx.dpi(kotlin.math.round(boxDp).toInt())
         val name = TextView(ctx).apply {
             haFont("var(--ha-tile-info-primary-font-size, var(--ha-font-size-m))", 14f); setTextColor(Theme.color("tile-info-primary-color", C.TEXT)); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             typeface = Theme.typeface(Theme.fw("var(--ha-tile-info-primary-font-weight, var(--ha-font-weight-medium))", 500)); letterSpacing = 0.1f / 14f
@@ -117,7 +120,7 @@ object TileCard : CardType {
             addView(name, LinearLayout.LayoutParams(MATCH, WRAP)); addView(state, LinearLayout.LayoutParams(MATCH, WRAP))
         }
         val iconBox = android.widget.FrameLayout(ctx)
-        iconBox.addView(icon, android.widget.FrameLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)))
+        iconBox.addView(icon, android.widget.FrameLayout.LayoutParams(boxPx, boxPx))
         val pic = android.widget.ImageView(ctx).apply {
             scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
             // hui-tile-card: ha-tile-icon.image – media_player min(--ha-tile-icon-border-radius, sm), update square, sonst Pille
@@ -130,7 +133,7 @@ object TileCard : CardType {
             outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, picR) } }
             clipToOutline = true; visibility = View.GONE
         }
-        iconBox.addView(pic, android.widget.FrameLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)))
+        iconBox.addView(pic, android.widget.FrameLayout.LayoutParams(boxPx, boxPx))
         // Abzeichen (ha-tile-badge): 16 dp, oben rechts 3 dp ueber den Symbolkreis hinaus
         val badgeBg = android.graphics.drawable.GradientDrawable().apply { cornerRadius = ctx.dpf(8f) }
         val badge = HaUi.iconText(ctx, "mdi:circle", 12f, android.graphics.Color.WHITE).apply {
@@ -138,7 +141,7 @@ object TileCard : CardType {
         }
         iconBox.addView(badge, android.widget.FrameLayout.LayoutParams(ctx.dpi(16), ctx.dpi(16), Gravity.TOP or Gravity.END))
         iconBox.clipChildren = false; content.clipChildren = false; content.clipToPadding = false
-        content.addView(iconBox, LinearLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)))
+        content.addView(iconBox, LinearLayout.LayoutParams(boxPx, boxPx))
         if (vertical) content.addView(texts, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(10) })
         else content.addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(10) })
 
@@ -202,10 +205,12 @@ object TileCard : CardType {
         val hideState = card.optBoolean("hide_state", false)
         if (hideState) state.visibility = View.GONE
         val iconCfg = card.optString("icon").ifEmpty { null }
+        // ab 3.2.1b5 (Card Style Studio, Akzentfarbe): --tile-color aus card_mod gilt in jedem Zustand (Studio schreibt !important)
+        val cmTile = CardMod.static(card)?.varColor("tile-color")
         p.bind(id) {
             val st = p.state(id)
             name.text = Ha.cardName(card, "name", st, id)
-            val col = StateColor.tileColor(id, st, cfgColor)
+            val col = cmTile ?: StateColor.tileColor(id, st, cfgColor)
             icon.set(iconCfg ?: Icons.forEntity(id, st), col, false)
             // ha-tile-icon: Hintergrund nur bei interaktivem Symbol (Standard: toggle-fähige Domänen wie HA DOMAINS_TOGGLE), HP-105
             iconBg.setColor(if (iconInteractive) HaUi.mul(icon.currentTextColor, 0.2f) else android.graphics.Color.TRANSPARENT)  // inkl. card_mod-Farbe (#25)

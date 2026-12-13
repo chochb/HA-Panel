@@ -64,8 +64,9 @@ object ButtonCard : CardType {
             val stateColor = card.optBoolean("state_color", true)
             val cfgColor = card.optString("color").ifEmpty { null }
             val col = when {
-                id == null || !stateColor -> C.TEXT
-                !StateColor.isActive(id, st) -> C.TEXT
+                id == null -> C.TEXT
+                // ha-state-icon: ohne Zustandsfarbe --state-icon-color (gemessen HA 2026.12, auch Akzentfarbe aus card_mod)
+                !stateColor || !StateColor.isActive(id, st) -> StateColor.ICON
                 cfgColor != null && cfgColor != "state" -> StateColor.named(cfgColor) ?: Theme.parse(cfgColor) ?: Ha.activeColor(Ha.domain(id), st)
                 else -> Ha.activeColor(Ha.domain(id), st)
             }
