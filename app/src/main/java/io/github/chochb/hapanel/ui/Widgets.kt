@@ -42,7 +42,13 @@ class IconView(ctx: Context, val sizeDp: Int, circle: Boolean) : TextView(ctx) {
         if (bg != null) background = bg
         cm?.opacity?.let { alpha = it }
         cm?.glowBlur?.let { b -> if (b > 0f) setShadowLayer(b * dm.density, 0f, 0f, cm.glowColor ?: android.graphics.Color.WHITE) }
+        // ab 3.2b6 (Int#40): card_mod-Animation des Symbols; nur Hauptsymbole (nicht Badges, +/- usw.)
+        cm?.anim?.let { if (sizeDp >= 24) CardAnims.icon(this, it, cm.glowBlur, cm.glowColor) }
     }
+
+    /** ab 3.2b6 (Int#40): Farbe aus [set] (inkl. card_mod), Grundwert für Farbanimationen. */
+    var baseColor: Int = C.TEXT
+        private set
 
     /** Fremdsymbol (ios:, phu: …) aus der Integration; wird in onDraw gezeichnet statt als Zeichen. */
     private var shape: CustomIcons.Shape? = null
@@ -65,6 +71,7 @@ class IconView(ctx: Context, val sizeDp: Int, circle: Boolean) : TextView(ctx) {
             Mdi.glyph("mdi:circle-outline")
         }
         val c = cm?.color ?: color
+        baseColor = c
         setTextColor(c)
         bg?.setColor(if (tint) (c and 0x00FFFFFF) or 0x33000000 else neutralBg ?: C.BTN)
     }
@@ -214,8 +221,13 @@ fun attachActions(v: View, p: Panel, card: JSONObject, entity: String?, defTap: 
 /** Hintergrund wie ha-card: Farbe, Rahmen (ha-card-border-*), Radius (ha-card-border-radius); gedrueckt mit Ripple. */
 fun cardBg(ctx: Context, fill: Int = C.TILE, border: Boolean = true, radiusDp: Float? = null): StateListDrawable =
     StateListDrawable().apply {
-        addState(intArrayOf(android.R.attr.state_pressed), cardShape(ctx, over(fill, C.TEXT, 0.12f), border, radiusDp))
-        addState(intArrayOf(), cardShape(ctx, fill, border, radiusDp))
+        val pressed = cardShape(ctx, over(fill, C.TEXT, 0.12f), border, radiusDp)
+        val normal = cardShape(ctx, fill, border, radiusDp)
+        addState(intArrayOf(android.R.attr.state_pressed), pressed)
+        addState(intArrayOf(), normal)
+        // ab 3.2b6 (Int#40): CardSurface hat keinen ConstantState → DrawableContainer gibt seine Kinder nicht heraus;
+        // für card_mod-Animationen hier merken
+        listOf(normal, pressed).filterIsInstance<CardSurface>().takeIf { it.isNotEmpty() }?.let { CardSurface.children[this] = it }
     }
 
 /** Fläche nach den card-mod-Stilen des Themes (Ziel und dessen ::before), siehe [ThemeCss]. */
@@ -275,7 +287,9 @@ fun cardShape(ctx: Context, fill0: Int = C.TILE, border0: Boolean = true, radius
     val shadows = cm.shadows
     val bw = if (border) cm.borderWidth ?: Theme.cardBorderWidth() else 0f
     val bc = cm.borderColor ?: Theme.cardBorderColor()
-    if (glass || shadows.isNotEmpty() || cm.grad != null || cm.borderDash != 0) {
+    // ab 3.2b6 (Int#40): mit card_mod-Animation an ha-card immer CardSurface (Schatten/Rahmen/Fläche animierbar)
+    val animated = CardAnims.buildingAnimated || ThemeCss.prop("ha-card", "animation") != null || ThemeCss.prop("ha-card", "animation-name") != null
+    if (glass || shadows.isNotEmpty() || cm.grad != null || cm.borderDash != 0 || animated) {
         val dm = ctx.resources.displayMetrics
         return CardSurface(fill, ctx.dpf(radiusDp ?: Theme.cardRadius()),
             if (bw > 0f) Math.max(1, (bw * dm.density + 0.5f).toInt()) else 0, bc, shadows, dm.density, glass, cm.grad, cm.borderDash)

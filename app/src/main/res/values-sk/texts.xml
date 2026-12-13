@@ -1,0 +1,205 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App texts outside the settings page. One file per language (values-<code>/texts.xml). -->
+<resources>
+    <string name="txt_today" formatted="false">"dnes"</string>
+    <string name="txt_no_events" formatted="false">"žiadne udalosti"</string>
+    <string name="txt_now" formatted="false">"Teraz"</string>
+    <string name="txt_entity_not_found" formatted="false">"Entita sa nenašla"</string>
+    <string name="txt_power_usage" formatted="false">"Spotreba energie"</string>
+    <string name="txt_gas_flow_rate" formatted="false">"Prietok plynu"</string>
+    <string name="txt_water_flow_rate" formatted="false">"Prietok vody"</string>
+    <string name="txt_today_2" formatted="false">"Dnes"</string>
+    <string name="txt_mmmm_d_yyyy" formatted="false">"d. MMMM yyyy"</string>
+    <string name="txt_mmm_d_yyyy" formatted="false">"d. MMM yyyy"</string>
+    <string name="txt_all_day" formatted="false">"celý deň"</string>
+    <string name="txt_no_events_to_display" formatted="false">"Žiadne udalosti na zobrazenie"</string>
+    <string name="txt_unlock" formatted="false">"Odomknúť"</string>
+    <string name="txt_lock" formatted="false">"Zamknúť"</string>
+    <string name="txt_on" formatted="false">"zapnuté"</string>
+    <string name="txt_all_off" formatted="false">"Všetko vypnuté"</string>
+    <string name="txt_playing" formatted="false">"prehráva"</string>
+    <string name="txt_playing_2" formatted="false">"prehráva"</string>
+    <string name="txt_no_media_playing" formatted="false">"Neprehrávajú sa žiadne médiá"</string>
+    <string name="txt_no_one_home" formatted="false">"Nikto nie je doma"</string>
+    <string name="txt_warning" formatted="false">"varovanie"</string>
+    <string name="txt_warnings" formatted="false">"varovania"</string>
+    <string name="txt_unlocked" formatted="false">"odomknuté"</string>
+    <string name="txt_disarmed" formatted="false">"deaktivované"</string>
+    <string name="txt_all_secure" formatted="false">"Všetko zabezpečené"</string>
+    <string name="txt_active" formatted="false">"aktívne"</string>
+    <string name="txt_devices_discovered" formatted="false">"Objavené zariadenia"</string>
+    <string name="txt_no_devices_to_add" formatted="false">"Žiadne zariadenia na pridanie"</string>
+    <string name="txt_h_mm_a" formatted="false">"HH:mm"</string>
+    <string name="txt_mmmm_d_yyyy_at_h_mm_a" formatted="false">"d. MMMM yyyy 'o' HH:mm"</string>
+    <string name="txt_tomorrow" formatted="false">"Zajtra"</string>
+    <string name="txt_eeee_mmmm_d" formatted="false">"EEEE d. MMMM"</string>
+    <string name="txt_all_on" formatted="false">"Všetko zapnuté"</string>
+    <string name="txt_updates" formatted="false">"Aktualizácie"</string>
+    <string name="txt_1_update_available" formatted="false">"1 dostupná aktualizácia"</string>
+    <string name="txt_no_updates" formatted="false">"Žiadne aktualizácie"</string>
+    <string name="txt_repairs" formatted="false">"Opravy"</string>
+    <string name="txt_1_issue" formatted="false">"1 problém"</string>
+    <string name="txt_no_issues" formatted="false">"Žiadne problémy"</string>
+    <string name="txt_turned_on" formatted="false">"zapnuté"</string>
+    <string name="txt_turned_off" formatted="false">"vypnuté"</string>
+    <string name="txt_became_unavailable" formatted="false">"stalo sa nedostupným"</string>
+    <string name="txt_was_opened" formatted="false">"bolo otvorené"</string>
+    <string name="txt_was_closed" formatted="false">"bolo zatvorené"</string>
+    <string name="txt_was_locked" formatted="false">"bolo zamknuté"</string>
+    <string name="txt_was_unlocked" formatted="false">"bolo odomknuté"</string>
+    <string name="txt_arrived_home" formatted="false">"prišiel domov"</string>
+    <string name="txt_left_home" formatted="false">"odišiel z domu"</string>
+    <string name="txt_no_entries" formatted="false">"Žiadne záznamy"</string>
+    <string name="txt_eeee_mmmm_d_yyyy" formatted="false">"EEEE · d. MMMM yyyy"</string>
+    <string name="txt_no_data_to_show_all_entities_are_hidden" formatted="false">"Žiadne údaje na zobrazenie. Všetky entity sú skryté alebo majú nulovú hodnotu."</string>
+    <string name="txt_loading" formatted="false">"Načítava sa..."</string>
+    <string name="txt_self_sufficiency" formatted="false">"Sebestačnosť"</string>
+    <string name="txt_self_sufficiency_couldn_t_be_calculated" formatted="false">"Sebestačnosť sa nepodarilo vypočítať"</string>
+    <string name="txt_self_consumed_solar_energy" formatted="false">"Vlastná spotreba solárnej energie"</string>
+    <string name="txt_you_have_not_produced_any_solar_energy" formatted="false">"Nevyrobili ste žiadnu solárnu energiu"</string>
+    <string name="txt_self_consumed_solar_energy_couldn_t_be_c" formatted="false">"Vlastnú spotrebu solárnej energie sa nepodarilo vypočítať"</string>
+    <string name="txt_net_exported_to_the_grid" formatted="false">"Čistý export do siete"</string>
+    <string name="txt_net_imported_from_the_grid" formatted="false">"Čistý import zo siete"</string>
+    <string name="txt_battery_charged" formatted="false">"Batéria nabitá"</string>
+    <string name="txt_exported_to_grid" formatted="false">"Exportované do siete"</string>
+    <string name="txt_solar" formatted="false">"Solárna energia"</string>
+    <string name="txt_battery" formatted="false">"Batéria"</string>
+    <string name="txt_grid" formatted="false">"Sieť"</string>
+    <string name="txt_there_is_no_data_to_show" formatted="false">"Žiadne údaje na zobrazenie."</string>
+    <string name="txt_grid_energy_balance" formatted="false">"Energetická bilancia siete"</string>
+    <string name="txt_mmm_d" formatted="false">"d. MMM"</string>
+    <string name="txt_eee_mmm_d" formatted="false">"EEE d. MMM"</string>
+    <string name="txt_compare" formatted="false">"Porovnať"</string>
+    <string name="txt_non_fossil_energy_consumed" formatted="false">"Spotrebovaná nefosílna energia"</string>
+    <string name="txt_non_fossil_energy_consumed_couldn_t_be_c" formatted="false">"Spotrebovanú nefosílnu energiu sa nepodarilo vypočítať"</string>
+    <string name="txt_consumption" formatted="false">"Spotreba"</string>
+    <string name="txt_untracked_consumption" formatted="false">"Nesledovaná spotreba"</string>
+    <string name="txt_solar_total" formatted="false">"Solárna energia celkom"</string>
+    <string name="txt_battery_total" formatted="false">"Batéria celkom"</string>
+    <string name="txt_grid_total" formatted="false">"Sieť celkom"</string>
+    <string name="txt_source" formatted="false">"Zdroj"</string>
+    <string name="txt_energy" formatted="false">"Energia"</string>
+    <string name="txt_cost" formatted="false">"Náklady"</string>
+    <string name="txt_other" formatted="false">"Ostatné"</string>
+    <string name="txt_home" formatted="false">"Domácnosť"</string>
+    <string name="txt_there_is_no_data_for_this_period" formatted="false">"Pre toto obdobie nie sú žiadne údaje."</string>
+    <string name="txt_wrong" formatted="false">"Nesprávne"</string>
+    <string name="txt_search_devices" formatted="false">"Hľadať zariadenia"</string>
+    <string name="txt_search_entities" formatted="false">"Hľadať entity"</string>
+    <string name="txt_search" formatted="false">"Hľadať"</string>
+    <string name="txt_no_results" formatted="false">"Žiadne výsledky"</string>
+    <string name="txt_en_us" formatted="false">"sk-SK"</string>
+    <string name="txt_microphone_permission_missing" formatted="false">"Chýba oprávnenie na mikrofón"</string>
+    <string name="txt_dictation_failed" formatted="false">"Diktovanie zlyhalo"</string>
+    <string name="txt_no_connection_to_ha" formatted="false">"Žiadne spojenie s HA"</string>
+    <string name="txt_microphone_not_available" formatted="false">"Mikrofón nie je dostupný"</string>
+    <string name="txt_dictation" formatted="false">"Diktovanie: "</string>
+    <string name="txt_speak_now" formatted="false">"Hovorte teraz …"</string>
+    <string name="sum_light" formatted="false">"Svetlá"</string>
+    <string name="sum_climate" formatted="false">"Klíma"</string>
+    <string name="sum_security" formatted="false">"Zabezpečenie"</string>
+    <string name="sum_maintenance" formatted="false">"Údržba"</string>
+    <string name="sum_alerts" formatted="false">"Výstrahy"</string>
+    <string name="sum_media_players" formatted="false">"Prehrávače médií"</string>
+    <string name="sum_energy" formatted="false">"Dnešná energia"</string>
+    <string name="sum_persons" formatted="false">"Prítomnosť"</string>
+    <string name="sum_persons_home_one" formatted="false">"%1$d osoba doma"</string>
+    <string name="sum_persons_home" formatted="false">"Osoby doma: %1$d"</string>
+    <string name="disc_one" formatted="false">"%1$d zariadenie na pridanie"</string>
+    <string name="disc_many" formatted="false">"Zariadenia na pridanie: %1$d"</string>
+    <string name="log_changed_to" formatted="false">"zmenené na %1$s"</string>
+    <string name="log_today" formatted="false">"Dnes · %1$s"</string>
+    <string name="log_yesterday" formatted="false">"Včera · %1$s"</string>
+    <string name="in_second" formatted="false">"O %1$d sekundu"</string>
+    <string name="in_seconds" formatted="false">"O %1$d s"</string>
+    <string name="in_minute" formatted="false">"O %1$d minútu"</string>
+    <string name="in_minutes" formatted="false">"O %1$d min"</string>
+    <string name="in_hour" formatted="false">"O %1$d hodinu"</string>
+    <string name="in_hours" formatted="false">"O %1$d h"</string>
+    <string name="in_day" formatted="false">"O %1$d deň"</string>
+    <string name="in_days" formatted="false">"O %1$d d"</string>
+    <string name="ago_sec" formatted="false">"pred %1$d s"</string>
+    <string name="ago_min" formatted="false">"pred %1$d min"</string>
+    <string name="ago_hr" formatted="false">"pred %1$d h"</string>
+    <string name="ago_days" formatted="false">"pred %1$d dňami"</string>
+    <string name="n_of_m_on" formatted="false">"Zapnuté: %1$d z %2$d"</string>
+    <string name="n_updates" formatted="false">"Dostupné aktualizácie: %1$d"</string>
+    <string name="n_issues" formatted="false">"Problémy: %1$d"</string>
+    <string name="cal_busy" formatted="false">"Obsadené"</string>
+    <string name="cal_all_day" formatted="false">"Celý deň"</string>
+    <string name="cal_no_events" formatted="false">"Žiadne udalosti"</string>
+    <string name="enter_pin" formatted="false">"Zadajte PIN"</string>
+    <string name="enter_password" formatted="false">"Zadajte heslo"</string>
+    <string name="range_day" formatted="false">"Deň"</string>
+    <string name="range_week" formatted="false">"Týždeň"</string>
+    <string name="range_month" formatted="false">"Mesiac"</string>
+    <string name="range_year" formatted="false">"Rok"</string>
+    <string name="energy_compared" formatted="false">"V porovnaní s %1$s – %2$s\nSpotreba: "</string>
+    <string name="energy_no_data_yet" formatted="false">"Žiadne údaje na zobrazenie. Po nastavení energetického dashboardu môže trvať až 2 hodiny, kým prídu nové údaje."</string>
+    <string name="energy_production" formatted="false">"Výroba %1$s"</string>
+    <string name="energy_forecast" formatted="false">"Predpoveď %1$s"</string>
+    <string name="todo_open" formatted="false">"Otvorené: %1$d"</string>
+    <string name="alarm_arm_home" formatted="false">"Aktivovať doma"</string>
+    <string name="alarm_arm_away" formatted="false">"Aktivovať neprítomný"</string>
+    <string name="alarm_arm_night" formatted="false">"Aktivovať noc"</string>
+    <string name="alarm_arm_vacation" formatted="false">"Aktivovať dovolenka"</string>
+    <string name="alarm_custom_bypass" formatted="false">"Vlastné premostenie"</string>
+    <string name="alarm_disarm" formatted="false">"Deaktivovať"</string>
+    <string name="ntf_unmute_this" formatted="false">"Znova ma na to upozorniť"</string>
+    <string name="ntf_mute_this" formatted="false">"Stlmiť toto upozornenie"</string>
+    <string name="ntf_mute_all_running" formatted="false">"Stlmiť všetky aktuálne upozornenia (%1$d)"</string>
+    <string name="ntf_mute_all_for" formatted="false">"Stlmiť všetky upozornenia na"</string>
+    <string name="ntf_15min" formatted="false">"15 min"</string>
+    <string name="ntf_1h" formatted="false">"1 h"</string>
+    <string name="ntf_4h" formatted="false">"4 h"</string>
+    <string name="ntf_until7" formatted="false">"Do 7:00"</string>
+    <string name="ntf_unmute_with" formatted="false">"Zrušiť stlmenie (%1$s)"</string>
+    <string name="ntf_cancel" formatted="false">"Zrušiť"</string>
+    <string name="ntf_less" formatted="false">"Menej"</string>
+    <string name="ntf_clear_all" formatted="false">"Vymazať všetko"</string>
+    <string name="ntf_unmute_short" formatted="false">"Znova upozorniť"</string>
+    <string name="ntf_this" formatted="false">"Toto"</string>
+    <string name="ntf_all_running" formatted="false">"Všetky aktuálne (%1$d)"</string>
+    <string name="ntf_lift" formatted="false">"Zrušiť"</string>
+    <string name="err_generic" formatted="false">"Chyba"</string>
+    <string name="voice_no_connection" formatted="false">"Hlasový asistent: žiadne spojenie s HA"</string>
+    <string name="voice_listening" formatted="false">"Počúvam …"</string>
+    <string name="voice_error" formatted="false">"Hlasový asistent: %1$s"</string>
+    <string name="approve_key" formatted="false">"Prihlásené bez platného kľúča – schváľte ho v Home Assistant v časti Nastavenia → Opravy"</string>
+    <string name="approve_wait" formatted="false">"Čaká sa na schválenie v Home Assistant (Nastavenia → Opravy)"</string>
+    <string name="conn_lost" formatted="false">"Spojenie s HA sa prerušilo"</string>
+    <string name="conn_silent" formatted="false">"žiadne údaje %1$d s"</string>
+    <string name="conn_no_token" formatted="false">"žiadny platný prístup"</string>
+    <string name="conn_error" formatted="false">"Chyba: %1$s"</string>
+    <string name="conn_retry" formatted="false">"%1$s – nový pokus o %2$d s"</string>
+    <string name="conn_ok" formatted="false">"pripojené"</string>
+    <string name="conn_token_rejected" formatted="false">"Token bol odmietnutý – nové prihlásenie"</string>
+    <string name="conn_token_invalid" formatted="false">"Neplatný token: %1$s"</string>
+    <!-- Wartung (home-summary maintenance), Texte wie HA-Frontend: one / few / many (few, many nur pl verschieden) -->
+    <string name="sum_maint_lowbat_one" formatted="false">"slabá batéria"</string>
+    <string name="sum_maint_lowbat_few" formatted="false">"slabé batérie"</string>
+    <string name="sum_maint_lowbat_many" formatted="false">"slabých batérií"</string>
+    <string name="sum_maint_problem_one" formatted="false">"problém"</string>
+    <string name="sum_maint_problem_few" formatted="false">"problémy"</string>
+    <string name="sum_maint_problem_many" formatted="false">"problémov"</string>
+    <string name="sum_maint_unavail_one" formatted="false">"nedostupné zariadenie"</string>
+    <string name="sum_maint_unavail_few" formatted="false">"nedostupné zariadenia"</string>
+    <string name="sum_maint_unavail_many" formatted="false">"nedostupných zariadení"</string>
+    <string name="sum_maint_good" formatted="false">"Všetko v poriadku"</string>
+    <string name="txt_gas" formatted="false">"Plyn"</string>
+    <string name="txt_water" formatted="false">"Voda"</string>
+    <string name="energy_combine_sources" formatted="false">"Zlúčiť zdroje"</string>
+    <string name="timer_add" formatted="false">"Pridať časovač"</string>
+    <string name="timer_none" formatted="false">"Žiadne aktívne časovače"</string>
+    <string name="timer_paused_name" formatted="false">"%1$s (pozastavený)"</string>
+    <string name="timer_finished_name" formatted="false">"%1$s (dokončený)"</string>
+    <string name="timer_duration" formatted="false">"Trvanie"</string>
+    <string name="timer_name" formatted="false">"Názov"</string>
+    <string name="timer_start" formatted="false">"Spustiť"</string>
+    <string name="timer_unavailable" formatted="false">"Nedostupné"</string>
+    <string name="timer_entity_missing" formatted="false">"Zadajte entitu z domény timer_list"</string>
+    <string name="tbl_battery_discharged" formatted="false">"Batéria vybitá"</string>
+    <string name="tbl_battery_charged" formatted="false">"Batéria nabitá"</string>
+    <string name="tbl_grid_imported" formatted="false">"Import zo siete"</string>
+    <string name="tbl_grid_exported" formatted="false">"Export do siete"</string>
+</resources>

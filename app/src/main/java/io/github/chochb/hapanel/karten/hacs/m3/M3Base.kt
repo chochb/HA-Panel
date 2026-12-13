@@ -40,7 +40,7 @@ object M3 {
     fun use12h(card: JSONObject, ctx: Context): Boolean = when (card.optString("time_format").takeIf { it.isNotEmpty() && it != "auto" } ?: I18n.timeFormat) {
         "12" -> true
         "24" -> false
-        "system" -> !android.text.format.DateFormat.is24HourFormat(ctx)
+        "system" -> !I18n.is24(ctx)
         else -> ((android.icu.text.DateFormat.getTimeInstance(android.icu.text.DateFormat.SHORT, I18n.locale) as? java.text.SimpleDateFormat)?.toPattern().orEmpty()).let { it.contains('h') || it.contains('K') }
     }
 

@@ -10,6 +10,7 @@
     <string name="settings_proximity" formatted="false">On approach</string>
     <string name="settings_touch_wake" formatted="false">Wake on touch</string>
     <string name="settings_touch_sound" formatted="false">"Touch sound"</string>
+    <string name="settings_animations" formatted="false">"Animations"</string>
     <string name="settings_touch_volume" formatted="false">"Touch sound volume"</string>
     <string name="settings_screen_off" formatted="false">Turn screen off</string>
     <string name="settings_off" formatted="false">Off</string>
@@ -80,6 +81,12 @@
     <string name="settings_restart" formatted="false">Restart</string>
     <string name="settings_restart_question" formatted="false">Restart app?</string>
     <string name="settings_restart_message" formatted="false">HA Panel will restart and reconnect.</string>
+    <string name="settings_reboot_display" formatted="false">Restart display</string>
+    <string name="settings_reboot_question" formatted="false">Restart display?</string>
+    <string name="settings_reboot_message" formatted="false">The whole device restarts. HA Panel starts again automatically.</string>
+    <string name="reboot_running" formatted="false">Restarting display …</string>
+    <string name="reboot_allow_prompt" formatted="false">Allow USB debugging on the display (tick “Always allow”) so the restart can run.</string>
+    <string name="reboot_failed" formatted="false">Display restart failed: %1$s</string>
     <string name="settings_clear_cache" formatted="false">Clear cache (dashboard, registry, icons)</string>
     <string name="settings_clear" formatted="false">Clear</string>
     <string name="settings_reset_appearance" formatted="false">Reset zoom and theme</string>

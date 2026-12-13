@@ -81,20 +81,17 @@ object ClockWeatherCard : CardType {
     private val DEFAULT_GRADIENT = linkedMapOf(-10.0 to "#78A2CC", 0.0 to "#A4C3D2", 10.0 to "#79D2B3", 20.0 to "#FCF570", 30.0 to "#FF964F", 40.0 to "#FFC09F")
     private val MISSING = "–"
 
-    // --- Übersetzungen (locales/*.json der Karte, Auszug) ---
-    private val TR = mapOf(
-        "de" to mapOf("clear-night" to "Klar", "cloudy" to "Bewölkt", "fog" to "Nebel", "hail" to "Hagel", "lightning" to "Gewitter",
-            "lightning-rainy" to "Gewitterregen", "partlycloudy" to "Teils bewölkt", "pouring" to "Starkregen", "rainy" to "Regen",
-            "snowy" to "Schneefall", "snowy-rainy" to "Schneeregen", "sunny" to "Sonnig", "windy" to "Windig", "windy-variant" to "Stürmisch",
-            "exceptional" to "Unwetter", "now" to "Jetzt", "today" to "Heute", "sunrise" to "Sonnenaufgang", "sunset" to "Sonnenuntergang"),
-        "en" to mapOf("clear-night" to "Clear", "cloudy" to "Cloudy", "fog" to "Fog", "hail" to "Hail", "lightning" to "Thunderstorm",
-            "lightning-rainy" to "Thunderstorm", "partlycloudy" to "Partly cloudy", "pouring" to "Pouring", "rainy" to "Rain",
-            "snowy" to "Snow", "snowy-rainy" to "Sleet", "sunny" to "Sunny", "windy" to "Windy", "windy-variant" to "Windy",
-            "exceptional" to "Exceptional", "now" to "Now", "today" to "Today", "sunrise" to "Sunrise", "sunset" to "Sunset"),
-    )
+    // --- Übersetzungen: alle locales/*.json der Karte (ab 3.2b1, HA-Panel-Integration#39), assets/clock-weather-card-i18n.json ---
+    private var tr: JSONObject? = null
 
-    private fun t(lang: String, key: String): String =
-        TR[lang.substringBefore('-').lowercase()]?.get(key) ?: TR["en"]!![key] ?: key
+    private fun t(ctx: android.content.Context, lang: String, key: String): String {
+        val all = tr ?: (try {
+            JSONObject(ctx.assets.open("clock-weather-card-i18n.json").bufferedReader().use { it.readText() })
+        } catch (e: Exception) { JSONObject() }).also { tr = it }
+        fun get(l: String) = all.optJSONObject(l)?.let { o -> if (o.has(key)) o.optString(key) else null }
+        val full = lang.lowercase().replace('_', '-')
+        return get(full) ?: get(full.substringBefore('-')) ?: get("en") ?: key
+    }
 
     /**
      * Dateiname wie icons-service.ts mapWeatherStateToIconFileName (v3.2.0): Gewitter ohne Sonne/Mond; compact (kleine
@@ -540,7 +537,7 @@ object ClockWeatherCard : CardType {
             }
             val st = p.state(eid)?.state ?: return null
             val cond = if (st == "sunny" || st == "clear-night") (if (isNight()) "clear-night" else "sunny") else st
-            return t(lang, cond)
+            return t(context, lang, cond)
         }
 
         private fun attrUnit(entity: String, a: String, current: Boolean): String? {
@@ -648,13 +645,13 @@ object ClockWeatherCard : CardType {
                 val start = max(0, first - 1)
                 return timed.drop(start).take(count).map { (f, at) ->
                     val cur = !at.isAfter(n)
-                    Row(f, at, cur, if (cur) t(lang, "now") else luxon(pattern, at, loc, h12), isNight(if (cur) null else at))
+                    Row(f, at, cur, if (cur) t(context, lang, "now") else luxon(pattern, at, loc, h12), isNight(if (cur) null else at))
                 }
             }
             val today = n.toLocalDate()
             return timed.filter { !it.second.toLocalDate().isBefore(today) }.take(count).map { (f, at) ->
                 val cur = at.toLocalDate() == today
-                Row(f, at, cur, if (cur && labelToday) t(lang, "today") else luxon("ccc", at, loc, h12), cur && isNight())
+                Row(f, at, cur, if (cur && labelToday) t(context, lang, "today") else luxon("ccc", at, loc, h12), cur && isNight())
             }
         }
 

@@ -82,6 +82,7 @@ class MainActivity : Activity(), HaClient.Listener {
         }
         handler.postDelayed(statsTick, 15_000)
         AdbCtl.schedule(this)
+        DeviceReboot.afterBoot(this)
         Screen.attach(this)
         Notifications.attach(this)  // ab 1.76 (HP-074): Ebene für Mitteilungen über dem Inhalt
         Screen.onDensity = { handler.post { recreate() } }
@@ -214,6 +215,20 @@ class MainActivity : Activity(), HaClient.Listener {
         if (intent.getBooleanExtra("log", false)) { showLog(); return }
         // Debug „Vorladen“ schalten (adb … --ez debug true|false)
         if (intent.hasExtra("debug")) { setDebug(intent.getBooleanExtra("debug", false)); return }
+        // ab 3.2b1 (HA-Panel#48): Messmodus Aktivwort (--ei voice_bench 1..4, 0 = aus) und Ton vorhören (--es voice_tone chime)
+        if (intent.hasExtra("voice_bench")) { Voice.bench(intent.getIntExtra("voice_bench", 0)); return }
+        intent.getStringExtra("voice_tone")?.let { Voice.preview(it, intent.getIntExtra("voice_volume", 70)); return }
+        // ab 3.2b3: optischen Hinweis ohne Sprache prüfen (--es voice_overlay listen|think|answer|error|hide, --es voice_visual both)
+        intent.getStringExtra("voice_visual")?.let { VoiceOverlay.mode = it }
+        // ab 3.2b5: Aktivwort-Erkennung nachstellen (--es voice_wake alexa) – startet eine echte Sitzung in HA
+        intent.getStringExtra("voice_wake")?.let { Voice.onWake?.invoke(it); return }
+        intent.getStringExtra("voice_overlay")?.let { k ->
+            if (k == "hide") VoiceOverlay.hide() else runCatching { VoiceOverlay.Phase.valueOf(k.uppercase()) }.getOrNull()?.let { ph ->
+                VoiceOverlay.show(this, ph, if (ph == VoiceOverlay.Phase.LISTEN) I18n.s(R.string.voice_listening) else null,
+                    when (ph) { VoiceOverlay.Phase.THINK -> "„Schalte das Licht im Wohnzimmer an“"; VoiceOverlay.Phase.ANSWER -> "Licht im Wohnzimmer ist an."; else -> null })
+            }
+            return
+        }
         intent.getStringExtra("nav")?.let { navigate(it); return }
         // Diagnose Bildschirmschoner: --es screen on|off|state oder JSON wie von der Integration
         intent.getStringExtra("screen")?.let { v ->
@@ -237,7 +252,7 @@ class MainActivity : Activity(), HaClient.Listener {
                 "confirm" -> HaDialog.confirm(this, null, I18n.s(R.string.confirm_action), I18n.s(R.string.yes)) { }
                 "danger" -> HaDialog.confirm(this, I18n.s(R.string.todo_delete_item), I18n.s(R.string.todo_confirm_delete), I18n.s(R.string.delete), danger = true) { }
                 "date" -> HaPickers.date(this, java.time.LocalDate.now(), true) { }
-                "time" -> HaPickers.time(this, 9, 30, android.text.format.DateFormat.is24HourFormat(this)) { _, _ -> }
+                "time" -> HaPickers.time(this, 9, 30, I18n.is24(this)) { _, _ -> }
                 "number" -> HaDialog(this, "Zahl").apply {
                     content.setPadding(space(6), space(6), space(6), 0)
                     content.addView(field().apply { setText("21.5") })
@@ -293,11 +308,13 @@ class MainActivity : Activity(), HaClient.Listener {
         startClient()
         handler.post(ticker)
         MemCare.start()
+        CardAnims.foreground = true  // ab 3.2b6 (Int#40)
     }
 
     override fun onTrimMemory(level: Int) { super.onTrimMemory(level); MemCare.trim(level) }
 
     override fun onStop() {
+        CardAnims.foreground = false  // ab 3.2b6 (Int#40): keine Animationen im Hintergrund / bei abgeschaltetem Bildschirm
         handler.removeCallbacks(ticker)
         MemCare.stop()
         enterBackground()

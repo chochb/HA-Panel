@@ -325,7 +325,7 @@ class WeatherCard(private val p: Panel, private val card: JSONObject, private va
         val grouped = !short && (hourly || twice)
         val inline = short && (hourly || twice)
         // formatTime wie HA (Intl, hour: numeric): „0:00“ statt „00:00“; 12-h-Sprachen mit am/pm
-        val tf = SimpleDateFormat(if (android.text.format.DateFormat.is24HourFormat(context)) "H:mm" else "h:mm a", I18n.locale)
+        val tf = SimpleDateFormat(if (I18n.is24(context)) "H:mm" else "h:mm a", I18n.locale)
         // Wochentag kurz ohne Punkt („Do“ wie HA)
         val wf = object : SimpleDateFormat("EEE", I18n.locale) {
             override fun format(d: java.util.Date, sb: StringBuffer, fp: java.text.FieldPosition): StringBuffer {

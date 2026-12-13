@@ -10,6 +10,7 @@
     <string name="settings_proximity" formatted="false">Bei Annäherung</string>
     <string name="settings_touch_wake" formatted="false">Durch Berührung aufwecken</string>
     <string name="settings_touch_sound" formatted="false">"Tippton"</string>
+    <string name="settings_animations" formatted="false">"Animationen"</string>
     <string name="settings_touch_volume" formatted="false">"Lautstärke Tippton"</string>
     <string name="settings_screen_off" formatted="false">Bildschirm ausschalten</string>
     <string name="settings_off" formatted="false">Aus</string>
@@ -80,6 +81,12 @@
     <string name="settings_restart" formatted="false">Neustart</string>
     <string name="settings_restart_question" formatted="false">App neu starten?</string>
     <string name="settings_restart_message" formatted="false">HA Panel startet neu und verbindet sich danach wieder.</string>
+    <string name="settings_reboot_display" formatted="false">Display neu starten</string>
+    <string name="settings_reboot_question" formatted="false">Display neu starten?</string>
+    <string name="settings_reboot_message" formatted="false">Das ganze Gerät startet neu. HA Panel startet danach automatisch.</string>
+    <string name="reboot_running" formatted="false">Display startet neu …</string>
+    <string name="reboot_allow_prompt" formatted="false">Am Display „USB-Debugging zulassen“ bestätigen (Haken „Immer zulassen“), damit der Neustart ausgeführt wird.</string>
+    <string name="reboot_failed" formatted="false">Display-Neustart fehlgeschlagen: %1$s</string>
     <string name="settings_clear_cache" formatted="false">Zwischenspeicher leeren (Dashboard, Register, Symbole)</string>
     <string name="settings_clear" formatted="false">Leeren</string>
     <string name="settings_reset_appearance" formatted="false">Zoom und Theme zurücksetzen</string>

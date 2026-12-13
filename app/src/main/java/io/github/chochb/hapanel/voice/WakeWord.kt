@@ -28,6 +28,9 @@ class WakeWord private constructor(private val ctx: Context, val id: String, pri
     private var rows = 0
     var lastScore = 0f
         private set
+    // ab 3.2b1 (HA-Panel#48, Messmodus): Rechenzeit je Aufruf in µs (Ringpuffer) für Mittel und p95
+    private val runUs = IntArray(512)
+    private var runCount = 0
 
     private fun open() {
         // nur CPU-Kernel ohne XNNPACK: auf 32-Bit-Displays stürzt XNNPACK mit int8 ab (Befund ShellyElevate)
@@ -56,7 +59,9 @@ class WakeWord private constructor(private val ctx: Context, val id: String, pri
         rows = 0
         input.rewind()
         output.rewind()
+        val t0 = System.nanoTime()
         i.run(input, output)
+        runUs[runCount++ % runUs.size] = ((System.nanoTime() - t0) / 1000).toInt()
         input.rewind()
         val b = output.get(0).toInt()
         val raw = if (outUnsigned) b and 0xFF else b
@@ -65,6 +70,16 @@ class WakeWord private constructor(private val ctx: Context, val id: String, pri
         scorePos = (scorePos + 1) % window
         if (filled < window) filled++
         return filled == window && scores.average() > cutoff
+    }
+
+    /** Messmodus: (Aufrufe, Mittel ms, p95 ms) seit dem letzten Aufruf, danach zurückgesetzt. */
+    fun takeStats(): Triple<Int, Float, Float> {
+        val n = minOf(runCount, runUs.size)
+        val calls = runCount
+        runCount = 0
+        if (n == 0) return Triple(0, 0f, 0f)
+        val v = runUs.copyOf(n).also { it.sort() }
+        return Triple(calls, v.average().toFloat() / 1000f, v[(n * 95 / 100).coerceAtMost(n - 1)] / 1000f)
     }
 
     /** Zustand des Modells verwerfen (neuer Interpreter), z. B. nach einer Erkennung oder Pause. */

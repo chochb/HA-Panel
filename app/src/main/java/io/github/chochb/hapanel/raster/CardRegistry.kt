@@ -46,7 +46,7 @@ object CardRegistry {
         MushroomEntityCard, MushroomPersonCard, MushroomLightCard, MushroomFanCard, MushroomCoverCard, MushroomClimateCard, MushroomMediaPlayerCard,
         MushroomLockCard, MushroomAlarmCard, MushroomSelectCard, MushroomNumberCard, MushroomHumidifierCard, MushroomVacuumCard, MushroomUpdateCard,
         MushroomTitleCard, MushroomLegacyTemplateCard, BubbleCard, PictureCard,
-        EntitiesCard, ConditionalCard, TodoListCard, TimerListCardType, BerlinTransportCard, HourlyWeatherCard, AtomicCalendarCard, WeekPlannerCard, TrashCard, AdvancedCameraCard, VacuumCard, ClockWeatherCard, ButtonCustomCard, StatisticsGraphCard, HistoryGraphCard, StatisticCard, AreaCard,
+        EntitiesCard, ConditionalCard, TodoListCard, TimerListCardType, BerlinTransportCard, HourlyWeatherCard, AtomicCalendarCard, WeekPlannerCard, TrashCard, SearchCard, AdvancedCameraCard, VacuumCard, MiniGraphCard, ClockWeatherCard, ButtonCustomCard, StatisticsGraphCard, HistoryGraphCard, StatisticCard, AreaCard,
         EntityCardType, SensorCardType, GlanceCardType, GaugeCardType, LightCardType, PictureEntityCardType, DistributionCardType, ShortcutCardType, MapCardType, EnergyGaugeCardType, HomeSummaryCardType, EnergyUsageGraphCardType, DiscoveredDevicesCardType, EmptyStateCardType, EnergyDistributionCardType, EnergyDevicesGraphCardType, EnergySolarGraphCardType, EnergySourcesTableCardType, EnergyGridBalanceCardType, EnergyDateSelectionCardType, EnergyCarbonGaugeCardType, EnergyFlowGraphCardType, PowerSourcesGraphCardType, EnergyCompareCardType, EnergyDevicesDetailGraphCardType, EnergySankeyCardType, PowerSankeyCardType, WaterSankeyCardType,
         PictureGlanceCardType, AlarmPanelCardType, EntityFilterCardType, MediaControlCardType, ToggleGroupCardType,
         UpdatesCardType, RepairsCardType, DateCardType, AlertCardType, PlantStatusCardType, LogbookCardType, CalendarCardType,
@@ -55,6 +55,8 @@ object CardRegistry {
         Simon42SummaryCard, Simon42LightsGroupCard, Simon42CoversGroupCard, Simon42ClimateGroupCard,
         // ab 2.35b3: Grafit nativ (Regionen und Tastenaktionen von der Integration, live per dashboard_live)
         GrafitCardType, GrafitColumnsType,
+        // ab 3.2b6 (#49): Alarmo (nielsfaber/alarmo-card)
+        AlarmoCard,
     ) + M3Cards.ALL // ab 2.41: M3 Cards (j0sp0r/m3-cards)
 
     private val byType: Map<String, CardType> = buildMap {

@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_back" formatted="false">Späť</string>
+    <string name="settings_screen" formatted="false">Obrazovka</string>
+    <string name="settings_brightness" formatted="false">Jas</string>
+    <string name="settings_auto_brightness" formatted="false">Automatický jas</string>
+    <string name="settings_min_brightness" formatted="false">Minimálny jas</string>
+    <string name="settings_auto_off" formatted="false">Automaticky vypnúť</string>
+    <string name="settings_off_delay" formatted="false">Čas do vypnutia obrazovky</string>
+    <string name="settings_proximity" formatted="false">Pri priblížení</string>
+    <string name="settings_touch_wake" formatted="false">Prebudiť dotykom</string>
+    <string name="settings_touch_sound" formatted="false">"Zvuk dotyku"</string>
+    <string name="settings_animations" formatted="false">"Animácie"</string>
+    <string name="settings_touch_volume" formatted="false">"Hlasitosť zvuku dotyku"</string>
+    <string name="settings_screen_off" formatted="false">Vypnúť obrazovku</string>
+    <string name="settings_off" formatted="false">Vypnuté</string>
+    <string name="settings_settings" formatted="false">Nastavenia</string>
+    <string name="settings_appearance" formatted="false">Vzhľad</string>
+    <string name="settings_mode" formatted="false">Svetlý/Tmavý</string>
+    <string name="settings_light" formatted="false">Svetlý</string>
+    <string name="settings_dark" formatted="false">Tmavý</string>
+    <string name="settings_automatic" formatted="false">Automaticky</string>
+    <string name="settings_theme" formatted="false">Téma</string>
+    <string name="settings_profile" formatted="false">Podľa profilu</string>
+    <string name="settings_night" formatted="false">Tmavý režim (pri automatickom)</string>
+    <string name="settings_zoom" formatted="false">Priblíženie</string>
+    <string name="settings_system_zoom" formatted="false">100 % (systém)</string>
+    <string name="settings_header" formatted="false">Záhlavie</string>
+    <string name="settings_connection" formatted="false">Pripojenie</string>
+    <string name="settings_status" formatted="false">Stav</string>
+    <string name="settings_not_configured" formatted="false">Nenakonfigurované</string>
+    <string name="settings_connected" formatted="false">Pripojené</string>
+    <string name="settings_disconnected" formatted="false">Odpojené</string>
+    <string name="settings_dashboard" formatted="false">Dashboard</string>
+    <string name="settings_ip" formatted="false">IP adresa</string>
+    <string name="settings_version" formatted="false">Verzia</string>
+    <string name="settings_notifications" formatted="false">Upozornenia</string>
+    <string name="settings_no_notifications" formatted="false">Žiadne čakajúce upozornenia</string>
+    <string name="settings_all_notifications" formatted="false">Všetky upozornenia</string>
+    <string name="settings_delete" formatted="false">Odstrániť</string>
+    <string name="settings_muted" formatted="false">Stlmené</string>
+    <string name="settings_appearance_sound" formatted="false">Vzhľad a zvuk</string>
+    <string name="settings_sound" formatted="false">Zvuk</string>
+    <string name="settings_test_sound" formatted="false">Test zvuku</string>
+    <string name="settings_play" formatted="false">Prehrať</string>
+    <string name="settings_live_bar" formatted="false">Lišta aktivít naživo</string>
+    <string name="settings_dynamic_badges" formatted="false">Živé odznaky</string>
+    <string name="settings_show_badge_row" formatted="false">Zobraziť riadok odznakov, keď chýbajú</string>
+    <string name="settings_badge_position" formatted="false">Umiestnenie živých odznakov</string>
+    <string name="settings_position" formatted="false">Pozícia</string>
+    <string name="settings_edge_offset" formatted="false">Vzdialenosť od okraja</string>
+    <string name="settings_dismiss_direction" formatted="false">Zavrieť potiahnutím</string>
+    <string name="settings_side_dismiss" formatted="false">Potiahnuť do strany</string>
+    <string name="settings_on_notification" formatted="false">Pri upozornení</string>
+    <string name="settings_banner_duration" formatted="false">Trvanie bannera</string>
+    <string name="settings_more_settings" formatted="false">Ďalšie nastavenia</string>
+    <string name="settings_update" formatted="false">Aktualizácia</string>
+    <string name="settings_installed" formatted="false">Nainštalované</string>
+    <string name="settings_available" formatted="false">Dostupné</string>
+    <string name="settings_check_updates" formatted="false">Hľadať aktualizácie</string>
+    <string name="settings_check" formatted="false">Skontrolovať</string>
+    <string name="settings_install_update" formatted="false">Nainštalovať aktualizáciu (aplikácia sa reštartuje)</string>
+    <string name="settings_install" formatted="false">Nainštalovať</string>
+    <string name="settings_thermostat" formatted="false">Termostat</string>
+    <string name="settings_now" formatted="false">Aktuálne</string>
+    <string name="settings_target" formatted="false">Cieľ</string>
+    <string name="settings_heating" formatted="false">Kúrenie</string>
+    <string name="settings_heating_active" formatted="false">Kúri</string>
+    <string name="settings_target_reached" formatted="false">Vypnuté (cieľ dosiahnutý)</string>
+    <string name="settings_heating_off" formatted="false">Vypnuté</string>
+    <string name="settings_open" formatted="false">Otvoriť</string>
+    <string name="settings_schedule_presets" formatted="false">Rozvrh a predvoľby</string>
+    <string name="settings_edit" formatted="false">Upraviť</string>
+    <string name="settings_gestures" formatted="false">Gestá</string>
+    <string name="settings_new_gesture" formatted="false">Nové gesto</string>
+    <string name="settings_record" formatted="false">Zaznamenať</string>
+    <string name="settings_maintenance" formatted="false">Údržba</string>
+    <string name="settings_reconnect" formatted="false">Znova pripojiť</string>
+    <string name="settings_connect" formatted="false">Pripojiť</string>
+    <string name="settings_restart_app" formatted="false">Reštartovať aplikáciu</string>
+    <string name="settings_restart" formatted="false">Reštartovať</string>
+    <string name="settings_restart_question" formatted="false">Reštartovať aplikáciu?</string>
+    <string name="settings_restart_message" formatted="false">HA Panel sa reštartuje a znova pripojí.</string>
+    <string name="settings_reboot_display" formatted="false">Reštartovať displej</string>
+    <string name="settings_reboot_question" formatted="false">Reštartovať displej?</string>
+    <string name="settings_reboot_message" formatted="false">Celé zariadenie sa reštartuje. HA Panel sa potom spustí automaticky.</string>
+    <string name="reboot_running" formatted="false">Displej sa reštartuje …</string>
+    <string name="reboot_allow_prompt" formatted="false">Povoľte ladenie USB na displeji (zaškrtnite „Vždy povoliť“), aby sa reštart vykonal.</string>
+    <string name="reboot_failed" formatted="false">Reštart displeja zlyhal: %1$s</string>
+    <string name="settings_clear_cache" formatted="false">Vymazať vyrovnávaciu pamäť (dashboard, register, ikony)</string>
+    <string name="settings_clear" formatted="false">Vymazať</string>
+    <string name="settings_reset_appearance" formatted="false">Obnoviť priblíženie a tému</string>
+    <string name="settings_reset" formatted="false">Obnoviť</string>
+    <string name="settings_advanced" formatted="false">Rozšírené</string>
+    <string name="settings_adb" formatted="false">ADB (sieť)</string>
+    <string name="settings_adb_denied" formatted="false">ADB nie je možné zmeniť (chýba oprávnenie)</string>
+    <string name="settings_log" formatted="false">Záznam</string>
+    <string name="settings_show" formatted="false">Zobraziť</string>
+    <string name="settings_system" formatted="false">Systém</string>
+    <string name="settings_connection_info" formatted="false">Pripojenie a informácie</string>
+    <string name="settings_maintenance_advanced" formatted="false">Údržba a rozšírené</string>
+    <string name="settings_ha_url" formatted="false">Adresa Home Assistant</string>
+    <string name="settings_invalid_url" formatted="false">Adresa musí začínať http:// alebo https://</string>
+    <string name="settings_no_update" formatted="false">Žiadna nie je k dispozícii</string>
+    <string name="settings_ha_disconnected" formatted="false">Nepripojené k Home Assistant</string>
+    <string name="settings_update_failed" formatted="false">Aktualizácia zlyhala</string>
+    <string name="settings_integration_old" formatted="false">Vyžaduje sa integrácia 0.45.0 alebo novšia</string>
+    <string name="settings_unavailable" formatted="false">Nedostupné</string>
+    <string name="settings_pulse" formatted="false">Pulz</string>
+    <string name="settings_glow" formatted="false">Žiara</string>
+    <string name="settings_line" formatted="false">Čiara</string>
+    <string name="settings_before_first" formatted="false">Pred prvým</string>
+    <string name="settings_after_last" formatted="false">Za posledným</string>
+    <string name="settings_centered" formatted="false">Vycentrované</string>
+    <string name="settings_center" formatted="false">Stred</string>
+    <string name="settings_bottom" formatted="false">Dole</string>
+    <string name="settings_top" formatted="false">Hore</string>
+    <string name="settings_up" formatted="false">Nahor</string>
+    <string name="settings_down" formatted="false">Nadol</string>
+    <string name="settings_nearest_edge" formatted="false">K najbližšiemu okraju</string>
+    <string name="settings_left" formatted="false">Vľavo</string>
+    <string name="settings_right" formatted="false">Vpravo</string>
+    <string name="settings_both_sides" formatted="false">Vľavo a vpravo</string>
+    <string name="settings_nothing" formatted="false">Nič</string>
+    <string name="settings_screensaver" formatted="false">Šetrič obrazovky</string>
+    <string name="settings_always" formatted="false">Vždy</string>
+    <string name="settings_important_only" formatted="false">Len dôležité</string>
+    <string name="settings_all_muted" formatted="false">Všetky (prepínač Home Assistant)</string>
+    <string name="settings_gesture_edit" formatted="false">Upraviť gesto</string>
+    <string name="settings_gesture_instruction" formatted="false">Vykonajte gesto tu (ťuknutie, podržanie alebo potiahnutie, aj 2–3 prstami)</string>
+    <string name="settings_name" formatted="false">Názov</string>
+    <string name="settings_function" formatted="false">Akcia</string>
+    <string name="settings_record_again" formatted="false">Zaznamenať znova</string>
+    <string name="settings_save" formatted="false">Uložiť</string>
+    <string name="settings_gesture_first" formatted="false">Najprv vykonajte gesto</string>
+    <string name="settings_name_required" formatted="false">Názov je povinný</string>
+    <string name="settings_gesture_simple" formatted="false">Príliš jednoduché: použite aspoň tri ťuknutia</string>
+    <string name="settings_gesture_taken" formatted="false">Toto gesto je už priradené</string>
+    <string name="settings_send_ha" formatted="false">Odoslať do Home Assistant</string>
+    <string name="settings_open_settings" formatted="false">Otvoriť nastavenia</string>
+    <string name="settings_home_view" formatted="false">Domovské zobrazenie</string>
+    <string name="settings_tap" formatted="false">Ťuknutie</string>
+    <string name="settings_hold" formatted="false">Podržanie</string>
+    <string name="settings_swipe_left" formatted="false">Potiahnutie ←</string>
+    <string name="settings_swipe_right" formatted="false">Potiahnutie →</string>
+    <string name="settings_swipe_up" formatted="false">Potiahnutie ↑</string>
+    <string name="settings_swipe_down" formatted="false">Potiahnutie ↓</string>
+    <string name="settings_from_left" formatted="false">Z ľavého okraja</string>
+    <string name="settings_from_right" formatted="false">Z pravého okraja</string>
+    <string name="settings_from_top" formatted="false">Z horného okraja</string>
+    <string name="settings_from_bottom" formatted="false">Z dolného okraja</string>
+    <string name="settings_thermostat_disabled" formatted="false">Termostat je vypnutý v Home Assistant (bočný panel HA Panel)</string>
+    <string name="settings_thermostat_offline" formatted="false">Home Assistant je offline — displej riadi kúrenie lokálne</string>
+    <string name="settings_ha_sensor" formatted="false">Senzor Home Assistant</string>
+    <string name="settings_display_sensor" formatted="false">Senzor displeja</string>
+    <string name="settings_no_measurement" formatted="false">Žiadne meranie — kúrenie zostáva vypnuté</string>
+    <string name="settings_schedule" formatted="false">Rozvrh</string>
+    <string name="settings_monday" formatted="false">Pondelok</string>
+    <string name="settings_tuesday" formatted="false">Utorok</string>
+    <string name="settings_wednesday" formatted="false">Streda</string>
+    <string name="settings_thursday" formatted="false">Štvrtok</string>
+    <string name="settings_friday" formatted="false">Piatok</string>
+    <string name="settings_saturday" formatted="false">Sobota</string>
+    <string name="settings_sunday" formatted="false">Nedeľa</string>
+    <string name="settings_schedule_helper" formatted="false">Rozvrh pochádza z pomocníka Home Assistant; tu je možné upravovať len predvoľby</string>
+    <string name="settings_outside_blocks" formatted="false">Mimo naplánovaných období</string>
+    <string name="settings_day" formatted="false">Deň</string>
+    <string name="settings_preset" formatted="false">Predvoľba</string>
+    <string name="settings_add_block" formatted="false">+ Obdobie</string>
+    <string name="settings_weekdays" formatted="false">→ Po–Pi</string>
+    <string name="settings_copied_weekdays" formatted="false">Skopírované na pondelok–piatok</string>
+    <string name="settings_all_days" formatted="false">→ všetky dni</string>
+    <string name="settings_copied_days" formatted="false">Skopírované na všetky dni</string>
+    <string name="settings_language" formatted="false">Jazyk</string>
+    <string name="settings_follow_ha" formatted="false">Automaticky (Home Assistant)</string>
+    <string name="settings_version_current">%1$s (aktuálna)</string>
+    <string name="settings_version_available">Dostupná verzia %1$s</string>
+    <string name="settings_update_installing">Inštaluje sa aktualizácia %1$s — aplikácia sa čoskoro reštartuje</string>
+    <string name="settings_update_error">Aktualizácia: %1$s</string>
+    <string name="settings_muted_until">Všetky do %1$s</string>
+    <string name="settings_muted_count">Jednotlivo stlmené: %1$d</string>
+    <string name="settings_fingers">%1$s (prsty: %2$d)</string>
+    <string name="settings_comfort">Komfort</string>
+    <string name="settings_eco">Eko</string>
+    <string name="settings_sleep">Noc</string>
+    <string name="settings_away">Preč</string>
+    <string name="settings_bluetooth_sensor">Senzor Bluetooth</string>
+    <string name="settings_sensor_age">%1$s (pred %2$s)</string>
+    <string name="settings_measurement">Meranie: %1$s</string>
+    <string name="settings_today_schedule">Dnes: %1$s</string>
+    <string name="settings_all_day">%1$s celý deň</string>
+    <string name="settings_otherwise">, inak %1$s</string>
+    <string name="settings_from">Od</string>
+    <string name="settings_to">Do</string>
+    <string name="settings_empty_block">%1$s: %2$s–%3$s je prázdne</string>
+    <string name="settings_overlap">%1$s: %2$s a %3$s sa prekrývajú</string>
+    <string name="settings_action_saver" formatted="false">Šetrič obrazovky</string>
+    <string name="settings_action_screen_off" formatted="false">Vypnúť obrazovku</string>
+    <string name="settings_action_script" formatted="false">Spustiť skript</string>
+    <string name="settings_action_service" formatted="false">Spustiť akciu</string>
+    <string name="settings_action_entity" formatted="false">Otvoriť entitu</string>
+    <string name="settings_action_toggle" formatted="false">"Prepnúť entitu"</string>
+    <string name="settings_action_view" formatted="false">"Otvoriť zobrazenie"</string>
+    <string name="settings_action_dashboard" formatted="false">"Otvoriť dashboard"</string>
+    <string name="settings_action_screen" formatted="false">"Obrazovka zap./vyp."</string>
+    <string name="settings_key_button">"Tlačidlo %1$d"</string>
+    <string name="settings_key_power" formatted="false">"Tlačidlo napájania"</string>
+    <string name="settings_key_input" formatted="false">"Prepnúť vstup"</string>
+    <string name="settings_press_short" formatted="false">"krátko"</string>
+    <string name="settings_press_double" formatted="false">"dvakrát"</string>
+    <string name="settings_press_triple" formatted="false">"trikrát"</string>
+    <string name="settings_press_long" formatted="false">"dlho"</string>
+    <string name="settings_android_settings" formatted="false">Nastavenia Androidu</string>
+    <string name="settings_android_settings_missing" formatted="false">Nastavenia Androidu nie sú na tomto zariadení dostupné</string>
+    <string name="mode_title" formatted="false">"Režim"</string>
+    <string name="mode_action" formatted="false">"Vybrať režim"</string>
+    <string name="mode_unavailable" formatted="false">"Režimy vyžadujú integráciu HA Panel 3.0.1 alebo novšiu"</string>
+    <string name="mode_until_changed" formatted="false">"Do zmeny"</string>
+    <string name="mode_1h" formatted="false">"Na 1 hodinu"</string>
+    <string name="mode_3h" formatted="false">"Na 3 hodiny"</string>
+    <string name="mode_8h" formatted="false">"Na 8 hodín"</string>
+    <string name="mode_temporary" formatted="false">"do %s"</string>
+</resources>

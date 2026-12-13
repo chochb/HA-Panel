@@ -3,6 +3,37 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.2
+
+Stable release of 3.2b1–3.2b6. Needs integration 3.0.2 for the features marked *(integration 3.0.2)*.
+
+### New features
+
+- **Second wake word** *(integration 3.0.2)*: two wake words listen at the same time, each with its own assistant, sensitivity, sound, volume and colour – like Voice PE. Follow-up questions stay with the assistant that started the conversation ([#48](https://github.com/chochb/HA-Panel/issues/48)).
+- **Wake word sounds** *(integration 3.0.2)*: five built-in sounds or none, with their own volume; *Listen* plays them on the display ([#48](https://github.com/chochb/HA-Panel/issues/48)).
+- **Visual cue for the voice assistant** *(integration 3.0.2)*: optional edge glow, bubble with text, or both, in the colour of the wake word. Shows listening, thinking, answer and error, also above the screensaver. Off by default.
+- **Restart display** *(integration 3.0.2)*: Settings › System › Maintenance, gesture or key action *Restart display*. Works on the display itself via local adb (allow USB debugging once); the integration is the fallback.
+- **Alarmo card** native (`custom:alarmo-card` 1.6.9): state ring with countdown, sensor messages with force arming, arm options, keypad or code dialog ([#49](https://github.com/chochb/HA-Panel/issues/49)).
+- **Mini graph card** native (`custom:mini-graph-card`) ([#50](https://github.com/chochb/HA-Panel/issues/50)).
+- **Search card** native (`custom:search-card`, used by the simon42 strategy 1.5.0).
+- **card_mod animations** *(integration 3.0.2)*: `@keyframes`/`animation` on `ha-card` and icons, animated GIF/WebP in picture cards; can be switched off per display ([HA-Panel-Integration#40](https://github.com/chochb/HA-Panel-Integration/issues/40)).
+- **Slovak** app texts – HA Panel now speaks 8 languages.
+
+### Improvements
+
+- clock-weather-card in all languages of the card; the 24-hour format follows the HA profile everywhere.
+- Mini graph legend with spacing, Alarmo key text adapts to the key size, button-card `spin` follows animations.
+- Heading badges accept `show_name`.
+
+### Optimizations
+
+- The second wake word runs on the same microphone and audio frontend; measured on a Wall Display X2 it adds about 1.5 % of one CPU core.
+
+### Bugfixes
+
+- Voice errors are shown once (bubble or status line, not both).
+- Restart display waits up to 8 s for adb after switching it on.
+
 ## 3.1
 
 Stable release of 3.1b1–3.1rc2. Needs integration 3.0.1 for the features marked *(integration 3.0.1)*.

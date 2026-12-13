@@ -144,6 +144,8 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
             }
             // ab 1.94 (HP-085): Sprachassistent (Integration ab 0.46.0)
             "voice_config" -> runOnUiThread { ev.optJSONObject("config")?.let { Voice.configure(it) } }
+            // ab 3.2b1 (HA-Panel#48): Ton vorhören aus der Konfigseite
+            "voice_preview" -> runOnUiThread { Voice.preview(ev.optString("tone", "blip"), ev.optInt("volume", 70)) }
             // ab 2.16 (HP-043): Bildschirmschoner (Integration ab 0.55.0)
             "saver_config" -> runOnUiThread { ev.optJSONObject("config")?.let { Saver.configure(this, it) } }
             // ab 2.29b10: Konfigseite „Neues Bild“ / „Passt nicht“ (Integration ab 0.61.0b9)

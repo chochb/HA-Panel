@@ -89,7 +89,7 @@ internal object CalSource {
 
     fun timeFmt(ctx: android.content.Context, fmt: String?): SimpleDateFormat =
         SimpleDateFormat(fmt?.takeIf { it.isNotEmpty() }?.replace("A", "a")
-            ?: if (android.text.format.DateFormat.is24HourFormat(ctx)) "HH:mm" else "h:mm a", I18n.locale)
+            ?: if (I18n.is24(ctx)) "HH:mm" else "h:mm a", I18n.locale)
 
     fun bar(ctx: android.content.Context, col: Int) = View(ctx).apply {
         background = GradientDrawable().apply { cornerRadius = ctx.dpf(2f); setColor(col) }

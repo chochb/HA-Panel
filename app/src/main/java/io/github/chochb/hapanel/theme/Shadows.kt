@@ -128,6 +128,33 @@ object Shadows {
         return bmp
     }
 
+    /**
+     * ab 3.2b6 (Int#40): Maske eines Außenschattens (ALPHA_8, voll deckend) für animierte Schatten; gezeichnet mit der
+     * Farbe des Paint (Deckkraft der Farbe = Deckkraft des Schattens), Fläche ausgespart wie [render].
+     */
+    fun renderMask(w: Float, h: Float, r: Float, x: Float, y: Float, blur: Float, spread: Float, density: Float, ext: Float): android.graphics.Bitmap {
+        val bw = Math.ceil(((w + 2 * ext) * SCALE).toDouble()).toInt().coerceAtLeast(1)
+        val bh = Math.ceil(((h + 2 * ext) * SCALE).toDouble()).toInt().coerceAtLeast(1)
+        val bmp = android.graphics.Bitmap.createBitmap(bw, bh, android.graphics.Bitmap.Config.ALPHA_8)
+        val sc = Canvas(bmp)
+        sc.scale(SCALE, SCALE)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val sp = spread * density
+        val box = RectF(ext + x * density - sp, ext + y * density - sp, ext + w + x * density + sp, ext + h + y * density + sp)
+        if (box.width() > 0f && box.height() > 0f) {
+            val sigma = blur * density / 2f
+            p.maskFilter = if (sigma > 0.5f) android.graphics.BlurMaskFilter((sigma - 0.5f) / 0.57735f, android.graphics.BlurMaskFilter.Blur.NORMAL) else null
+            p.color = Color.BLACK
+            val rad = (r + sp).coerceAtLeast(0f)
+            sc.drawRoundRect(box, rad, rad, p)
+        }
+        p.maskFilter = null
+        p.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+        box.set(ext, ext, ext + w, ext + h)
+        sc.drawRoundRect(box, r, r, p)
+        return bmp
+    }
+
     /** Innenschatten in rect (Radius r), innerhalb der Fläche. */
     fun drawInset(c: Canvas, rect: RectF, r: Float, list: List<Shadow>, density: Float, paint: Paint, shape: Path) {
         val inner = list.filter { it.inset }
@@ -174,10 +201,17 @@ object Shadows {
  * Innenschatten, Rahmen. Wird nur genutzt, wenn Schatten oder Glas im Spiel sind.
  */
 class CardSurface(
-    private val fill: Int, private val radius: Float, private val strokePx: Int, private val stroke: Int,
-    private val shadows: List<Shadows.Shadow>, private val density: Float, private val glass: Boolean,
+    internal val fill: Int, private val radius: Float, internal val strokePx: Int, internal val stroke: Int,
+    internal val shadows: List<Shadows.Shadow>, private val density: Float, private val glass: Boolean,
     private val grad: Backdrop.Grad? = null, private val dash: Int = 0
 ) : Drawable() {
+    companion object {
+        /** Kartenflächen je Zustandsliste (cardBg), da DrawableContainer ohne ConstantState keine Kinder liefert. */
+        val children = java.util.WeakHashMap<Drawable, List<CardSurface>>()
+    }
+
+    /** ab 3.2b6 (Int#40): Werte einer laufenden card_mod-Animation (Schatten, Rahmen-, Flächenfarbe); null = statisch. */
+    var anim: CardAnims.SurfaceAnim? = null
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val path = Path()
     private val rect = RectF()
@@ -187,20 +221,23 @@ class CardSurface(
         rect.set(bounds)
         path.reset(); path.addRoundRect(rect, radius, radius, Path.Direction.CW)
         val v = Backdrop.viewOf(this)
-        if (shadows.any { !it.inset }) {
+        val a = anim
+        val animShadow = a != null && a.shadow
+        if (animShadow || shadows.any { !it.inset }) {
             // Außenschatten zeichnet die ShadowHost-Spalte unter allen Karten: mit Hardware-Beschleunigung
             // verwirft Android Zeichnungen außerhalb der eigenen View-Grenzen (bis 0.35 abgeschnitten).
             val host = v?.let { ShadowHost.of(it) }
             if (host != null) host.register(v, this)
             else {
                 if (!unclipped && v != null) { Shadows.unclip(v); unclipped = true }
-                Shadows.drawOuter(c, rect, radius, shadows, density, paint, path)
+                if (animShadow) a!!.drawShadow(c, rect, radius, density) else Shadows.drawOuter(c, rect, radius, shadows, density, paint, path)
             }
         }
         if (glass && v != null) Backdrop.drawGlass(c, v, path, bounds, paint)
-        paint.style = Paint.Style.FILL; paint.color = fill
+        val animBg = a != null && a.bg
+        paint.style = Paint.Style.FILL; paint.color = if (animBg) a!!.bgColor else fill
         // ab 2.35b10: drawRoundRect statt drawPath – Skia tessellierte den Pfad sonst je Bild neu (X2/X2i: Ruckeln)
-        if (grad != null) {
+        if (grad != null && !animBg) {
             // card_mod `background: linear-gradient(...)` (CSS-Winkel: 0deg = nach oben, im Uhrzeigersinn)
             val a = Math.toRadians(grad.angle.toDouble())
             val dx = Math.sin(a).toFloat(); val dy = -Math.cos(a).toFloat()
@@ -211,10 +248,10 @@ class CardSurface(
             paint.shader = LinearGradient(cx - dx * len, cy - dy * len, cx + dx * len, cy + dy * len, grad.colors, grad.pos, Shader.TileMode.CLAMP)
             c.drawRoundRect(rect, radius, radius, paint)
             paint.shader = null
-        } else if (Color.alpha(fill) > 0) c.drawRoundRect(rect, radius, radius, paint)
+        } else if (Color.alpha(paint.color) > 0) c.drawRoundRect(rect, radius, radius, paint)
         Shadows.drawInset(c, rect, radius, shadows, density, paint, path)
         if (strokePx > 0) {
-            paint.style = Paint.Style.STROKE; paint.strokeWidth = strokePx.toFloat(); paint.color = stroke
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = strokePx.toFloat(); paint.color = if (a != null && a.border) a.borderColor else stroke
             // border-style dashed/dotted wie im Browser: Strich 3×/Lücke 3× bzw. Punkt 1×/Lücke 1× Rahmenbreite
             if (dash == 1) paint.pathEffect = DashPathEffect(floatArrayOf(strokePx * 3f, strokePx * 3f), 0f)
             else if (dash == 2) { paint.pathEffect = DashPathEffect(floatArrayOf(0.01f, strokePx * 2f), 0f); paint.strokeCap = Paint.Cap.ROUND }
@@ -228,7 +265,8 @@ class CardSurface(
     fun drawOuterOnly(c: Canvas, w: Int, h: Int) {
         rect.set(0f, 0f, w.toFloat(), h.toFloat())
         path.reset(); path.addRoundRect(rect, radius, radius, Path.Direction.CW)
-        Shadows.drawOuter(c, rect, radius, shadows, density, paint, path)
+        val a = anim
+        if (a != null && a.shadow) a.drawShadow(c, rect, radius, density) else Shadows.drawOuter(c, rect, radius, shadows, density, paint, path)
     }
 
     override fun setAlpha(alpha: Int) {}

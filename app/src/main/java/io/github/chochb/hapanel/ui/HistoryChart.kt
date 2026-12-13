@@ -155,7 +155,7 @@ class HistoryChart(private val p: Panel, private val id: String) : View(p.act) {
         // wie ECharts in HA: volle Stunden, Mitternacht als Datum
         val span = (t1 - t0).toDouble()
         val maxLabels = ((right - left) / (52 * dp)).toInt().coerceAtLeast(2)
-        for ((t, s) in ChartAxis.timeTicks(t0, t1, maxLabels, android.text.format.DateFormat.is24HourFormat(context)))
+        for ((t, s) in ChartAxis.timeTicks(t0, t1, maxLabels, I18n.is24(context)))
             c.drawText(s, left + ((t - t0) / span * (right - left)).toFloat(), y, text)
     }
 

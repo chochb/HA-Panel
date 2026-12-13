@@ -65,6 +65,8 @@ internal fun MainActivity.runKey(src: String, press: String) {
 internal fun MainActivity.runAction(action: String, target: String, data: String, why: String) {
     when (action) {
         "restart" -> restartApp(log = false)
+        // ab 3.2b6
+        "reboot" -> rebootDevice(why)
         "settings" -> { lastSwipeDir = 0; viewIndex = SETTINGS_INDEX; navPending = true; render() }
         "home" -> { if (!leaveTempDashboard()) firstMain()?.let { lastSwipeDir = 0; viewIndex = it; viewExplicit = false; navPending = true; render() } }
         "reconnect" -> reconnect()
@@ -161,6 +163,7 @@ internal object GestureText {
     fun action(id: String): String = when (id) {
         "ha" -> I18n.s(R.string.settings_send_ha)
         "restart" -> I18n.s(R.string.settings_restart)
+        "reboot" -> I18n.s(R.string.settings_reboot_display)
         "settings" -> I18n.s(R.string.settings_open_settings)
         "home" -> I18n.s(R.string.settings_home_view)
         "reconnect" -> I18n.s(R.string.settings_reconnect)

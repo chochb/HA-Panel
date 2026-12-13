@@ -10,6 +10,7 @@
     <string name="settings_proximity" formatted="false">À l’approche</string>
     <string name="settings_touch_wake" formatted="false">Réveiller au toucher</string>
     <string name="settings_touch_sound" formatted="false">"Son des touches"</string>
+    <string name="settings_animations" formatted="false">"Animations"</string>
     <string name="settings_touch_volume" formatted="false">"Volume du son des touches"</string>
     <string name="settings_screen_off" formatted="false">Éteindre l’écran</string>
     <string name="settings_off" formatted="false">Désactivé</string>
@@ -80,6 +81,12 @@
     <string name="settings_restart" formatted="false">Redémarrer</string>
     <string name="settings_restart_question" formatted="false">Redémarrer l’application ?</string>
     <string name="settings_restart_message" formatted="false">HA Panel va redémarrer puis se reconnecter.</string>
+    <string name="settings_reboot_display" formatted="false">Redémarrer l’écran</string>
+    <string name="settings_reboot_question" formatted="false">Redémarrer l’écran ?</string>
+    <string name="settings_reboot_message" formatted="false">L’appareil entier redémarre. HA Panel se relance ensuite automatiquement.</string>
+    <string name="reboot_running" formatted="false">Redémarrage de l’écran …</string>
+    <string name="reboot_allow_prompt" formatted="false">Autorisez le débogage USB sur l’écran (cochez « Toujours autoriser ») pour lancer le redémarrage.</string>
+    <string name="reboot_failed" formatted="false">Échec du redémarrage de l’écran : %1$s</string>
     <string name="settings_clear_cache" formatted="false">Vider le cache (tableau de bord, registre, icônes)</string>
     <string name="settings_clear" formatted="false">Vider</string>
     <string name="settings_reset_appearance" formatted="false">Réinitialiser le zoom et le thème</string>
