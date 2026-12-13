@@ -68,6 +68,18 @@ object CardAnims {
         DrawableCtl(v, d).also { drawables[v] = it; register(it); it.init() }
     }
 
+    /** Wird gerade eine Karte mit ha-card-Animation gebaut? Dann liefert [cardShape] immer eine [CardSurface]. */
+    var buildingAnimated = false
+        private set
+
+    inline fun <T> building(animated: Boolean, block: () -> T): T {
+        val old = buildingAnimated
+        setBuilding(animated || old)
+        try { return block() } finally { setBuilding(old) }
+    }
+
+    @PublishedApi internal fun setBuilding(v: Boolean) { buildingAnimated = v }
+
     private val animators = java.util.WeakHashMap<View, AnimatorCtl>()
 
     /**

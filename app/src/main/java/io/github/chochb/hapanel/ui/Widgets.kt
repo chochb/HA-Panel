@@ -283,7 +283,7 @@ fun cardShape(ctx: Context, fill0: Int = C.TILE, border0: Boolean = true, radius
     val bw = if (border) cm.borderWidth ?: Theme.cardBorderWidth() else 0f
     val bc = cm.borderColor ?: Theme.cardBorderColor()
     // ab 3.2bX (Int#40): mit card_mod-Animation an ha-card immer CardSurface (Schatten/Rahmen/Fläche animierbar)
-    val animated = ThemeCss.prop("ha-card", "animation") != null || ThemeCss.prop("ha-card", "animation-name") != null
+    val animated = CardAnims.buildingAnimated || ThemeCss.prop("ha-card", "animation") != null || ThemeCss.prop("ha-card", "animation-name") != null
     if (glass || shadows.isNotEmpty() || cm.grad != null || cm.borderDash != 0 || animated) {
         val dm = ctx.resources.displayMetrics
         return CardSurface(fill, ctx.dpf(radiusDp ?: Theme.cardRadius()),
