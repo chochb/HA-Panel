@@ -338,8 +338,18 @@ private class MassView(private val p: Panel, private val card: JSONObject, priva
     }
 
     private var lastContent: String? = null
+    /** 3.2.1b4: Zustandsänderungen ohne sichtbare Folge (z. B. andere Attribute gleich) bauen die Karte nicht neu. */
+    private var lastSig: String? = null
+
     private fun onState() {
         pickDefault()
+        val sig = buildString {
+            append(activeId); append('|'); append(st()?.state); append(attrs().toString()); append('|')
+            append(st(ent.volumeId)?.attrs?.let { "${it.opt("volume_level")}${it.opt("is_volume_muted")}" })
+            for (e in ents) { append('|'); append(p.state(e.id)?.state); append(p.state(e.id)?.attrs?.optString("media_title")) }
+        }
+        if (sig == lastSig) return
+        lastSig = sig
         val cid = attrs().optString("media_content_id")
         val changed = cid != lastContent
         lastContent = cid
