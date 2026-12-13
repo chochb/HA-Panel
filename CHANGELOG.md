@@ -3,6 +3,25 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.2.1
+
+Stable release of 3.2.1b1–3.2.1b6. Works with integration 3.0.3; the mini graph note needs it.
+
+### New features
+
+- **Android tablets: real display off** – tablets without a Shelly/NSPanel profile now get screen control (window or system brightness) and can switch the display really off via Android's *Lock the screen* permission (Settings › Advanced). A row shows whether battery optimisation is off ([#21](https://github.com/chochb/HA-Panel/issues/21)).
+- **Card Style Studio** – styles from the visual card_mod editor now show natively: icon colour and size on entity cards, icon size on tile/entity/Mushroom cards, accent colour on tile, button, Mushroom and gauge cards, heading style (layout, alignment, icon). Not yet: visual filters (grayscale, brightness, blur) and font colour/family.
+
+### Improvements
+
+- Bubble Card: with `scrolling_effect: false`, long names wrap onto two lines like the original ([HA-Panel-Integration#41](https://github.com/chochb/HA-Panel-Integration/issues/41)).
+- Bubble Card: `state_content: []` shows no state line ([HA-Panel-Integration#41](https://github.com/chochb/HA-Panel-Integration/issues/41)).
+- Style check knows card_mod animations and icon targets, so they are no longer reported ([HA-Panel-Integration#40](https://github.com/chochb/HA-Panel-Integration/issues/40)).
+
+### Bugfixes
+
+- Mini graph card: the *hover* note only appears when `show.points`/`labels` are really set to `hover` ([HA-Panel-Integration#42](https://github.com/chochb/HA-Panel-Integration/issues/42)).
+
 ## 3.2
 
 Stable release of 3.2b1–3.2b6. Needs integration 3.0.2 for the features marked *(integration 3.0.2)*.
