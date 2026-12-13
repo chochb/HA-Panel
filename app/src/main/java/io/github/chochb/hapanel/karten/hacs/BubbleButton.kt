@@ -91,10 +91,10 @@ object BubbleButton {
         })
         // Name und Zustand
         val scroll = card.optBoolean("scrolling_effect", true)
+        // scrolling_effect: false = höchstens zwei Zeilen, dann „…“ (applyNonScrollingLayout: line-clamp 2, Int#41)
         fun line(t: TextView) = t.apply {
-            maxLines = 1; isSingleLine = true
-            ellipsize = if (scroll) TextUtils.TruncateAt.MARQUEE else TextUtils.TruncateAt.END
-            if (scroll) { marqueeRepeatLimit = -1; isSelected = true; setHorizontallyScrolling(true) }
+            if (scroll) { maxLines = 1; isSingleLine = true; ellipsize = TextUtils.TruncateAt.MARQUEE; marqueeRepeatLimit = -1; isSelected = true; setHorizontallyScrolling(true) }
+            else { isSingleLine = false; maxLines = 2; ellipsize = TextUtils.TruncateAt.END; includeFontPadding = false }
         }
         val name = line(TextView(ctx).apply { textSize = 13f; setTextColor(C.TEXT); typeface = Theme.typeface(600) })
         val state = line(TextView(ctx).apply { textSize = 12f; setTextColor(C.TEXT); alpha = 0.7f })
