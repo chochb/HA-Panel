@@ -143,9 +143,10 @@ object PicUtil {
         val img = card.optString("image").ifEmpty { null }
         val imgEntity = card.optString("image_entity").ifEmpty { null }
         when {
-            img != null -> Images.load(img, iv, size)
-            imgEntity != null -> p.bind(imgEntity) { Images.load(p.state(imgEntity)?.attrs?.optString("entity_picture")?.ifEmpty { null }, iv, size) }
-            entity != null -> p.bind(entity) { Images.load(p.state(entity)?.attrs?.optString("entity_picture")?.ifEmpty { null }, iv, size) }
+            // ab 3.2b6 (Int#40): GIF/WebP animiert
+            img != null -> Images.load(img, iv, size, animate = true)
+            imgEntity != null -> p.bind(imgEntity) { Images.load(p.state(imgEntity)?.attrs?.optString("entity_picture")?.ifEmpty { null }, iv, size, animate = true) }
+            entity != null -> p.bind(entity) { Images.load(p.state(entity)?.attrs?.optString("entity_picture")?.ifEmpty { null }, iv, size, animate = true) }
         }
     }
 

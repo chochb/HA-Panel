@@ -52,7 +52,13 @@ object Images {
     /** Laufende Downloads je Adresse (Hauptthread): Anzeige und Vorladen teilen sich eine Anfrage. */
     private val inflight = HashMap<String, MutableList<(Bitmap?) -> Unit>>()
     /** ab 2.06 (HP-049): bei Speichermangel leeren. */
-    fun trim() = cache.evictAll()
+    fun trim() { cache.evictAll(); animBytes.evictAll() }
+
+    /** ab 3.2b6 (Int#40): Rohdaten animierter Bilder (GIF, animiertes WebP) für AnimatedImageDrawable (ab Android 9). */
+    private val animBytes = object : LruCache<String, ByteArray>(6 shl 20) {
+        override fun sizeOf(key: String, value: ByteArray) = value.size
+    }
+    private val worker by lazy { java.util.concurrent.Executors.newSingleThreadExecutor() }
 
     /** Bild im Speicher, das für sizePx groß genug ist (oder nicht verkleinert wurde). */
     private fun cached(full: String, sizePx: Int): Bitmap? {
@@ -99,6 +105,7 @@ object Images {
             override fun onResponse(call: Call, response: Response) {
                 val bytes = try { response.use { if (it.isSuccessful) it.body.bytes() else null } } catch (e: Exception) { null }
                 val bmp = bytes?.let { decode(it, sizePx) }
+                if (bytes != null && bmp != null && useCache && animatedImage(bytes) && bytes.size <= MAX_ANIM) animBytes.put(k, bytes)
                 main.post {
                     if (useCache) inflight.remove(k)
                     if (bmp != null && useCache) { sizes[k] = sizePx; cache.put(k, bmp) }
@@ -126,19 +133,78 @@ object Images {
      *  IllegalArgumentException (Absturz beim Kaltstart mit Theme-Hintergrund „/local/…“, 22.11.2026). */
     fun valid(full: String): Boolean = full.toHttpUrlOrNull() != null
 
-    fun load(url: String?, into: ImageView, sizePx: Int, useCache: Boolean = true, onDone: ((Boolean) -> Unit)? = null) {
+    /**
+     * Bild laden und anzeigen. ab 3.2b6 (Int#40): [animate] = GIF/animiertes WebP ab Android 9 als AnimatedImageDrawable
+     * abspielen (sonst erstes Bild); `data:`-Adressen (base64) werden direkt dekodiert. Animiertes SVG: nicht unterstützt.
+     */
+    fun load(url: String?, into: ImageView, sizePx: Int, useCache: Boolean = true, animate: Boolean = false, onDone: ((Boolean) -> Unit)? = null) {
         // "null": JSONObject.optString liefert für JSON-null den Text "null" (Absturz „Invalid URL port: 8123null“, 21.11.2026)
         if (url.isNullOrEmpty() || url == "null") { into.setImageDrawable(null); into.tag = null; onDone?.invoke(false); return }
+        if (url.startsWith("data:")) { loadData(url, into, sizePx, animate, onDone); return }
         val full = abs(url)
         val k = key(full)
         if (into.tag == k && into.drawable != null) { onDone?.invoke(true); return }
         into.tag = k
-        if (useCache) cached(k, sizePx)?.let { into.setImageBitmap(it); onDone?.invoke(true); return }
+        if (useCache) cached(k, sizePx)?.let { into.setImageBitmap(it); onDone?.invoke(true); if (animate) animateInto(k, into, sizePx); return }
         download(url, full, sizePx, useCache) { bmp ->
             if (into.tag == k) {
                 if (bmp != null) into.setImageBitmap(bmp)
                 onDone?.invoke(bmp != null)
+                if (bmp != null && animate) animateInto(k, into, sizePx)
             }
+        }
+    }
+
+    private const val MAX_ANIM = 4 shl 20
+
+    /** ab 3.2b6 (Int#40): `data:[mime][;base64],…` (z. B. GIF als data-URI in der picture-Karte); Dekodieren im Hintergrund. */
+    private fun loadData(url: String, into: ImageView, sizePx: Int, animate: Boolean, onDone: ((Boolean) -> Unit)?) {
+        val k = "data:" + url.length + ":" + url.hashCode()
+        if (into.tag == k && into.drawable != null) { onDone?.invoke(true); return }
+        into.tag = k
+        cached(k, sizePx)?.let { into.setImageBitmap(it); onDone?.invoke(true); if (animate) animateInto(k, into, sizePx); return }
+        worker.execute {
+            val bytes = try { dataBytes(url) } catch (e: Exception) { null }
+            val bmp = try { bytes?.let { decode(it, sizePx) } } catch (e: Exception) { null }
+            if (bytes != null && bmp != null && animatedImage(bytes) && bytes.size <= MAX_ANIM) animBytes.put(k, bytes)
+            main.post {
+                if (bmp != null) { sizes[k] = sizePx; cache.put(k, bmp) }
+                if (into.tag == k) {
+                    if (bmp != null) into.setImageBitmap(bmp)
+                    onDone?.invoke(bmp != null)
+                    if (bmp != null && animate) animateInto(k, into, sizePx)
+                }
+            }
+        }
+    }
+
+    private fun dataBytes(url: String): ByteArray? {
+        val c = url.indexOf(','); if (c < 0) return null
+        val meta = url.substring(5, c)
+        val body = url.substring(c + 1)
+        return if (meta.endsWith(";base64")) android.util.Base64.decode(body, android.util.Base64.DEFAULT)
+        else java.net.URLDecoder.decode(body, "UTF-8").toByteArray()
+    }
+
+    /** ab 3.2b6 (Int#40): animierte Fassung über das angezeigte erste Bild legen (ab Android 9, Rohdaten im Speicher). */
+    private fun animateInto(k: String, into: ImageView, sizePx: Int) {
+        if (android.os.Build.VERSION.SDK_INT < 28 || !Screen.animations) return
+        val bytes = animBytes.get(k) ?: return
+        worker.execute {
+            val d = try { decodeAnimated(bytes, sizePx) } catch (e: Exception) { null }
+            if (d is android.graphics.drawable.AnimatedImageDrawable) main.post {
+                if (into.tag == k) { into.setImageDrawable(d); CardAnims.drawable(into, d) }
+            }
+        }
+    }
+
+    @android.annotation.TargetApi(28)
+    private fun decodeAnimated(bytes: ByteArray, size: Int): android.graphics.drawable.Drawable {
+        val src = android.graphics.ImageDecoder.createSource(java.nio.ByteBuffer.wrap(bytes))
+        return android.graphics.ImageDecoder.decodeDrawable(src) { dec, info, _ ->
+            var s = 1
+            while (info.size.width / (s * 2) >= size && info.size.height / (s * 2) >= size) s *= 2
+            if (s > 1) dec.setTargetSampleSize(s)
         }
     }
 
@@ -196,4 +262,15 @@ object Images {
         }
         return m
     }
+}
+
+/**
+ * ab 3.2b6 (Int#40): Kann das Bild animiert sein? GIF (Signatur „GIF8“) bzw. WebP mit VP8X-Kopf und Animations-Bit.
+ * Ob ein GIF wirklich mehrere Bilder hat, entscheidet ImageDecoder (sonst bleibt das Standbild).
+ */
+internal fun animatedImage(b: ByteArray): Boolean {
+    if (b.size >= 6 && b[0] == 'G'.code.toByte() && b[1] == 'I'.code.toByte() && b[2] == 'F'.code.toByte() && b[3] == '8'.code.toByte()) return true
+    if (b.size >= 21 && String(b, 0, 4, Charsets.US_ASCII) == "RIFF" && String(b, 8, 4, Charsets.US_ASCII) == "WEBP" &&
+        String(b, 12, 4, Charsets.US_ASCII) == "VP8X") return (b[20].toInt() and 0x02) != 0
+    return false
 }

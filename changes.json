@@ -1,6 +1,9 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "3.2b6", "date": "2026-12-13", "kind": "card", "type": "custom:alarmo-card", "text": "New: Alarmo Card native (#49)"},
+    {"version": "3.2b6", "date": "2026-12-13", "kind": "card", "type": "custom:mini-graph-card", "text": "New: Mini Graph Card native (#50)"},
+    {"version": "3.2b6", "date": "2026-12-13", "kind": "app", "type": "card_mod", "text": "card_mod @keyframes animations on ha-card and icons, animated GIF/WebP in picture cards, setting Animations (Int#40)"},
     {"version": "3.2b6", "date": "2026-12-13", "kind": "app", "type": "reboot", "text": "New: Restart display in Settings › Maintenance and as gesture/key action. Runs on the device itself via local adb (first use: allow USB debugging once), HA integration only as fallback"},
     {"version": "3.2b4", "date": "2026-12-13", "kind": "card", "type": "custom:search-card", "text": "New: Search Card (postlund/search-card) native – search field with entity rows (regex on entity ID and name, included/excluded domains, max results); tap opens more info. Custom actions are not offered"},
     {"version": "3.2b4", "date": "2026-12-13", "kind": "heading-badge", "type": "entity", "text": "show_name is accepted (Home Assistant ignores it on heading badges, as does the app)"},

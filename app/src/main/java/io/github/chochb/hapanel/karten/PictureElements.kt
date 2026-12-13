@@ -94,8 +94,8 @@ object PictureElementsCardType : CardType {
             imgEnt != null -> p.bind(imgEnt) { Images.load(p.state(imgEnt)?.attrs?.optString("entity_picture")?.ifEmpty { null } ?: img, iv, size) { loaded(it) } }
             stEnt != null && stImg != null -> { var last: String? = null
                 p.bind(stEnt) { val u = stImg.optString(p.state(stEnt)?.state ?: "").ifEmpty { null } ?: img
-                    if (u != last) { last = u; if (u != null) Images.load(u, iv, size) { loaded(it) } } } }
-            img != null -> Images.load(img, iv, size) { loaded(it) }
+                    if (u != last) { last = u; if (u != null) Images.load(u, iv, size, animate = true) { loaded(it) } } } }
+            img != null -> Images.load(img, iv, size, animate = true) { loaded(it) }  // ab 3.2b6 (Int#40): GIF/WebP animiert
         }
         if (stEnt != null && card.has("tap_action")) attachActions(stage, p, card, stEnt, "more-info", defHold = "more-info")
         addElements(card.optJSONArray("elements") ?: JSONArray(), stage, p)
