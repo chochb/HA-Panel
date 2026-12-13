@@ -49,7 +49,9 @@ internal fun MainActivity.rebootDevice(why: String) {
         // 2) local adb
         val wasOn = AdbCtl.enabled(ctx)
         var switched = false
-        if (!wasOn && AdbCtl.control(ctx)) { switched = AdbCtl.set(ctx, true); if (switched) Thread.sleep(2000) }
+        if (!wasOn && AdbCtl.control(ctx)) switched = AdbCtl.set(ctx, true)
+        // adbd needs a moment after switching on before it listens on 5555
+        if (switched) for (i in 0 until 16) { if (LocalAdb.portOpen()) break; Thread.sleep(500) }
         var why2 = ""
         val ok = try {
             if (!LocalAdb.portOpen()) { why2 = "adb-Port 5555 zu"; false } else {
