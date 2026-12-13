@@ -84,6 +84,16 @@
     <string name="settings_reboot_display" formatted="false">Riavvia display</string>
     <string name="settings_reboot_question" formatted="false">Riavviare il display?</string>
     <string name="settings_reboot_message" formatted="false">L\'intero dispositivo si riavvia. HA Panel si avvia poi automaticamente.</string>
+    <string name="settings_real_off" formatted="false">Spegni davvero il display</string>
+    <string name="settings_state_active" formatted="false">Attivo</string>
+    <string name="settings_state_inactive" formatted="false">Disattivo</string>
+    <string name="settings_real_off_explanation" formatted="false">Quando lo schermo si spegne, HA Panel spegne davvero il display invece di oscurarlo soltanto. Android lo consente solo con l’autorizzazione «Blocca lo schermo».</string>
+    <string name="settings_real_off_drop_question" formatted="false">Non spegnere più il display?</string>
+    <string name="settings_real_off_drop_message" formatted="false">HA Panel restituisce l’autorizzazione; «spento» oscurerà soltanto.</string>
+    <string name="settings_real_off_drop" formatted="false">Interrompi</string>
+    <string name="settings_battery_opt" formatted="false">Ottimizzazione batteria</string>
+    <string name="settings_battery_unrestricted" formatted="false">Senza restrizioni</string>
+    <string name="settings_battery_optimized" formatted="false">Ottimizzata</string>
     <string name="reboot_running" formatted="false">Riavvio del display …</string>
     <string name="reboot_allow_prompt" formatted="false">Consenti il debug USB sul display (spunta «Consenti sempre») per eseguire il riavvio.</string>
     <string name="reboot_failed" formatted="false">Riavvio del display non riuscito: %1$s</string>

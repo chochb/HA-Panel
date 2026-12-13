@@ -84,6 +84,16 @@
     <string name="settings_reboot_display" formatted="false">Redémarrer l’écran</string>
     <string name="settings_reboot_question" formatted="false">Redémarrer l’écran ?</string>
     <string name="settings_reboot_message" formatted="false">L’appareil entier redémarre. HA Panel se relance ensuite automatiquement.</string>
+    <string name="settings_real_off" formatted="false">Éteindre vraiment l’écran</string>
+    <string name="settings_state_active" formatted="false">Activé</string>
+    <string name="settings_state_inactive" formatted="false">Désactivé</string>
+    <string name="settings_real_off_explanation" formatted="false">Quand l’écran s’éteint, HA Panel coupe vraiment l’affichage au lieu de seulement l’assombrir. Android ne le permet qu’avec l’autorisation « Verrouiller l’écran ».</string>
+    <string name="settings_real_off_drop_question" formatted="false">Ne plus éteindre l’écran ?</string>
+    <string name="settings_real_off_drop_message" formatted="false">HA Panel rend l’autorisation ; « éteint » ne fera plus qu’assombrir.</string>
+    <string name="settings_real_off_drop" formatted="false">Arrêter</string>
+    <string name="settings_battery_opt" formatted="false">Optimisation de la batterie</string>
+    <string name="settings_battery_unrestricted" formatted="false">Sans restriction</string>
+    <string name="settings_battery_optimized" formatted="false">Optimisée</string>
     <string name="reboot_running" formatted="false">Redémarrage de l’écran …</string>
     <string name="reboot_allow_prompt" formatted="false">Autorisez le débogage USB sur l’écran (cochez « Toujours autoriser ») pour lancer le redémarrage.</string>
     <string name="reboot_failed" formatted="false">Échec du redémarrage de l’écran : %1$s</string>

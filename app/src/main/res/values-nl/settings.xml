@@ -84,6 +84,16 @@
     <string name="settings_reboot_display" formatted="false">Display herstarten</string>
     <string name="settings_reboot_question" formatted="false">Display herstarten?</string>
     <string name="settings_reboot_message" formatted="false">Het hele apparaat herstart. HA Panel start daarna automatisch.</string>
+    <string name="settings_real_off" formatted="false">Scherm echt uitschakelen</string>
+    <string name="settings_state_active" formatted="false">Aan</string>
+    <string name="settings_state_inactive" formatted="false">Uit</string>
+    <string name="settings_real_off_explanation" formatted="false">Als het scherm uitgaat, schakelt HA Panel het display echt uit in plaats van het alleen te verduisteren. Android staat dit alleen toe met de machtiging ‘Scherm vergrendelen’.</string>
+    <string name="settings_real_off_drop_question" formatted="false">Scherm niet meer uitschakelen?</string>
+    <string name="settings_real_off_drop_message" formatted="false">HA Panel geeft de machtiging terug; ‘uit’ verduistert dan alleen nog.</string>
+    <string name="settings_real_off_drop" formatted="false">Stoppen</string>
+    <string name="settings_battery_opt" formatted="false">Batterijoptimalisatie</string>
+    <string name="settings_battery_unrestricted" formatted="false">Onbeperkt</string>
+    <string name="settings_battery_optimized" formatted="false">Geoptimaliseerd</string>
     <string name="reboot_running" formatted="false">Display wordt herstart …</string>
     <string name="reboot_allow_prompt" formatted="false">Sta USB-foutopsporing toe op het display (vink „Altijd toestaan” aan) zodat de herstart kan worden uitgevoerd.</string>
     <string name="reboot_failed" formatted="false">Display herstarten mislukt: %1$s</string>

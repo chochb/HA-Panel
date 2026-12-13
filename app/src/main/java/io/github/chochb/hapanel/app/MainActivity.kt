@@ -293,7 +293,7 @@ class MainActivity : Activity(), HaClient.Listener {
         super.onDestroy()
     }
 
-    override fun onResume() { super.onResume(); Autostart.visible = true; MotionCam.resume() }
+    override fun onResume() { super.onResume(); Autostart.visible = true; MotionCam.resume(); SettingsUi.refresh?.invoke() }  // 3.2.1b4: Freigaben (#21) nach Rückkehr aus Android-Dialogen
 
     override fun onPause() {
         Autostart.visible = false; Autostart.hiddenSince = android.os.SystemClock.elapsedRealtime()

@@ -350,6 +350,19 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
         localSettings(JSONObject().put("mode", "auto").put("theme", "").put("header", true).put("screen", JSONObject().put("density", 0)))
     }
     val (advCard, aBox) = card(I18n.s(R.string.settings_advanced), "mdi:cog-outline")
+    // ab 3.2.1b4 (#21): Android-Tablets – Display wirklich aus (Geräteadministrator per Dialog) und Akku-Optimierung
+    if (Screen.generic) {
+        infoRow(aBox, "mdi:monitor-off", I18n.s(R.string.settings_real_off),
+            { I18n.s(if (AdminReceiver.active(this)) R.string.settings_state_active else R.string.settings_state_inactive) }) {
+            if (!AdminReceiver.active(this)) Screen.requestAdmin(this, I18n.s(R.string.settings_real_off_explanation))
+            else HaDialog.confirm(this, I18n.s(R.string.settings_real_off_drop_question), I18n.s(R.string.settings_real_off_drop_message),
+                I18n.s(R.string.settings_real_off_drop)) { Screen.dropAdmin(this); refreshers.forEach { it() } }
+        }
+        infoRow(aBox, "mdi:battery-heart-variant", I18n.s(R.string.settings_battery_opt),
+            { I18n.s(if (Screen.batteryUnrestricted(this)) R.string.settings_battery_unrestricted else R.string.settings_battery_optimized) }) {
+            if (!Screen.batteryUnrestricted(this)) Screen.requestBatteryUnrestricted(this)
+        }
+    }
     // ab 2.43 (#28): standard Android settings (Wi-Fi, sound, date …) without leaving the launcher for good; back returns
     actionRow(aBox, "mdi:android", I18n.s(R.string.settings_android_settings), I18n.s(R.string.settings_open)) { openAndroidSettings() }
     switchRow(aBox, "mdi:android-debug-bridge", I18n.s(R.string.settings_adb), { AdbCtl.enabled(ctx) }) { on ->

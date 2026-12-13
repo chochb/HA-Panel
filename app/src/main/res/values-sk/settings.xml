@@ -84,6 +84,16 @@
     <string name="settings_reboot_display" formatted="false">Reštartovať displej</string>
     <string name="settings_reboot_question" formatted="false">Reštartovať displej?</string>
     <string name="settings_reboot_message" formatted="false">Celé zariadenie sa reštartuje. HA Panel sa potom spustí automaticky.</string>
+    <string name="settings_real_off" formatted="false">Naozaj vypínať displej</string>
+    <string name="settings_state_active" formatted="false">Zap.</string>
+    <string name="settings_state_inactive" formatted="false">Vyp.</string>
+    <string name="settings_real_off_explanation" formatted="false">Keď obrazovka zhasne, HA Panel displej naozaj vypne namiesto toho, aby ho len stmavil. Android to dovolí len s povolením „Uzamknúť obrazovku“.</string>
+    <string name="settings_real_off_drop_question" formatted="false">Prestať vypínať displej?</string>
+    <string name="settings_real_off_drop_message" formatted="false">HA Panel povolenie vráti; „vypnuté“ bude len stmavovať.</string>
+    <string name="settings_real_off_drop" formatted="false">Prestať</string>
+    <string name="settings_battery_opt" formatted="false">Optimalizácia batérie</string>
+    <string name="settings_battery_unrestricted" formatted="false">Bez obmedzení</string>
+    <string name="settings_battery_optimized" formatted="false">Optimalizovaná</string>
     <string name="reboot_running" formatted="false">Displej sa reštartuje …</string>
     <string name="reboot_allow_prompt" formatted="false">Povoľte ladenie USB na displeji (zaškrtnite „Vždy povoliť“), aby sa reštart vykonal.</string>
     <string name="reboot_failed" formatted="false">Reštart displeja zlyhal: %1$s</string>

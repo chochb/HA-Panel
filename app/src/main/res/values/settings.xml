@@ -84,6 +84,16 @@
     <string name="settings_reboot_display" formatted="false">Restart display</string>
     <string name="settings_reboot_question" formatted="false">Restart display?</string>
     <string name="settings_reboot_message" formatted="false">The whole device restarts. HA Panel starts again automatically.</string>
+    <string name="settings_real_off" formatted="false">Turn the display off</string>
+    <string name="settings_state_active" formatted="false">On</string>
+    <string name="settings_state_inactive" formatted="false">Off</string>
+    <string name="settings_real_off_explanation" formatted="false">When the screen goes off, HA Panel switches the display off for real instead of only darkening it. Android only allows this as “Lock the screen” permission.</string>
+    <string name="settings_real_off_drop_question" formatted="false">Stop turning the display off?</string>
+    <string name="settings_real_off_drop_message" formatted="false">HA Panel gives the permission back; “off” then only darkens the screen.</string>
+    <string name="settings_real_off_drop" formatted="false">Stop</string>
+    <string name="settings_battery_opt" formatted="false">Battery optimisation</string>
+    <string name="settings_battery_unrestricted" formatted="false">Unrestricted</string>
+    <string name="settings_battery_optimized" formatted="false">Optimised</string>
     <string name="reboot_running" formatted="false">Restarting display …</string>
     <string name="reboot_allow_prompt" formatted="false">Allow USB debugging on the display (tick “Always allow”) so the restart can run.</string>
     <string name="reboot_failed" formatted="false">Display restart failed: %1$s</string>

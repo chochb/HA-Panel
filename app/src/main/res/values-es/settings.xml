@@ -84,6 +84,16 @@
     <string name="settings_reboot_display" formatted="false">Reiniciar pantalla</string>
     <string name="settings_reboot_question" formatted="false">¿Reiniciar la pantalla?</string>
     <string name="settings_reboot_message" formatted="false">Se reinicia todo el dispositivo. HA Panel se inicia de nuevo automáticamente.</string>
+    <string name="settings_real_off" formatted="false">Apagar la pantalla de verdad</string>
+    <string name="settings_state_active" formatted="false">Activado</string>
+    <string name="settings_state_inactive" formatted="false">Desactivado</string>
+    <string name="settings_real_off_explanation" formatted="false">Cuando la pantalla se apaga, HA Panel la apaga de verdad en lugar de solo oscurecerla. Android solo lo permite con el permiso «Bloquear la pantalla».</string>
+    <string name="settings_real_off_drop_question" formatted="false">¿Dejar de apagar la pantalla?</string>
+    <string name="settings_real_off_drop_message" formatted="false">HA Panel devuelve el permiso; «apagada» solo oscurecerá.</string>
+    <string name="settings_real_off_drop" formatted="false">Dejar</string>
+    <string name="settings_battery_opt" formatted="false">Optimización de batería</string>
+    <string name="settings_battery_unrestricted" formatted="false">Sin restricciones</string>
+    <string name="settings_battery_optimized" formatted="false">Optimizada</string>
     <string name="reboot_running" formatted="false">Reiniciando pantalla …</string>
     <string name="reboot_allow_prompt" formatted="false">Permite la depuración USB en la pantalla (marca «Permitir siempre») para que se ejecute el reinicio.</string>
     <string name="reboot_failed" formatted="false">Error al reiniciar la pantalla: %1$s</string>

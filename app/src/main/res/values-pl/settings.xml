@@ -84,6 +84,16 @@
     <string name="settings_reboot_display" formatted="false">Uruchom ponownie wyświetlacz</string>
     <string name="settings_reboot_question" formatted="false">Uruchomić ponownie wyświetlacz?</string>
     <string name="settings_reboot_message" formatted="false">Całe urządzenie uruchomi się ponownie. HA Panel uruchomi się potem automatycznie.</string>
+    <string name="settings_real_off" formatted="false">Naprawdę wyłączaj ekran</string>
+    <string name="settings_state_active" formatted="false">Wł.</string>
+    <string name="settings_state_inactive" formatted="false">Wył.</string>
+    <string name="settings_real_off_explanation" formatted="false">Gdy ekran gaśnie, HA Panel naprawdę wyłącza wyświetlacz zamiast go tylko przyciemniać. Android pozwala na to tylko z uprawnieniem „Blokowanie ekranu”.</string>
+    <string name="settings_real_off_drop_question" formatted="false">Przestać wyłączać ekran?</string>
+    <string name="settings_real_off_drop_message" formatted="false">HA Panel odda uprawnienie; „wyłączony” będzie tylko przyciemniał.</string>
+    <string name="settings_real_off_drop" formatted="false">Przestań</string>
+    <string name="settings_battery_opt" formatted="false">Optymalizacja baterii</string>
+    <string name="settings_battery_unrestricted" formatted="false">Bez ograniczeń</string>
+    <string name="settings_battery_optimized" formatted="false">Zoptymalizowana</string>
     <string name="reboot_running" formatted="false">Ponowne uruchamianie wyświetlacza …</string>
     <string name="reboot_allow_prompt" formatted="false">Zezwól na debugowanie USB na wyświetlaczu (zaznacz „Zawsze zezwalaj”), aby wykonać ponowne uruchomienie.</string>
     <string name="reboot_failed" formatted="false">Nie udało się uruchomić ponownie wyświetlacza: %1$s</string>
