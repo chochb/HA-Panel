@@ -115,6 +115,77 @@ object HomeiiFlow {
             str(n, "repeat_mode").ifEmpty { "off" }, n.optInt("items_count", items.size))
     }
 
+    // ---------------- Bibliothek / Suche (Welle 2) ----------------
+
+    /** Medienobjekt aus library/get, search/get oder ma/command (Detail-Listen). */
+    class MItem(val id: String, val provider: String, val name: String, val sub: String, val uri: String, val type: String,
+                val image: String?, val favorite: Boolean, val duration: Double, val disc: Int, val track: Int)
+
+    /** Reiter der Bibliothek (media_type wie Music Assistant), Standard-Reihenfolge des Originals. */
+    val LIB_TABS = listOf("playlist", "artist", "album", "track", "radio", "podcast")
+
+    /** mobile_library_tabs (library_playlists …) → Reiter + ob „Favoriten“ (library_liked) angeboten wird. */
+    fun libTabs(card: JSONObject): Pair<List<String>, Boolean> {
+        val raw = list(card, "mobile_library_tabs")
+        if (raw.isEmpty()) return LIB_TABS to true
+        val tabs = raw.mapNotNull { s ->
+            when (s.removePrefix("library_")) {
+                "playlists" -> "playlist"; "artists" -> "artist"; "albums" -> "album"; "tracks" -> "track"
+                "radio" -> "radio"; "podcasts" -> "podcast"; "audiobooks" -> "audiobook"; else -> null
+            }
+        }.distinct()
+        return tabs.ifEmpty { LIB_TABS } to ("library_liked" in raw)
+    }
+
+    /** Reihenfolge der Suchgruppen. */
+    val SEARCH_GROUPS = listOf("tracks", "artists", "albums", "playlists", "radio", "podcasts", "audiobooks")
+
+    fun mitem(o: JSONObject?): MItem? {
+        if (o == null) return null
+        val uri = str(o, "uri").ifEmpty { return null }
+        val type = str(o, "media_type").ifEmpty { uri.substringAfter("://").substringBefore('/') }
+        val md = o.optJSONObject("metadata")
+        val img = str(md, "homeii_artwork_url").ifEmpty { str(o, "homeii_artwork_url") }.ifEmpty { str(o, "image") }
+            .ifEmpty { md?.optJSONArray("images")?.optJSONObject(0)?.let { str(it, "homeii_artwork_url") }.orEmpty() }.ifEmpty { null }
+        val artists = o.optJSONArray("artists")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.let { x -> str(x, "name") } } }
+            .orEmpty().filter { it.isNotEmpty() }
+        val sub = when (type) {
+            "track" -> (artists + listOfNotNull(o.optJSONObject("album")?.let { str(it, "name") }?.takeIf { it.isNotEmpty() })).joinToString(" · ")
+            "album" -> (artists + listOfNotNull(o.optInt("year", 0).takeIf { it > 0 }?.toString())).joinToString(" · ")
+            "playlist" -> str(o, "owner")
+            "podcast", "audiobook" -> str(o, "publisher").ifEmpty { artists.joinToString(", ") }
+            else -> artists.joinToString(", ")
+        }
+        val name = str(o, "name") + str(o, "version").takeIf { it.isNotEmpty() && type == "album" }?.let { " ($it)" }.orEmpty()
+        return MItem(str(o, "item_id"), str(o, "provider"), name, sub, uri, type, img, o.optBoolean("favorite"),
+            o.optDouble("duration", 0.0).takeIf { !it.isNaN() } ?: 0.0, o.optInt("disc_number", 0), o.optInt("track_number", 0))
+    }
+
+    fun mitems(a: JSONArray?): List<MItem> = if (a == null) emptyList() else (0 until a.length()).mapNotNull { mitem(a.optJSONObject(it)) }
+
+    /** library/get → items. */
+    fun parseLibrary(result: JSONObject?): List<MItem> = mitems(result?.optJSONArray("items"))
+
+    /** search/get → Gruppen in fester Reihenfolge (leere weg). */
+    fun parseSearch(result: JSONObject?): List<Pair<String, List<MItem>>> {
+        val g = result?.optJSONObject("groups") ?: result?.optJSONObject("data") ?: return emptyList()
+        return SEARCH_GROUPS.mapNotNull { k -> mitems(g.optJSONArray(k)).takeIf { it.isNotEmpty() }?.let { k to it } }
+    }
+
+    /** ma/command-Antwort (data = Liste); Titel eines Albums nach CD/Titelnummer. */
+    fun parseDetail(result: JSONObject?, sortTracks: Boolean): List<MItem> {
+        val l = mitems(result?.optJSONArray("data") ?: result?.optJSONArray("result"))
+        return if (sortTracks) l.sortedWith(compareBy({ it.disc }, { it.track })) else l
+    }
+
+    /** Befehl für die Detailliste eines Eintrags (null = direkt abspielen). */
+    fun detailCommand(m: MItem): String? = when (m.type) {
+        "album" -> "music/albums/album_tracks"
+        "playlist" -> "music/playlists/playlist_tracks"
+        "artist" -> "music/artists/artist_albums"
+        else -> null
+    }
+
     /** Wiederholen wie das Original: off → all → one → off. */
     fun nextRepeat(r: String): String = when (r) { "off" -> "all"; "all" -> "one"; else -> "off" }
 
@@ -196,6 +267,23 @@ object HomeiiFlow {
             "it" to "HOMEii Flow Engine non è disponibile. Installa e configura l'integrazione in Home Assistant.",
             "pl" to "HOMEii Flow Engine jest niedostępny. Zainstaluj i skonfiguruj integrację w Home Assistant.",
             "sk" to "HOMEii Flow Engine nie je dostupný. Nainštalujte a nastavte integráciu v Home Assistant."),
+        "library" to mapOf("en" to "Library", "de" to "Bibliothek", "fr" to "Bibliothèque", "nl" to "Bibliotheek", "es" to "Biblioteca", "it" to "Libreria", "pl" to "Biblioteka", "sk" to "Knižnica"),
+        "search" to mapOf("en" to "Search", "de" to "Suche", "fr" to "Recherche", "nl" to "Zoeken", "es" to "Buscar", "it" to "Cerca", "pl" to "Szukaj", "sk" to "Hľadať"),
+        "search_hint" to mapOf("en" to "Artists, albums, tracks …", "de" to "Künstler, Alben, Titel …", "fr" to "Artistes, albums, titres…", "nl" to "Artiesten, albums, nummers…", "es" to "Artistas, álbumes, canciones…", "it" to "Artisti, album, brani…", "pl" to "Wykonawcy, albumy, utwory…", "sk" to "Interpreti, albumy, skladby…"),
+        "nothing_found" to mapOf("en" to "Nothing found", "de" to "Nichts gefunden", "fr" to "Aucun résultat", "nl" to "Niets gevonden", "es" to "Sin resultados", "it" to "Nessun risultato", "pl" to "Nic nie znaleziono", "sk" to "Nič sa nenašlo"),
+        "favorites" to mapOf("en" to "Favorites", "de" to "Favoriten", "fr" to "Favoris", "nl" to "Favorieten", "es" to "Favoritos", "it" to "Preferiti", "pl" to "Ulubione", "sk" to "Obľúbené"),
+        "t_playlist" to mapOf("en" to "Playlists", "de" to "Playlists", "fr" to "Playlists", "nl" to "Afspeellijsten", "es" to "Listas", "it" to "Playlist", "pl" to "Playlisty", "sk" to "Playlisty"),
+        "t_album" to mapOf("en" to "Albums", "de" to "Alben", "fr" to "Albums", "nl" to "Albums", "es" to "Álbumes", "it" to "Album", "pl" to "Albumy", "sk" to "Albumy"),
+        "t_artist" to mapOf("en" to "Artists", "de" to "Künstler", "fr" to "Artistes", "nl" to "Artiesten", "es" to "Artistas", "it" to "Artisti", "pl" to "Wykonawcy", "sk" to "Interpreti"),
+        "t_track" to mapOf("en" to "Tracks", "de" to "Titel", "fr" to "Titres", "nl" to "Nummers", "es" to "Canciones", "it" to "Brani", "pl" to "Utwory", "sk" to "Skladby"),
+        "t_radio" to mapOf("en" to "Radio", "de" to "Radio", "fr" to "Radio", "nl" to "Radio", "es" to "Radio", "it" to "Radio", "pl" to "Radio", "sk" to "Rádio"),
+        "t_podcast" to mapOf("en" to "Podcasts", "de" to "Podcasts", "fr" to "Podcasts", "nl" to "Podcasts", "es" to "Podcasts", "it" to "Podcast", "pl" to "Podcasty", "sk" to "Podcasty"),
+        "t_audiobook" to mapOf("en" to "Audiobooks", "de" to "Hörbücher", "fr" to "Livres audio", "nl" to "Luisterboeken", "es" to "Audiolibros", "it" to "Audiolibri", "pl" to "Audiobooki", "sk" to "Audioknihy"),
+        "play_add" to mapOf("en" to "Add to queue", "de" to "Hinten anfügen", "fr" to "Ajouter à la file", "nl" to "Achteraan toevoegen", "es" to "Añadir a la cola", "it" to "Aggiungi alla coda", "pl" to "Dodaj do kolejki", "sk" to "Pridať na koniec"),
+        "play_replace" to mapOf("en" to "Replace queue", "de" to "Warteschlange ersetzen", "fr" to "Remplacer la file", "nl" to "Wachtrij vervangen", "es" to "Reemplazar cola", "it" to "Sostituisci coda", "pl" to "Zastąp kolejkę", "sk" to "Nahradiť poradie"),
+        "radio_mode" to mapOf("en" to "Start radio", "de" to "Radio starten", "fr" to "Lancer la radio", "nl" to "Radio starten", "es" to "Iniciar radio", "it" to "Avvia radio", "pl" to "Uruchom radio", "sk" to "Spustiť rádio"),
+        "fav_add" to mapOf("en" to "Add to favorites", "de" to "Zu Favoriten", "fr" to "Ajouter aux favoris", "nl" to "Aan favorieten toevoegen", "es" to "Añadir a favoritos", "it" to "Aggiungi ai preferiti", "pl" to "Dodaj do ulubionych", "sk" to "Pridať k obľúbeným"),
+        "fav_remove" to mapOf("en" to "Remove from favorites", "de" to "Aus Favoriten entfernen", "fr" to "Retirer des favoris", "nl" to "Uit favorieten verwijderen", "es" to "Quitar de favoritos", "it" to "Rimuovi dai preferiti", "pl" to "Usuń z ulubionych", "sk" to "Odstrániť z obľúbených"),
         "loading" to mapOf("en" to "Loading…", "de" to "Lädt …", "fr" to "Chargement…", "nl" to "Laden…", "es" to "Cargando…", "it" to "Caricamento…", "pl" to "Ładowanie…", "sk" to "Načítava sa…"),
         "no_players" to mapOf("en" to "No Music Assistant players", "de" to "Keine Music-Assistant-Player", "fr" to "Aucun lecteur Music Assistant", "nl" to "Geen Music Assistant-spelers", "es" to "Sin reproductores de Music Assistant", "it" to "Nessun lettore Music Assistant", "pl" to "Brak odtwarzaczy Music Assistant", "sk" to "Žiadne prehrávače Music Assistant"),
     )

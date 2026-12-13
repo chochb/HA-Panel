@@ -63,7 +63,7 @@ object HomeiiFlowCard : CardType {
                   "player_order_entity_6", "player_order_entity_7", "player_order_entity_8", "player_order_entity_9",
                   "player_order_entity_10", "player_order_entity_11", "player_order_entity_12", "player_order_entity_13",
                   "player_order_entity_14", "player_order_entity_15", "player_order_entity_16", "player_order_entity_17",
-                  "player_order_entity_18", "player_order_entity_19", "player_order_entity_20"],
+                  "player_order_entity_18", "player_order_entity_19", "player_order_entity_20", "mobile_library_tabs"],
               "partial": {
                 "player_design": {"en": "Always the immersive player layout", "de": "Immer die immersive Player-Ansicht"}
               },
@@ -79,7 +79,7 @@ object HomeiiFlowCard : CardType {
                   "mobile_home_shortcut", "mobile_home_shortcut_path", "mobile_volume_mode", "mobile_mic_mode",
                   "voice_assistant_enabled", "voice_assistant_mode", "voice_assistant_agent_id",
                   "voice_assistant_speak_feedback", "flow_assistant_response_timeout_ms", "flow_assistant_listen_timeout_ms",
-                  "flow_assistant_auto_close_ms", "mobile_library_tabs", "mobile_main_bar_items", "show_empty_quick_shelf",
+                  "flow_assistant_auto_close_ms", "mobile_main_bar_items", "show_empty_quick_shelf",
                   "mobile_quick_actions", "mobile_swipe_mode", "mobile_radio_source_mode", "mobile_radio_browser_country",
                   "mobile_announcement_presets", "mobile_announcement_volume", "announcement_tts_entity",
                   "announcement_dictation_mode", "announcement_assist_pipeline", "radio_shortcuts_enabled",
@@ -120,6 +120,7 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
     private val RAD = ctx.dpf(28f)
     private val WHITE = Color.WHITE
     private val DIM = 0xB3FFFFFF.toInt()
+    private val PAGE = 60
     private var accent: Int = C.PRIMARY
 
     // ---------------- Daten ----------------
@@ -491,7 +492,11 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
         volPill.addView(muteBtn, LinearLayout.LayoutParams(ctx.dpi(44), ctx.dpi(44)))
         column.addView(volPill, LinearLayout.LayoutParams(-1, ctx.dpi(66)).apply { topMargin = ctx.dpi(12) })
         column.addView(divider, LinearLayout.LayoutParams(-1, ctx.dpi(1)).apply { topMargin = ctx.dpi(12) })
-        bar.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
+        bar.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            addView(roundButton("mdi:music-box-multiple-outline", 48, 26, 0, WHITE, HomeiiFlow.tr("library")) { openScreen("library") }, LinearLayout.LayoutParams(ctx.dpi(52), ctx.dpi(52)))
+            addView(roundButton("mdi:magnify", 48, 26, 0, WHITE, HomeiiFlow.tr("search")) { openScreen("search") }, LinearLayout.LayoutParams(ctx.dpi(52), ctx.dpi(52)).apply { marginStart = ctx.dpi(6) })
+        }, LinearLayout.LayoutParams(0, -1, 1f))
         bar.addView(actionsBtn, LinearLayout.LayoutParams(ctx.dpi(76), ctx.dpi(56)))
         bar.addView(FrameLayout(ctx).apply { addView(chip, LayoutParams(-2, ctx.dpi(44), Gravity.CENTER)) }, LinearLayout.LayoutParams(0, -1, 1f))
         column.addView(bar, LinearLayout.LayoutParams(-1, ctx.dpi(60)))
@@ -862,17 +867,25 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
         screenKind = kind
         screen.visibility = VISIBLE
         main.visibility = INVISIBLE
-        screenIcon.set(if (kind == "queue") "mdi:playlist-play" else "mdi:speaker", accent, false)
-        screenTitle.text = HomeiiFlow.tr(if (kind == "queue") "queue" else "players")
+        val (ic, ti) = when (kind) {
+            "queue" -> "mdi:playlist-play" to "queue"
+            "library" -> "mdi:music-box-multiple-outline" to "library"
+            "search" -> "mdi:magnify" to "search"
+            else -> "mdi:speaker" to "players"
+        }
+        screenIcon.set(ic, accent, false)
+        screenTitle.text = HomeiiFlow.tr(ti)
         screenBody.removeAllViews()
         when (kind) {
             "queue" -> { buildQueue(); renderQueue(); loadQueue() }
             "players" -> { renderPlayers(); loadPlayers(true) }
+            "library", "search" -> buildMedia(kind == "search")
         }
         renderScreenBar()
     }
 
     private fun closeScreen() {
+        hideKeyboard()
         screenKind = null
         screen.visibility = GONE
         screenBody.removeAllViews()
@@ -986,6 +999,279 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
             true
         }
         m.show()
+    }
+
+    // ---------------- Bibliothek und Suche (Welle 2) ----------------
+
+    /** Zeile der Medienliste: Überschrift (Suchgruppe / Detailkopf) oder Eintrag. */
+    private class MRow(val header: String? = null, val item: HomeiiFlow.MItem? = null, val container: HomeiiFlow.MItem? = null)
+
+    private var mSearch = false
+    private val libTabs = HomeiiFlow.libTabs(card)
+    private var mTab = libTabs.first.first()
+    private var mFav = false
+    private var mQuery = ""
+    private var mRows: List<MRow> = emptyList()
+    private var mOffset = 0
+    private var mMore = false
+    private var mLoading = false
+    private var mSeq = 0
+    /** Drill-down: Stapel geöffneter Einträge (Künstler → Album). */
+    private val mStack = ArrayList<HomeiiFlow.MItem>()
+    private val mList by lazy { innerList() }
+    private val mEmpty = text(15f, 500).apply {
+        gravity = Gravity.CENTER; setPadding(ctx.dpi(18), ctx.dpi(12), ctx.dpi(18), ctx.dpi(12))
+        background = GradientDrawable().apply { setColor(0x26000000); cornerRadius = ctx.dpf(24f); setStroke(ctx.dpi(1), 0x26FFFFFF) }
+    }
+    private val mTop = FrameLayout(ctx)
+    private val mAdapter = object : BaseAdapter() {
+        override fun getCount() = mRows.size
+        override fun getItem(i: Int) = mRows[i]
+        override fun getItemId(i: Int) = i.toLong()
+        override fun getViewTypeCount() = 2
+        override fun getItemViewType(i: Int) = if (mRows[i].header != null) 0 else 1
+        override fun getView(i: Int, convert: View?, parent: ViewGroup?): View = mediaRow(mRows[i], convert)
+    }
+    private var searchField: android.widget.EditText? = null
+    private val searchRun = Runnable { runSearch() }
+
+    private fun buildMedia(search: Boolean) {
+        mSearch = search
+        mStack.clear(); mRows = emptyList()
+        val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        box.addView(mTop, LinearLayout.LayoutParams(-1, -2))
+        val listBox = FrameLayout(ctx)
+        mList.adapter = mAdapter
+        mList.setOnScrollListener(object : android.widget.AbsListView.OnScrollListener {
+            override fun onScrollStateChanged(v: android.widget.AbsListView?, s: Int) {}
+            override fun onScroll(v: android.widget.AbsListView?, first: Int, visible: Int, total: Int) {
+                if (!mSearch && mStack.isEmpty() && mMore && !mLoading && total > 0 && first + visible >= total - 6) loadLibrary(false)
+            }
+        })
+        listBox.addView(mList, LayoutParams(-1, -1).apply { setMargins(ctx.dpi(10), 0, ctx.dpi(10), ctx.dpi(8)) })
+        listBox.addView(mEmpty, LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = ctx.dpi(16) })
+        box.addView(listBox, LinearLayout.LayoutParams(-1, 0, 1f))
+        screenBody.addView(box, LayoutParams(-1, -1))
+        renderMediaTop()
+        if (search) { renderMedia(); searchField?.let { f -> f.requestFocus(); showKeyboard(f) } } else loadLibrary(true)
+    }
+
+    /** Kopf: Reiter + Favoriten (Bibliothek), Suchfeld (Suche) oder Zurück-Zeile (Drill-down). */
+    private fun renderMediaTop() {
+        mTop.removeAllViews()
+        val pad = ctx.dpi(14)
+        val open = mStack.lastOrNull()
+        if (open != null) {
+            mTop.addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(pad, ctx.dpi(10), pad, ctx.dpi(6))
+                addView(LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    setPadding(ctx.dpi(6), 0, ctx.dpi(14), 0); background = ripple(0x1AFFFFFF, ctx.dpf(20f), 0x26FFFFFF)
+                    addView(icon("mdi:chevron-left", 22), LinearLayout.LayoutParams(-2, -2))
+                    addView(text(14f, 600).apply { text = mStack.getOrNull(mStack.size - 2)?.name ?: HomeiiFlow.tr(if (mSearch) "search" else "t_$mTab") },
+                        LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(4) })
+                    setOnClickListener { mStack.removeAt(mStack.size - 1); renderMediaTop(); if (mStack.isEmpty()) { if (mSearch) runSearch() else loadLibrary(true) } else loadDetail() }
+                }, LinearLayout.LayoutParams(-2, ctx.dpi(40)))
+            }, LayoutParams(-1, -2))
+            return
+        }
+        if (mSearch) {
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(ctx.dpi(14), 0, ctx.dpi(4), 0); background = glass(ctx.dpf(22f), 0.08f)
+            }
+            row.addView(icon("mdi:magnify", 22, DIM), LinearLayout.LayoutParams(-2, -2))
+            val f = (searchField ?: android.widget.EditText(ctx).also { searchField = it }).apply {
+                (parent as? ViewGroup)?.removeView(this)
+                background = null; setTextColor(WHITE); setHintTextColor(0x80FFFFFF.toInt()); hint = HomeiiFlow.tr("search_hint")
+                setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f); typeface = Theme.typeface(500); isSingleLine = true
+                imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+                setOnEditorActionListener { _, _, _ -> removeCallbacks(searchRun); runSearch(); hideKeyboard(); true }
+            }
+            if (f.tag == null) {
+                f.tag = "w"
+                f.addTextChangedListener(object : android.text.TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                    override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                    override fun afterTextChanged(s: android.text.Editable?) { removeCallbacks(searchRun); postDelayed(searchRun, 450) }
+                })
+            }
+            row.addView(f, LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = ctx.dpi(8) })
+            row.addView(roundButton("mdi:close", 40, 20, 0, DIM, "×") { f.setText(""); f.requestFocus(); showKeyboard(f) }, LinearLayout.LayoutParams(ctx.dpi(40), ctx.dpi(40)))
+            mTop.addView(row, LayoutParams(-1, ctx.dpi(46)).apply { setMargins(pad, ctx.dpi(10), pad, ctx.dpi(6)) })
+            return
+        }
+        val chips = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(pad, ctx.dpi(10), pad, ctx.dpi(6)) }
+        fun chip(label: String, iconName: String?, on: Boolean, click: () -> Unit) = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(14), 0, ctx.dpi(14), 0)
+            background = ripple(if (on) HaUi.alpha(accent, 0.30f) else 0x14FFFFFF, ctx.dpf(18f), if (on) HaUi.alpha(accent, 0.7f) else 0x26FFFFFF)
+            if (iconName != null) addView(icon(iconName, 18, if (on) WHITE else DIM), LinearLayout.LayoutParams(-2, -2))
+            if (label.isNotEmpty()) addView(text(14f, if (on) 700 else 500, if (on) WHITE else DIM).apply { text = label },
+                LinearLayout.LayoutParams(-2, -2).apply { if (iconName != null) marginStart = ctx.dpi(6) })
+            setOnClickListener { click() }
+        }
+        if (libTabs.second) chips.addView(chip("", if (mFav) "mdi:heart" else "mdi:heart-outline", mFav) { mFav = !mFav; renderMediaTop(); loadLibrary(true) }
+            .apply { contentDescription = HomeiiFlow.tr("favorites") }, LinearLayout.LayoutParams(-2, ctx.dpi(36)).apply { marginEnd = ctx.dpi(8) })
+        for (tab in libTabs.first) chips.addView(chip(HomeiiFlow.tr("t_$tab"), null, tab == mTab) { if (mTab != tab) { mTab = tab; renderMediaTop(); loadLibrary(true) } },
+            LinearLayout.LayoutParams(-2, ctx.dpi(36)).apply { marginEnd = ctx.dpi(8) })
+        val hs = object : android.widget.HorizontalScrollView(ctx) {
+            override fun dispatchTouchEvent(e: MotionEvent): Boolean { parent?.requestDisallowInterceptTouchEvent(true); return super.dispatchTouchEvent(e) }
+        }.apply { isHorizontalScrollBarEnabled = false; overScrollMode = OVER_SCROLL_NEVER; addView(chips) }
+        mTop.addView(hs, LayoutParams(-1, -2))
+        post { val i = libTabs.first.indexOf(mTab) + (if (libTabs.second) 1 else 0); chips.getChildAt(i)?.let { c -> hs.smoothScrollTo((c.left - pad).coerceAtLeast(0), 0) } }
+    }
+
+    private fun renderMedia(loading: Boolean = false) {
+        mEmpty.text = when {
+            loading -> HomeiiFlow.tr("loading")
+            mSearch && mStack.isEmpty() && mQuery.length < 2 -> HomeiiFlow.tr("search_hint")
+            else -> HomeiiFlow.tr("nothing_found")
+        }
+        mEmpty.visibility = if (mRows.isEmpty()) VISIBLE else GONE
+        mAdapter.notifyDataSetChanged()
+    }
+
+    private fun loadLibrary(reset: Boolean) {
+        if (reset) { mOffset = 0; mRows = emptyList(); mMore = false; mList.setSelection(0) }
+        val seq = ++mSeq
+        mLoading = true
+        renderMedia(loading = mRows.isEmpty())
+        val d = JSONObject().put("media_type", mTab).put("limit", PAGE).put("offset", mOffset).put("compact", true)
+        if (mFav) d.put("favorite", true)
+        if (mTab == "track") d.put("order_by", "name")
+        req("library/get", d) { _, r ->
+            if (seq != mSeq || screenKind != "library") return@req
+            mLoading = false
+            val items = HomeiiFlow.parseLibrary(r)
+            mRows = mRows + items.map { MRow(item = it) }
+            mOffset += items.size
+            mMore = items.size >= PAGE
+            renderMedia()
+        }
+    }
+
+    private fun runSearch() {
+        if (screenKind != "search" || mStack.isNotEmpty()) return
+        mQuery = searchField?.text?.toString()?.trim().orEmpty()
+        val seq = ++mSeq
+        if (mQuery.length < 2) { mRows = emptyList(); renderMedia(); return }
+        renderMedia(loading = true)
+        req("search/get", JSONObject().put("query", mQuery).put("limit", 8)) { _, r ->
+            if (seq != mSeq || screenKind != "search" || mStack.isNotEmpty()) return@req
+            mRows = HomeiiFlow.parseSearch(r).flatMap { (g, l) -> listOf(MRow(header = HomeiiFlow.tr("t_" + g.removeSuffix("s")))) + l.map { MRow(item = it) } }
+            mList.setSelection(0)
+            renderMedia()
+        }
+    }
+
+    /** Einträge mit Detailliste (Album, Playlist, Künstler) öffnen statt abspielen. */
+    private fun openMedia(m: HomeiiFlow.MItem) {
+        if (HomeiiFlow.detailCommand(m) == null) { playMedia(m, "play"); return }
+        hideKeyboard()
+        mStack.add(m)
+        renderMediaTop()
+        loadDetail()
+    }
+
+    private fun loadDetail() {
+        val m = mStack.lastOrNull() ?: return
+        val cmd = HomeiiFlow.detailCommand(m) ?: return
+        val seq = ++mSeq
+        mRows = listOf(MRow(container = m)); mList.setSelection(0)
+        renderMedia(loading = true)
+        val args = JSONObject().put("item_id", m.id).put("provider_instance_id_or_domain", m.provider.ifEmpty { "library" })
+        req("ma/command", JSONObject().put("command", cmd).put("args", args)) { _, r ->
+            if (seq != mSeq || mStack.lastOrNull() !== m) return@req
+            mRows = listOf(MRow(container = m)) + HomeiiFlow.parseDetail(r, m.type == "album").map { MRow(item = it) }
+            renderMedia()
+            mEmpty.visibility = if (mRows.size <= 1) VISIBLE else GONE
+            mEmpty.text = HomeiiFlow.tr("nothing_found")
+        }
+    }
+
+    private fun playMedia(m: HomeiiFlow.MItem, enqueue: String, radio: Boolean = false) {
+        val pid = playerId ?: return
+        val d = JSONObject().put("player", pid).put("media_id", m.uri).put("media_type", m.type).put("enqueue", enqueue).put("media_name", m.name)
+        if (radio) d.put("radio_mode", true)
+        req("playback/play_media", d) { ok, _ ->
+            if (ok && enqueue in setOf("play", "replace")) { closeScreen(); loadQueue() } else refreshQueueSoon()
+        }
+    }
+
+    private fun mediaMenu(anchor: View, m: HomeiiFlow.MItem) {
+        val pm = PopupMenu(ctx, anchor)
+        val opts = ArrayList<Pair<String, () -> Unit>>()
+        opts += HomeiiFlow.tr("play_now") to { playMedia(m, "play") }
+        opts += HomeiiFlow.tr("play_next") to { playMedia(m, "next") }
+        opts += HomeiiFlow.tr("play_add") to { playMedia(m, "add") }
+        opts += HomeiiFlow.tr("play_replace") to { playMedia(m, "replace") }
+        if (m.type in setOf("track", "artist", "album", "playlist")) opts += HomeiiFlow.tr("radio_mode") to { playMedia(m, "play", radio = true) }
+        if (m.type != "radio" || m.uri.isNotEmpty()) opts += HomeiiFlow.tr(if (m.favorite) "fav_remove" else "fav_add") to {
+            req("favorites/set", JSONObject().put("favorite", !m.favorite).put("uri", m.uri)) { ok, _ -> if (ok) { if (mSearch && mStack.isEmpty()) runSearch() else if (mStack.isEmpty()) loadLibrary(true) else loadDetail() } }
+        }
+        opts.forEachIndexed { i, (l, _) -> pm.menu.add(0, i, i, l) }
+        pm.setOnMenuItemClickListener { mi -> opts[mi.itemId].second(); true }
+        pm.show()
+    }
+
+    private fun mediaRow(row: MRow, old: View?): View {
+        row.header?.let { h ->
+            val tv = (old as? TextView) ?: text(13f, 700, DIM).apply {
+                setPadding(ctx.dpi(10), ctx.dpi(14), ctx.dpi(10), ctx.dpi(6)); isAllCaps = true; letterSpacing = 0.06f
+                layoutParams = android.widget.AbsListView.LayoutParams(-1, -2)
+            }
+            tv.text = h
+            return tv
+        }
+        val head = row.container
+        val m = head ?: row.item!!
+        val big = head != null
+        val r = (old as? LinearLayout) ?: LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(ctx.dpi(8), ctx.dpi(6), ctx.dpi(4), ctx.dpi(6))
+        }
+        r.layoutParams = android.widget.AbsListView.LayoutParams(-1, ctx.dpi(if (big) 108 else 64))
+        r.removeAllViews()
+        r.background = ripple(if (big) 0x14FFFFFF else Color.TRANSPARENT, ctx.dpf(14f))
+        val sz = if (big) 92 else 48
+        val round = m.type == "artist"
+        val img = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setBackgroundColor(0x1AFFFFFF) }
+        rounded(img, if (round) ctx.dpf(sz / 2f) else ctx.dpf(if (big) 12f else 8f))
+        val box = FrameLayout(ctx)
+        box.addView(icon(typeIcon(m.type), if (big) 40 else 24, 0x66FFFFFF), LayoutParams(-2, -2, Gravity.CENTER))
+        box.addView(img, LayoutParams(-1, -1))
+        if (m.image != null) Images.load(m.image, img, ctx.dpi(sz)) else img.setBackgroundColor(Color.TRANSPARENT)
+        r.addView(box, LinearLayout.LayoutParams(ctx.dpi(sz), ctx.dpi(sz)))
+        r.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(text(if (big) 18f else 15f, if (big) 700 else 500, lines = if (big) 2 else 1).apply { text = m.name }, LinearLayout.LayoutParams(-1, -2))
+            if (m.sub.isNotEmpty()) addView(text(13f, 400, DIM).apply { text = m.sub }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(4) })
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(12); marginEnd = ctx.dpi(8) })
+        if (!big && m.favorite) r.addView(icon("mdi:heart", 16, accent), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = ctx.dpi(6) })
+        if (!big && m.duration > 0 && m.type == "track") r.addView(text(12f, 400, DIM).apply { text = HomeiiFlow.time(m.duration) }, LinearLayout.LayoutParams(-2, -2))
+        if (big && m.type != "artist") r.addView(roundButton("mdi:play", 52, 30, WHITE, 0xFF141414.toInt(), HomeiiFlow.tr("play_now")) { playMedia(m, "play") },
+            LinearLayout.LayoutParams(ctx.dpi(52), ctx.dpi(52)).apply { marginEnd = ctx.dpi(4) })
+        val more = roundButton("mdi:dots-vertical", 40, 22, 0, DIM, "…") {}
+        more.setOnClickListener { v -> mediaMenu(v, m) }
+        r.addView(more, LinearLayout.LayoutParams(ctx.dpi(40), ctx.dpi(40)))
+        if (big) { r.setOnClickListener(null); r.isClickable = false } else r.setOnClickListener { openMedia(m) }
+        r.setOnLongClickListener { v -> mediaMenu(v, m); true }
+        return r
+    }
+
+    private fun typeIcon(type: String) = when (type) {
+        "artist" -> "mdi:account-music"; "album" -> "mdi:album"; "playlist" -> "mdi:playlist-music"; "radio" -> "mdi:radio"
+        "podcast" -> "mdi:podcast"; "audiobook" -> "mdi:book-music"; else -> "mdi:music-note"
+    }
+
+    private fun showKeyboard(v: View) {
+        v.post { (ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)?.showSoftInput(v, 0) }
+    }
+
+    private fun hideKeyboard() {
+        val f = searchField ?: return
+        (ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)?.hideSoftInputFromWindow(f.windowToken, 0)
+        f.clearFocus()
     }
 
     // ---------------- Player ----------------
