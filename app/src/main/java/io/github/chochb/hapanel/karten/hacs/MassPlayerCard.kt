@@ -574,7 +574,7 @@ private class MassView(private val p: Panel, private val card: JSONObject, priva
             top.removeAllViews()
             val blur = if (expressive) scheme.primaryContainer else C.TILE
             top.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(HaUi.alpha(blur, 0.6f), HaUi.alpha(blur, 0.42f), HaUi.alpha(blur, 0.24f), HaUi.alpha(blur, 0f)))
+                intArrayOf(HaUi.alpha(blur, 0.78f), HaUi.alpha(blur, 0.62f), HaUi.alpha(blur, 0.36f), HaUi.alpha(blur, 0f)))
             val fg = if (expressive) scheme.onPrimaryContainer else C.TEXT
             if (!hid("header")) {
                 val sel = if (hid("player_selector") || ents.size < 2) null else iconButton("mdi:speaker", 36, 20, if (expressive) scheme.primaryContainer else over(C.TILE, C.TEXT, 0.08f), fg) { pickPlayer(it0()) }
@@ -604,6 +604,9 @@ private class MassView(private val p: Panel, private val card: JSONObject, priva
                 track = HaUi.alpha(if (expressive) scheme.onPrimaryContainer else C.TEXT, 0.25f); fill = if (expressive) scheme.primary else C.PRIMARY
                 alpha = if (act) 1f else 0f; isEnabled = act
             }, LinearLayout.LayoutParams(-1, ctx.dpi(20)).apply { topMargin = ctx.dpi(4) })
+            // Lesbarkeit auf hellen Covern: das Original legt einen Weichzeichner (backdrop-filter) unter den Kopf;
+            // hier ein weicher Schatten in der Kopffarbe hinter den Texten
+            for (v in listOf(nameView, artistView, titleView, timeView)) v.setShadowLayer(ctx.dpf(6f), 0f, 0f, HaUi.alpha(blur, 0.9f))
             top.addView(box, LinearLayout.LayoutParams(-1, -2))
         }
 
@@ -614,7 +617,7 @@ private class MassView(private val p: Panel, private val card: JSONObject, priva
             bottom.removeAllViews()
             val blur = if (expressive) scheme.primaryContainer else C.TILE
             bottom.background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-                intArrayOf(HaUi.alpha(blur, 0.6f), HaUi.alpha(blur, 0.42f), HaUi.alpha(blur, 0.24f), HaUi.alpha(blur, 0f)))
+                intArrayOf(HaUi.alpha(blur, 0.78f), HaUi.alpha(blur, 0.62f), HaUi.alpha(blur, 0.36f), HaUi.alpha(blur, 0f)))
             bottom.setPadding(ctx.dpi(12), ctx.dpi(24), ctx.dpi(12), ctx.dpi(10))
             val playingNow = s?.state == "playing"
             val f = feats()
@@ -998,6 +1001,7 @@ private class MassView(private val p: Panel, private val card: JSONObject, priva
         var searchTerm = ""
         var searchType = "track"
         var searchResult: List<MassPlayer.BItem>? = null
+        var searching = false
         val body = FrameLayout(ctx)
 
         inner class Level(val title: String, val items: List<MassPlayer.BItem>? = null, val collection: MassPlayer.BItem? = null)
@@ -1107,7 +1111,7 @@ private class MassView(private val p: Panel, private val card: JSONObject, priva
             when {
                 lvl?.collection != null -> collection(lvl.collection)
                 lvl?.items != null -> grid(lvl.items.map { cardFor(it) })
-                mode == "search" -> searchResult?.let { r -> if (r.isEmpty()) note("—") else grid(r.map { cardFor(it) }) } ?: note("")
+                mode == "search" -> searchResult?.let { r -> if (r.isEmpty()) note("—") else grid(r.map { cardFor(it) }) } ?: note(if (searching) MassPlayerCard.tr(ctx, "browser.loading") else "")
                 else -> {
                     load(mode)
                     val cs = cats[mode]
@@ -1153,10 +1157,11 @@ private class MassView(private val p: Panel, private val card: JSONObject, priva
         fun search() {
             val term = searchTerm.trim(); if (term.isEmpty()) return
             hideKeyboard()
+            searchResult = null; searching = true; if (mode == "search") render()
             withEntries { e ->
                 service("music_assistant", "search", JSONObject().put("config_entry_id", e.optString("music_assistant")).put("name", term)
                     .put("media_type", JSONArray().put(searchType)).put("limit", 20)) { r ->
-                    searchResult = MassPlayer.parseItems(r?.optJSONArray(MassPlayer.searchKey(searchType))); if (mode == "search") render()
+                    searchResult = MassPlayer.parseItems(r?.optJSONArray(MassPlayer.searchKey(searchType))); searching = false; if (mode == "search") render()
                 }
             }
         }
