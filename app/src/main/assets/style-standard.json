@@ -1,14 +1,19 @@
 {
   "version": 1,
   "card_mod_all": true,
-  "note": "Stil-Standard von HA Panel (Entscheidung 21.11.2026): eine Stil-Schicht fuer card_mod, Bubble-styles und Theme-CSS. Unterstuetzt wird nur, was hier steht; Unbekanntes meldet die Pruefung. Gelesen von App, Integration und hapanel-dev.",
+  "note": "Stil-Standard von HA Panel (Entscheidung 21.11.2026): eine Stil-Schicht fuer card_mod, Bubble-styles und Theme-CSS. Unterstuetzt wird nur, was hier steht; Unbekanntes meldet die Pruefung. @keyframes-Bloecke prueft die Integration nicht (Eigenschaften darin animiert die App, soweit lesbar). Gelesen von App, Integration und hapanel-dev.",
   "properties": ["--*", "background", "background-color", "color", "border", "border-width", "border-color", "border-style", "border-radius", "opacity", "box-shadow",
-                 "font-size", "font-weight", "backdrop-filter", "filter", "content"],
+                 "font-size", "font-weight", "backdrop-filter", "filter", "content",
+                 "animation", "animation-name", "animation-duration", "animation-timing-function", "animation-delay",
+                 "animation-iteration-count", "animation-direction", "animation-fill-mode", "animation-play-state"],
   "selectors": {
     "card_mod": {
       "ha-card": "Kartenflaeche",
       ":host": "Kartenelement (Variablen, vererbt)",
       "ha-state-icon": "Symbol",
+      "ha-tile-icon": "Symbol der Kachelkarte",
+      "ha-icon": "Symbol",
+      "mushroom-shape-icon": "Symbol der Mushroom-Karten",
       "ha-card::before": "Ebene ueber der Kartenflaeche"
     },
     "bubble": {

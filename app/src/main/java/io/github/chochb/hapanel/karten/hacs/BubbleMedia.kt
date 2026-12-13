@@ -162,8 +162,9 @@ object BubbleMedia {
 
             val iconCfg = card.optString("icon").ifEmpty { null }
             val coverOn = card.optBoolean("cover_background")
-            val showState = card.has("state_content") || card.optBoolean("show_state", false)
             val mediaContent = if (card.has("state_content")) content(card, "card", id) else null
+            // ab 3.2.1 (Int#41): state_content: [] blendet die Zustandszeile aus
+            val showState = if (card.has("state_content")) mediaContent != null else card.optBoolean("show_state", false)
             p.bind(id) {
                 val st = id?.let { p.state(it) }
                 val a = st?.attrs ?: JSONObject()

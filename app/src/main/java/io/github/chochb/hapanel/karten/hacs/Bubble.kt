@@ -183,7 +183,8 @@ object Bubble {
     internal fun content(c: JSONObject, kind: String, id: String?): List<String>? {
         c.opt("state_content")?.takeIf { it != JSONObject.NULL }?.let { sc ->
             val l = if (sc is JSONArray) (0 until sc.length()).map { sc.optString(it) } else listOf(sc.toString())
-            return l.map { it.trim() }.filter { it.isNotEmpty() }.map { TIME_ALIAS[it] ?: it }
+            // ab 3.2.1 (Int#41): leere Liste (Editor nach Abwählen aller Einträge) = keine Zustandszeile, nicht Standard
+            return l.map { it.trim() }.filter { it.isNotEmpty() }.map { TIME_ALIAS[it] ?: it }.ifEmpty { null }
         }
         val flags = listOf("show_state", "show_attribute", "attribute", "show_last_changed", "show_last_updated")
         val isState = kind == "card" && c.optString("button_type") == "state"
