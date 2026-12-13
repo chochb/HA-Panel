@@ -19,7 +19,7 @@ class TranslationResourcesTest {
                 val items = e.getElementsByTagName("item")
                 for (j in 0 until items.length) {
                     val item = items.item(j) as Element
-                    out["$name.${item.getAttribute("quantity")}"] = item.textContent
+                    out["$name#${item.getAttribute("quantity")}"] = item.textContent
                 }
             } else out[name] = e.textContent
         }
@@ -46,9 +46,10 @@ class TranslationResourcesTest {
             val base = messages("values", file)
             for (language in LanguageChoice.LANGUAGES.map { it.first } - "en") {
                 val translated = messages("values-$language", file)
-                assertEquals("$language/$file", base.keys, translated.keys)
+                // plurals: each language has its own quantities (sk: one/few/many/other), the names must match
+                assertEquals("$language/$file", base.keys.map { it.substringBefore('#') }.toSet(), translated.keys.map { it.substringBefore('#') }.toSet())
                 for ((key, value) in translated) assertEquals("$language/$file:$key",
-                    placeholders.findAll(base.getValue(key)).map { it.value }.sorted().toList(),
+                    placeholders.findAll(base[key] ?: base.getValue(key.substringBefore('#') + "#other")).map { it.value }.sorted().toList(),
                     placeholders.findAll(value).map { it.value }.sorted().toList())
             }
         }
