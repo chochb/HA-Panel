@@ -1,0 +1,1180 @@
+package io.github.chochb.hapanel
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Outline
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.ViewOutlineProvider
+import android.widget.BaseAdapter
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.PopupMenu
+import android.widget.ScrollView
+import android.widget.TextView
+import org.json.JSONArray
+import org.json.JSONObject
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * ab 3.2.2b1: HOMEii Music Flow (custom:homeii-music-flow, r11a/homeii-music-flow 6.2.0) nativ, Welle 1: immersiver
+ * Player (Cover-Hintergrund mit Farbe aus dem Cover, Cover mit Quell-Badge, Titel, Fortschritt, Zurück/Play/Weiter,
+ * Lautstärke-Pille mit Stumm), Aktionen-Fächer (Zufall, Wiederholen, Favorit, Warteschlange, Player, Gruppe,
+ * Übertragen), Player-Fächer zur Auswahl, Seiten „Warteschlange“ (Liste, Tippen spielt, Menü Als Nächstes / Hoch /
+ * Runter / Entfernen, Leeren) und „Player“ (Karten mit Lautstärke, Hierher verschieben, Gruppe).
+ * Daten wie im Original über die Integration HOMEii Flow Engine (WebSocket `homeii_flow/…`): players/get,
+ * queue/get, player/command, queue/action, queue/transfer, group/apply, favorites/set, ma/command (play_index) und
+ * subscribe_music_assistant_events (nur Signale → neu laden). Laufende Werte (Position, Lautstärke, Titel) kommen
+ * zusätzlich aus den HA-Zuständen der Player (eigenes Abo per HaClient.watch).
+ * Nicht nativ: Sendspin „Dieses Gerät“, Bildschirmschoner, Ambient-Licht, Sprachdiktat, Nachtmodus, Editor;
+ * Bibliothek/Suche folgen mit Welle 2.
+ */
+object HomeiiFlowCard : CardType {
+    override val types = setOf("custom:homeii-music-flow", "custom:homeii-music-mobile")
+
+    /** Optionen, die die native Karte auswertet. */
+    private val USED = listOf(
+        "entity", "card_id", "homeii_engine_instance_id", "homeii_engine_profile_id", "homeii_engine_mode", "homeii_engine_timeout_ms",
+        "show_source_badge", "show_quality_badge", "action_menu_labels", "mobile_volume_step_buttons", "mobile_volume_step_percent",
+        "pinned_player_entity", "pinned_player_entities", "pinned_player_master", "pinned_players_exclusive", "excluded_player_entities",
+        "player_sort_mode", "player_order_entities", "language", "main_opacity", "player_design",
+    ) + (1..20).map { "player_order_entity_$it" }
+
+    /** Optionen des Originals ohne Wirkung in der App (Darstellung fest „immersive“, Funktionen anderer Wellen). */
+    private val SUPERFLUOUS = listOf(
+        "config_entry_id", "active_player_helper_entity", "rtl", "show_ma_button", "ma_interface_url", "ma_interface_target",
+        "music_assistant_timeout_ms", "theme_mode", "show_theme_toggle", "hotel_mode", "performance_profile", "performance_mode",
+        "popup_opacity", "layout_mode", "settings_source", "night_mode", "night_mode_auto_start", "night_mode_auto_end", "night_mode_days",
+        "mobile_show_up_next", "mobile_custom_color", "mobile_dynamic_theme_mode", "mobile_background_motion_mode", "mobile_custom_text_tone",
+        "mobile_font_scale", "mobile_icon_scale", "mobile_compact_mode", "mobile_compact_widget_mode", "mobile_compact_edge_to_edge",
+        "mobile_edge_to_edge", "mobile_layout_mode", "mobile_cover_flow", "mobile_queue_flow", "mobile_library_default_layout",
+        "mobile_footer_search_enabled", "mobile_footer_mode", "mobile_studio_shortcut", "volume_wheel", "fan_theme", "fan_style",
+        "mobile_home_shortcut", "mobile_home_shortcut_path", "mobile_volume_mode", "mobile_mic_mode", "voice_assistant_enabled",
+        "voice_assistant_mode", "voice_assistant_agent_id", "voice_assistant_speak_feedback", "flow_assistant_response_timeout_ms",
+        "flow_assistant_listen_timeout_ms", "flow_assistant_auto_close_ms", "mobile_library_tabs", "mobile_main_bar_items",
+        "show_empty_quick_shelf", "mobile_quick_actions", "mobile_swipe_mode", "mobile_radio_source_mode", "mobile_radio_browser_country",
+        "mobile_announcement_presets", "mobile_announcement_volume", "announcement_tts_entity", "announcement_dictation_mode",
+        "announcement_assist_pipeline", "radio_shortcuts_enabled", "announcement_tts_language", "ambient_light_enabled",
+        "ambient_light_entities", "ambient_light_player_map", "ambient_light_brightness", "ambient_light_transition", "ambient_light_cooldown",
+        "screensaver_enabled", "lrclib_lyrics_enabled", "screensaver_auto_lyrics_when_playing", "screensaver_control_buttons",
+        "screensaver_clock_mode", "screensaver_timeout_seconds", "screensaver_message", "screensaver_clock_size", "screensaver_clock_x",
+        "screensaver_clock_y", "power_button_enabled", "power_button_name", "power_button_icon", "power_button_action", "power_button_entity",
+        "discovery_mode_enabled", "entity_sticky",
+    ) + (1..7).map { "mobile_main_bar_item_$it" } + (1..10).map { "mobile_quick_action_$it" } +
+        (2..4).flatMap { n -> listOf("enabled", "name", "icon", "action", "entity").map { "aux_button_${n}_$it" } }
+
+    override val specs: Map<String, String> by lazy {
+        val spec = JSONObject()
+            .put("keys", JSONArray(USED + SUPERFLUOUS))
+            .put("superfluous", JSONArray(SUPERFLUOUS))
+            .toString()
+        types.associateWith { spec }
+    }
+
+    override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
+
+    override fun create(card: JSONObject, p: Panel): View = HomeiiView(p, card)
+
+    /** Gewählter Player je Karte (card_id bzw. Konfiguration), bleibt beim Neuaufbau der Ansicht. */
+    val selected = HashMap<String, String>()
+}
+
+@SuppressLint("ViewConstructor")
+private class HomeiiView(private val p: Panel, private val card: JSONObject) : FrameLayout(p.act) {
+    private val ctx: Context = p.act
+    private val key = card.optString("card_id").ifEmpty { card.toString().hashCode().toString() }
+    private val RAD = ctx.dpf(28f)
+    private val WHITE = Color.WHITE
+    private val DIM = 0xB3FFFFFF.toInt()
+    private var accent: Int = C.PRIMARY
+
+    // ---------------- Daten ----------------
+    private var players: List<HomeiiFlow.Player> = emptyList()
+    private var playerId: String? = HomeiiFlowCard.selected[key]
+    private var queue: HomeiiFlow.Queue? = null
+    private var engineOk: Boolean? = null
+    private var subId = -1
+    private val watches = ArrayList<Int>()
+    private val unbinds = ArrayList<() -> Unit>()
+    private var watched = emptySet<String>()
+    private var lastPlayersLoad = 0L
+    private var lastContent: String? = null
+
+    val player: HomeiiFlow.Player? get() = players.firstOrNull { it.id == playerId } ?: players.firstOrNull()
+
+    // ---------------- Ansichten ----------------
+    private val bg = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+    private val scrim = View(ctx)
+    private val main = FrameLayout(ctx)
+    private val fan = FanView()
+    private val screen = FrameLayout(ctx)
+    private val msg = TextView(ctx).apply {
+        setTextColor(WHITE); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f); gravity = Gravity.CENTER
+        setPadding(ctx.dpi(32), 0, ctx.dpi(32), 0)
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val mode = MeasureSpec.getMode(heightMeasureSpec)
+        val h = if (mode == MeasureSpec.EXACTLY && MeasureSpec.getSize(heightMeasureSpec) > ctx.dpi(200)) MeasureSpec.getSize(heightMeasureSpec)
+        else minOf(ctx.dpi(HomeiiFlow.DEFAULT_HEIGHT_DP), (ctx.resources.displayMetrics.heightPixels * 0.9f).toInt())
+        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY))
+    }
+
+    // =================================================================================================================
+    // Engine
+    // =================================================================================================================
+
+    private fun req(cmd: String, data: JSONObject = JSONObject(), cb: ((Boolean, JSONObject?) -> Unit)? = null) {
+        val c = p.client
+        if (c == null) { cb?.invoke(false, null); return }
+        data.put("type", "homeii_flow/$cmd")
+        card.optString("card_id").takeIf { it.isNotEmpty() }?.let { data.put("card_id", it) }
+        card.optString("homeii_engine_instance_id").takeIf { it.isNotEmpty() }?.let { data.put("instance_id", it) }
+        card.optString("homeii_engine_profile_id").takeIf { it.isNotEmpty() }?.let { data.put("profile_id", it) }
+        val id = c.request(data) { ok, r -> post { cb?.invoke(ok && r.optBoolean("success", true), r.optJSONObject("result")) } }
+        if (id < 0) cb?.invoke(false, null)
+    }
+
+    private fun command(command: String, extra: JSONObject = JSONObject(), id: String? = playerId, after: (() -> Unit)? = null) {
+        val pid = id ?: return
+        req("player/command", extra.put("player", pid).put("command", command)) { _, _ -> after?.invoke() }
+    }
+
+    private fun loadPlayers(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastPlayersLoad < 4000) { postDelayed({ loadPlayers(true) }, 4000 - (now - lastPlayersLoad)); return }
+        lastPlayersLoad = now
+        req("players/get") { ok, r ->
+            if (!ok || r == null) {
+                if (engineOk == null || players.isEmpty()) { engineOk = false; render() }
+                return@req
+            }
+            engineOk = true
+            players = HomeiiFlow.ordered(HomeiiFlow.parsePlayers(r), card)
+            if (playerId == null || players.none { it.id == playerId }) playerId = HomeiiFlow.pickDefault(players, card)
+            watchPlayers()
+            render()
+            if (queue == null || screenKind == "queue") loadQueue()
+        }
+    }
+
+    private fun loadQueue() {
+        val pid = playerId ?: return
+        val full = screenKind == "queue"
+        req("queue/get", JSONObject().put("entity_id", pid).put("limit_before", if (full) 25 else 0).put("limit_after", if (full) 250 else 0)) { ok, r ->
+            if (pid != playerId) return@req
+            queue = if (ok) HomeiiFlow.parseQueue(r) else null
+            renderMain()
+            if (screenKind == "queue") renderQueue()
+        }
+    }
+
+    private fun subscribe() {
+        val c = p.client ?: return
+        if (subId >= 0) return
+        val d = JSONObject().put("type", "homeii_flow/subscribe_music_assistant_events")
+        card.optString("homeii_engine_instance_id").takeIf { it.isNotEmpty() }?.let { d.put("instance_id", it) }
+        subId = c.subscribe(d, { ok, _ -> if (!ok) subId = -1 }) { ev ->
+            val kind = ev.optJSONObject("event")?.optString("kind").orEmpty()
+            if (kind == "queue" && screenKind == "queue") refreshQueueSoon()
+            if (kind != "connection") loadPlayersSoon()
+        }
+    }
+
+    private val playersRunnable = Runnable { loadPlayers() }
+    private fun loadPlayersSoon() { removeCallbacks(playersRunnable); postDelayed(playersRunnable, 700) }
+    private val queueRunnable = Runnable { loadQueue() }
+    private fun refreshQueueSoon() { removeCallbacks(queueRunnable); postDelayed(queueRunnable, 500) }
+
+    /** HA-Zustände der Player abonnieren (Position, Lautstärke, Titel laufend). */
+    private fun watchPlayers() {
+        val ids = players.map { it.id }.toSet()
+        if (ids == watched) return
+        clearWatches()
+        watched = ids
+        val c = p.client ?: return
+        for (id in ids) {
+            val t = c.watch(id) { post { onLive() } }
+            if (t >= 0) watches += t
+            p.bind(id, unbinds) { if (isAttachedToWindow) onLive(id) }
+        }
+    }
+
+    private fun clearWatches() {
+        val c = p.client
+        watches.forEach { c?.unsubscribe(it) }
+        watches.clear(); unbinds.forEach { it() }; unbinds.clear(); watched = emptySet()
+    }
+
+    private var liveSig: String? = null
+
+    private fun onLive(id: String? = null) {
+        if (id != null && id != playerId && screenKind != "players") return
+        val s = p.state(playerId ?: return)
+        val a = s?.attrs
+        val content = a?.optString("media_content_id").orEmpty() + "|" + a?.optString("media_title")
+        if (content != lastContent) { lastContent = content; loadQueue(); if (lastContent != null) loadPlayersSoon() }
+        val sig = "${s?.state}|${a?.toString()}"
+        if (screenKind == "players" && id != null) renderPlayersSoon()
+        if (sig == liveSig) return
+        liveSig = sig
+        renderMain()
+    }
+
+    // =================================================================================================================
+    // Live-Werte (HA-Zustand vor Engine-Momentaufnahme)
+    // =================================================================================================================
+
+    private class Live(
+        val state: String, val title: String, val artist: String, val album: String, val art: String?, val duration: Double,
+        val pos: Double, val posAt: Long, val volume: Double, val muted: Boolean, val shuffle: Boolean, val repeat: String,
+    )
+
+    private fun live(pl: HomeiiFlow.Player?): Live? {
+        pl ?: return null
+        val s = p.state(pl.id)
+        val a = s?.attrs
+        fun str(k: String, d: String) = a?.optString(k)?.takeIf { it.isNotEmpty() && !a.isNull(k) && it != "null" } ?: d
+        val title = str("media_title", pl.title)
+        val pic = if (title == pl.title && pl.art != null) pl.art else str("entity_picture_local", "").ifEmpty { str("entity_picture", "") }.ifEmpty { pl.art }
+        val at = WeatherMoreInfo.parseIso(str("media_position_updated_at", ""))?.time ?: 0L
+        return Live(
+            state = s?.state ?: pl.state, title = title, artist = str("media_artist", pl.artist), album = str("media_album_name", pl.album),
+            art = pic, duration = a?.optDouble("media_duration", pl.duration)?.takeIf { !it.isNaN() } ?: pl.duration,
+            pos = a?.optDouble("media_position", 0.0)?.takeIf { !it.isNaN() } ?: 0.0, posAt = at,
+            volume = a?.optDouble("volume_level", pl.volume)?.takeIf { !it.isNaN() } ?: pl.volume,
+            muted = a?.optBoolean("is_volume_muted", pl.muted) ?: pl.muted,
+            shuffle = queue?.shuffle ?: a?.optBoolean("shuffle") ?: false,
+            repeat = queue?.repeat ?: str("repeat", "off"),
+        )
+    }
+
+    // =================================================================================================================
+    // Farben
+    // =================================================================================================================
+
+    private var artFor: String? = "-"
+
+    private fun updateArt(url: String?) {
+        if (url == artFor) return
+        artFor = url
+        if (url == null) { bg.setImageDrawable(null); setAccent(C.PRIMARY); mainArt.setImageDrawable(null); return }
+        Images.load(url, mainArt, ctx.dpi(480))
+        val probe = ImageView(ctx)
+        Images.load(url, probe, ctx.dpi(96)) { ok ->
+            val bmp = (probe.drawable as? BitmapDrawable)?.bitmap
+            post {
+                if (artFor != url) return@post
+                if (ok && bmp != null) { bg.setImageBitmap(blurred(bmp)); setAccent(dominant(bmp) ?: C.PRIMARY) }
+            }
+        }
+    }
+
+    /** Starke Unschärfe: auf 12 px verkleinern, beim Vergrößern gefiltert (weiche Farbflächen wie backdrop blur 60px). */
+    private fun blurred(b: Bitmap): Bitmap = try {
+        val s1 = Bitmap.createScaledBitmap(b, 24, 24, true)
+        val s2 = Bitmap.createScaledBitmap(s1, 12, 12, true)
+        if (s1 !== b) s1.recycle()
+        Bitmap.createScaledBitmap(s2, 96, 96, true).also { if (it !== s2) s2.recycle() }
+    } catch (e: Exception) { b }
+
+    /** Leuchtende Hauptfarbe (gewichtet nach Sättigung × Helligkeit), für Fortschritt, Lautstärke, Hervorhebung. */
+    private fun dominant(b: Bitmap): Int? = try {
+        val s = Bitmap.createScaledBitmap(b, 32, 32, true)
+        val px = IntArray(32 * 32); s.getPixels(px, 0, 32, 0, 0, 32, 32)
+        if (s !== b) s.recycle()
+        var r = 0.0; var g = 0.0; var bl = 0.0; var w = 0.0
+        val hsv = FloatArray(3)
+        for (c in px) {
+            Color.colorToHSV(c, hsv)
+            val wt = (hsv[1] * hsv[2]).toDouble().let { it * it }
+            r += Color.red(c) * wt; g += Color.green(c) * wt; bl += Color.blue(c) * wt; w += wt
+        }
+        if (w < 1.0) null else {
+            val c = Color.rgb((r / w).toInt(), (g / w).toInt(), (bl / w).toInt())
+            Color.colorToHSV(c, hsv)
+            hsv[1] = maxOf(hsv[1], 0.45f); hsv[2] = maxOf(hsv[2], 0.78f)
+            Color.HSVToColor(hsv)
+        }
+    } catch (e: Exception) { null }
+
+    private fun setAccent(c: Int) {
+        if (c == accent) return
+        accent = c
+        scrim.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(HaUi.alpha(over(Color.BLACK, c, 0.35f), 0.25f), HaUi.alpha(Color.BLACK, 0.45f), HaUi.alpha(Color.BLACK, 0.72f)))
+        paintMain()
+        fan.invalidate()
+    }
+
+    // =================================================================================================================
+    // Bausteine
+    // =================================================================================================================
+
+    fun ripple(fill: Int, radius: Float, stroke: Int = 0): RippleDrawable {
+        val shape = GradientDrawable().apply { setColor(fill); cornerRadius = radius; if (stroke != 0) setStroke(ctx.dpi(1), stroke) }
+        val mask = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = radius }
+        return RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), shape, mask)
+    }
+
+    fun text(size: Float, weight: Int, color: Int = WHITE, lines: Int = 1): TextView = TextView(ctx).apply {
+        setTextSize(TypedValue.COMPLEX_UNIT_DIP, size); typeface = Theme.typeface(weight); setTextColor(color); includeFontPadding = false
+        maxLines = lines; ellipsize = TextUtils.TruncateAt.END
+    }
+
+    fun icon(name: String, sizeDp: Int, color: Int = WHITE): IconView = IconView(ctx, sizeDp, false).apply { set(name, color, false) }
+
+    /** Runder Knopf mit Symbol. */
+    fun roundButton(icon: String, sizeDp: Int, iconDp: Int, fill: Int, fg: Int, desc: String, onClick: () -> Unit): FrameLayout =
+        FrameLayout(ctx).apply {
+            background = ripple(fill, ctx.dpf(sizeDp / 2f))
+            contentDescription = desc
+            addView(icon(icon, iconDp, fg), LayoutParams(-2, -2, Gravity.CENTER))
+            setOnClickListener { onClick() }
+        }
+
+    fun glass(radius: Float, a: Float = 0.10f): GradientDrawable = GradientDrawable().apply {
+        setColor(HaUi.alpha(Color.WHITE, a)); cornerRadius = radius; setStroke(ctx.dpi(1), HaUi.alpha(Color.WHITE, 0.16f))
+    }
+
+    fun rounded(v: View, radius: Float) {
+        v.clipToOutline = true
+        v.outlineProvider = object : ViewOutlineProvider() { override fun getOutline(view: View, o: Outline) { o.setRoundRect(0, 0, view.width, view.height, radius) } }
+    }
+
+    /** Listen in der Karte behalten die senkrechte Geste, solange sie in diese Richtung scrollen können (3.2.1b6). */
+    private class TouchGuard {
+        var lastY = 0f
+        fun on(v: View, e: MotionEvent) {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { lastY = e.rawY; v.parent?.requestDisallowInterceptTouchEvent(v.canScrollVertically(1) || v.canScrollVertically(-1)) }
+                MotionEvent.ACTION_MOVE -> {
+                    val dy = e.rawY - lastY; lastY = e.rawY
+                    if (dy != 0f) v.parent?.requestDisallowInterceptTouchEvent(v.canScrollVertically(if (dy < 0) 1 else -1))
+                }
+            }
+        }
+    }
+
+    fun innerScroll(): ScrollView = object : ScrollView(ctx) {
+        val g = TouchGuard()
+        override fun dispatchTouchEvent(e: MotionEvent): Boolean { g.on(this, e); return super.dispatchTouchEvent(e) }
+    }.apply { isVerticalScrollBarEnabled = false; overScrollMode = OVER_SCROLL_NEVER }
+
+    fun innerList(): ListView = object : ListView(ctx) {
+        val g = TouchGuard()
+        override fun dispatchTouchEvent(e: MotionEvent): Boolean { g.on(this, e); return super.dispatchTouchEvent(e) }
+    }.apply { divider = null; selector = GradientDrawable().apply { setColor(Color.TRANSPARENT) }; isVerticalScrollBarEnabled = false; overScrollMode = OVER_SCROLL_NEVER }
+
+    // =================================================================================================================
+    // Hauptansicht (immersive)
+    // =================================================================================================================
+
+    private val column = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+    private val artBox = FrameLayout(ctx)
+    private val mainArt = ImageView(ctx).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
+    private val artIcon = icon("mdi:music", 72, 0x66FFFFFF)
+    private val badge = text(11f, 700).apply {
+        setPadding(ctx.dpi(9), ctx.dpi(4), ctx.dpi(9), ctx.dpi(4))
+        background = GradientDrawable().apply { setColor(0xB3141414.toInt()); cornerRadius = ctx.dpf(12f); setStroke(ctx.dpi(1), 0x33FFFFFF) }
+    }
+    private val titleView = text(26f, 500).apply { gravity = Gravity.CENTER }
+    private val subView = text(14f, 400, DIM).apply { gravity = Gravity.CENTER }
+    private val progress = HSlider(ctx, thin = true) { f -> seek(f) }
+    private val posView = text(12f, 400, DIM)
+    private val durView = text(12f, 400, DIM)
+    private val playIcon = icon("mdi:play", 36, 0xFF141414.toInt())
+    private val prevBtn = roundButton("mdi:skip-previous-outline", 64, 34, 0, WHITE, "Previous") { command("previous") }
+    private val nextBtn = roundButton("mdi:skip-next-outline", 64, 34, 0, WHITE, "Next") { command("next") }
+    private val playBtn = FrameLayout(ctx).apply {
+        background = ripple(WHITE, ctx.dpf(38f)); elevation = ctx.dpf(6f)
+        addView(playIcon, LayoutParams(-2, -2, Gravity.CENTER))
+        setOnClickListener { val l = live(player); command(if (l?.state == "playing") "pause" else "play") }
+    }
+    private val volPct = text(15f, 500)
+    private val volume = HSlider(ctx, thin = false, onChange = { f -> volPct.text = "${(f * 100).roundToInt()}%" }) { f -> command("volume", JSONObject().put("volume_level", (f * 100).roundToInt() / 100.0)) }
+    private val muteIcon = icon("mdi:volume-high", 22)
+    private val muteBtn = FrameLayout(ctx).apply {
+        addView(muteIcon, LayoutParams(-2, -2, Gravity.CENTER))
+        setOnClickListener { val l = live(player) ?: return@setOnClickListener; command(if (l.muted) "unmute" else "mute") }
+        contentDescription = HomeiiFlow.tr("mute")
+    }
+    private val volStep = card.optInt("mobile_volume_step_percent", 5).coerceIn(1, 25)
+    private val volMinus = roundButton("mdi:minus", 36, 20, 0, WHITE, "-") { stepVolume(-volStep) }
+    private val volPlus = roundButton("mdi:plus", 36, 20, 0, WHITE, "+") { stepVolume(volStep) }
+    private val volPill = LinearLayout(ctx).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        setPadding(ctx.dpi(18), 0, ctx.dpi(10), 0)
+    }
+    private val bar = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    private val divider = View(ctx).apply { setBackgroundColor(0x26FFFFFF) }
+    private val chipName = text(13f, 500)
+    private val chip = LinearLayout(ctx).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        setPadding(ctx.dpi(10), 0, ctx.dpi(10), 0)
+        background = ripple(Color.TRANSPARENT, ctx.dpf(22f))
+        addView(icon("mdi:speaker", 26), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = ctx.dpi(8) })
+        addView(chipName, LinearLayout.LayoutParams(-2, -2))
+        contentDescription = HomeiiFlow.tr("choose_player")
+        setOnClickListener { openFan("players") }
+    }
+    private val actionsBtn = FrameLayout(ctx).apply {
+        background = ripple(Color.TRANSPARENT, ctx.dpf(28f))
+        addView(icon("mdi:orbit-variant", 28), LayoutParams(-2, -2, Gravity.CENTER))
+        contentDescription = HomeiiFlow.tr("actions")
+        setOnClickListener { openFan("actions") }
+    }
+
+    private var posBase = 0.0; private var posAt = 0L; private var duration = 0.0; private var playing = false
+    private val ticker = object : Runnable { override fun run() { tick(); if (playing && isAttachedToWindow) postDelayed(this, 1000) } }
+
+    private fun buildMain() {
+        main.addView(column, LayoutParams(-1, -1))
+        artBox.background = GradientDrawable().apply { setColor(0x1AFFFFFF); cornerRadius = ctx.dpf(22f); setStroke(ctx.dpi(1), 0x33FFFFFF) }
+        rounded(artBox, ctx.dpf(22f))
+        artBox.addView(artIcon, LayoutParams(-2, -2, Gravity.CENTER))
+        artBox.addView(mainArt, LayoutParams(-1, -1))
+        artBox.addView(badge, LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { setMargins(ctx.dpi(8), ctx.dpi(8), 0, 0) })
+        column.addView(artBox, LinearLayout.LayoutParams(ctx.dpi(300), ctx.dpi(300)))
+        column.addView(titleView, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(16) })
+        column.addView(subView, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(8) })
+        column.addView(progress, LinearLayout.LayoutParams(-1, ctx.dpi(32)).apply { topMargin = ctx.dpi(18) })
+        column.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(posView, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(durView, LinearLayout.LayoutParams(-2, -2))
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(2) })
+        column.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            addView(prevBtn, LinearLayout.LayoutParams(ctx.dpi(64), ctx.dpi(64)))
+            addView(playBtn, LinearLayout.LayoutParams(ctx.dpi(76), ctx.dpi(76)).apply { marginStart = ctx.dpi(52); marginEnd = ctx.dpi(52) })
+            addView(nextBtn, LinearLayout.LayoutParams(ctx.dpi(64), ctx.dpi(64)))
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(14) })
+        volPill.addView(volPct, LinearLayout.LayoutParams(ctx.dpi(44), -2))
+        if (card.optBoolean("mobile_volume_step_buttons", false)) volPill.addView(volMinus, LinearLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)))
+        volPill.addView(volume, LinearLayout.LayoutParams(0, ctx.dpi(40), 1f).apply { marginStart = ctx.dpi(6); marginEnd = ctx.dpi(6) })
+        if (card.optBoolean("mobile_volume_step_buttons", false)) volPill.addView(volPlus, LinearLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)))
+        volPill.addView(muteBtn, LinearLayout.LayoutParams(ctx.dpi(44), ctx.dpi(44)))
+        column.addView(volPill, LinearLayout.LayoutParams(-1, ctx.dpi(66)).apply { topMargin = ctx.dpi(12) })
+        column.addView(divider, LinearLayout.LayoutParams(-1, ctx.dpi(1)).apply { topMargin = ctx.dpi(12) })
+        bar.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
+        bar.addView(actionsBtn, LinearLayout.LayoutParams(ctx.dpi(76), ctx.dpi(56)))
+        bar.addView(FrameLayout(ctx).apply { addView(chip, LayoutParams(-2, ctx.dpi(44), Gravity.CENTER)) }, LinearLayout.LayoutParams(0, -1, 1f))
+        column.addView(bar, LinearLayout.LayoutParams(-1, ctx.dpi(60)))
+    }
+
+    /** Spalte höchstens 620 dp breit, Cover füllt die übrige Höhe (wie das Original im immersive-Layout). */
+    private fun layoutMain(w: Int, h: Int) {
+        if (w <= 0 || h <= 0) return
+        val colW = minOf(w - ctx.dpi(48), ctx.dpi(620))
+        val side = (w - colW) / 2
+        column.setPadding(side, ctx.dpi(14), side, ctx.dpi(4))
+        val fixed = ctx.dpi(14 + 16 + 30 + 8 + 18 + 18 + 32 + 16 + 14 + 76 + 12 + 66 + 12 + 1 + 60 + 6)
+        val s = (h - fixed).coerceIn(ctx.dpi(96), minOf((colW * 0.62f).toInt(), ctx.dpi(520)))
+        (artBox.layoutParams as LinearLayout.LayoutParams).apply { width = s; height = s }
+        artBox.layoutParams = artBox.layoutParams
+        val compact = h < ctx.dpi(470)
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, if (compact) 20f else 26f)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        post { layoutMain(w, h); fan.requestLayout(); fan.invalidate() }
+    }
+
+    private fun paintMain() {
+        val btnFill = HaUi.alpha(over(Color.BLACK, accent, 0.45f), 0.35f)
+        prevBtn.background = ripple(btnFill, ctx.dpf(32f))
+        nextBtn.background = ripple(btnFill, ctx.dpf(32f))
+        muteBtn.background = ripple(btnFill, ctx.dpf(22f))
+        volMinus.background = ripple(btnFill, ctx.dpf(18f)); volPlus.background = ripple(btnFill, ctx.dpf(18f))
+        volPill.background = glass(ctx.dpf(24f), 0.07f)
+        progress.fill = accent; progress.track = 0x4DFFFFFF; progress.invalidate()
+        volume.fill = accent; volume.track = 0x33FFFFFF; volume.invalidate()
+    }
+
+    private fun renderMain() {
+        val pl = player
+        val l = live(pl)
+        msg.visibility = if (engineOk == false || (engineOk == true && players.isEmpty()) || engineOk == null) VISIBLE else GONE
+        msg.text = when { engineOk == false -> HomeiiFlow.tr("no_engine"); engineOk == null -> HomeiiFlow.tr("loading"); else -> HomeiiFlow.tr("no_players") }
+        main.visibility = if (msg.visibility == VISIBLE) INVISIBLE else VISIBLE
+        if (pl == null || l == null) return
+        val active = l.state == "playing" || l.state == "paused" || l.state == "buffering"
+        titleView.text = if (active || l.title.isNotEmpty()) l.title.ifEmpty { pl.name } else HomeiiFlow.tr("nothing")
+        subView.text = listOf(l.artist, l.album).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { "–" }
+        updateArt(if (active || l.title.isNotEmpty()) l.art else null)
+        artIcon.visibility = if (artFor == null) VISIBLE else GONE
+        val src = queue?.current?.let { null } ?: pl.sourceName
+        badge.text = src ?: providerLabel()
+        badge.visibility = if (card.optBoolean("show_source_badge", true) && badge.text.isNotEmpty() && active) VISIBLE else GONE
+        playing = l.state == "playing"
+        playIcon.set(if (playing) "mdi:pause" else "mdi:play", 0xFF141414.toInt(), false)
+        posBase = l.pos; posAt = if (l.posAt > 0) l.posAt else System.currentTimeMillis(); duration = l.duration
+        progress.isEnabled = duration > 0
+        tick()
+        removeCallbacks(ticker); if (playing) postDelayed(ticker, 1000)
+        if (!volume.dragging) {
+            volume.set(l.volume.toFloat())
+            volPct.text = "${(l.volume * 100).roundToInt()}%"
+        }
+        muteIcon.set(if (l.muted) "mdi:volume-off" else if (l.volume < 0.34) "mdi:volume-low" else if (l.volume < 0.67) "mdi:volume-medium" else "mdi:volume-high", WHITE, false)
+        chipName.text = pl.name
+        chipName.maxWidth = ctx.dpi(150)
+        if (fan.visibility == VISIBLE) fan.invalidateItems()
+    }
+
+    private fun providerLabel(): String {
+        val q = queue?.current ?: return ""
+        val prov = q.uri.substringBefore("://", "")
+        return when {
+            prov.isEmpty() || prov == "library" -> ""
+            prov.startsWith("apple_music") -> "Apple Music"
+            prov.startsWith("spotify") -> "Spotify"
+            prov.startsWith("tidal") -> "Tidal"
+            prov.startsWith("deezer") -> "Deezer"
+            prov.startsWith("ytmusic") -> "YouTube Music"
+            prov.startsWith("radiobrowser") -> "Radio Browser"
+            else -> prov.substringBefore("--").replace('_', ' ').replaceFirstChar { it.uppercase() }
+        }
+    }
+
+    private fun tick() {
+        val now = System.currentTimeMillis()
+        val pos = HomeiiFlow.position(posBase, posAt, playing, now, duration)
+        posView.text = HomeiiFlow.time(pos)
+        durView.text = if (duration > 0) HomeiiFlow.time(duration) else ""
+        progress.set(if (duration > 0) (pos / duration).toFloat() else 0f)
+    }
+
+    private fun seek(f: Float) {
+        if (duration <= 0) return
+        posBase = f * duration; posAt = System.currentTimeMillis(); tick()
+        command("seek", JSONObject().put("seek_position", (f * duration).roundToInt()))
+    }
+
+    private fun stepVolume(d: Int) {
+        val l = live(player) ?: return
+        val v = ((l.volume * 100).roundToInt() + d).coerceIn(0, 100)
+        volume.set(v / 100f); volPct.text = "$v%"
+        command("volume", JSONObject().put("volume_level", v / 100.0))
+    }
+
+    private fun toggleLike() {
+        val cur = queue?.current ?: return
+        if (cur.uri.isEmpty()) return
+        val fav = !cur.favorite
+        req("favorites/set", JSONObject().put("favorite", fav).put("uri", cur.uri)) { ok, _ -> if (ok) loadQueue() }
+        queue = queue?.let { q -> HomeiiFlow.Queue(q.queueId, q.items, q.currentIndex,
+            HomeiiFlow.QItem(cur.id, cur.title, cur.artist, cur.album, cur.image, cur.uri, cur.duration, fav), q.shuffle, q.repeat, q.total) }
+        fan.invalidateItems()
+    }
+
+    private fun select(id: String) {
+        if (id == playerId) return
+        playerId = id
+        HomeiiFlowCard.selected[key] = id
+        queue = null; liveSig = null; lastContent = null
+        render()
+        loadQueue()
+    }
+
+    // =================================================================================================================
+    // Fächer (immersive-fan): Aktionen bzw. Player auf einem Halbkreis, Mitte hervorgehoben, Pfeile/Wischen drehen
+    // =================================================================================================================
+
+    private class FanItem(val icon: String, val label: String, val art: String?, val active: Boolean, val onClick: () -> Unit)
+
+    private var fanKind = "actions"
+    private var fanCenter = 0
+
+    private fun fanItems(): List<FanItem> {
+        val l = live(player)
+        return if (fanKind == "players") players.map { pl ->
+            FanItem(if (pl.type == "group" || pl.groupMembers.size > 1) "mdi:speaker-multiple" else "mdi:speaker", pl.name,
+                live(pl)?.takeIf { it.state == "playing" || it.state == "paused" }?.art, pl.playing) { select(pl.id); closeFan() }
+        } else HomeiiFlow.ACTIONS.map { a ->
+            when (a) {
+                "shuffle" -> FanItem(if (l?.shuffle == true) "mdi:shuffle-variant" else "mdi:shuffle-disabled",
+                    HomeiiFlow.tr(if (l?.shuffle == true) "shuffle" else "shuffle_off"), null, l?.shuffle == true) {
+                    command("shuffle", JSONObject().put("shuffle", l?.shuffle != true)) { loadQueue() }
+                }
+                "repeat" -> { val r = l?.repeat ?: "off"
+                    FanItem(HomeiiFlow.repeatIcon(r), HomeiiFlow.tr("repeat_$r"), null, r != "off") {
+                        command("repeat", JSONObject().put("repeat", HomeiiFlow.nextRepeat(r))) { loadQueue() }
+                    } }
+                "like" -> { val f = queue?.current?.favorite == true
+                    FanItem(if (f) "mdi:heart" else "mdi:heart-outline", HomeiiFlow.tr("like"), null, f) { toggleLike() } }
+                "queue" -> FanItem("mdi:playlist-play", HomeiiFlow.tr("queue"), null, false) { closeFan(); openScreen("queue") }
+                "players" -> FanItem("mdi:speaker-multiple", HomeiiFlow.tr("players"), null, false) { closeFan(); openScreen("players") }
+                "group" -> FanItem("mdi:link-variant", HomeiiFlow.tr("group"), null, (player?.groupMembers?.size ?: 0) > 1) { closeFan(); openScreen("players") }
+                else -> FanItem("mdi:swap-horizontal", HomeiiFlow.tr("transfer"), null, false) { closeFan(); openScreen("players") }
+            }
+        }
+    }
+
+    private fun openFan(kind: String) {
+        if (fan.visibility == VISIBLE && fanKind == kind) { closeFan(); return }
+        fanKind = kind
+        fanCenter = if (kind == "players") players.indexOfFirst { it.id == playerId }.coerceAtLeast(0) else 2
+        fan.visibility = VISIBLE
+        fan.invalidateItems()
+    }
+
+    private fun closeFan() { fan.visibility = GONE }
+
+    private inner class FanView : FrameLayout(ctx) {
+        val labels = card.optBoolean("action_menu_labels", true)
+        val slots = ArrayList<FrameLayout>()
+        val status = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val statusTitle = text(13f, 500).apply { gravity = Gravity.CENTER }
+        val statusSub = text(11f, 400, DIM).apply { gravity = Gravity.CENTER }
+        val allBtn = text(12f, 500).apply { gravity = Gravity.CENTER; setPadding(ctx.dpi(8), 0, ctx.dpi(8), 0) }
+        val pt = Paint(Paint.ANTI_ALIAS_FLAG)
+        val path = Path()
+        var downX = 0f; var moved = false
+
+        init {
+            setWillNotDraw(false)
+            visibility = GONE
+            isClickable = true
+            for (i in 0 until 5) { val s = FrameLayout(ctx); slots += s; addView(s, LayoutParams(ctx.dpi(78), ctx.dpi(92))) }
+            status.background = GradientDrawable().apply { setColor(0x33FFFFFF); cornerRadius = ctx.dpf(28f); setStroke(ctx.dpi(1), 0x40FFFFFF) }
+            status.addView(roundButton("mdi:chevron-left", 44, 22, 0, WHITE, "<") { rotate(-1) }, LinearLayout.LayoutParams(ctx.dpi(44), ctx.dpi(48)))
+            status.addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                addView(statusTitle, LinearLayout.LayoutParams(-1, -2))
+                addView(statusSub, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(3) })
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            status.addView(allBtn, LinearLayout.LayoutParams(-2, ctx.dpi(48)))
+            status.addView(roundButton("mdi:chevron-right", 44, 22, 0, WHITE, ">") { rotate(1) }, LinearLayout.LayoutParams(ctx.dpi(44), ctx.dpi(48)))
+            addView(status, LayoutParams(-1, ctx.dpi(56)))
+            allBtn.setOnClickListener { closeFan(); openScreen(if (fanKind == "players") "players" else "queue") }
+            allBtn.background = ripple(Color.TRANSPARENT, ctx.dpf(20f))
+        }
+
+        fun rotate(d: Int) {
+            val n = fanItems().size
+            if (n == 0) return
+            fanCenter = ((fanCenter + d) % n + n) % n
+            invalidateItems()
+        }
+
+        /** Breite wie das Original (max. 560 dp), Höhe halbe Breite + Statusleiste; unten bündig über der Leiste. */
+        fun fanW() = minOf(this@HomeiiView.width - ctx.dpi(24), ctx.dpi(560))
+        fun fanH() = (fanW() * 0.52f).toInt() + ctx.dpi(16)
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val w = fanW().coerceAtLeast(ctx.dpi(200)); val h = fanH()
+            for (s in slots) s.measure(MeasureSpec.makeMeasureSpec(ctx.dpi(78), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ctx.dpi(92), MeasureSpec.EXACTLY))
+            status.measure(MeasureSpec.makeMeasureSpec(w - ctx.dpi(56), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ctx.dpi(56), MeasureSpec.EXACTLY))
+            setMeasuredDimension(w, h)
+        }
+
+        // Lagen der 5 Plätze wie im Original (x relativ zur Breite, y relativ zur Höhe, Mittelpunkte)
+        private val XS = floatArrayOf(-0.355f, -0.205f, 0f, 0.205f, 0.355f)
+        private val YS = floatArrayOf(0.47f, 0.32f, 0.255f, 0.32f, 0.47f)
+
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            val w = r - l; val h = b - t
+            val n = fanItems().size
+            val idx = HomeiiFlow.window(n, fanCenter, 5)
+            val offset = (5 - idx.size) / 2
+            slots.forEachIndexed { i, s ->
+                val k = i - offset
+                if (k < 0 || k >= idx.size) { s.layout(0, 0, 0, 0); return@forEachIndexed }
+                val pos = if (idx.size == 5) i else (2 - idx.size / 2 + k)
+                val cx = w / 2f + XS[pos] * w; val cy = YS[pos] * h
+                val sw = s.measuredWidth; val sh = s.measuredHeight
+                s.layout((cx - sw / 2).toInt(), (cy - sh / 2).toInt(), (cx + sw / 2).toInt(), (cy + sh / 2).toInt())
+            }
+            val sw = status.measuredWidth; val sh = status.measuredHeight
+            status.layout((w - sw) / 2, h - sh - ctx.dpi(6), (w + sw) / 2, h - ctx.dpi(6))
+        }
+
+        fun invalidateItems() {
+            val items = fanItems()
+            val idx = HomeiiFlow.window(items.size, fanCenter, 5)
+            val offset = (5 - idx.size) / 2
+            slots.forEachIndexed { i, s ->
+                s.removeAllViews()
+                val k = i - offset
+                if (k < 0 || k >= idx.size) { s.visibility = GONE; return@forEachIndexed }
+                s.visibility = VISIBLE
+                val itemIndex = idx[k]
+                val it = items[itemIndex]
+                val center = itemIndex == fanCenter
+                val color = if (it.active) accent else WHITE
+                val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+                if (fanKind == "players" && it.art != null) {
+                    val img = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+                    rounded(img, ctx.dpf(26f))
+                    img.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x33FFFFFF) }
+                    Images.load(it.art, img, ctx.dpi(52))
+                    col.addView(img, LinearLayout.LayoutParams(ctx.dpi(52), ctx.dpi(52)))
+                } else col.addView(icon(it.icon, if (center) 30 else 28, color), LinearLayout.LayoutParams(-2, -2))
+                if (labels) col.addView(text(12f, 500, color).apply { this.text = it.label; gravity = Gravity.CENTER; maxWidth = ctx.dpi(86) },
+                    LinearLayout.LayoutParams(-2, -2).apply { topMargin = ctx.dpi(6) })
+                s.addView(col, LayoutParams(-1, -1))
+                s.background = ripple(if (center) 0x1FFFFFFF else Color.TRANSPARENT, ctx.dpf(16f))
+                s.contentDescription = it.label
+                s.setOnClickListener { _ -> it.onClick() }
+            }
+            val cur = items.getOrNull(fanCenter)
+            statusTitle.text = if (fanKind == "players") "${HomeiiFlow.tr("players")} · ${cur?.label.orEmpty()}" else cur?.label.orEmpty()
+            statusSub.text = if (items.isEmpty()) "" else "${fanCenter + 1} / ${items.size}"
+            allBtn.text = HomeiiFlow.tr(if (fanKind == "players") "all_players" else "queue")
+            requestLayout(); invalidate()
+        }
+
+        override fun onDraw(c: Canvas) {
+            val w = width.toFloat(); val h = height.toFloat()
+            val r = w / 2f
+            path.reset()
+            path.moveTo(0f, h - ctx.dpf(24f))
+            path.lineTo(0f, r.coerceAtMost(h))
+            path.arcTo(RectF(0f, 0f, w, 2 * r), 180f, 180f)
+            path.lineTo(w, h - ctx.dpf(24f))
+            path.quadTo(w, h, w - ctx.dpf(24f), h)
+            path.lineTo(ctx.dpf(24f), h)
+            path.quadTo(0f, h, 0f, h - ctx.dpf(24f))
+            path.close()
+            pt.style = Paint.Style.FILL
+            pt.shader = LinearGradient(0f, 0f, 0f, h, over(0xE6202020.toInt(), accent, 0.10f), 0xF0141414.toInt(), Shader.TileMode.CLAMP)
+            c.drawPath(path, pt)
+            pt.shader = null
+            pt.style = Paint.Style.STROKE; pt.strokeWidth = ctx.dpf(1f); pt.color = 0x33FFFFFF
+            c.drawPath(path, pt)
+            // innerer Bogen
+            pt.color = 0x14FFFFFF
+            val inset = w * 0.13f
+            c.drawArc(RectF(inset, inset * 0.6f, w - inset, 2 * r - inset), 180f, 180f, false, pt)
+        }
+
+        override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { downX = e.x; moved = false }
+                MotionEvent.ACTION_MOVE -> if (abs(e.x - downX) > ctx.dpf(24f)) { moved = true; parent?.requestDisallowInterceptTouchEvent(true); return true }
+            }
+            return false
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouchEvent(e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { downX = e.x; moved = false }
+                MotionEvent.ACTION_MOVE -> {
+                    val step = ctx.dpf(56f)
+                    val d = e.x - downX
+                    if (abs(d) > step) { rotate(if (d < 0) 1 else -1); downX = e.x; moved = true }
+                }
+            }
+            return true
+        }
+    }
+
+    /** Antippen außerhalb des Fächers schließt ihn. */
+    private val fanShade = View(ctx).apply { visibility = GONE; setOnClickListener { closeFan() } }
+
+    // =================================================================================================================
+    // Seiten (Warteschlange, Player): Glasfläche mit Kopf, Inhalt und Leiste
+    // =================================================================================================================
+
+    private var screenKind: String? = null
+    private val screenPanel = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+    private val screenTitle = text(22f, 700)
+    private val screenIcon = icon("mdi:playlist-play", 24)
+    private val screenBody = FrameLayout(ctx)
+    private val screenPlay = icon("mdi:play", 30)
+    private val screenChipName = text(12f, 500).apply { gravity = Gravity.CENTER }
+
+    private fun buildScreen() {
+        screen.visibility = GONE
+        screen.isClickable = true
+        screen.addView(screenPanel, LayoutParams(-1, -1).apply { setMargins(ctx.dpi(20), ctx.dpi(18), ctx.dpi(20), ctx.dpi(18)) })
+        screenPanel.background = GradientDrawable().apply { setColor(0x66101010); cornerRadius = ctx.dpf(26f); setStroke(ctx.dpi(1), 0x26FFFFFF) }
+        rounded(screenPanel, ctx.dpf(26f))
+        screenPanel.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            addView(screenIcon, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = ctx.dpi(10) })
+            addView(screenTitle, LinearLayout.LayoutParams(-2, -2))
+        }, LinearLayout.LayoutParams(-1, ctx.dpi(60)))
+        screenPanel.addView(View(ctx).apply { setBackgroundColor(0x1FFFFFFF) }, LinearLayout.LayoutParams(-1, ctx.dpi(1)))
+        screenPanel.addView(screenBody, LinearLayout.LayoutParams(-1, 0, 1f))
+        val sbar = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            background = GradientDrawable().apply { setColor(0xF2161819.toInt()); cornerRadius = ctx.dpf(24f) }
+        }
+        fun slot(v: View) = FrameLayout(ctx).apply { addView(v, LayoutParams(-2, -2, Gravity.CENTER)) }
+        sbar.addView(slot(roundButton("mdi:chevron-left", 48, 28, 0, WHITE, HomeiiFlow.tr("back")) { closeScreen() }), LinearLayout.LayoutParams(0, -1, 1f))
+        sbar.addView(slot(roundButton("mdi:orbit-variant", 48, 26, 0, WHITE, HomeiiFlow.tr("actions")) { closeScreen(); openFan("actions") }), LinearLayout.LayoutParams(0, -1, 1f))
+        sbar.addView(slot(LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            background = ripple(Color.TRANSPARENT, ctx.dpf(16f)); setPadding(ctx.dpi(10), ctx.dpi(2), ctx.dpi(10), ctx.dpi(2))
+            addView(icon("mdi:speaker", 24), LinearLayout.LayoutParams(-2, -2))
+            addView(screenChipName, LinearLayout.LayoutParams(-2, -2).apply { topMargin = ctx.dpi(3) })
+            setOnClickListener { closeScreen(); openFan("players") }
+        }), LinearLayout.LayoutParams(0, -1, 1f))
+        sbar.addView(slot(FrameLayout(ctx).apply {
+            background = ripple(Color.TRANSPARENT, ctx.dpf(24f))
+            addView(screenPlay, LayoutParams(-2, -2, Gravity.CENTER))
+            setOnClickListener { val l = live(player); command(if (l?.state == "playing") "pause" else "play") }
+        }.also { it.layoutParams = ViewGroup.LayoutParams(ctx.dpi(48), ctx.dpi(48)) }), LinearLayout.LayoutParams(0, -1, 1f))
+        screenPanel.addView(sbar, LinearLayout.LayoutParams(-1, ctx.dpi(66)))
+    }
+
+    private fun openScreen(kind: String) {
+        screenKind = kind
+        screen.visibility = VISIBLE
+        main.visibility = INVISIBLE
+        screenIcon.set(if (kind == "queue") "mdi:playlist-play" else "mdi:speaker", accent, false)
+        screenTitle.text = HomeiiFlow.tr(if (kind == "queue") "queue" else "players")
+        screenBody.removeAllViews()
+        when (kind) {
+            "queue" -> { buildQueue(); renderQueue(); loadQueue() }
+            "players" -> { renderPlayers(); loadPlayers(true) }
+        }
+        renderScreenBar()
+    }
+
+    private fun closeScreen() {
+        screenKind = null
+        screen.visibility = GONE
+        screenBody.removeAllViews()
+        main.visibility = VISIBLE
+        renderMain()
+    }
+
+    private fun renderScreenBar() {
+        val l = live(player)
+        screenPlay.set(if (l?.state == "playing") "mdi:pause" else "mdi:play", WHITE, false)
+        screenChipName.text = player?.name.orEmpty()
+    }
+
+    // ---------------- Warteschlange ----------------
+
+    private val qCount = text(13f, 700)
+    private val qList by lazy { innerList() }
+    private val qEmpty = text(15f, 500).apply {
+        gravity = Gravity.CENTER; setPadding(ctx.dpi(18), ctx.dpi(12), ctx.dpi(18), ctx.dpi(12))
+        background = GradientDrawable().apply { setColor(0x26000000); cornerRadius = ctx.dpf(24f); setStroke(ctx.dpi(1), 0x26FFFFFF) }
+    }
+    private var qItems: List<HomeiiFlow.QItem> = emptyList()
+    private val qAdapter = object : BaseAdapter() {
+        override fun getCount() = qItems.size
+        override fun getItem(i: Int) = qItems[i]
+        override fun getItemId(i: Int) = i.toLong()
+        override fun getView(i: Int, convert: View?, parent: ViewGroup?): View = queueRow(i, convert as? LinearLayout)
+    }
+
+    private fun buildQueue() {
+        val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        val tools = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(16), ctx.dpi(10), ctx.dpi(16), ctx.dpi(6)) }
+        tools.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0); background = glass(ctx.dpf(12f), 0.08f)
+            addView(icon("mdi:playlist-play", 18), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = ctx.dpi(6) })
+            addView(qCount, LinearLayout.LayoutParams(-2, -2))
+        }, LinearLayout.LayoutParams(-2, ctx.dpi(40)))
+        tools.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
+        tools.addView(roundButton("mdi:playlist-remove", 42, 22, 0x1AFFFFFF, WHITE, HomeiiFlow.tr("clear_queue")) {
+            command("clear") { qItems = emptyList(); renderQueue(); loadQueue() }
+        }.apply { background = ripple(0x1AFFFFFF, ctx.dpf(12f), 0x26FFFFFF) }, LinearLayout.LayoutParams(ctx.dpi(44), ctx.dpi(42)))
+        box.addView(tools, LinearLayout.LayoutParams(-1, -2))
+        val listBox = FrameLayout(ctx)
+        qList.adapter = qAdapter
+        listBox.addView(qList, LayoutParams(-1, -1).apply { setMargins(ctx.dpi(10), 0, ctx.dpi(10), ctx.dpi(8)) })
+        listBox.addView(qEmpty, LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = ctx.dpi(16) })
+        box.addView(listBox, LinearLayout.LayoutParams(-1, 0, 1f))
+        screenBody.addView(box, LayoutParams(-1, -1))
+    }
+
+    private fun renderQueue() {
+        val q = queue
+        qItems = q?.items.orEmpty()
+        qCount.setTextColor(accent)
+        qCount.text = (q?.total ?: 0).toString()
+        qEmpty.text = HomeiiFlow.tr("queue_empty")
+        qEmpty.visibility = if (qItems.isEmpty()) VISIBLE else GONE
+        qAdapter.notifyDataSetChanged()
+        val cur = q?.items?.indexOfFirst { it.id == q.current?.id } ?: -1
+        if (cur > 1 && qList.firstVisiblePosition == 0) qList.setSelection(cur - 1)
+    }
+
+    private fun queueRow(i: Int, old: LinearLayout?): View {
+        val it = qItems[i]
+        val q = queue
+        val current = it.id == q?.current?.id
+        val r = old ?: LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(ctx.dpi(8), ctx.dpi(6), ctx.dpi(4), ctx.dpi(6))
+            layoutParams = android.widget.AbsListView.LayoutParams(-1, ctx.dpi(64))
+        }
+        r.removeAllViews()
+        r.background = ripple(if (current) HaUi.alpha(accent, 0.18f) else Color.TRANSPARENT, ctx.dpf(14f))
+        val img = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setBackgroundColor(0x1AFFFFFF) }
+        rounded(img, ctx.dpf(8f))
+        if (it.image != null) Images.load(it.image, img, ctx.dpi(48))
+        r.addView(img, LinearLayout.LayoutParams(ctx.dpi(48), ctx.dpi(48)))
+        r.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(text(15f, if (current) 700 else 500, if (current) accent else WHITE).apply { this.text = it.title }, LinearLayout.LayoutParams(-1, -2))
+            addView(text(13f, 400, DIM).apply { this.text = listOf(it.artist, it.album).filter { s -> s.isNotEmpty() }.joinToString(" · ") }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(4) })
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(12); marginEnd = ctx.dpi(8) })
+        if (it.duration > 0) r.addView(text(12f, 400, DIM).apply { this.text = HomeiiFlow.time(it.duration) }, LinearLayout.LayoutParams(-2, -2))
+        val more = roundButton("mdi:dots-vertical", 40, 22, 0, DIM, "…") {}
+        more.setOnClickListener { v -> queueMenu(v, it) }
+        r.addView(more, LinearLayout.LayoutParams(ctx.dpi(40), ctx.dpi(40)))
+        r.setOnClickListener { _ -> playIndex(it) }
+        r.setOnLongClickListener { v -> queueMenu(v, it); true }
+        return r
+    }
+
+    private fun playIndex(it: HomeiiFlow.QItem) {
+        val qid = queue?.queueId?.takeIf { s -> s.isNotEmpty() } ?: return
+        req("ma/command", JSONObject().put("command", "player_queues/play_index").put("args", JSONObject().put("queue_id", qid).put("index", it.id))) { _, _ -> refreshQueueSoon() }
+    }
+
+    private fun queueAction(it: HomeiiFlow.QItem, action: String) {
+        val pid = playerId ?: return
+        val d = JSONObject().put("player", pid).put("action", action).put("queue_item_id", it.id)
+        queue?.queueId?.takeIf { s -> s.isNotEmpty() }?.let { d.put("queue_id", it) }
+        req("queue/action", d) { _, _ -> refreshQueueSoon() }
+    }
+
+    private fun queueMenu(anchor: View, it: HomeiiFlow.QItem) {
+        val m = PopupMenu(ctx, anchor)
+        val opts = listOf("play" to "play_now", "next" to "play_next", "up" to "move_up", "down" to "move_down", "remove" to "remove")
+        opts.forEachIndexed { i, (_, k) -> m.menu.add(0, i, i, HomeiiFlow.tr(k)) }
+        m.setOnMenuItemClickListener { mi ->
+            when (val a = opts[mi.itemId].first) { "play" -> playIndex(it); else -> queueAction(it, a) }
+            true
+        }
+        m.show()
+    }
+
+    // ---------------- Player ----------------
+
+    private val playersRender = Runnable { if (screenKind == "players") renderPlayers() }
+    private fun renderPlayersSoon() { removeCallbacks(playersRender); postDelayed(playersRender, 250) }
+    private var pScroll: ScrollView? = null
+
+    private fun renderPlayers() {
+        val y = pScroll?.scrollY ?: 0
+        screenBody.removeAllViews()
+        val sv = innerScroll().also { pScroll = it }
+        val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(ctx.dpi(16), ctx.dpi(12), ctx.dpi(16), ctx.dpi(16)) }
+        val avail = players.count { it.available && it.state != "unavailable" }
+        val play = players.count { live(it)?.state == "playing" }
+        box.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            addView(text(13f, 400, DIM).apply { text = HomeiiFlow.tr("available") }, LinearLayout.LayoutParams(-2, -2))
+            addView(text(13f, 700).apply { text = "$avail" }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(6); marginEnd = ctx.dpi(18) })
+            addView(text(13f, 400, DIM).apply { text = HomeiiFlow.tr("playing_now") }, LinearLayout.LayoutParams(-2, -2))
+            addView(text(13f, 700).apply { text = "$play" }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(6) })
+        }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ctx.dpi(14) })
+        val cols = if (width - ctx.dpi(72) >= ctx.dpi(640)) 2 else 1
+        val sel = player
+        val groupable = sel?.let { HomeiiFlow.groupable(players, it) }.orEmpty().map { it.id }.toSet()
+        var row: LinearLayout? = null
+        players.forEachIndexed { i, pl ->
+            if (i % cols == 0) { row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }; box.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ctx.dpi(14) }) }
+            row?.addView(playerCard(pl, pl.id == sel?.id, pl.id in groupable, sel), LinearLayout.LayoutParams(0, -2, 1f).apply {
+                if (cols == 2) { if (i % 2 == 0) marginEnd = ctx.dpi(7) else marginStart = ctx.dpi(7) }
+            })
+        }
+        if (players.size % cols != 0) row?.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = ctx.dpi(7) })
+        sv.addView(box, LayoutParams(-1, -2))
+        screenBody.addView(sv, LayoutParams(-1, -1))
+        sv.post { sv.scrollTo(0, y) }
+        renderScreenBar()
+    }
+
+    private fun playerCard(pl: HomeiiFlow.Player, selected: Boolean, canGroup: Boolean, sel: HomeiiFlow.Player?): View {
+        val l = live(pl)
+        val c = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(ctx.dpi(18), ctx.dpi(18), ctx.dpi(18), ctx.dpi(16))
+            background = ripple(if (selected) HaUi.alpha(accent, 0.10f) else 0x14FFFFFF, ctx.dpf(22f), if (selected) HaUi.alpha(accent, 0.7f) else 0x26FFFFFF)
+            setOnClickListener { select(pl.id); closeScreen() }
+        }
+        val top = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        val art = FrameLayout(ctx).apply { background = GradientDrawable().apply { setColor(0x1AFFFFFF); cornerRadius = ctx.dpf(14f); setStroke(ctx.dpi(1), 0x26FFFFFF) } }
+        rounded(art, ctx.dpf(14f))
+        val activeArt = l?.takeIf { it.state == "playing" || it.state == "paused" }?.art
+        if (activeArt != null) {
+            val img = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+            Images.load(activeArt, img, ctx.dpi(80)); art.addView(img, LayoutParams(-1, -1))
+        } else art.addView(icon(if (pl.type == "group") "mdi:speaker-multiple" else "mdi:speaker", 30), LayoutParams(-2, -2, Gravity.CENTER))
+        top.addView(art, LinearLayout.LayoutParams(ctx.dpi(80), ctx.dpi(80)))
+        val info = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        info.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(text(19f, 500).apply { text = pl.name }, LinearLayout.LayoutParams(0, -2, 1f).apply { width = -2; weight = 0f })
+            if (selected) addView(icon("mdi:check-circle", 18, accent), LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(8) })
+        }, LinearLayout.LayoutParams(-1, -2))
+        val stateText = HomeiiFlow.stateText(HomeiiFlow.Player(pl.id, pl.name, l?.state ?: pl.state, pl.available, pl.powered, pl.maId, pl.type,
+            null, "", "", "", 0.0, 0.0, false, emptyList(), emptyList(), emptySet(), null, false))
+        info.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(if (l?.state == "playing") icon("mdi:equalizer", 14, accent) else View(ctx).apply {
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(DIM) } }, LinearLayout.LayoutParams(ctx.dpi(if (l?.state == "playing") 14 else 5), ctx.dpi(if (l?.state == "playing") 14 else 5)))
+            addView(text(12f, 400, DIM).apply { text = stateText }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(6) })
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(6) })
+        val now = l?.title.orEmpty()
+        if (now.isNotEmpty()) info.addView(text(13f, 400, DIM).apply { text = now }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(8) })
+        if (pl.groupMembers.size > 1) {
+            val others = pl.groupMembers.filter { it != pl.id }.mapNotNull { id -> players.firstOrNull { it.id == id }?.name }
+            info.addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                addView(icon("mdi:speaker-multiple", 16, DIM), LinearLayout.LayoutParams(-2, -2))
+                addView(text(12f, 400, DIM).apply { text = "${HomeiiFlow.tr("group_leader")} · ${others.joinToString(", ")}" }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(6) })
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(8) })
+        }
+        top.addView(info, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(18) })
+        c.addView(top, LinearLayout.LayoutParams(-1, -2))
+        // Lautstärke
+        val vol = l?.volume ?: pl.volume
+        val pct = text(13f, 500).apply { text = "${(vol * 100).roundToInt()}%" }
+        val slider = HSlider(ctx, thin = false, onChange = { f -> pct.text = "${(f * 100).roundToInt()}%" }) { f ->
+            command("volume", JSONObject().put("volume_level", (f * 100).roundToInt() / 100.0), pl.id)
+        }.apply { fill = accent; track = 0x33FFFFFF; set(vol.toFloat()) }
+        val muted = l?.muted ?: pl.muted
+        c.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            addView(pct, LinearLayout.LayoutParams(ctx.dpi(44), -2))
+            addView(slider, LinearLayout.LayoutParams(0, ctx.dpi(40), 1f).apply { marginEnd = ctx.dpi(8) })
+            addView(roundButton(if (muted) "mdi:volume-off" else "mdi:volume-high", 40, 20, 0, WHITE, HomeiiFlow.tr("mute")) {
+                command(if (muted) "unmute" else "mute", id = pl.id)
+            }, LinearLayout.LayoutParams(ctx.dpi(40), ctx.dpi(40)))
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(16) })
+        // Hierher verschieben / Gruppe
+        val actions = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        fun pill(label: String, onClick: () -> Unit) = text(14f, 500).apply {
+            text = label; gravity = Gravity.CENTER; setPadding(ctx.dpi(14), 0, ctx.dpi(14), 0)
+            background = ripple(HaUi.alpha(accent, 0.16f), ctx.dpf(12f), 0x26FFFFFF)
+            setOnClickListener { onClick() }
+        }
+        if (!selected && sel != null && pl.available) {
+            actions.addView(pill(HomeiiFlow.tr("move_here")) {
+                req("queue/transfer", JSONObject().put("source_entity_id", sel.id).put("target_entity_id", pl.id).put("auto_play", true)) { ok, _ ->
+                    if (ok) select(pl.id); loadPlayers(true)
+                }
+            }, LinearLayout.LayoutParams(-2, ctx.dpi(40)).apply { marginEnd = ctx.dpi(10) })
+        }
+        if (!selected && sel != null && canGroup) {
+            val inGroup = pl.id in sel.groupMembers
+            actions.addView(pill(HomeiiFlow.tr(if (inGroup) "remove_group" else "add_group")) {
+                val d = JSONObject().put("owner", sel.id)
+                if (inGroup) d.put("remove_members", JSONArray().put(pl.id)).put("members", JSONArray())
+                else d.put("members", JSONArray().put(pl.id)).put("remove_members", JSONArray())
+                req("group/apply", d) { _, _ -> loadPlayers(true) }
+            }, LinearLayout.LayoutParams(-2, ctx.dpi(40)))
+        }
+        if (selected && pl.groupMembers.size > 1) {
+            actions.addView(pill(HomeiiFlow.tr("ungroup")) {
+                req("group/apply", JSONObject().put("owner", pl.id).put("clear_all", true).put("members", JSONArray(pl.groupMembers))) { _, _ -> loadPlayers(true) }
+            }, LinearLayout.LayoutParams(-2, ctx.dpi(40)))
+        }
+        if (actions.childCount > 0) c.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(14) })
+        return c
+    }
+
+    // =================================================================================================================
+
+    private fun render() {
+        renderMain()
+        if (screenKind == "players") renderPlayersSoon()
+        if (screenKind != null) renderScreenBar()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        subscribe()
+        loadPlayers(true)
+        if (players.isNotEmpty()) watchPlayers()
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        removeCallbacks(ticker); removeCallbacks(playersRunnable); removeCallbacks(queueRunnable); removeCallbacks(playersRender)
+        if (subId >= 0) { p.client?.unsubscribe(subId); subId = -1 }
+        clearWatches()
+    }
+
+    init {
+        rounded(this, RAD)
+        setBackgroundColor(0xFF16171A.toInt())
+        addView(bg, LayoutParams(-1, -1))
+        addView(scrim, LayoutParams(-1, -1))
+        addView(main, LayoutParams(-1, -1))
+        addView(fanShade, LayoutParams(-1, -1))
+        addView(fan, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = ctx.dpi(70) })
+        addView(screen, LayoutParams(-1, -1))
+        addView(msg, LayoutParams(-1, -1))
+        buildMain(); buildScreen()
+        accent = 0; setAccent(C.PRIMARY)
+        fan.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fanShade.visibility = fan.visibility }
+        renderMain()
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        fanShade.visibility = fan.visibility
+        return super.dispatchTouchEvent(ev)
+    }
+}
+
+/** Waagerechter Regler wie im Original: Spur, Füllung in Akzentfarbe, runder Griff; Tippen/Ziehen setzt den Wert. */
+private class HSlider(ctx: Context, val thin: Boolean, val onChange: ((Float) -> Unit)? = null, val onCommit: (Float) -> Unit) : View(ctx) {
+    var track = 0x40FFFFFF; var fill = Color.WHITE
+    private var frac = 0f
+    private var drag: Float? = null
+    val dragging get() = drag != null
+    private val pt = Paint(Paint.ANTI_ALIAS_FLAG)
+    fun set(f: Float) { if (drag == null) { frac = f.coerceIn(0f, 1f); invalidate() } }
+    override fun onDraw(c: Canvas) {
+        val h = context.dpf(if (thin) 4f else 8f); val cy = height / 2f; val f = drag ?: frac
+        val r = context.dpf(if (thin) 5f else 11f)
+        val l = paddingLeft + r; val rr = width - paddingRight - r
+        val x = l + (rr - l) * f
+        pt.color = track; c.drawRoundRect(RectF(l, cy - h / 2, rr, cy + h / 2), h, h, pt)
+        pt.color = fill; c.drawRoundRect(RectF(l, cy - h / 2, x, cy + h / 2), h, h, pt)
+        if (thin) { c.drawCircle(x, cy, r, pt) } else {
+            pt.color = fill; c.drawCircle(x, cy, r, pt)
+            pt.style = Paint.Style.STROKE; pt.strokeWidth = context.dpf(2f); pt.color = 0xE6FFFFFF.toInt(); c.drawCircle(x, cy, r - context.dpf(1f), pt)
+            pt.style = Paint.Style.FILL
+        }
+    }
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (!isEnabled) return false
+        val r = context.dpf(if (thin) 5f else 11f)
+        val f = ((e.x - paddingLeft - r) / (width - paddingLeft - paddingRight - 2 * r).coerceAtLeast(1f)).coerceIn(0f, 1f)
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { parent?.requestDisallowInterceptTouchEvent(true); drag = f; onChange?.invoke(f); invalidate() }
+            MotionEvent.ACTION_MOVE -> { drag = f; onChange?.invoke(f); invalidate() }
+            MotionEvent.ACTION_UP -> { drag = null; frac = f; invalidate(); onCommit(f) }
+            MotionEvent.ACTION_CANCEL -> { drag = null; invalidate() }
+        }
+        return true
+    }
+}

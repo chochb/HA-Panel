@@ -1,0 +1,75 @@
+package io.github.chochb.hapanel
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** ab 3.2.2b1: reine Logik der HOMEii Music Flow Karte (Antworten der HOMEii Flow Engine). */
+class HomeiiFlowTest {
+    private val playersJson = JSONObject("""{"players": [
+        {"entity_id": "media_player.a", "friendly_name": "Anlage", "state": "idle", "available": true, "mass_player_id": "1158",
+         "mass_player_type": "player", "group_members": [], "can_group_with": ["ap1"], "volume_level": 0.3, "source_list": []},
+        {"entity_id": "media_player.tv", "friendly_name": "TV", "state": "playing", "available": true, "mass_player_id": "apd",
+         "homeii_artwork_url": "/api/homeii_flow/artwork/item/1", "media_title": "Thunderbolts*", "media_duration": 7609,
+         "active_source": "com.firecore.infuse", "source_list": [{"id": "com.firecore.infuse", "name": "Infuse"}],
+         "group_members": [], "can_group_with": ["1158", "ap1"]},
+        {"entity_id": "media_player.hp", "friendly_name": "HomePods", "state": "idle", "mass_player_id": "ap1", "mass_player_type": "group",
+         "group_members": ["media_player.hp", "media_player.x"], "can_group_with": []},
+        {"entity_id": "sensor.nope"}
+    ]}""")
+
+    @Test fun parsesPlayers() {
+        val p = HomeiiFlow.parsePlayers(playersJson)
+        assertEquals(listOf("media_player.a", "media_player.tv", "media_player.hp"), p.map { it.id })
+        assertEquals("Infuse", p[1].sourceName)
+        assertEquals("/api/homeii_flow/artwork/item/1", p[1].art)
+        assertTrue(p[1].playing)
+        assertTrue(p[2].leader)
+        assertEquals(0.3, p[0].volume, 0.001)
+    }
+
+    @Test fun orderAndDefault() {
+        val p = HomeiiFlow.parsePlayers(playersJson)
+        assertEquals("media_player.tv", HomeiiFlow.pickDefault(p, JSONObject()))
+        assertEquals("media_player.a", HomeiiFlow.pickDefault(p, JSONObject("""{"entity": "media_player.a"}""")))
+        val o = HomeiiFlow.ordered(p, JSONObject("""{"excluded_player_entities": ["media_player.hp"], "player_order_entity_1": "media_player.tv"}"""))
+        assertEquals(listOf("media_player.tv", "media_player.a"), o.map { it.id })
+        val ex = HomeiiFlow.ordered(p, JSONObject("""{"pinned_player_entities": ["media_player.a"], "pinned_players_exclusive": true}"""))
+        assertEquals(listOf("media_player.a"), ex.map { it.id })
+    }
+
+    @Test fun groupableMapsMaIds() {
+        val p = HomeiiFlow.parsePlayers(playersJson)
+        assertEquals(listOf("media_player.a", "media_player.hp"), HomeiiFlow.groupable(p, p[1]).map { it.id })
+    }
+
+    @Test fun parsesQueueWithRadioMetadata() {
+        val q = HomeiiFlow.parseQueue(JSONObject("""{"normalized": {"queue_id": "1158", "items_count": 2, "shuffle_enabled": true, "repeat_mode": "all",
+            "items": [
+              {"queue_item_id": "q1", "name": "ElektroFlux", "media_type": "radio", "uri": "library://radio/8", "title": "ElektroFlux",
+               "streamdetails": {"stream_metadata": {"title": "As I Am", "artist": "DRAMA"}}, "homeii_artwork_url": "/art/1", "favorite": true},
+              {"queue_item_id": "q2", "title": "Song", "artist": "Band", "album_name": "LP", "duration": 200, "uri": "spotify://track/1"}
+            ],
+            "current_item": {"queue_item_id": "q1", "name": "ElektroFlux", "media_type": "radio", "uri": "library://radio/8"}}}"""))
+        assertNotNull(q)
+        q!!
+        assertEquals("1158", q.queueId)
+        assertEquals("As I Am", q.items[0].title); assertEquals("DRAMA", q.items[0].artist); assertEquals("ElektroFlux", q.items[0].album)
+        assertTrue(q.items[0].favorite); assertFalse(q.items[1].favorite)
+        assertEquals(0, q.currentIndex)
+        assertTrue(q.shuffle); assertEquals("all", q.repeat)
+        assertEquals(200.0, q.items[1].duration, 0.0)
+    }
+
+    @Test fun helpers() {
+        assertEquals("all", HomeiiFlow.nextRepeat("off")); assertEquals("one", HomeiiFlow.nextRepeat("all")); assertEquals("off", HomeiiFlow.nextRepeat("one"))
+        assertEquals("91:12", HomeiiFlow.time(5472.0))
+        assertEquals(listOf(5, 6, 0, 1, 2), HomeiiFlow.window(7, 0))
+        assertEquals(listOf(1, 0), HomeiiFlow.window(2, 0))
+        assertEquals(15.0, HomeiiFlow.position(10.0, 1000L, true, 6000L, 100.0), 0.001)
+        assertEquals(10.0, HomeiiFlow.position(10.0, 1000L, false, 6000L, 100.0), 0.001)
+    }
+}
