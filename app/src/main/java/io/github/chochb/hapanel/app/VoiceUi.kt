@@ -82,7 +82,8 @@ internal fun MainActivity.onVoiceEvent(ev: JSONObject) {
         "error" -> {
             AppLog.add("Sprachassistent: ${data.optString("code")} ${data.optString("message")}")
             val msg = I18n.s(R.string.voice_error, data.optString("message").ifEmpty { I18n.s(R.string.err_generic) })
-            notify(msg, 6000)
+            // Blase zeigt den Fehler selbst, sonst stünde er doppelt da (Emulator-Test 3.2b5)
+            if (VoiceOverlay.bubbleOn) AppLog.add("Fehler: $msg") else notify(msg, 6000)
             Voice.endStream(); answered = true; keepTalking = false; voiceAfter()
             VoiceOverlay.show(this, VoiceOverlay.Phase.ERROR, null, msg)
             VoiceOverlay.hide(4000)
