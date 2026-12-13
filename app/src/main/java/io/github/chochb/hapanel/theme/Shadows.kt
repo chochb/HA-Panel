@@ -205,6 +205,11 @@ class CardSurface(
     internal val shadows: List<Shadows.Shadow>, private val density: Float, private val glass: Boolean,
     private val grad: Backdrop.Grad? = null, private val dash: Int = 0
 ) : Drawable() {
+    companion object {
+        /** Kartenflächen je Zustandsliste (cardBg), da DrawableContainer ohne ConstantState keine Kinder liefert. */
+        val children = java.util.WeakHashMap<Drawable, List<CardSurface>>()
+    }
+
     /** ab 3.2b6 (Int#40): Werte einer laufenden card_mod-Animation (Schatten, Rahmen-, Flächenfarbe); null = statisch. */
     var anim: CardAnims.SurfaceAnim? = null
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)

@@ -237,7 +237,9 @@ object CardAnims {
 
         private fun surfacesOf(d: Drawable?): List<CardSurface> = when (d) {
             is CardSurface -> listOf(d)
-            is DrawableContainer -> (d.constantState as? DrawableContainer.DrawableContainerState)?.children?.filterIsInstance<CardSurface>() ?: emptyList()
+            is DrawableContainer -> CardSurface.children[d]
+                ?: (d.constantState as? DrawableContainer.DrawableContainerState)?.children?.filterIsInstance<CardSurface>()?.takeIf { it.isNotEmpty() }
+                ?: listOfNotNull(d.current as? CardSurface)
             else -> emptyList()
         }
 

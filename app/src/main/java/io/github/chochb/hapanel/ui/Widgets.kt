@@ -221,8 +221,13 @@ fun attachActions(v: View, p: Panel, card: JSONObject, entity: String?, defTap: 
 /** Hintergrund wie ha-card: Farbe, Rahmen (ha-card-border-*), Radius (ha-card-border-radius); gedrueckt mit Ripple. */
 fun cardBg(ctx: Context, fill: Int = C.TILE, border: Boolean = true, radiusDp: Float? = null): StateListDrawable =
     StateListDrawable().apply {
-        addState(intArrayOf(android.R.attr.state_pressed), cardShape(ctx, over(fill, C.TEXT, 0.12f), border, radiusDp))
-        addState(intArrayOf(), cardShape(ctx, fill, border, radiusDp))
+        val pressed = cardShape(ctx, over(fill, C.TEXT, 0.12f), border, radiusDp)
+        val normal = cardShape(ctx, fill, border, radiusDp)
+        addState(intArrayOf(android.R.attr.state_pressed), pressed)
+        addState(intArrayOf(), normal)
+        // ab 3.2b6 (Int#40): CardSurface hat keinen ConstantState → DrawableContainer gibt seine Kinder nicht heraus;
+        // für card_mod-Animationen hier merken
+        listOf(normal, pressed).filterIsInstance<CardSurface>().takeIf { it.isNotEmpty() }?.let { CardSurface.children[this] = it }
     }
 
 /** Fläche nach den card-mod-Stilen des Themes (Ziel und dessen ::before), siehe [ThemeCss]. */
