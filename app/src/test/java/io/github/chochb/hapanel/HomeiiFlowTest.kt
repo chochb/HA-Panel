@@ -72,4 +72,41 @@ class HomeiiFlowTest {
         assertEquals(15.0, HomeiiFlow.position(10.0, 1000L, true, 6000L, 100.0), 0.001)
         assertEquals(10.0, HomeiiFlow.position(10.0, 1000L, false, 6000L, 100.0), 0.001)
     }
+
+    @Test fun parsesLibraryAndSearch() {
+        val lib = HomeiiFlow.parseLibrary(JSONObject("""{"items": [
+            {"item_id": "942", "provider": "library", "name": "+", "version": "Deluxe Version", "uri": "library://album/942", "media_type": "album",
+             "year": 2011, "artists": [{"name": "Ed Sheeran"}], "metadata": {"homeii_artwork_url": "/api/homeii_flow/artwork/item/9"}, "favorite": true},
+            {"name": "no uri"}
+        ]}"""))
+        assertEquals(1, lib.size)
+        assertEquals("+ (Deluxe Version)", lib[0].name)
+        assertEquals("Ed Sheeran · 2011", lib[0].sub)
+        assertEquals("/api/homeii_flow/artwork/item/9", lib[0].image)
+        assertTrue(lib[0].favorite)
+        assertEquals("music/albums/album_tracks", HomeiiFlow.detailCommand(lib[0]))
+        val s = HomeiiFlow.parseSearch(JSONObject("""{"groups": {"albums": [{"name": "A", "uri": "library://album/1"}],
+            "tracks": [{"name": "T", "uri": "library://track/2", "duration": 61, "album": {"name": "A"}, "artists": [{"name": "X"}]}], "radio": []}}"""))
+        assertEquals(listOf("tracks", "albums"), s.map { it.first })
+        assertEquals("X · A", s[0].second[0].sub)
+        assertEquals(null, HomeiiFlow.detailCommand(s[0].second[0]))
+    }
+
+    @Test fun albumTracksSortedWithoutDuplicates() {
+        val r = JSONObject("""{"data": [
+            {"name": "Grade 8", "uri": "library://track/1", "disc_number": 0, "track_number": 4},
+            {"name": "The A Team", "uri": "library://track/2", "disc_number": 1, "track_number": 1},
+            {"name": "Grade 8", "uri": "library://track/3", "disc_number": 1, "track_number": 4},
+            {"name": "Drunk", "uri": "library://track/4", "disc_number": 1, "track_number": 2}
+        ]}""")
+        assertEquals(listOf("The A Team", "Drunk", "Grade 8"), HomeiiFlow.parseDetail(r, true).map { it.name })
+        assertEquals(4, HomeiiFlow.parseDetail(r, false).size)
+    }
+
+    @Test fun libraryTabsFromConfig() {
+        assertEquals(HomeiiFlow.LIB_TABS to true, HomeiiFlow.libTabs(JSONObject()))
+        val (tabs, liked) = HomeiiFlow.libTabs(JSONObject("""{"mobile_library_tabs": ["library_search", "library_albums", "library_radio"]}"""))
+        assertEquals(listOf("album", "radio"), tabs)
+        assertFalse(liked)
+    }
 }

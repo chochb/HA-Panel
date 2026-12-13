@@ -372,6 +372,9 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
         setColor(HaUi.alpha(Color.WHITE, a)); cornerRadius = radius; setStroke(ctx.dpi(1), HaUi.alpha(Color.WHITE, 0.16f))
     }
 
+    /** Wiederverwendete Views vor dem erneuten Einhängen vom alten Elternteil lösen. */
+    private fun <V : View> V.detached(): V = apply { (parent as? ViewGroup)?.removeView(this) }
+
     fun rounded(v: View, radius: Float) {
         v.clipToOutline = true
         v.outlineProvider = object : ViewOutlineProvider() { override fun getOutline(view: View, o: Outline) { o.setRoundRect(0, 0, view.width, view.height, radius) } }
@@ -922,7 +925,7 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0); background = glass(ctx.dpf(12f), 0.08f)
             addView(icon("mdi:playlist-play", 18), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = ctx.dpi(6) })
-            addView(qCount, LinearLayout.LayoutParams(-2, -2))
+            addView(qCount.detached(), LinearLayout.LayoutParams(-2, -2))
         }, LinearLayout.LayoutParams(-2, ctx.dpi(40)))
         tools.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
         tools.addView(roundButton("mdi:playlist-remove", 42, 22, 0x1AFFFFFF, WHITE, HomeiiFlow.tr("clear_queue")) {
@@ -931,8 +934,8 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
         box.addView(tools, LinearLayout.LayoutParams(-1, -2))
         val listBox = FrameLayout(ctx)
         qList.adapter = qAdapter
-        listBox.addView(qList, LayoutParams(-1, -1).apply { setMargins(ctx.dpi(10), 0, ctx.dpi(10), ctx.dpi(8)) })
-        listBox.addView(qEmpty, LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = ctx.dpi(16) })
+        listBox.addView(qList.detached(), LayoutParams(-1, -1).apply { setMargins(ctx.dpi(10), 0, ctx.dpi(10), ctx.dpi(8)) })
+        listBox.addView(qEmpty.detached(), LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = ctx.dpi(16) })
         box.addView(listBox, LinearLayout.LayoutParams(-1, 0, 1f))
         screenBody.addView(box, LayoutParams(-1, -1))
     }
@@ -1039,7 +1042,7 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
         mSearch = search
         mStack.clear(); mRows = emptyList()
         val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        box.addView(mTop, LinearLayout.LayoutParams(-1, -2))
+        box.addView(mTop.detached(), LinearLayout.LayoutParams(-1, -2))
         val listBox = FrameLayout(ctx)
         mList.adapter = mAdapter
         mList.setOnScrollListener(object : android.widget.AbsListView.OnScrollListener {
@@ -1048,8 +1051,8 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
                 if (!mSearch && mStack.isEmpty() && mMore && !mLoading && total > 0 && first + visible >= total - 6) loadLibrary(false)
             }
         })
-        listBox.addView(mList, LayoutParams(-1, -1).apply { setMargins(ctx.dpi(10), 0, ctx.dpi(10), ctx.dpi(8)) })
-        listBox.addView(mEmpty, LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = ctx.dpi(16) })
+        listBox.addView(mList.detached(), LayoutParams(-1, -1).apply { setMargins(ctx.dpi(10), 0, ctx.dpi(10), ctx.dpi(8)) })
+        listBox.addView(mEmpty.detached(), LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = ctx.dpi(16) })
         box.addView(listBox, LinearLayout.LayoutParams(-1, 0, 1f))
         screenBody.addView(box, LayoutParams(-1, -1))
         renderMediaTop()
@@ -1118,7 +1121,7 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
             override fun dispatchTouchEvent(e: MotionEvent): Boolean { parent?.requestDisallowInterceptTouchEvent(true); return super.dispatchTouchEvent(e) }
         }.apply { isHorizontalScrollBarEnabled = false; overScrollMode = OVER_SCROLL_NEVER; addView(chips) }
         mTop.addView(hs, LayoutParams(-1, -2))
-        post { val i = libTabs.first.indexOf(mTab) + (if (libTabs.second) 1 else 0); chips.getChildAt(i)?.let { c -> hs.smoothScrollTo((c.left - pad).coerceAtLeast(0), 0) } }
+        post { val i = libTabs.first.indexOf(mTab) + (if (libTabs.second) 1 else 0); chips.getChildAt(i)?.let { c -> if (c.right + pad > hs.width) hs.smoothScrollTo((c.left - pad).coerceAtLeast(0), 0) } }
     }
 
     private fun renderMedia(loading: Boolean = false) {

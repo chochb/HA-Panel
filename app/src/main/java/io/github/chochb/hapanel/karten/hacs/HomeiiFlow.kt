@@ -175,7 +175,10 @@ object HomeiiFlow {
     /** ma/command-Antwort (data = Liste); Titel eines Albums nach CD/Titelnummer. */
     fun parseDetail(result: JSONObject?, sortTracks: Boolean): List<MItem> {
         val l = mitems(result?.optJSONArray("data") ?: result?.optJSONArray("result"))
-        return if (sortTracks) l.sortedWith(compareBy({ it.disc }, { it.track })) else l
+        if (!sortTracks) return l
+        // MA liefert Titel teils doppelt (disc 0 = Bibliothekseintrag, disc 1 = Anbieter): CD 0 zählt als 1, Doppelte weg
+        return l.sortedWith(compareBy({ it.disc.coerceAtLeast(1) }, { it.track }, { -it.disc }))
+            .distinctBy { Triple(it.disc.coerceAtLeast(1), it.track, it.name.lowercase()) }
     }
 
     /** Befehl für die Detailliste eines Eintrags (null = direkt abspielen). */
