@@ -725,9 +725,28 @@ private class AlarmoView(private val p: Panel, private val card: JSONObject, pri
             content.addView(iconBox, LinearLayout.LayoutParams(MATCH, ctx.dpi((22 * sA).toInt())))
             val label = Alarmo.buttonLabel(card, a) ?: if (a == "disarm" && s != "disarmed") AlarmoCard.tr(ctx, "ha", "disarm")
                 else AlarmoCard.tr(ctx, "ha", "modes.$state")
-            if (label.isNotEmpty()) content.addView(StdUtil.text(ctx, 16f * sA, fg).apply { text = label; gravity = Gravity.CENTER; ellipsize = null },
-                LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = ctx.dpi(4) })
+            if (label.isNotEmpty()) content.addView(StdUtil.text(ctx, 16f * sA, fg).apply {
+                    text = label; gravity = Gravity.CENTER; ellipsize = null; maxLines = 1; fitWidth(this, 16f * sA)
+                }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(4) })
             actionsBar.addView(content, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(1); marginEnd = ctx.dpi(1) })
+        }
+    }
+
+    /** Beschriftung schmaler Spalten (z. B. „Deaktiviert“ auf vier Tasten): Schrift bis 60 % verkleinern statt abschneiden. */
+    private fun fitWidth(tv: TextView, sp: Float) {
+        tv.addOnLayoutChangeListener { v, l, _, r, _, ol, _, or_, _ ->
+            if (r - l == or_ - ol) return@addOnLayoutChangeListener
+            val t = v as TextView
+            val avail = (r - l - t.paddingLeft - t.paddingRight).toFloat()
+            if (avail <= 0f) return@addOnLayoutChangeListener
+            val paint = android.text.TextPaint(t.paint)
+            var size = sp
+            paint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, size, t.resources.displayMetrics)
+            while (size > sp * 0.6f && paint.measureText(t.text.toString()) > avail) {
+                size -= 0.5f
+                paint.textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, size, t.resources.displayMetrics)
+            }
+            if (size != sp || t.textSize != paint.textSize) t.post { t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, size) }
         }
     }
 

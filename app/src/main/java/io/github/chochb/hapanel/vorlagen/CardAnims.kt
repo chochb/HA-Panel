@@ -68,6 +68,31 @@ object CardAnims {
         DrawableCtl(v, d).also { drawables[v] = it; register(it); it.init() }
     }
 
+    private val animators = java.util.WeakHashMap<View, AnimatorCtl>()
+
+    /**
+     * Endlos-Animator einer Karte (z. B. button-card `spin`/`rotate`): läuft nur, solange [view] angehängt ist und
+     * Animationen erlaubt sind; null beendet ihn. Je View eine Steuerung, ein neuer Animator ersetzt den alten.
+     */
+    fun animator(view: View, a: android.animation.Animator?) {
+        animators[view]?.let { c -> c.set(a); return }
+        if (a == null) return
+        AnimatorCtl(view, a).also { animators[view] = it; register(it); it.init() }
+    }
+
+    private class AnimatorCtl(val view: View, private var a: android.animation.Animator?) : Ctl, View.OnAttachStateChangeListener {
+        private var attached = false
+        fun set(n: android.animation.Animator?) { if (n !== a) { a?.cancel(); a = n }; update() }
+        fun init() { view.addOnAttachStateChangeListener(this); attached = view.isAttachedToWindow; update() }
+        override fun onViewAttachedToWindow(v: View) { attached = true; update() }
+        override fun onViewDetachedFromWindow(v: View) { attached = false; update() }
+        override fun update() {
+            val x = a ?: return
+            val run = attached && allowed(view.context)
+            if (run && !x.isStarted) x.start() else if (!run && x.isStarted) x.cancel()
+        }
+    }
+
     // ------------------------------------------------------------ Kartenfläche
 
     /** Werte der laufenden Animation für eine [CardSurface] (Schatten, Rahmen-, Flächenfarbe). */
@@ -145,6 +170,9 @@ object CardAnims {
             if (!based) { captureBase(); based = true }
             if (icon == null && surfaces.isEmpty() && (pg.has(CssAnim.SHADOW) || pg.has(CssAnim.BORDER) || pg.has(CssAnim.BACKGROUND))) findSurfaces()
             host = surfaceView?.let { ShadowHost.of(it) }
+            // Diagnose (einmal je Start): Kartenfläche gefunden? Schatten-Spalte vorhanden?
+            if (icon == null) android.util.Log.i("HaPanelAnim", "card start props=${pg.props} surfaces=${surfaces.size} " +
+                "bg=${view.background?.javaClass?.simpleName} host=${host != null} done=$done")
             lastFrame = -1000L
             animator = TimeAnimator().also { it.setTimeListener(this); it.start() }
         }

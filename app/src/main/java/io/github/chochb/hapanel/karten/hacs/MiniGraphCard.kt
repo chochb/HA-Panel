@@ -211,6 +211,7 @@ object MiniGraphCard : CardType {
         private val secondaryRows = HashMap<Int, StateRow>()
         private val info = LinearLayout(ctx).apply { orientation = HORIZONTAL }
         private val legend = FlowRow(ctx).apply { align = 0 }
+        private val legendBox = android.widget.FrameLayout(ctx)
         private val graph = GraphView(ctx, height.toFloat())
         private val renderTask = Runnable { scheduled = false; renderTexts() }
         private var scheduled = false
@@ -263,8 +264,10 @@ object MiniGraphCard : CardType {
             // Graph unten (margin-top: auto)
             addView(View(ctx), LayoutParams(MATCH, 0, 1f))
             if (show.graph != null) {
-                legend.setPadding(side, 0, side, ctx.dpi(8)); legend.visibility = GONE
-                addView(legend, LayoutParams(MATCH, WRAP))
+                // FlowRow beachtet kein Padding → Rahmen mit Abstand zum Graphen (Legende sonst direkt an den Pillen)
+                legendBox.setPadding(side, 0, side, ctx.dpi(8)); legendBox.visibility = GONE
+                legendBox.addView(legend, android.widget.FrameLayout.LayoutParams(MATCH, WRAP))
+                addView(legendBox, LayoutParams(MATCH, WRAP))
                 graph.lineWidth = lineWidth.toFloat()
                 graph.roundCaps = show.fill == 0
                 graph.labelFont = fontSize * 0.15f + 8.5f
@@ -524,8 +527,8 @@ object MiniGraphCard : CardType {
         private fun renderLegend() {
             if (show.graph == null) return
             val items = ents.indices.filter { ents[it].showGraph && ents[it].showLegend }
-            if (items.size <= 1 || !show.legend) { legend.visibility = GONE; return }
-            legend.visibility = VISIBLE
+            if (items.size <= 1 || !show.legend) { legendBox.visibility = GONE; return }
+            legendBox.visibility = VISIBLE
             val dens = resources.displayMetrics.density
             if (legend.childCount != items.size) {
                 legend.removeAllViews()

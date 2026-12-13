@@ -188,8 +188,8 @@ object ButtonCustomCard : CardType {
             render()
         }
 
-        override fun onAttachedToWindow() { super.onAttachedToWindow(); schedule(); anim?.start() }
-        override fun onDetachedFromWindow() { super.onDetachedFromWindow(); removeCallbacks(tick); anim?.cancel() }
+        override fun onAttachedToWindow() { super.onAttachedToWindow(); schedule() }
+        override fun onDetachedFromWindow() { super.onDetachedFromWindow(); removeCallbacks(tick) }
         private fun schedule() {
             removeCallbacks(tick)
             val t = cfg.optInt("update_timer", 0)
@@ -440,7 +440,7 @@ object ButtonCustomCard : CardType {
         }
 
         fun render() {
-            removeAllViews(); anim?.cancel(); anim = null
+            removeAllViews(); anim?.cancel(); anim = null; CardAnims.animator(this, null)
             val s = st()
             // hidden (Wert oder Vorlage)
             val hidden = tpl(cfg.opt("hidden"))
@@ -483,7 +483,8 @@ object ButtonCustomCard : CardType {
                 else -> null
             }
             val rotate = cs?.optBoolean("spin", false) == true || cfg.optBoolean("rotate", false) && cs?.optBoolean("rotate", true) != false
-            if (rotate) iconView?.let { v -> anim = ObjectAnimator.ofFloat(v, "rotation", 0f, 360f).apply { duration = 2000; repeatCount = ObjectAnimator.INFINITE; interpolator = LinearInterpolator(); if (isAttachedToWindow) start() } }
+            // ab 3.2bX (Int#40): folgt der Einstellung „Animationen“ (Schoner, Bildschirm aus, Hintergrund) über CardAnims
+            if (rotate) iconView?.let { v -> anim = ObjectAnimator.ofFloat(v, "rotation", 0f, 360f).apply { duration = 2000; repeatCount = ObjectAnimator.INFINITE; interpolator = LinearInterpolator() }.also { CardAnims.animator(this, it) } }
 
             val name = if (!cfg.optBoolean("show_name", true)) null else
                 str(cs?.opt("name")) ?: str(cfg.opt("name")) ?: s?.attrs?.optString("friendly_name")?.ifEmpty { null } ?: eid?.substringAfter('.')
