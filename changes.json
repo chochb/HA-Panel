@@ -1,6 +1,12 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "3.2.1b5", "date": "2026-12-13", "kind": "card", "type": "tile", "text": "Card Style Studio / card_mod: icon size (--tile-icon-size, --mdc-icon-size) and accent colour (--tile-color) on tile cards"},
+    {"version": "3.2.1b5", "date": "2026-12-13", "kind": "card", "type": "entity", "text": "Card Style Studio / card_mod: icon colour (ha-state-icon) and icon size on entity cards"},
+    {"version": "3.2.1b5", "date": "2026-12-13", "kind": "card", "type": "button", "text": "Card Style Studio / card_mod: inactive icon uses --state-icon-color like HA, so accent colours apply"},
+    {"version": "3.2.1b5", "date": "2026-12-13", "kind": "card", "type": "custom:mushroom-entity-card", "text": "Card Style Studio / card_mod: icon size (--icon-size) and colour (--rgb-state-entity) on Mushroom cards"},
+    {"version": "3.2.1b5", "date": "2026-12-13", "kind": "card", "type": "gauge", "text": "Card Style Studio / card_mod: gauge colour (ha-gauge --gauge-color)"},
+    {"version": "3.2.1b5", "date": "2026-12-13", "kind": "card", "type": "heading", "text": "Card Style Studio / card_mod: heading style (.container variables, justify-content, .content ha-icon colour/size)"},
     {"version": "3.2.1b4", "date": "2026-12-13", "kind": "card", "type": "custom:mass-player-card", "text": "Music Assistant card: queue, players and media browser lists scroll inside the card instead of moving the page"},
     {"version": "3.2.1b4", "date": "2026-12-13", "kind": "app", "type": "screen", "text": "Android tablets: screen control and real display off (permission Lock the screen via Android dialog), battery optimisation setting (#21)"},
     {"version": "3.2.1b3", "date": "2026-12-13", "kind": "card", "type": "custom:mini-graph-card", "text": "Mini Graph Card: the hover note only appears when show.points/labels are really set to hover (Int#42, needs integration 3.0.3b3)"},
