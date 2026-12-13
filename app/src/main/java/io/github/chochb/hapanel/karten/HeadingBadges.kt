@@ -20,14 +20,18 @@ import kotlin.math.roundToInt
  * Reihe mit Abstand 8, waagerecht scrollbar wie `.badges` (overflow auto, ohne Bildlaufleiste).
  */
 object HeadingBadges {
-    /** Spezifikation für die Prüfung (Abschnitt `badges` der heading-Spezifikation). */
+    /**
+     * Spezifikation für die Prüfung (Abschnitt `badges` der heading-Spezifikation). `show_name` (ab 3.2b4): HA kennt
+     * die Option am Überschrift-Badge nicht und zeigt nie einen Namen (nur über state_content "name"); die
+     * simon42-Strategie setzt sie trotzdem (`show_name: false`), die App verhält sich wie HA.
+     */
     const val SPEC = """
         {
           "keys": ["badges", "entities"],
           "types": {
             "entity": {
               "keys": ["entity", "name", "icon", "color", "show_icon", "show_state", "state_content",
-                       "tap_action", "hold_action", "double_tap_action", "visibility"]
+                       "tap_action", "hold_action", "double_tap_action", "visibility", "show_name"]
             },
             "button": {
               "keys": ["icon", "text", "label", "color", "tap_action", "hold_action", "double_tap_action", "visibility"]
