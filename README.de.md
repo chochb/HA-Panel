@@ -37,7 +37,7 @@ XL) und andere Android-Wandpanels. Stand je Gerät: [Integrations-README](https:
 - Mitteilungen im Companion-App-Format, Live-Aktivitäten, Live-Badges, Anwesenheit.
 - Thermostat, das auch ohne HA weiterregelt, Sprachassistent mit Aktivwort am Gerät, Bluetooth-Proxy, Gesten und
   Hardware-Tasten als Ereignisse, Akkuautomatik für Tablets.
-- Einstellungsseite am Display (vom ersten Tab nach rechts wischen), funktioniert ohne HA; 7 Sprachen.
+- Einstellungsseite am Display (vom ersten Tab nach rechts wischen), funktioniert ohne HA; 8 Sprachen.
 
 ## Mitmachen
 
