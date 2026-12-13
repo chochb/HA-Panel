@@ -61,17 +61,19 @@ object MiniGraphCard : CardType {
                        "line_width", "line_color", "color_thresholds", "color_thresholds_transition", "decimals", "hour24",
                        "font_size", "font_size_header", "align_header", "align_icon", "align_state", "lower_bound",
                        "upper_bound", "min_bound_range", "lower_bound_secondary", "upper_bound_secondary",
-                       "min_bound_range_secondary", "smoothing", "state_map", "value_factor", "logarithmic"],
+                       "min_bound_range_secondary", "smoothing", "state_map", "value_factor", "logarithmic", "show"],
               "values": {
                 "aggregate_func": {"allowed": ["avg", "median", "min", "max", "first", "last", "sum", "delta", "diff"]},
                 "group_by": {"allowed": ["interval", "date", "hour"]},
                 "color_thresholds_transition": {"allowed": ["smooth", "hard"]},
                 "align_header": {"allowed": ["default", "left", "right", "center"]},
                 "align_icon": {"allowed": ["left", "right", "center", "state"]},
-                "align_state": {"allowed": ["left", "right", "center"]}
+                "align_state": {"allowed": ["left", "right", "center"]},
+                "show.points": {"allowed": [true, false], "partial": ["hover"], "message": {"en": "no hover on the display: points stay hidden", "de": "kein Hover am Display: Punkte bleiben verborgen"}},
+                "show.labels": {"allowed": [true, false], "partial": ["hover"], "message": {"en": "no hover on the display: labels stay hidden", "de": "kein Hover am Display: Beschriftungen bleiben verborgen"}},
+                "show.labels_secondary": {"allowed": [true, false], "partial": ["hover"], "message": {"en": "no hover on the display: labels stay hidden", "de": "kein Hover am Display: Beschriftungen bleiben verborgen"}}
               },
               "partial": {
-                "show": {"en": "points/labels: hover are hidden (no hover on the display); no tooltip when tapping the graph", "de": "points/labels: hover bleiben verborgen (kein Hover am Display); kein Tooltip beim Antippen des Graphen"},
                 "tap_action": {"en": "url and fire-dom-event have no effect", "de": "url und fire-dom-event ohne Wirkung"}
               },
               "superfluous": ["cache", "animate", "compress", "hold_action", "double_tap_action"]

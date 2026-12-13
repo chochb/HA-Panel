@@ -48,7 +48,7 @@ def note(v):
 
 
 def cell(items):
-    return ", ".join(f"`{i}`" for i in items) if items else "–"
+    return ", ".join(f"`{json.dumps(i) if isinstance(i, bool) else i}`" for i in items) if items else "–"
 
 
 def vkey(v):
