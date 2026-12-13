@@ -136,6 +136,7 @@ object ThemeCss {
     private fun target(t: String): Pair<String, Set<String>>? {
         if (t == "host") return "host" to emptySet()
         if (t == "ha-state-icon" || t == "ha-icon" || t == "ha-tile-icon") return t to emptySet()  // ha-icon/ha-tile-icon ab 3.0b9 (#25)
+        if (t == "mushroom-shape-icon") return t to emptySet()  // ab 3.2bX (Int#40)
         val before = t.endsWith("::before")
         val base = t.removeSuffix("::before")
         val m = Regex("^(ha-card|ha-badge)?((?:\\.[A-Za-z0-9_-]+)*)$").find(base) ?: return null

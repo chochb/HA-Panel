@@ -796,10 +796,10 @@ object Bubble {
         val img = card.opt("image")
         when {
             imgEntity != null -> p.bind(imgEntity) {
-                Images.load(p.state(imgEntity)?.attrs?.optString("entity_picture"), iv, size)
+                Images.load(p.state(imgEntity)?.attrs?.optString("entity_picture"), iv, size, animate = true)
             }
             img is String && img.startsWith("media-source://") -> resolve(img, iv, size, p)
-            img is String -> Images.load(img, iv, size)
+            img is String -> Images.load(img, iv, size, animate = true)  // ab 3.2bX (Int#40): GIF/WebP animiert, data:-URI
             img is JSONObject -> img.optString("media_content_id").takeIf { it.isNotEmpty() }?.let { resolve(it, iv, size, p) }
         }
         attachActions(frame, p, card, card.optString("entity").ifEmpty { null } ?: imgEntity,

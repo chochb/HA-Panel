@@ -305,11 +305,13 @@ class MainActivity : Activity(), HaClient.Listener {
         startClient()
         handler.post(ticker)
         MemCare.start()
+        CardAnims.foreground = true  // ab 3.2bX (Int#40)
     }
 
     override fun onTrimMemory(level: Int) { super.onTrimMemory(level); MemCare.trim(level) }
 
     override fun onStop() {
+        CardAnims.foreground = false  // ab 3.2bX (Int#40): keine Animationen im Hintergrund / bei abgeschaltetem Bildschirm
         handler.removeCallbacks(ticker)
         MemCare.stop()
         enterBackground()
