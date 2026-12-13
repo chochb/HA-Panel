@@ -104,8 +104,8 @@ object MassPlayer {
     const val MASS_APP = "music_assistant"
     val SECTIONS = listOf("music_player", "queue", "media_browser", "players")
 
-    /** Abschnitte, die diese Version baut (media_browser folgt). */
-    val BUILT = setOf("music_player", "queue", "players")
+    /** Abschnitte, die diese Version baut. */
+    val BUILT = setOf("music_player", "queue", "media_browser", "players")
 
     /** Abschnittsname im Kartenschlüssel (music_player → player). */
     fun key(section: String) = if (section == "music_player") "player" else section
@@ -201,6 +201,70 @@ object MassPlayer {
     /** Titelzeile: „Titel - Album“ (ohne track_album nur Titel, leeres Album weglassen). */
     fun titleLine(title: String, album: String?, hideAlbum: Boolean): String =
         if (hideAlbum || album.isNullOrEmpty()) title else "$title - $album"
+
+    // --- Medienbrowser ---
+    val BROWSER_MODES = listOf("favorites", "recents", "recommendations", "search")
+    val MEDIA_TYPES = listOf("album", "artist", "audiobook", "playlist", "podcast", "radio", "track")
+    val COLLECTIONS = setOf("album", "artist", "playlist", "podcast")
+    val TYPE_ICONS = mapOf("album" to "mdi:album", "artist" to "mdi:account-music", "audiobook" to "mdi:book", "playlist" to "mdi:playlist-music",
+        "podcast" to "mdi:podcast", "radio" to "mdi:radio", "track" to "mdi:music")
+
+    /** Enqueue-Menü: Option, Text, hide-Schlüssel (HIDDEN_BUTTON_VALUE). */
+    val ENQUEUE = listOf(
+        Triple("play", "browser.enqueue.play", "play_now_button"),
+        Triple("replace", "browser.enqueue.play_clear", "play_now_clear_queue_button"),
+        Triple("next", "browser.enqueue.next", "play_next_button"),
+        Triple("replace_next", "browser.enqueue.next_clear", "play_next_clear_queue_button"),
+        Triple("add", "browser.enqueue.queue", "add_to_queue_button"),
+        Triple<String, String, String?>("radio", "browser.enqueue.radio", null),
+    )
+
+    /** default_enqueue_option (EnqueueConfigMap). */
+    fun enqueueOption(o: String): String = when (o) {
+        "add_to_queue" -> "add"; "play_next" -> "next"; "play_next_clear_queue" -> "replace_next"; "play_now_clear_queue" -> "replace"; "radio" -> "radio"; else -> "play"
+    }
+
+    fun plural(t: String) = if (t == "radio") "radios" else "${t}s"
+
+    /** Antwortschlüssel von music_assistant.search. */
+    fun searchKey(t: String) = if (t == "radio") "radio" else "${t}s"
+
+    data class BItem(val name: String, val uri: String, val mediaType: String, val image: String?, val subtitle: String?)
+    data class Cat(val key: String, val labelKey: String, val items: List<BItem>)
+
+    private fun str(o: JSONObject, k: String): String? = o.optString(k).takeIf { !o.isNull(k) && it.isNotEmpty() && it != "null" }
+
+    /** Einträge aus get_library / search (name, uri, media_type, image, artists[].name). */
+    fun parseItems(a: JSONArray?): List<BItem> = if (a == null) emptyList() else (0 until a.length()).mapNotNull { i ->
+        val o = a.optJSONObject(i) ?: return@mapNotNull null
+        val uri = str(o, "uri") ?: return@mapNotNull null
+        val img = when (val im = o.opt("image")) { is String -> im.takeIf { it.isNotEmpty() && it != "null" }; is JSONObject -> str(im, "path"); else -> null }
+        val artists = o.optJSONArray("artists")?.let { ar -> (0 until ar.length()).mapNotNull { j -> ar.optJSONObject(j)?.let { str(it, "name") } ?: ar.optString(j).takeIf { it.isNotEmpty() && ar.opt(j) is String } } }
+        BItem(str(o, "name") ?: uri, uri, str(o, "media_type") ?: "track", img, artists?.joinToString(", ")?.ifEmpty { null } ?: str(o, "owner"))
+    }
+
+    /** mass_queue.get_recommendations: Liste von Ordnern mit items. */
+    fun parseRecommendations(r: JSONObject?): List<Cat> {
+        val a = r?.optJSONArray("response") ?: return emptyList()
+        return (0 until a.length()).mapNotNull { i ->
+            val o = a.optJSONObject(i) ?: return@mapNotNull null
+            val items = parseItems(o.optJSONArray("items")).takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            Cat(str(o, "item_id") ?: "rec$i", str(o, "name") ?: "", items)
+        }
+    }
+
+    /** Titel einer Sammlung (get_*_tracks / get_podcast_episodes). */
+    fun parseTracks(a: JSONArray?): List<BItem> = if (a == null) emptyList() else (0 until a.length()).mapNotNull { i ->
+        val o = a.optJSONObject(i) ?: return@mapNotNull null
+        val id = str(o, "media_content_id") ?: return@mapNotNull null
+        BItem(str(o, "media_title") ?: id, id, "track", str(o, "media_image"), str(o, "media_artist"))
+    }
+
+    /** Dienst und Antwortschlüssel je Sammlungstyp. */
+    fun collectionService(t: String): Pair<String, String>? = when (t) {
+        "album" -> "get_album_tracks" to "tracks"; "artist" -> "get_artist_tracks" to "tracks"; "playlist" -> "get_playlist_tracks" to "tracks"
+        "podcast" -> "get_podcast_episodes" to "episodes"; else -> null
+    }
 }
 
 // ------------------------------------------------------------------------------------------------------------------
@@ -227,6 +291,7 @@ private class MassView(private val p: Panel, private val card: JSONObject, priva
     private val music = MusicSection()
     private val queue = QueueSection()
     private val players = PlayersSection()
+    private val browser = BrowserSection()
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(heightPx, MeasureSpec.EXACTLY))
@@ -267,7 +332,7 @@ private class MassView(private val p: Panel, private val card: JSONObject, priva
         if (id == activeId) return
         activeId = id; userPicked = true
         if (sync) MassPlayerCard.synced[syncKey] = id
-        queue.items = emptyList(); players.canGroup = emptyList(); music.favFor = null; music.favorite = false
+        browser.reset(); queue.items = emptyList(); players.canGroup = emptyList(); music.favFor = null; music.favorite = false
         applyAll()
         queue.refresh(); players.loadGroupable()
     }
@@ -339,7 +404,7 @@ private class MassView(private val p: Panel, private val card: JSONObject, priva
         background = GradientDrawable().apply { setColor(if (expressive) scheme.background else C.TILE); cornerRadius = RAD }
         nav.background = GradientDrawable().apply { setColor(if (expressive) scheme.surfaceContainer else over(C.TILE, C.TEXT, 0.04f)) }
         buildNav()
-        music.paint(); queue.paint(); players.paint()
+        music.paint(); queue.paint(); players.paint(); if (section == "media_browser") browser.paint()
     }
 
     // ---------------- Reiter ----------------
@@ -366,10 +431,12 @@ private class MassView(private val p: Panel, private val card: JSONObject, priva
         music.root.visibility = if (section == "music_player") VISIBLE else GONE
         queue.root.visibility = if (section == "queue") VISIBLE else GONE
         players.root.visibility = if (section == "players") VISIBLE else GONE
+        browser.root.visibility = if (section == "media_browser") VISIBLE else GONE
         when (section) {
             "music_player" -> music.render()
             "queue" -> { queue.render(); queue.refresh() }
             "players" -> { players.render(); players.loadGroupable() }
+            "media_browser" -> browser.render()
         }
     }
 
@@ -409,10 +476,10 @@ private class MassView(private val p: Panel, private val card: JSONObject, priva
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
         setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0)
         val slot = ctx.dpi(40)
-        addView(FrameLayout(ctx).apply { start?.let { addView(it, LayoutParams(-2, -2, Gravity.CENTER)) } }, LinearLayout.LayoutParams(slot, slot))
+        addView(FrameLayout(ctx).apply { minimumWidth = slot; start?.let { addView(it, LayoutParams(-2, -2, Gravity.CENTER)) } }, LinearLayout.LayoutParams(-2, slot))
         addView(text(if (expressive) 26f else 22f, 600, scheme.onPrimaryContainer).apply { gravity = Gravity.CENTER; this.text = title; tag = "title" },
             LinearLayout.LayoutParams(0, -2, 1f))
-        addView(FrameLayout(ctx).apply { end?.let { addView(it, LayoutParams(-2, -2, Gravity.CENTER)) } }, LinearLayout.LayoutParams(slot, slot))
+        addView(FrameLayout(ctx).apply { minimumWidth = slot; end?.let { addView(it, LayoutParams(-2, -2, Gravity.CENTER)) } }, LinearLayout.LayoutParams(-2, slot))
     }
 
     fun <V : View> V.detached(): V { (parent as? ViewGroup)?.removeView(this); return this }
@@ -912,6 +979,342 @@ private class MassView(private val p: Panel, private val card: JSONObject, priva
     }
 
 
+    // =================================================================================================================
+    // Medienbrowser (sections/media-browser.ts, controller/browser.ts, media-browser-cards, browser-collection-view)
+    // =================================================================================================================
+    private inner class BrowserSection {
+        val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        val cfg = MassPlayer.sectionCfg(card, "media_browser")
+        val columns = cfg.optInt("columns", 2).coerceIn(1, 4)
+        val defaultEnqueue = MassPlayer.enqueueOption(cfg.optString("default_enqueue_option", "play_now"))
+        val showArtist = cfg.optBoolean("show_artist_subtitles", true)
+        var mode = cfg.optString("default_section", "favorites").takeIf { it in MassPlayer.BROWSER_MODES } ?: "favorites"
+        /** Ebenen: null = Übersicht der Kategorien, sonst Kategorie bzw. Sammlung. */
+        val stack = ArrayList<Level>()
+        val cats = HashMap<String, List<MassPlayer.Cat>>()
+        val loadingModes = HashSet<String>()
+        var loadedFor: String? = null
+        var entries: JSONObject? = null
+        var searchTerm = ""
+        var searchType = "track"
+        var searchResult: List<MassPlayer.BItem>? = null
+        val body = FrameLayout(ctx)
+
+        inner class Level(val title: String, val items: List<MassPlayer.BItem>? = null, val collection: MassPlayer.BItem? = null)
+
+        fun hid(item: String) = MassPlayer.hidden(card, ent, "media_browser", item)
+
+        fun paint() = render()
+
+        fun reset() { cats.clear(); loadingModes.clear(); entries = null; loadedFor = null; stack.clear(); searchResult = null }
+
+        /** mass_queue/get_info: Konfigurationseinträge (music_assistant für get_library, mass_queue für Titel-Listen). */
+        fun withEntries(cb: (JSONObject) -> Unit) {
+            entries?.let { cb(it); return }
+            val id = activeId
+            p.client?.request(JSONObject().put("type", "mass_queue/get_info").put("entity_id", id)) { ok, msg ->
+                val e = if (ok) msg.optJSONObject("result")?.optJSONObject("entries") else null
+                post { if (id == activeId && e != null) { entries = e; cb(e) } }
+            }
+        }
+
+        fun service(domain: String, svc: String, data: JSONObject, cb: (JSONObject?) -> Unit) {
+            val id = activeId
+            p.client?.request(JSONObject().put("type", "call_service").put("domain", domain).put("service", svc).put("service_data", data).put("return_response", true)) { ok, msg ->
+                post { if (id == activeId) cb(if (ok) msg.optJSONObject("result")?.optJSONObject("response") else null) }
+            }
+        }
+
+        /** generateAllFavorites / Recents / Recommendations: je Medientyp eine Kachel. */
+        fun load(m: String) {
+            if (loadedFor != activeId) { reset(); loadedFor = activeId }
+            if (cats.containsKey(m) || !loadingModes.add(m)) return
+            if (m == "recommendations") {
+                service("mass_queue", "get_recommendations", JSONObject().put("entity", activeId)) { r ->
+                    cats[m] = MassPlayer.parseRecommendations(r); loadingModes.remove(m); if (mode == m) render()
+                }
+                return
+            }
+            val sub = cfg.optJSONObject(m) ?: JSONObject()
+            if (!sub.optBoolean("enabled", true)) { cats[m] = emptyList(); loadingModes.remove(m); return }
+            withEntries { e ->
+                val res = java.util.concurrent.ConcurrentHashMap<String, List<MassPlayer.BItem>>()
+                val types = MassPlayer.MEDIA_TYPES.filter { t -> (sub.optJSONObject(MassPlayer.plural(t))?.optBoolean("enabled", true)) ?: true }
+                var left = types.size
+                if (left == 0) { cats[m] = emptyList(); loadingModes.remove(m); return@withEntries }
+                for (t in types) {
+                    val tc = sub.optJSONObject(MassPlayer.plural(t)) ?: JSONObject()
+                    val data = JSONObject().put("config_entry_id", e.optString("music_assistant")).put("media_type", t).put("limit", tc.optInt("limit", 25))
+                    if (m == "favorites") { if (tc.optBoolean("favorites_only", true)) data.put("favorite", true); sub.optString("sort_order").takeIf { it.isNotEmpty() && !sub.isNull("sort_order") }?.let { data.put("order_by", it) } }
+                    else data.put("order_by", sub.optString("sort_order").takeIf { it.isNotEmpty() && !sub.isNull("sort_order") } ?: "last_played_desc")
+                    service("music_assistant", "get_library", data) { r ->
+                        res[t] = MassPlayer.parseItems(r?.optJSONArray("items"))
+                        if (--left == 0) {
+                            cats[m] = MassPlayer.MEDIA_TYPES.mapNotNull { k -> res[k]?.takeIf { it.isNotEmpty() }?.let { MassPlayer.Cat(k, "browser.sections.$k", it) } }
+                            loadingModes.remove(m); if (mode == m) render()
+                        }
+                    }
+                }
+            }
+        }
+
+        fun title(): String = when {
+            mode == "search" -> ""
+            stack.isNotEmpty() -> stack.last().title
+            else -> MassPlayerCard.tr(ctx, "browser.card.$mode")
+        }
+
+        fun render() {
+            root.removeAllViews()
+            root.setBackgroundColor(if (expressive) scheme.primaryContainer else Color.TRANSPARENT)
+            val fill = if (expressive) scheme.secondaryContainer else over(C.TILE, C.TEXT, 0.08f)
+            val fg = if (expressive) scheme.onSecondaryContainer else C.TEXT
+            if (!hid("header")) {
+                val back = if ((stack.isNotEmpty() || mode == "search") && !hid("back_button")) iconButton("mdi:arrow-left", 36, 20, fill, fg, "back") { back() } else null
+                val end = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                if (!hid("filter_button") && mode != "search") end.addView(iconButton("mdi:filter-variant", 36, 20, fill, fg, "filter") { filterMenu(end) }
+                    .apply { layoutParams = LinearLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)) })
+                if (!hid("search_button") && mode != "search") end.addView(iconButton("mdi:magnify", 36, 20, fill, fg, "search") { openSearch() }
+                    .apply { layoutParams = LinearLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)).apply { marginStart = ctx.dpi(6) } })
+                val h = header(if (hid("header_title")) "" else title(), back, end)
+                if (mode == "search") {
+                    // Suchfeld statt Titel (renderSearchBar): Text, Medientyp, Bibliothek
+                    val t = h.findViewWithTag<TextView>("title")
+                    val idx = h.indexOfChild(t); h.removeView(t)
+                    val edit = android.widget.EditText(ctx).apply {
+                        setText(searchTerm); hint = MassPlayerCard.tr(ctx, "browser.search.placeholder"); isSingleLine = true
+                        setTextColor(scheme.onSurface); setHintTextColor(scheme.onSurfaceVariant); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f)
+                        background = GradientDrawable().apply { setColor(if (expressive) scheme.surfaceContainerHigh else over(C.TILE, C.TEXT, 0.06f)); cornerRadius = ctx.dpf(20f) }
+                        setPadding(ctx.dpi(16), ctx.dpi(6), ctx.dpi(16), ctx.dpi(6))
+                        imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+                        setOnEditorActionListener { v, _, _ -> searchTerm = v.text.toString(); search(); true }
+                    }
+                    h.addView(edit, idx, LinearLayout.LayoutParams(0, ctx.dpi(40), 1f).apply { marginStart = ctx.dpi(8); marginEnd = ctx.dpi(8) })
+                    (h.getChildAt(h.childCount - 1) as? FrameLayout)?.let { slot ->
+                        slot.removeAllViews()
+                        slot.addView(iconButton(MassPlayer.TYPE_ICONS[searchType] ?: "mdi:music", 36, 20, fill, fg, "type") { typeMenu(slot) }, LayoutParams(ctx.dpi(36), ctx.dpi(36), Gravity.CENTER))
+                    }
+                    if (searchTerm.isEmpty()) edit.post { edit.requestFocus() }
+                }
+                root.addView(h, LinearLayout.LayoutParams(-1, ctx.dpi(56)))
+            }
+            body.removeAllViews()
+            body.background = GradientDrawable().apply { setColor(if (expressive) scheme.background else C.TILE); cornerRadii = floatArrayOf(RAD, RAD, RAD, RAD, 0f, 0f, 0f, 0f) }
+            body.setPadding(ctx.dpi(8), ctx.dpi(8), ctx.dpi(8), 0)
+            (body.parent as? ViewGroup)?.removeView(body)
+            root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
+            val lvl = stack.lastOrNull()
+            when {
+                lvl?.collection != null -> collection(lvl.collection)
+                lvl?.items != null -> grid(lvl.items.map { cardFor(it) })
+                mode == "search" -> searchResult?.let { r -> if (r.isEmpty()) note("—") else grid(r.map { cardFor(it) }) } ?: note("")
+                else -> {
+                    load(mode)
+                    val cs = cats[mode]
+                    when {
+                        cs == null -> note(MassPlayerCard.tr(ctx, "browser.loading"))
+                        cs.isEmpty() -> note("—")
+                        else -> grid(cs.map { c -> catCard(c) })
+                    }
+                }
+            }
+        }
+
+        fun note(t: String) = body.addView(text(15f, 400, scheme.onSurfaceVariant).apply { text = t; gravity = Gravity.CENTER }, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+
+        fun back() {
+            when {
+                stack.isNotEmpty() -> stack.removeAt(stack.size - 1)
+                mode == "search" -> mode = prevMode
+            }
+            render()
+        }
+
+        var prevMode = "favorites"
+        fun openSearch() { prevMode = mode; mode = "search"; stack.clear(); render() }
+
+        fun filterMenu(anchor: View) {
+            val menu = PopupMenu(ctx, anchor, Gravity.END)
+            MassPlayer.BROWSER_MODES.filter { it != "search" && (cfg.optJSONObject(it)?.optBoolean("enabled", true) ?: true) }.forEachIndexed { i, m ->
+                menu.menu.add(0, i, i, MassPlayerCard.tr(ctx, "browser.card.$m")).setOnMenuItemClickListener { mode = m; stack.clear(); render(); true }
+            }
+            menu.show()
+        }
+
+        fun typeMenu(anchor: View) {
+            val menu = PopupMenu(ctx, anchor, Gravity.END)
+            MassPlayer.MEDIA_TYPES.forEachIndexed { i, t ->
+                menu.menu.add(0, i, i, MassPlayerCard.tr(ctx, "browser.sections.$t")).setOnMenuItemClickListener { searchType = t; if (searchTerm.isNotEmpty()) search() else render(); true }
+            }
+            menu.show()
+        }
+
+        /** actionSearchMedia: music_assistant.search, Antwortschlüssel im Plural (radio bleibt radio). */
+        fun search() {
+            val term = searchTerm.trim(); if (term.isEmpty()) return
+            hideKeyboard()
+            withEntries { e ->
+                service("music_assistant", "search", JSONObject().put("config_entry_id", e.optString("music_assistant")).put("name", term)
+                    .put("media_type", JSONArray().put(searchType)).put("limit", 20)) { r ->
+                    searchResult = MassPlayer.parseItems(r?.optJSONArray(MassPlayer.searchKey(searchType))); if (mode == "search") render()
+                }
+            }
+        }
+
+        fun hideKeyboard() {
+            (ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)?.hideSoftInputFromWindow(windowToken, 0)
+        }
+
+        /** Raster mit `columns` Spalten (media-browser-cards). */
+        fun grid(cells: List<View>) {
+            val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, ctx.dpi(8)) }
+            cells.chunked(columns).forEach { rowCells ->
+                val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+                rowCells.forEach { c -> row.addView(c, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(4); marginEnd = ctx.dpi(4) }) }
+                repeat(columns - rowCells.size) { row.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = ctx.dpi(4); marginEnd = ctx.dpi(4) }) }
+                col.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ctx.dpi(8) })
+            }
+            body.addView(android.widget.ScrollView(ctx).apply { isVerticalScrollBarEnabled = false; addView(col) }, FrameLayout.LayoutParams(-1, -1))
+        }
+
+        /** Quadratisches Bild mit runden Ecken (browser-card-border-radius 28). */
+        fun square(): FrameLayout = object : FrameLayout(ctx) {
+            override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, w)
+        }.apply {
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() { override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, 0, v.width, v.height, RAD) } }
+            setBackgroundColor(if (expressive) scheme.surfaceContainerHigh else over(C.TILE, C.TEXT, 0.06f))
+        }
+
+        fun img(url: String?, sizeDp: Int): ImageView = ImageView(ctx).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            if (url.isNullOrEmpty()) { setImageDrawable(null) } else Images.load(url, this, ctx.dpi(sizeDp))
+        }
+
+        fun label(t: String, sub: String?): LinearLayout = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(ctx.dpi(4), ctx.dpi(4), ctx.dpi(4), 0)
+            addView(text(15f, 500, scheme.onSurface).apply { text = t; gravity = Gravity.CENTER })
+            if (!sub.isNullOrEmpty()) addView(text(12f, 400, scheme.onSurfaceVariant).apply { text = sub; gravity = Gravity.CENTER })
+        }
+
+        /** Kategoriekachel: bis zu 4 Bilder als Collage, Name darunter. */
+        fun catCard(c: MassPlayer.Cat): View = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            val sq = square()
+            val pics = c.items.mapNotNull { it.image }.distinct().take(4)
+            if (pics.size >= 4) {
+                val g = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+                pics.chunked(2).forEach { two -> g.addView(LinearLayout(ctx).apply { two.forEach { u -> addView(img(u, 90), LinearLayout.LayoutParams(0, -1, 1f)) } }, LinearLayout.LayoutParams(-1, 0, 1f)) }
+                sq.addView(g, FrameLayout.LayoutParams(-1, -1))
+            } else if (pics.isNotEmpty()) sq.addView(img(pics.first(), 180), FrameLayout.LayoutParams(-1, -1))
+            else sq.addView(IconView(ctx, 48, false).apply { set(MassPlayer.TYPE_ICONS[c.key] ?: "mdi:music-box-multiple", scheme.primary, false) }, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+            addView(sq, LinearLayout.LayoutParams(-1, -2))
+            if (!hid("titles")) addView(label(if (c.labelKey.startsWith("browser.")) MassPlayerCard.tr(ctx, c.labelKey) else c.labelKey, null))
+            background = ripple(Color.TRANSPARENT, RAD, scheme.onSurface)
+            setOnClickListener { stack += Level(if (c.labelKey.startsWith("browser.")) MassPlayerCard.tr(ctx, c.labelKey) else c.labelKey, items = c.items); render() }
+        }
+
+        /** Eintrag (media-card): Bild, Abspielknopf, Titel; Sammlungen öffnen, sonst abspielen; lange drücken = Menü. */
+        fun cardFor(it: MassPlayer.BItem): View = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            val sq = square()
+            if (it.image != null) sq.addView(img(it.image, 180), FrameLayout.LayoutParams(-1, -1))
+            else sq.addView(IconView(ctx, 48, false).apply { set(MassPlayer.TYPE_ICONS[it.mediaType] ?: "mdi:music", scheme.primary, false) }, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+            sq.addView(FrameLayout(ctx).apply {
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(scheme.primaryContainer); setStroke(ctx.dpi(3), scheme.onPrimaryContainer) }
+                elevation = ctx.dpf(2f)
+                addView(IconView(ctx, 28, false).apply { set("mdi:play", scheme.onPrimaryContainer, false) }, LayoutParams(-2, -2, Gravity.CENTER))
+                setOnClickListener { _ -> play(it, defaultEnqueue) }
+            }, FrameLayout.LayoutParams(ctx.dpi(52), ctx.dpi(52), Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, ctx.dpi(8), ctx.dpi(8)) })
+            addView(sq, LinearLayout.LayoutParams(-1, -2))
+            if (!hid("titles")) addView(label(it.name, if (showArtist && it.mediaType in setOf("album", "track")) it.subtitle else null))
+            background = ripple(Color.TRANSPARENT, RAD, scheme.onSurface)
+            val opens = it.mediaType in MassPlayer.COLLECTIONS && (cfg.optJSONObject("favorites")?.optBoolean("show_collection_view", true) ?: true)
+            setOnClickListener { _ -> if (opens) { stack += Level(it.name, collection = it); render() } else play(it, defaultEnqueue) }
+            setOnLongClickListener { v -> enqueueMenu(v, it); true }
+        }
+
+        /** Enqueue-Menü (browser.enqueue.*), ausgeblendete Knöpfe nach hide. */
+        fun enqueueMenu(anchor: View, it: MassPlayer.BItem) {
+            if (hid("enqueue_menu")) return
+            val menu = PopupMenu(ctx, anchor)
+            MassPlayer.ENQUEUE.filter { (opt, _, hide) -> hide == null || !hid(hide) }.forEachIndexed { i, (opt, key, _) ->
+                menu.menu.add(0, i, i, MassPlayerCard.tr(ctx, key)).setOnMenuItemClickListener { _ -> play(it, opt); true }
+            }
+            menu.show()
+        }
+
+        /** actionEnqueueMedia: music_assistant.play_media (radio_mode statt enqueue bei Radio). */
+        fun play(it: MassPlayer.BItem, enqueue: String) {
+            val d = JSONObject().put("media_id", it.uri).put("media_type", it.mediaType)
+            if (enqueue == "radio") d.put("radio_mode", true) else d.put("enqueue", enqueue)
+            p.callEntity("music_assistant.play_media", activeId, d)
+        }
+
+        /** Sammlung (browser-*-view): Kopf mit Bild, Anzahl, Abspielen; Titel als Liste. */
+        fun collection(c: MassPlayer.BItem) {
+            val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+            val head = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(8), ctx.dpi(8), ctx.dpi(8), ctx.dpi(12))
+                background = GradientDrawable().apply { setColor(if (expressive) scheme.primaryContainer else over(C.TILE, C.PRIMARY, 0.12f)); cornerRadius = RAD }
+            }
+            val sq = FrameLayout(ctx).apply {
+                clipToOutline = true
+                outlineProvider = object : ViewOutlineProvider() { override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, 0, v.width, v.height, ctx.dpf(16f)) } }
+                setBackgroundColor(scheme.surfaceContainerHigh)
+                addView(img(c.image, 120), LayoutParams(-1, -1))
+            }
+            head.addView(sq, LinearLayout.LayoutParams(ctx.dpi(110), ctx.dpi(110)))
+            val info = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(ctx.dpi(12), 0, 0, 0) }
+            info.addView(text(22f, 700, scheme.onPrimaryContainer, 2).apply { text = c.name })
+            if (!c.subtitle.isNullOrEmpty()) info.addView(text(14f, 400, scheme.onPrimaryContainer).apply { text = c.subtitle })
+            val count = text(13f, 400, scheme.onPrimaryContainer)
+            info.addView(count)
+            head.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+            head.addView(FrameLayout(ctx).apply {
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(scheme.primary) }
+                addView(IconView(ctx, 30, false).apply { set("mdi:play", scheme.onPrimary, false) }, LayoutParams(-2, -2, Gravity.CENTER))
+                setOnClickListener { play(c, defaultEnqueue) }
+                setOnLongClickListener { v -> enqueueMenu(v, c); true }
+            }, LinearLayout.LayoutParams(ctx.dpi(56), ctx.dpi(56)))
+            col.addView(head, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ctx.dpi(8) })
+            val rows = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+            col.addView(rows)
+            rows.addView(text(14f, 400, scheme.onSurfaceVariant).apply { text = MassPlayerCard.tr(ctx, "browser.loading"); setPadding(ctx.dpi(12), ctx.dpi(8), 0, 0) })
+            body.addView(android.widget.ScrollView(ctx).apply { isVerticalScrollBarEnabled = false; addView(col) }, FrameLayout.LayoutParams(-1, -1))
+            val (svc, key) = MassPlayer.collectionService(c.mediaType) ?: return
+            withEntries { e ->
+                service("mass_queue", svc, JSONObject().put("uri", c.uri).put("config_entry_id", e.optString("mass_queue"))) { r ->
+                    if (stack.lastOrNull()?.collection !== c) return@service
+                    val tracks = MassPlayer.parseTracks(r?.optJSONArray(key))
+                    count.text = "${tracks.size} " + MassPlayerCard.tr(ctx, if (key == "episodes") "browser.collections.podcast.episodes" else "browser.collections.track_count")
+                    rows.removeAllViews()
+                    // höchstens 200 Zeilen (Bilder werden je Zeile geladen)
+                    tracks.take(200).forEach { t -> rows.addView(trackRow(t, c), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ctx.dpi(4) }) }
+                }
+            }
+        }
+
+        fun trackRow(t: MassPlayer.BItem, c: MassPlayer.BItem): View = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(56)
+            setPadding(ctx.dpi(6), ctx.dpi(3), ctx.dpi(8), ctx.dpi(3))
+            background = ripple(if (expressive) scheme.surface else Color.TRANSPARENT, if (expressive) RAD else ctx.dpf(11f), scheme.onSurface)
+            val im = img(t.image ?: c.image, 50).apply {
+                clipToOutline = true
+                outlineProvider = object : ViewOutlineProvider() { override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, 0, v.width, v.height, ctx.dpf(8f)) } }
+                setBackgroundColor(scheme.surfaceContainerHigh)
+            }
+            addView(im, LinearLayout.LayoutParams(ctx.dpi(50), ctx.dpi(50)).apply { marginEnd = ctx.dpi(12) })
+            val tx = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+            tx.addView(text(16f, 400, scheme.onSurface).apply { text = t.name })
+            if (!t.subtitle.isNullOrEmpty()) tx.addView(text(14f, 400, scheme.onSurfaceVariant).apply { text = t.subtitle })
+            addView(tx, LinearLayout.LayoutParams(0, -2, 1f))
+            setOnClickListener { play(t, defaultEnqueue) }
+            setOnLongClickListener { v -> enqueueMenu(v, t); true }
+        }
+    }
+
+
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
         if (changed) post { music.render() }
@@ -925,6 +1328,7 @@ private class MassView(private val p: Panel, private val card: JSONObject, priva
         content.addView(music.root, LayoutParams(-1, -1))
         content.addView(queue.root, LayoutParams(-1, -1))
         content.addView(players.root, LayoutParams(-1, -1))
+        content.addView(browser.root, LayoutParams(-1, -1))
         if (sync) MassPlayerCard.synced[syncKey]?.takeIf { id -> ents.any { it.id == id } }?.let { activeId = it; userPicked = true }
         ents.map { it.id }.plus(ents.map { it.volumeId }).distinct().forEach { id -> p.bind(id) { onState() } }
         pickDefault()

@@ -103,4 +103,21 @@ class MassPlayerCardTest {
             for (sh in listOf(16, 8, 0)) assertTrue(Math.abs((c shr sh and 255) - (back shr sh and 255)) <= 2)
         }
     }
+    @Test fun browserParsing() {
+        val items = MassPlayer.parseItems(org.json.JSONArray("""[{"name": "Alb", "uri": "library://album/1", "media_type": "album", "image": "http://x/a.jpg",
+            "artists": [{"name": "A1"}, {"name": "A2"}]}, {"name": "R", "uri": "library://radio/2", "media_type": "radio", "image": null}, {"name": "kein uri"}]"""))
+        assertEquals(2, items.size)
+        assertEquals("A1, A2", items[0].subtitle); assertEquals("http://x/a.jpg", items[0].image)
+        assertNull(items[1].image); assertEquals("radio", items[1].mediaType)
+        val rec = MassPlayer.parseRecommendations(JSONObject("""{"response": [{"item_id": "f1", "name": "Mix", "items": [{"name": "T", "uri": "u", "media_type": "track"}]},
+            {"item_id": "f2", "name": "leer", "items": []}]}"""))
+        assertEquals(listOf("Mix"), rec.map { it.labelKey })
+        val tr = MassPlayer.parseTracks(org.json.JSONArray("""[{"media_title": "S", "media_artist": "X", "media_content_id": "library://track/9", "media_image": "i"}]"""))
+        assertEquals("library://track/9", tr[0].uri); assertEquals("X", tr[0].subtitle)
+        assertEquals("radios", MassPlayer.plural("radio")); assertEquals("albums", MassPlayer.plural("album"))
+        assertEquals("radio", MassPlayer.searchKey("radio")); assertEquals("tracks", MassPlayer.searchKey("track"))
+        assertEquals("next", MassPlayer.enqueueOption("play_next")); assertEquals("play", MassPlayer.enqueueOption("x"))
+        assertEquals("get_podcast_episodes" to "episodes", MassPlayer.collectionService("podcast")); assertNull(MassPlayer.collectionService("track"))
+        assertTrue("media_browser" in MassPlayer.BUILT)
+    }
 }
