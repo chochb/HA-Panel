@@ -3,7 +3,7 @@
 [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors)](https://github.com/sponsors/chochb)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/chochb)
 
-**Your Home Assistant dashboard, native on Android wall panels and tablets.**
+**Turn any Android device into a native Home Assistant wall panel – tablet or dedicated panel.**
 
 [Deutsch](README.de.md) · [Integration and installation](https://github.com/chochb/HA-Panel-Integration) ·
 [Wiki](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Home.md)
@@ -19,13 +19,13 @@ configured and updated by the Home Assistant integration
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/performance/performance-en-dark.svg">
-  <img alt="Indicative performance comparison on low/mid-range wall panels: WebView solutions vs. HA Panel" src="https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/performance/performance-en-light.svg" width="100%">
+  <img alt="Indicative performance comparison on low/mid-range Android devices: WebView solutions vs. HA Panel" src="https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/performance/performance-en-light.svg" width="100%">
 </picture>
 
 ## Devices
 
-Android 7.0 or newer: Android tablets, Sonoff NSPanel Pro (Gen1 and Gen2), Shelly Wall Display (X1, X1i, X2, X2i, XL)
-and other Android wall panels. Status per device: [integration README](https://github.com/chochb/HA-Panel-Integration#devices).
+Any device with Android 7.0 or newer, e.g. a tablet or a wall panel. Extra hardware support for Shelly Wall Display
+(X1, X1i, X2, X2i, XL) and Sonoff NSPanel Pro (Gen1 and Gen2). Status per device: [integration README](https://github.com/chochb/HA-Panel-Integration#devices).
 
 ## Highlights
 
