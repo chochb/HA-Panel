@@ -57,7 +57,7 @@ class WeatherForecastHacsCardTest {
         assertEquals(2 * H + 3_599_000L, g[0].end)
         assertEquals("fog", g[1].cond)
         assertEquals(2.0, g[1].t!!, eps)
-        assertEquals(1.0, g[1].tl!!, eps)
+        assertNull(g[1].tl)
         assertEquals(3.0, g[1].uv!!, eps)
         assertNull(g[1].pr)
         assertEquals(6, M.aggregate(l, 1) { 0 }.size)
@@ -128,6 +128,13 @@ class WeatherForecastHacsCardTest {
         assertTrue(M.isNight(5 * 60, 8 * 60, 16 * 60))
         assertFalse(M.isNight(12 * 60, 8 * 60, 16 * 60))
         assertTrue(M.isNight(17 * 60, 8 * 60, 16 * 60))
+    }
+
+    @Test fun rowSizing() {
+        assertEquals(Triple(6, 6, 6), M.rows(JSONObject().put("forecast", JSONObject().put("mode", "chart"))))
+        assertEquals(Triple(6, 5, 6), M.rows(JSONObject().put("current", JSONObject().put("show_attributes", true))))
+        assertEquals(Triple(3, 3, 4), M.rows(JSONObject().put("show_forecast", false).put("current", JSONObject().put("show_attributes", JSONArray()))))
+        assertEquals(Triple(4, 4, 4), M.rows(JSONObject().put("show_current", false).put("forecast", JSONObject().put("mode", "chart"))))
     }
 
     @Test fun specParses() {

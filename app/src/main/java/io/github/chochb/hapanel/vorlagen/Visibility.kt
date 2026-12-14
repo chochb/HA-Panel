@@ -96,7 +96,7 @@ object Visibility {
                 if (o.optString("type") == "home-summary") out += HomeSummaryCardType.ids(o.optString("summary"))
                 when (o.optString("type")) {
                     "custom:m3-room-card" -> out += M3RoomCard.watched(o)
-                    "custom:m3-weather-card" -> out += "sun.sun"
+                    "custom:m3-weather-card", "custom:weather-forecast-card" -> out += "sun.sun"
                     "custom:m3-solar-battery-card" -> {
                         for (k in listOf("soc", "reserve", "charge_limit", "battery_power", "charge_power", "discharge_power", "output_power", "solar_power", "mode"))
                             (o.opt(k) as? String)?.takeIf { it.contains('.') && !it.contains(' ') }?.let { out += it }

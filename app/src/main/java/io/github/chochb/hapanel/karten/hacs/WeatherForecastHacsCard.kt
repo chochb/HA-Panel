@@ -69,7 +69,9 @@ object WeatherForecastHacsCard : CardType {
         """.trimIndent(),
     )
 
-    override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
+    /** computeRowSizing des Originals: feste Zeilen je Block, Inhalt senkrecht mittig (zu viel wird wie dort abgeschnitten). */
+    override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, WfcMath.rows(card).first)
+    override fun minSize(card: JSONObject) = WfcMath.rows(card).let { SectionGrid.LP(it.third, it.second) }
 
     override fun create(card: JSONObject, p: Panel): View? {
         val id = card.optString("entity").takeIf { it.startsWith("weather.") } ?: return null
@@ -149,7 +151,7 @@ internal object WfcMath {
             out += Fc(
                 g.first().dt, end, worst(g.map { it.cond }),
                 temps.takeIf { it.isNotEmpty() }?.let { r1(avg(it)) },
-                vals { it.tl ?: it.t }.minOrNull(),
+                vals { it.tl }.minOrNull(),
                 if (g.any { it.pr != null }) g.sumOf { it.pr ?: 0.0 } else null,
                 vals { it.pp }.maxOrNull(),
                 vals { it.hum }.takeIf { it.isNotEmpty() }?.let { Math.round(avg(it)).toDouble() },
@@ -162,6 +164,21 @@ internal object WfcMath {
             )
         }
         return out
+    }
+
+    /** computeRowSizing: (rows, min_rows, min_columns) */
+    fun rows(card: JSONObject): Triple<Int, Int, Int> {
+        val cur = card.optBoolean("show_current", true)
+        val fc = card.optBoolean("show_forecast", true)
+        val chart = card.optJSONObject("forecast")?.optString("mode") == "chart"
+        var rows = 1; var min = 1
+        if (cur) {
+            rows += 2; min += 2
+            val a = card.optJSONObject("current")?.opt("show_attributes")
+            if (a != null && a != JSONObject.NULL && a != false && !(a is JSONArray && a.length() == 0) && a != "") rows += 1
+        }
+        if (fc) { val n = if (chart) 3 else 2; rows += n; min += n }
+        return Triple(rows, min, if (cur && fc) 6 else 4)
     }
 
     /** getMaxPrecipitationForUnit */
@@ -297,14 +314,14 @@ internal class WfcView(private val p: Panel, private val card: JSONObject, priva
             "dew_point" to "mdi:water-thermometer-outline", "apparent_temperature" to "mdi:thermometer", "cloud_coverage" to "mdi:cloud-outline",
             "precipitation" to "mdi:weather-rainy")
 
-        private val NAMES_EN = mapOf("humidity" to "Humidity", "pressure" to "Air pressure", "wind_speed" to "Wind speed",
+        private val NAMES_EN = mapOf("humidity" to "Humidity", "pressure" to "Pressure", "wind_speed" to "Wind speed",
             "wind_gust_speed" to "Wind gust speed", "visibility" to "Visibility", "ozone" to "Ozone", "uv_index" to "UV index",
             "dew_point" to "Dew point", "apparent_temperature" to "Apparent temperature", "cloud_coverage" to "Cloud coverage",
-            "temperature_and_precipitation" to "Temperature and precipitation")
-        private val NAMES_DE = mapOf("humidity" to "Luftfeuchtigkeit", "pressure" to "Luftdruck", "wind_speed" to "Windgeschwindigkeit",
+            "temperature_and_precipitation" to "Forecast")
+        private val NAMES_DE = mapOf("humidity" to "Luftfeuchtigkeit", "pressure" to "Druck", "wind_speed" to "Windgeschwindigkeit",
             "wind_gust_speed" to "Windböen", "visibility" to "Sichtweite", "ozone" to "Ozon", "uv_index" to "UV-Index",
             "dew_point" to "Taupunkt", "apparent_temperature" to "Gefühlte Temperatur", "cloud_coverage" to "Bewölkung",
-            "temperature_and_precipitation" to "Temperatur und Niederschlag")
+            "temperature_and_precipitation" to "Vorhersage")
     }
 
     private val ctx: Context = context
@@ -388,7 +405,7 @@ internal class WfcView(private val p: Panel, private val card: JSONObject, priva
     // ------------------------------------------------------------------ Vorhersage
     private val settings = LinearLayout(ctx).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     private val settingsLabel = text("xl", 20f, C.TEXT)
-    private val settingsBtn = IconView(ctx, 18, false)
+    private val settingsBtn = IconView(ctx, 20, false)
     private val strip = Strip()
     private val scroll = object : HorizontalScrollView(ctx) {
         override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
@@ -433,13 +450,15 @@ internal class WfcView(private val p: Panel, private val card: JSONObject, priva
         if (showForecast) {
             if (chart && showSelector) {
                 settings.addView(settingsLabel, LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(8) })
-                settingsBtn.background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = ctx.dpf(18f); setColor(C.PRIMARY) }
-                settingsBtn.setPadding(ctx.dpi(12), ctx.dpi(6), ctx.dpi(12), ctx.dpi(6))
+                settingsBtn.background = android.graphics.drawable.GradientDrawable().apply { cornerRadius = ctx.dpf(20f); setColor(over(C.TILE, C.PRIMARY, 0.3f)) }
+                settingsBtn.setPadding(ctx.dpi(18), ctx.dpi(9), ctx.dpi(18), ctx.dpi(9))
                 settingsBtn.setOnClickListener { pickAttribute(settingsBtn) }
                 settings.addView(settingsBtn, LayoutParams(WRAP, WRAP))
                 addView(settings, LayoutParams(MATCH, WRAP).apply { if (showCurrent) topMargin = ctx.dpi(12) })
             }
-            addView(scroll, LayoutParams(MATCH, WRAP).apply { if (showCurrent || (chart && showSelector)) topMargin = ctx.dpi(12) })
+            // Diagramm: der (ggf. leere) Einstellungsblock des Originals bringt einen eigenen Abstand mit
+            val top = (if (showCurrent || (chart && showSelector)) 12 else 0) + (if (chart && !showSelector) 12 else 0)
+            addView(scroll, LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(top) })
         }
 
         val watch = linkedSetOf(eid, sunId)
@@ -452,6 +471,13 @@ internal class WfcView(private val p: Panel, private val card: JSONObject, priva
             if (w == sunId) strip.invalidate()
         }
         bindSettings()
+    }
+
+    /** Feste Höhe aus dem Raster: Inhalt in voller Höhe messen und mittig setzen, Überstand oben und unten abschneiden (wie das Original, flex + justify-content: center). */
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.EXACTLY) return super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+        setMeasuredDimension(measuredWidth, MeasureSpec.getSize(heightMeasureSpec))
     }
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
@@ -472,6 +498,7 @@ internal class WfcView(private val p: Panel, private val card: JSONObject, priva
     }
 
     private fun subscribe() {
+        if (!showForecast) return
         val st = p.state(eid) ?: return
         if (st.attrs.optInt("supported_features", 0) and 7 == 0) return
         val wantDaily = types != "hourly"
@@ -585,7 +612,7 @@ internal class WfcView(private val p: Panel, private val card: JSONObject, priva
     /** Sonnenauf-/-untergang als Minuten des Tages aus sun.sun (next_rising/next_setting). */
     private fun sunMinutes(): Pair<Int, Int>? {
         val a = p.state(sunId)?.attrs ?: return null
-        fun m(k: String) = WfcMath.time(a.optString(k))?.let { t -> Calendar.getInstance().apply { timeInMillis = t }.let { it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE) } }
+        fun m(k: String) = WfcMath.time(a.optString(k))?.let { t -> Calendar.getInstance().apply { timeInMillis = t + 30_000L }.let { it.get(Calendar.HOUR_OF_DAY) * 60 + it.get(Calendar.MINUTE) } }
         val r = m("next_rising") ?: return null
         val s = m("next_setting") ?: return null
         return r to s
@@ -671,7 +698,7 @@ internal class WfcView(private val p: Panel, private val card: JSONObject, priva
         if (!(chart && showSelector)) return
         settingsLabel.text = attrName(chartAttr)
         settingsBtn.set(if (chartAttr == "temperature_and_precipitation") "mdi:water-thermometer" else ATTR_ICON[chartAttr] ?: "mdi:chart-line",
-            Theme.color("text-primary-color", 0xFFFFFFFF.toInt()), false)
+            C.PRIMARY, false)
     }
 
     private fun pickAttribute(anchor: View) {
@@ -715,6 +742,7 @@ internal class WfcView(private val p: Panel, private val card: JSONObject, priva
     @SuppressLint("ClickableViewAccessibility")
     private inner class Strip : View(ctx) {
         private val dp = resources.displayMetrics.density
+        private val TICK = 8f
         private var item = 65 * dp
         private var gap = 0f
         private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Theme.typeface(400); textAlign = Paint.Align.CENTER }
@@ -741,7 +769,12 @@ internal class WfcView(private val p: Panel, private val card: JSONObject, priva
         private fun twoRows(): Boolean = !I18n.is24(ctx) || curType() == "twice_daily"
         private fun timeH() = if (twoRows()) 20 * dp + 2 * dp + fs("s", 12f) * 1.2f else 20 * dp
         private val iconH: Float get() = 40 * dp
-        private fun infoH(): Float = when (extra) {
+        /** Fußzeile nur mit sichtbarem Inhalt (im Original sind leere Einträge ausgeblendet und nehmen keinen Platz). */
+        private fun infoH(): Float = if (!current().any { f -> when (extra) {
+            "precipitation_probability" -> Math.round(f.pp ?: 0.0) > 0
+            "uv_index" -> f.uv != null
+            "wind_bearing", "wind_direction" -> f.ws != null || f.wb != null
+            else -> false } }) 0f else when (extra) {
             "precipitation_probability" -> fs("s", 12f) * 1.2f
             "uv_index" -> fs("m", 14f) * 1.2f
             "wind_bearing", "wind_direction" -> 35 * dp
@@ -757,7 +790,7 @@ internal class WfcView(private val p: Panel, private val card: JSONObject, priva
             scroll.isHorizontalFadingEdgeEnabled = sc
             val w = if (n == 0) avail.toInt() else ceil(n * item + (n - 1) * gap).toInt()
             val gap4 = 4 * dp
-            val h = if (n == 0) 0f else if (chart) timeH() + gap4 + iconH + chartH + (if (extra != null) infoH() + gap4 else 0f)
+            val h = if (n == 0) 0f else if (chart) timeH() + gap4 + iconH + chartH + infoH().let { if (it > 0) 12 * dp + it else 0f }
             else timeH() + gap4 + iconH + gap4 + 20 * dp + gap4 + 15 * dp + gap4 + infoH()
             setMeasuredDimension(max(w, 0), ceil(h).toInt())
         }
@@ -778,7 +811,7 @@ internal class WfcView(private val p: Panel, private val card: JSONObject, priva
 
         private fun hourFmt(t: Long): Pair<String, String?> {
             val d = Date(t)
-            return if (I18n.is24(ctx)) SimpleDateFormat("H", I18n.locale).format(d) to null
+            return if (I18n.is24(ctx)) SimpleDateFormat("HH", I18n.locale).format(d) to null
             else SimpleDateFormat("h", I18n.locale).format(d) to SimpleDateFormat("a", I18n.locale).format(d)
         }
 
@@ -788,7 +821,7 @@ internal class WfcView(private val p: Panel, private val card: JSONObject, priva
             else SimpleDateFormat("h:mm", I18n.locale).format(d) to SimpleDateFormat("a", I18n.locale).format(d)
         }
 
-        private fun day(t: Long) = SimpleDateFormat("EEE", I18n.locale).format(Date(t))
+        private fun day(t: Long) = SimpleDateFormat("EEE", I18n.locale).format(Date(t)).let { if (I18n.de) it.removeSuffix(".") else it }
 
         /** Kopf einer Spalte: Zeit (ggf. zweizeilig) und Symbol; Rückgabe Unterkante. */
         private fun header(c: Canvas, f: WfcMath.Fc, cx: Float, top: Float): Float {
@@ -946,21 +979,24 @@ internal class WfcView(private val p: Panel, private val card: JSONObject, priva
             val xs = FloatArray(n) { it * step() + item / 2 }
             // Raster: Linien zwischen den Spalten, gestrichelte Grundlinie
             val grid = (C.TEXT and 0x00FFFFFF) or (0x26 shl 24)
-            line.color = grid; line.strokeWidth = 1 * dp; line.pathEffect = null; line.shader = null
-            for (k in 0..n) { val x = k * step() - gap / 2; c.drawLine(x, aTop, x, aBot, line) }
+            line.color = grid; line.strokeWidth = 1 * dp; line.shader = null
             line.pathEffect = DashPathEffect(floatArrayOf(4 * dp, 4 * dp), 0f)
-            c.drawLine(-gap / 2, aBot, n * step() - gap / 2, aBot, line)
+            // drawLine kennt mit Hardwarebeschleunigung keine Strichelung, daher als Pfad
+            val gp = Path()
+            for (k in 1 until n) { val x = k * step() - gap / 2; gp.moveTo(x, aTop); gp.lineTo(x, aBot + TICK * dp) }
+            c.drawPath(gp, line)
             line.pathEffect = null
+            c.drawLine(0f, aBot, n * step() - gap, aBot, line)
             when (chartAttr) {
                 "uv_index" -> bars(c, list.map { Math.round(it.uv ?: 0.0).toDouble() }, xs, aTop, aBot, max(11.0, list.maxOf { Math.round(it.uv ?: 0.0).toDouble() }),
-                    list.map { WfcMath.uvColor(it.uv) }, 5 * dp) { v -> Math.round(v).toString() }
+                    list.map { WfcMath.uvColor(it.uv) }, 5 * dp, false) { v -> Math.round(v).toString() }
                 "humidity", "pressure", "apparent_temperature" -> attrLine(c, list, xs, aTop, aBot)
                 else -> tempChart(c, list, xs, aTop, aBot)
             }
-            if (extra != null) list.forEachIndexed { i, f -> info(c, f, xs[i], bottom + 4 * dp) }
+            if (infoH() > 0) list.forEachIndexed { i, f -> info(c, f, xs[i], bottom + 12 * dp) }
         }
 
-        private fun bars(c: Canvas, v: List<Double>, xs: FloatArray, aTop: Float, aBot: Float, maxV: Double, cols: List<Int>, r: Float, label: (Double) -> String?) {
+        private fun bars(c: Canvas, v: List<Double>, xs: FloatArray, aTop: Float, aBot: Float, maxV: Double, cols: List<Int>, r: Float, below: Boolean, label: (Double) -> String?) {
             val bw = (item + gap) * 0.6f * 0.8f
             text.textSize = fs("s", 12f); text.color = Theme.color("primary-text-color", C.TEXT)
             for (i in v.indices) {
@@ -973,7 +1009,8 @@ internal class WfcView(private val p: Panel, private val card: JSONObject, priva
                 c.drawRect(rect.left, aBot - min(h, r), rect.right, aBot, fill)
                 label(value)?.takeIf { it.isNotEmpty() }?.let { s ->
                     val fm = text.fontMetrics
-                    c.drawText(s, x, aBot - 4 * dp - fm.descent, text)
+                    if (below) c.drawText(s, x, aBot + 11 * dp - (fm.ascent + fm.descent) / 2, text)
+                    else c.drawText(s, x, aBot - 4 * dp - fm.descent, text)
                 }
             }
         }
@@ -1013,7 +1050,7 @@ internal class WfcView(private val p: Panel, private val card: JSONObject, priva
             // Niederschlag hinter den Linien
             val unitP = unit("precipitation")
             val maxP = max(WfcMath.maxPrecip(unitP, hourlyView()), list.maxOf { it.pr ?: 0.0 })
-            bars(c, list.map { it.pr ?: 0.0 }, xs, aTop, aBot, maxP, list.map { 0x662196F3 }, 3 * dp) { v -> WfcMath.precipText(v, unitP) }
+            bars(c, list.map { it.pr ?: 0.0 }, xs, aTop, aBot, maxP, list.map { 0x662196F3 }, 3 * dp, true) { v -> WfcMath.precipText(v, unitP) }
             val fahrenheit = unit("temperature") == "°F"
             val shader = if (thresholds) {
                 val stops = WfcMath.tempStops(lo.toDouble(), hi.toDouble(), fahrenheit)
