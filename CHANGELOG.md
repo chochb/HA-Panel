@@ -3,6 +3,24 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3
+
+Stable release of 3.3b1–3.3b3. Works with integration 3.0.4.
+
+### New features
+
+- **HOMEii Music Flow native** – `custom:homeii-music-flow` and `custom:homeii-music-mobile` are drawn natively through the HOMEii Flow Engine (required, like the original): immersive player with blurred cover background, actions fan (shuffle, repeat, favourite, queue, players, group, transfer) and player fan, queue (play, play next, move, remove, clear), players page (volume, mute, move queue here, join/leave/dissolve groups), library (playlists, artists, albums, tracks, radio, podcasts, favourites filter, open album/playlist/artist; `mobile_library_tabs`) and search. Every item can play now, play next, be added, replace the queue, start radio or toggle favourite. Details: [wiki › HOMEii Music Flow](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow).
+- **Weather Forecast Card native** – `custom:weather-forecast-card`: current weather and a scrolling daily/hourly forecast as list or chart, attribute selector, extra attributes, sun times and condition effects ([#54](https://github.com/chochb/HA-Panel/issues/54)).
+
+### Improvements
+
+- README: any Android device can be a wall panel, not only Shelly.
+- HOMEii extras that are switched on in the card but not native yet (screensaver, lyrics, ambient light, voice, radio shortcuts, studio shortcut, theme toggle, volume wheel, power/extra buttons, hotel/night mode, quick actions other than favourite/queue) show as a *partly supported* finding with a link to the wiki; extras that are off cause no finding.
+
+### Bugfixes
+
+- HOMEii card: opening a card page a second time no longer restarts the app (3.3b1 only).
+
 ## 3.2.1
 
 Stable release of 3.2.1b1–3.2.1b6. Works with integration 3.0.3; the mini graph note needs it.
