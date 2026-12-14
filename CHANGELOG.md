@@ -3,6 +3,15 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.2b1
+
+Beta. Works with integration 3.1.0.
+
+### Bug fixes
+
+- **Bubble Card horizontal-buttons-stack** is now fixed at the bottom of the screen like the original (16 px from the bottom, at most `width_desktop` wide, gradient behind it unless `hide_gradient`, rise animation unless `rise_animation: false`); the page gets 80 px extra space at the bottom so the last cards stay reachable. Before, it stood inside its section.
+- **clock-weather-card:** the v2 options `forecast_rows`, `hourly_forecast` and `hide_forecast_section` are applied to the forecast list (`count`, `forecast_type: hourly`, `hide`) when the list itself does not set them. Before, they were reported as unknown and ignored.
+
 ## 3.3.1
 
 Stable release of 3.3.1b1. Works with integration 3.1.0 (dashboard check for `uix`); older integrations keep working.

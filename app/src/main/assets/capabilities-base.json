@@ -616,16 +616,16 @@
         "10_link",
         "10_name",
         "10_icon",
-        "10_entity"
+        "10_entity",
+        "width_desktop",
+        "rise_animation",
+        "hide_gradient"
       ],
       "superfluous": [
         "auto_order",
         "margin",
-        "width_desktop",
         "is_sidebar_hidden",
-        "rise_animation",
         "highlight_current_view",
-        "hide_gradient",
         "1_pir_sensor",
         "2_pir_sensor",
         "3_pir_sensor",
@@ -636,12 +636,7 @@
         "8_pir_sensor",
         "9_pir_sensor",
         "10_pir_sensor"
-      ],
-      "card_note": {
-        "en": "Shown inside the section instead of fixed at the bottom of the screen",
-        "de": "Steht im Abschnitt statt fest am unteren Bildschirmrand"
-      },
-      "card_level": "partial"
+      ]
     },
     "calendar": {
       "keys": [

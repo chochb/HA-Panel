@@ -62,7 +62,10 @@ object ClockWeatherCard : CardType {
                 "tap_action",
                 "additional_sensors",
                 "sections",
-                "weather_animation"
+                "weather_animation",
+                "forecast_rows",
+                "hourly_forecast",
+                "hide_forecast_section"
               ]
             }
         """.trimIndent(),
@@ -187,13 +190,26 @@ object ClockWeatherCard : CardType {
 
     fun needsSeconds(fmt: String?): Boolean = fmt != null && Regex("(^|[^'])[sT]").containsMatchIn(fmt.replace(Regex("'[^']*'"), ""))
 
+    /**
+     * Altoptionen aus clock-weather-card v2 (vor sections) auf die Vorhersageliste abbilden, wenn dort nichts gesetzt ist:
+     * forecast_rows -> count, hourly_forecast -> forecast_type hourly, hide_forecast_section -> hide (ab 3.3.2b1).
+     * v3 selbst ignoriert sie; ältere Dashboards tragen sie aber noch (Befund Arbeitszimmer-X2, 3.3.1).
+     */
+    internal fun legacyList(cfg: JSONObject, list: JSONObject?): JSONObject {
+        val o = JSONObject(list?.toString() ?: "{}")
+        if (!o.has("count") && cfg.has("forecast_rows") && !cfg.isNull("forecast_rows")) cfg.optString("forecast_rows").trim().toIntOrNull()?.takeIf { it > 0 }?.let { o.put("count", it) }
+        if (!o.has("forecast_type") && cfg.optBoolean("hourly_forecast", false)) o.put("forecast_type", "hourly")
+        if (!o.has("hide") && cfg.optBoolean("hide_forecast_section", false)) o.put("hide", true)
+        return o
+    }
+
     @SuppressLint("ViewConstructor")
     private class V(private val p: Panel, private val cfg: JSONObject, private val eid: String) : LinearLayout(p.act) {
         private val ctx = p.act
         private val sec = cfg.optJSONObject("sections") ?: JSONObject()
         private val hdr = sec.optJSONObject("header") ?: JSONObject()
         private val strip = sec.optJSONObject("forecast_strip") ?: JSONObject()
-        private val list = sec.optJSONObject("forecast_list") ?: JSONObject()
+        private val list = legacyList(cfg, sec.optJSONObject("forecast_list"))
         private fun s(o: JSONObject, k: String): String? = if (o.has(k) && !o.isNull(k)) o.optString(k) else null
         private fun b(o: JSONObject, k: String, def: Boolean) = if (o.has(k) && !o.isNull(k)) o.optBoolean(k, def) else def
         private fun i(o: JSONObject, k: String, def: Int) = if (o.has(k) && !o.isNull(k)) o.optInt(k, def) else def

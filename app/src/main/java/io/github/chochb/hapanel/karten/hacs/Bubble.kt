@@ -94,7 +94,9 @@ object Bubble {
     /**
      * bubble-card horizontal-buttons-stack: Reihe von Tasten (n_link, n_name, n_icon, n_entity), Höhe 51, Abstand 8,
      * Radius/Fläche über --bubble-horizontal-buttons-stack-border-radius/-background-color (Ketten wie bubble-card.js).
-     * Abweichung: steht im Abschnitt statt fest am unteren Rand.
+     * Fest am unteren Rand wie das Original (position: fixed, bottom 16, Seiten 8, Breite höchstens width_desktop
+     * (500px) − 8, Verlauf dahinter außer hide_gradient, rise_animation, Spalte bekommt unten 80 Platz). Angedockt wird
+     * wie m3-nav-card an den Seitenrahmen (Elter der ScrollView); ohne ScrollView (Fußzeile/Panel) bleibt sie im Fluss.
      */
     private fun buttonsStack(card: JSONObject, p: Panel): View {
         val ctx = p.act
@@ -126,7 +128,59 @@ object Bubble {
             row.addView(btn, LinearLayout.LayoutParams(WRAP, ctx.dpi(51)).apply { if (row.childCount > 0) marginStart = ctx.dpi(8) })
             n++
         }
-        return android.widget.HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; addView(row) }
+        val scroll = android.widget.HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; addView(row) }
+        return dockBottom(card, p, scroll)
+    }
+
+    /** Leiste (Höhe 51) unten über der Seite andocken; Platzhalter im Fluss bleibt leer, solange angedockt. */
+    private fun dockBottom(card: JSONObject, p: Panel, bar: View): View {
+        val ctx = p.act
+        val f = FrameLayout(ctx)
+        f.addView(bar, FrameLayout.LayoutParams(-1, ctx.dpi(51)))
+        val maxW = card.optString("width_desktop").let { Regex("^(\\d+(?:\\.\\d+)?)px$").find(it.trim())?.groupValues?.get(1)?.toFloatOrNull() } ?: 500f
+        val overlay = FrameLayout(ctx)
+        if (!card.optBoolean("hide_gradient", false)) {
+            val c = Theme.parse("var(--bubble-horizontal-buttons-stack-background-color, var(--bubble-secondary-background-color, var(--background-color, var(--primary-background-color))))") ?: C.BG
+            overlay.addView(View(ctx).apply {
+                background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(c, c, HaUi.alpha(c, 0f)))
+            }, FrameLayout.LayoutParams(-1, ctx.dpi(100), Gravity.BOTTOM))
+        }
+        val slot = FrameLayout(ctx)
+        overlay.addView(slot, FrameLayout.LayoutParams(-1, ctx.dpi(51), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = ctx.dpi(16) })
+        var dock: Triple<FrameLayout, View, Int>? = null       // Seitenrahmen, Spalte, ursprünglicher Abstand unten
+        fun fitSlot() { val w = overlay.width; if (w <= 0) return
+            val want = Math.min(w - ctx.dpi(16), ctx.dpi((maxW - 8f).toInt()))
+            val lp = slot.layoutParams as FrameLayout.LayoutParams
+            if (lp.width != want) { lp.width = want; slot.layoutParams = lp } }
+        overlay.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or_, _ -> if (r - l != or_ - ol) overlay.post { fitSlot() } }
+        fun undock() { val d = dock ?: return; dock = null
+            (overlay.parent as? android.view.ViewGroup)?.removeView(overlay)
+            (bar.parent as? android.view.ViewGroup)?.removeView(bar); f.addView(bar, FrameLayout.LayoutParams(-1, ctx.dpi(51)))
+            d.second.setPadding(d.second.paddingLeft, d.second.paddingTop, d.second.paddingRight, d.third) }
+        fun tryDock() {
+            if (dock != null) return
+            var v: android.view.ViewParent? = f.parent
+            while (v != null && v !is android.widget.ScrollView) v = v.parent
+            val sv = v as? android.widget.ScrollView ?: return
+            val holder = sv.parent as? FrameLayout ?: return
+            val col = sv.getChildAt(0) ?: return
+            dock = Triple(holder, col, col.paddingBottom)
+            (bar.parent as? android.view.ViewGroup)?.removeView(bar); slot.addView(bar, FrameLayout.LayoutParams(-1, -1))
+            (overlay.parent as? android.view.ViewGroup)?.removeView(overlay)
+            holder.addView(overlay, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+            // bubble-card: padding 0 0 80px an der Spalte, damit die letzten Karten nicht verdeckt sind
+            col.setPadding(col.paddingLeft, col.paddingTop, col.paddingRight, col.paddingBottom + ctx.dpi(80))
+            if (card.optBoolean("rise_animation", true)) {
+                slot.translationY = ctx.dpf(100f)
+                slot.animate().translationY(0f).setDuration(600).setInterpolator(android.view.animation.OvershootInterpolator(1.2f)).start()
+            }
+        }
+        f.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) { f.post { if (f.isAttachedToWindow) tryDock() } }
+            // wie m3-nav-card: nicht mitten im Abhängen umhängen (XL-Absturzschleife 2.42b2), danach lösen
+            override fun onViewDetachedFromWindow(v: View) { f.post { if (!f.isAttachedToWindow) undock() } }
+        })
+        return f
     }
 
     /** Auswahlliste wie bubble-card (ha-dropdown): Variablenketten aus bubble-card.js, damit jedes Theme andocken kann. */
