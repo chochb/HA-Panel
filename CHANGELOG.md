@@ -3,13 +3,17 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
-## 3.3.1b1
+## 3.3.1
 
-Beta. Works with integration 3.0.4 (dashboard check for `uix` from integration 3.1.0b5).
+Stable release of 3.3.1b1. Works with integration 3.1.0 (dashboard check for `uix`); older integrations keep working.
 
 ### Improvements
 
 - **UIX support** (successor of card-mod, [Int#45](https://github.com/chochb/HA-Panel-Integration/issues/45)): `uix:` is read like `card_mod:` on cards, badges, rows, sections and views (`uix:` wins if both are set); theme styles `uix-card`, `uix-badge` and `uix-root` work like their `card-mod-*` counterparts.
+
+### Optimisations
+
+- Release build: more memory and a time limit for the build step (a release build could hang).
 
 ## 3.3
 
