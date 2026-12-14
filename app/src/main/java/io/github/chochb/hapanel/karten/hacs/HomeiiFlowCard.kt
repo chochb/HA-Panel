@@ -234,8 +234,8 @@ object HomeiiFlowCard : CardType {
                     true
                   ],
                   "message": {
-                    "en": "the card's own screensaver is missing (use the HA Panel screensaver)",
-                    "de": "eigener Bildschirmschoner der Karte fehlt (HA-Panel-Schoner nutzen)"
+                    "en": "the card's own screensaver is missing (use the HA Panel screensaver) ([wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow))",
+                    "de": "eigener Bildschirmschoner der Karte fehlt (HA-Panel-Schoner nutzen) ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
                   }
                 },
                 "lrclib_lyrics_enabled": {
@@ -246,8 +246,8 @@ object HomeiiFlowCard : CardType {
                     true
                   ],
                   "message": {
-                    "en": "lyrics are missing",
-                    "de": "Liedtexte fehlen"
+                    "en": "lyrics are missing ([wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow))",
+                    "de": "Liedtexte fehlen ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
                   }
                 },
                 "ambient_light_enabled": {
@@ -258,8 +258,8 @@ object HomeiiFlowCard : CardType {
                     true
                   ],
                   "message": {
-                    "en": "ambient light from cover colours is missing",
-                    "de": "Ambient-Licht nach Cover-Farbe fehlt"
+                    "en": "ambient light from cover colours is missing ([wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow))",
+                    "de": "Ambient-Licht nach Cover-Farbe fehlt ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
                   }
                 },
                 "voice_assistant_enabled": {
@@ -270,8 +270,8 @@ object HomeiiFlowCard : CardType {
                     true
                   ],
                   "message": {
-                    "en": "voice assistant in the card is missing",
-                    "de": "Sprachassistent in der Karte fehlt"
+                    "en": "voice assistant in the card is missing ([wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow))",
+                    "de": "Sprachassistent in der Karte fehlt ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
                   }
                 },
                 "radio_shortcuts_enabled": {
@@ -282,8 +282,8 @@ object HomeiiFlowCard : CardType {
                     true
                   ],
                   "message": {
-                    "en": "radio shortcuts are missing (use the library radio tab)",
-                    "de": "Radio-Schnellwahl fehlt (Radio-Reiter der Bibliothek nutzen)"
+                    "en": "radio shortcuts are missing (use the library radio tab) ([wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow))",
+                    "de": "Radio-Schnellwahl fehlt (Radio-Reiter der Bibliothek nutzen) ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
                   }
                 },
                 "mobile_studio_shortcut": {
@@ -294,8 +294,8 @@ object HomeiiFlowCard : CardType {
                     true
                   ],
                   "message": {
-                    "en": "studio shortcut (card editor) is missing",
-                    "de": "Studio-Abkürzung (Karteneditor) fehlt"
+                    "en": "studio shortcut (card editor) is missing ([wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow))",
+                    "de": "Studio-Abkürzung (Karteneditor) fehlt ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
                   }
                 },
                 "show_theme_toggle": {
@@ -306,8 +306,8 @@ object HomeiiFlowCard : CardType {
                     true
                   ],
                   "message": {
-                    "en": "theme toggle is missing (theme follows HA Panel)",
-                    "de": "Hell/Dunkel-Schalter fehlt (Design folgt HA Panel)"
+                    "en": "theme toggle is missing (theme follows HA Panel) ([wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow))",
+                    "de": "Hell/Dunkel-Schalter fehlt (Design folgt HA Panel) ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
                   }
                 },
                 "volume_wheel": {
@@ -318,8 +318,8 @@ object HomeiiFlowCard : CardType {
                     true
                   ],
                   "message": {
-                    "en": "volume wheel is missing, a slider is shown instead",
-                    "de": "Lautstärkerad fehlt, Schieberegler statt Rad"
+                    "en": "volume wheel is missing, a slider is shown instead ([wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow))",
+                    "de": "Lautstärkerad fehlt, Schieberegler statt Rad ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
                   }
                 },
                 "power_button_enabled": {
@@ -330,8 +330,8 @@ object HomeiiFlowCard : CardType {
                     true
                   ],
                   "message": {
-                    "en": "power button is missing",
-                    "de": "Ein/Aus-Taste fehlt"
+                    "en": "power button is missing ([wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow))",
+                    "de": "Ein/Aus-Taste fehlt ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
                   }
                 },
                 "aux_button_2_enabled": {
@@ -342,8 +342,8 @@ object HomeiiFlowCard : CardType {
                     true
                   ],
                   "message": {
-                    "en": "extra button 2 is missing",
-                    "de": "Zusatztaste 2 fehlt"
+                    "en": "extra button 2 is missing ([wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow))",
+                    "de": "Zusatztaste 2 fehlt ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
                   }
                 },
                 "aux_button_3_enabled": {
@@ -354,8 +354,8 @@ object HomeiiFlowCard : CardType {
                     true
                   ],
                   "message": {
-                    "en": "extra button 3 is missing",
-                    "de": "Zusatztaste 3 fehlt"
+                    "en": "extra button 3 is missing ([wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow))",
+                    "de": "Zusatztaste 3 fehlt ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
                   }
                 },
                 "aux_button_4_enabled": {
@@ -366,8 +366,8 @@ object HomeiiFlowCard : CardType {
                     true
                   ],
                   "message": {
-                    "en": "extra button 4 is missing",
-                    "de": "Zusatztaste 4 fehlt"
+                    "en": "extra button 4 is missing ([wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow))",
+                    "de": "Zusatztaste 4 fehlt ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
                   }
                 },
                 "hotel_mode": {
@@ -378,8 +378,8 @@ object HomeiiFlowCard : CardType {
                     true
                   ],
                   "message": {
-                    "en": "hotel mode is missing",
-                    "de": "Hotelmodus fehlt"
+                    "en": "hotel mode is missing ([wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow))",
+                    "de": "Hotelmodus fehlt ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
                   }
                 },
                 "mobile_home_shortcut": {
@@ -390,8 +390,8 @@ object HomeiiFlowCard : CardType {
                     true
                   ],
                   "message": {
-                    "en": "home shortcut is missing",
-                    "de": "Home-Abkürzung fehlt"
+                    "en": "home shortcut is missing ([wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow))",
+                    "de": "Home-Abkürzung fehlt ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
                   }
                 },
                 "mobile_show_up_next": {
@@ -402,8 +402,8 @@ object HomeiiFlowCard : CardType {
                     true
                   ],
                   "message": {
-                    "en": "up-next preview is missing",
-                    "de": "„Als Nächstes“-Vorschau fehlt"
+                    "en": "up-next preview is missing ([wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow))",
+                    "de": "„Als Nächstes“-Vorschau fehlt ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
                   }
                 },
                 "mobile_cover_flow": {
@@ -414,8 +414,8 @@ object HomeiiFlowCard : CardType {
                     true
                   ],
                   "message": {
-                    "en": "cover flow is missing",
-                    "de": "Cover Flow fehlt"
+                    "en": "cover flow is missing ([wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow))",
+                    "de": "Cover Flow fehlt ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
                   }
                 },
                 "night_mode": {
@@ -427,8 +427,8 @@ object HomeiiFlowCard : CardType {
                     "auto"
                   ],
                   "message": {
-                    "en": "night mode is missing",
-                    "de": "Nachtmodus fehlt"
+                    "en": "night mode is missing ([wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow))",
+                    "de": "Nachtmodus fehlt ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
                   }
                 },
                 "mobile_quick_actions": {
@@ -437,8 +437,8 @@ object HomeiiFlowCard : CardType {
                     "queue"
                   ],
                   "message": {
-                    "en": "only Favourite and Queue exist natively (actions fan)",
-                    "de": "nativ nur Favorit und Warteschlange (Aktionen-Fächer)"
+                    "en": "only Favourite and Queue exist natively (actions fan) ([wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow))",
+                    "de": "nativ nur Favorit und Warteschlange (Aktionen-Fächer) ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
                   }
                 }
               }
