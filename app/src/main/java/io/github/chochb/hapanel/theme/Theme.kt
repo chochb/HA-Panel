@@ -164,8 +164,8 @@ object Theme {
         val layers = ArrayList<Map<String, String>>()
         if (dashTheme.isNotEmpty() && dashTheme != pn) layers += themeLayers(t)
         layers += base
-        // card-mod-root (`:host { --x: … }` an hui-root) gilt im ganzen Dashboard vor dem Theme
-        ThemeCss.rootVars(layers.firstNotNullOfOrNull { it["card-mod-root"] }).takeIf { it.isNotEmpty() }?.let { layers.add(0, it) }
+        // card-mod-root bzw. uix-root (ab 3.3.1) (`:host { --x: … }` an hui-root) gilt im ganzen Dashboard vor dem Theme
+        ThemeCss.rootVars(layers.firstNotNullOfOrNull { it["uix-root"] ?: it["card-mod-root"] }).takeIf { it.isNotEmpty() }?.let { layers.add(0, it) }
         val keys = if (t != null) (toMap(t).keys + (t.optJSONObject("modes")?.optJSONObject(if (d) "dark" else "light")?.let { toMap(it).keys } ?: emptySet())) else emptySet()
         unparsed.clear()
         state = State(layers, base, d, if (t != null) tn else "default", keys)
@@ -227,6 +227,8 @@ object Theme {
     fun baseColor(name: String): Int? = base { raw(name)?.let { parse(it) } }
 
     fun raw(name: String): String? {
+        // ab 3.3.1 (Int#45): UIX-Themes nennen die Stile uix-card, uix-badge, uix-root … – gehen vor card-mod-*
+        if (name.startsWith("card-mod-")) raw("uix-" + name.removePrefix("card-mod-"))?.let { return it }
         if (baseOnly.get()!!) { for (l in state.baseLayers) l[name]?.let { return it }; return null }
         used += name
         if (scopes.isNotEmpty()) for (i in scopes.indices.reversed()) scopes[i][name]?.let { return it }

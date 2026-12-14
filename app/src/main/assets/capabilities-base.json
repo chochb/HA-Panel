@@ -828,7 +828,17 @@
         "de": "Teilweise: CSS-Variablen sowie background, box-shadow, border und backdrop-filter je Kartentyp (auch ::before); andere Eigenschaften und Selektoren mit :has, Attributen oder tieferen Nachfahren nicht",
         "level": "hint"
       },
+      "uix-card": {
+        "en": "Partly applied: CSS variables plus background, box-shadow, border and backdrop-filter per card type (also ::before); other properties and selectors with :has, attributes or deeper descendants are not",
+        "de": "Teilweise: CSS-Variablen sowie background, box-shadow, border und backdrop-filter je Kartentyp (auch ::before); andere Eigenschaften und Selektoren mit :has, Attributen oder tieferen Nachfahren nicht",
+        "level": "hint"
+      },
       "card-mod-badge": {
+        "en": "Partly applied: CSS variables plus background, box-shadow, border and backdrop-filter per card type (also ::before); other properties and selectors with :has, attributes or deeper descendants are not",
+        "de": "Teilweise: CSS-Variablen sowie background, box-shadow, border und backdrop-filter je Kartentyp (auch ::before); andere Eigenschaften und Selektoren mit :has, Attributen oder tieferen Nachfahren nicht",
+        "level": "hint"
+      },
+      "uix-badge": {
         "en": "Partly applied: CSS variables plus background, box-shadow, border and backdrop-filter per card type (also ::before); other properties and selectors with :has, attributes or deeper descendants are not",
         "de": "Teilweise: CSS-Variablen sowie background, box-shadow, border und backdrop-filter je Kartentyp (auch ::before); andere Eigenschaften und Selektoren mit :has, Attributen oder tieferen Nachfahren nicht",
         "level": "hint"
@@ -838,7 +848,17 @@
         "de": "Nur Abstände des Verlaufsdiagramms im Mehr-Infos-Dialog – auf dem Display ohne sichtbare Wirkung",
         "level": "hint"
       },
+      "uix-state-history-charts": {
+        "en": "Only spacing of the history chart in the more-info dialog – no visible effect on the display",
+        "de": "Nur Abstände des Verlaufsdiagramms im Mehr-Infos-Dialog – auf dem Display ohne sichtbare Wirkung",
+        "level": "hint"
+      },
       "card-mod-root": {
+        "en": "Only the CSS variables of :host are applied (like theme variables for the whole dashboard)",
+        "de": "Nur die CSS-Variablen von :host werden übernommen (wie Theme-Variablen für das ganze Dashboard)",
+        "level": "hint"
+      },
+      "uix-root": {
         "en": "Only the CSS variables of :host are applied (like theme variables for the whole dashboard)",
         "de": "Nur die CSS-Variablen von :host werden übernommen (wie Theme-Variablen für das ganze Dashboard)",
         "level": "hint"
@@ -922,6 +942,9 @@
       "card-mod-sidebar",
       "card-mod-drawer",
       "card-mod-config",
+      "uix-sidebar",
+      "uix-drawer",
+      "uix-config",
       "ha-font-smoothing",
       "ha-moz-osx-font-smoothing"
     ]

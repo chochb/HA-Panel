@@ -50,4 +50,18 @@ class CardModTest {
         assertEquals("ha-card { border: none }", CardMod.expand("border: none"))
         assertEquals("", CardMod.tileInfo(".icon { color: red }"))
     }
+
+    /** Int#45: `uix:` (UIX, Nachfolger von card-mod) wird zu `card_mod`, auch verschachtelt; `uix` geht vor. */
+    @Test fun uixKeyBecomesCardMod() {
+        val cfg = JSONObject("""{"views":[{"cards":[{"type":"tile","uix":{"style":"ha-card { border: none }"}},
+            {"type":"entities","card_mod":{"style":"a"},"uix":{"style":"b"},"entities":[{"entity":"x","uix":{"style":"c"}}]}],
+            "badges":[{"type":"entity","card_mod":{"style":"d"}}]}]}""")
+        CardMod.normalizeUix(cfg)
+        val cards = cfg.getJSONArray("views").getJSONObject(0).getJSONArray("cards")
+        assertEquals("ha-card { border: none }", CardMod.raw(cards.getJSONObject(0)))
+        assertEquals("b", CardMod.raw(cards.getJSONObject(1)))
+        assertEquals(false, cards.getJSONObject(1).has("uix"))
+        assertEquals("c", CardMod.raw(cards.getJSONObject(1).getJSONArray("entities").getJSONObject(0)))
+        assertEquals("d", CardMod.raw(cfg.getJSONArray("views").getJSONObject(0).getJSONArray("badges").getJSONObject(0)))
+    }
 }

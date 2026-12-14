@@ -167,6 +167,22 @@ object CardMod {
     }
 
     /** Enthält der card_mod-Stil eine Jinja-Vorlage? */
+    /**
+     * ab 3.3.1 (Int#45): UIX (Nachfolger von card-mod) liest `uix:` statt `card_mod:`; `uix:` geht vor, wie bei UIX selbst.
+     * Wird einmal je Dashboard-Konfiguration angewandt (alle Ebenen: Ansichten, Abschnitte, Karten, Badges, Zeilen),
+     * danach sieht die App nur `card_mod`.
+     */
+    fun normalizeUix(node: Any?) {
+        when (node) {
+            is JSONObject -> {
+                node.opt("uix")?.let { if (it is JSONObject) { node.put("card_mod", it); node.remove("uix") } }
+                val keys = node.keys().asSequence().toList()
+                for (k in keys) normalizeUix(node.opt(k))
+            }
+            is org.json.JSONArray -> for (i in 0 until node.length()) normalizeUix(node.opt(i))
+        }
+    }
+
     fun hasTemplate(card: JSONObject): Boolean = raw(card)?.let { it.contains("{{") || it.contains("{%") } == true
 
     /**

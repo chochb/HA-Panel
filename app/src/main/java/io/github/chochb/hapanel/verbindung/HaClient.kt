@@ -259,11 +259,11 @@ class HaClient(
                     // Strategie-Dashboard (nur {strategy}) oder Standard ohne Konfig (= Übersicht): Integration rechnet es aus
                     if (ok && res != null && needsResolve(res)) resolveLayout(path)
                     else if (!ok && code == "config_not_found") resolveLayout(path)
-                    else if (ok) res?.let { listener.onLayout(it) }
+                    else if (ok) res?.let { CardMod.normalizeUix(it); listener.onLayout(it) }
                     else listener.onError("Dashboard: ${msg.optJSONObject("error")?.optString("message")}")
                 } else if (resolveReqs.containsKey(id)) {
                     resolveReqs.remove(id)
-                    if (ok) msg.optJSONObject("result")?.optJSONObject("config")?.let { listener.onLayout(it) }
+                    if (ok) msg.optJSONObject("result")?.optJSONObject("config")?.let { CardMod.normalizeUix(it); listener.onLayout(it) }
                     else listener.onError("Dashboard: ${msg.optJSONObject("error")?.optString("message")}")
                 } else if (ok && predCalls.remove(id) != null) {
                 } else if (failedSub) {
