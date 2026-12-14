@@ -3,7 +3,7 @@
 [![Sponsor](https://img.shields.io/badge/Sponsor-GitHub-ea4aaa?logo=githubsponsors)](https://github.com/sponsors/chochb)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/chochb)
 
-**Dein Home-Assistant-Dashboard, nativ auf Android-Wandpanels und -Tablets.**
+**Mach jedes Android-Gerät zum nativen Home-Assistant-Wandpanel – Tablet oder fertiges Panel.**
 
 [English](README.md) · [Integration und Installation](https://github.com/chochb/HA-Panel-Integration/blob/main/README.de.md) ·
 [Wiki](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Home.de.md)
@@ -19,13 +19,13 @@ installiert, eingerichtet und aktualisiert; diese APK installierst du nicht von 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/performance/performance-de-dark.svg">
-  <img alt="Richtwerte auf einfachen Wandpanels: WebView-Lösungen gegenüber HA Panel" src="https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/performance/performance-de-light.svg" width="100%">
+  <img alt="Richtwerte auf einfachen Android-Geräten: WebView-Lösungen gegenüber HA Panel" src="https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/performance/performance-de-light.svg" width="100%">
 </picture>
 
 ## Geräte
 
-Android 7.0 oder neuer: Android-Tablets, Sonoff NSPanel Pro (Gen1 und Gen2), Shelly Wall Display (X1, X1i, X2, X2i,
-XL) und andere Android-Wandpanels. Stand je Gerät: [Integrations-README](https://github.com/chochb/HA-Panel-Integration/blob/main/README.de.md#geräte).
+Jedes Gerät mit Android 7.0 oder neuer, z. B. ein Tablet oder ein Wandpanel. Zusätzliche Hardware-Unterstützung für
+Shelly Wall Display (X1, X1i, X2, X2i, XL) und Sonoff NSPanel Pro (Gen1 und Gen2). Stand je Gerät: [Integrations-README](https://github.com/chochb/HA-Panel-Integration/blob/main/README.de.md#geräte).
 
 ## Funktionen
 
