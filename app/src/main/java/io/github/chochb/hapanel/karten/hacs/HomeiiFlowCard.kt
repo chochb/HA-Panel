@@ -54,49 +54,394 @@ object HomeiiFlowCard : CardType {
     /** Ausgewertete Optionen (keys ohne superfluous); superfluous = Optionen des Originals ohne Wirkung in der App. */
     private const val HOMEII_SPEC = """
             {
-              "keys": ["entity", "card_id", "homeii_engine_instance_id", "homeii_engine_profile_id", "homeii_engine_mode",
-                  "homeii_engine_timeout_ms", "show_source_badge", "show_quality_badge", "action_menu_labels",
-                  "mobile_volume_step_buttons", "mobile_volume_step_percent", "pinned_player_entity", "pinned_player_entities",
-                  "pinned_player_master", "pinned_players_exclusive", "excluded_player_entities", "player_sort_mode",
-                  "player_order_entities", "language", "main_opacity", "player_design", "player_order_entity_1",
-                  "player_order_entity_2", "player_order_entity_3", "player_order_entity_4", "player_order_entity_5",
-                  "player_order_entity_6", "player_order_entity_7", "player_order_entity_8", "player_order_entity_9",
-                  "player_order_entity_10", "player_order_entity_11", "player_order_entity_12", "player_order_entity_13",
-                  "player_order_entity_14", "player_order_entity_15", "player_order_entity_16", "player_order_entity_17",
-                  "player_order_entity_18", "player_order_entity_19", "player_order_entity_20", "mobile_library_tabs"],
+              "keys": [
+                "entity",
+                "card_id",
+                "homeii_engine_instance_id",
+                "homeii_engine_profile_id",
+                "homeii_engine_mode",
+                "homeii_engine_timeout_ms",
+                "show_source_badge",
+                "show_quality_badge",
+                "action_menu_labels",
+                "mobile_volume_step_buttons",
+                "mobile_volume_step_percent",
+                "pinned_player_entity",
+                "pinned_player_entities",
+                "pinned_player_master",
+                "pinned_players_exclusive",
+                "excluded_player_entities",
+                "player_sort_mode",
+                "player_order_entities",
+                "language",
+                "main_opacity",
+                "player_design",
+                "player_order_entity_1",
+                "player_order_entity_2",
+                "player_order_entity_3",
+                "player_order_entity_4",
+                "player_order_entity_5",
+                "player_order_entity_6",
+                "player_order_entity_7",
+                "player_order_entity_8",
+                "player_order_entity_9",
+                "player_order_entity_10",
+                "player_order_entity_11",
+                "player_order_entity_12",
+                "player_order_entity_13",
+                "player_order_entity_14",
+                "player_order_entity_15",
+                "player_order_entity_16",
+                "player_order_entity_17",
+                "player_order_entity_18",
+                "player_order_entity_19",
+                "player_order_entity_20",
+                "mobile_library_tabs",
+                "screensaver_enabled",
+                "lrclib_lyrics_enabled",
+                "ambient_light_enabled",
+                "voice_assistant_enabled",
+                "radio_shortcuts_enabled",
+                "mobile_studio_shortcut",
+                "show_theme_toggle",
+                "volume_wheel",
+                "power_button_enabled",
+                "aux_button_2_enabled",
+                "aux_button_3_enabled",
+                "aux_button_4_enabled",
+                "hotel_mode",
+                "mobile_home_shortcut",
+                "mobile_show_up_next",
+                "mobile_cover_flow",
+                "night_mode",
+                "mobile_quick_actions"
+              ],
               "partial": {
-                "player_design": {"en": "Always the immersive player layout", "de": "Immer die immersive Player-Ansicht"}
+                "player_design": {
+                  "en": "Always the immersive player layout",
+                  "de": "Immer die immersive Player-Ansicht"
+                }
               },
-              "superfluous": ["config_entry_id", "active_player_helper_entity", "rtl", "show_ma_button", "ma_interface_url",
-                  "ma_interface_target", "music_assistant_timeout_ms", "theme_mode", "show_theme_toggle", "hotel_mode",
-                  "performance_profile", "performance_mode", "popup_opacity", "layout_mode", "settings_source", "night_mode",
-                  "night_mode_auto_start", "night_mode_auto_end", "night_mode_days", "mobile_show_up_next",
-                  "mobile_custom_color", "mobile_dynamic_theme_mode", "mobile_background_motion_mode",
-                  "mobile_custom_text_tone", "mobile_font_scale", "mobile_icon_scale", "mobile_compact_mode",
-                  "mobile_compact_widget_mode", "mobile_compact_edge_to_edge", "mobile_edge_to_edge", "mobile_layout_mode",
-                  "mobile_cover_flow", "mobile_queue_flow", "mobile_library_default_layout", "mobile_footer_search_enabled",
-                  "mobile_footer_mode", "mobile_studio_shortcut", "volume_wheel", "fan_theme", "fan_style",
-                  "mobile_home_shortcut", "mobile_home_shortcut_path", "mobile_volume_mode", "mobile_mic_mode",
-                  "voice_assistant_enabled", "voice_assistant_mode", "voice_assistant_agent_id",
-                  "voice_assistant_speak_feedback", "flow_assistant_response_timeout_ms", "flow_assistant_listen_timeout_ms",
-                  "flow_assistant_auto_close_ms", "mobile_main_bar_items", "show_empty_quick_shelf",
-                  "mobile_quick_actions", "mobile_swipe_mode", "mobile_radio_source_mode", "mobile_radio_browser_country",
-                  "mobile_announcement_presets", "mobile_announcement_volume", "announcement_tts_entity",
-                  "announcement_dictation_mode", "announcement_assist_pipeline", "radio_shortcuts_enabled",
-                  "announcement_tts_language", "ambient_light_enabled", "ambient_light_entities", "ambient_light_player_map",
-                  "ambient_light_brightness", "ambient_light_transition", "ambient_light_cooldown", "screensaver_enabled",
-                  "lrclib_lyrics_enabled", "screensaver_auto_lyrics_when_playing", "screensaver_control_buttons",
-                  "screensaver_clock_mode", "screensaver_timeout_seconds", "screensaver_message", "screensaver_clock_size",
-                  "screensaver_clock_x", "screensaver_clock_y", "power_button_enabled", "power_button_name",
-                  "power_button_icon", "power_button_action", "power_button_entity", "discovery_mode_enabled", "entity_sticky",
-                  "mobile_main_bar_item_1", "mobile_main_bar_item_2", "mobile_main_bar_item_3", "mobile_main_bar_item_4",
-                  "mobile_main_bar_item_5", "mobile_main_bar_item_6", "mobile_main_bar_item_7", "mobile_quick_action_1",
-                  "mobile_quick_action_2", "mobile_quick_action_3", "mobile_quick_action_4", "mobile_quick_action_5",
-                  "mobile_quick_action_6", "mobile_quick_action_7", "mobile_quick_action_8", "mobile_quick_action_9",
-                  "mobile_quick_action_10", "aux_button_2_enabled", "aux_button_2_name", "aux_button_2_icon",
-                  "aux_button_2_action", "aux_button_2_entity", "aux_button_3_enabled", "aux_button_3_name",
-                  "aux_button_3_icon", "aux_button_3_action", "aux_button_3_entity", "aux_button_4_enabled",
-                  "aux_button_4_name", "aux_button_4_icon", "aux_button_4_action", "aux_button_4_entity"]
+              "superfluous": [
+                "config_entry_id",
+                "active_player_helper_entity",
+                "rtl",
+                "show_ma_button",
+                "ma_interface_url",
+                "ma_interface_target",
+                "music_assistant_timeout_ms",
+                "theme_mode",
+                "performance_profile",
+                "performance_mode",
+                "popup_opacity",
+                "layout_mode",
+                "settings_source",
+                "night_mode_auto_start",
+                "night_mode_auto_end",
+                "night_mode_days",
+                "mobile_custom_color",
+                "mobile_dynamic_theme_mode",
+                "mobile_background_motion_mode",
+                "mobile_custom_text_tone",
+                "mobile_font_scale",
+                "mobile_icon_scale",
+                "mobile_compact_mode",
+                "mobile_compact_widget_mode",
+                "mobile_compact_edge_to_edge",
+                "mobile_edge_to_edge",
+                "mobile_layout_mode",
+                "mobile_queue_flow",
+                "mobile_library_default_layout",
+                "mobile_footer_search_enabled",
+                "mobile_footer_mode",
+                "fan_theme",
+                "fan_style",
+                "mobile_home_shortcut_path",
+                "mobile_volume_mode",
+                "mobile_mic_mode",
+                "voice_assistant_mode",
+                "voice_assistant_agent_id",
+                "voice_assistant_speak_feedback",
+                "flow_assistant_response_timeout_ms",
+                "flow_assistant_listen_timeout_ms",
+                "flow_assistant_auto_close_ms",
+                "mobile_main_bar_items",
+                "show_empty_quick_shelf",
+                "mobile_swipe_mode",
+                "mobile_radio_source_mode",
+                "mobile_radio_browser_country",
+                "mobile_announcement_presets",
+                "mobile_announcement_volume",
+                "announcement_tts_entity",
+                "announcement_dictation_mode",
+                "announcement_assist_pipeline",
+                "announcement_tts_language",
+                "ambient_light_entities",
+                "ambient_light_player_map",
+                "ambient_light_brightness",
+                "ambient_light_transition",
+                "ambient_light_cooldown",
+                "screensaver_auto_lyrics_when_playing",
+                "screensaver_control_buttons",
+                "screensaver_clock_mode",
+                "screensaver_timeout_seconds",
+                "screensaver_message",
+                "screensaver_clock_size",
+                "screensaver_clock_x",
+                "screensaver_clock_y",
+                "power_button_name",
+                "power_button_icon",
+                "power_button_action",
+                "power_button_entity",
+                "discovery_mode_enabled",
+                "entity_sticky",
+                "mobile_main_bar_item_1",
+                "mobile_main_bar_item_2",
+                "mobile_main_bar_item_3",
+                "mobile_main_bar_item_4",
+                "mobile_main_bar_item_5",
+                "mobile_main_bar_item_6",
+                "mobile_main_bar_item_7",
+                "mobile_quick_action_1",
+                "mobile_quick_action_2",
+                "mobile_quick_action_3",
+                "mobile_quick_action_4",
+                "mobile_quick_action_5",
+                "mobile_quick_action_6",
+                "mobile_quick_action_7",
+                "mobile_quick_action_8",
+                "mobile_quick_action_9",
+                "mobile_quick_action_10",
+                "aux_button_2_name",
+                "aux_button_2_icon",
+                "aux_button_2_action",
+                "aux_button_2_entity",
+                "aux_button_3_name",
+                "aux_button_3_icon",
+                "aux_button_3_action",
+                "aux_button_3_entity",
+                "aux_button_4_name",
+                "aux_button_4_icon",
+                "aux_button_4_action",
+                "aux_button_4_entity"
+              ],
+              "values": {
+                "screensaver_enabled": {
+                  "allowed": [
+                    false
+                  ],
+                  "partial": [
+                    true
+                  ],
+                  "message": {
+                    "en": "the card's own screensaver is missing (use the HA Panel screensaver)",
+                    "de": "eigener Bildschirmschoner der Karte fehlt (HA-Panel-Schoner nutzen)"
+                  }
+                },
+                "lrclib_lyrics_enabled": {
+                  "allowed": [
+                    false
+                  ],
+                  "partial": [
+                    true
+                  ],
+                  "message": {
+                    "en": "lyrics are missing",
+                    "de": "Liedtexte fehlen"
+                  }
+                },
+                "ambient_light_enabled": {
+                  "allowed": [
+                    false
+                  ],
+                  "partial": [
+                    true
+                  ],
+                  "message": {
+                    "en": "ambient light from cover colours is missing",
+                    "de": "Ambient-Licht nach Cover-Farbe fehlt"
+                  }
+                },
+                "voice_assistant_enabled": {
+                  "allowed": [
+                    false
+                  ],
+                  "partial": [
+                    true
+                  ],
+                  "message": {
+                    "en": "voice assistant in the card is missing",
+                    "de": "Sprachassistent in der Karte fehlt"
+                  }
+                },
+                "radio_shortcuts_enabled": {
+                  "allowed": [
+                    false
+                  ],
+                  "partial": [
+                    true
+                  ],
+                  "message": {
+                    "en": "radio shortcuts are missing (use the library radio tab)",
+                    "de": "Radio-Schnellwahl fehlt (Radio-Reiter der Bibliothek nutzen)"
+                  }
+                },
+                "mobile_studio_shortcut": {
+                  "allowed": [
+                    false
+                  ],
+                  "partial": [
+                    true
+                  ],
+                  "message": {
+                    "en": "studio shortcut (card editor) is missing",
+                    "de": "Studio-Abkürzung (Karteneditor) fehlt"
+                  }
+                },
+                "show_theme_toggle": {
+                  "allowed": [
+                    false
+                  ],
+                  "partial": [
+                    true
+                  ],
+                  "message": {
+                    "en": "theme toggle is missing (theme follows HA Panel)",
+                    "de": "Hell/Dunkel-Schalter fehlt (Design folgt HA Panel)"
+                  }
+                },
+                "volume_wheel": {
+                  "allowed": [
+                    false
+                  ],
+                  "partial": [
+                    true
+                  ],
+                  "message": {
+                    "en": "volume wheel is missing, a slider is shown instead",
+                    "de": "Lautstärkerad fehlt, Schieberegler statt Rad"
+                  }
+                },
+                "power_button_enabled": {
+                  "allowed": [
+                    false
+                  ],
+                  "partial": [
+                    true
+                  ],
+                  "message": {
+                    "en": "power button is missing",
+                    "de": "Ein/Aus-Taste fehlt"
+                  }
+                },
+                "aux_button_2_enabled": {
+                  "allowed": [
+                    false
+                  ],
+                  "partial": [
+                    true
+                  ],
+                  "message": {
+                    "en": "extra button 2 is missing",
+                    "de": "Zusatztaste 2 fehlt"
+                  }
+                },
+                "aux_button_3_enabled": {
+                  "allowed": [
+                    false
+                  ],
+                  "partial": [
+                    true
+                  ],
+                  "message": {
+                    "en": "extra button 3 is missing",
+                    "de": "Zusatztaste 3 fehlt"
+                  }
+                },
+                "aux_button_4_enabled": {
+                  "allowed": [
+                    false
+                  ],
+                  "partial": [
+                    true
+                  ],
+                  "message": {
+                    "en": "extra button 4 is missing",
+                    "de": "Zusatztaste 4 fehlt"
+                  }
+                },
+                "hotel_mode": {
+                  "allowed": [
+                    false
+                  ],
+                  "partial": [
+                    true
+                  ],
+                  "message": {
+                    "en": "hotel mode is missing",
+                    "de": "Hotelmodus fehlt"
+                  }
+                },
+                "mobile_home_shortcut": {
+                  "allowed": [
+                    false
+                  ],
+                  "partial": [
+                    true
+                  ],
+                  "message": {
+                    "en": "home shortcut is missing",
+                    "de": "Home-Abkürzung fehlt"
+                  }
+                },
+                "mobile_show_up_next": {
+                  "allowed": [
+                    false
+                  ],
+                  "partial": [
+                    true
+                  ],
+                  "message": {
+                    "en": "up-next preview is missing",
+                    "de": "„Als Nächstes“-Vorschau fehlt"
+                  }
+                },
+                "mobile_cover_flow": {
+                  "allowed": [
+                    false
+                  ],
+                  "partial": [
+                    true
+                  ],
+                  "message": {
+                    "en": "cover flow is missing",
+                    "de": "Cover Flow fehlt"
+                  }
+                },
+                "night_mode": {
+                  "allowed": [
+                    "off"
+                  ],
+                  "partial": [
+                    "on",
+                    "auto"
+                  ],
+                  "message": {
+                    "en": "night mode is missing",
+                    "de": "Nachtmodus fehlt"
+                  }
+                },
+                "mobile_quick_actions": {
+                  "items": [
+                    "like",
+                    "queue"
+                  ],
+                  "message": {
+                    "en": "only Favourite and Queue exist natively (actions fan)",
+                    "de": "nativ nur Favorit und Warteschlange (Aktionen-Fächer)"
+                  }
+                }
+              }
             }
         """
 
