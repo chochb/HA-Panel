@@ -363,6 +363,8 @@ object Notifications {
     /** Offene Mitteilungen in Eingangsreihenfolge (älteste zuerst). */
     val items = ArrayList<JSONObject>()
     private val seen = HashSet<String>()
+    /** ab 3.3.2b2 (Int#47): offene Karten-Pop-ups je Mitteilungs-tag, schließen mit der Mitteilung. */
+    private val cardPopups = HashMap<String, M3Sheet.Handle>()
 
     /** Liste geändert (Einstellungsseite). */
     var onChange: (() -> Unit)? = null
@@ -613,7 +615,15 @@ object Notifications {
             else -> null
         } ?: return false
         val title = n.optString("title").ifEmpty { null }
-        return runCatching { M3CardPopup.show(a.panel, JSONObject(), title, d.optString("card_size").ifEmpty { null }, content); true }
+        val tag = n.optString("tag")
+        return runCatching {
+            cardPopups.remove(tag)?.close?.invoke(null)
+            var h: M3Sheet.Handle? = null
+            h = M3CardPopup.show(a.panel, JSONObject(), title, d.optString("card_size").ifEmpty { null }, content,
+                onDismiss = { if (cardPopups[tag] === h) cardPopups.remove(tag) })
+            if (tag.isNotEmpty()) cardPopups[tag] = h
+            true
+        }
             .onFailure { AppLog.add("Mitteilung: Karte nicht darstellbar (${it.message})") }.getOrDefault(false)
     }
 
@@ -1055,6 +1065,9 @@ object Notifications {
         val now = System.currentTimeMillis()
         items.removeAll { it.has("expires") && it.optLong("expires") <= now }
         mutedTags.retainAll(items.map { it.optString("tag") }.toSet())
+        // ab 3.3.2b2 (Int#47): Karten-Pop-up einer Mitteilung schließt mit ihr (timeout abgelaufen, clear_notification, in HA entfernt)
+        cardPopups.keys.filter { t -> items.none { it.optString("tag") == t } }.forEach { t ->
+            cardPopups.remove(t)?.close?.invoke(null); AppLog.add("Mitteilung: Karten-Pop-up geschlossen (Mitteilung weg): $t") }
         if (a != null && box != null) {
             clocks.clear()
             box.removeAllViews()

@@ -311,7 +311,8 @@ object M3CardPopup {
         return JSONObject(s)
     }
 
-    fun show(p: Panel, opener: JSONObject, title: String?, size: String?, content: JSONObject) {
+    /** ab 3.3.2b2: gibt das Blatt zurück, damit z. B. eine abgelaufene Mitteilung (timeout) ihr Pop-up schließen kann (Int#47). */
+    fun show(p: Panel, opener: JSONObject, title: String?, size: String?, content: JSONObject, onDismiss: () -> Unit = {}): M3Sheet.Handle {
         val ctx = p.act
         val own = ArrayList<() -> Unit>()
         var handle: M3Sheet.Handle? = null
@@ -322,7 +323,7 @@ object M3CardPopup {
         val v = try { Cards.create(content, p) } catch (e: Exception) { null } finally { p.scope = prev }
         if (v != null) col.addView(ShadowHost(ctx).apply { orientation = LinearLayout.VERTICAL; addView(v, LinearLayout.LayoutParams(-1, -2)) }, LinearLayout.LayoutParams(-1, -2))
         val w = when (size) { "wide" -> ctx.dpi(860); else -> ctx.dpi(560) }
-        handle = M3Sheet.present(p, opener, col, own, w, null, forceCenter = true, full = size == "fullscreen")
+        return M3Sheet.present(p, opener, col, own, w, null, forceCenter = true, full = size == "fullscreen", onDismiss = onDismiss).also { handle = it }
     }
 
     /** Eigenes `popup` der Karte (appliance, vacuum): { title, size, content }. false = keins konfiguriert. */

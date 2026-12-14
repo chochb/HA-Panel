@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.2b2
+
+Beta. Works with integration 3.1.0.
+
+### Bug fixes
+
+- **Notifications with a card pop-up** (`data.card` + `popup: true`): the pop-up now closes together with its notification, when `timeout` runs out, on `clear_notification` or when the notification is removed in HA. Before, only the banner went away and the pop-up stayed open until closed by hand (Int#47).
+
 ## 3.3.2b1
 
 Beta. Works with integration 3.1.0.
