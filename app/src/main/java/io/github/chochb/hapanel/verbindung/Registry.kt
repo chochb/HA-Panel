@@ -160,6 +160,7 @@ object Registry {
         I18n.timeFormat = v.optString("time_format").ifEmpty { "language" }
         I18n.timeZoneMode = v.optString("time_zone").ifEmpty { "local" }
         I18n.serverTimeZone = cfg.optString("time_zone").ifEmpty { null }
+        HaTime.applyProfile(v)
         locationName = cfg.optString("location_name").ifEmpty { null }; currency = cfg.optString("currency").ifEmpty { null }
         I18n.setLanguage(v.optString("language").ifEmpty { cfg.optString("language") })
     }

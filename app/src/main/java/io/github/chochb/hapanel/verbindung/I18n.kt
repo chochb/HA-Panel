@@ -75,12 +75,18 @@ object I18n {
      * 24-hour clock? ab 3.2b1 (HA-Panel-Integration#39): HA profile time_format (language|system|12|24) instead of the
      * Android setting everywhere; "language" = pattern of [locale], "system" = Android setting.
      */
-    fun is24(ctx: Context): Boolean = when (timeFormat) {
+    fun is24(ctx: Context): Boolean = is24(timeFormat, locale) { android.text.format.DateFormat.is24HourFormat(ctx) }
+
+    /** [is24] with the app context (HaTime, ab 3.3.3b1). */
+    fun is24(): Boolean = is24(timeFormat, locale) { app?.let { android.text.format.DateFormat.is24HourFormat(it) } ?: true }
+
+    /** useAmPm (inverted): 12/24 fixed, "system" = Android setting, otherwise the hour cycle of the language. */
+    fun is24(setting: String, loc: Locale, system: () -> Boolean): Boolean = when (setting) {
         "12" -> false
         "24" -> true
-        "system" -> android.text.format.DateFormat.is24HourFormat(ctx)
+        "system" -> system()
         else -> {
-            val pat = (java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT, locale) as? java.text.SimpleDateFormat)?.toPattern().orEmpty()
+            val pat = (java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT, loc) as? java.text.SimpleDateFormat)?.toPattern().orEmpty()
             !(pat.contains('h') || pat.contains('K'))
         }
     }
