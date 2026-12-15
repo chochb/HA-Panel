@@ -27,7 +27,7 @@ object ChartAxis {
     fun timeTicks(t0: Long, t1: Long, maxLabels: Int, is24: Boolean): List<Pair<Long, String>> {
         val span = (t1 - t0).toDouble()
         val out = ArrayList<Pair<Long, String>>()
-        // Beschriftung wie HA formatTimeLabel (axis-label.ts) über HaTime: Profilformat, Sprache, Zeitzone (ab 3.3.3b1)
+        // Beschriftung wie HA formatTimeLabel (axis-label.ts) über HaTime: Profilformat, Sprache, Zeitzone (ab 3.3.2b9)
         val minutes = span / 60_000
         fun label(ms: Long) = HaTime.timeLabel(ms, minutes).first
         if (span <= 2.5 * 86400_000) {

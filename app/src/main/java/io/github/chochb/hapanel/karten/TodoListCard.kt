@@ -260,7 +260,7 @@ object TodoListCard : CardType {
         dlg.show()
     }
 
-    // --- Relative Zeit wie ha-relative-time (capitalize), ab 3.3.3b1 über HaTime ---
+    // --- Relative Zeit wie ha-relative-time (capitalize), ab 3.3.2b9 über HaTime ---
 
     fun relative(t: ZonedDateTime, now: ZonedDateTime = ZonedDateTime.now(t.zone)): String =
         HaTime.relative(t.toInstant(), now.toInstant(), capitalize = true)

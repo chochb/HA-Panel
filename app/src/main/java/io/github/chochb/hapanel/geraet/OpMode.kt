@@ -45,7 +45,7 @@ object OpMode {
 
     /** Ende eines vorübergehenden Modus als lokale Uhrzeit (HH:mm), sonst null. */
     fun untilClock(): String? = until?.let {
-        HaTime.parseMs(it)?.let { ms -> HaTime.time(ms) }   // ab 3.3.3b1: Profilformat (12/24 h, Zeitzone)
+        HaTime.parseMs(it)?.let { ms -> HaTime.time(ms) }   // ab 3.3.2b9: Profilformat (12/24 h, Zeitzone)
     }
 
     fun label(modeId: String) = modes.firstOrNull { it.id == modeId }?.name ?: modeId

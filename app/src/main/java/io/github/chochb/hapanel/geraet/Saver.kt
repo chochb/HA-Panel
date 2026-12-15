@@ -373,7 +373,7 @@ object Saver {
     private fun update() {
         val a = act ?: return
         val now = Date()
-        // ab 3.3.3b1: Zeitzone und Datum wie HA (Profil: resolveTimeZone, formatDateWeekdayDay)
+        // ab 3.3.2b9: Zeitzone und Datum wie HA (Profil: resolveTimeZone, formatDateWeekdayDay)
         val tz = android.icu.util.TimeZone.getTimeZone(HaTime.zone().id)
         clockText?.text = SimpleDateFormat((if (use12h()) "h:mm" else "HH:mm") + (if (cfg.optBoolean("seconds")) ":ss" else ""), I18n.locale).apply { timeZone = tz }.format(now)
         clockView?.invalidate(); scrim?.invalidate()
@@ -447,7 +447,7 @@ object Saver {
     }
 
     /** ab 2.29 (HP-110): 12-Stunden-Uhr nach time_format (wie die HA-Uhrkarte; „language“ = Sprache des Displays). */
-    /** ab 3.3.3b1: ohne eigene Einstellung das HA-Profil (time_format), wie die Uhrkarte. */
+    /** ab 3.3.2b9: ohne eigene Einstellung das HA-Profil (time_format), wie die Uhrkarte. */
     private fun use12h(): Boolean = !I18n.is24(cfg.optString("time_format").ifEmpty { I18n.timeFormat }, I18n.locale) {
         act?.let { android.text.format.DateFormat.is24HourFormat(it) } ?: true }
 
@@ -492,7 +492,7 @@ object Saver {
         val value = when (Ha.domain(id)) {
             "calendar" -> a.optString("message").ifEmpty { null }?.let { msg ->
                 val start = a.optString("start_time")
-                // start_time = Ortszeit ohne Zone (new Date wie in HA); Formate über HaTime (ab 3.3.3b1)
+                // start_time = Ortszeit ohne Zone (new Date wie in HA); Formate über HaTime (ab 3.3.2b9)
                 val whenTxt = HaTime.parseMs(start)?.let { ms ->
                     val local = java.time.ZoneId.systemDefault()
                     val same = java.time.Instant.ofEpochMilli(ms).atZone(local).toLocalDate() == java.time.LocalDate.now(local)

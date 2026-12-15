@@ -3,6 +3,13 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.2b9
+
+Beta. Works with integration 3.1.1b6 (no particular integration version needed).
+
+- **Dates and times like Home Assistant, everywhere**: one central module now formats every date and time the way the Home Assistant frontend does. It follows your HA profile: language, time format (12/24 h), date format (order or custom), first weekday and time zone (server or local). Relative times ("3 minutes ago", "yesterday", "next week") use HA's thresholds, and timestamps are read in every variant HA uses (space or `T`, with or without zone, fractions, date only). Applies to timestamp states, tiles, badges, entities and glance rows, logbook, calendar, weather and forecasts, history and statistics axes, energy period labels, the date card and the screensaver clock.
+- **M3 and HACS cards**: M3 cards format like the original cards (Intl), now with the profile hour cycle and the date order of every language instead of a fixed German pattern; all HACS cards read timestamps the same way as HA.
+
 ## 3.3.2b8
 
 Beta. Works with integration 3.1.1b6 (the fixes below need no particular integration version).

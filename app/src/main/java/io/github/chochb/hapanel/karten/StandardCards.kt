@@ -63,7 +63,7 @@ object StdUtil {
 
     /**
      * state-display für Zeitstempel-Zustände (hui-timestamp-display): time_format relative|total|date|time|datetime
-     * (auch { type, style }), Standard relativ, uptime = total. Ab 3.3.3b1 über [HaTime.stateDisplay].
+     * (auch { type, style }), Standard relativ, uptime = total. Ab 3.3.2b9 über [HaTime.stateDisplay].
      */
     fun timestamp(st: EntityState?, fmt: Any?, id: String? = null): String? {
         if (st == null) return null

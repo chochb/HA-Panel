@@ -150,7 +150,7 @@ object LogbookCardType : CardType {
             list.removeAllViews()
             if (events.isEmpty()) { list.addView(empty, LinearLayout.LayoutParams(MATCH, WRAP)); return }
             var lastDay = ""
-            // ha-logbook-renderer: Tage nach Mitternacht des Geräts (setHours), Kopf formatDate, heute/gestern davor relativ (ab 3.3.3b1 HaTime)
+            // ha-logbook-renderer: Tage nach Mitternacht des Geräts (setHours), Kopf formatDate, heute/gestern davor relativ (ab 3.3.2b9 HaTime)
             fun dayOf(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
             val todayDate = java.time.LocalDate.now()
             val sorted = events.sortedByDescending { it.optDouble("when") }.take(100)

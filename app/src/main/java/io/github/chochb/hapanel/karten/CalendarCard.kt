@@ -43,7 +43,7 @@ object CalendarCardType : CardType {
         val ents = (0 until arr.length()).map { i -> arr.opt(i).let { o -> if (o is JSONObject) o.optString("entity") to o.optString("color").ifEmpty { null } else o.toString() to null } }
         if (ents.isEmpty()) return null
         var view = card.optString("initial_view", "dayGridMonth")
-        // ha-full-calendar: Zeitzone aus dem Profil (resolveTimeZone), Wochenbeginn firstWeekdayIndex (ab 3.3.3b1)
+        // ha-full-calendar: Zeitzone aus dem Profil (resolveTimeZone), Wochenbeginn firstWeekdayIndex (ab 3.3.2b9)
         val zone = HaTime.zone()
         val tz = java.util.TimeZone.getTimeZone(zone.id)
         val firstDay = HaTime.firstDayOfWeek()

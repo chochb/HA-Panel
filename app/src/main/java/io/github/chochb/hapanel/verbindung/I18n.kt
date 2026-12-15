@@ -77,7 +77,7 @@ object I18n {
      */
     fun is24(ctx: Context): Boolean = is24(timeFormat, locale) { android.text.format.DateFormat.is24HourFormat(ctx) }
 
-    /** [is24] with the app context (HaTime, ab 3.3.3b1). */
+    /** [is24] with the app context (HaTime, ab 3.3.2b9). */
     fun is24(): Boolean = is24(timeFormat, locale) { app?.let { android.text.format.DateFormat.is24HourFormat(it) } ?: true }
 
     /** useAmPm (inverted): 12/24 fixed, "system" = Android setting, otherwise the hour cycle of the language. */

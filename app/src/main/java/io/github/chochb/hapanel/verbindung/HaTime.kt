@@ -22,7 +22,7 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Time and date display exactly like the HA frontend (ab 3.3.3b1): one place for every card.
+ * Time and date display exactly like the HA frontend (ab 3.3.2b9): one place for every card.
  *
  * Mirrors home-assistant/frontend src/common/datetime (format_date, format_time, format_date_time, absolute_time,
  * relative_time, relative_date, use_am_pm, resolve-time-zone, first_weekday), src/common/util/select-unit and

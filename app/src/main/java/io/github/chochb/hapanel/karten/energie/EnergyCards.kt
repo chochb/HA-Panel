@@ -76,7 +76,7 @@ object EnergyData {
     fun statPeriod(): String = when (range) { "week", "month" -> "day"; "year" -> "month"; else -> "hour" }
     fun statMs(): Long = when (range) { "week", "month" -> 86_400_000L; "year" -> 30L * 86_400_000L; else -> 3_600_000L }
 
-    /** Kalender in der Profil-Zeitzone (calc_date: TZDate mit resolveTimeZone, ab 3.3.3b1). */
+    /** Kalender in der Profil-Zeitzone (calc_date: TZDate mit resolveTimeZone, ab 3.3.2b9). */
     private fun zcal() = Calendar.getInstance(java.util.TimeZone.getTimeZone(HaTime.zone().id))
     private fun cal(t: Long) = zcal().apply { timeInMillis = t }
     private fun unitField() = when (range) { "week" -> Calendar.WEEK_OF_YEAR; "month" -> Calendar.MONTH; "year" -> Calendar.YEAR; else -> Calendar.DAY_OF_MONTH }

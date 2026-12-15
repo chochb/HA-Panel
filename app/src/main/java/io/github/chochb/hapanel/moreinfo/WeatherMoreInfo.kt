@@ -261,12 +261,12 @@ object WeatherMoreInfo {
         return listOfNotNull(hi?.let { num(it) + " " + unit }, lo?.let { num(it) + " " + unit }).joinToString(" / ")
     }
 
-    /** ISO timestamp like new Date() in HA (ab 3.3.3b1: [HaTime.parse]). */
+    /** ISO timestamp like new Date() in HA (ab 3.3.2b9: [HaTime.parse]). */
     fun parseIso(s: String?): Date? = HaTime.parseMs(s)?.let { Date(it) }
 
     private fun parse(s: String): Date? = parseIso(s)
 
-    /** ha-relative-time capitalize (ab 3.3.3b1: [HaTime.relative], with future, weeks, months). */
+    /** ha-relative-time capitalize (ab 3.3.2b9: [HaTime.relative], with future, weeks, months). */
     fun relative(epochSec: Double): String {
         if (epochSec <= 0) return ""
         return HaTime.relative((epochSec * 1000).toLong(), capitalize = true)

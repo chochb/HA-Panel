@@ -218,7 +218,7 @@ class ForecastChart(ctx: Context, private val temp: Boolean, private val ft: Str
             }
         }
         if (labels) {
-            // graph-labels.ts: Stunde { hour numeric, hourCycle Profil }, Tag { weekday narrow }, Ortszeit des Geräts (ab 3.3.3b1)
+            // graph-labels.ts: Stunde { hour numeric, hourCycle Profil }, Tag { weekday narrow }, Ortszeit des Geräts (ab 3.3.2b9)
             val local = java.time.ZoneId.systemDefault()
             val every = if (hourly) maxOf(1, Math.round(items.size / 4.0).toInt()) else 1
             items.forEachIndexed { i, it ->

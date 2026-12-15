@@ -192,7 +192,7 @@ object DateCardType : CardType {
             setLineSpacing(0f, 1.2f / 1.17f)
         }
         root.addView(date, LinearLayout.LayoutParams(MATCH, WRAP))
-        // computeResolvedTimeZone: Karte, sonst Profil (resolveTimeZone); ohne date_format { weekday long, day, month long } (ab 3.3.3b1)
+        // computeResolvedTimeZone: Karte, sonst Profil (resolveTimeZone); ohne date_format { weekday long, day, month long } (ab 3.3.2b9)
         val zoneId = card.optString("time_zone").ifEmpty { null }?.let { runCatching { java.time.ZoneId.of(it) }.getOrNull() } ?: HaTime.zone()
         val tz = java.util.TimeZone.getTimeZone(zoneId.id)
         val pattern = ClockCard.datePattern(card.opt("date_format"))

@@ -147,7 +147,7 @@ object Ha {
 
     private val NUMERIC = setOf("sensor", "number", "input_number")
 
-    /** input_datetime/date/time wie HA computeStateDisplay (ab 3.3.3b1 über [HaTime.dateTimeState]). */
+    /** input_datetime/date/time wie HA computeStateDisplay (ab 3.3.2b9 über [HaTime.dateTimeState]). */
     private fun datetimeText(st: EntityState): String? = HaTime.dateTimeState(st.state)
 
     private fun stateTextDe(id: String, st: EntityState?): String {

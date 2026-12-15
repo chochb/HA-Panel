@@ -106,7 +106,7 @@ object EnergyDateSelectionCardType : CardType {
         "partial": {"collection_key": {"en": "All energy cards share one period", "de": "Alle Energiekarten teilen einen Zeitraum"}}}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 2)
 
-    /** hui-energy-period-selector Kopf (ab 3.3.3b1 über HaTime, Profil). Jahr-Unterzeile = [yearLine]. */
+    /** hui-energy-period-selector Kopf (ab 3.3.2b9 über HaTime, Profil). Jahr-Unterzeile = [yearLine]. */
     private fun label(): String {
         val s = EnergyData.periodStart(); val e = EnergyData.periodEnd() - 1
         return when (EnergyData.range) {
