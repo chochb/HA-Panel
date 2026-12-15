@@ -18,7 +18,7 @@ import org.json.JSONObject
  */
 object M3PrinterCard : CardType {
     override val types = setOf("custom:m3-printer-card")
-    override val specs = mapOf("custom:m3-printer-card" to """{"keys": ["accent_color", "accent_opacity", "accessories", "active_fill", "ams_slots", "animation", "bed_target_entity", "bed_temp_entity", "camera_entity", "camera_live", "camera_refresh", "card_background", "card_version", "chamber_target_entity", "chamber_temp_entity", "chip_style", "chips", "collapse_blocks", "collapse_memory", "collapse_state_entity", "collapsible", "confirm_power_off", "confirm_stop", "corners", "default_collapsed", "detail_mode", "detail_options", "end_time_entity", "entity", "error_entity", "filament_action", "filament_warn", "files_action", "finished_picture", "fold_when_idle", "glass_background", "icon", "job_name_entity", "layer_entity", "layout", "light_entity", "name", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_on_start", "notify_service", "notify_start_message", "notify_time", "notify_title", "notify_weekday", "nozzle_target_entity", "nozzle_temp_entity", "online_entity", "optimistic_timeout", "pause_action", "power_entity", "preheat_action", "progress_entity", "radius", "remaining_entity", "resume_action", "scroll_duration", "scroll_on_expand", "secondary_actions", "secondary_text_color", "shape_by_state", "show_ams", "show_camera", "show_details", "show_pause", "show_progress", "show_speed", "show_temps", "speed_entity", "speed_state_entity", "stage_entity", "start_action", "start_time_entity", "state_map", "stop_action", "strip_extension", "tap_action", "text_color", "tile_appearance", "total_layers_entity", "wave_style"], "partial": {"layout": {"en": "layout: appliance is drawn in the classic look", "de": "layout: appliance wird im klassischen Aussehen gezeigt"}}}""")
+    override val specs = mapOf("custom:m3-printer-card" to """{"keys": ["accent_color", "accent_opacity", "accessories", "active_fill", "ams_slots", "animation", "bed_target_entity", "bed_temp_entity", "camera_entity", "camera_live", "camera_refresh", "card_background", "card_version", "chamber_target_entity", "chamber_temp_entity", "chip_style", "chips", "collapse_blocks", "collapse_memory", "collapse_state_entity", "collapsible", "confirm_power_off", "confirm_stop", "corners", "default_collapsed", "detail_mode", "detail_options", "end_time_entity", "entity", "error_entity", "filament_action", "filament_warn", "files_action", "finished_picture", "fold_when_idle", "glass_background", "icon", "job_name_entity", "layer_entity", "layout", "light_entity", "name", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_on_start", "notify_service", "notify_start_message", "notify_time", "notify_title", "notify_weekday", "nozzle_target_entity", "nozzle_temp_entity", "online_entity", "optimistic_timeout", "pause_action", "power_entity", "preheat_action", "progress_entity", "radius", "remaining_entity", "resume_action", "scroll_duration", "scroll_on_expand", "secondary_actions", "secondary_text_color", "shape_by_state", "show_ams", "show_camera", "show_details", "show_pause", "show_progress", "show_speed", "show_temps", "speed_entity", "speed_state_entity", "stage_entity", "start_action", "start_time_entity", "state_map", "stop_action", "strip_extension", "tap_action", "text_color", "tile_appearance", "total_layers_entity", "wave_style"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -175,14 +175,42 @@ object M3PrinterCard : CardType {
             val stageId = ent("stage")
             val sub = if (stageId != null && sv(stageId) != null) Ha.stateText(stageId, p.state(stageId)!!) else t("printer_$state")
             val head = M3Header(ctx)
-            head.bind(M3.str(card, "icon") ?: stateIcon(state), accent, 16f, name, sub)
+            // layout: appliance (m3-cards 2.18, #145): Aussehen der Geräte-Karte – Symbolmulde 20 %, Restzeit groß im Kopf, Balken statt Welle
+            val appliance = card.optString("layout") == "appliance"
+            head.bind(M3.str(card, "icon") ?: stateIcon(state), accent, if (appliance) 20f else 16f, name, sub)
             val progress = num(ent("progress"))
-            if (run && progress != null) head.right.addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER; setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0); background = M3.rounded(M3.tint(accent, 14f), 15f, ctx)
+            val remMin = ent("remaining")?.let { id -> p.state(id)?.takeIf { sv(id) != null }?.let { M3.remainingMinutes(it.state, it.attrs) } }
+            if (appliance) { if (run && remMin != null) head.right.addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END
+                val r = Math.max(0, Math.round(remMin).toInt()); val h = r / 60; val m = r % 60
+                val tpl = if (h > 0) t("appliance_duration_hm") else t("appliance_duration_m"); val sb = android.text.SpannableStringBuilder()
+                for (part in tpl.split(Regex("(?=\\{[hm]\\})|(?<=\\{[hm]\\})")).filter { it.isNotEmpty() }) when (part) {
+                    "{h}" -> sb.append(h.toString()); "{m}" -> sb.append(m.toString())
+                    else -> { val s0 = sb.length; sb.append(part); sb.setSpan(android.text.style.AbsoluteSizeSpan(ctx.dpi(14)), s0, sb.length, 0) } }
+                addView(M3.text(ctx, 34f, 700, accent).apply { text = sb; includeFontPadding = false; fontFeatureSettings = "tnum" })
+                val fromSensor = sv(ent("endTime"))?.let { try { java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli() } catch (e: Exception) { null } }
+                val end = fromSensor ?: (System.currentTimeMillis() + (remMin * 60000).toLong())
+                addView(M3.text(ctx, 12f, 400, C.TEXT).apply { alpha = 0.7f; text = t("appliance_done_at").replace("{time}", java.text.SimpleDateFormat(if (M3.use12h(card, ctx)) "h:mm a" else "HH:mm", I18n.locale).format(java.util.Date(end))) },
+                    LinearLayout.LayoutParams(-2, -2).apply { topMargin = ctx.dpi(4) }) }) }
+            else if (run && progress != null) head.right.addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER; setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0); background = M3.rounded(M3.tint(accent, 14f), 15f, ctx)
                 addView(M3.text(ctx, 14f, 700, accent).apply { text = nf(progress) }); addView(M3.text(ctx, 11f, 600, accent).apply { text = "%"; setPadding(ctx.dpi(1), 0, 0, 0) }) }, LinearLayout.LayoutParams(-2, ctx.dpi(30)))
             head.setOnClickListener { act("tap_action")?.let { M3.run(p, it, entity, card = card) } ?: moreInfo(entity) }
             f.add(head)
             // Fortschritt
-            if (card.optBoolean("show_progress", true) && run && progress != null) {
+            if (appliance && card.optBoolean("show_progress", true) && run && progress != null) {
+                val v = progress.coerceIn(0.0, 100.0)
+                val layer = num(ent("layer")); val total = num(ent("totalLayers"))
+                f.add(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
+                    addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL
+                        addView(FrameLayout(ctx).apply { background = M3.rounded(HaUi.alpha(C.TEXT, 0.16f), 5f, ctx); clipToOutline = true
+                            addView(View(ctx).apply { background = M3.rounded(accent, 5f, ctx) }, FrameLayout.LayoutParams(0, -1))
+                            addOnLayoutChangeListener { fl, l, _, r, _, _, _, _, _ -> val c = (fl as FrameLayout).getChildAt(0); val w = ((r - l) * v / 100).toInt()
+                                if (c.layoutParams.width != w) fl.post { c.layoutParams = FrameLayout.LayoutParams(w, -1) } } },
+                            LinearLayout.LayoutParams(0, ctx.dpi(10), 1f))
+                        addView(M3.text(ctx, 15f, 700, accent).apply { text = "${nf(v)} %"; fontFeatureSettings = "tnum" }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(12) }) })
+                    layer?.let { l -> addView(M3.text(ctx, 11f, 400).apply { alpha = 0.65f
+                        text = if (total != null && total > 0) t("printer_layer_of").replace("{n}", Math.round(l).toString()).replace("{total}", Math.round(total).toString()) else t("printer_layer").replace("{n}", Math.round(l).toString()) },
+                        LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(6) }) } })
+            } else if (card.optBoolean("show_progress", true) && run && progress != null) {
                 (wave.parent as? android.view.ViewGroup)?.removeView(wave)
                 wave.value = (progress.coerceIn(0.0, 100.0) / 100).toFloat(); wave.color = accent; wave.stroke = 6f
                 wave.amp = if (state == "paused" || card.optString("wave_style") == "flat") 0f else 3.5f; wave.running = wave.amp > 0 && card.optString("animation", "auto") != "off"; wave.invalidate()

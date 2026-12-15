@@ -18,7 +18,7 @@ import kotlin.math.roundToInt
  */
 object M3RoomCard : CardType {
     override val types = setOf("custom:m3-room-card")
-    override val specs = mapOf("custom:m3-room-card" to """{"keys": ["accent_color", "animation", "area", "area_picture", "card_background", "card_version", "cards", "cards_columns", "categories", "categories[].active_color", "categories[].active_entity", "categories[].active_icon", "categories[].active_style", "category_order", "category_picker_mode", "category_tap", "collapse_memory", "collapse_state_entity", "collapsible", "corners", "default_collapsed", "detail_mode", "detail_options", "detail_path", "door_entities", "exclude_labels", "excluded_entities", "extra_domains", "extra_sensors", "folded_sensors", "glass_background", "hidden_categories", "humidity_entity", "icon", "icon_tap_action", "include_labels", "mode", "name", "power_entities", "power_entity", "power_threshold", "presence_entity", "presence_style", "radius", "scroll_duration", "scroll_on_expand", "secondary_text_color", "shape_by_state", "show_active_names", "show_sensors", "show_windows", "strip_area_name", "tap_action", "temperature_entity", "text_color", "window_entities"], "partial": {"category_picker_mode": {"en": "The device list of a category always opens as a sheet (dialog)", "de": "Die Geräteliste einer Kategorie öffnet immer als Blatt (dialog)"}}}""")
+    override val specs = mapOf("custom:m3-room-card" to """{"keys": ["accent_color", "animation", "area", "area_picture", "card_background", "card_version", "cards", "cards_columns", "categories", "categories[].active_color", "categories[].active_entity", "categories[].active_icon", "categories[].active_style", "category_order", "category_picker_mode", "category_tap", "collapse_memory", "collapse_state_entity", "collapsible", "corners", "default_collapsed", "detail_mode", "detail_options", "detail_path", "door_entities", "exclude_labels", "excluded_entities", "extra_domains", "extra_sensors", "folded_sensors", "glass_background", "hidden_categories", "humidity_entity", "icon", "icon_tap_action", "include_labels", "mode", "name", "power_entities", "power_entity", "power_threshold", "presence_entity", "presence_style", "radius", "scroll_duration", "scroll_on_expand", "secondary_text_color", "shape_by_state", "show_active_names", "show_sensors", "show_windows", "strip_area_name", "tap_action", "temperature_entity", "text_color", "window_entities"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -312,12 +312,10 @@ object M3RoomCard : CardType {
         M3.str(card, "detail_path")?.let { path -> header.setOnLongClickListener { p.run(JSONObject().put("action", "navigate").put("navigation_path", path), null, "none"); true } }
 
         fun sheet(cat: Cat) {
-            val list = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(ctx.dpi(16), ctx.dpi(8), ctx.dpi(16), ctx.dpi(16)) }
+            val list = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
             val svc = if (cat.def.toggle == "cover") "cover.toggle" else "homeassistant.toggle"
-            val dlg = M3SheetDialog(p, card, cat.name)
-            dlg.content.addView(list, M3.lp())
-            dlg.footerAction(M3.t(ctx, "room_close"), primary = false) { dlg.dismiss() }
-            list.addView(M3.text(ctx, 12f, 400).apply { alpha = 0.6f; text = M3.t(ctx, "room_pick_hint") }, M3.lp().apply { bottomMargin = ctx.dpi(8) })
+            // category_picker_mode (m3-cards 2.18): inline (Standard) = Blatt steigt in der Karte auf; dialog = eigenes Blatt
+            val dialog = (overrides[cat.def.domain]?.let { M3.str(it, "category_picker_mode") } ?: M3.str(card, "category_picker_mode")) == "dialog"
             for (id in cat.entities) {
                 val s = st(id); val on = isActive(cat.def.domain, s)
                 val rowBg = if (on) M3.tint(cat.color, 14f) else M3.mix(surf, C.TEXT, 0.06f)
@@ -331,9 +329,44 @@ object M3RoomCard : CardType {
                     addView(M3.text(ctx, 13f, 600).apply { text = s?.attrs?.optString("friendly_name")?.ifEmpty { null } ?: id }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(10) })
                     addView(M3.text(ctx, 12f, if (on) 600 else 400, if (on) M3.ink(cat.color, rowBg, 4.5) else C.TEXT).apply { alpha = if (on) 1f else 0.6f; text = s?.let { singleBadge(cat.def.domain, it, id) } ?: "—" })
                     setOnClickListener { if (s != null && s.state !in DEAD) p.callEntity(svc, id) }
-                }, LinearLayout.LayoutParams(-1, ctx.dpi(52)).apply { topMargin = ctx.dpi(6) })
+                }, LinearLayout.LayoutParams(-1, ctx.dpi(52)).apply { if (list.childCount > 0) topMargin = ctx.dpi(6) })
             }
-            dlg.show()
+            if (dialog) {
+                val dlg = M3SheetDialog(p, card, cat.name)
+                dlg.content.addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(ctx.dpi(16), ctx.dpi(8), ctx.dpi(16), ctx.dpi(16))
+                    addView(M3.text(ctx, 12f, 400).apply { alpha = 0.6f; text = M3.t(ctx, "room_pick_hint") }, M3.lp().apply { bottomMargin = ctx.dpi(8) })
+                    addView(list, M3.lp()) }, M3.lp())
+                dlg.footerAction(M3.t(ctx, "room_close"), primary = false) { dlg.dismiss() }
+                dlg.show(); return
+            }
+            // inline: Abdunklung 45 % über der Karte, Blatt unten (Rand 8, Radius 28, Innenabstand 14, höchstens Kartenhöhe / 60 % Bildschirm)
+            val w = f.width; val h = f.height
+            if (w <= 0 || h <= 0) return
+            val loc = IntArray(2); f.getLocationInWindow(loc)
+            val scrim = FrameLayout(ctx).apply { setPadding(ctx.dpi(8), ctx.dpi(8), ctx.dpi(8), ctx.dpi(8))
+                background = M3.rounded(0x73000000, M3.R_CARD, ctx); clipToOutline = true }
+            val pop = android.widget.PopupWindow(scrim, w, h, true).apply { isOutsideTouchable = true; setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0)) }
+            fun close() { scrim.animate().alpha(0f).setDuration(240).withEndAction { pop.dismiss() }.start() }
+            val maxH = minOf(h - ctx.dpi(16), (ctx.resources.displayMetrics.heightPixels * 0.6).toInt())
+            val sheetBg = surf
+            val sheetV = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(ctx.dpi(14), ctx.dpi(14), ctx.dpi(14), ctx.dpi(14)); background = M3.rounded(sheetBg, 28f, ctx)
+                isClickable = true
+                addView(View(ctx).apply { background = M3.rounded(HaUi.alpha(C.TEXT, 0.25f), 2f, ctx) }, LinearLayout.LayoutParams(ctx.dpi(32), ctx.dpi(4)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+                addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL
+                    addView(M3.text(ctx, 14f, 700).apply { text = cat.name; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
+                    val cb = M3.tint(C.TEXT, 12f)
+                    addView(FrameLayout(ctx).apply { background = M3.rounded(cb, 15f, ctx); contentDescription = M3.t(ctx, "room_close")
+                        addView(IconView(ctx, 18, false).apply { gravity = Gravity.CENTER; set("mdi:close", M3.ink(C.TEXT, cb), false) }, FrameLayout.LayoutParams(-1, -1))
+                        setOnClickListener { close() } }, LinearLayout.LayoutParams(ctx.dpi(30), ctx.dpi(30)).apply { marginStart = ctx.dpi(8) }) },
+                    M3.lp().apply { topMargin = ctx.dpi(8) })
+                addView(android.widget.ScrollView(ctx).apply { isVerticalScrollBarEnabled = false; addView(list) }, LinearLayout.LayoutParams(-1, -2, 1f).apply { topMargin = ctx.dpi(8) }) }
+            scrim.addView(object : FrameLayout(ctx) {
+                override fun onMeasure(ws: Int, hs: Int) = super.onMeasure(ws, MeasureSpec.makeMeasureSpec(minOf(MeasureSpec.getSize(hs), maxH), MeasureSpec.AT_MOST))
+            }.apply { addView(sheetV, FrameLayout.LayoutParams(-1, -2)) }, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+            scrim.setOnClickListener { close() }
+            val anim = M3.bool(card, "animation", true) && card.optString("animation") != "off"
+            if (anim) { scrim.alpha = 0f; sheetV.translationY = ctx.dpf(24f); scrim.animate().alpha(1f).setDuration(240).start(); sheetV.animate().translationY(0f).setDuration(240).start() }
+            pop.showAtLocation(f, Gravity.NO_GRAVITY, loc[0], loc[1])
         }
 
         fun tileTap(cat: Cat) {

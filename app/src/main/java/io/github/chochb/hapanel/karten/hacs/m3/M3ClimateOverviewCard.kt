@@ -193,7 +193,10 @@ object M3ClimateOverviewCard : CardType {
                     r.color ?: stageColor(t ?: 22.0), climateFor(r.areaId, r.clim))
             }.let { l -> when (card.optString("sort", "area")) {
                 "name" -> l.sortedBy { it.name.lowercase() }; "temp_desc" -> l.sortedByDescending { it.temp ?: Double.NEGATIVE_INFINITY }
-                "temp_asc" -> l.sortedBy { it.temp ?: Double.POSITIVE_INFINITY }; else -> l } }
+                "temp_asc" -> l.sortedBy { it.temp ?: Double.POSITIVE_INFINITY }
+                // area (Standard): Etagen und Bereiche in HA-Reihenfolge, dann Name (m3-cards #141)
+                else -> { val ord = M3AreaFloor.areaOrder(); val nc = java.text.Collator.getInstance()
+                    l.sortedWith { a, b -> ord.compare(a.key.removePrefix("area:").takeIf { a.key.startsWith("area:") }, b.key.removePrefix("area:").takeIf { b.key.startsWith("area:") }).takeIf { it != 0 } ?: nc.compare(a.name, b.name) } } } }
         }
         lateinit var render: () -> Unit
         fun fetchTrend(ts: List<Tile>) {

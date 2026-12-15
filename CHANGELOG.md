@@ -13,12 +13,18 @@ Beta. Works with integration 3.1.0.
 - **`group_by_floor`** on the climate overview, lights overview and occupancy cards: a heading per floor in Home Assistant's order, rooms without a floor last.
 - **Cover card (and mini):** `icon_states` with `icon_entity` / `icon_attribute` set the header icon and its colour by state, `show_since` adds "since 12:00" to the status, `chips` / `chip_style` show readings and buttons at the foot of the card.
 - **Openings card:** `include_covers` and `cover_open_above`.
-- **Departures card:** `line`, `line_color`, `line_type` for sensors without a line (card or per stop).
+- **Departures card:** `line`, `line_color`, `line_type` for sensors without a line (card or per stop); `show_arrival_options` lists the arrival stops with their times under each departure.
 - **Waste card:** `calendar_events` and `calendar_only_listed` for calendar-based bins.
-- **Printer card:** `show_pause: false`. **Appliance card:** `progress.done_at_full`.
+- **Printer card:** `show_pause: false`; `layout: appliance` looks like the appliance card (remaining time large in the header with "done at", progress bar instead of the wave). **Appliance card:** `progress.done_at_full`.
+- **Room card:** `category_picker_mode`: `inline` (default) opens the list of a category as a sheet that rises inside the card, `dialog` keeps the separate sheet.
+- **Cover card in group mode:** `icon_states` through `icon_entity` set the header icon and colour.
+- **New: Pet card** (`custom:m3-pet-card`): feeding today as time slots (1×/2×/3× or own slots, `day_start`), chores as rings (every n hours) and bars (every n days), food stock with refill and edit, presets for cat, dog and other animals. Tapping a task sets its helper to now; "Undo" sets it back. The notification part of the original is not part of the card.
 - **Detail sheet:** `detail_options` of the opening card are passed to the sheet, `control_options` per domain to the embedded control card (e.g. a flat light bar).
 
-Not yet: the new Pet card, `show_arrival_options` (departures), `layout: appliance` (printer), `category_picker_mode` (room card, the list always opens as a sheet).
+### Bug fixes
+
+- **Rooms within a floor** (climate overview, lights overview with `sort: area`) are now in the order of Home Assistant's area settings like the original; before they were in discovery order.
+- **Openings card with found sensors** (`auto_discover`, `include_covers`): "open since" now comes from Home Assistant's history, so a door open for weeks shows "over 14 days" instead of the time since the app connected, and found covers no longer show as unavailable. The found entities were not subscribed before.
 
 ## 3.3.2b2
 

@@ -231,12 +231,18 @@ object M3CoverCard : CardType {
                     rows.addView(r, LinearLayout.LayoutParams(-1, -2).apply { if (rows.childCount > 0) topMargin = ctx.dpi(6) }) }
                 rowViews.forEachIndexed { i, r -> if (i < ms.size) { r.visibility = View.VISIBLE; r.bind(ms[i]) } else r.visibility = View.GONE }
                 val openN = ms.count { isOpen(it) }
-                val icon = M3.str(card, "icon") ?: ICONS[iconClass(deviceClass(null))] ?: "mdi:window-shutter"
-                h.bind(icon, accent, 20f, M3.str(card, "name") ?: M3.t(ctx, "cover_group_default_name"),
+                // icon_states im Gruppenmodus (m3-cards 2.18, #156): ohne eigene Abdeckung nur über icon_entity
+                val rule = card.optJSONArray("icon_states")?.takeIf { it.length() > 0 }?.let { rules -> M3.str(card, "icon_entity")?.let { p.state(it) }?.let { st ->
+                    val attr = M3.str(card, "icon_attribute")
+                    val raw = if (attr != null) st.attrs.opt(attr)?.takeIf { it != JSONObject.NULL }?.toString() else st.state
+                    raw?.let { M3StateRules.find(rules, it) } } }
+                val icon = rule?.let { M3.str(it, "icon") } ?: M3.str(card, "icon") ?: ICONS[iconClass(deviceClass(null))] ?: "mdi:window-shutter"
+                h.bind(icon, rule?.let { M3.color(it.opt("color")) } ?: accent, 20f, M3.str(card, "name") ?: M3.t(ctx, "cover_group_default_name"),
                     M3.t(ctx, "cover_group_subtitle", "n" to ms.size, "m" to openN), if (M3.bool(card, "shape_by_state", false)) openN > 0 else null)
             }
             val ids = M3.list(card.optJSONArray("entities")).flatMap { e -> if (e is JSONObject) listOfNotNull(M3.str(e, "entity"), M3.str(e, "up_entity"), M3.str(e, "down_entity")) else listOf(e.toString()) }
-            if (ids.isEmpty()) rebind() else ids.distinct().forEach { p.bind(it) { rebind() } }
+            val ids2 = ids + listOfNotNull(M3.str(card, "icon_entity"))
+            if (ids2.isEmpty()) rebind() else ids2.distinct().forEach { p.bind(it) { rebind() } }
             return f
         }
 

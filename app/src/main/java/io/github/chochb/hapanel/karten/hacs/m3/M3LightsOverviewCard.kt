@@ -116,7 +116,9 @@ object M3LightsOverviewCard : CardType {
             }
             return when (card.optString("sort", "name")) {
                 "on_first" -> out.sortedWith(compareBy({ if (it.on > 0) 0 else 1 }, { it.name.lowercase() }))
-                "area" -> out.sortedWith(compareBy({ (it.areaName ?: "").lowercase() }, { it.name.lowercase() }))
+                "area" -> { val ord = M3AreaFloor.areaOrder(); val nc = java.text.Collator.getInstance()   // HA-Reihenfolge wie areaOrder (#141)
+                    fun aid(t: T) = if (t.key.startsWith("area:")) t.key.removePrefix("area:") else t.entities.firstOrNull()?.let { Registry.areaIdOf(it) }
+                    out.sortedWith { a, b -> ord.compare(aid(a), aid(b)).takeIf { it != 0 } ?: nc.compare(a.areaName ?: "", b.areaName ?: "").takeIf { it != 0 } ?: nc.compare(a.name, b.name) } }
                 else -> out.sortedBy { it.name.lowercase() }
             }
         }

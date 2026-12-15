@@ -54,6 +54,27 @@ class M3AreaFloor(val incA: Set<String>, val excA: Set<String>, val incF: Set<St
             return if (none.isNotEmpty()) sorted + (null to none.toList()) else sorted
         }
 
+        /**
+         * Wie areaOrder (shared/ha-registry.ts, #141): Bereiche in HA-Reihenfolge – nach Etage (Ebene, dann Anordnung),
+         * innerhalb der Etage wie in den Bereichseinstellungen angeordnet; ohne Bereich zuletzt (Gleichstand → Aufrufer).
+         */
+        fun areaOrder(): Comparator<String?> {
+            val floors = Registry.floorEntries()
+            val floorRank = floors.mapIndexed { i, f -> f.optString("floor_id") to Pair(if (f.isNull("level")) Double.POSITIVE_INFINITY else f.optDouble("level"), i.toDouble()) }.toMap()
+            val areaRank = Registry.areaIds().withIndex().associate { it.value to it.index.toDouble() }
+            val inf = Double.POSITIVE_INFINITY
+            fun key(a: String?): DoubleArray {
+                val r = a?.let { areaRank[it] } ?: return doubleArrayOf(inf, inf, inf)
+                val fr = Registry.floorOf(a)?.let { floorRank[it] } ?: Pair(inf, inf)
+                return doubleArrayOf(fr.first, fr.second, r)
+            }
+            return Comparator { a, b ->
+                val ka = key(a); val kb = key(b)
+                for (i in 0..2) if (ka[i] != kb[i]) return@Comparator if (ka[i] == inf) 1 else if (kb[i] == inf) -1 else ka[i].compareTo(kb[i])
+                0
+            }
+        }
+
         /** Überschrift einer Etagengruppe (11 sp, halbfett, Sekundärfarbe wie .floor-heading). */
         fun heading(ctx: Context, name: String?, color: Int): TextView = M3.text(ctx, 11f, 600, color).apply {
             text = name ?: M3.t(ctx, "floor_none")

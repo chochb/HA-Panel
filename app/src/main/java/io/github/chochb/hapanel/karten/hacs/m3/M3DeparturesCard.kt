@@ -23,7 +23,7 @@ import kotlin.math.roundToInt
  */
 object M3DeparturesCard : CardType {
     override val types = setOf("custom:m3-departures-card")
-    override val specs = mapOf("custom:m3-departures-card" to """{"keys": ["card_background", "card_version", "corners", "detail_mode", "detail_options", "entities", "entity", "exclude_destinations", "fields", "glass_background", "hero_time_format", "hide_unreachable", "icon", "layout", "line", "line_color", "line_type", "lines", "max", "name", "now_threshold", "radius", "secondary_text_color", "show_arrival_options", "show_delay", "show_header", "show_hero", "show_notes", "show_platform", "source", "text_color", "time_format", "types", "walking_time"], "partial": {"show_arrival_options": {"en": "Arrival stops and times are not shown yet", "de": "Ankunftshalte und -zeiten werden noch nicht gezeigt"}}}""")
+    override val specs = mapOf("custom:m3-departures-card" to """{"keys": ["card_background", "card_version", "corners", "detail_mode", "detail_options", "entities", "entity", "exclude_destinations", "fields", "glass_background", "hero_time_format", "hide_unreachable", "icon", "layout", "line", "line_color", "line_type", "lines", "max", "name", "now_threshold", "radius", "secondary_text_color", "show_arrival_options", "show_delay", "show_header", "show_hero", "show_notes", "show_platform", "source", "text_color", "time_format", "types", "walking_time"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -37,7 +37,8 @@ object M3DeparturesCard : CardType {
 
     class Departure(val key: String, val entity: String, val line: String, val type: String, val destination: String,
                     val expected: Long, val planned: Long?, val delay: Int?, val platform: String?, val plannedPlatform: String?,
-                    val cancelled: Boolean, val color: Int?, val textColor: Int?, val notes: List<String>, val walk: Int?, val stop: String?)
+                    val cancelled: Boolean, val color: Int?, val textColor: Int?, val notes: List<String>, val walk: Int?, val stop: String?,
+                    val arrivals: List<Pair<String, Long?>> = emptyList())
 
     private class Preset(val list: String, val keys: Map<String, List<String>>, val delayS: Boolean, val signature: List<String>)
 
@@ -69,6 +70,7 @@ object M3DeparturesCard : CardType {
         "text_color" to listOf("text_color", "route_text_color", "foreground_color"),
         "notes" to listOf("notes", "warnings", "remarks", "messages", "info"),
         "walking_time" to listOf("walking_time"),
+        "arrival_options" to listOf("arrival_options"), "arrival_station" to listOf("station"), "arrival_time" to listOf("arrival_time"),
         "stop" to listOf("stop", "stop_name", "other_stop_name", "station", "origin"))
     private val LIST_KEYS = listOf("departures", "next_departures", "next", "connections", "journeys", "trips")
 
@@ -185,7 +187,29 @@ object M3DeparturesCard : CardType {
         val walkRaw = asText(get("walking_time"))?.toDoubleOrNull()
         return Departure("$entity|$line|$dest|${planned ?: exp}|$i", entity, line, transitType(get("type") ?: src.lineType, line), dest, exp, planned, delay,
             asText(get("platform")), asText(get("planned_platform")), asBool(get("cancelled")), M3.color(asText(get("color"))) ?: src.lineColor, M3.color(asText(get("text_color"))),
-            asNotes(get("notes")), src.walk ?: walkRaw?.takeIf { it > 0 }?.roundToInt(), asText(get("stop")))
+            asNotes(get("notes")), src.walk ?: walkRaw?.takeIf { it > 0 }?.roundToInt(), asText(get("stop")), readArrivals(get("arrival_options"), exp, preset, src))
+    }
+
+    /** readArrivals (shared/transit.ts, m3-cards 2.18): Ankunftshalte mit Zeit; reine Uhrzeiten liegen nach der Abfahrt (auch über Mitternacht). */
+    private fun readArrivals(options: Any?, expected: Long, preset: String?, src: Source): List<Pair<String, Long?>> {
+        val arr = options as? JSONArray ?: return emptyList()
+        val out = ArrayList<Pair<String, Long?>>()
+        for (i in 0 until arr.length()) {
+            val o = arr.opt(i) as? JSONObject ?: continue
+            fun get(f: String): Any? { for (k in keysFor(f, preset, src.fields)) { val v = readPath(o, k); if (v != null && v != "" && v != JSONObject.NULL) return v }; return null }
+            val station = asText(get("arrival_station")) ?: continue
+            val raw = get("arrival_time")
+            var at = parseTime(raw, expected)
+            val clockOnly = (raw as? String)?.trim()?.let { Regex("^\\d{1,2}:\\d{2}(?::\\d{2})?$").matches(it) } == true
+            if (clockOnly) {
+                val parts = (raw as String).trim().split(":").map { it.toInt() }
+                if (parts[0] > 23 || parts[1] > 59 || (parts.getOrNull(2) ?: 0) > 59) at = null
+                else if (at != null && at < expected) at += 86_400_000L
+            }
+            val a = station to at
+            if (a !in out) out += a
+        }
+        return out
     }
 
     fun readEntity(id: String, st: EntityState?, src: Source, now: Long): List<Departure> {
@@ -213,7 +237,13 @@ object M3DeparturesCard : CardType {
             .filter { ls.isEmpty() || it.line.lowercase() in ls }
             .filter { types.isEmpty() || it.type in types }
             .filter { d -> ex.none { d.destination.lowercase().contains(it) } }
-            .filter { seen.add("${it.line}|${it.destination}|${it.planned ?: it.expected}") }
+            .let { l -> // gleiche Abfahrt zweier Sensoren: einmal, Ankunftshalte zusammengeführt
+                val m = LinkedHashMap<String, Departure>()
+                for (d in l) { val id = "${d.line}|${d.destination}|${d.planned ?: d.expected}"; val prev = m[id]
+                    if (prev == null) m[id] = d
+                    else if (d.arrivals.isNotEmpty()) m[id] = Departure(prev.key, prev.entity, prev.line, prev.type, prev.destination, prev.expected, prev.planned, prev.delay,
+                        prev.platform, prev.plannedPlatform, prev.cancelled, prev.color, prev.textColor, prev.notes, prev.walk, prev.stop, prev.arrivals + d.arrivals.filter { it !in prev.arrivals }) }
+                m.values.toList() }
             .sortedBy { it.expected }
     }
     fun minutesUntil(d: Departure, now: Long) = maxOf(0L, (d.expected - now) / 60_000L).toInt()
@@ -252,6 +282,18 @@ object M3DeparturesCard : CardType {
             return M3.text(ctx, 14f, 700, d.textColor ?: M3.on(bg)).apply { text = d.line.ifEmpty { "?" }; gravity = Gravity.CENTER; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
                 minWidth = ctx.dpi(44); maxWidth = ctx.dpi(96); setPadding(ctx.dpi(8), 0, ctx.dpi(8), 0); background = M3.rounded(bg, 8f, ctx) } }
 
+        // show_arrival_options (m3-cards 2.18): „Ankunftshaltestellen“ und je Halt Name | Uhrzeit, 12 px
+        fun arrivals(d: Departure): View? {
+            if (!M3.bool(card, "show_arrival_options", false) || d.arrivals.isEmpty()) return null
+            return LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
+                addView(M3.text(ctx, 12f, 400, sec).apply { text = M3.t(ctx, "departures_arrival_options"); alpha = 0.7f })
+                for ((st, at) in d.arrivals) addView(LinearLayout(ctx).apply {
+                    addView(M3.text(ctx, 12f, 400).apply { text = st }, LinearLayout.LayoutParams(0, -2, 1f))
+                    at?.let { addView(M3.text(ctx, 12f, 400).apply { text = clock.format(Date(it)); fontFeatureSettings = "tnum" }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(8) }) } },
+                    M3.lp().apply { topMargin = ctx.dpi(2) })
+            }
+        }
+
         fun row(d: Departure, then: List<Departure>?, now: Long, plain: Boolean): View {
             val late = (d.delay ?: 0) > 0; val unreachable = !reachable(d, now)
             val showDelay = M3.bool(card, "show_delay", true) && d.delay != null && !d.cancelled
@@ -284,7 +326,8 @@ object M3DeparturesCard : CardType {
             val primary = if (fmt == "clock") clock.format(Date(d.expected)) else whenText(d, now)
             val lateSecondary = !then.isNullOrEmpty() && showDelay && late
             val secondary = if (fmt == "both") (if (lateSecondary) "+${d.delay}" else clock.format(Date(d.expected))) else null
-            return LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(56); setPadding(ctx.dpi(12), ctx.dpi(8), ctx.dpi(14), ctx.dpi(8))
+            val arr = arrivals(d)
+            val line = LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(56); setPadding(ctx.dpi(12), ctx.dpi(8), ctx.dpi(14), ctx.dpi(8))
                 // Original: Kartenfarbe 55 % (glassBackground) = auf der Karte unsichtbar → keine Fläche
                 if (unreachable) alpha = 0.5f
                 addView(pill(d), LinearLayout.LayoutParams(-2, ctx.dpi(28)))
@@ -298,6 +341,12 @@ object M3DeparturesCard : CardType {
                         if (d.cancelled) { paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG; alpha = 0.6f } })
                     secondary?.let { addView(M3.text(ctx, 12f, 400, if (lateSecondary) lateC else sec).apply { text = it; gravity = Gravity.END; if (!lateSecondary) alpha = 0.65f }) } },
                     LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(12) })
+                if (arr == null) setOnClickListener { M3DetailSheet.open(p, card, d.entity) } }
+            if (arr == null) return line
+            // Zeile mit Ankunftshalten: Halte über die volle Breite darunter (.row.with-arrivals, Zeilenabstand 6)
+            return LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; if (!reachable(d, now)) alpha = 0.5f
+                line.alpha = 1f; line.setPadding(ctx.dpi(12), ctx.dpi(8), ctx.dpi(14), 0); addView(line, M3.lp())
+                addView(arr, M3.lp().apply { setMargins(ctx.dpi(12), ctx.dpi(6), ctx.dpi(14), ctx.dpi(8)) })
                 setOnClickListener { M3DetailSheet.open(p, card, d.entity) } }
         }
 
@@ -327,7 +376,8 @@ object M3DeparturesCard : CardType {
                     leave?.let { t -> val goBg = M3.tint(M3.OK, 16f); val goInk = M3.ink(M3.OK, goBg, 4.5)
                         addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(6), ctx.dpi(2), ctx.dpi(10), ctx.dpi(2)); background = M3.rounded(goBg, 15f, ctx)
                             addView(IconView(ctx, 16, false).apply { set("mdi:walk", goInk, false) }, LinearLayout.LayoutParams(ctx.dpi(16), ctx.dpi(16)).apply { marginEnd = ctx.dpi(4) })
-                            addView(M3.text(ctx, 12f, 600, goInk).apply { text = t }) }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = ctx.dpi(6) }) } },
+                            addView(M3.text(ctx, 12f, 600, goInk).apply { text = t }) }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = ctx.dpi(6) }) }
+                    arrivals(d)?.let { addView(it, M3.lp().apply { topMargin = ctx.dpi(6) }) } },
                     LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(12) })
                 setOnClickListener { M3DetailSheet.open(p, card, d.entity) } }
         }

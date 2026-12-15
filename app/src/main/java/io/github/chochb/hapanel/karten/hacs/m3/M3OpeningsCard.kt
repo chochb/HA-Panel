@@ -213,7 +213,17 @@ object M3OpeningsCard : CardType {
                 }
             }
         }
-        fun bindAll() { for (e in entries()) p.bind(e.optString("entity")) { render(); fetchHistory() } }
+        // Gefundene Entitäten sind nicht im Abo der Ansicht: nachträglich beobachten (wie Präsenz/Klima-Übersicht),
+        // sonst fehlt ihr Zustand („nicht erreichbar“) und der Verlauf für „offen seit“ wird nie geholt.
+        val bound = HashSet<String>(); val tokens = HashMap<String, Int>()
+        f.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {}
+            override fun onViewDetachedFromWindow(v: View) { tokens.values.forEach { p.client?.unsubscribe(it) }; tokens.clear() } })
+        fun bindAll() {
+            for (e in entries()) { val id = e.optString("entity")
+                if (bound.add(id)) p.bind(id) { render(); fetchHistory() }
+                if (id !in tokens && p.state(id) == null) p.client?.watch(id) { f.post { render(); fetchHistory() } }?.takeIf { it >= 0 }?.let { tokens[id] = it } }
+        }
         M3.str(card, "outdoor_temperature")?.let { p.bind(it) { render() } }
         if (auto) M3.discoverByClass(p, f, setOf("binary_sensor"), setOf("door", "window", "opening", "garage_door")) { ids ->
             val af = M3AreaFloor.of(card)

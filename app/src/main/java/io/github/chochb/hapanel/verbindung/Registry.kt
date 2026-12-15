@@ -13,7 +13,7 @@ object Registry {
     private val deviceName = HashMap<String, String>()
     private val deviceArea = HashMap<String, String>()
     private val areaName = HashMap<String, String>()
-    private val areaInfo = HashMap<String, JSONObject>()   // area_id -> Eintrag der Bereichsregistry (icon, picture, temperature_entity_id …)
+    private val areaInfo = LinkedHashMap<String, JSONObject>()   // area_id -> Eintrag der Bereichsregistry (icon, picture, temperature_entity_id …), in Registry-Reihenfolge (M3 areaOrder)
     private val floorInfo = ArrayList<JSONObject>()           // Etagen in HA-Reihenfolge (floor_id, name, level), ab 3.3.2b3 (M3 Etagenfilter)
     private val serviceDevices = HashSet<String>()           // Geräte mit entry_type service (Dienste)
     private val hidden = HashSet<String>()                  // entity_id ausgeblendet (hb)
@@ -260,6 +260,7 @@ object Registry {
     @Synchronized fun entitiesInArea(areaId: String): List<String> = entityName.keys.filter { areaIdOf(it) == areaId }
     fun areaEntry(areaId: String): JSONObject? = areaInfo[areaId]
     @Synchronized fun areaEntries(): List<JSONObject> = areaInfo.values.toList()
+    @Synchronized fun areaIds(): List<String> = areaInfo.keys.toList()
     /** Etage eines Bereichs (floor_id der Bereichsregistry), null ohne Etage. */
     fun floorOf(areaId: String?): String? = areaId?.let { areaInfo[it] }?.optString("floor_id")?.takeIf { it.isNotEmpty() && it != "null" }
     /** Etagen in HA-Reihenfolge (Liste der Etagenregistry). */
