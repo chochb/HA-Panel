@@ -497,7 +497,9 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
         val mode = MeasureSpec.getMode(heightMeasureSpec)
         val h = if (mode == MeasureSpec.EXACTLY && MeasureSpec.getSize(heightMeasureSpec) > ctx.dpi(200)) MeasureSpec.getSize(heightMeasureSpec)
         else minOf(ctx.dpi(HomeiiFlow.DEFAULT_HEIGHT_DP), (ctx.resources.displayMetrics.heightPixels * 0.9f).toInt())
-        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY))
+        // Option `height` deckelt nur (280–1800 px wie im Original), vergrößert nie
+        val cap = card.optInt("height", 0).takeIf { it > 0 }?.let { ctx.dpi(it.coerceIn(280, 1800)) } ?: h
+        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(minOf(h, cap), MeasureSpec.EXACTLY))
     }
 
     // =================================================================================================================
@@ -753,7 +755,7 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
     // Hauptansicht (immersive)
     // =================================================================================================================
 
-    private val column = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+    private val column = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
     private val artBox = FrameLayout(ctx)
     private val mainArt = ImageView(ctx).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
     private val artIcon = icon("mdi:music", 72, 0x66FFFFFF)
@@ -857,7 +859,8 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
         val side = (w - colW) / 2
         column.setPadding(side, ctx.dpi(14), side, ctx.dpi(4))
         val fixed = ctx.dpi(14 + 16 + 30 + 8 + 18 + 18 + 32 + 16 + 14 + 76 + 12 + 66 + 12 + 1 + 60 + 6)
-        val s = (h - fixed).coerceIn(ctx.dpi(96), minOf((colW * 0.62f).toInt(), ctx.dpi(520)))
+        // ab 3.3.2b4: im Hochformat darf das Cover bis zur Spaltenbreite wachsen (vorher 62 %), Rest mittig verteilt
+        val s = (h - fixed).coerceIn(ctx.dpi(96), minOf(colW, ctx.dpi(520)))
         (artBox.layoutParams as LinearLayout.LayoutParams).apply { width = s; height = s }
         artBox.layoutParams = artBox.layoutParams
         val compact = h < ctx.dpi(470)
@@ -1128,7 +1131,9 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
             path.quadTo(0f, h, 0f, h - ctx.dpf(24f))
             path.close()
             pt.style = Paint.Style.FILL
-            pt.shader = LinearGradient(0f, 0f, 0f, h, over(0xE6202020.toInt(), accent, 0.10f), 0xF0141414.toInt(), Shader.TileMode.CLAMP)
+            // deckend: das Original legt rgba(19,22,28,.91) über backdrop-filter blur – ohne Unschärfe schimmerten
+            // Lautstärke und Tasten bei 90 % Deckkraft scharf durch; Fallback des Originals ohne blur ist #202226
+            pt.shader = LinearGradient(0f, 0f, 0f, h, over(0xFF202226.toInt(), accent, 0.10f), 0xFF13161C.toInt(), Shader.TileMode.CLAMP)
             c.drawPath(path, pt)
             pt.shader = null
             pt.style = Paint.Style.STROKE; pt.strokeWidth = ctx.dpf(1f); pt.color = 0x33FFFFFF

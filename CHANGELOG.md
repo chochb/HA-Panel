@@ -3,6 +3,16 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.2b4
+
+Beta. Works with integration 3.1.0.
+
+### HOMEii Music Flow
+
+- **Panel view:** the card fills the whole view edge to edge like in the browser (before it stood in the scrolling page and stopped at about 80 % of the screen height). The `height` option only caps the height (280–1800 px), as in the original.
+- **Portrait screens:** the cover may grow up to the column width and the player is centred vertically, so no empty area is left below it.
+- **Actions fan:** opaque. The original lays a 91 % dark fill over a blur of what is behind it; without the blur the volume bar and buttons showed through sharply.
+
 ## 3.3.2b3
 
 Beta. Works with integration 3.1.0.

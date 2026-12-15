@@ -21,6 +21,9 @@ import org.json.JSONObject
 
 // Seitenaufbau einer Ansicht und Statuszeile, aus MainActivity ausgelagert (HP-061).
 
+/** Karten, die in einer Panel-Ansicht (hui-panel-view) die ganze Fläche füllen statt im Bildlauf zu stehen. */
+private val PANEL_FILL = setOf("map", "custom:homeii-music-flow")
+
 /** Erste ScrollView (senkrecht) in einer Seite. */
 internal fun MainActivity.firstScroll(v: View): android.widget.ScrollView? {
     if (v is android.widget.ScrollView) return v
@@ -142,7 +145,8 @@ internal fun MainActivity.buildPageInner(view: JSONObject, p: Panel): LinearLayo
         }
     }
     // Panel-Ansicht mit Karte „map“: Karte füllt die Ansicht (hui-panel-view, Höhe 100 %), ohne Bildlauf
-    val panelCard = view.optJSONArray("cards")?.optJSONObject(0)?.takeIf { view.optString("type") == "panel" && it.optString("type") == "map" }
+    // ab 3.3.2b4: auch HOMEii Music Flow (rechnet im Original mit der Viewport-Höhe und füllt die Panel-Ansicht randlos)
+    val panelCard = view.optJSONArray("cards")?.optJSONObject(0)?.takeIf { view.optString("type") == "panel" && it.optString("type") in PANEL_FILL }
     if (panelCard == null) view.optJSONArray("cards")?.takeIf { it.length() > 0 }?.let { cards ->
         val g = SectionGrid(this)
         Cards.addAll(g, cards, p, full = true)
@@ -156,7 +160,8 @@ internal fun MainActivity.buildPageInner(view: JSONObject, p: Panel): LinearLayo
     val holder = FrameLayout(this)
     // hui-panel-view: Karte randlos, ohne Rundung und Rahmen
     val panelView = panelCard?.let { Cards.create(it, p) }?.also { v ->
-        v.background = null
+        // HOMEii behält die eigene dunkle Fläche (sonst ohne Cover durchsichtig), nur ohne Rundung
+        if (panelCard.optString("type") == "map") v.background = null else v.clipToOutline = false
         (v as? android.view.ViewGroup)?.let { g -> for (i in 0 until g.childCount) (g.getChildAt(i) as? MapCardView)?.clipToOutline = false }
     }
     if (panelView != null) holder.addView(panelView, FrameLayout.LayoutParams(MATCH, MATCH))
