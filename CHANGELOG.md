@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.3b2
+
+Beta. *Always, with PIN* needs integration 3.1.2b1; everything else works with integration 3.1.1.
+
+- **Settings access: Always, with PIN** *(integration 3.1.2b1)*: the display asks for the PIN before it opens the settings, connected or not ([Integration #54](https://github.com/chochb/HA-Panel-Integration/issues/54)).
+
 ## 3.3.3b1
 
 Beta. Works with integration 3.1.1 (no particular integration version needed).

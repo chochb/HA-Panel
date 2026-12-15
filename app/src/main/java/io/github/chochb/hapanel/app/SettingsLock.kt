@@ -10,10 +10,11 @@ import java.security.MessageDigest
 /**
  * ab 3.3.2b6 (#56): access to the local settings (settings page and, from there, the Android settings) per display.
  *
- * The integration sends the policy with set_screen (also on every connect): `settings_access` = always | offline |
- * offline_pin | never, plus `settings_pin_hash`/`settings_pin_salt` (SHA-256 of salt + PIN, the PIN itself never
+ * The integration sends the policy with set_screen (also on every connect): `settings_access` = always | always_pin |
+ * offline | offline_pin | never, plus `settings_pin_hash`/`settings_pin_salt` (SHA-256 of salt + PIN, the PIN itself never
  * reaches the display). Stored on the device, so it also holds after a restart without Home Assistant.
  * - always: unrestricted (default, as before)
+ * - always_pin: always, after entering the PIN (ab 3.3.3b2, Int#54; without a stored PIN like always)
  * - offline: only while Home Assistant is not connected
  * - offline_pin: only while not connected, after entering the PIN (without a stored PIN like offline)
  * - never: no local entry at all
@@ -22,7 +23,8 @@ import java.security.MessageDigest
  * allows it ([MainActivity.enforceSettingsLock]).
  */
 internal object SettingsLock {
-    val MODES = listOf("always", "offline", "offline_pin", "never")
+    val MODES = listOf("always", "always_pin", "offline", "offline_pin", "never")
+    private val PIN_MODES = setOf("always_pin", "offline_pin")
     var mode = "always"; private set
     private var pinHash = ""
     private var salt = ""
@@ -68,7 +70,7 @@ internal object SettingsLock {
     }
 
     /** Settings may be shown now without asking. */
-    fun open(connected: Boolean): Boolean = reachable(connected) && (mode != "offline_pin" || !hasPin || unlocked)
+    fun open(connected: Boolean): Boolean = reachable(connected) && (mode !in PIN_MODES || !hasPin || unlocked)
 
     /** PIN needed before the settings may be shown. */
     fun pinNeeded(connected: Boolean): Boolean = reachable(connected) && !open(connected)
@@ -78,7 +80,7 @@ internal object SettingsLock {
     private fun hash(s: String): String = MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 }
 
-/** Show the settings page if the policy allows it (asks for the PIN with offline_pin). [why] for the log. */
+/** Show the settings page if the policy allows it (asks for the PIN with always_pin/offline_pin). [why] for the log. */
 internal fun MainActivity.openSettingsPage(why: String) {
     fun show() { lastSwipeDir = 0; viewIndex = SETTINGS_INDEX; navPending = true; render() }
     when {
@@ -91,7 +93,7 @@ internal fun MainActivity.openSettingsPage(why: String) {
     }
 }
 
-/** PIN dialog for offline_pin; [onOk] after the right PIN. */
+/** PIN dialog for always_pin/offline_pin; [onOk] after the right PIN. */
 internal fun MainActivity.askSettingsPin(onOk: () -> Unit) {
     val d = HaDialog(this, I18n.s(R.string.settings_pin_title))
     d.content.setPadding(space(6), space(4), space(6), 0)
