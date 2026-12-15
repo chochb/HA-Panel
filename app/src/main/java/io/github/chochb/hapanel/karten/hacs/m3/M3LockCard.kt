@@ -15,7 +15,7 @@ import org.json.JSONObject
  */
 object M3LockCard : CardType {
     override val types = setOf("custom:m3-lock-card")
-    override val specs = mapOf("custom:m3-lock-card" to """{"keys": ["accent_color", "active_fill", "animation", "battery", "card_background", "card_version", "confirm_open", "confirm_unlock", "corners", "detail_mode", "entities", "entity", "glass_background", "icon", "name", "radius", "secondary_text_color", "shape_by_state", "show_open", "text_color"]}""")
+    override val specs = mapOf("custom:m3-lock-card" to """{"keys": ["accent_color", "active_fill", "animation", "battery", "card_background", "card_version", "confirm_open", "confirm_unlock", "corners", "detail_mode", "detail_options", "entities", "entity", "glass_background", "icon", "name", "radius", "secondary_text_color", "shape_by_state", "show_open", "text_color"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 

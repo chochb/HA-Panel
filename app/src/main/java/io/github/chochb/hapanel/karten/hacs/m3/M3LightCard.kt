@@ -53,7 +53,7 @@ object M3Color {
  */
 object M3LightCard : CardType {
     override val types = setOf("custom:m3-light-card")
-    override val specs = mapOf("custom:m3-light-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "card_background", "card_version", "color_palette", "color_temp_presets", "color_temp_style", "compact", "corners", "detail_mode", "entity", "glass_background", "handle_color", "hide_handle_when_off", "hold_action", "icon", "icon_tap_action", "name", "radius", "scenes", "secondary_text_color", "shape_by_state", "show_color_temp", "show_color_wheel", "show_members", "tap_action", "text_color", "track_color", "transition", "update_on_release", "use_light_color", "wave_style"]}""")
+    override val specs = mapOf("custom:m3-light-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "card_background", "card_version", "color_palette", "color_temp_presets", "color_temp_style", "compact", "corners", "detail_mode", "detail_options", "entity", "glass_background", "handle_color", "hide_handle_when_off", "hold_action", "icon", "icon_tap_action", "name", "radius", "scenes", "secondary_text_color", "shape_by_state", "show_color_temp", "show_color_wheel", "show_members", "tap_action", "text_color", "track_color", "transition", "update_on_release", "use_light_color", "wave_style"]}""")
 
     override fun create(card: JSONObject, p: Panel): View? {
         val id = M3.str(card, "entity") ?: return null

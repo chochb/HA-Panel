@@ -14,7 +14,7 @@ import org.json.JSONObject
  */
 object M3PowerSummaryCard : CardType {
     override val types = setOf("custom:m3-power-summary-card")
-    override val specs = mapOf("custom:m3-power-summary-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "card_background", "card_version", "consumption_entity", "corners", "detail_mode", "export_color", "flow_tint_opacity", "glass_background", "grid_entity", "grid_sign", "import_color", "kw_threshold", "label_export", "label_import", "layout", "main_value", "metrics", "producer_color", "radius", "secondary_text_color", "show_self_sufficiency", "show_split_bar", "solar_entity", "tap_action", "text_color", "zero_threshold"]}""")
+    override val specs = mapOf("custom:m3-power-summary-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "card_background", "card_version", "consumption_entity", "corners", "detail_mode", "detail_options", "export_color", "flow_tint_opacity", "glass_background", "grid_entity", "grid_sign", "import_color", "kw_threshold", "label_export", "label_import", "layout", "main_value", "metrics", "producer_color", "radius", "secondary_text_color", "show_self_sufficiency", "show_split_bar", "solar_entity", "tap_action", "text_color", "zero_threshold"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(if (card.optString("layout") == "compact") 6 else 12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 

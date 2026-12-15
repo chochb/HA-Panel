@@ -24,7 +24,7 @@ import kotlin.math.roundToInt
  */
 object M3LightsOverviewCard : CardType {
     override val types = setOf("custom:m3-lights-overview-card")
-    override val specs = mapOf("custom:m3-lights-overview-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "auto_discover", "brightness_slider", "card_background", "card_version", "collapse_memory", "collapse_state_entity", "collapsible", "columns", "corners", "default_collapsed", "detail_mode", "double_tap_action", "exclude_area", "exclude_entities", "exclude_labels", "exclude_state", "exclude_toggle_entities", "glass_background", "group_handling", "hide_device_name", "hide_empty_rooms", "hold_action", "icon", "include_area", "include_domains", "include_entities", "include_labels", "include_state", "name", "off_color", "on_color", "popup", "radius", "rooms", "scroll_duration", "scroll_on_expand", "secondary_text_color", "shape_by_state", "show_area", "show_count", "show_header", "slider_direction", "sort", "tap_action", "text_color", "tile_height", "tile_size", "tile_tint_opacity", "toggle_filter", "toggle_group_handling", "toggle_inherit_filters", "update_on_release", "view"]}""")
+    override val specs = mapOf("custom:m3-lights-overview-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "auto_discover", "brightness_slider", "card_background", "card_version", "collapse_memory", "collapse_state_entity", "collapsible", "columns", "corners", "default_collapsed", "detail_mode", "detail_options", "double_tap_action", "exclude_area", "exclude_entities", "exclude_floor", "exclude_labels", "exclude_state", "exclude_toggle_entities", "glass_background", "group_by_floor", "group_handling", "hide_device_name", "hide_empty_rooms", "hold_action", "icon", "include_area", "include_domains", "include_entities", "include_floor", "include_labels", "include_state", "name", "off_color", "on_color", "popup", "radius", "rooms", "scroll_duration", "scroll_on_expand", "secondary_text_color", "shape_by_state", "show_area", "show_count", "show_header", "slider_direction", "sort", "tap_action", "text_color", "tile_height", "tile_size", "tile_tint_opacity", "toggle_filter", "toggle_group_handling", "toggle_inherit_filters", "update_on_release", "view"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -54,7 +54,7 @@ object M3LightsOverviewCard : CardType {
 
         fun discover(onDone: () -> Unit) {
             val domains = strs(card, "include_domains")?.takeIf { it.isNotEmpty() } ?: listOf("light")
-            val incA = strs(card, "include_area") ?: emptyList(); val excA = strs(card, "exclude_area") ?: emptyList()
+            val af = M3AreaFloor.of(card); val incA = af.incA
             val incE = (strs(card, "include_entities") ?: emptyList()).toSet(); val excE = (strs(card, "exclude_entities") ?: emptyList()).toSet()
             val excT = (strs(card, "exclude_toggle_entities") ?: emptyList()).toSet()
             val tInc = tf?.let { strs(it, "include_area") } ?: emptyList(); val tExcE = (tf?.let { strs(it, "exclude_entities") } ?: emptyList()).toSet()
@@ -67,7 +67,7 @@ object M3LightsOverviewCard : CardType {
             for (id in ids) {
                 val area = Registry.areaIdOf(id) ?: continue
                 val hidden = id !in incE && Registry.isHidden(id)
-                val passes = (incA.isEmpty() || area in incA) && area !in excA && id !in excE && (incE.isEmpty() || id in incE || incA.isNotEmpty())
+                val passes = af.passes(area) && id !in excE && (incE.isEmpty() || id in incE || incA.isNotEmpty())
                 val shown = !hidden && grouping(id, gh) && passes
                 val sw = grouping(id, tgh) && passes && id !in excT && id !in tExcE && (tInc.isEmpty() || area in tInc)
                 if (!shown && !sw) continue
@@ -83,7 +83,7 @@ object M3LightsOverviewCard : CardType {
         fun popup(t: T) {
             val pop = card.optJSONObject("popup") ?: JSONObject()
             val sc = JSONObject(card.toString())
-            for (k in listOf("double_tap_action", "popup", "include_area", "exclude_area", "rooms")) sc.remove(k)
+            for (k in listOf("double_tap_action", "popup", "include_area", "exclude_area", "include_floor", "exclude_floor", "group_by_floor", "rooms")) sc.remove(k)
             sc.put("rooms", JSONArray().put(JSONObject().put("name", t.name).put("entities", JSONArray(t.entities)).put("toggle_entities", JSONArray(t.switchable))))
                 .put("auto_discover", false).put("view", pop.optString("view").ifEmpty { "entities" }).put("sort", pop.optString("sort").ifEmpty { "name" })
                 .put("show_area", pop.optBoolean("show_area", false)).put("show_header", pop.optBoolean("show_header", true))
@@ -147,7 +147,11 @@ object M3LightsOverviewCard : CardType {
             val cols = card.optInt("columns", 0).let { if (it > 0) it.coerceIn(1, 6) else 0 }
             val grid = M3Flow(ctx, ctx.dpi(8), ctx.dpi(8), ctx.dpi(if (view == "entities") 140 else 104), cols)
             val shaped = card.optBoolean("shape_by_state")
-            for (t in ts) {
+            // group_by_floor (m3-cards 2.18): Überschrift je Etage, Kacheln darunter in Kartenreihenfolge
+            val groups = if (M3.bool(card, "group_by_floor", false)) M3AreaFloor.groupByFloor(ts) { t ->
+                if (t.key.startsWith("area:")) t.key.removePrefix("area:") else t.entities.firstOrNull()?.let { Registry.areaIdOf(it) } } else listOf(null to ts)
+            for ((gName, gItems) in groups) { if (groups.size > 1) grid.addView(M3AreaFloor.heading(ctx, gName, sec).apply { tag = M3Flow.FULL })
+            for (t in gItems) {
                 val slider = t.brightness != null
                 val pct = if (slider) drag[t.key] ?: t.brightness!! else 0
                 val on = if (slider) pct > 0 else t.on > 0
@@ -199,7 +203,7 @@ object M3LightsOverviewCard : CardType {
                     tile.setOnLongClickListener { runHold(); true }
                 }
                 grid.addView(tile)
-            }
+            } }
             f.add(grid)
         }
         val bound = HashSet<String>()

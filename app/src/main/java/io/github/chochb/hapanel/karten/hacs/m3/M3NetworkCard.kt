@@ -21,7 +21,7 @@ import java.util.Date
  */
 object M3NetworkCard : CardType {
     override val types = setOf("custom:m3-network-card")
-    override val specs = mapOf("custom:m3-network-card" to """{"keys": ["accent_color", "animation", "card_background", "card_version", "clients_attribute", "clients_entity", "corners", "detail_mode", "device_trackers", "glass_background", "icon", "integrations", "ip_conflict", "max_items", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_new", "notify_service", "notify_time", "notify_title", "notify_weekday", "overrides", "problem_template", "radius", "random_mac_handling", "reconnect_threshold", "reconnects", "router", "secondary_text_color", "show_filters", "show_offline", "show_search", "text_color", "title", "weak_signal_below"]}""")
+    override val specs = mapOf("custom:m3-network-card" to """{"keys": ["accent_color", "animation", "card_background", "card_version", "clients_attribute", "clients_entity", "corners", "detail_mode", "detail_options", "device_trackers", "glass_background", "icon", "integrations", "ip_conflict", "max_items", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_new", "notify_service", "notify_time", "notify_title", "notify_weekday", "overrides", "problem_template", "radius", "random_mac_handling", "reconnect_threshold", "reconnects", "router", "secondary_text_color", "show_filters", "show_offline", "show_search", "text_color", "title", "weak_signal_below"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 

@@ -13,7 +13,7 @@ import org.json.JSONObject
  */
 object M3VacuumMaintenanceCard : CardType {
     override val types = setOf("custom:m3-vacuum-maintenance-card")
-    override val specs = mapOf("custom:m3-vacuum-maintenance-card" to """{"keys": ["accent_color", "accent_opacity", "alert_below", "animation", "card_background", "card_version", "collapse_blocks", "collapse_memory", "collapse_state_entity", "collapsible", "consumables", "corners", "default_collapsed", "detail_mode", "entity", "fold_when_idle", "glass_background", "icon", "name", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "radius", "reminders", "scroll_duration", "scroll_on_expand", "secondary_text_color", "show_reset", "show_settings", "show_station", "show_stats", "tap_action", "text_color", "warn_below"]}""")
+    override val specs = mapOf("custom:m3-vacuum-maintenance-card" to """{"keys": ["accent_color", "accent_opacity", "alert_below", "animation", "card_background", "card_version", "collapse_blocks", "collapse_memory", "collapse_state_entity", "collapsible", "consumables", "corners", "default_collapsed", "detail_mode", "detail_options", "entity", "fold_when_idle", "glass_background", "icon", "name", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "radius", "reminders", "scroll_duration", "scroll_on_expand", "secondary_text_color", "show_reset", "show_settings", "show_station", "show_stats", "tap_action", "text_color", "warn_below"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 

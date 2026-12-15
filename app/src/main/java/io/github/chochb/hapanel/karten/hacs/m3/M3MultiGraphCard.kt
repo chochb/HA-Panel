@@ -37,7 +37,7 @@ import kotlin.math.roundToInt
  */
 object M3MultiGraphCard : CardType {
     override val types = setOf("custom:m3-multi-graph-card")
-    override val specs = mapOf("custom:m3-multi-graph-card" to """{"keys": ["accent_color", "animation", "auto_discover", "card_background", "card_version", "corners", "decimals", "default_focus", "default_range", "detail_mode", "device_class", "entities", "exclude_area", "exclude_entities", "exclude_labels", "exclude_state", "glass_background", "grid_lines", "haptics", "height", "icon", "include_area", "include_entities", "include_labels", "include_state", "name", "name_strip", "palette", "radius", "ranges", "rooms", "secondary_text_color", "show_axis", "show_chip_values", "show_chips", "show_extremes", "show_focus_range", "show_header", "show_now_marker", "show_ranges", "show_subtitle", "show_y_labels", "sort", "summary", "summary_entity", "summary_name", "text_color", "y_ticks"]}""")
+    override val specs = mapOf("custom:m3-multi-graph-card" to """{"keys": ["accent_color", "animation", "auto_discover", "card_background", "card_version", "corners", "decimals", "default_focus", "default_range", "detail_mode", "device_class", "entities", "exclude_area", "exclude_entities", "exclude_floor", "exclude_labels", "exclude_state", "glass_background", "grid_lines", "haptics", "height", "icon", "include_area", "include_entities", "include_floor", "include_labels", "include_state", "name", "name_strip", "palette", "radius", "ranges", "rooms", "secondary_text_color", "show_axis", "show_chip_values", "show_chips", "show_extremes", "show_focus_range", "show_header", "show_now_marker", "show_ranges", "show_subtitle", "show_y_labels", "sort", "summary", "summary_entity", "summary_name", "text_color", "y_ticks"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -483,11 +483,11 @@ object M3MultiGraphCard : CardType {
     /**
      * Wie discoverClimateRooms (Temperatur/Feuchte: je Bereich der erste Sensor in Zustandsreihenfolge, Temperatur nach
      * Stufe Gruppe > frei > Wand > Ventil) bzw. discoverAreaSensors (sonst: Zahlwert + measurement bevorzugt, ohne
-     * Kategorie). Nur Sensoren mit Bereich (außer include_entities); Filter include/exclude_area/_entities.
+     * Kategorie). Nur Sensoren mit Bereich (außer include_entities); Filter include/exclude_area/_floor/_entities.
      */
     private fun discover(p: Panel, view: View, cls: String, card: JSONObject, onList: (List<Pair<String, String>>) -> Unit) {
         fun strs(k: String) = card.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
-        val incA = strs("include_area"); val excA = strs("exclude_area"); val incE = strs("include_entities").toSet(); val excE = strs("exclude_entities").toSet()
+        val af = M3AreaFloor.of(card); val incE = strs("include_entities").toSet(); val excE = strs("exclude_entities").toSet()
         val tokens = HashMap<String, Int>()
         view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) {}
@@ -513,7 +513,7 @@ object M3MultiGraphCard : CardType {
                 if (cd.id in excE) continue
                 if (!climate && Registry.categoryOf(cd.id) != null) continue
                 val area = Registry.areaIdOf(cd.id)
-                if (area != null && ((incA.isNotEmpty() && area !in incA) || area in excA)) continue
+                if (area != null && !af.passes(area)) continue
                 if (area == null && !named) continue
                 val key = area ?: "solo:${cd.id}"
                 val name = area?.let { Registry.areaName(it) } ?: cd.friendly

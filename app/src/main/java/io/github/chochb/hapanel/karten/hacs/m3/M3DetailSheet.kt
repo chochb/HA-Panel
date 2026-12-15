@@ -69,7 +69,9 @@ object M3DetailSheet {
 
     private fun show(p: Panel, id: String, opener: JSONObject) {
         val own = ArrayList<() -> Unit>()
-        val cfg = JSONObject().put("type", "custom:m3-detail-card").put("entity", id).put("_in_sheet", true)
+        // detail_options der öffnenden Karte fahren mit (m3-cards 2.18, #151), z. B. control_options.light.wave_style
+        val cfg = (opener.optJSONObject("detail_options")?.let { JSONObject(it.toString()) } ?: JSONObject())
+            .put("type", "custom:m3-detail-card").put("entity", id).put("_in_sheet", true)
             .put("glass_background", M3.bool(opener, "glass_background", true))
         opener.opt("animation")?.let { cfg.put("animation", it) }
         val prev = p.scope

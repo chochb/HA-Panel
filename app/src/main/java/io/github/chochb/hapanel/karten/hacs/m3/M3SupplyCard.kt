@@ -17,7 +17,7 @@ import org.json.JSONObject
  */
 object M3SupplyCard : CardType {
     override val types = setOf("custom:m3-supply-card")
-    override val specs = mapOf("custom:m3-supply-card" to """{"keys": ["accent_opacity", "animation", "auto_add_to_list", "card_background", "card_version", "color", "corners", "critical_color", "critical_threshold", "detail_mode", "entity", "glass_background", "hero", "icon", "items", "layout", "list_tap_action", "low_color", "low_threshold", "name", "notify_*", "notify_automation_id", "notify_enabled", "notify_items", "notify_level", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "ok_color", "pack_size", "radius", "rate_window", "refill_mode", "secondary_text_color", "shopping_item", "text_color", "todo_entity", "unavailable_color", "unit", "usage_per_week"]}""")
+    override val specs = mapOf("custom:m3-supply-card" to """{"keys": ["accent_opacity", "animation", "auto_add_to_list", "card_background", "card_version", "color", "corners", "critical_color", "critical_threshold", "detail_mode", "detail_options", "entity", "glass_background", "hero", "icon", "items", "layout", "list_tap_action", "low_color", "low_threshold", "name", "notify_*", "notify_automation_id", "notify_enabled", "notify_items", "notify_level", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "ok_color", "pack_size", "radius", "rate_window", "refill_mode", "secondary_text_color", "shopping_item", "text_color", "todo_entity", "unavailable_color", "unit", "usage_per_week"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 

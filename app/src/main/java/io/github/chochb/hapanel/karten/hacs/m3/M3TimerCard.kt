@@ -18,7 +18,7 @@ import kotlin.math.min
  */
 object M3TimerCard : CardType {
     override val types = setOf("custom:m3-timer-card")
-    override val specs = mapOf("custom:m3-timer-card" to """{"keys": ["animation", "card_background", "card_version", "color", "corners", "detail_mode", "entity", "glass_background", "hide_when_empty", "icon", "name", "radius", "secondary_text_color", "show_controls", "show_finished", "show_header", "text_color", "wave_style"]}""")
+    override val specs = mapOf("custom:m3-timer-card" to """{"keys": ["animation", "card_background", "card_version", "color", "corners", "detail_mode", "detail_options", "entity", "glass_background", "hide_when_empty", "icon", "name", "radius", "secondary_text_color", "show_controls", "show_finished", "show_header", "text_color", "wave_style"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 

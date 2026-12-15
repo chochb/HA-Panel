@@ -31,7 +31,7 @@ object M3RoomIcons {
  */
 object M3OccupancyCard : CardType {
     override val types = setOf("custom:m3-occupancy-card")
-    override val specs = mapOf("custom:m3-occupancy-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "auto_discover", "battery_critical", "battery_warn", "card_background", "card_version", "corners", "detail_mode", "exclude_entities", "exclude_label", "glass_background", "icon", "include_area", "include_label", "lqi_warn", "max_visible", "name", "name_strip", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "radius", "secondary_text_color", "sensors", "show_timeline", "show_timeout", "sort", "text_color", "timeline_hours", "timeline_segments"]}""")
+    override val specs = mapOf("custom:m3-occupancy-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "auto_discover", "battery_critical", "battery_warn", "card_background", "card_version", "corners", "detail_mode", "detail_options", "exclude_area", "exclude_entities", "exclude_floor", "exclude_label", "glass_background", "group_by_floor", "icon", "include_area", "include_floor", "include_label", "lqi_warn", "max_visible", "name", "name_strip", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "radius", "secondary_text_color", "sensors", "show_timeline", "show_timeout", "sort", "text_color", "timeline_hours", "timeline_segments"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
     private val STRIP = listOf("^Präsenzsensor \\d+ ?", " Occupancy$", " Bewegung$")
@@ -137,7 +137,12 @@ object M3OccupancyCard : CardType {
             val vis = if (maxV > 0 && !expanded) rows.take(maxV) else rows
             val hidden = if (maxV > 0) Math.max(0, rows.size - maxV) else 0
             val list = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-            vis.forEachIndexed { i, r ->
+            // group_by_floor (m3-cards 2.18): Überschrift je Etage, Räume darunter in Kartenreihenfolge
+            val byFloor = if (M3.bool(card, "group_by_floor", false)) M3AreaFloor.groupByFloor(vis) { r -> r.r.ids.firstOrNull()?.let { Registry.areaIdOf(it) } } else null
+            val heads = HashMap<Int, String?>()
+            if (byFloor != null && byFloor.size > 1) { var k = 0; for ((n, l) in byFloor) { heads[k] = n; k += l.size } }
+            (byFloor?.flatMap { it.second } ?: vis).forEachIndexed { i, r ->
+                if (heads.containsKey(i)) list.addView(M3AreaFloor.heading(ctx, heads[i], sec), M3.lp().apply { if (i > 0) topMargin = ctx.dpi(10); bottomMargin = ctx.dpi(4) })
                 val rowBg = if (r.occ) M3.mix(M3.surface, accent, 0.09f) else M3.tint(C.TEXT, 5f)
                 val onRow = M3.mix(rowBg, C.TEXT, 0.12f)
                 val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = M3.rounded(rowBg, 18f, ctx)
@@ -179,14 +184,14 @@ object M3OccupancyCard : CardType {
         val bound = HashSet<String>()
         fun bindAll() { for (r in rooms()) for (id in r.ids) if (bound.add(id)) p.bind(id) { render(); fetch() } }
         if (manual.isEmpty() && card.optBoolean("auto_discover", true)) M3.discoverByClass(p, f, setOf("binary_sensor"), setOf("occupancy", "motion", "presence")) { ids ->
-            val inc = card.optJSONArray("include_area")?.let { a -> (0 until a.length()).map { a.optString(it) } }?.takeIf { it.isNotEmpty() }
+            val af = M3AreaFloor.of(card)
             val exc = card.optJSONArray("exclude_entities")?.let { a -> (0 until a.length()).map { a.optString(it) } }?.toSet() ?: emptySet()
             val map = LinkedHashMap<String, Room>()
             val lab = M3.labelFilter(card)
             for (id in ids) {
                 if (id in exc || Registry.isHidden(id) || !lab(id)) continue
                 val area = Registry.areaIdOf(id)
-                if (inc != null && (area == null || area !in inc)) continue
+                if (!af.passes(area)) continue
                 val dev = Registry.deviceOf(id)
                 val key = area ?: dev ?: id
                 map[key]?.let { it.ids += id; continue }

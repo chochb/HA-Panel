@@ -110,7 +110,7 @@ class M3Keypad(ctx: Context, private val text: Boolean, private val keyBg: Int, 
  */
 object M3AlarmCard : CardType {
     override val types = setOf("custom:m3-alarm-card")
-    override val specs = mapOf("custom:m3-alarm-card" to """{"keys": ["accent_color", "active_fill", "animation", "card_background", "card_version", "compact", "corners", "detail_mode", "entity", "glass_background", "modes", "name", "radius", "secondary_text_color", "sensors", "shape_by_state", "show_sensors", "text_color"]}""")
+    override val specs = mapOf("custom:m3-alarm-card" to """{"keys": ["accent_color", "active_fill", "animation", "card_background", "card_version", "compact", "corners", "detail_mode", "detail_options", "entity", "glass_background", "modes", "name", "radius", "secondary_text_color", "sensors", "shape_by_state", "show_sensors", "text_color"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 

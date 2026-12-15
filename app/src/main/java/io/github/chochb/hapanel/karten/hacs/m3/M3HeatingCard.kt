@@ -30,7 +30,7 @@ import kotlin.math.roundToInt
  */
 object M3HeatingCard : CardType {
     override val types = setOf("custom:m3-heating-card")
-    override val specs = mapOf("custom:m3-heating-card" to """{"keys": ["animation", "card_background", "card_version", "chips", "collapse_memory", "collapse_state_entity", "collapsible", "color", "color_by_temperature", "columns", "corners", "default_collapsed", "detail_mode", "entities", "entity", "glass_background", "humidity_entity", "icon", "name", "off_style", "radius", "scroll_duration", "scroll_on_expand", "secondary_text_color", "shape_by_state", "show_arrows", "show_header", "show_humidity", "show_now_line", "step", "text_color", "tile_height", "tile_size"]}""")
+    override val specs = mapOf("custom:m3-heating-card" to """{"keys": ["animation", "card_background", "card_version", "chips", "collapse_memory", "collapse_state_entity", "collapsible", "color", "color_by_temperature", "columns", "corners", "default_collapsed", "detail_mode", "detail_options", "entities", "entity", "glass_background", "humidity_entity", "icon", "name", "off_style", "radius", "scroll_duration", "scroll_on_expand", "secondary_text_color", "shape_by_state", "show_arrows", "show_header", "show_humidity", "show_now_line", "step", "text_color", "tile_height", "tile_size"]}""")
     override fun defaultSize(card: JSONObject) = if (card.has("entity")) SectionGrid.LP(6, 0) else SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 

@@ -14,6 +14,7 @@ object Registry {
     private val deviceArea = HashMap<String, String>()
     private val areaName = HashMap<String, String>()
     private val areaInfo = HashMap<String, JSONObject>()   // area_id -> Eintrag der Bereichsregistry (icon, picture, temperature_entity_id …)
+    private val floorInfo = ArrayList<JSONObject>()           // Etagen in HA-Reihenfolge (floor_id, name, level), ab 3.3.2b3 (M3 Etagenfilter)
     private val serviceDevices = HashSet<String>()           // Geräte mit entry_type service (Dienste)
     private val hidden = HashSet<String>()                  // entity_id ausgeblendet (hb)
     private val category = HashMap<String, Int>()           // entity_id -> entity_category (ec: 0 config, 1 diagnostic)
@@ -84,7 +85,7 @@ object Registry {
 
     private fun loadAll(c: HaClient, snap: JSONObject, done: (Boolean) -> Unit) {
         val trs = JSONObject()
-        var pending = 4
+        var pending = 5
         fun step() {
             if (--pending != 0) return
             snap.put("tr", trs)
@@ -120,6 +121,13 @@ object Registry {
         }
         c.request(JSONObject().put("type", "config/area_registry/list")) { ok, msg ->
             snap.put("areas", (if (ok) msg.optJSONArray("result") else null) ?: org.json.JSONArray())
+            step()
+        }
+        c.request(JSONObject().put("type", "config/floor_registry/list")) { ok, msg ->
+            val out = org.json.JSONArray()
+            (if (ok) msg.optJSONArray("result") else null)?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { fl ->
+                out.put(JSONObject().put("floor_id", fl.optString("floor_id")).put("name", fl.optString("name")).put("level", fl.opt("level") ?: JSONObject.NULL)) } }
+            snap.put("floors", out)
             step()
         }
     }
@@ -162,7 +170,7 @@ object Registry {
         if (withLanguage) applyLanguage(snap)
         entityName.clear(); entityDevice.clear(); entityArea.clear(); platform.clear(); transKey.clear()
         precision.clear(); hidden.clear(); category.clear(); deviceName.clear(); deviceArea.clear(); serviceDevices.clear()
-        areaName.clear(); areaInfo.clear(); tr.clear(); entityLabels.clear(); deviceLabels.clear()
+        areaName.clear(); areaInfo.clear(); floorInfo.clear(); tr.clear(); entityLabels.clear(); deviceLabels.clear()
         snap.optJSONArray("entities")?.let { a ->
             for (i in 0 until a.length()) {
                 val e = a.optJSONObject(i) ?: continue
@@ -196,6 +204,7 @@ object Registry {
                 areaInfo[ar.optString("area_id")] = ar
             }
         }
+        snap.optJSONArray("floors")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { floorInfo += it } }
         snap.optJSONObject("tr")?.let { t -> val it = t.keys(); while (it.hasNext()) { val k = it.next(); tr[k] = t.optString(k) } }
         loaded = true
     }
@@ -251,6 +260,10 @@ object Registry {
     @Synchronized fun entitiesInArea(areaId: String): List<String> = entityName.keys.filter { areaIdOf(it) == areaId }
     fun areaEntry(areaId: String): JSONObject? = areaInfo[areaId]
     @Synchronized fun areaEntries(): List<JSONObject> = areaInfo.values.toList()
+    /** Etage eines Bereichs (floor_id der Bereichsregistry), null ohne Etage. */
+    fun floorOf(areaId: String?): String? = areaId?.let { areaInfo[it] }?.optString("floor_id")?.takeIf { it.isNotEmpty() && it != "null" }
+    /** Etagen in HA-Reihenfolge (Liste der Etagenregistry). */
+    @Synchronized fun floorEntries(): List<JSONObject> = floorInfo.toList()
     /** get_config: location_name und currency (für Energiekarten). */
     @Volatile private var locationName: String? = null
     @Volatile var currency: String? = null; private set

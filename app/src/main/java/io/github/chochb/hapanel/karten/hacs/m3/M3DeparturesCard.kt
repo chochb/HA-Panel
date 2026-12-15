@@ -23,7 +23,7 @@ import kotlin.math.roundToInt
  */
 object M3DeparturesCard : CardType {
     override val types = setOf("custom:m3-departures-card")
-    override val specs = mapOf("custom:m3-departures-card" to """{"keys": ["card_background", "card_version", "corners", "detail_mode", "entities", "entity", "exclude_destinations", "fields", "glass_background", "hero_time_format", "hide_unreachable", "icon", "layout", "lines", "max", "name", "now_threshold", "radius", "secondary_text_color", "show_delay", "show_header", "show_hero", "show_notes", "show_platform", "source", "text_color", "time_format", "types", "walking_time"]}""")
+    override val specs = mapOf("custom:m3-departures-card" to """{"keys": ["card_background", "card_version", "corners", "detail_mode", "detail_options", "entities", "entity", "exclude_destinations", "fields", "glass_background", "hero_time_format", "hide_unreachable", "icon", "layout", "line", "line_color", "line_type", "lines", "max", "name", "now_threshold", "radius", "secondary_text_color", "show_arrival_options", "show_delay", "show_header", "show_hero", "show_notes", "show_platform", "source", "text_color", "time_format", "types", "walking_time"], "partial": {"show_arrival_options": {"en": "Arrival stops and times are not shown yet", "de": "Ankunftshalte und -zeiten werden noch nicht gezeigt"}}}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -151,7 +151,8 @@ object M3DeparturesCard : CardType {
     private fun detect(item: JSONObject): String? =
         PRESETS.entries.filter { (_, p) -> p.signature.all { item.has(it) } }.maxByOrNull { it.value.signature.size }?.key
 
-    class Source(val source: String, val fields: JSONObject?, val walk: Int?)
+    /** line/lineColor/lineType: Ersatzwerte für Sensoren ohne Linie (IDFM), m3-cards 2.18 (#127); je Halt vor Karte. */
+    class Source(val source: String, val fields: JSONObject?, val walk: Int?, val line: String? = null, val lineColor: Int? = null, val lineType: String? = null)
 
     private fun keysFor(field: String, preset: String?, fields: JSONObject?): List<String> {
         val own = strList(fields?.opt(field))
@@ -163,7 +164,7 @@ object M3DeparturesCard : CardType {
     private fun read(item: JSONObject, entity: String, i: Int, now: Long, preset: String?, src: Source, state: String? = null, unit: String? = null): Departure? {
         fun get(f: String): Any? { for (k in keysFor(f, preset, src.fields)) { val v = readPath(item, k); if (v != null && v != "" && v != JSONObject.NULL) return v }; return null }
         val secs = src.fields?.optString("delay_unit")?.takeIf { it.isNotEmpty() }?.let { it == "s" } ?: (preset?.let { PRESETS[it]?.delayS } ?: false)
-        val line = asText(get("line")) ?: ""
+        val line = asText(get("line")) ?: src.line ?: ""
         val dest = asText(get("destination")) ?: ""
         var expected = parseTime(get("time"), now)
         var planned = parseTime(get("planned_time"), now)
@@ -182,8 +183,8 @@ object M3DeparturesCard : CardType {
         val exp = expected ?: return null
         if (line.isEmpty() && dest.isEmpty()) return null
         val walkRaw = asText(get("walking_time"))?.toDoubleOrNull()
-        return Departure("$entity|$line|$dest|${planned ?: exp}|$i", entity, line, transitType(get("type"), line), dest, exp, planned, delay,
-            asText(get("platform")), asText(get("planned_platform")), asBool(get("cancelled")), M3.color(asText(get("color"))), M3.color(asText(get("text_color"))),
+        return Departure("$entity|$line|$dest|${planned ?: exp}|$i", entity, line, transitType(get("type") ?: src.lineType, line), dest, exp, planned, delay,
+            asText(get("platform")), asText(get("planned_platform")), asBool(get("cancelled")), M3.color(asText(get("color"))) ?: src.lineColor, M3.color(asText(get("text_color"))),
             asNotes(get("notes")), src.walk ?: walkRaw?.takeIf { it > 0 }?.roundToInt(), asText(get("stop")))
     }
 
@@ -238,7 +239,8 @@ object M3DeparturesCard : CardType {
             (card.optJSONArray("entities")?.let { a -> (0 until a.length()).map { val o = a.opt(it); if (o is JSONObject) o else JSONObject().put("entity", o.toString()) } } ?: emptyList()))
             .filter { it.optString("entity").isNotEmpty() }
         fun srcOf(s: JSONObject) = Source(M3.str(s, "source") ?: M3.str(card, "source") ?: "auto", s.optJSONObject("fields") ?: card.optJSONObject("fields"),
-            (s.opt("walking_time") ?: card.opt("walking_time"))?.let { (it as? Number)?.toInt() ?: it.toString().toIntOrNull() }?.takeIf { it > 0 })
+            (s.opt("walking_time") ?: card.opt("walking_time"))?.let { (it as? Number)?.toInt() ?: it.toString().toIntOrNull() }?.takeIf { it > 0 },
+            M3.str(s, "line") ?: M3.str(card, "line"), M3.color(s.opt("line_color") ?: card.opt("line_color")), M3.str(s, "line_type") ?: M3.str(card, "line_type"))
         fun friendly(id: String) = p.state(id)?.attrs?.optString("friendly_name")?.takeIf { it.isNotEmpty() }
         fun stopName(d: Departure, cardName: Boolean = true): String = (if (cardName) M3.str(card, "name") else null)
             ?: stops.firstOrNull { it.optString("entity") == d.entity }?.let { M3.str(it, "name") } ?: d.stop ?: friendly(d.entity) ?: M3.t(ctx, "departures_default_name")

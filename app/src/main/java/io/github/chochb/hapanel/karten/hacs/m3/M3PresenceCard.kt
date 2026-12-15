@@ -16,7 +16,7 @@ import org.json.JSONObject
  */
 object M3PresenceCard : CardType {
     override val types = setOf("custom:m3-presence-card")
-    override val specs = mapOf("custom:m3-presence-card" to """{"keys": ["animation", "auto_discover", "card_background", "card_version", "corners", "detail_mode", "entities", "exclude_entities", "exclude_label", "frameless", "glass_background", "hold_action", "home_color", "home_zone", "icon", "include_area", "include_label", "layout", "map_height", "map_max_zoom", "map_zoom", "name", "not_home_color", "person_actions", "person_popups", "presence_tint_opacity", "radius", "secondary_text_color", "shape_by_state", "show_distance", "show_map", "show_since", "sort", "tap_action", "text_color", "unknown_color", "zone_color", "zone_colors"]}""")
+    override val specs = mapOf("custom:m3-presence-card" to """{"keys": ["animation", "auto_discover", "card_background", "card_version", "corners", "detail_mode", "detail_options", "entities", "exclude_area", "exclude_entities", "exclude_floor", "exclude_label", "frameless", "glass_background", "hold_action", "home_color", "home_zone", "icon", "include_area", "include_floor", "include_label", "layout", "map_height", "map_max_zoom", "map_zoom", "name", "not_home_color", "person_actions", "person_popups", "presence_tint_opacity", "radius", "secondary_text_color", "shape_by_state", "show_distance", "show_map", "show_since", "sort", "tap_action", "text_color", "unknown_color", "zone_color", "zone_colors"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -146,9 +146,9 @@ object M3PresenceCard : CardType {
                 override fun onViewDetachedFromWindow(v: View) { tokens.values.forEach { p.client?.unsubscribe(it) }; tokens.clear() } })
             M3.templateList(p, "{{ states.person | map(attribute='entity_id') | list | tojson }}") { a -> f.post {
                 val exc = card.optJSONArray("exclude_entities")?.let { x -> (0 until x.length()).map { x.optString(it) } }?.toSet() ?: emptySet()
-                val inc = card.optJSONArray("include_area")?.let { x -> (0 until x.length()).map { x.optString(it) } }?.takeIf { it.isNotEmpty() }
+                val af = M3AreaFloor.of(card)
                 val lab = M3.labelFilter(card)
-                discovered = (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() && it !in exc && !Registry.isHidden(it) && (inc == null || Registry.areaIdOf(it) in inc) && lab(it) }
+                discovered = (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() && it !in exc && !Registry.isHidden(it) && af.passes(Registry.areaIdOf(it)) && lab(it) }
                 for (id in discovered) if (id !in tokens && p.state(id) == null) p.client?.watch(id) { f.post { render() } }?.takeIf { it >= 0 }?.let { tokens[id] = it }
                 bindAll(); render() } }
         }

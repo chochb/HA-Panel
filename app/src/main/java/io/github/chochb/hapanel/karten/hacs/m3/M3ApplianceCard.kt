@@ -14,7 +14,7 @@ import org.json.JSONObject
  */
 object M3ApplianceCard : CardType {
     override val types = setOf("custom:m3-appliance-card")
-    override val specs = mapOf("custom:m3-appliance-card" to """{"keys": ["accent_color", "accent_opacity", "active_fill", "animation", "attribute", "buttons", "buttons[]", "card_background", "card_version", "cards", "chip_style", "chips", "chips[]", "collapse_blocks", "collapse_memory", "collapse_state_entity", "collapsible", "corners", "default_collapsed", "detail_mode", "done_states", "entity", "finish_action", "finish_label", "fold_when_idle", "glass_background", "icon", "idle_states", "layout", "name", "name_wrap", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_on_start", "notify_service", "notify_start_message", "notify_time", "notify_title", "notify_weekday", "popup", "progress", "progress.color", "progress.label", "progress.percentage_entity", "progress.remaining_entity", "radius", "scroll_duration", "scroll_on_expand", "secondary_text_color", "selects", "selects[]", "shape_by_state", "show_end_time", "sliders", "sliders[]", "states", "tap_action", "text_color", "tile_appearance", "wave_style"]}""")
+    override val specs = mapOf("custom:m3-appliance-card" to """{"keys": ["accent_color", "accent_opacity", "active_fill", "animation", "attribute", "buttons", "buttons[]", "card_background", "card_version", "cards", "chip_style", "chips", "chips[]", "collapse_blocks", "collapse_memory", "collapse_state_entity", "collapsible", "corners", "default_collapsed", "detail_mode", "detail_options", "done_states", "entity", "finish_action", "finish_label", "fold_when_idle", "glass_background", "icon", "idle_states", "layout", "name", "name_wrap", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_on_start", "notify_service", "notify_start_message", "notify_time", "notify_title", "notify_weekday", "popup", "progress", "progress.color", "progress.done_at_full", "progress.label", "progress.percentage_entity", "progress.remaining_entity", "radius", "scroll_duration", "scroll_on_expand", "secondary_text_color", "selects", "selects[]", "shape_by_state", "show_end_time", "sliders", "sliders[]", "states", "tap_action", "text_color", "tile_appearance", "wave_style"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -115,7 +115,8 @@ object M3ApplianceCard : CardType {
             val unavailable = !tile && (raw == "unavailable" || raw == "unknown") && System.currentTimeMillis() - (st!!.lc * 1000).toLong() > 90_000
             val idle = (card.optJSONArray("idle_states")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: IDLE).any { it.equals(raw, true) }
             val pr = if (idle) null else progress()
-            val doneByPr = pr != null && (pr.first ?: 0.0) >= 100 && (pr.second == null || pr.second!! <= 2)
+            // progress.done_at_full: false = bei 100 % entscheidet der Zustand (m3-cards 2.18, WashData-Schätzung)
+            val doneByPr = card.optJSONObject("progress")?.optBoolean("done_at_full", true) != false && pr != null && (pr.first ?: 0.0) >= 100 && (pr.second == null || pr.second!! <= 2)
             var r = rule(raw)
             if (doneByPr) card.optJSONArray("states")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.firstOrNull { it.optString("value").lowercase() in DONE } }?.let { r = it }
             val done = (card.optJSONArray("done_states")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: DONE).any { it.equals(raw, true) }

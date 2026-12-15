@@ -16,7 +16,7 @@ import java.util.Calendar
  */
 object M3TariffCard : CardType {
     override val types = setOf("custom:m3-tariff-card")
-    override val specs = mapOf("custom:m3-tariff-card" to """{"keys": ["accent_color", "active_tariff", "active_until", "animation", "card_background", "card_version", "collection_key", "corners", "currency", "detail_mode", "glass_background", "history_days", "icon", "notify_advance", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_tariffs", "notify_time", "notify_title", "notify_weekday", "period", "radius", "schedule", "secondary_text_color", "show_history", "tariffs", "text_color", "title"]}""")
+    override val specs = mapOf("custom:m3-tariff-card" to """{"keys": ["accent_color", "active_tariff", "active_until", "animation", "card_background", "card_version", "collection_key", "corners", "currency", "detail_mode", "detail_options", "glass_background", "history_days", "icon", "notify_advance", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_tariffs", "notify_time", "notify_title", "notify_weekday", "period", "radius", "schedule", "secondary_text_color", "show_history", "tariffs", "text_color", "title"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
     private const val DAY = 86_400_000L

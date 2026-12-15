@@ -64,13 +64,31 @@ object M3Held {
  */
 object M3OpeningsCard : CardType {
     override val types = setOf("custom:m3-openings-card")
-    override val specs = mapOf("custom:m3-openings-card" to """{"keys": ["animation", "auto_discover", "card_background", "card_version", "cold_below", "color_closed", "color_open", "color_warn", "corners", "detail_mode", "entities", "exclude_entities", "exclude_label", "glass_background", "haptics", "icon", "include_area", "include_label", "max_chips", "outdoor_temperature", "radius", "secondary_text_color", "show_chips_when_closed", "tap_action", "text_color", "title", "warn_after_minutes"]}""")
+    override val specs = mapOf("custom:m3-openings-card" to """{"keys": ["animation", "auto_discover", "card_background", "card_version", "cold_below", "color_closed", "color_open", "color_warn", "corners", "cover_open_above", "detail_mode", "detail_options", "entities", "exclude_area", "exclude_entities", "exclude_floor", "exclude_label", "glass_background", "haptics", "icon", "include_area", "include_covers", "include_floor", "include_label", "max_chips", "outdoor_temperature", "radius", "secondary_text_color", "show_chips_when_closed", "tap_action", "text_color", "title", "warn_after_minutes"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
     private val ICONS = mapOf("window" to ("mdi:window-open-variant" to "mdi:window-closed-variant"), "door" to ("mdi:door-open" to "mdi:door-closed"),
         "garage_door" to ("mdi:garage-open-variant" to "mdi:garage-variant"), "opening" to ("mdi:square-rounded-outline" to "mdi:square-rounded"))
-    fun icon(dc: String?, open: Boolean) = (ICONS[dc ?: ""] ?: ICONS["window"]!!).let { if (open) it.first else it.second }
+    /** Abdeckungen wie Fenster/Türen (m3-cards 2.18, shared/openings.ts): Klasse → Aussehen; andere Klassen (shutter, blind …) als Rollladen, ohne Klasse Fenster. */
+    private val COVER_CLASS = mapOf("garage" to "garage_door", "gate" to "garage_door", "door" to "door", "window" to "window")
+
+    /** open/closed/missing; Abdeckung mit Position offen über cover_open_above %, sonst nach Zustand (#137). */
+    fun status(id: String, st: EntityState?, coverOpenAbove: Double): String {
+        if (st != null && id.startsWith("cover.")) {
+            val pos = st.attrs.opt("current_position").let { (it as? Number)?.toDouble() ?: (it as? String)?.toDoubleOrNull() }
+            if (pos != null && !pos.isNaN()) return if (pos > coverOpenAbove) "open" else "closed"
+            return when (st.state) { "closed" -> "closed"; "open", "opening", "closing" -> "open"; else -> "missing" }
+        }
+        return when (st?.state) { "on" -> "open"; "off" -> "closed"; else -> "missing" }
+    }
+
+    /** Wie openingIcon: Abdeckungsklassen garage/gate/door/window wie ihr Gegenstück, übrige (shutter, blind …) als Rollladen (#137). */
+    fun icon(dc: String?, open: Boolean): String {
+        var c = dc
+        if (c != null && c !in ICONS) c = COVER_CLASS[c] ?: return if (open) "mdi:window-shutter-open" else "mdi:window-shutter"
+        return (ICONS[c ?: ""] ?: ICONS["window"]!!).let { if (open) it.first else it.second }
+    }
 
     class Row(val cfg: JSONObject, val id: String, val name: String, val status: String, val since: Long?, val older: Boolean, val dc: String?)
 
@@ -103,11 +121,13 @@ object M3OpeningsCard : CardType {
         }
         fun rows(): List<Row> = entries().map { e ->
             val id = e.optString("entity"); val st = p.state(id)
-            val status = when (st?.state) { "on" -> "open"; "off" -> "closed"; else -> "missing" }
+            val status = status(id, st, card.optDouble("cover_open_above", 0.0))
             val lc = st?.let { (it.lc * 1000).toLong() }?.takeIf { it > 0 }
             val h = history[id]?.takeIf { historyKey.contains("$id|${st?.state}|${st?.lc}") }
             val (since, older) = when { h?.older == true -> null to true; h?.at != null && (lc == null || h.at <= lc) -> h.at to false; else -> lc to false }
-            Row(e, id, M3.str(e, "name") ?: st?.attrs?.optString("friendly_name")?.takeIf { it.isNotEmpty() } ?: id, status, since, older, st?.attrs?.optString("device_class"))
+            val dc = st?.attrs?.optString("device_class")?.takeIf { it.isNotEmpty() && it != "null" }
+            Row(e, id, M3.str(e, "name") ?: st?.attrs?.optString("friendly_name")?.takeIf { it.isNotEmpty() } ?: id, status, since, older,
+                dc)
         }
 
         render = {
@@ -196,11 +216,20 @@ object M3OpeningsCard : CardType {
         fun bindAll() { for (e in entries()) p.bind(e.optString("entity")) { render(); fetchHistory() } }
         M3.str(card, "outdoor_temperature")?.let { p.bind(it) { render() } }
         if (auto) M3.discoverByClass(p, f, setOf("binary_sensor"), setOf("door", "window", "opening", "garage_door")) { ids ->
-            val inc = card.optJSONArray("include_area")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
+            val af = M3AreaFloor.of(card)
             val exc = card.optJSONArray("exclude_entities")?.let { a -> (0 until a.length()).map { a.optString(it) } }?.toSet() ?: emptySet()
             val lab = M3.labelFilter(card)
-            discovered = ids.filter { it !in exc && !Registry.isHidden(it) && (inc.isEmpty() || Registry.areaIdOf(it) in inc) && lab(it) }
-            bindAll(); render(); fetchHistory()
+            fun take(covers: List<String>) {
+                discovered = (ids + covers).filter { it !in exc && !Registry.isHidden(it) && af.passes(Registry.areaIdOf(it)) && lab(it) }
+                bindAll(); render(); fetchHistory()
+            }
+            // include_covers (m3-cards 2.18, discoverOpeningCovers): jede Abdeckung mit Zustand, in Zustandsreihenfolge
+            if (!M3.bool(card, "include_covers", false)) take(emptyList())
+            else M3MultiGraphCard.allStates(p) { arr ->
+                val covers = arr?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("entity_id")?.takeIf { id -> id.startsWith("cover.") } } }
+                    ?: Registry.idsIn(setOf("cover")).sorted()
+                f.post { take(covers) }
+            }
         }
         bindAll(); render(); fetchHistory()
         val tick = object : Runnable { override fun run() { if (f.isAttachedToWindow) render(); f.postDelayed(this, 60_000) } }

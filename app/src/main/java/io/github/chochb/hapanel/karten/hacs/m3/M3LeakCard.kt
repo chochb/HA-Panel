@@ -15,7 +15,7 @@ import org.json.JSONObject
  */
 object M3LeakCard : CardType {
     override val types = setOf("custom:m3-leak-card")
-    override val specs = mapOf("custom:m3-leak-card" to """{"keys": ["accent_color", "ack_entity", "alarm_color", "animation", "auto_discover", "battery_critical", "battery_warn", "card_background", "card_version", "collapse_ok", "confirm_shutoff", "corners", "detail_mode", "exclude_entities", "exclude_label", "glass_background", "icon", "include_area", "include_label", "last_test_entity", "max_visible", "name", "name_strip", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "radius", "secondary_text_color", "sensors", "siren_entity", "stale_check", "stale_color", "stale_hours", "test_interval_days", "text_color", "valve_entity"]}""")
+    override val specs = mapOf("custom:m3-leak-card" to """{"keys": ["accent_color", "ack_entity", "alarm_color", "animation", "auto_discover", "battery_critical", "battery_warn", "card_background", "card_version", "collapse_ok", "confirm_shutoff", "corners", "detail_mode", "detail_options", "exclude_area", "exclude_entities", "exclude_floor", "exclude_label", "glass_background", "icon", "include_area", "include_floor", "include_label", "last_test_entity", "max_visible", "name", "name_strip", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "radius", "secondary_text_color", "sensors", "siren_entity", "stale_check", "stale_color", "stale_hours", "test_interval_days", "text_color", "valve_entity"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -163,7 +163,7 @@ object M3LeakCard : CardType {
         fun bindAll() { for (s in sensors()) for (id in listOfNotNull(s.id, s.battery)) if (bound.add(id)) p.bind(id) { render() }
             listOfNotNull(M3.str(card, "valve_entity"), M3.str(card, "last_test_entity")).forEach { if (bound.add(it)) p.bind(it) { render() } } }
         if (manual.isEmpty() && card.optBoolean("auto_discover", true)) {
-            val inc = card.optJSONArray("include_area")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
+            val af = M3AreaFloor.of(card)
             val exc = card.optJSONArray("exclude_entities")?.let { a -> (0 until a.length()).map { a.optString(it) } }?.toSet() ?: emptySet()
             val tpl = "{% set ns=namespace(o=[]) %}{% for s in states.binary_sensor | selectattr('attributes.device_class','defined') | selectattr('attributes.device_class','eq','moisture') %}" +
                 "{% set d = device_id(s.entity_id) %}{% set b = (device_entities(d) | select('match','sensor[.]') | select('is_state_attr','device_class','battery') | list | first) if d else none %}" +
@@ -174,7 +174,7 @@ object M3LeakCard : CardType {
                 override fun onViewDetachedFromWindow(v: View) { tokens.values.forEach { p.client?.unsubscribe(it) }; tokens.clear() } })
             M3.templateList(p, tpl) { a -> f.post {
                 val lab = M3.labelFilter(card)
-                discovered = (0 until a.length()).mapNotNull { a.optJSONArray(it) }.filter { it.optString(0) !in exc && !Registry.isHidden(it.optString(0)) && (inc.isEmpty() || it.optString(3) in inc) && lab(it.optString(0)) }.map {
+                discovered = (0 until a.length()).mapNotNull { a.optJSONArray(it) }.filter { it.optString(0) !in exc && !Registry.isHidden(it.optString(0)) && af.passes(it.optString(3).ifEmpty { null }) && lab(it.optString(0)) }.map {
                     val area = it.optString(2); val nm = stripName(it.optString(1))
                     Sensor(it.optString(0), if (area.isNotEmpty()) "$area · $nm" else nm, null, it.optString(4).ifEmpty { null }) }
                 for (s in discovered) for (id in listOfNotNull(s.id, s.battery)) if (id !in tokens && p.state(id) == null) p.client?.watch(id) { f.post { render() } }?.takeIf { it >= 0 }?.let { tokens[id] = it }

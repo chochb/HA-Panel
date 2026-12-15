@@ -25,7 +25,7 @@ import kotlin.math.min
  */
 object M3CheckinCard : CardType {
     override val types = setOf("custom:m3-checkin-card")
-    override val specs = mapOf("custom:m3-checkin-card" to """{"keys": ["active_fill", "animation", "button_label_in", "button_label_out", "card_background", "card_version", "checkin_action", "checkout_action", "color", "color_checkout", "color_off", "confirm", "corners", "detail_mode", "entity", "glass_background", "haptics", "home_state", "icon", "icon_in", "icon_off", "icon_out", "label_in", "label_out", "name", "optimistic_timeout", "radius", "secondary_text_color", "shape_by_state", "show_people", "since_entity", "state_on", "status_in", "status_out", "style", "swipe_label_in", "swipe_label_out", "tap_action", "text_color", "user_entity_map"]}""")
+    override val specs = mapOf("custom:m3-checkin-card" to """{"keys": ["active_fill", "animation", "button_label_in", "button_label_out", "card_background", "card_version", "checkin_action", "checkout_action", "color", "color_checkout", "color_off", "confirm", "corners", "detail_mode", "detail_options", "entity", "glass_background", "haptics", "home_state", "icon", "icon_in", "icon_off", "icon_out", "label_in", "label_out", "name", "optimistic_timeout", "radius", "secondary_text_color", "shape_by_state", "show_people", "since_entity", "state_on", "status_in", "status_out", "style", "swipe_label_in", "swipe_label_out", "tap_action", "text_color", "user_entity_map"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 

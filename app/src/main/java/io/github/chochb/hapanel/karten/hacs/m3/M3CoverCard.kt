@@ -29,8 +29,8 @@ import kotlin.math.sin
 object M3CoverCard : CardType {
     override val types = setOf("custom:m3-cover-card", "custom:m3-cover-card-mini")
     override val specs = mapOf(
-        "custom:m3-cover-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "button_layout", "card_background", "card_version", "corners", "detail_mode", "device_class", "down_entity", "entities", "entity", "entity_type", "glass_background", "icon", "invert_position", "mode", "name", "preview_style", "radius", "row_tap_action", "secondary_text_color", "shape_by_state", "show_master", "show_preview", "slider_style", "stop_entity", "text_color", "tilt_step", "travel_time", "up_entity"]}""",
-        "custom:m3-cover-card-mini" to """{"keys": ["button_layout", "card_version", "detail_mode", "device_class", "down_entity", "entities", "entity", "entity_type", "invert_position", "mode", "name", "preview_style", "row_tap_action", "shape_by_state", "show_master", "show_preview", "slider_style", "stop_entity", "tilt_step", "travel_time", "up_entity"]}""")
+        "custom:m3-cover-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "button_layout", "card_background", "card_version", "chip_style", "chips", "corners", "detail_mode", "detail_options", "device_class", "down_entity", "entities", "entity", "entity_type", "glass_background", "icon", "icon_attribute", "icon_entity", "icon_states", "invert_position", "mode", "name", "preview_style", "radius", "row_tap_action", "secondary_text_color", "shape_by_state", "show_master", "show_preview", "show_since", "slider_style", "stop_entity", "text_color", "tile_appearance", "tilt_step", "travel_time", "up_entity"], "partial": {"tile_appearance": {"en": "Chip tiles always use the automatic look", "de": "Chip-Kacheln immer im automatischen Aussehen"}}}""",
+        "custom:m3-cover-card-mini" to """{"keys": ["button_layout", "card_version", "chip_style", "chips", "detail_mode", "device_class", "down_entity", "entities", "entity", "entity_type", "icon_attribute", "icon_entity", "icon_states", "invert_position", "mode", "name", "preview_style", "row_tap_action", "shape_by_state", "show_master", "show_preview", "show_since", "slider_style", "stop_entity", "tile_appearance", "tilt_step", "travel_time", "up_entity"], "partial": {"tile_appearance": {"en": "Chip tiles always use the automatic look", "de": "Chip-Kacheln immer im automatischen Aussehen"}}}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -289,13 +289,41 @@ object M3CoverCard : CardType {
         slider.onMove = { v -> cur?.let { m -> h.sub.text = "${M3.t(ctx, "cover_status_open")} · $v %"; chip.text = "$v %"; preview.set(100 - v, false, previewStyle()) } }
         slider.onCommit = { v -> cur?.let { setPos(it, v) } }
 
+        // icon_states / icon_entity / icon_attribute (m3-cards 2.18, #156): Kopf-Icon und seine Farbe nach Zustand; die
+        // Bedienelemente behalten den Akzent. Ohne eigene Entität (Schalterpaar) nur mit icon_entity.
+        fun iconRule(): JSONObject? {
+            val rules = card.optJSONArray("icon_states")?.takeIf { it.length() > 0 } ?: return null
+            val own = if (!pair) M3.str(card, "entity") else null
+            val eid = M3.str(card, "icon_entity") ?: own ?: return null
+            val st = p.state(eid) ?: return null
+            val attr = M3.str(card, "icon_attribute")
+            var raw = if (attr != null) st.attrs.opt(attr)?.takeIf { it != JSONObject.NULL }?.toString() ?: return null else st.state
+            if (attr == "current_position" && eid == own && M3.bool(card, "invert_position", false)) raw.toDoubleOrNull()?.let { raw = (100 - Math.round(it)).toString() }
+            return M3StateRules.find(rules, raw)
+        }
+        // show_since (#139): „Geschlossen · seit 12:00“ – heute Uhrzeit, innerhalb einer Woche Wochentag, sonst Datum
+        fun since(m: Model): String? {
+            if (!M3.bool(card, "show_since", false) || !m.available || !m.known || m.state == "opening" || m.state == "closing") return null
+            val lc = p.state(m.entity)?.lc?.takeIf { it > 0 } ?: return null
+            val then = (lc * 1000).toLong()
+            val day = java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis
+            val hm = if (M3.use12h(card, ctx)) "hh:mm a" else "HH:mm"
+            val fmt = when { then >= day -> hm; then >= day - 6 * 86_400_000L -> "EEE $hm"; else -> "d. MMM" }
+            return M3.t(ctx, "lock_since", "time" to java.text.SimpleDateFormat(fmt, I18n.locale).format(java.util.Date(then)))
+        }
+        // chips (#155): Werte und Tasten am Fuß der Karte wie bei der Gerätekarte
+        val chipBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        val chipCfg = M3.objs(card.optJSONArray("chips"))
         rebind = {
             val m = model(card)
             if (m == null) { h.bind("mdi:alert-circle", M3.ALERT, 20f, mainId, M3.t(ctx, "cover_status_unavailable")) }
             else {
                 cur = m
-                h.bind(m.icon, accent, 20f, m.name, status(m), if (M3.bool(card, "shape_by_state", false)) m.available && isOpen(m) else null)
-                val ink = M3.ink(accent, M3.tint(accent, 20f))
+                val rule = iconRule()
+                val iconAccent = rule?.let { M3.color(it.opt("color")) } ?: accent
+                h.bind(M3.str(rule ?: JSONObject(), "icon") ?: m.icon, iconAccent, 20f, m.name, listOfNotNull(status(m), since(m)).joinToString(" · "),
+                    if (M3.bool(card, "shape_by_state", false)) m.available && isOpen(m) else null)
+                val ink = M3.ink(iconAccent, M3.tint(iconAccent, 20f))
                 val pos = if (slider.isDragging) slider.value else m.position
                 chip.visibility = if (m.position != null) View.VISIBLE else View.GONE
                 chip.text = "$pos %"; chip.background = M3.rounded(M3.mix(M3.surface, ink, 0.2f), 15f, ctx); chip.setTextColor(ink)
@@ -317,8 +345,11 @@ object M3CoverCard : CardType {
                 tB.bind(if (hasSet) "mdi:plus" else "mdi:menu-up", false, true, btnFill, accent, textInk)
             }
         }
-        val ids = listOfNotNull(M3.str(card, "entity"), M3.str(card, "up_entity"), M3.str(card, "down_entity"))
-        ids.forEach { p.bind(it) { rebind() } }
+        if (chipCfg.isNotEmpty()) { f.add(chipBox, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(10) })
+            val inner = rebind
+            rebind = { inner(); chipBox.removeAllViews(); M3ApplianceCard.infoChips(p, card, chipCfg, accent)?.let { chipBox.addView(it) }; chipBox.visibility = if (chipBox.childCount > 0) View.VISIBLE else View.GONE } }
+        val ids = listOfNotNull(M3.str(card, "entity"), M3.str(card, "up_entity"), M3.str(card, "down_entity"), M3.str(card, "icon_entity")) + chipCfg.mapNotNull { M3.str(it, "entity") }
+        ids.distinct().forEach { p.bind(it) { rebind() } }
         return f
     }
 

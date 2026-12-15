@@ -22,7 +22,7 @@ import org.json.JSONObject
  */
 object M3TodoCard : CardType {
     override val types = setOf("custom:m3-todo-card")
-    override val specs = mapOf("custom:m3-todo-card" to """{"keys": ["accent_color", "accent_opacity", "add_position", "animation", "card_background", "card_version", "corners", "detail_mode", "entities", "entity", "exclude_area", "exclude_entities", "exclude_labels", "glass_background", "group_by_category", "icon", "include_area", "include_labels", "max_quick_add", "name", "prevent_duplicates", "quick_add", "quick_add_mode", "radius", "reorderable", "secondary_text_color", "show_clear_completed", "show_completed", "text_color"]}""")
+    override val specs = mapOf("custom:m3-todo-card" to """{"keys": ["accent_color", "accent_opacity", "add_position", "animation", "card_background", "card_version", "corners", "detail_mode", "entities", "entity", "exclude_area", "exclude_entities", "exclude_floor", "exclude_labels", "glass_background", "group_by_category", "icon", "include_area", "include_floor", "include_labels", "max_quick_add", "name", "prevent_duplicates", "quick_add", "quick_add_mode", "radius", "reorderable", "secondary_text_color", "show_clear_completed", "show_completed", "text_color"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -41,9 +41,8 @@ object M3TodoCard : CardType {
         val named = strs("entities").let { l -> val e = M3.str(card, "entity"); if (l.isEmpty()) listOfNotNull(e) else (l + listOfNotNull(e)).distinct() }
         fun lists(): List<String> {
             if (named.isNotEmpty()) return named
-            val exc = strs("exclude_entities").toSet(); val incA = strs("include_area").toSet(); val excA = strs("exclude_area").toSet()
-            return Registry.idsIn(setOf("todo")).filter { id -> id !in exc && !Registry.isHidden(id) &&
-                (incA.isEmpty() || Registry.areaIdOf(id) in incA) && Registry.areaIdOf(id) !in excA }
+            val exc = strs("exclude_entities").toSet(); val af = M3AreaFloor.of(card)
+            return Registry.idsIn(setOf("todo")).filter { id -> id !in exc && !Registry.isHidden(id) && af.passes(Registry.areaIdOf(id)) }
                 .sortedBy { (p.state(it)?.attrs?.optString("friendly_name") ?: it).lowercase() }
         }
         val choiceId = if (named.isNotEmpty()) named.joinToString("|") else "*"

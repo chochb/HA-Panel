@@ -27,7 +27,7 @@ import kotlin.math.roundToInt
  */
 object M3ClimateOverviewCard : CardType {
     override val types = setOf("custom:m3-climate-overview-card")
-    override val specs = mapOf("custom:m3-climate-overview-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "auto_discover", "card_background", "card_version", "cold_color", "comfortable_color", "cool_color", "corners", "detail_mode", "double_tap_action", "exclude_area", "exclude_entities", "exclude_labels", "exclude_state", "collapse_memory", "collapse_state_entity", "collapsible", "default_collapsed", "glass_background", "hold_action", "hot_color", "humidity_range", "humidity_tap_action", "humidity_warn_color", "icon", "include_area", "include_entities", "include_labels", "include_state", "max_visible", "mode", "name", "name_strip", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "popup", "radius", "rooms", "scale_max", "scale_min", "secondary_text_color", "show_header", "show_humidity_trend", "show_mold_warning", "show_outlier_chip", "show_scale", "show_scale_labels", "show_trend", "sort", "tap_action", "temp_thresholds", "text_color", "tile_tap_action", "tile_tint_opacity", "warm_color"]}""")
+    override val specs = mapOf("custom:m3-climate-overview-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "auto_discover", "card_background", "card_version", "cold_color", "collapse_memory", "collapse_state_entity", "collapsible", "comfortable_color", "cool_color", "corners", "default_collapsed", "detail_mode", "detail_options", "double_tap_action", "exclude_area", "exclude_entities", "exclude_floor", "exclude_labels", "exclude_state", "glass_background", "group_by_floor", "hold_action", "hot_color", "humidity_range", "humidity_tap_action", "humidity_warn_color", "icon", "include_area", "include_entities", "include_floor", "include_labels", "include_state", "max_visible", "mode", "name", "name_strip", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "popup", "radius", "rooms", "scale_max", "scale_min", "secondary_text_color", "show_header", "show_humidity_trend", "show_mold_warning", "show_outlier_chip", "show_scale", "show_scale_labels", "show_trend", "sort", "tap_action", "temp_thresholds", "text_color", "tile_tap_action", "tile_tint_opacity", "warm_color"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -91,7 +91,7 @@ object M3ClimateOverviewCard : CardType {
     /** Wie discoverClimateRooms (shared/ha-registry.ts) über get_states in Zustandsreihenfolge. */
     fun discover(p: Panel, view: View, card: JSONObject, onRooms: (List<Disc>) -> Unit) {
         fun strs(k: String) = card.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
-        val incA = strs("include_area"); val excA = strs("exclude_area"); val incE = strs("include_entities").toSet(); val excE = strs("exclude_entities").toSet()
+        val af = M3AreaFloor.of(card); val incA = af.incA; val excA = af.excA; val incE = strs("include_entities").toSet(); val excE = strs("exclude_entities").toSet()
         val incL = strs("include_labels"); val excL = strs("exclude_labels")
         val strip = card.optJSONArray("name_strip")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: STRIP
         fun stripName(n: String): String { var o = n; for (pt in strip) o = try { o.replace(Regex(pt, RegexOption.IGNORE_CASE), "") } catch (_: Exception) { o }; return o.trim().ifEmpty { n } }
@@ -111,6 +111,7 @@ object M3ClimateOverviewCard : CardType {
                 val area = Registry.areaIdOf(id); val dev = Registry.deviceOf(id)
                 if (incA.isNotEmpty() && area !in incA && id !in incE) return
                 if (area != null && area in excA) return
+                if (id !in incE && !af.passesFloor(area)) return   // include/exclude_floor (m3-cards 2.18)
                 val labels = Registry.labelsOf(id)  // Entität + Gerät (ab 3.1b1)
                 if (incL.isNotEmpty() && labels.none { it in incL } && id !in incE) return
                 if (labels.any { it in excL }) return
@@ -259,7 +260,10 @@ object M3ClimateOverviewCard : CardType {
             val hidden = if (maxV > 0) max(0, ts.size - maxV) else 0
             val grid = M3Flow(ctx, ctx.dpi(8), ctx.dpi(8), ctx.dpi(104))
             val tapA = card.optJSONObject("tap_action") ?: if (card.optString("tile_tap_action") == "thermostat") null else null
-            for (t in vis) {
+            // group_by_floor (m3-cards 2.18): Überschrift je Etage, Räume darunter in Kartenreihenfolge
+            val groups = if (M3.bool(card, "group_by_floor", false)) M3AreaFloor.groupByFloor(vis) { t -> if (t.key.startsWith("area:")) t.key.removePrefix("area:") else Registry.areaIdOf(t.entity) } else listOf(null to vis)
+            for ((gName, gItems) in groups) { if (groups.size > 1) grid.addView(M3AreaFloor.heading(ctx, gName, sec).apply { tag = M3Flow.FULL })
+            for (t in gItems) {
                 val bg = M3.tint(t.color, 12f); val ink = M3.ink(t.color, bg, 3.0)
                 val tile = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; background = M3.rounded(bg, 18f, ctx); setPadding(ctx.dpi(9), ctx.dpi(11), ctx.dpi(9), ctx.dpi(11))
                     alpha = if (t.tempUnavail) 0.4f else 1f }
@@ -302,7 +306,7 @@ object M3ClimateOverviewCard : CardType {
                     else {
                         val pop = card.optJSONObject("popup") ?: JSONObject()
                         val sc = JSONObject(card.toString())
-                        for (k in listOf("double_tap_action", "popup", "include_area", "exclude_area", "rooms", "include_entities")) sc.remove(k)
+                        for (k in listOf("double_tap_action", "popup", "include_area", "exclude_area", "include_floor", "exclude_floor", "group_by_floor", "rooms", "include_entities")) sc.remove(k)
                         val room = JSONObject().put("name", t.name).put("temperature_entity", t.entity)
                         t.humEntity?.let { room.put("humidity_entity", it) }; t.climate?.let { room.put("climate_entity", it) }
                         sc.put("rooms", JSONArray().put(room)).put("auto_discover", false).put("sort", pop.optString("sort").ifEmpty { "name" })
@@ -318,7 +322,7 @@ object M3ClimateOverviewCard : CardType {
                     else M3.run(p, tapA, t.tap, JSONObject().put("action", "more-info"), card = card)
                 }
                 grid.addView(tile)
-            }
+            } }
             f.add(grid)
             if (hidden > 0) f.add(LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
                 background = M3.rounded(M3.tint(C.TEXT, 6f), 14f, ctx)

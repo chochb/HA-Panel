@@ -16,7 +16,7 @@ import java.util.Calendar
  */
 object M3EnergyUsageCard : CardType {
     override val types = setOf("custom:m3-energy-usage-card")
-    override val specs = mapOf("custom:m3-energy-usage-card" to """{"keys": ["animation", "battery_color", "card_background", "card_version", "collection_key", "corners", "daily_fee", "detail_mode", "export_color", "glass_background", "grid_color", "max_devices", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "period", "periods", "radius", "secondary_text_color", "show_date", "show_devices", "show_graph", "show_self_sufficiency", "show_table", "solar_color", "sources", "split_grid", "text_color", "title", "y_axis"]}""")
+    override val specs = mapOf("custom:m3-energy-usage-card" to """{"keys": ["animation", "battery_color", "card_background", "card_version", "collection_key", "corners", "daily_fee", "detail_mode", "detail_options", "export_color", "glass_background", "grid_color", "max_devices", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "period", "periods", "radius", "secondary_text_color", "show_date", "show_devices", "show_graph", "show_self_sufficiency", "show_table", "solar_color", "sources", "split_grid", "text_color", "title", "y_axis"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 

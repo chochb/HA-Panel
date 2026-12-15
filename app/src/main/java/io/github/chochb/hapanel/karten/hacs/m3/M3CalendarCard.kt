@@ -21,7 +21,7 @@ import java.util.Locale
  */
 object M3CalendarCard : CardType {
     override val types = setOf("custom:m3-calendar-card")
-    override val specs = mapOf("custom:m3-calendar-card" to """{"keys": ["accent_color", "all_day_style", "animation", "card_background", "card_version", "corners", "days_ahead", "detail_mode", "entities", "font_scale", "glass_background", "hide_past_today", "icon", "max_events", "name", "navigation_path", "radius", "secondary_text_color", "show_add_event", "show_adjacent_days", "show_calendar_filter", "show_calendar_name", "show_next_chip", "show_view_switch", "tap_action", "text_color", "view"]}""")
+    override val specs = mapOf("custom:m3-calendar-card" to """{"keys": ["accent_color", "all_day_style", "animation", "card_background", "card_version", "corners", "days_ahead", "detail_mode", "detail_options", "entities", "font_scale", "glass_background", "hide_past_today", "icon", "max_events", "name", "navigation_path", "radius", "secondary_text_color", "show_add_event", "show_adjacent_days", "show_calendar_filter", "show_calendar_name", "show_next_chip", "show_view_switch", "tap_action", "text_color", "view"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 

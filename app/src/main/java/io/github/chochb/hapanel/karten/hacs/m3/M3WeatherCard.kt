@@ -34,7 +34,7 @@ import kotlin.math.roundToInt
  */
 object M3WeatherCard : CardType {
     override val types = setOf("custom:m3-weather-card")
-    override val specs = mapOf("custom:m3-weather-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "card_background", "card_version", "chips", "condition_colors", "corners", "days", "decimals", "detail_mode", "entity", "glass_background", "gradient_color", "hours", "name", "precipitation_color", "radius", "secondary_text_color", "sensors", "show_chart", "show_clock", "show_current", "show_date", "show_days_toggle", "show_hour_labels", "show_hourly_icons", "show_hourly_temperatures", "show_sun", "show_temp_axis", "tap_action", "text_color", "time_format"]}""")
+    override val specs = mapOf("custom:m3-weather-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "card_background", "card_version", "chips", "condition_colors", "corners", "days", "decimals", "detail_mode", "detail_options", "entity", "glass_background", "gradient_color", "hours", "name", "precipitation_color", "radius", "secondary_text_color", "sensors", "show_chart", "show_clock", "show_current", "show_date", "show_days_toggle", "show_hour_labels", "show_hourly_icons", "show_hourly_temperatures", "show_sun", "show_temp_axis", "tap_action", "text_color", "time_format"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 

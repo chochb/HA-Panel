@@ -135,7 +135,7 @@ object M3Chips {
 /** custom:m3-chip-buttons-card: Reihe Chips in einer Glaskarte (Innenabstand 12) oder ohne Rahmen (frameless). */
 object M3ChipButtonsCard : CardType {
     override val types = setOf("custom:m3-chip-buttons-card")
-    override val specs = mapOf("custom:m3-chip-buttons-card" to """{"keys": ["animation", "buttons", "buttons[].color", "buttons[].double_tap_action", "buttons[].entity", "buttons[].hidden", "buttons[].hold_action", "buttons[].icon", "buttons[].inactive_color", "buttons[].interactive", "buttons[].name", "buttons[].show_name", "buttons[].show_state", "buttons[].state_colors", "buttons[].static_color", "buttons[].tap_action", "buttons[].use_entity_color", "buttons[].visible", "card_background", "card_version", "corners", "detail_mode", "frameless", "glass_background", "justify", "radius", "shape_by_state", "stretch", "wrap"]}""")
+    override val specs = mapOf("custom:m3-chip-buttons-card" to """{"keys": ["animation", "buttons", "buttons[].color", "buttons[].double_tap_action", "buttons[].entity", "buttons[].hidden", "buttons[].hold_action", "buttons[].icon", "buttons[].inactive_color", "buttons[].interactive", "buttons[].name", "buttons[].show_name", "buttons[].show_state", "buttons[].state_colors", "buttons[].static_color", "buttons[].tap_action", "buttons[].use_entity_color", "buttons[].visible", "card_background", "card_version", "corners", "detail_mode", "detail_options", "frameless", "glass_background", "justify", "radius", "shape_by_state", "stretch", "wrap"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
 
     override fun create(card: JSONObject, p: Panel): View? {
@@ -165,7 +165,7 @@ object M3ChipButtonsCard : CardType {
  */
 object M3ButtonCard : CardType {
     override val types = setOf("custom:m3-button-card")
-    override val specs = mapOf("custom:m3-button-card" to """{"keys": ["align_icons", "animation", "animations", "card_version", "chip_buttons", "chip_buttons_justify", "chip_buttons_layout", "color", "color_opacity", "corners", "detail_mode", "double_tap_action", "entity", "glass_background", "hold_action", "icon", "icon_double_tap_action", "icon_fill", "icon_hold_action", "icon_off", "icon_size", "icon_tap_action", "inactive_color", "inactive_opacity", "invert_colors", "name", "name_wrap", "radius", "shape_by_state", "show_icon_background", "show_slider", "show_state", "state_colors", "state_content", "static_color", "tap_action", "unavailable_style", "vertical"]}""")
+    override val specs = mapOf("custom:m3-button-card" to """{"keys": ["align_icons", "animation", "animations", "card_version", "chip_buttons", "chip_buttons_justify", "chip_buttons_layout", "color", "color_opacity", "corners", "detail_mode", "detail_options", "double_tap_action", "entity", "glass_background", "hold_action", "icon", "icon_double_tap_action", "icon_fill", "icon_hold_action", "icon_off", "icon_size", "icon_tap_action", "inactive_color", "inactive_opacity", "invert_colors", "name", "name_wrap", "radius", "shape_by_state", "show_icon_background", "show_slider", "show_state", "state_colors", "state_content", "static_color", "tap_action", "unavailable_style", "vertical"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(6, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(3, 1)
 

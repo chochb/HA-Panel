@@ -14,7 +14,7 @@ import org.json.JSONObject
  */
 object M3SolarBatteryCard : CardType {
     override val types = setOf("custom:m3-solar-battery-card")
-    override val specs = mapOf("custom:m3-solar-battery-card" to """{"keys": ["animation", "batteries", "battery_color", "battery_power", "battery_tap_action", "capacity_kwh", "card_background", "card_version", "charge_limit", "charge_power", "chips", "corners", "detail_mode", "discharge_power", "flow_tint_opacity", "glass_background", "hide_mppt_without_sun", "house_color", "icon", "idle_threshold_w", "invert", "kw_threshold", "mode", "mppt", "name", "output_power", "output_tap_action", "radius", "reserve", "secondary_text_color", "show_bar", "show_flow", "show_forecast", "show_mppt", "soc", "solar_color", "solar_power", "solar_tap_action", "subtitle", "tap_action", "text_color"]}""")
+    override val specs = mapOf("custom:m3-solar-battery-card" to """{"keys": ["animation", "batteries", "battery_color", "battery_power", "battery_tap_action", "capacity_kwh", "card_background", "card_version", "charge_limit", "charge_power", "chips", "corners", "detail_mode", "detail_options", "discharge_power", "flow_tint_opacity", "glass_background", "hide_mppt_without_sun", "house_color", "icon", "idle_threshold_w", "invert", "kw_threshold", "mode", "mppt", "name", "output_power", "output_tap_action", "radius", "reserve", "secondary_text_color", "show_bar", "show_flow", "show_forecast", "show_mppt", "soc", "solar_color", "solar_power", "solar_tap_action", "subtitle", "tap_action", "text_color"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 

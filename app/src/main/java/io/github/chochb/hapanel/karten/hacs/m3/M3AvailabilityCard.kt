@@ -18,7 +18,7 @@ import kotlin.math.roundToInt
  */
 object M3AvailabilityCard : CardType {
     override val types = setOf("custom:m3-availability-card")
-    override val specs = mapOf("custom:m3-availability-card" to """{"keys": ["accent_color", "animation", "card_background", "card_version", "corners", "critical_color", "critical_hours", "detail_mode", "exclude", "glass_background", "icon", "ignore_diagnostic", "include", "include_orphan_entities", "max_items", "mute_default", "notify_automation_id", "notify_back", "notify_enabled", "notify_message", "notify_minutes", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "radius", "recent_minutes", "secondary_text_color", "show_filters", "stale_hours", "stale_integrations", "text_color", "title", "warn_color"]}""")
+    override val specs = mapOf("custom:m3-availability-card" to """{"keys": ["accent_color", "animation", "card_background", "card_version", "corners", "critical_color", "critical_hours", "detail_mode", "detail_options", "exclude", "glass_background", "icon", "ignore_diagnostic", "include", "include_orphan_entities", "max_items", "mute_default", "notify_automation_id", "notify_back", "notify_enabled", "notify_message", "notify_minutes", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "radius", "recent_minutes", "secondary_text_color", "show_filters", "stale_hours", "stale_integrations", "text_color", "title", "warn_color"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 

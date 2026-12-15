@@ -21,7 +21,7 @@ import java.util.Date
  */
 object M3WasteCard : CardType {
     override val types = setOf("custom:m3-waste-card")
-    override val specs = mapOf("custom:m3-waste-card" to """{"keys": ["accent_color", "ack_entity", "animation", "auto_discover", "calendar_entity", "card_background", "card_version", "corners", "detail_mode", "entities", "glass_background", "hero_icon", "hero_primary", "icon", "layout", "max_rows", "max_visible", "mode", "name", "name_strip", "notify_automation_id", "notify_enabled", "notify_entities", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "radius", "reminder_offset", "reminder_time", "secondary_text_color", "show_entity_picture", "show_timeline", "text_color", "timeline_days"]}""")
+    override val specs = mapOf("custom:m3-waste-card" to """{"keys": ["accent_color", "ack_entity", "animation", "auto_discover", "calendar_entity", "calendar_events", "calendar_only_listed", "card_background", "card_version", "corners", "detail_mode", "detail_options", "entities", "glass_background", "hero_icon", "hero_primary", "icon", "layout", "max_rows", "max_visible", "mode", "name", "name_strip", "notify_automation_id", "notify_enabled", "notify_entities", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "radius", "reminder_offset", "reminder_time", "secondary_text_color", "show_entity_picture", "show_timeline", "text_color", "timeline_days"]}""")
     override fun defaultSize(card: JSONObject) = when (card.optString("layout")) { "tile" -> SectionGrid.LP(6, 0); else -> SectionGrid.LP(12, 0) }
     override fun minSize(card: JSONObject) = SectionGrid.LP(3, 0)
 
@@ -106,15 +106,27 @@ object M3WasteCard : CardType {
             sessionAck[card.toString()] = key; render() }
         fun fetchCalendar() {
             val eid = M3.str(card, "calendar_entity") ?: run { calStreams = emptyList(); return }
-            val key = "$eid|${today()}"; if (key == calKey) return; calKey = key
+            // calendar_events / calendar_only_listed (m3-cards 2.18, #136, #142): Termine nach genauem Titel umbenennen, Icon/Farbe
+            // geben oder ausblenden; gleicher neuer Name = eine Tonne
+            val rules = M3.objs(card.optJSONArray("calendar_events")).filter { it.optString("match").isNotBlank() }.associateBy { it.optString("match").trim().lowercase() }
+            val onlyListed = M3.bool(card, "calendar_only_listed", false)
+            val key = "$eid|${today()}|${card.optJSONArray("calendar_events")}|$onlyListed"; if (key == calKey) return; calKey = key
             val t0 = today()
             M3CalendarCard.fetch(p, listOf(eid), t0, t0 + 70L * 86_400_000L) { evs, _ ->
-                val best = LinkedHashMap<String, Pair<String, Long>>()
-                for (e in evs) { val s = e.summary.trim(); if (s.isEmpty()) continue; val d = Calendar.getInstance().apply { timeInMillis = e.start
+                class B(val name: String, var d: Long, var rule: JSONObject?)
+                val best = LinkedHashMap<String, B>()
+                for (e in evs) { val raw = e.summary.trim(); if (raw.isEmpty()) continue
+                    val rule = rules[raw.lowercase()]
+                    if (rule?.optBoolean("hide") == true || (onlyListed && rule == null)) continue
+                    val s = rule?.optString("name")?.trim()?.takeIf { it.isNotEmpty() } ?: raw
+                    val d = Calendar.getInstance().apply { timeInMillis = e.start
                     set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
-                    if (d < t0) continue; val k = s.lowercase(); if (best[k]?.second?.let { d < it } != false) best[k] = s to d }
-                calStreams = best.map { (k, v) -> val raw = stripName(v.first); val n = raw.replaceFirstChar { it.uppercase() }
-                    Stream("$eid#$k", n, iconFor(n, null), colorFor(n, null), null, Math.round((v.second - t0) / 86_400_000.0).toInt(), v.second) }
+                    if (d < t0) continue; val k = s.lowercase(); val b = best[k]
+                    val named = rule?.optString("name")?.trim()?.isNotEmpty() == true
+                    if (b == null || d < b.d) best[k] = B(s, d, if (named) rule else (b?.rule ?: rule)) else if (b.rule == null && rule != null) b.rule = rule }
+                calStreams = best.map { (k, v) -> val own = v.rule?.optString("name")?.trim()?.isNotEmpty() == true
+                    val raw = if (own) v.name else stripName(v.name); val n = raw.replaceFirstChar { it.uppercase() }
+                    Stream("$eid#$k", n, iconFor(n, M3.str(v.rule ?: JSONObject(), "icon")), colorFor(n, v.rule?.opt("color")), null, Math.round((v.d - t0) / 86_400_000.0).toInt(), v.d) }
                 render() }
         }
         /** HA-Zeilenhöhe 1,6. */

@@ -32,7 +32,7 @@ import kotlin.math.roundToInt
  */
 object M3DetailCard : CardType {
     override val types = setOf("custom:m3-detail-card")
-    override val specs = mapOf("custom:m3-detail-card" to """{"keys": ["animation", "card_background", "card_version", "color", "control_card", "corners", "detail_mode", "details", "entity", "glass_background", "icon", "max_related", "name", "radius", "range", "ranges", "secondary_color", "secondary_entity", "secondary_text_color", "secondary_y_min_span", "show_related", "show_tooltip", "smoothing", "stats", "text_color", "trend_inverted", "type_overrides", "y_axis", "y_min_span"]}""")
+    override val specs = mapOf("custom:m3-detail-card" to """{"keys": ["animation", "card_background", "card_version", "color", "control_card", "control_options", "corners", "detail_mode", "details", "entity", "glass_background", "icon", "max_related", "name", "radius", "range", "ranges", "secondary_color", "secondary_entity", "secondary_text_color", "secondary_y_min_span", "show_related", "show_tooltip", "smoothing", "stats", "text_color", "trend_inverted", "type_overrides", "y_axis", "y_min_span"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -353,6 +353,9 @@ object M3DetailCard : CardType {
             val dom = entity.substringBefore('.')
             val bigToggle = k == "control" && (M3.str(card, "control_card") ?: "auto") == "auto" && dom in setOf("switch", "input_boolean")
             val ctrlCfg = if (k == "control" && !bigToggle && M3.str(card, "control_card") != "none") (if (own()) card.optJSONObject("control_card") else null) ?: defaultControl(entity) else null
+            // control_options (m3-cards 2.18): Optionen je Bereich für die eingebettete Steuerkarte (withControlOptions)
+            card.optJSONObject("control_options")?.optJSONObject(dom)?.let { o -> if (ctrlCfg != null) { val ty = ctrlCfg.opt("type"); val en = ctrlCfg.opt("entity")
+                val ks = o.keys(); while (ks.hasNext()) { val k2 = ks.next(); ctrlCfg.put(k2, o.get(k2)) }; ctrlCfg.put("type", ty); ctrlCfg.put("entity", en) } }
             var embedded: View? = null
             if (ctrlCfg != null) { try { embedded = Cards.create(ctrlCfg, p) } catch (e: Exception) { } }
 

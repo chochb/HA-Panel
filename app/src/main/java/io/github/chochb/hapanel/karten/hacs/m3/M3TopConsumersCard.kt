@@ -16,7 +16,7 @@ import kotlin.math.roundToInt
  */
 object M3TopConsumersCard : CardType {
     override val types = setOf("custom:m3-top-consumers-card")
-    override val specs = mapOf("custom:m3-top-consumers-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "base_fee", "card_background", "card_version", "collection_key", "corners", "currency", "daily_fee", "detail_mode", "entities", "exclude_label", "glass_background", "icon", "include_label", "name", "name_strip", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "palette", "period", "price", "price_entity", "price_quantity_factor", "price_source", "price_unit", "price_unit_label", "radius", "rest_mode", "secondary_text_color", "source", "subtitle", "text_color", "top_count", "unit_mode"]}""")
+    override val specs = mapOf("custom:m3-top-consumers-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "base_fee", "card_background", "card_version", "collection_key", "corners", "currency", "daily_fee", "detail_mode", "detail_options", "entities", "exclude_label", "glass_background", "icon", "include_label", "name", "name_strip", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "palette", "period", "price", "price_entity", "price_quantity_factor", "price_source", "price_unit", "price_unit_label", "radius", "rest_mode", "secondary_text_color", "source", "subtitle", "text_color", "top_count", "unit_mode"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 

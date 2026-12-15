@@ -3,6 +3,23 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.2b3
+
+Beta. Works with integration 3.1.0.
+
+### M3 Cards 2.18
+
+- **Area and floor filters:** `exclude_area` for the battery, power list, leak, occupancy, openings and presence cards, `include_floor` / `exclude_floor` for those and the climate overview, lights overview, multi-graph and to-do cards. The floors come from Home Assistant's floor registry.
+- **`group_by_floor`** on the climate overview, lights overview and occupancy cards: a heading per floor in Home Assistant's order, rooms without a floor last.
+- **Cover card (and mini):** `icon_states` with `icon_entity` / `icon_attribute` set the header icon and its colour by state, `show_since` adds "since 12:00" to the status, `chips` / `chip_style` show readings and buttons at the foot of the card.
+- **Openings card:** `include_covers` and `cover_open_above`.
+- **Departures card:** `line`, `line_color`, `line_type` for sensors without a line (card or per stop).
+- **Waste card:** `calendar_events` and `calendar_only_listed` for calendar-based bins.
+- **Printer card:** `show_pause: false`. **Appliance card:** `progress.done_at_full`.
+- **Detail sheet:** `detail_options` of the opening card are passed to the sheet, `control_options` per domain to the embedded control card (e.g. a flat light bar).
+
+Not yet: the new Pet card, `show_arrival_options` (departures), `layout: appliance` (printer), `category_picker_mode` (room card, the list always opens as a sheet).
+
 ## 3.3.2b2
 
 Beta. Works with integration 3.1.0.
