@@ -116,9 +116,9 @@ object M3CostCard : CardType {
             nav.visibility = if (noPrice) View.GONE else View.VISIBLE; tariff.visibility = nav.visibility
             if (noPrice) { label.text = M3.str(card, "name") ?: M3.t(ctx, "cost_default_name"); return }
             val yr = if (s.get(Calendar.YEAR) != Calendar.getInstance().get(Calendar.YEAR)) " ${s.get(Calendar.YEAR)}" else ""
-            val monthName = java.text.SimpleDateFormat("LLLL", I18n.locale).format(s.time)
+            val monthName = M3.D("LLLL").format(s.time)
             label.text = M3.str(card, "subtitle") ?: if (credit) M3.t(ctx, "cost_credit_label") else when (period) {
-                "day" -> if (complete) M3.t(ctx, "cost_subtitle_day_date").replace("{date}", java.text.SimpleDateFormat("d. MMMM", I18n.locale).format(s.time)) else M3.t(ctx, "cost_subtitle_day")
+                "day" -> if (complete) M3.t(ctx, "cost_subtitle_day_date").replace("{date}", M3.D("MMMMd").format(s.time)) else M3.t(ctx, "cost_subtitle_day")
                 "year" -> M3.t(ctx, "cost_subtitle_year").replace("{year}", "${s.get(Calendar.YEAR)}")
                 else -> M3.t(ctx, "cost_subtitle_month").replace("{month}", monthName + yr) }
             val txt = if (loaded) money(Math.abs(total)).replace(sym, "").trim() else "–"
@@ -165,13 +165,13 @@ object M3CostCard : CardType {
                     bars.addView(col0, LinearLayout.LayoutParams(0, -1, 1f).apply { if (i > 0) marginStart = ctx.dpi(3) })
                 }
                 bubble.background = M3.rounded(M3.tint(accent, 30f), 8f, ctx)
-                val df = java.text.SimpleDateFormat("d. MMM", I18n.locale)
+                val df = M3.D("MMMd")
                 footL.text = if (period == "year") "${s.get(Calendar.YEAR)}" else df.format(s.time)
                 footR.text = if (period == "year") "${s.get(Calendar.YEAR)}" else df.format(java.util.Date(e.timeInMillis - DAY))
                 footM.text = M3.t(ctx, "cost_avg_per_day").replace("{value}", money(avg))
             }
-            navVal.text = when (period) { "day" -> java.text.SimpleDateFormat("d. MMMM yyyy", I18n.locale).format(s.time); "year" -> "${s.get(Calendar.YEAR)}"
-                else -> java.text.SimpleDateFormat("LLLL yyyy", I18n.locale).format(s.time) }
+            navVal.text = when (period) { "day" -> M3.D("yMMMMd").format(s.time); "year" -> "${s.get(Calendar.YEAR)}"
+                else -> M3.D("yMMMM").format(s.time) }
             next.alpha = if (offset <= 0) 0.38f else 1f
             if (src != "energy_dashboard") {
                 priceVal.text = if (src == "input_number") M3.str(card, "price_entity")?.let { p.state(it) }?.let { st -> st.state.toDoubleOrNull()?.let { M3PowerListCard.nf(it, 3) + " " + M3.unit(st) } } ?: "–"

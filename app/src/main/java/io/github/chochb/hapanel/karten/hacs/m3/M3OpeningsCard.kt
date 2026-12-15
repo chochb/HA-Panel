@@ -50,10 +50,7 @@ object M3Held {
 
     /** formatClock: heute nur Uhrzeit, sonst „6. Dez., 14:05“. */
     fun clock(card: JSONObject, ctx: android.content.Context, t: Long, now: Long = System.currentTimeMillis()): String {
-        val a = java.util.Calendar.getInstance().apply { timeInMillis = t }; val b = java.util.Calendar.getInstance().apply { timeInMillis = now }
-        val time = java.text.SimpleDateFormat(if (M3.use12h(card, ctx)) "hh:mm a" else "HH:mm", I18n.locale).format(java.util.Date(t))
-        if (a.get(java.util.Calendar.YEAR) == b.get(java.util.Calendar.YEAR) && a.get(java.util.Calendar.DAY_OF_YEAR) == b.get(java.util.Calendar.DAY_OF_YEAR)) return time
-        return "${java.text.SimpleDateFormat("d. MMM", I18n.locale).format(java.util.Date(t))}, $time"
+        return M3.clock(t, card, ctx, now)
     }
 }
 

@@ -170,15 +170,11 @@ object M3DetailCard : CardType {
             return if (de) when { d > 0 -> "$d Tg. ${h % 24} Std."; h > 0 -> "$h Std. ${m % 60} Min."; else -> "${max(m, if (ms > 0) 1 else 0)} Min." }
             else when { d > 0 -> "${d}d ${h % 24}h"; h > 0 -> "${h}h ${m % 60}m"; else -> "${max(m, if (ms > 0) 1 else 0)}m" }
         }
-        fun clock(ms: Long) = java.text.SimpleDateFormat(if (M3.use12h(card, ctx)) "h:mm a" else "HH:mm", I18n.locale).format(java.util.Date(ms))
-        fun when2(ms: Long): String {
-            val z = java.time.ZoneId.systemDefault()
-            val same = java.time.Instant.ofEpochMilli(ms).atZone(z).toLocalDate() == java.time.LocalDate.now(z)
-            return if (same) clock(ms) else java.text.SimpleDateFormat(if (de) "d. MMM, " else "MMM d, ", I18n.locale).format(java.util.Date(ms)) + clock(ms)
-        }
+        fun clock(ms: Long) = M3.fmt(ms, "jmm", card, ctx)
+        fun when2(ms: Long): String = M3.clock(ms, card, ctx)
         fun timeLabel(tm: Long, r: String): String = when (r) {
-            "30d" -> java.text.SimpleDateFormat(if (de) "d.M." else "M/d", I18n.locale).format(java.util.Date(tm))
-            "7d" -> java.text.SimpleDateFormat("EEE", I18n.locale).format(java.util.Date(tm)).replace(".", "")
+            "30d" -> M3.dayMonth(tm)
+            "7d" -> M3.fmt(tm, "EEE", card, ctx)
             else -> clock(tm)
         }
         fun labels(t0: Long, r: String): List<Pair<Float, String>> {
@@ -327,7 +323,7 @@ object M3DetailCard : CardType {
                 for (id in ids) { val s = p.state(id)!!; val acc = accentOf(null, id, s)
                     val num = s.state !in MISSING && s.state.trim().toDoubleOrNull()?.isFinite() == true
                     val unit = s.attrs.optString("unit_of_measurement").ifEmpty { null }
-                    val tsMs = if (s.attrs.optString("device_class") == "timestamp") try { java.time.OffsetDateTime.parse(s.state).toInstant().toEpochMilli() } catch (e: Exception) { null } else null
+                    val tsMs = if (s.attrs.optString("device_class") == "timestamp") HaTime.parseMs(s.state) else null
                     val value = if (s.state in MISSING) "—" else if (tsMs != null) when2(tsMs) else if (num) fmt(s.state.toDouble(), decimals(id, s)) + (unit?.let { " $it" } ?: "") else stateText(id, s)
                     val well = M3.tint(acc, 20f)
                     addView(LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0)
@@ -431,7 +427,7 @@ object M3DetailCard : CardType {
                 if (s.min == null) return M3.text(ctx, 13f, 400, C.TEXT, 3).apply { text = t("detail_no_history"); alpha = 0.6f }
                 val ch = DetailChart(ctx, s, seriesRange, st.state.toDoubleOrNull()?.takeIf { available }, M3.fill(accent),
                     M3.fill(if (accent == M3.SOLAR) M3.COOL else M3.SOLAR), M3.bool(card, "y_axis", true), available,
-                    { v, d -> fmt(v, d) }, decimals(entity, st), st.attrs.optString("unit_of_measurement"), { tm -> if (seriesRange == "1h" || seriesRange == "24h") clock(tm) else java.text.SimpleDateFormat(if (de) "EEE d.M. HH:mm" else "EEE M/d h:mm a", I18n.locale).format(java.util.Date(tm)) })
+                    { v, d -> fmt(v, d) }, decimals(entity, st), st.attrs.optString("unit_of_measurement"), { tm -> if (seriesRange == "1h" || seriesRange == "24h") clock(tm) else (if (HaTime.dateFormat in setOf("DMY", "MDY", "YMD")) "${M3.fmt(tm, "EEE", card, ctx)}, ${M3.dayMonth(tm)}, ${clock(tm)}" else M3.fmt(tm, "EEEdMjmm", card, ctx)) })
                 ch.alpha = (if (seriesRange != range()) 0.4f else 1f) * (if (available) 1f else 0.45f)
                 return LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
                     addView(ch, LinearLayout.LayoutParams(-1, h))
@@ -476,7 +472,7 @@ object M3DetailCard : CardType {
                     return LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
                         addView(bar(segs.map { if (it.state in MISSING) it else Seg("set", it.from, it.to) }, t0, now, mapOf("set" to fill), stale), LinearLayout.LayoutParams(-1, ctx.dpi(32)))
                         addView(axis(labels(t0, timelineRange)), LinearLayout.LayoutParams(-1, ctx.dpi(14)).apply { topMargin = ctx.dpi(2) })
-                        events(segs, t0, { s -> if (s in MISSING) label(s) else (try { clock(java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli()) } catch (e: Exception) { s }) }, { fill }, false)?.let { addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(12) }) } }
+                        events(segs, t0, { s -> if (s in MISSING) label(s) else (HaTime.parseMs(s)?.let { clock(it) } ?: s) }, { fill }, false)?.let { addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(12) }) } }
                 }
                 val shares = LinkedHashMap<String, Long>()
                 for (sg in segs) { if (sg.state in MISSING) continue; val a = max(t0, sg.from); val b = min(now, sg.to); if (b > a) shares[sg.state] = (shares[sg.state] ?: 0L) + (b - a) }

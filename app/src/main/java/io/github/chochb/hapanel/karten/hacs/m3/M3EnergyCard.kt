@@ -131,12 +131,12 @@ object M3EnergyCard : CardType {
             val list = ArrayList<M3Bars.Bar>(); val lbls = ArrayList<Pair<String, Boolean>>()
             val now = Calendar.getInstance()
             val h24 = !M3.use12h(card, ctx)
-            val hf = java.text.SimpleDateFormat(if (h24) "H:mm" else "h:mm a", I18n.locale)
+            val hf = M3.D(if (h24) "Hmm" else "hmm")
             when (period) {
                 "hour" -> { val n = card.optInt("hours", 6).coerceIn(3, 24); val h0 = now.timeInMillis - now.timeInMillis % H
                     for (i in n downTo 1) { list += M3Bars.Bar(past.getOrElse(n - i) { 0.0 }); lbls += hf.format(java.util.Date(h0 - i * H)) to false }
                     list += M3Bars.Bar(cur, current = true); lbls += M3.t(ctx, "energy_hour_now") to true }
-                "month" -> { val mf = java.text.SimpleDateFormat("LLL", I18n.locale); val c = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1) }
+                "month" -> { val mf = M3.D("LLL"); val c = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1) }
                     past.forEachIndexed { i, v -> list += M3Bars.Bar(v); lbls += mf.format((c.clone() as Calendar).apply { add(Calendar.MONTH, -(past.size - i)) }.time).removeSuffix(".") to false }
                     val proj = cur / now.get(Calendar.DAY_OF_MONTH) * now.getActualMaximum(Calendar.DAY_OF_MONTH)
                     list += M3Bars.Bar(cur, current = true, forecast = if (M3.bool(card, "show_projection", true)) proj else null); lbls += mf.format(c.time).removeSuffix(".") to true }
@@ -148,7 +148,7 @@ object M3EnergyCard : CardType {
                     val dense = en - s + 1 > 24
                     for (h in s..en) { val (_, a, fc) = e[h]; list += M3Bars.Bar(if (h > ch) 0.0 else a, current = h == ch, future = h > ch, forecast = fc)
                         lbls += (if (h == ch) M3.t(ctx, "energy_hour_now") else if (h % (if (dense) 4 else 3) == 0) hf.format(java.util.Date(mid + h * H)).replace(":00", "") else "") to (h == ch) } }
-                else -> { val n = card.optInt("days", 7).coerceIn(3, 14); val df = java.text.SimpleDateFormat("EEE", I18n.locale); val mid = M3Energy.startOfDay(now.timeInMillis)
+                else -> { val n = card.optInt("days", 7).coerceIn(3, 14); val df = M3.D("EEE"); val mid = M3Energy.startOfDay(now.timeInMillis)
                     for (i in n downTo 1) { list += M3Bars.Bar(past.getOrElse(n - i) { 0.0 }); lbls += df.format(java.util.Date(mid - i * 86_400_000L + 12 * H)).removeSuffix(".") to false }
                     list += M3Bars.Bar(cur, current = true); lbls += M3.t(ctx, "energy_weekday_today") to true }
             }
@@ -158,7 +158,7 @@ object M3EnergyCard : CardType {
             val fcTotal = if (hasFc) list.sumOf { maxOf(it.value, it.forecast ?: 0.0) } else null
             curN.text = nf(curVal)
             curU.text = when { solar -> if (fcTotal != null) M3.t(ctx, "energy_solar_expected").replace("{value}", nf(fcTotal)).replace("{unit}", unit) else "$unit ${M3.t(ctx, "energy_today_suffix")}"
-                period == "month" -> "$unit " + M3.t(ctx, "energy_month_suffix").replace("{month}", java.text.SimpleDateFormat("LLLL", I18n.locale).format(now.time))
+                period == "month" -> "$unit " + M3.t(ctx, "energy_month_suffix").replace("{month}", M3.D("LLLL").format(now.time))
                 period == "hour" -> "$unit ${M3.t(ctx, "energy_hour_suffix")}"; else -> "$unit ${M3.t(ctx, "energy_today_suffix")}" }
             // Chips
             chips.removeAllViews()
@@ -170,7 +170,7 @@ object M3EnergyCard : CardType {
                     val pc = (cmp - prevV) / prevV * 100; val more = pc > 0
                     val good = if (solar || M3.bool(card, "higher_is_better", false)) more else !more
                     val c = if (good) better else worse; val bg = M3.tint(c, card.optDouble("comparison_tint_opacity", 16.0).toFloat())
-                    val pm = java.text.SimpleDateFormat("LLL", I18n.locale).format(Calendar.getInstance().apply { add(Calendar.MONTH, -1) }.time)
+                    val pm = M3.D("LLL").format(Calendar.getInstance().apply { add(Calendar.MONTH, -1) }.time)
                     val key = if (solar) (if (more) "energy_solar_chip_more" else "energy_solar_chip_less") else (if (more) "energy_month_chip_more" else "energy_month_chip_less")
                     chips.addView(chip(M3.t(ctx, key).replace("{value}", "${Math.round(Math.abs(pc))}").replace("{month}", pm), if (more) "mdi:arrow-up" else "mdi:arrow-down", M3.ink(c, bg, 4.5), bg), LinearLayout.LayoutParams(-2, -1))
                 }

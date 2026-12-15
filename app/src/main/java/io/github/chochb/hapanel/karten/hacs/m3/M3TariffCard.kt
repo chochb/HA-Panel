@@ -116,9 +116,9 @@ object M3TariffCard : CardType {
             val c = Calendar.getInstance().apply { timeInMillis = t }
             return when (kind) {
                 "day" -> if (i % 6 == 0) "%02d".format(c.get(Calendar.HOUR_OF_DAY)) else ""
-                "week" -> java.text.SimpleDateFormat("EEE", I18n.locale).format(java.util.Date(t))
+                "week" -> M3.D("EEE").format(java.util.Date(t))
                 "month" -> if (i % 7 == 0 || (i == last && last % 7 >= 3)) "${c.get(Calendar.DAY_OF_MONTH)}" else ""
-                else -> java.text.SimpleDateFormat("LLLLL", I18n.locale).format(java.util.Date(t))
+                else -> M3.D("LLLLL").format(java.util.Date(t))
             }
         }
         fun render() {
@@ -195,14 +195,14 @@ object M3TariffCard : CardType {
             val lp = linked
             val cols: List<Col> = if (bk != null && lp != null) {
                 val unit = M3EnergyUsageCard.unitOf(lp.kind)
-                val fmt = java.text.SimpleDateFormat(when (unit) { "hour" -> "HH:mm"; "day" -> "EEE, d. MMM"; else -> "LLLL yyyy" }, I18n.locale)
+                val fmt = M3.D(when (unit) { "hour" -> "jjmm"; "day" -> "EEEMMMd"; else -> "yMMMM" })
                 histTitle.text = M3EnergyUsageCard.label(lp, M3.t(ctx, "tariff_today_short"), M3.t(ctx, "tariff_yesterday"))
                 bk.first.mapIndexed { i, t -> val nx = bk.first.getOrNull(i + 1) ?: lp.end
                     Col(bucketLabel(lp.kind, t, i, bk.first.size - 1), fmt.format(java.util.Date(t)), bk.second[i], t <= nowMs && nowMs < nx) }
             } else {
                 val d = days ?: return
                 histTitle.text = M3.t(ctx, "tariff_history").replace("{n}", "$histN")
-                val wd = java.text.SimpleDateFormat("EEE", I18n.locale)
+                val wd = M3.D("EEE")
                 (0 until histN).map { di -> val t = today0 - (histN - 1 - di) * DAY + 12 * 3_600_000L; val isToday = di == histN - 1
                     val lbl = if (isToday) M3.t(ctx, "tariff_today_short") else wd.format(java.util.Date(t))
                     Col(lbl, lbl, d[M3Energy.dayKey(t)] ?: emptyList(), isToday) }

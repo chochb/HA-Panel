@@ -236,7 +236,7 @@ object M3WeatherCard : CardType {
             staleTv.visibility = if (stale) View.VISIBLE else View.GONE
             if (stale) {
                 val mins = ((System.currentTimeMillis() - lastKnownAt) / 60000).toInt()
-                staleTv.text = "${M3.t(ctx, "weather_last_known")} · ${android.text.format.DateUtils.getRelativeTimeSpanString(lastKnownAt, System.currentTimeMillis(), 60000)}".takeIf { mins >= 0 } ?: ""
+                staleTv.text = "${M3.t(ctx, "weather_last_known")} · ${M3.rel(lastKnownAt, maxUnit = HaTime.Unit.HOUR)}".takeIf { mins >= 0 } ?: ""
             }
             chipsCol.removeAllViews()
             val tempUnit = a.optString("temperature_unit").ifEmpty { "°C" }

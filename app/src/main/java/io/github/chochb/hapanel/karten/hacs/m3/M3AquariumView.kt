@@ -56,9 +56,7 @@ object M3AquariumView {
 
     fun parseDate(s: String?): Long? {
         if (s == null || s == "unknown" || s == "unavailable" || s.isEmpty()) return null
-        return try { java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli() } catch (e: Exception) {
-            try { java.time.LocalDateTime.parse(if (s.contains("T")) s else s.replace(" ", "T")).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() } catch (e2: Exception) {
-                try { java.time.LocalDate.parse(s).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() } catch (e3: Exception) { null } } }
+        return HaTime.parseMs(s, dateOnlyLocal = true)
     }
 
     /** Kalendertage zwischen a und b (lokal). */
@@ -145,8 +143,8 @@ object M3AquariumView {
         fun clockAt(min: Int): String { val c = java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, (min / 60) % 24); set(java.util.Calendar.MINUTE, min % 60) }; return clock(c.timeInMillis) }
         fun whenText(d: Long, now: Long): String { val diff = dayDiff(d, now)
             return when { diff <= 0 -> "${t("aq_today")} ${clock(d)}"; diff == 1 -> "${t("aq_yesterday")} ${clock(d)}"
-                diff < 7 -> "${java.text.SimpleDateFormat("EEE", I18n.locale).format(java.util.Date(d))} ${clock(d)}"
-                else -> java.text.SimpleDateFormat("d. MMM", I18n.locale).format(java.util.Date(d)) } }
+                diff < 7 -> "${HaTime.format(d, "EEE", java.time.ZoneId.systemDefault())} ${clock(d)}"
+                else -> HaTime.format(d, "MMMd", java.time.ZoneId.systemDefault()) } }
         fun isOn(id: String): Boolean { val s = st(id) ?: return false; return id.substringBefore('.') !in MOMENTARY && s.state in ACTIVE }
         fun details(id: String?) { if (id != null) M3DetailSheet.open(p, card, id) }
 

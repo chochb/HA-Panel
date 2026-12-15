@@ -187,9 +187,9 @@ object M3PrinterCard : CardType {
                     "{h}" -> sb.append(h.toString()); "{m}" -> sb.append(m.toString())
                     else -> { val s0 = sb.length; sb.append(part); sb.setSpan(android.text.style.AbsoluteSizeSpan(ctx.dpi(14)), s0, sb.length, 0) } }
                 addView(M3.text(ctx, 34f, 700, accent).apply { text = sb; includeFontPadding = false; fontFeatureSettings = "tnum" })
-                val fromSensor = sv(ent("endTime"))?.let { try { java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli() } catch (e: Exception) { null } }
+                val fromSensor = sv(ent("endTime"))?.let { HaTime.parseMs(it) }
                 val end = fromSensor ?: (System.currentTimeMillis() + (remMin * 60000).toLong())
-                addView(M3.text(ctx, 12f, 400, C.TEXT).apply { alpha = 0.7f; text = t("appliance_done_at").replace("{time}", java.text.SimpleDateFormat(if (M3.use12h(card, ctx)) "h:mm a" else "HH:mm", I18n.locale).format(java.util.Date(end))) },
+                addView(M3.text(ctx, 12f, 400, C.TEXT).apply { alpha = 0.7f; text = t("appliance_done_at").replace("{time}", M3.hm(end, card, ctx)) },
                     LinearLayout.LayoutParams(-2, -2).apply { topMargin = ctx.dpi(4) }) }) }
             else if (run && progress != null) head.right.addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER; setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0); background = M3.rounded(M3.tint(accent, 14f), 15f, ctx)
                 addView(M3.text(ctx, 14f, 700, accent).apply { text = nf(progress) }); addView(M3.text(ctx, 11f, 600, accent).apply { text = "%"; setPadding(ctx.dpi(1), 0, 0, 0) }) }, LinearLayout.LayoutParams(-2, ctx.dpi(30)))
@@ -330,10 +330,7 @@ object M3PrinterCard : CardType {
                 data class Ch(val icon: String, val text: String, val tone: String)
                 val chips = ArrayList<Ch>()
                 fun clock(id: String?): String? { val s = sv(id) ?: return null
-                    return try { val dt = java.time.OffsetDateTime.parse(s).atZoneSameInstant(java.time.ZoneId.systemDefault()); val now = java.time.LocalDate.now()
-                        val tm = java.text.SimpleDateFormat("HH:mm", I18n.locale).format(java.util.Date(dt.toInstant().toEpochMilli()))
-                        if (dt.toLocalDate() == now) tm else java.text.SimpleDateFormat("d. MMM", I18n.locale).format(java.util.Date(dt.toInstant().toEpochMilli())) + ", " + tm
-                    } catch (e: Exception) { Ha.stateText(id!!, p.state(id)!!) } }
+                    return HaTime.parseMs(s)?.let { M3.clock(it, card, ctx) } ?: Ha.stateText(id!!, p.state(id)!!) }
                 if (run) { clock(ent("startTime"))?.let { chips += Ch("mdi:clock-start", t("printer_started").replace("{when}", it), "plain") }
                     clock(ent("endTime"))?.let { chips += Ch("mdi:clock-end", t("printer_ends").replace("{when}", it), "plain") } }
                 num(ent("power"))?.let { chips += Ch("mdi:flash", "${nf(it)} W", "plain") }

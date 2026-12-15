@@ -241,7 +241,7 @@ object M3RemoteCard : CardType {
                 val a = ms.attrs; val dur = a.optDouble("media_duration", Double.NaN)
                 var pos = a.optDouble("media_position", Double.NaN)
                 if (!pos.isNaN() && ms.state == "playing") a.optString("media_position_updated_at").takeIf { it.isNotEmpty() }?.let { u ->
-                    try { val since = (System.currentTimeMillis() - java.time.OffsetDateTime.parse(u).toInstant().toEpochMilli()) / 1000.0; if (since >= 0) pos += since } catch (e: Exception) {} }
+                    HaTime.parseMs(u)?.let { val since = (System.currentTimeMillis() - it) / 1000.0; if (since >= 0) pos += since } }
                 if (!pos.isNaN() && !dur.isNaN() && dur > 0) pos = Math.min(pos, dur)
                 val npApp = meaningfulAppName(a.optString("app_name").ifEmpty { a.optString("media_artist").ifEmpty { a.optString("source") } })
                 val hasProg = !pos.isNaN() && !dur.isNaN() && dur > 0

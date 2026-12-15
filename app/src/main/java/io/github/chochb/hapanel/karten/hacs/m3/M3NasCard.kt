@@ -99,7 +99,7 @@ object M3NasCard : CardType {
             val fullest = ds.maxOfOrNull { it.pct }
             val status = if (offline) col("offline_color", OFFLINE) else fullest?.let { diskColor(it) } ?: ACCENT
             val uptime = byKey["uptime"]?.firstOrNull()?.let { p.state(it.id) }?.takeIf { it.state != "unknown" && it.state != "unavailable" }?.let { st ->
-                val boot = try { java.time.OffsetDateTime.parse(st.state).toInstant().toEpochMilli() } catch (e: Exception) { null }
+                val boot = HaTime.parseMs(st.state)
                 if (boot == null) st.state else { val m = ((System.currentTimeMillis() - boot) / 60000).toInt()
                     when { m < 60 -> M3.t(ctx, "nas_uptime_minutes", "n" to maxOf(0, m)); m / 60 < 48 -> M3.t(ctx, "nas_uptime_hours", "n" to m / 60); else -> M3.t(ctx, "nas_uptime_days", "n" to m / 60 / 24) } } }
             val sub = if (offline) M3.t(ctx, "nas_offline") else if (M3.bool(card, "show_uptime", true) && uptime != null) M3.t(ctx, "nas_uptime", "v" to uptime) else M3.t(ctx, "nas_online")

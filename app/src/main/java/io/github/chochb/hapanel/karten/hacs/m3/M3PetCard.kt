@@ -123,10 +123,7 @@ object M3PetCard : CardType {
     /** input_datetime „2026-11-02 08:12:00“ (lokal), Zeitstempel ISO; 1970 = nie gesetzt. */
     fun parseDoneState(state: String?): Long? {
         if (state.isNullOrEmpty() || state == "unknown" || state == "unavailable") return null
-        val s = if (state.contains("T")) state else state.replace(" ", "T")
-        val ms = try { java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli() } catch (e: Exception) {
-            try { java.time.LocalDateTime.parse(s).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() } catch (e2: Exception) {
-                try { java.time.LocalDate.parse(s).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() } catch (e3: Exception) { null } } }
+        val ms = HaTime.parseMs(state, dateOnlyLocal = true)
         return ms?.takeIf { it >= DAY_MS }
     }
 

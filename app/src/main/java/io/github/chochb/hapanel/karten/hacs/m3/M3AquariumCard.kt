@@ -41,11 +41,9 @@ object M3AquariumCard : CardType {
         val de = I18n.locale.language == "de"
         fun nf(v: Double, min: Int, max: Int) = java.text.NumberFormat.getNumberInstance(I18n.locale).apply { minimumFractionDigits = min; maximumFractionDigits = max }.format(v)
         fun num(id: String?): Double? = id?.let { p.state(it) }?.state?.takeIf { it != "unavailable" && it != "unknown" }?.toDoubleOrNull()
-        fun clock(ms: Long) = java.text.SimpleDateFormat(if (M3.use12h(card, ctx)) "h:mm a" else "HH:mm", I18n.locale).format(java.util.Date(ms))
+        fun clock(ms: Long) = M3.fmt(ms, "jmm", card, ctx)
         fun parseDate(s: String?): Long? { if (s == null || s == "unknown" || s == "unavailable") return null
-            return try { java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli() } catch (e: Exception) {
-                try { java.time.LocalDateTime.parse(if (s.contains("T")) s else s.replace(" ", "T")).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() } catch (e2: Exception) {
-                    try { java.time.LocalDate.parse(s).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() } catch (e3: Exception) { null } } } }
+            return HaTime.parseMs(s, dateOnlyLocal = true) }
         fun minutesOf(s: String?): Int? { val m = Regex("^(\\d{1,2}):(\\d{2})").find(s ?: "") ?: return null; val h = m.groupValues[1].toInt(); val mi = m.groupValues[2].toInt(); return if (h <= 24 && mi <= 59) h * 60 + mi else null }
         fun sameDay(a: Long, b: Long): Boolean { val z = java.time.ZoneId.systemDefault(); return java.time.Instant.ofEpochMilli(a).atZone(z).toLocalDate() == java.time.Instant.ofEpochMilli(b).atZone(z).toLocalDate() }
         fun daysAgo(ms: Long) = Math.floor((System.currentTimeMillis() - ms) / 86_400_000.0).toInt()

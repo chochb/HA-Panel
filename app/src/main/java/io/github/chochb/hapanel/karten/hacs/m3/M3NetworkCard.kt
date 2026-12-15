@@ -54,7 +54,7 @@ object M3NetworkCard : CardType {
         return when { l.contains("2.4") || l in setOf("ng", "2g", "b", "g") -> "2,4 GHz"; l.contains("6g") || l.contains("6 ghz") || l == "6e" -> "6 GHz"; l.contains("5") || l in setOf("na", "ac", "ax") -> "5 GHz"; else -> b } }
     private fun sigOf(a: JSONObject) = n(a.opt("signal_strength") ?: a.opt("rssi") ?: a.opt("signal"))?.takeIf { it < 0 }
     private fun seenOf(a: JSONObject, fb: Long?): Long? { for (k in listOf("last_time_reachable", "last_seen", "last_activity")) { val v = a.opt(k) ?: continue; if (v == JSONObject.NULL) continue
-        val t = if (v is Number) v.toDouble().let { if (it < 1e12) (it * 1000).toLong() else it.toLong() } else try { java.time.OffsetDateTime.parse(v.toString()).toInstant().toEpochMilli() } catch (e: Exception) { null }
+        val t = if (v is Number) v.toDouble().let { if (it < 1e12) (it * 1000).toLong() else it.toLong() } else HaTime.parseMs(v.toString())
         if (t != null) return t }; return fb }
     private val ICONS = listOf(
         "iphone|android|galaxy|pixel|phone|handy|smartphone|oneplus|xiaomi|redmi|oppo|huawei|s2\\d|note\\d" to "mdi:cellphone", "ipad|tablet|tab[\\s-]|kindle|surface" to "mdi:tablet",
@@ -153,7 +153,7 @@ object M3NetworkCard : CardType {
         fun dur(since: Long): String { val m = maxOf(0L, (System.currentTimeMillis() - since) / 60_000).toInt()
             if (m < 60) return M3.t(ctx, "net_dur_minutes", "n" to maxOf(1, m)); val h = m / 60; if (h < 24) return M3.t(ctx, "net_dur_hours", "n" to h)
             val d = h / 24; return if (d == 1) M3.t(ctx, "net_dur_day") else M3.t(ctx, "net_dur_days", "n" to d) }
-        fun dateTime(ms: Long) = SimpleDateFormat(if (I18n.locale.language == "de") "d. MMM, HH:mm" else "MMM d, HH:mm", I18n.locale).format(Date(ms))
+        fun dateTime(ms: Long) = M3.fmt(ms, "MMMdjjmm", card, ctx)
         fun rows(): List<Row> {
             val byIp = devices.filter { it.online && it.ip != null }.groupBy { it.ip!! }
             val conflicts = HashSet<String>(); for (l in byIp.values) if (l.filter { !it.randomMac }.map { it.mac ?: it.key }.toSet().size > 1) l.forEach { conflicts += it.key }
@@ -239,7 +239,7 @@ object M3NetworkCard : CardType {
             var rOnline: Boolean? = null; var since: Long? = null
             st("status")?.let { val v = it.state.lowercase(); rOnline = v in setOf("on", "online", "connected", "up", "home", "true", "ipv4_ipv6_connected", "ipv4_connected", "ipv6_connected") || (v.contains("connected") && !v.contains("disconnected")) }
             st("uptime")?.let { u -> val nv = u.state.toDoubleOrNull()
-                val ts = try { java.time.OffsetDateTime.parse(u.state).toInstant().toEpochMilli() } catch (e: Exception) { null }
+                val ts = HaTime.parseMs(u.state)
                 if (u.attrs.optString("device_class") == "timestamp" || (nv == null && ts != null)) since = ts
                 else if (nv != null) { val unit = u.attrs.optString("unit_of_measurement").ifEmpty { "s" }; since = System.currentTimeMillis() - (nv * when (unit) { "d" -> 86_400_000.0; "h" -> 3_600_000.0; "min" -> 60_000.0; else -> 1000.0 }).toLong() } }
             fun rate(k: String): Pair<String, String>? { val x = st(k) ?: return null; val v = x.state.toDoubleOrNull(); val unit = x.attrs.optString("unit_of_measurement").trim()

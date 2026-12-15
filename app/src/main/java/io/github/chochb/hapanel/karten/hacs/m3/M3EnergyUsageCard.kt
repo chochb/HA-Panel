@@ -39,15 +39,15 @@ object M3EnergyUsageCard : CardType {
     fun label(period: Period, today: String, yesterday: String): String {
         val now = System.currentTimeMillis()
         val today0 = M3Energy.startOfDay(now)
-        val dm = java.text.SimpleDateFormat("d. MMM", I18n.locale)
+        val dm = M3.D("MMMd")
         return when (period.kind) {
             "day" -> when (period.start) { today0 -> today + ", " + dm.format(java.util.Date(period.start))
                 today0 - 86_400_000L -> yesterday + ", " + dm.format(java.util.Date(period.start))
-                else -> java.text.SimpleDateFormat("EEE, d. MMM", I18n.locale).format(java.util.Date(period.start)) }
+                else -> M3.D("EEEMMMd").format(java.util.Date(period.start)) }
             "week" -> { val last = period.end - 86_400_000L; val sm = Calendar.getInstance().apply { timeInMillis = last }.get(Calendar.MONTH) == Calendar.getInstance().apply { timeInMillis = period.start }.get(Calendar.MONTH)
-                (if (sm) java.text.SimpleDateFormat("d.", I18n.locale).format(java.util.Date(period.start)) else dm.format(java.util.Date(period.start))) + " – " + dm.format(java.util.Date(last)) }
-            "month" -> java.text.SimpleDateFormat("LLLL yyyy", I18n.locale).format(java.util.Date(period.start))
-            else -> java.text.SimpleDateFormat("yyyy", I18n.locale).format(java.util.Date(period.start)) }
+                (if (sm) M3.D("d").format(java.util.Date(period.start)) else dm.format(java.util.Date(period.start))) + " – " + dm.format(java.util.Date(last)) }
+            "month" -> M3.D("yMMMM").format(java.util.Date(period.start))
+            else -> M3.D("y").format(java.util.Date(period.start)) }
     }
 
     /**
@@ -173,14 +173,14 @@ object M3EnergyUsageCard : CardType {
                     val h = if (u.total > 0) Math.max(ctx.dpi(180) * 3 / 100, (ctx.dpi(180) * u.total / mx).toInt()) else 0
                     col.addView(stack, FrameLayout.LayoutParams(-1, h, Gravity.BOTTOM))
                     col.setOnClickListener { tipI = if (tipI == i) -1 else i; tip.visibility = if (tipI >= 0) View.VISIBLE else View.GONE
-                        val head = java.text.SimpleDateFormat(when (period.kind) { "day" -> "HH:mm"; "year" -> "LLLL"; else -> "EEE, d. MMM" }, I18n.locale).format(java.util.Date(starts[i]))
+                        val head = M3.D(when (period.kind) { "day" -> "jjmm"; "year" -> "LLLL"; else -> "EEEMMMd" }).format(java.util.Date(starts[i]))
                         tip.text = head + listOf("solar" to u.solar, "battery" to u.battery, "grid" to u.grid).filter { it.second > 0 }.joinToString("") { "\n● ${M3.t(ctx, "usage_${it.first}")}  ${energy(it.second)}" } }
                     bars.addView(col, LinearLayout.LayoutParams(0, -1, 1f).apply { if (i > 0) marginStart = gap })
                     val last = starts.size - 1
                     val lbl = when (period.kind) { "day" -> if (i % 6 == 0) String.format("%02d", Calendar.getInstance().apply { timeInMillis = starts[i] }.get(Calendar.HOUR_OF_DAY)) else ""
-                        "week" -> java.text.SimpleDateFormat("EEE", I18n.locale).format(java.util.Date(starts[i])).removeSuffix(".")
+                        "week" -> M3.D("EEE").format(java.util.Date(starts[i])).removeSuffix(".")
                         "month" -> if (i % 7 == 0 || (i == last && last % 7 >= 3)) "${Calendar.getInstance().apply { timeInMillis = starts[i] }.get(Calendar.DAY_OF_MONTH)}" else ""
-                        else -> java.text.SimpleDateFormat("LLLLL", I18n.locale).format(java.util.Date(starts[i])) }
+                        else -> M3.D("LLLLL").format(java.util.Date(starts[i])) }
                     axis.addView(M3.text(ctx, 11f, 400).apply { alpha = 0.7f; text = lbl; maxLines = 1; ellipsize = null; setHorizontallyScrolling(true) }, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i > 0) marginStart = gap })
                 }
             }

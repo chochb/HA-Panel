@@ -41,8 +41,7 @@ object M3CalendarCard : CardType {
     fun parse(raw: String): Pair<Long, Boolean> {
         if (!raw.contains('T') && !raw.contains(':')) { val p = raw.split('-').map { it.toIntOrNull() ?: 1 }
             return Calendar.getInstance().apply { clear(); set(p[0], p.getOrElse(1) { 1 } - 1, p.getOrElse(2) { 1 }) }.timeInMillis to true }
-        return (try { java.time.OffsetDateTime.parse(raw).toInstant().toEpochMilli() } catch (e: Exception) {
-            try { java.time.LocalDateTime.parse(raw).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() } catch (e2: Exception) { 0L } }) to false
+        return (HaTime.parseMs(raw) ?: 0L) to false
     }
 
     /** Termine mehrerer Kalender (Cache 60 s je Bereich); failed = Kalender ohne Antwort. */
@@ -113,15 +112,15 @@ object M3CalendarCard : CardType {
         val ink = M3.on(accent)
         val scale = card.optDouble("font_scale", 1.0).let { if (it.isNaN() || it <= 0) 1.0 else it.coerceIn(0.75, 2.0) }.toFloat()
         val h12 = M3.use12h(card, ctx)
-        val timeFmt = SimpleDateFormat(if (h12) "h:mm a" else "HH:mm", lang)
-        val dayDate = SimpleDateFormat("d. MMM", lang).takeIf { lang.language == "de" } ?: SimpleDateFormat("MMM d", lang)
-        val weekday = SimpleDateFormat("EEEE", lang); val wdShort = SimpleDateFormat("EEE", lang); val monthTitle = SimpleDateFormat("LLLL yyyy", lang)
+        val timeFmt = M3.F(if (h12) "jmm" else "jjmm", card, ctx)
+        val dayDate = M3.F("MMMd", card, ctx)
+        val weekday = M3.F("EEEE", card, ctx); val wdShort = M3.F("EEE", card, ctx); val monthTitle = M3.F("yMMMM", card, ctx)
         var view = card.optString("view").takeIf { it == "month" } ?: "agenda"
         var anchor = Calendar.getInstance().apply { set(Calendar.DAY_OF_MONTH, 1) }.let { dayStart(it.timeInMillis) }
         var selected: Long? = null
         var events = listOf<Ev>(); var failed = listOf<String>(); var loading = true; var lastFetch = 0L; var token = 0
         val daysAhead = card.optInt("days_ahead", 7).coerceIn(1, 30)
-        val weekStart = if (I18n.locale.country.isEmpty()) 1 else Calendar.getInstance(I18n.locale).firstDayOfWeek - 1
+        val weekStart = HaTime.firstDayOfWeek().value % 7
         fun firstOfMonth(ms: Long) = Calendar.getInstance().apply { timeInMillis = ms; set(Calendar.DAY_OF_MONTH, 1) }.let { dayStart(it.timeInMillis) }
         fun dow(ms: Long) = Calendar.getInstance().apply { timeInMillis = ms }.get(Calendar.DAY_OF_WEEK) - 1
         fun range(): Pair<Long, Long> = if (view == "month") { val first = firstOfMonth(anchor)
@@ -155,9 +154,7 @@ object M3CalendarCard : CardType {
         }
         fun dayLabel(d: Long): String { val now = System.currentTimeMillis()
             return when { same(d, now) -> M3.t(ctx, "calendar_today"); same(d, addDays(now, 1)) -> M3.t(ctx, "calendar_tomorrow"); else -> weekday.format(Date(d)) } }
-        fun relative(ms: Long): String = android.text.format.DateUtils.getRelativeTimeSpanString(ms, System.currentTimeMillis(),
-            if (Math.abs(ms - System.currentTimeMillis()) < 3_600_000) android.text.format.DateUtils.MINUTE_IN_MILLIS
-            else if (Math.abs(ms - System.currentTimeMillis()) < DAY) android.text.format.DateUtils.HOUR_IN_MILLIS else android.text.format.DateUtils.DAY_IN_MILLIS).toString()
+        fun relative(ms: Long): String = M3.rel(ms)
 
         lateinit var render: () -> Unit
         fun load() { val ids = cals().map { it.id }; val (s, e) = range(); val t = ++token; lastFetch = System.currentTimeMillis()
@@ -181,7 +178,7 @@ object M3CalendarCard : CardType {
             fun field(): android.widget.TextView = M3.text(ctx, 14f, 500).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(14), 0, ctx.dpi(14), 0); background = M3.rounded(M3.tint(C.TEXT, 6f), 12f, ctx) }
             val calF = field(); val dateF = field(); val startF = field(); val endF = field()
             val err = M3.text(ctx, 13f, 500, M3.HEAT, 3).apply { visibility = View.GONE }
-            val df = SimpleDateFormat("EEE, d. MMM yyyy", lang)
+            val df = M3.F("EEEdMMMy", card, ctx)
             fun hm(m: Int) = timeFmt.format(Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, m / 60); set(Calendar.MINUTE, m % 60) }.time)
             val allDayBox = android.widget.CheckBox(ctx).apply { text = M3.t(ctx, "calendar_add_all_day"); setTextColor(C.TEXT) }
             val times = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL

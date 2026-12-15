@@ -30,7 +30,7 @@ object M3ApplianceCard : CardType {
         Regex("^(\\d+):([0-5]\\d)(?::([0-5]\\d))?$").find(s)?.let { m -> return m.groupValues[1].toDouble() * 60 + m.groupValues[2].toDouble() + (m.groupValues[3].toDoubleOrNull() ?: 0.0) / 60 }
         if (Regex("^-?[\\d.]+$").matches(s)) { val n = s.toDoubleOrNull() ?: return null; return Math.max(0.0, if (unit.startsWith("s")) n / 60 else if (unit.startsWith("h")) n * 60 else n) }
         if (attrs?.optString("device_class") == "timestamp" || Regex("\\d{4}-\\d{2}-\\d{2}").containsMatchIn(s))
-            try { return Math.max(0.0, (java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli() - now) / 60000.0) } catch (e: Exception) {}
+            HaTime.parseMs(s)?.let { return Math.max(0.0, (it - now) / 60000.0) }
         return null
     }
     fun pretty(raw: String) = raw.replace(Regex("[_-]+"), " ").replace(Regex("\\s+"), " ").trim().replaceFirstChar { it.uppercase() }
@@ -125,7 +125,7 @@ object M3ApplianceCard : CardType {
             val name = M3.str(card, "name") ?: st?.attrs?.optString("friendly_name")?.ifEmpty { null } ?: t("appliance_default_name")
             val subtitle = if (tile) "" else if (unavailable) t("appliance_unavailable") else r?.let { M3.str(it, "label") } ?: if (raw == "none") t("appliance_idle") else stateText(main, raw)
             val head = M3Header(ctx)
-            val sub = when { phase == "done" && !unavailable -> since(((st?.attrs?.optString("finished_at")?.let { try { java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli() } catch (e: Exception) { null } }) ?: (st!!.lc * 1000).toLong()), "appliance_done_since_m", "appliance_done_since_h")
+            val sub = when { phase == "done" && !unavailable -> since(((st?.attrs?.optString("finished_at")?.let { HaTime.parseMs(it) }) ?: (st!!.lc * 1000).toLong()), "appliance_done_since_m", "appliance_done_since_h")
                 phase == "ready" -> st?.let { since((it.lc * 1000).toLong(), "appliance_since_m", "appliance_since_h") } ?: ""; else -> subtitle }
             head.bind(r?.let { M3.str(it, "icon") } ?: M3.str(card, "icon") ?: "mdi:washing-machine", accent, 20f, name, sub, wrap = M3.bool(card, "name_wrap", false))
             val pillBg = M3.tint(accent, 20f)
@@ -138,7 +138,7 @@ object M3ApplianceCard : CardType {
                     addView(M3.text(ctx, 34f, 700).apply { text = dur(rem); includeFontPadding = false })
                     val remSt = card.optJSONObject("progress")?.let { M3.str(it, "remaining_entity") }?.let { p.state(it) }
                     val end = if (card.optBoolean("show_end_time", true)) remSt?.let { remainingMinutes(it.state, it.attrs, System.currentTimeMillis()) }?.let { System.currentTimeMillis() + (it * 60000).toLong() } else null
-                    addView(M3.text(ctx, 10f, 400).apply { alpha = 0.7f; text = end?.let { e -> t("appliance_done_at").replace("{time}", java.text.SimpleDateFormat(if (M3.use12h(card, ctx)) "h:mm a" else "HH:mm", I18n.locale).format(java.util.Date(e))) } ?: t("appliance_remaining") }) }) }
+                    addView(M3.text(ctx, 10f, 400).apply { alpha = 0.7f; text = end?.let { e -> t("appliance_done_at").replace("{time}", M3.hm(e, card, ctx)) } ?: t("appliance_remaining") }) }) }
                 "done" -> head.right.addView(pill("mdi:check", t("appliance_done")), LinearLayout.LayoutParams(-2, ctx.dpi(30)))
                 else -> head.right.addView(pill(if (unavailable) "mdi:lan-disconnect" else "mdi:power-standby", subtitle, unavailable), LinearLayout.LayoutParams(-2, ctx.dpi(30)))
             }

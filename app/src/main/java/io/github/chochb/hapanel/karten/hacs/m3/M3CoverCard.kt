@@ -313,9 +313,8 @@ object M3CoverCard : CardType {
             val lc = p.state(m.entity)?.lc?.takeIf { it > 0 } ?: return null
             val then = (lc * 1000).toLong()
             val day = java.util.Calendar.getInstance().apply { set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis
-            val hm = if (M3.use12h(card, ctx)) "hh:mm a" else "HH:mm"
-            val fmt = when { then >= day -> hm; then >= day - 6 * 86_400_000L -> "EEE $hm"; else -> "d. MMM" }
-            return M3.t(ctx, "lock_since", "time" to java.text.SimpleDateFormat(fmt, I18n.locale).format(java.util.Date(then)))
+            val sk = when { then >= day -> "jjmm"; then >= day - 6 * 86_400_000L -> "EEEjjmm"; else -> "MMMd" }
+            return M3.t(ctx, "lock_since", "time" to M3.fmt(then, sk, card, ctx))
         }
         // chips (#155): Werte und Tasten am Fuß der Karte wie bei der Gerätekarte
         val chipBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }

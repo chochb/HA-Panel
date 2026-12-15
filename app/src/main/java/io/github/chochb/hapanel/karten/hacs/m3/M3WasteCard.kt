@@ -47,8 +47,8 @@ object M3WasteCard : CardType {
             val at = Calendar.getInstance().apply { clear(); set(y, m - 1, d) }.timeInMillis; return Math.round((at - today) / 86_400_000.0).toInt() }
         if (Regex("^-?\\d+(?:[.,]\\d+)?$").matches(s) && !Regex("^\\d{4}$").matches(s)) return Math.round(s.replace(",", ".").toDouble()).toInt()
         Regex("^(\\d{4})[-/.](\\d{1,2})[-/.](\\d{1,2})(?:$|[T ])").find(s)?.let { m ->
-            if (s.length > 10 && Regex("[T ]\\d").containsMatchIn(s)) try { val at = java.time.OffsetDateTime.parse(s.replace(' ', 'T')).atZoneSameInstant(java.time.ZoneId.systemDefault())
-                return days(at.year, at.monthValue, at.dayOfMonth) } catch (e: Exception) {}
+            if (s.length > 10 && Regex("[T ]\\d").containsMatchIn(s)) HaTime.parse(s)?.atZone(java.time.ZoneId.systemDefault())?.let { at ->
+                return days(at.year, at.monthValue, at.dayOfMonth) }
             return days(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt()) }
         Regex("^(\\d{1,2})([-/.])(\\d{1,2})\\2(\\d{4})(?:$|[T ,])").find(s)?.let { m ->
             val a = m.groupValues[1].toInt(); val b = m.groupValues[3].toInt(); val us = m.groupValues[2] == "/" && b > 12 && a <= 12
@@ -69,8 +69,8 @@ object M3WasteCard : CardType {
         fun colorFor(n: String, ex: Any?) = M3.color(ex) ?: ICONS.indexOfFirst { it.first.containsMatchIn(n) }.let { if (it >= 0) COLORS[it] else DEF_COLOR }
         val entries = card.optJSONArray("entities") ?: JSONArray()
         fun cfgs() = (0 until entries.length()).map { val o = entries.opt(it); if (o is JSONObject) o else JSONObject().put("entity", o.toString()) }.filter { it.optString("entity").isNotEmpty() }
-        val weekday = SimpleDateFormat("EEEE", lang); val shortDate = SimpleDateFormat(if (lang.language == "de") "d. MMM" else "MMM d", lang)
-        val compactDate = SimpleDateFormat(if (lang.language == "de") "EEE, d. MMM" else "EEE, MMM d", lang)
+        val weekday = M3.F("EEEE", card, ctx); val shortDate = M3.F("MMMd", card, ctx)
+        val compactDate = M3.F("EEEMMMd", card, ctx)
         var calStreams = listOf<Stream>(); var calKey: String? = null
         var expanded = false
 
@@ -169,7 +169,7 @@ object M3WasteCard : CardType {
                 val names = if (same.size > 1) same.joinToString(" · ") { it.name } else next?.name ?: M3.t(ctx, "waste_none_label")
                 val byDate = lead != "days" && days != null && days >= 2 && next.date != null
                 val wdLead = byDate && lead == "weekday" && days!! <= 6
-                val chip = when { days == null -> "—"; !byDate -> daysCompact(days); wdLead -> SimpleDateFormat("EEE", lang).format(Date(next!!.date!!)); else -> shortDate.format(Date(next!!.date!!)) }
+                val chip = when { days == null -> "—"; !byDate -> daysCompact(days); wdLead -> M3.fmt(next!!.date!!, "EEE", card, ctx); else -> shortDate.format(Date(next!!.date!!)) }
                 val date = if (next?.date == null) "" else if (byDate) daysHero(days!!) else compactDate.format(Date(next.date))
                 when (urgency) { "today" -> f.bindSurface(M3.tint(accent, 16f), M3.tint(accent, 32f)); "tomorrow" -> f.bindSurface(M3.tint(accent, 9f), null) }
                 val icon: View = if (same.size > 1) minis(same, if (layout == "pill") 26 else 30, if (layout == "pill") 13f else 11f, 17, 9)

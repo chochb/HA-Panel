@@ -58,7 +58,7 @@ object M3LockCard : CardType {
         fun name(e: Entry) = e.name ?: p.state(e.id)?.attrs?.optString("friendly_name")?.takeIf { it.isNotEmpty() } ?: e.id
         fun battery(e: Entry): Int? = e.battery?.let { p.state(it)?.state?.toDoubleOrNull()?.let { v -> Math.round(v).toInt() } }
         fun battIcon(l: Int) = if (l < 20) "mdi:battery-alert-variant-outline" else if (l >= 90) "mdi:battery" else "mdi:battery-${Math.max(10, l / 10 * 10)}"
-        fun time(ms: Long) = java.text.SimpleDateFormat(if (M3.use12h(card, ctx)) "hh:mm a" else "HH:mm", I18n.locale).format(java.util.Date(ms))
+        fun time(ms: Long) = M3.hm(ms, card, ctx)
         fun pulse(v: View) { pulses += ValueAnimator.ofFloat(0f, 1f).apply { duration = 1400; repeatCount = ValueAnimator.INFINITE
             addUpdateListener { val s = 1f - 0.1f * Math.sin(Math.PI * (it.animatedValue as Float)).toFloat(); v.scaleX = s; v.scaleY = s }; start() } }
 

@@ -173,7 +173,7 @@ object M3AlarmCard : CardType {
             if (s.state == "disarmed") return "disarmed"; if (s.state in MODES) return s.state
             for (k in listOf("next_state", "arm_mode")) s.attrs.optString(k).takeIf { it in MODES && it != "disarmed" }?.let { return it }
             return null }
-        fun time(ms: Long) = java.text.SimpleDateFormat(if (M3.use12h(card, ctx)) "hh:mm a" else "HH:mm", I18n.locale).format(java.util.Date(ms))
+        fun time(ms: Long) = M3.hm(ms, card, ctx)
 
         fun call(m: String, code: String?) {
             val c = p.client ?: return

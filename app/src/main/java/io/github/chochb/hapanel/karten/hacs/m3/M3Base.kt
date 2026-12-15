@@ -43,6 +43,47 @@ object M3 {
         "system" -> !I18n.is24(ctx)
         else -> ((android.icu.text.DateFormat.getTimeInstance(android.icu.text.DateFormat.SHORT, I18n.locale) as? java.text.SimpleDateFormat)?.toPattern().orEmpty()).let { it.contains('h') || it.contains('K') }
     }
+    /** Intl.DateTimeFormat(language, options) like upstream: device zone (browser-local), "j" = hour in the card/profile cycle. */
+    fun fmt(ms: Long, skeleton: String, card: JSONObject, ctx: Context): String =
+        HaTime.format(ms, skeleton, java.time.ZoneId.systemDefault(), amPm = use12h(card, ctx))
+    /** { hour: "2-digit", minute: "2-digit", hour12 } */
+    fun hm(ms: Long, card: JSONObject, ctx: Context) = fmt(ms, "jjmm", card, ctx)
+    /** shared/formatting.ts formatClock: today only the time, otherwise "{ day, month: short }, time". */
+    fun clock(ms: Long, card: JSONObject, ctx: Context, now: Long = System.currentTimeMillis()): String {
+        val z = java.time.ZoneId.systemDefault(); val time = hm(ms, card, ctx)
+        if (java.time.Instant.ofEpochMilli(ms).atZone(z).toLocalDate() == java.time.Instant.ofEpochMilli(now).atZone(z).toLocalDate()) return time
+        return fmt(ms, "MMMd", card, ctx) + ", " + time
+    }
+    /** Reusable Intl formatter ([fmt]) with a SimpleDateFormat-like format(Date). */
+    class F(private val skeleton: String, private val card: JSONObject, private val ctx: Context) {
+        fun format(d: java.util.Date): String = fmt(d.time, skeleton, card, ctx)
+        fun format(ms: Long): String = fmt(ms, skeleton, card, ctx)
+    }
+    /** Date-only Intl formatter in the device zone (hours follow the profile cycle). */
+    class D(private val skeleton: String) {
+        fun format(d: java.util.Date): String = HaTime.format(d.time, skeleton, java.time.ZoneId.systemDefault())
+        fun format(ms: Long): String = HaTime.format(ms, skeleton, java.time.ZoneId.systemDefault())
+    }
+    /** Intl.RelativeTimeFormat(numeric: "auto") with the upstream thresholds: minutes < 60, hours < 24, else days. */
+    fun rel(ms: Long, now: Long = System.currentTimeMillis(), maxUnit: HaTime.Unit = HaTime.Unit.DAY): String {
+        val diff = ms - now; val min = Math.round(diff / 60000.0)
+        val d = when {
+            Math.abs(min) < 60 -> HaTime.Diff(min, HaTime.Unit.MINUTE)
+            maxUnit == HaTime.Unit.HOUR || Math.abs(Math.round(diff / 3600000.0)) < 24 -> HaTime.Diff(Math.round(diff / 3600000.0), HaTime.Unit.HOUR)
+            else -> HaTime.Diff(Math.round(diff / 86400000.0), HaTime.Unit.DAY) }
+        return HaTime.formatRelative(d)
+    }
+    /** shared/formatting.ts formatDayMonth: { day, month: numeric }, order from the profile date format. */
+    fun dayMonth(ms: Long): String {
+        val z = java.time.ZoneId.systemDefault(); val df = HaTime.dateFormat
+        val loc = if (df == "system") java.util.Locale.getDefault() else I18n.locale
+        val parts = HaTime.formatParts(ms, "Md", z, loc)
+        if (df != "DMY" && df != "MDY" && df != "YMD") return parts.joinToString("") { it.second }
+        val day = parts.firstOrNull { it.first == "day" }?.second.orEmpty(); val month = parts.firstOrNull { it.first == "month" }?.second.orEmpty()
+        val sep = parts.withIndex().firstOrNull { (i, p) -> p.first == "literal" && i > 0 && i < parts.size - 1 }?.value?.second ?: "/"
+        val trailing = parts.lastOrNull()?.takeIf { it.first == "literal" }?.second.orEmpty()
+        return if (df == "DMY") "$day$sep$month$trailing" else "$month$sep$day$trailing"
+    }
 
     // tokens.ts PALETTE
     const val OFF = 0xFF888780.toInt()

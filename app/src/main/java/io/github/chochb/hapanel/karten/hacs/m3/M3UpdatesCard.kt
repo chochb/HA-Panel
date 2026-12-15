@@ -114,7 +114,7 @@ object M3UpdatesCard : CardType {
             header.bind(M3.str(card, "icon") ?: statusIcon, statusColor, 18f, M3.str(card, "name") ?: M3.t(ctx, "updates_default_name"), title)
             M3.str(card, "backup_entity")?.let { be ->
                 val bs = p.state(be)
-                val at = bs?.state?.takeIf { it != "unknown" && it != "unavailable" }?.let { s -> try { java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli() } catch (_: Exception) { null } }
+                val at = bs?.state?.takeIf { it != "unknown" && it != "unavailable" }?.let { s -> HaTime.parseMs(s) }
                 val days = at?.let { ((System.currentTimeMillis() - it) / 86_400_000L).toInt() }
                 val col = if (days == null) B_MISS else if (days > card.optInt("backup_warn_days", 7)) B_WARN else OK
                 val bg = M3.tint(col, 20f)

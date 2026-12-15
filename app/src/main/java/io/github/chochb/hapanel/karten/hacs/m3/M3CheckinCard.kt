@@ -71,11 +71,11 @@ object M3CheckinCard : CardType {
         }
         fun clock(at: Long): String {
             val now = System.currentTimeMillis()
-            val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(at)
+            val time = M3.hm(at, card, ctx)
             val a = Calendar.getInstance().apply { timeInMillis = at }; val b = Calendar.getInstance()
             if (a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)) return time
             val days = (now - at) / 86_400_000.0
-            return SimpleDateFormat(if (days < 6) "EEE" else "d. MMM", Locale.getDefault()).format(at) + " " + time
+            return M3.fmt(at, if (days < 6) "EEE" else "MMMd", card, ctx) + " " + time
         }
 
         lateinit var render: () -> Unit
@@ -114,8 +114,7 @@ object M3CheckinCard : CardType {
             val now = System.currentTimeMillis()
             val lastChanged = (st.lc * 1000).toLong().takeIf { it > 0 && it <= now + 60_000 }
             val since: Long? = M3.str(card, "since_entity")?.let { se -> p.state(se)?.state?.takeIf { it !in MISSING }?.let { raw ->
-                try { java.time.OffsetDateTime.parse(if (raw.contains("T")) raw else raw.replace(" ", "T")).toInstant().toEpochMilli() } catch (_: Exception) {
-                    try { java.time.LocalDateTime.parse(if (raw.contains("T")) raw else raw.replace(" ", "T")).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() } catch (_: Exception) { null } } }?.takeIf { it <= now + 60_000 } }
+                HaTime.parseMs(raw, dateOnlyLocal = true) }?.takeIf { it <= now + 60_000 } }
                 ?: hist?.takeIf { it.first == key && it.second != null && (lastChanged == null || it.second!! <= lastChanged) }?.second ?: lastChanged
             val older = card.optString("since_entity").isEmpty() && pending == null && hist?.first == key && hist?.third == true
             fun olderLine() = M3.t(ctx, if (shown == "in") "checkin_status_in_old" else "checkin_status_out_old", "d" to 14)
@@ -129,7 +128,7 @@ object M3CheckinCard : CardType {
                     val bare = M3.t(ctx, if (checkedIn) "checkin_status_in_bare" else "checkin_status_out_bare")
                     if (s == null) bare else if (now - s < 60_000) "$bare · ${M3.t(ctx, "checkin_just_now")}" else {
                         val tpl = M3.str(card, if (checkedIn) "status_in" else "status_out") ?: M3.t(ctx, if (checkedIn) "checkin_status_in" else "checkin_status_out")
-                        tpl.replace("{duration}", M3Held.heldFor(ctx, s, now)).replace("{time}", SimpleDateFormat("HH:mm", Locale.getDefault()).format(s)) } }
+                        tpl.replace("{duration}", M3Held.heldFor(ctx, s, now)).replace("{time}", M3.hm(s, card, ctx)) } }
             }
             val header = M3Header(ctx)
             val hIcon = if (checkedIn) M3.str(card, "icon") ?: "mdi:account-check" else M3.str(card, "icon_off") ?: "mdi:account-off"

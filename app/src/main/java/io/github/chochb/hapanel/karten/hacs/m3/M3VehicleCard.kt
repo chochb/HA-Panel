@@ -78,7 +78,7 @@ object M3VehicleCard : CardType {
             val limit = if (electric) read(e.opt("charge_limit")) else null
             val kw = power?.takeIf { it.ok && it.num != null }?.let { when ((it.unit ?: "").lowercase()) { "w" -> it.num!! / 1000; "mw" -> it.num!! * 1000; else -> it.num!! } }
             val end: Pair<Long, Boolean>? = if (charging != true) null else run { val rep = read(e.opt("charge_end"))
-                if (rep?.ok == true && rep.raw != null) try { val at = java.time.OffsetDateTime.parse(rep.raw).toInstant().toEpochMilli(); if (at > now - 60_000) return@run at to false } catch (x: Exception) {}
+                if (rep?.ok == true && rep.raw != null) HaTime.parseMs(rep.raw)?.let { at -> if (at > now - 60_000) return@run at to false }
                 val cap = e.optDouble("capacity_kwh", 0.0); val b = battery?.num
                 if (cap <= 0 || b == null || kw == null || kw <= 0) return@run null
                 val target = limit?.num ?: 100.0; if (target <= b) return@run null
@@ -95,7 +95,7 @@ object M3VehicleCard : CardType {
             val primary = battery ?: fuel
             val updR = read(card.opt("last_updated"))
             fun lastReport(r: Reading?, statesTime: Boolean): Long? { r ?: return null
-                if (statesTime && r.ok && r.raw != null && !Regex("^-?[\\d.,]+$").matches(r.raw)) try { return java.time.OffsetDateTime.parse(r.raw).toInstant().toEpochMilli() } catch (x: Exception) {}
+                if (statesTime && r.ok && r.raw != null && !Regex("^-?[\\d.,]+$").matches(r.raw)) HaTime.parseMs(r.raw)?.let { return it }
                 return r.st?.let { (it.lc * 1000).toLong() } }
             val reportedAt = if (updR != null) lastReport(updR, true) else lastReport(primary, false)
             val staleAfter = card.optDouble("stale_after_minutes", 0.0)
@@ -137,7 +137,7 @@ object M3VehicleCard : CardType {
                 val ok = r?.ok == true && r.num != null
                 text = android.text.SpannableStringBuilder(if (ok) nfmt(r!!.num!!, 0) else "–").apply { if (ok) { val s0 = length; append(" " + (r!!.unit ?: "%")); setSpan(android.text.style.AbsoluteSizeSpan(ctx.dpi(if (compact) 14 else 20)), s0, length, 0) } } }
             fun caption(col: Int): View? { val left = ArrayList<String>(); kw?.let { left += "${nfmt(it, if (it < 10) 1 else 0)} kW" }
-                end?.let { (at, est) -> left += t(if (est) "vehicle_full_approx" else "vehicle_full_at").replace("{t}", java.text.SimpleDateFormat("HH:mm", I18n.locale).format(java.util.Date(at))) }
+                end?.let { (at, est) -> left += t(if (est) "vehicle_full_approx" else "vehicle_full_at").replace("{t}", M3.clock(at, card, ctx)) }
                 val lim = pct(limit); if (left.isEmpty() && lim == null) return null
                 return LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL
                     val ink = M3.ink(col, M3.surface)

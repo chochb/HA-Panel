@@ -93,9 +93,7 @@ object M3DeparturesCard : CardType {
             if (c.timeInMillis < now - 6 * 3_600_000L) c.add(Calendar.DAY_OF_MONTH, 1) else if (c.timeInMillis > now + 18 * 3_600_000L) c.add(Calendar.DAY_OF_MONTH, -1)
             return c.timeInMillis }
         if (Regex("^\\d{9,13}$").matches(s)) return parseTime(s.toDouble(), now)
-        val iso = if (Regex("^\\d{4}-\\d{2}-\\d{2} \\d").containsMatchIn(s)) s.replaceFirst(' ', 'T') else s
-        return try { java.time.OffsetDateTime.parse(iso).toInstant().toEpochMilli() } catch (e: Exception) {
-            try { java.time.LocalDateTime.parse(iso).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() } catch (e2: Exception) { null } }
+        return if (HaTime.isDate(s)) null else HaTime.parseMs(s)
     }
 
     fun parseDelay(v: Any?, seconds: Boolean): Int? {
@@ -262,7 +260,7 @@ object M3DeparturesCard : CardType {
         val showHero = layout != "row" && M3.bool(card, "show_hero", true)
         val showHeader = layout != "row" && (card.opt("show_header") as? Boolean ?: !M3.bool(card, "show_hero", true))
         // Uhrzeit folgt der 12/24-h-Einstellung des Profils (Upstream 2.16: hass.locale.time_format)
-        val clock = SimpleDateFormat(if (M3.use12h(JSONObject(), ctx)) "hh:mm a" else "HH:mm", I18n.locale)
+        val clock = M3.F("jjmm", JSONObject(), ctx)
         val heroFmt = card.optString("hero_time_format").takeIf { it in setOf("clock", "both") } ?: "countdown"
         fun list(k: String) = strList(card.opt(k))
         val stops: List<JSONObject> = (listOfNotNull(M3.str(card, "entity")?.let { JSONObject().put("entity", it) }) +

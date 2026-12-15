@@ -159,7 +159,7 @@ object M3RouterCard : CardType {
                     val acc = if (limit > 0 && share >= 0.95) M3.HEAT else if (limit > 0 && share >= 0.8) M3.SOLAR else accent
                     f.add(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
                         addView(LinearLayout(ctx).apply { gravity = Gravity.BOTTOM
-                            addView(M3.text(ctx, 12f, 400, sec).apply { text = M3.t(ctx, "router_data_volume", "month" to SimpleDateFormat("LLLL", I18n.locale).format(Date())); alpha = 0.6f }, LinearLayout.LayoutParams(0, -2, 1f))
+                            addView(M3.text(ctx, 12f, 400, sec).apply { text = M3.t(ctx, "router_data_volume", "month" to M3.D("LLLL").format(Date())); alpha = 0.6f }, LinearLayout.LayoutParams(0, -2, 1f))
                             addView(M3.text(ctx, 13f, 700, M3.fill(acc, 3.0)).apply { text = M3Router.gbText(total); fontFeatureSettings = "tnum" }) })
                         if (limit > 0) {
                             addView(FrameLayout(ctx).apply { background = M3.rounded(HaUi.alpha(0xFF808080.toInt(), 0.09f), 6f, ctx)
