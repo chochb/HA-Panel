@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "3.3.2b5", "date": "2026-12-15", "kind": "card", "type": "custom:homeii-music-flow", "text": "Actions/players fan stays opaque; before only the first draw was opaque, every redraw filled at 8 % (paint kept the inner arc alpha), controls showed through"},
     {"version": "3.3.2b4", "date": "2026-12-15", "kind": "card", "type": "custom:homeii-music-flow", "text": "Panel view: the card fills the whole view edge to edge (before it scrolled with the page and ended at about 80 % of the height); height option only caps (280-1800); portrait: cover up to the column width, player centred; actions fan opaque instead of 90 % (volume and buttons showed through)"},
     {"version": "3.3.2b3", "date": "2026-12-15", "kind": "card", "type": "custom:m3-pet-card", "text": "Pet card native: feeding slots, ring and interval chores, food stock (refill, edit), presets per animal; tap sets the helper to now, Undo sets it back"},
     {"version": "3.3.2b3", "date": "2026-12-15", "kind": "card", "type": "custom:m3-room-card", "text": "category_picker_mode: inline (default) opens the category list as a sheet inside the card, dialog keeps the separate sheet"},

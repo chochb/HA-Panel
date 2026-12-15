@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.2b5
+
+Beta. Works with integration 3.1.0.
+
+### HOMEii Music Flow
+
+- **Actions fan:** now stays opaque. It was opaque only the first time it was drawn; from then on the fill was drawn at 8 % because the paint kept the alpha of the inner arc line, so the controls below showed through.
+
 ## 3.3.2b4
 
 Beta. Works with integration 3.1.0.

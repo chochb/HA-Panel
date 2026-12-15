@@ -1130,7 +1130,9 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
             path.lineTo(ctx.dpf(24f), h)
             path.quadTo(0f, h, 0f, h - ctx.dpf(24f))
             path.close()
-            pt.style = Paint.Style.FILL
+            // Deckkraft zurücksetzen: die Linienfarbe (0x14FFFFFF) vom letzten Zeichnen bliebe sonst als Alpha 8 % am
+            // Verlauf hängen – der Fächer war nur beim ersten Zeichnen deckend (3.3.2b5)
+            pt.style = Paint.Style.FILL; pt.color = Color.BLACK
             // deckend: das Original legt rgba(19,22,28,.91) über backdrop-filter blur – ohne Unschärfe schimmerten
             // Lautstärke und Tasten bei 90 % Deckkraft scharf durch; Fallback des Originals ohne blur ist #202226
             pt.shader = LinearGradient(0f, 0f, 0f, h, over(0xFF202226.toInt(), accent, 0.10f), 0xFF13161C.toInt(), Shader.TileMode.CLAMP)
