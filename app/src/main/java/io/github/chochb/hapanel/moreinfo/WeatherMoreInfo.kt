@@ -262,7 +262,10 @@ object WeatherMoreInfo {
 
     fun parseIso(s: String): Date? = parse(s)
 
-    private fun parse(s: String): Date? = try {
+    // ab 3.3.2b8 (Int#50): wie new Date() im Frontend auch „2026-12-16 00:00:00“ (Leerzeichen statt T, ohne Zone = Ortszeit),
+    // z. B. Waste Collection Schedule mit device_class timestamp per customize
+    private fun parse(s0: String): Date? = try {
+        val s = if (s0.length >= 19 && s0[10] == ' ' && s0[4] == '-') s0.substring(0, 10) + "T" + s0.substring(11) else s0
         if (s.length > 19) SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).parse(s.replace(Regex("\\.\\d+"), ""))
         else SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).parse(s)
     } catch (e: Exception) { null }

@@ -193,7 +193,8 @@ object EntitiesCard : CardType {
             val st = p.state(id)
             name.text = Ha.cardName(cfg, "name", st, id) ?: id
             icon.set(iconCfg ?: Icons.forEntity(id, st), StdUtil.iconColor(id, st, stateColor || cfg.has("color"), cfg.optString("color").ifEmpty { null }), false)
-            if (value == null) text.text = shown(st?.state) ?: Ha.stateText(id, st)
+            // ab 3.3.2b8 (Int#50): Zeitstempel-Sensor wie hui-simple-entity-row über hui-timestamp-display (format, Standard relativ)
+            if (value == null) text.text = shown(st?.state) ?: (if (Ha.domain(id) == "sensor") StdUtil.timestamp(st, cfg.optString("format").ifEmpty { null }) else null) ?: Ha.stateText(id, st)
         }
         attachActions(info, p, cfg, id, "more-info")
         return line

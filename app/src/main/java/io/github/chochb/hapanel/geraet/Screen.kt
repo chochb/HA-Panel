@@ -692,7 +692,8 @@ object Screen : SensorEventListener {
     private var lightRegistered = false
     private fun sensors(proximity: Boolean, light: Boolean = false) {
         val sm = act?.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
-        if (proximity && !proxRegistered) sm.getDefaultSensor(Sensor.TYPE_PROXIMITY)?.let { proxRegistered = sm.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
+        // ab 3.3.2b8 (Int#46): not on models without a proximity sensor (X1)
+        if (proximity && !proxRegistered && Hardware.model?.proximity != false) sm.getDefaultSensor(Sensor.TYPE_PROXIMITY)?.let { proxRegistered = sm.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
         else if (!proximity && proxRegistered) { sm.getDefaultSensor(Sensor.TYPE_PROXIMITY)?.let { sm.unregisterListener(this, it) }; proxRegistered = false }
         if (light && !lightRegistered) sm.getDefaultSensor(Sensor.TYPE_LIGHT)?.let { lightRegistered = sm.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
         else if (!light && lightRegistered) { sm.getDefaultSensor(Sensor.TYPE_LIGHT)?.let { sm.unregisterListener(this, it) }; lightRegistered = false; lux = -1f }

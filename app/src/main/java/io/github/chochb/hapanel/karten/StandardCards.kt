@@ -81,6 +81,8 @@ object StdUtil {
     /** ha-relative-time mit Zukunft: „In 4 Stunden“ bzw. Vergangenheit wie WeatherMoreInfo.relative. */
     fun relFuture(epochSec: Double): String {
         val s = (epochSec - System.currentTimeMillis() / 1000.0).toLong()
+        // ab 3.3.2b8 (Int#50): ab einem Tag Abstand wie ha-relative-time (numeric auto): „Morgen“, „Übermorgen“, „Nächste Woche“ …
+        if (s >= 22 * 3600) return TodoListCard.relative(java.time.Instant.ofEpochMilli((epochSec * 1000).toLong()).atZone(java.time.ZoneId.systemDefault()))
         // ab 2.52b1 (#41): Vergangenheit wie ha-relative-time mit Wochen/Monaten/Jahren („vor 3 Monaten“) statt nur Tagen
         if (s <= 0) return TodoListCard.relative(java.time.Instant.ofEpochMilli((epochSec * 1000).toLong()).atZone(java.time.ZoneId.systemDefault()))
         fun f(n: Long, one: Int, many: Int) = I18n.s(if (n == 1L) one else many, n)

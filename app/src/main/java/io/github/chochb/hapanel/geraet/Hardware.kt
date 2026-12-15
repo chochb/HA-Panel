@@ -51,10 +51,12 @@ object Hardware : SensorEventListener {
                      val vendor: String = "Shelly", val title: String = "",
                      val relayFiles: List<List<String>>? = null, val reflectance: Boolean = false,
                      val touchNode: String? = null, val relayExternal: Boolean = false,
-                     val learnFar: Boolean = false)
+                     val learnFar: Boolean = false, val proximity: Boolean = true)
 
     private val MODELS = listOf(
-        Model("Stargate", "SAWD-0A1XX10EU1", -2.7, 7.0, 0, 1, 1),
+        // ab 3.3.2b8 (Int#46): X1 has no proximity sensor (ShellyElevate lists the Stargate as the only model without one);
+        // the Android sensor it still announces only flickers, so it is neither registered nor reported to HA.
+        Model("Stargate", "SAWD-0A1XX10EU1", -2.7, 7.0, 0, 1, 1, proximity = false),
         Model("Atlantis", "SAWD-1A1XX10EU1", -1.1, 3.0, 0, 1, 1),
         Model("Pegasus", "SAWD-2A1XX10EU1", -2.6, 8.0, 0, 1, 2),
         Model("Blake", "SAWD-3A1XE10EU2", -1.2, 7.0, 4, 1, 2, invertRelay = true, power = true),
@@ -189,7 +191,7 @@ object Hardware : SensorEventListener {
         val s = ctx.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         sm = s
         s?.getDefaultSensor(Sensor.TYPE_LIGHT)?.let { hasLight = s.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
-        s?.getDefaultSensor(Sensor.TYPE_PROXIMITY)?.let { hasProxSensor = s.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
+        if (model?.proximity != false) s?.getDefaultSensor(Sensor.TYPE_PROXIMITY)?.let { hasProxSensor = s.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
         tempOffset = prefs()?.getFloat("temp_offset", 0f)?.toDouble()?.let { Math.round(it * 10.0) / 10.0 } ?: 0.0
         readClimate()
         startInput()
@@ -492,7 +494,7 @@ object Hardware : SensorEventListener {
         if (HwSim.active) { keyNodes = if (buttonIds.isNotEmpty()) 1 else 0; return }
         val nodes = try { inputNodes() } catch (_: Exception) { emptyList() }
         keyNodes = nodes.size
-        if (try { gpioProximityNode() } catch (_: Exception) { false }) gpioProximity = true
+        if (model?.proximity != false && (try { gpioProximityNode() } catch (_: Exception) { false })) gpioProximity = true
         if (nodes.isEmpty()) return
         running = true
         // struct input_event: timeval (2× long) + u16 type + u16 code + s32 value
@@ -564,8 +566,8 @@ object Hardware : SensorEventListener {
             code == KEY_F11 && value == 1 -> setInput(true)
             code == KEY_F12 && value == 1 -> setInput(false)
             code == KEY_1 && value != 2 -> setInput(value == 1)
-            code == KEY_F5 && value == 1 -> gpioNear(true)
-            code == KEY_F6 && value == 1 -> gpioNear(false)
+            code == KEY_F5 && value == 1 -> if (m?.proximity != false) gpioNear(true)
+            code == KEY_F6 && value == 1 -> if (m?.proximity != false) gpioNear(false)
         }
     }
 
