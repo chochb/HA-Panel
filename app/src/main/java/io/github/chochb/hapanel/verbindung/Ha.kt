@@ -206,7 +206,7 @@ object Ha {
         val d = domain(id)
         return keys.mapNotNull { k ->
             when (k) {
-                "state" -> stateText(id, st)
+                "state" -> StdUtil.timestamp(st, null, id) ?: stateText(id, st)   // state-display: Zeitstempel relativ (hui-timestamp-display), ab 3.3.2b9
                 // HIDDEN_ZERO_ATTRIBUTES_DOMAINS: Position 0 bei cover/valve, percentage 0 bei fan nicht anzeigen
                 "current_position" -> if (st.attrs.has(k) && !st.attrs.isNull(k) && !(d in setOf("cover", "valve") && st.attrs.optInt(k) == 0)) "${st.attrs.optInt(k)} %" else null
                 // HA formatEntityAttributeValue: Helligkeit in %, 0/fehlend = nichts (Licht aus)

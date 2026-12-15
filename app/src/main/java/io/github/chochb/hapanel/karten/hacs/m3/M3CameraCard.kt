@@ -84,7 +84,7 @@ object M3CameraCard : CardType {
         val born = System.currentTimeMillis()
         val hours = card.optDouble("events_hours", 24.0); val ringMs = card.optLong("ring_timeout", 60) * 1000
         fun windowStart() = System.currentTimeMillis() - (hours * 3600_000).toLong()
-        fun time(ms: Long) = M3.fmt(ms, "jmm", card, ctx)
+        fun time(ms: Long) = M3.fmt(ms, "jjmm", card, ctx)
         fun ago(ms: Long): String { val m = (System.currentTimeMillis() - ms) / 60_000
             return when { m < 1 -> t("camera_just_now"); m < 60 -> t("camera_minutes_ago", "n" to m); m < 1440 -> t("camera_hours_ago", "n" to m / 60); else -> t("camera_days_ago", "n" to m / 1440) } }
         fun kindLabel(k: String) = t("camera_kind_$k")

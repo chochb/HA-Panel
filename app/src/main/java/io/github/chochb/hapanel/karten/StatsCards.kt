@@ -427,7 +427,7 @@ object HistoryGraphCard : CardType {
                         StatsUtil.setLegend(leg, if (card.optBoolean("hide_legend")) emptyList() else list.map { it.name to it.color })
                         box.addView(leg, LinearLayout.LayoutParams(MATCH, WRAP))
                     }
-                    for ((tid, label, segs) in tl) box.addView(Timeline(ctx, label, segs, start, now) { s -> Registry.translateState(tid, s, p.state(tid)?.attrs?.optString("device_class").orEmpty()) ?: s }, LinearLayout.LayoutParams(MATCH, ctx.dpi(44)))
+                    for ((tid, label, segs) in tl) box.addView(Timeline(ctx, label, segs, start, now) { s -> Ha.stateText(tid, EntityState(s, p.state(tid)?.attrs ?: JSONObject())) }, LinearLayout.LayoutParams(MATCH, ctx.dpi(44)))
                     if (!ok || (byUnit.isEmpty() && tl.isEmpty())) box.addView(loading.apply { text = I18n.s(if (!ok) R.string.history_error else R.string.history_none) })
                 }
             }
