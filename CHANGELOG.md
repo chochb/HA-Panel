@@ -3,15 +3,15 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
-## 3.3.3b2
+## 3.3.3
 
-Beta. *Always, with PIN* needs integration 3.1.2b1; everything else works with integration 3.1.1.
+Stable release of 3.3.3b1–3.3.3b2. Works with integration 3.1.2; *Always, with PIN* needs it, everything else works with integration 3.1.1.
 
-- **Settings access: Always, with PIN** *(integration 3.1.2b1)*: the display asks for the PIN before it opens the settings, connected or not ([Integration #54](https://github.com/chochb/HA-Panel-Integration/issues/54)).
+### New features
 
-## 3.3.3b1
+- **Settings access: Always, with PIN** *(integration 3.1.2)*: the display asks for the PIN before it opens the settings, connected or not ([Integration #54](https://github.com/chochb/HA-Panel-Integration/issues/54)).
 
-Beta. Works with integration 3.1.1 (no particular integration version needed).
+### Improvements
 
 - **Calendar times in badges and tiles relative like Home Assistant** ([Integration #50](https://github.com/chochb/HA-Panel-Integration/issues/50)): with `state_content`, `start_time` and `end_time` of a calendar now read like in HA (*Tomorrow*, *In 3 days*) instead of a full date. The same applies to `timestamp` of `input_datetime`, the `next_*` times of `sun` (relative) and `finishes_at` of a timer (date and time). Other date attributes and the more-info attribute list stay as in 3.3.2.
 - **Timestamp sensors in heading badges** relative like Home Assistant (*In 14 hours*) instead of the full date.
