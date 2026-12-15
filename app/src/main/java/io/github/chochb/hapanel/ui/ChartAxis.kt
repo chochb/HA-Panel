@@ -1,6 +1,5 @@
 package io.github.chochb.hapanel
 
-import java.text.SimpleDateFormat
 import java.util.Calendar
 import kotlin.math.floor
 import kotlin.math.log10
@@ -28,29 +27,28 @@ object ChartAxis {
     fun timeTicks(t0: Long, t1: Long, maxLabels: Int, is24: Boolean): List<Pair<Long, String>> {
         val span = (t1 - t0).toDouble()
         val out = ArrayList<Pair<Long, String>>()
-        val day = SimpleDateFormat("d. MMM", I18n.locale)
+        // Beschriftung wie HA formatTimeLabel (axis-label.ts) über HaTime: Profilformat, Sprache, Zeitzone (ab 3.3.3b1)
+        val minutes = span / 60_000
+        fun label(ms: Long) = HaTime.timeLabel(ms, minutes).first
         if (span <= 2.5 * 86400_000) {
             val steps = intArrayOf(1, 2, 3, 4, 6, 12, 24)
             val fit = steps.filter { span / (it * 3600_000.0) <= maxLabels }
             // größter Schritt mit mindestens 5 Teilen (ECharts splitNumber 5), sonst der kleinste, der passt
             val stepH = fit.lastOrNull { span / (it * 3600_000.0) >= 5 } ?: fit.firstOrNull() ?: 24
-            val hm = SimpleDateFormat(if (is24) "H:mm" else "h a", I18n.locale)
             val cal = Calendar.getInstance().apply { timeInMillis = t0; set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
             if (cal.timeInMillis < t0) cal.add(Calendar.HOUR_OF_DAY, 1)
             while (cal.get(Calendar.HOUR_OF_DAY) % stepH != 0) cal.add(Calendar.HOUR_OF_DAY, 1)
             while (cal.timeInMillis <= t1) {
-                val mid = cal.get(Calendar.HOUR_OF_DAY) == 0
-                out += cal.timeInMillis to (if (mid) day.format(cal.time) else hm.format(cal.time))
+                out += cal.timeInMillis to label(cal.timeInMillis)
                 cal.add(Calendar.HOUR_OF_DAY, stepH)
             }
         } else {
             val days = span / 86400_000
             val stepD = intArrayOf(1, 2, 3, 7, 14, 30, 61, 91).firstOrNull { days / it <= maxLabels } ?: 182
-            val f = SimpleDateFormat(if (stepD >= 30) "MMM" else "d. MMM", I18n.locale)
             val cal = Calendar.getInstance().apply { timeInMillis = t0; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
             if (cal.timeInMillis < t0) cal.add(Calendar.DAY_OF_MONTH, 1)
             while (cal.timeInMillis <= t1) {
-                out += cal.timeInMillis to f.format(cal.time)
+                out += cal.timeInMillis to label(cal.timeInMillis)
                 cal.add(Calendar.DAY_OF_MONTH, stepD)
             }
         }

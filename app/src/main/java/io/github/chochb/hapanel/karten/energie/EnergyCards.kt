@@ -76,15 +76,18 @@ object EnergyData {
     fun statPeriod(): String = when (range) { "week", "month" -> "day"; "year" -> "month"; else -> "hour" }
     fun statMs(): Long = when (range) { "week", "month" -> 86_400_000L; "year" -> 30L * 86_400_000L; else -> 3_600_000L }
 
-    private fun cal(t: Long) = Calendar.getInstance().apply { timeInMillis = t }
+    /** Kalender in der Profil-Zeitzone (calc_date: TZDate mit resolveTimeZone, ab 3.3.3b1). */
+    private fun zcal() = Calendar.getInstance(java.util.TimeZone.getTimeZone(HaTime.zone().id))
+    private fun cal(t: Long) = zcal().apply { timeInMillis = t }
     private fun unitField() = when (range) { "week" -> Calendar.WEEK_OF_YEAR; "month" -> Calendar.MONTH; "year" -> Calendar.YEAR; else -> Calendar.DAY_OF_MONTH }
 
-    /** Beginn des Zeitraums (Tag wie bisher, Woche ab Montag, Monat/Jahr ab dem 1.). */
+    /** Beginn des Zeitraums (Tag wie bisher, Woche ab Wochenbeginn des Profils, Monat/Jahr ab dem 1.). */
     fun periodStart(off: Int = offsetDays): Long {
         if (range == "day") return dayStartFor(off)
-        val c = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
+        val c = zcal().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
         when (range) {
-            "week" -> { c.firstDayOfWeek = Calendar.MONDAY; while (c.get(Calendar.DAY_OF_WEEK) != Calendar.MONDAY) c.add(Calendar.DAY_OF_MONTH, -1) }
+            // startOfWeek mit weekStartsOn = firstWeekdayIndex (Profil)
+            "week" -> { val first = HaTime.firstDayOfWeek().value % 7 + 1; c.firstDayOfWeek = first; while (c.get(Calendar.DAY_OF_WEEK) != first) c.add(Calendar.DAY_OF_MONTH, -1) }
             "month" -> c.set(Calendar.DAY_OF_MONTH, 1)
             "year" -> c.set(Calendar.DAY_OF_YEAR, 1)
         }
@@ -105,10 +108,10 @@ object EnergyData {
     fun dayStart(): Long = periodStart()
 
     private fun dayStartFor(offsetDays: Int): Long {
-        val c = Calendar.getInstance()
+        val c = zcal()
         val today = c.apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
         // getEnergyFirstStatisticAt: bis 01:00 gilt gestern (nur ohne eigene Auswahl)
-        if (offsetDays != 0) return Calendar.getInstance().apply { timeInMillis = today; add(Calendar.DAY_OF_MONTH, offsetDays) }.timeInMillis
+        if (offsetDays != 0) return zcal().apply { timeInMillis = today; add(Calendar.DAY_OF_MONTH, offsetDays) }.timeInMillis
         return if (System.currentTimeMillis() < today + 3_600_000) today - 86_400_000 else today
     }
 
@@ -447,11 +450,10 @@ object EnergySolarGraphCardType : CardType {
                             val entries = data.second
                             if (fc != null && entries != null) {
                                 val sum = java.util.TreeMap<Long, Double>()
-                                val iso = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", java.util.Locale.US)
                                 for (i in 0 until entries.length()) {
                                     val wh = fc.optJSONObject(entries.optString(i))?.optJSONObject("wh_hours") ?: continue
                                     for (k in wh.keys()) {
-                                        val t = try { iso.parse(k)?.time } catch (e: Exception) { null } ?: continue
+                                        val t = HaTime.parseMs(k) ?: continue
                                         if (t < start || t > end) continue
                                         val h = t - t % 3_600_000
                                         sum[h] = (sum[h] ?: 0.0) + wh.optDouble(k)

@@ -309,10 +309,8 @@ class WeatherCard(private val p: Panel, private val card: JSONObject, private va
         }
     }
 
-    private fun parse(s: String) = try {
-        if (s.length > 19) SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).parse(s.replace(Regex("\\.\\d+"), ""))
-        else SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).parse(s)
-    } catch (e: Exception) { null }
+    /** new Date(item.datetime) */
+    private fun parse(s: String) = HaTime.parseMs(s)?.let { java.util.Date(it) }
 
     private fun dayKey(d: java.util.Date) = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(d)
 
@@ -324,15 +322,9 @@ class WeatherCard(private val p: Panel, private val card: JSONObject, private va
         val hourly = type == "hourly"; val twice = type == "twice_daily"
         val grouped = !short && (hourly || twice)
         val inline = short && (hourly || twice)
-        // formatTime wie HA (Intl, hour: numeric): „0:00“ statt „00:00“; 12-h-Sprachen mit am/pm
-        val tf = SimpleDateFormat(if (I18n.is24(context)) "H:mm" else "h:mm a", I18n.locale)
-        // Wochentag kurz ohne Punkt („Do“ wie HA)
-        val wf = object : SimpleDateFormat("EEE", I18n.locale) {
-            override fun format(d: java.util.Date, sb: StringBuffer, fp: java.text.FieldPosition): StringBuffer {
-                val r = super.format(d, StringBuffer(), fp).toString().removeSuffix(".")
-                return sb.append(r)
-            }
-        }
+        // formatTime / formatDateWeekdayShort wie HA (Profil: 12/24 h, Zeitzone; „Do“ ohne Punkt) über HaTime
+        val tf = object { fun format(d: java.util.Date) = HaTime.time(d.time) }
+        val wf = object { fun format(d: java.util.Date) = HaTime.dateWeekdayShort(d.time) }
         val iconDp = if (short) 32 else 40
         val iconPad = if (short) 4 else 6
         val today = dayKey(java.util.Date())

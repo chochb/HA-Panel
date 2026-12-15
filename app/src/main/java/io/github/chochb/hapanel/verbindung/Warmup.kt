@@ -24,6 +24,7 @@ object Warmup {
                     android.icu.text.DateFormat.getDateInstance(android.icu.text.DateFormat.MEDIUM, loc).format(now)
                     android.icu.text.SimpleDateFormat("EEE d. MMM HH:mm", loc).format(now)
                     android.icu.text.DateTimePatternGenerator.getInstance(loc).getBestPattern("EEEdMMM")
+                    if (loc == Locale.getDefault()) { HaTime.time(now.time); HaTime.relative(now.time) }
                     android.icu.text.NumberFormat.getInstance(loc).format(1234.5)
                     java.text.NumberFormat.getInstance(loc).format(1234.5)
                 }

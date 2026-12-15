@@ -6,7 +6,6 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.text.TextUtils
-import android.text.format.DateUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -491,7 +490,7 @@ object ButtonCustomCard : CardType {
             val stateDisplay = if (cfg.optBoolean("show_state", false)) str(cs?.opt("state_display")) ?: str(cfg.opt("state_display")) else null
             val stateStr = stateDisplay ?: stateString()
             val labelStr = if (cfg.optBoolean("show_last_changed") && s != null) {
-                DateUtils.getRelativeTimeSpanString((s.lc * 1000).toLong(), System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+                HaTime.relative((s.lc * 1000).toLong(), capitalize = true)   // button-card: ha-relative-time capitalize
             } else if (cfg.optBoolean("show_label", false)) str(cs?.opt("label")) ?: str(cfg.opt("label")) else null
             val (n, st2) = if (layout == "icon_name_state" || layout == "name_state")
                 (if (stateStr != null) (if (name != null) "$name: $stateStr" else stateStr) else name) to null else name to stateStr

@@ -75,7 +75,8 @@ object Registry {
             c.request(JSONObject().put("type", "get_config")) { ok2, m2 ->
                 val cfg = if (ok2) m2.optJSONObject("result") else null
                 snap.put("config", JSONObject().put("time_zone", cfg?.optString("time_zone").orEmpty()).put("language", cfg?.optString("language").orEmpty())
-                    .put("location_name", cfg?.optString("location_name").orEmpty()).put("currency", cfg?.optString("currency").orEmpty()))
+                    .put("location_name", cfg?.optString("location_name").orEmpty()).put("currency", cfg?.optString("currency").orEmpty())
+                    .put("version", cfg?.optString("version").orEmpty()))
                 // Sprache sofort setzen: die Übersetzungen werden in dieser Sprache geholt
                 applyLanguage(snap)
                 loadAll(c, snap, done)
@@ -161,6 +162,7 @@ object Registry {
         I18n.timeZoneMode = v.optString("time_zone").ifEmpty { "local" }
         I18n.serverTimeZone = cfg.optString("time_zone").ifEmpty { null }
         HaTime.applyProfile(v)
+        HaTime.haVersion = cfg.optString("version")
         locationName = cfg.optString("location_name").ifEmpty { null }; currency = cfg.optString("currency").ifEmpty { null }
         I18n.setLanguage(v.optString("language").ifEmpty { cfg.optString("language") })
     }

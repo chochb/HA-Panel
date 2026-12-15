@@ -9,11 +9,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
-import android.icu.text.RelativeDateTimeFormatter
-import android.icu.text.RelativeDateTimeFormatter.AbsoluteUnit
-import android.icu.text.RelativeDateTimeFormatter.Direction
-import android.icu.text.RelativeDateTimeFormatter.RelativeUnit
-import android.icu.util.ULocale
 import android.text.InputType
 import android.text.TextUtils
 import android.util.TypedValue
@@ -31,15 +26,12 @@ import org.json.JSONObject
 import java.text.Collator
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
-import java.time.temporal.WeekFields
 
 /**
  * To-do-Liste nach HA (hui-todo-list-card, 2026.11):
@@ -110,8 +102,7 @@ object TodoListCard : CardType {
         val zone = ZoneId.systemDefault()
         return try {
             if (due.contains('T')) {
-                runCatching { OffsetDateTime.parse(due).atZoneSameInstant(zone) }
-                    .getOrElse { LocalDateTime.parse(due).atZone(zone) }
+                HaTime.parse(due)!!.atZone(zone)   // new Date(due)
             } else {
                 LocalDate.parse(due).atTime(23, 59, 59, 999_000_000).atZone(zone)
             }
@@ -211,9 +202,9 @@ object TodoListCard : CardType {
             val z = due?.let { dueOf(JSONObject().put("due", it)) }
             val label = I18n.s(R.string.todo_due)
             dueText.text = if (z == null) "$label: –" else {
-                val df = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(I18n.locale)
-                val tf = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(I18n.locale)
-                "$label: " + z.format(df) + if (due!!.contains('T')) ", " + z.format(tf) else ""
+                // ha-date-input: formatDateNumeric (lokal), ha-time-input: Uhrzeit im Profilformat
+                val ms = z.toInstant().toEpochMilli(); val local = ZoneId.systemDefault()
+                "$label: " + HaTime.dateNumeric(ms, local) + if (due!!.contains('T')) ", " + HaTime.time(ms, local) else ""
             }
             clear.visibility = if (due == null) View.GONE else View.VISIBLE
         }
@@ -269,63 +260,10 @@ object TodoListCard : CardType {
         dlg.show()
     }
 
-    // --- Relative Zeit wie ha-relative-time (selectUnit + Intl.RelativeTimeFormat numeric auto, capitalize) ---
+    // --- Relative Zeit wie ha-relative-time (capitalize), ab 3.3.3b1 über HaTime ---
 
-    fun relative(t: ZonedDateTime, now: ZonedDateTime = ZonedDateTime.now(t.zone)): String {
-        val secs = (t.toInstant().toEpochMilli() - now.toInstant().toEpochMilli()) / 1000.0
-        val (v, unit) = selectUnit(t, now, secs)
-        return fmtRelative(v, unit).replaceFirstChar { it.uppercase(I18n.locale) }
-    }
-
-    private fun selectUnit(t: ZonedDateTime, now: ZonedDateTime, u: Double): Pair<Long, ChronoUnit> {
-        if (Math.abs(u) < 59) return Math.round(u) to ChronoUnit.SECONDS
-        val m = u / 60
-        if (Math.abs(m) < 59) return Math.round(m) to ChronoUnit.MINUTES
-        val h = u / 3600
-        if (Math.abs(h) < 22) return Math.round(h) to ChronoUnit.HOURS
-        val d = ChronoUnit.DAYS.between(now.toLocalDate(), t.toLocalDate())
-        if (d == 0L) return Math.round(h) to ChronoUnit.HOURS
-        if (Math.abs(d) < 5) return d to ChronoUnit.DAYS
-        val first = WeekFields.of(I18n.locale).firstDayOfWeek
-        val wt = t.toLocalDate().with(TemporalAdjusters.previousOrSame(first))
-        val wn = now.toLocalDate().with(TemporalAdjusters.previousOrSame(first))
-        val w = ChronoUnit.WEEKS.between(wn, wt)
-        if (w == 0L) return d to ChronoUnit.DAYS
-        if (Math.abs(w) < 4) return w to ChronoUnit.WEEKS
-        val years = (t.year - now.year).toLong()
-        val months = 12 * years + t.monthValue - now.monthValue
-        if (months == 0L) return w to ChronoUnit.WEEKS
-        return if (Math.abs(months) < 11 || years == 0L) months to ChronoUnit.MONTHS else years to ChronoUnit.YEARS
-    }
-
-    private fun fmtRelative(v: Long, unit: ChronoUnit): String {
-        val f = RelativeDateTimeFormatter.getInstance(ULocale.forLocale(I18n.locale))
-        val abs = when (unit) {
-            ChronoUnit.DAYS -> AbsoluteUnit.DAY; ChronoUnit.WEEKS -> AbsoluteUnit.WEEK; ChronoUnit.MONTHS -> AbsoluteUnit.MONTH; ChronoUnit.YEARS -> AbsoluteUnit.YEAR
-            else -> null
-        }
-        // numeric: "auto" – gestern/morgen, vorgestern/übermorgen, letzte/nächste Woche …
-        val word: String? = when {
-            unit == ChronoUnit.SECONDS && v == 0L -> f.format(Direction.PLAIN, AbsoluteUnit.NOW)
-            abs != null && v == 0L -> f.format(Direction.THIS, abs)
-            abs != null && v == 1L -> f.format(Direction.NEXT, abs)
-            abs != null && v == -1L -> f.format(Direction.LAST, abs)
-            abs == AbsoluteUnit.DAY && v == 2L -> runCatching { f.format(Direction.NEXT_2, abs) }.getOrNull()
-            abs == AbsoluteUnit.DAY && v == -2L -> runCatching { f.format(Direction.LAST_2, abs) }.getOrNull()
-            else -> null
-        }
-        if (!word.isNullOrEmpty()) return word
-        val ru = when (unit) {
-            ChronoUnit.SECONDS -> RelativeUnit.SECONDS
-            ChronoUnit.MINUTES -> RelativeUnit.MINUTES
-            ChronoUnit.HOURS -> RelativeUnit.HOURS
-            ChronoUnit.DAYS -> RelativeUnit.DAYS
-            ChronoUnit.WEEKS -> RelativeUnit.WEEKS
-            ChronoUnit.MONTHS -> RelativeUnit.MONTHS
-            else -> RelativeUnit.YEARS
-        }
-        return f.format(Math.abs(v).toDouble(), if (v < 0) Direction.LAST else Direction.NEXT, ru)
-    }
+    fun relative(t: ZonedDateTime, now: ZonedDateTime = ZonedDateTime.now(t.zone)): String =
+        HaTime.relative(t.toInstant(), now.toInstant(), capitalize = true)
 
     // --- Anzeige ---
 
@@ -428,7 +366,7 @@ object TodoListCard : CardType {
             return when (cal.optString("period")) {
                 "day" -> eod.plusDays(off)
                 "week" -> {
-                    val last = WeekFields.of(I18n.locale).firstDayOfWeek.minus(1)
+                    val last = HaTime.firstDayOfWeek().minus(1)
                     eod.with(TemporalAdjusters.nextOrSame(last)).plusWeeks(off)
                 }
                 "month" -> eod.with(TemporalAdjusters.lastDayOfMonth()).plusMonths(off)

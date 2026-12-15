@@ -30,12 +30,11 @@ object CalendarCardType : CardType {
 
     private class Ev(val title: String, val start: Date, val end: Date, val allDay: Boolean, val color: Int, val entity: String)
 
-    private fun parse(s: String): Pair<Date, Boolean>? {
+    /** Termin-Zeit: Datum allein = ganztägig (Tagesbeginn in der Kalender-Zone, wie FullCalendar), sonst wie new Date(). */
+    private fun parse(s: String, zone: java.time.ZoneId): Pair<Date, Boolean>? {
         if (s.isEmpty()) return null
-        if (s.length == 10) return try { SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(s)!! to true } catch (e: Exception) { null }
-        for (f in listOf("yyyy-MM-dd'T'HH:mm:ssXXX", "yyyy-MM-dd'T'HH:mm:ss.SSSXXX", "yyyy-MM-dd'T'HH:mmXXX"))
-            try { return SimpleDateFormat(f, Locale.US).parse(s)!! to false } catch (e: Exception) {}
-        return null
+        if (HaTime.isDate(s)) return Date(java.time.LocalDate.parse(s).atStartOfDay(zone).toInstant().toEpochMilli()) to true
+        return HaTime.parseMs(s)?.let { Date(it) to false }
     }
 
     override fun create(card: JSONObject, p: Panel): View? {
@@ -44,7 +43,12 @@ object CalendarCardType : CardType {
         val ents = (0 until arr.length()).map { i -> arr.opt(i).let { o -> if (o is JSONObject) o.optString("entity") to o.optString("color").ifEmpty { null } else o.toString() to null } }
         if (ents.isEmpty()) return null
         var view = card.optString("initial_view", "dayGridMonth")
-        val anchor = Calendar.getInstance()
+        // ha-full-calendar: Zeitzone aus dem Profil (resolveTimeZone), Wochenbeginn firstWeekdayIndex (ab 3.3.3b1)
+        val zone = HaTime.zone()
+        val tz = java.util.TimeZone.getTimeZone(zone.id)
+        val firstDay = HaTime.firstDayOfWeek()
+        fun cal() = Calendar.getInstance(tz)
+        val anchor = cal()
         val events = HashMap<String, List<Ev>>()
         val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; background = cardBg(ctx); setPadding(0, 0, 0, ctx.dpi(8)) }
         card.optString("title").ifEmpty { null }?.let { root.addView(cardHeader(ctx, it)) }
@@ -65,7 +69,8 @@ object CalendarCardType : CardType {
         val body = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         root.addView(body, LinearLayout.LayoutParams(MATCH, WRAP))
         val loc = I18n.locale
-        val timeF = SimpleDateFormat("HH:mm", loc)
+        // eventTimeFormat: hour numeric/2-digit, minute, hour12 = useAmPm
+        fun timeF(d: Date) = HaTime.format(d.time, if (HaTime.amPm()) "jmm" else "jjmm", zone)
 
         fun range(): Pair<Date, Date> {
             val c = anchor.clone() as Calendar
@@ -86,10 +91,10 @@ object CalendarCardType : CardType {
         fun render() {
             val (s, e) = range()
             period.text = when (view) {
-                "dayGridMonth" -> SimpleDateFormat("LLLL yyyy", loc).format(s)
-                "dayGridDay" -> SimpleDateFormat(I18n.s(R.string.txt_mmmm_d_yyyy), loc).format(s)
-                else -> { val last = Date(e.time - 86_400_000)
-                    SimpleDateFormat("d.", loc).format(s) + "–" + SimpleDateFormat(I18n.s(R.string.txt_mmm_d_yyyy), loc).format(last) }
+                // FullCalendar titleFormat: Monat { year, month long }, Tag { year, month long, day }, Woche { year, month short, day } als Spanne
+                "dayGridMonth" -> HaTime.dateMonthYear(s.time, zone)
+                "dayGridDay" -> HaTime.date(s.time, zone)
+                else -> HaTime.formatRange(s.time, e.time - 86_400_000, "yMMMd", zone)
             }
             toggle.removeAllViews()
             for ((v, ic) in views) toggle.addView(IconView(ctx, 20, false).apply {
@@ -101,30 +106,30 @@ object CalendarCardType : CardType {
             if (view == "dayGridMonth") {
                 val line = Theme.color("divider-color", 0x1FFFFFFF)
                 val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0x40000000) }
-                val c = Calendar.getInstance().apply { time = s }
-                val wf = SimpleDateFormat("EEEEE", loc)
-                val tmp = Calendar.getInstance().apply { set(Calendar.DAY_OF_WEEK, Calendar.MONDAY) }
+                val c = cal().apply { time = s }
+                val firstCal = firstDay.value % 7 + 1   // java DayOfWeek → Calendar (So = 1)
+                val tmp = cal().apply { set(Calendar.DAY_OF_WEEK, firstCal) }
                 val hdr = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
                 repeat(7) {
-                    hdr.addView(StdUtil.text(ctx, 12f, C.TEXT, 700).apply { text = wf.format(tmp.time).uppercase(loc); gravity = Gravity.CENTER
+                    hdr.addView(StdUtil.text(ctx, 12f, C.TEXT, 700).apply { text = HaTime.format(tmp.time.time, "EEEEE", zone).uppercase(loc); gravity = Gravity.CENTER
                         typeface = android.graphics.Typeface.DEFAULT_BOLD }, LinearLayout.LayoutParams(0, ctx.dpi(20), 1f))
                     tmp.add(Calendar.DAY_OF_MONTH, 1)
                 }
                 box.addView(hdr)
-                val lead = (c.get(Calendar.DAY_OF_WEEK) + 5) % 7
+                val lead = (c.get(Calendar.DAY_OF_WEEK) - firstCal + 7) % 7
                 c.add(Calendar.DAY_OF_MONTH, -lead)
-                val todayKey = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
-                val month = Calendar.getInstance().apply { time = s }.get(Calendar.MONTH)
+                val todayKey = java.time.LocalDate.now(zone)
+                val month = cal().apply { time = s }.get(Calendar.MONTH)
                 repeat(6) {
                     box.addView(View(ctx).apply { setBackgroundColor(line) }, LinearLayout.LayoutParams(MATCH, ctx.dpi(1)))
                     val week = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
                     repeat(7) { col ->
                         val d0 = c.time; c.add(Calendar.DAY_OF_MONTH, 1); val d1 = c.time
-                        val inMonth = Calendar.getInstance().apply { time = d0 }.get(Calendar.MONTH) == month
-                        val isToday = SimpleDateFormat("yyyyMMdd", Locale.US).format(d0) == todayKey
+                        val inMonth = cal().apply { time = d0 }.get(Calendar.MONTH) == month
+                        val isToday = d0.toInstant().atZone(zone).toLocalDate() == todayKey
                         val cell = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(0, ctx.dpi(2), 0, ctx.dpi(2)) }
                         cell.addView(StdUtil.text(ctx, 12f, if (isToday) Theme.color("text-primary-color", android.graphics.Color.WHITE) else if (inMonth) C.TEXT else C.DIM).apply {
-                            text = Calendar.getInstance().apply { time = d0 }.get(Calendar.DAY_OF_MONTH).toString(); gravity = Gravity.CENTER
+                            text = cal().apply { time = d0 }.get(Calendar.DAY_OF_MONTH).toString(); gravity = Gravity.CENTER
                             if (isToday) background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(C.PRIMARY) }
                         }, LinearLayout.LayoutParams(ctx.dpi(if (isToday) 26 else 20), ctx.dpi(if (isToday) 26 else 18)))
                         // FullCalendar (schmal): „+n“ unten in der Zelle
@@ -142,7 +147,7 @@ object CalendarCardType : CardType {
                 return
             }
             // Liste (listWeek) bzw. Tag: Tageskopf, Zeilen Zeit · Punkt · Titel
-            val c = Calendar.getInstance().apply { time = s }
+            val c = cal().apply { time = s }
             var any = false
             while (c.time.before(e)) {
                 val d0 = c.time; c.add(Calendar.DAY_OF_MONTH, 1); val d1 = c.time
@@ -150,13 +155,14 @@ object CalendarCardType : CardType {
                 if (evs.isEmpty() && view == "listWeek") continue
                 any = true
                 val hdr = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; setPadding(ctx.dpi(12), ctx.dpi(8), ctx.dpi(12), ctx.dpi(8)); setBackgroundColor(0x66000000) }
-                hdr.addView(StdUtil.text(ctx, 16f, C.TEXT).apply { text = SimpleDateFormat("EEEE", loc).format(d0) }, LinearLayout.LayoutParams(0, WRAP, 1f))
-                hdr.addView(StdUtil.text(ctx, 16f, C.TEXT).apply { text = SimpleDateFormat(I18n.s(R.string.txt_mmmm_d_yyyy), loc).format(d0) })
+                // listDayFormat { weekday long } / listDaySideFormat { year, month long, day }
+                hdr.addView(StdUtil.text(ctx, 16f, C.TEXT).apply { text = HaTime.dateWeekday(d0.time, zone) }, LinearLayout.LayoutParams(0, WRAP, 1f))
+                hdr.addView(StdUtil.text(ctx, 16f, C.TEXT).apply { text = HaTime.date(d0.time, zone) })
                 body.addView(hdr, LinearLayout.LayoutParams(MATCH, WRAP).apply { leftMargin = ctx.dpi(8); rightMargin = ctx.dpi(8) })
                 for (ev in evs) {
                     val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(12), ctx.dpi(12), ctx.dpi(12), ctx.dpi(12)) }
                     row.addView(StdUtil.text(ctx, 14f, C.TEXT).apply {
-                        text = if (ev.allDay) (I18n.s(R.string.txt_all_day)) else timeF.format(ev.start) + " - " + timeF.format(ev.end)
+                        text = if (ev.allDay) (I18n.s(R.string.txt_all_day)) else timeF(ev.start) + " - " + timeF(ev.end)
                     }, LinearLayout.LayoutParams(ctx.dpi(108), WRAP))
                     row.addView(dot(ev.color), LinearLayout.LayoutParams(ctx.dpi(10), ctx.dpi(10)).apply { leftMargin = ctx.dpi(8); rightMargin = ctx.dpi(16) })
                     row.addView(StdUtil.text(ctx, 14f, C.TEXT).apply { text = ev.title }, LinearLayout.LayoutParams(0, WRAP, 1f))
@@ -177,8 +183,8 @@ object CalendarCardType : CardType {
                 c.subscribe(JSONObject().put("type", "calendar/event/subscribe").put("entity_id", ent).put("start", iso.format(s)).put("end", iso.format(e))) { ev ->
                     val a = ev.optJSONArray("events") ?: return@subscribe
                     val list = (0 until a.length()).mapNotNull { j -> a.optJSONObject(j)?.let { o ->
-                        val st = parse(o.optString("start")) ?: return@let null
-                        val en = parse(o.optString("end"))?.first ?: Date(st.first.time + 3_600_000)
+                        val st = parse(o.optString("start"), zone) ?: return@let null
+                        val en = parse(o.optString("end"), zone)?.first ?: Date(st.first.time + 3_600_000)
                         Ev(o.optString("summary"), st.first, en, st.second, col, ent) } }
                     root.post { events[ent] = list; render() }
                 }
@@ -187,7 +193,7 @@ object CalendarCardType : CardType {
         loadRef = { load() }
         prev.setOnClickListener { when (view) { "dayGridMonth" -> anchor.add(Calendar.MONTH, -1); "dayGridDay" -> anchor.add(Calendar.DAY_OF_MONTH, -1); else -> anchor.add(Calendar.DAY_OF_MONTH, -7) }; events.clear(); render(); load() }
         next.setOnClickListener { when (view) { "dayGridMonth" -> anchor.add(Calendar.MONTH, 1); "dayGridDay" -> anchor.add(Calendar.DAY_OF_MONTH, 1); else -> anchor.add(Calendar.DAY_OF_MONTH, 7) }; events.clear(); render(); load() }
-        today.setOnClickListener { anchor.time = Date(); events.clear(); render(); load() }
+        today.setOnClickListener { anchor.timeInMillis = System.currentTimeMillis(); events.clear(); render(); load() }
         render(); load()
         return root
     }

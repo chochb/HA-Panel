@@ -192,14 +192,16 @@ object DateCardType : CardType {
             setLineSpacing(0f, 1.2f / 1.17f)
         }
         root.addView(date, LinearLayout.LayoutParams(MATCH, WRAP))
-        val tz = card.optString("time_zone").ifEmpty { null }?.let { java.util.TimeZone.getTimeZone(it) }
-        val pattern = ClockCard.datePattern(card.opt("date_format")) ?: "EEEE, d. MMMM"
+        // computeResolvedTimeZone: Karte, sonst Profil (resolveTimeZone); ohne date_format { weekday long, day, month long } (ab 3.3.3b1)
+        val zoneId = card.optString("time_zone").ifEmpty { null }?.let { runCatching { java.time.ZoneId.of(it) }.getOrNull() } ?: HaTime.zone()
+        val tz = java.util.TimeZone.getTimeZone(zoneId.id)
+        val pattern = ClockCard.datePattern(card.opt("date_format"))
         fun update() {
-            val f = java.text.SimpleDateFormat(if (card.has("date_format")) pattern else (I18n.s(R.string.txt_eeee_mmmm_d)), I18n.locale)
-            tz?.let { f.timeZone = it }
-            date.text = f.format(java.util.Date())
+            date.text = if (card.has("date_format") && pattern != null)
+                java.text.SimpleDateFormat(pattern, I18n.locale).apply { timeZone = tz }.format(java.util.Date())
+            else HaTime.format(System.currentTimeMillis(), "EEEEMMMMd", zoneId)
             // Mitternacht: neu setzen
-            val cal = java.util.Calendar.getInstance(tz ?: java.util.TimeZone.getDefault()).apply {
+            val cal = java.util.Calendar.getInstance(tz).apply {
                 add(java.util.Calendar.DAY_OF_MONTH, 1); set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 1)
             }
             date.removeCallbacks(null); date.postDelayed({ update() }, cal.timeInMillis - System.currentTimeMillis())

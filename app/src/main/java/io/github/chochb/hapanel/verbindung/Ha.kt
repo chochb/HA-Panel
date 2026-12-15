@@ -130,9 +130,10 @@ object Ha {
         if (s == "unknown") return I18n.s(R.string.unknown)
         val d = domain(id)
         if (d in NUMERIC && s.toDoubleOrNull() != null) return stateTextDe(id, st)
-        if (d == "input_datetime") datetimeText(st)?.let { return it }
-        // ab 2.49b3: Zeitstempel-Sensoren wie HA computeStateDisplay als Datum + Uhrzeit statt ISO-Text
-        if (d == "sensor") StdUtil.timestamp(st, "datetime")?.let { return it }
+        if (d == "input_datetime" || d == "date" || d == "time" || (d == "sensor" && st.attrs.optString("device_class") == "date" && HaTime.dateStates2027))
+            datetimeText(st)?.let { return it }
+        // ab 2.49b3: Zeitstempel-Sensoren wie HA computeStateDisplay als Datum + Uhrzeit (formatDateTime) statt ISO-Text
+        if (d == "sensor" && st.attrs.optString("device_class") in HaTime.SENSOR_TIMESTAMP_DEVICE_CLASSES) HaTime.timestampState(s)?.let { return it }
         // ab 2.52b1 (#41): Tasten/Szenen/Ereignisse wie HA state-display relativ („Gestern“, „Vor 3 Monaten“)
         if (d in StdUtil.TIMESTAMP_DOMAINS) StdUtil.timestamp(st, null, id)?.let { return it }
         val dc = st.attrs.optString("device_class")
@@ -146,18 +147,8 @@ object Ha {
 
     private val NUMERIC = setOf("sensor", "number", "input_number")
 
-    /** input_datetime wie HA computeStateDisplay: Datum lang, Uhrzeit kurz, je nach has_date/has_time. */
-    private fun datetimeText(st: EntityState): String? = try {
-        val a = st.attrs; val hd = a.optBoolean("has_date"); val ht = a.optBoolean("has_time")
-        val loc = I18n.locale
-        when {
-            hd && ht -> java.time.LocalDateTime.parse(st.state.replace(' ', 'T'))
-                .format(java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.LONG, java.time.format.FormatStyle.SHORT).withLocale(loc))
-            hd -> java.time.LocalDate.parse(st.state).format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.LONG).withLocale(loc))
-            ht -> java.time.LocalTime.parse(st.state).format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT).withLocale(loc))
-            else -> null
-        }
-    } catch (e: Exception) { null }
+    /** input_datetime/date/time wie HA computeStateDisplay (ab 3.3.3b1 über [HaTime.dateTimeState]). */
+    private fun datetimeText(st: EntityState): String? = HaTime.dateTimeState(st.state)
 
     private fun stateTextDe(id: String, st: EntityState?): String {
         if (st == null) return "–"

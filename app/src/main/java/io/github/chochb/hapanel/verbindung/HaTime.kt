@@ -47,6 +47,13 @@ object HaTime {
     /** language|monday…sunday */
     @Volatile var firstWeekday: String = "language"
 
+    /** HA core version ("2026.12.2"): the frontend changed date-only states in 2027.1. */
+    @Volatile var haVersion: String = ""
+
+    /** Frontend 2027.1+: date states numeric in UTC, date sensors with hui-timestamp-display date-only. */
+    val dateStates2027: Boolean get() = Regex("""^(\d{4})\.(\d+)""").find(haVersion)?.destructured
+        ?.let { (y, m) -> y.toInt() * 100 + m.toInt() >= 202701 } ?: false
+
     /** Takes over the profile values from the "language" user data (null = defaults). */
     fun applyProfile(v: org.json.JSONObject?) {
         dateFormat = v?.optString("date_format").orEmpty().ifEmpty { "language" }
@@ -269,6 +276,13 @@ object HaTime {
         return f.format(java.util.Date(epochMs)).replace('\u202F', ' ')
     }
 
+    /** Intl.DateTimeFormat.formatRange (FullCalendar titles): "15.–21. Dez. 2026". */
+    fun formatRange(startMs: Long, endMs: Long, skeleton: String, zone: ZoneId = zone(), loc: Locale = locale): String {
+        val f = android.icu.text.DateIntervalFormat.getInstance(skeleton.replace('j', if (amPm()) 'h' else 'H'), ULocale.forLocale(loc))
+        f.timeZone = android.icu.util.TimeZone.getTimeZone(zone.id)
+        return f.format(android.icu.util.DateInterval(startMs, endMs)).replace('\u202F', ' ')
+    }
+
     private fun hour(amPm: Boolean, twoDigitIn24: Boolean) = if (amPm || !twoDigitIn24) "j" else "jj"
 
     // format_time.ts
@@ -397,6 +411,24 @@ object HaTime {
         }
     }
 
+    /**
+     * chart/axis-label.ts formatTimeLabel: label of a time axis tick for an axis spanning [minutesDifference].
+     * Second = true where HA renders the label bold (month start, day start).
+     */
+    fun timeLabel(ms: Long, minutesDifference: Double): Pair<String, Boolean> {
+        val dayDifference = minutesDifference / 60 / 24
+        val local = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault())   // new Date(value).getMonth() …: browser local
+        return when {
+            dayDifference > 88 -> if (local.monthValue == 1) dateMonthYear(ms) to true else dateMonth(ms) to false
+            dayDifference > 35 -> dateVeryShort(ms) to (local.dayOfMonth == 1)
+            dayDifference > 7 -> dateVeryShort(ms) to (local.dayOfMonth == 1)
+            dayDifference > 2 -> dateWeekdayShort(ms) to false
+            minutesDifference > 0 && minutesDifference < 5 -> timeWithSeconds(ms) to false
+            local.hour == 0 && local.minute == 0 && local.second == 0 -> dateVeryShort(ms) to true
+            else -> time(ms) to false
+        }
+    }
+
     // --- State display (compute_state_display.ts) -----------------------------------------------------------
 
     /**
@@ -408,7 +440,9 @@ object HaTime {
         val local = ZoneId.systemDefault()
         when {
             c.size == 2 -> parse(c.joinToString("T"))?.let { dateTime(it.toEpochMilli(), local) }
-            c.size == 1 && isDate(state) -> parse(state)?.let { dateNumeric(it.toEpochMilli(), ZoneOffset.UTC) }
+            // 2027.1: numeric date of the calendar day; 2026.12: formatDate of local midnight ("15. Dezember 2026")
+            c.size == 1 && dateStates2027 && isDate(state) -> parse(state)?.let { dateNumeric(it.toEpochMilli(), ZoneOffset.UTC) }
+            c.size == 1 && !dateStates2027 && state.contains('-') -> parse("${state}T00:00")?.let { date(it.toEpochMilli(), local) }
             c.size == 1 && state.contains(':') -> {
                 val today = java.time.format.DateTimeFormatter.ISO_LOCAL_DATE.format(Instant.now().atZone(ZoneOffset.UTC))
                 parse("${today}T$state")?.let { time(it.toEpochMilli(), local) }
@@ -419,6 +453,36 @@ object HaTime {
 
     /** Timestamp states (sensor device_class timestamp, button, scene, event …): formatDateTime. */
     fun timestampState(state: String): String? = parse(state)?.let { dateTime(it.toEpochMilli()) }
+
+    /** const.ts TIMESTAMP_STATE_DOMAINS: the state is the time of the last use. */
+    val TIMESTAMP_STATE_DOMAINS = setOf("ai_task", "button", "conversation", "event", "image", "infrared", "input_button",
+        "notify", "radio_frequency", "scene", "stt", "tag", "tts", "wake_word", "datetime")
+
+    /** sensor.ts SENSOR_TIMESTAMP_DEVICE_CLASSES */
+    val SENSOR_TIMESTAMP_DEVICE_CLASSES = setOf("timestamp", "uptime")
+
+    /** parse_date_state hasDateState: calendar day without time (2027.1+). */
+    fun hasDateState(domain: String, attrs: org.json.JSONObject): Boolean = when (domain) {
+        "sensor" -> attrs.optString("device_class") == "date"
+        "input_datetime" -> attrs.optBoolean("has_date") && attrs.has("has_time") && !attrs.optBoolean("has_time")
+        else -> domain == "date"
+    }
+
+    /**
+     * state-display / render-entity-value renderState for "state": timestamp states as hui-timestamp-display
+     * (time_format of the card or relative, uptime = total, capitalized). null = no timestamp state.
+     */
+    fun stateDisplay(domain: String, state: String, attrs: org.json.JSONObject, timeFormat: Any?): String? {
+        if (state == "unavailable" || state == "unknown") return null
+        val hasFormat = timeFormat != null && timeFormat != org.json.JSONObject.NULL && timeFormat.toString().isNotEmpty()
+        if (dateStates2027 && hasFormat && hasDateState(domain, attrs) && isDate(state))
+            return parse(state)?.let { timestampDisplay(it, timeFormat, dateOnly = true, capitalize = true) }
+        val dc = attrs.optString("device_class")
+        val isTs = (domain == "sensor" && dc in SENSOR_TIMESTAMP_DEVICE_CLASSES) || domain in TIMESTAMP_STATE_DOMAINS
+        if (!isTs) return null
+        val ts = parse(state) ?: return null
+        return timestampDisplay(ts, if (hasFormat) timeFormat else if (dc == "uptime") "total" else "relative", capitalize = true)
+    }
 
     // --- hui-timestamp-display ------------------------------------------------------------------------------
 

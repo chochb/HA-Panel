@@ -11,7 +11,6 @@ import android.widget.TextView
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
-import java.time.temporal.WeekFields
 
 /**
  * Datums- und Zeitauswahl im HA-Stil statt der Android-Auswahl.
@@ -49,7 +48,7 @@ object HaPickers {
             nav.addView(d.plainIcon("mdi:chevron-right") { month = month.plusMonths(1); draw() }, LinearLayout.LayoutParams(act.dpi(48), act.dpi(48)))
             cal.addView(nav, LinearLayout.LayoutParams(MATCH, LinearLayout.LayoutParams.WRAP_CONTENT))
             val cell = act.dpi(40)
-            val first = WeekFields.of(I18n.locale).firstDayOfWeek
+            val first = HaTime.firstDayOfWeek()   // ha-date-picker: firstWeekdayIndex (Profil)
             val wd = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_HORIZONTAL }
             for (i in 0 until 7) wd.addView(TextView(act).apply {
                 text = first.plus(i.toLong()).getDisplayName(TextStyle.NARROW, I18n.locale); haFont("m", 14f)

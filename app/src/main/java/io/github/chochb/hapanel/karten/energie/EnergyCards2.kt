@@ -106,15 +106,25 @@ object EnergyDateSelectionCardType : CardType {
         "partial": {"collection_key": {"en": "All energy cards share one period", "de": "Alle Energiekarten teilen einen Zeitraum"}}}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 2)
 
+    /** hui-energy-period-selector Kopf (ab 3.3.3b1 über HaTime, Profil). Jahr-Unterzeile = [yearLine]. */
     private fun label(): String {
-        val s = java.util.Date(EnergyData.periodStart()); val e = java.util.Date(EnergyData.periodEnd() - 1)
-        val de = I18n.de
+        val s = EnergyData.periodStart(); val e = EnergyData.periodEnd() - 1
         return when (EnergyData.range) {
-            "week" -> SimpleDateFormat(I18n.s(R.string.txt_mmm_d), I18n.locale).format(s) + " – " + SimpleDateFormat(I18n.s(R.string.txt_mmm_d_yyyy), I18n.locale).format(e)
-            "month" -> SimpleDateFormat("LLLL yyyy", I18n.locale).format(s)
-            "year" -> SimpleDateFormat("yyyy", I18n.locale).format(s)
-            else -> SimpleDateFormat(I18n.s(R.string.txt_eee_mmm_d), I18n.locale).format(s)
+            "week" -> HaTime.dateVeryShort(s) + "–" + HaTime.dateVeryShort(e)
+            "month" -> HaTime.dateMonth(s)
+            "year" -> HaTime.dateYear(s)
+            else -> HaTime.dateWeekdayVeryShortDate(s)
         }
+    }
+
+    /** showSubtitleYear: Jahr unter dem Zeitraum, wenn es nicht das aktuelle ist bzw. Anfang/Ende verschieden. */
+    private fun yearLine(): String? {
+        if (EnergyData.range == "year") return null
+        val s = EnergyData.periodStart(); val e = EnergyData.periodEnd() - 1
+        val z = HaTime.zone(); val ys = java.time.Instant.ofEpochMilli(s).atZone(z).year; val ye = java.time.Instant.ofEpochMilli(e).atZone(z).year
+        val both = ys != ye
+        if (ys == java.time.LocalDate.now(z).year && !both) return null
+        return HaTime.dateYear(s) + if (both) "–" + HaTime.dateYear(e) else ""
     }
 
     override fun create(card: JSONObject, p: Panel): View? {
@@ -122,7 +132,7 @@ object EnergyDateSelectionCardType : CardType {
         val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; background = cardBg(ctx); setPadding(ctx.dpi(16), ctx.dpi(4), ctx.dpi(8), ctx.dpi(8)) }
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(48) }
         val ic = IconView(ctx, 24, false).apply { set("mdi:calendar", C.TEXT, false) }
-        val lab = TextView(ctx).apply { textSize = 14f; setTextColor(C.TEXT); typeface = Theme.typeface(500); maxLines = 1 }
+        val lab = TextView(ctx).apply { textSize = 14f; setTextColor(C.TEXT); typeface = Theme.typeface(500); maxLines = 2 }
         row.addView(ic, LinearLayout.LayoutParams(ctx.dpi(24), ctx.dpi(24)))
         row.addView(lab, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = ctx.dpi(8) })
         fun btn(icon: String, f: () -> Unit) = IconView(ctx, 24, false).apply { set(icon, C.TEXT, false); isClickable = true
@@ -154,7 +164,7 @@ object EnergyDateSelectionCardType : CardType {
         fun chipBg(on: Boolean) = android.graphics.drawable.GradientDrawable().apply { cornerRadius = ctx.dpf(16f)
             if (on) setColor(HaUi.alpha(C.PRIMARY, 0.2f)) else { setColor(android.graphics.Color.TRANSPARENT); setStroke(ctx.dpi(1), HaUi.alpha(C.TEXT, 0.25f)) } }
         fun show() {
-            lab.text = label()
+            lab.text = label() + (yearLine()?.let { "\n$it" } ?: "")
             chipViews.forEach { (v, r) -> val on = r == EnergyData.range; v.background = chipBg(on); v.setTextColor(if (on) C.PRIMARY else C.TEXT) }
             cmp?.let { it.background = chipBg(EnergyData.compare); it.setTextColor(if (EnergyData.compare) C.PRIMARY else C.TEXT) }
             comb?.let { val on = EnergyData.combineSetting(ctx) == true; it.background = chipBg(on); it.setTextColor(if (on) C.PRIMARY else C.TEXT) }
@@ -373,8 +383,7 @@ object EnergyCompareCardType : CardType {
                 EnergyData.loadCompare(p) { prev ->
                     if (now == null || prev == null) { tv.visibility = View.GONE; return@loadCompare }
                     val a = EnergyData.consumption(now).total.getValue("used_total"); val b = EnergyData.consumption(prev).total.getValue("used_total")
-                    val f = SimpleDateFormat(I18n.s(R.string.txt_mmm_d_yyyy), I18n.locale)
-                    val from = f.format(java.util.Date(EnergyData.periodStart(EnergyData.offsetDays - 1))); val to = f.format(java.util.Date(EnergyData.periodEnd(EnergyData.offsetDays - 1) - 1))
+                    val from = HaTime.date(EnergyData.periodStart(EnergyData.offsetDays - 1)); val to = HaTime.date(EnergyData.periodEnd(EnergyData.offsetDays - 1) - 1)
                     val pct = if (b > 0) " (" + (if (a >= b) "+" else "") + Energy.fmt((a - b) / b * 100, "%", 0) + ")" else ""
                     tv.text = I18n.s(R.string.energy_compared, from, to) +
                         Energy.fmt(a, "kWh", 1) + " / " + Energy.fmt(b, "kWh", 1) + pct

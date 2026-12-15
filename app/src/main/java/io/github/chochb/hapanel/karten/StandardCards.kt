@@ -58,53 +58,23 @@ object StdUtil {
         if (weight >= 500) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
 
-    /** ha-relative-time format short: „vor 37 Sek.“, „vor 5 Min.“, „vor 2 Std.“, „vor 3 Tg.“ */
-    /** hui-timestamp-display: time_format relative|date|time|datetime für Zeitstempel-Sensoren (Standard relative). */
     /** HA state-display: Zustand dieser Domänen ist der Zeitstempel der letzten Auslösung, Anzeige wie Zeitstempel-Sensor (#41). */
-    val TIMESTAMP_DOMAINS = setOf("button", "input_button", "scene", "event")
+    val TIMESTAMP_DOMAINS get() = HaTime.TIMESTAMP_STATE_DOMAINS
 
-    fun timestamp(st: EntityState?, fmt: String?, id: String? = null): String? {
+    /**
+     * state-display für Zeitstempel-Zustände (hui-timestamp-display): time_format relative|total|date|time|datetime
+     * (auch { type, style }), Standard relativ, uptime = total. Ab 3.3.3b1 über [HaTime.stateDisplay].
+     */
+    fun timestamp(st: EntityState?, fmt: Any?, id: String? = null): String? {
         if (st == null) return null
-        if (st.attrs.optString("device_class") != "timestamp" && (id == null || Ha.domain(id) !in TIMESTAMP_DOMAINS)) return null
-        val d = WeatherMoreInfo.parseIso(st.state) ?: return null
-        val loc = java.util.Locale.getDefault()
-        // HA-Format (de): Datum „22. November 2026“, Zeit „7:00“, beides „22. November 2026 um 07:00“
-        val de = I18n.de
-        return when (fmt) {
-            "date" -> java.text.SimpleDateFormat(I18n.s(R.string.txt_mmmm_d_yyyy), I18n.locale).format(d)
-            "time" -> java.text.SimpleDateFormat(I18n.s(R.string.txt_h_mm_a), I18n.locale).format(d)
-            "datetime" -> java.text.SimpleDateFormat(I18n.s(R.string.txt_mmmm_d_yyyy_at_h_mm_a), I18n.locale).format(d)
-            else -> relFuture(d.time / 1000.0)
-        }
+        return HaTime.stateDisplay(id?.let { Ha.domain(it) } ?: "sensor", st.state, st.attrs, fmt)
     }
 
-    /** ha-relative-time mit Zukunft: „In 4 Stunden“ bzw. Vergangenheit wie WeatherMoreInfo.relative. */
-    fun relFuture(epochSec: Double): String {
-        val s = (epochSec - System.currentTimeMillis() / 1000.0).toLong()
-        // ab 3.3.2b8 (Int#50): ab einem Tag Abstand wie ha-relative-time (numeric auto): „Morgen“, „Übermorgen“, „Nächste Woche“ …
-        if (s >= 22 * 3600) return TodoListCard.relative(java.time.Instant.ofEpochMilli((epochSec * 1000).toLong()).atZone(java.time.ZoneId.systemDefault()))
-        // ab 2.52b1 (#41): Vergangenheit wie ha-relative-time mit Wochen/Monaten/Jahren („vor 3 Monaten“) statt nur Tagen
-        if (s <= 0) return TodoListCard.relative(java.time.Instant.ofEpochMilli((epochSec * 1000).toLong()).atZone(java.time.ZoneId.systemDefault()))
-        fun f(n: Long, one: Int, many: Int) = I18n.s(if (n == 1L) one else many, n)
-        return when {
-            s < 60 -> f(s, R.string.in_second, R.string.in_seconds)
-            s < 3600 -> f(Math.round(s / 60.0), R.string.in_minute, R.string.in_minutes)
-            s < 86400 -> f(Math.round(s / 3600.0), R.string.in_hour, R.string.in_hours)
-            s < 2 * 86400 -> I18n.s(R.string.txt_tomorrow)
-            else -> f(Math.round(s / 86400.0), R.string.in_day, R.string.in_days)
-        }
-    }
+    /** ha-relative-time (Zukunft und Vergangenheit, großer Anfang). */
+    fun relFuture(epochSec: Double): String = HaTime.relative((epochSec * 1000).toLong(), capitalize = true)
 
-    fun relShort(epochSec: Double): String {
-        val s = ((System.currentTimeMillis() / 1000.0) - epochSec).toLong().coerceAtLeast(0)
-        val (n, id) = when {
-            s < 60 -> s to R.string.ago_sec
-            s < 3600 -> s / 60 to R.string.ago_min
-            s < 86400 -> s / 3600 to R.string.ago_hr
-            else -> s / 86400 to R.string.ago_days
-        }
-        return I18n.s(id, n)
-    }
+    /** ha-relative-time format short: „vor 5 Min.“ */
+    fun relShort(epochSec: Double): String = HaTime.relative((epochSec * 1000).toLong(), HaTime.Style.SHORT)
 
     /** Textzeile auf CSS-line-height (px) bringen: Rand oben/unten. */
     fun lh(tv: TextView, px: Float): LinearLayout.LayoutParams {

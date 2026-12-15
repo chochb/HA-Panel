@@ -171,7 +171,7 @@ class ForecastChart(ctx: Context, private val temp: Boolean, private val ft: Str
         return stops.last().second
     }
 
-    private fun parse(s: String): Long = runCatching { SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).parse(s.replace(Regex("\\.\\d+"), ""))!!.time }.getOrDefault(0L)
+    private fun parse(s: String): Long = HaTime.parseMs(s) ?: 0L
 
     override fun onDraw(c: Canvas) {
         val all = data ?: return
@@ -218,12 +218,13 @@ class ForecastChart(ctx: Context, private val temp: Boolean, private val ft: Str
             }
         }
         if (labels) {
-            val fmt = SimpleDateFormat(if (hourly) "HH" else "EEE", I18n.locale)
-            val every = if (hourly) maxOf(1, items.size / 6) else 1
+            // graph-labels.ts: Stunde { hour numeric, hourCycle Profil }, Tag { weekday narrow }, Ortszeit des Geräts (ab 3.3.3b1)
+            val local = java.time.ZoneId.systemDefault()
+            val every = if (hourly) maxOf(1, Math.round(items.size / 4.0).toInt()) else 1
             items.forEachIndexed { i, it ->
                 if (i % every != 0) return@forEachIndexed
                 val t = parse(it.optString("datetime")); if (t == 0L) return@forEachIndexed
-                c.drawText(fmt.format(java.util.Date(t)).trimEnd('.'), slot * i + slot / 2, height - context.dpf(3f), label)
+                c.drawText(HaTime.format(t, if (hourly) "j" else "EEEEE", local), slot * i + slot / 2, height - context.dpf(3f), label)
             }
         }
     }

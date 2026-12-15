@@ -44,7 +44,6 @@ class HistoryChart(private val p: Panel, private val id: String) : View(p.act) {
     private val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = dp; pathEffect = DashPathEffect(floatArrayOf(4 * dp, 4 * dp), 0f) }
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.5f * dp; strokeJoin = Paint.Join.ROUND }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-    private val hhmm = SimpleDateFormat("HH:mm", I18n.locale)
 
     init {
         unit = p.state(id)?.attrs?.optString("unit_of_measurement").orEmpty()

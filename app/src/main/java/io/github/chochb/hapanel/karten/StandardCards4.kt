@@ -150,24 +150,26 @@ object LogbookCardType : CardType {
             list.removeAllViews()
             if (events.isEmpty()) { list.addView(empty, LinearLayout.LayoutParams(MATCH, WRAP)); return }
             var lastDay = ""
-            val dayF = java.text.SimpleDateFormat(I18n.s(R.string.txt_mmmm_d_yyyy), I18n.locale)
-            val today = dayF.format(java.util.Date()); val yesterday = dayF.format(java.util.Date(System.currentTimeMillis() - 86_400_000))
+            // ha-logbook-renderer: Tage nach Mitternacht des Geräts (setHours), Kopf formatDate, heute/gestern davor relativ (ab 3.3.3b1 HaTime)
+            fun dayOf(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
+            val todayDate = java.time.LocalDate.now()
             val sorted = events.sortedByDescending { it.optDouble("when") }.take(100)
             sorted.forEachIndexed { i, ev ->
                 val whenMs = (ev.optDouble("when") * 1000).toLong()
-                val day = dayF.format(java.util.Date(whenMs))
+                val day = dayOf(whenMs)
                 val newDay = day != lastDay
                 if (newDay) {
                     // Tageskopf wie HA 2026: „Heute · 22. November 2026“ (16 medium), der oberste mit dunklem Band
-                    val label = when (day) { today -> I18n.s(R.string.log_today, day); yesterday -> I18n.s(R.string.log_yesterday, day)
-                        else -> java.text.SimpleDateFormat(I18n.s(R.string.txt_eeee_mmmm_d_yyyy), I18n.locale).format(java.util.Date(whenMs)) }
+                    val full = HaTime.date(whenMs)
+                    val diff = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.parse(day), todayDate)
+                    val label = if (diff == 0L || diff == 1L) HaTime.cap(HaTime.formatRelative(HaTime.Diff(-diff, HaTime.Unit.DAY))) + " · " + full else full
                     val h = StdUtil.text(ctx, 16f, C.TEXT, 500).apply { text = label; setPadding(ctx.dpi(16), ctx.dpi(10), ctx.dpi(16), ctx.dpi(10)) }
                     if (lastDay.isEmpty()) h.setBackgroundColor(0x40000000)
                     list.addView(h, LinearLayout.LayoutParams(MATCH, WRAP).apply { if (lastDay.isNotEmpty()) topMargin = ctx.dpi(12) })
                     lastDay = day
                 }
                 val next = sorted.getOrNull(i + 1)
-                val sameDayNext = next != null && dayF.format(java.util.Date((next.optDouble("when") * 1000).toLong())) == day
+                val sameDayNext = next != null && dayOf((next.optDouble("when") * 1000).toLong()) == day
                 val id = ev.optString("entity_id")
                 val st = EntityState(ev.optString("state"), p.state(id)?.attrs ?: JSONObject())
                 val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP; minimumHeight = ctx.dpi(62) }
@@ -204,7 +206,7 @@ object LogbookCardType : CardType {
                 val right = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
                 if (nameDetail != "none") right.addView(StdUtil.text(ctx, 16f, C.TEXT).apply { text = stTxt; gravity = Gravity.END })
                 right.addView(StdUtil.text(ctx, 14f, C.DIM).apply {
-                    text = java.text.SimpleDateFormat("HH:mm:ss", I18n.locale).format(java.util.Date(whenMs)); gravity = Gravity.END; if (nameDetail != "none") setPadding(0, ctx.dpi(8), 0, 0) })
+                    text = HaTime.timeWithSeconds(whenMs); gravity = Gravity.END; if (nameDetail != "none") setPadding(0, ctx.dpi(8), 0, 0) })
                 row.addView(right, LinearLayout.LayoutParams(WRAP, WRAP))
                 row.addView(IconView(ctx, 24, false).apply { set("mdi:chevron-right", C.TEXT, false) }, LinearLayout.LayoutParams(ctx.dpi(32), ctx.dpi(40)).apply { leftMargin = ctx.dpi(8); gravity = Gravity.CENTER_VERTICAL })
                 row.setPadding(ctx.dpi(16), ctx.dpi(10), ctx.dpi(12), ctx.dpi(10))

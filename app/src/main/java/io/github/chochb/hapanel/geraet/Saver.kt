@@ -373,10 +373,12 @@ object Saver {
     private fun update() {
         val a = act ?: return
         val now = Date()
-        clockText?.text = SimpleDateFormat((if (use12h()) "h:mm" else "HH:mm") + (if (cfg.optBoolean("seconds")) ":ss" else ""), I18n.locale).format(now)
+        // ab 3.3.3b1: Zeitzone und Datum wie HA (Profil: resolveTimeZone, formatDateWeekdayDay)
+        val tz = android.icu.util.TimeZone.getTimeZone(HaTime.zone().id)
+        clockText?.text = SimpleDateFormat((if (use12h()) "h:mm" else "HH:mm") + (if (cfg.optBoolean("seconds")) ":ss" else ""), I18n.locale).apply { timeZone = tz }.format(now)
         clockView?.invalidate(); scrim?.invalidate()
-        dateText?.text = SimpleDateFormat("EEEE, d. MMMM", I18n.locale).format(now)
-        clockDateText?.let { v -> v.text = SimpleDateFormat(v.tag as String, I18n.locale).format(now) }
+        dateText?.text = HaTime.dateWeekdayDay(now.time)
+        clockDateText?.let { v -> v.text = SimpleDateFormat(v.tag as String, I18n.locale).apply { timeZone = tz }.format(now) }
         if (!a.panelReady) return
         val p = a.panel
         cfg.optString("weather").ifEmpty { null }?.let { id ->
@@ -445,12 +447,9 @@ object Saver {
     }
 
     /** ab 2.29 (HP-110): 12-Stunden-Uhr nach time_format (wie die HA-Uhrkarte; „language“ = Sprache des Displays). */
-    private fun use12h(): Boolean = when (cfg.optString("time_format", "language")) {
-        "12" -> true
-        "24" -> false
-        else -> ((android.icu.text.DateFormat.getTimeInstance(android.icu.text.DateFormat.SHORT, I18n.locale) as? SimpleDateFormat)?.toPattern().orEmpty())
-            .let { it.contains('h') || it.contains('K') }
-    }
+    /** ab 3.3.3b1: ohne eigene Einstellung das HA-Profil (time_format), wie die Uhrkarte. */
+    private fun use12h(): Boolean = !I18n.is24(cfg.optString("time_format").ifEmpty { I18n.timeFormat }, I18n.locale) {
+        act?.let { android.text.format.DateFormat.is24HourFormat(it) } ?: true }
 
     private fun has(key: String, item: String, def: List<String>): Boolean {
         val a = cfg.optJSONArray(key) ?: return item in def
@@ -493,13 +492,13 @@ object Saver {
         val value = when (Ha.domain(id)) {
             "calendar" -> a.optString("message").ifEmpty { null }?.let { msg ->
                 val start = a.optString("start_time")
-                val whenTxt = runCatching {
-                    val d = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT).parse(start)!!
-                    val today = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.ROOT)
-                    val same = today.format(d) == today.format(Date())
-                    if (a.optBoolean("all_day")) (if (same) (I18n.s(R.string.txt_today)) else SimpleDateFormat("EEE d. MMM", I18n.locale).format(d))
-                    else SimpleDateFormat(if (same) "HH:mm" else "EEE d. MMM, HH:mm", I18n.locale).format(d)
-                }.getOrNull()
+                // start_time = Ortszeit ohne Zone (new Date wie in HA); Formate über HaTime (ab 3.3.3b1)
+                val whenTxt = HaTime.parseMs(start)?.let { ms ->
+                    val local = java.time.ZoneId.systemDefault()
+                    val same = java.time.Instant.ofEpochMilli(ms).atZone(local).toLocalDate() == java.time.LocalDate.now(local)
+                    if (a.optBoolean("all_day")) (if (same) I18n.s(R.string.txt_today) else HaTime.dateWeekdayVeryShortDate(ms, local))
+                    else if (same) HaTime.time(ms, local) else HaTime.format(ms, "EEEMMMdjmm", local)
+                }
                 listOfNotNull(whenTxt, msg).joinToString("  ")
             } ?: I18n.s(R.string.txt_no_events)
             "todo" -> st.state.toIntOrNull()?.let { I18n.s(R.string.todo_open, it) } ?: st.state
@@ -756,9 +755,8 @@ object Saver {
         val evening = cal.get(java.util.Calendar.HOUR_OF_DAY) >= 18
         if (evening) cal.add(java.util.Calendar.DAY_OF_MONTH, 1)
         val want = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(cal.time)
-        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT)
         val hit = list.firstOrNull { f ->
-            runCatching { fmt.format(java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", java.util.Locale.ROOT).parse(f.optString("datetime"))!!) }.getOrNull() == want
+            HaTime.parse(f.optString("datetime"))?.atZone(java.time.ZoneId.systemDefault())?.toLocalDate()?.toString() == want
                 || f.optString("datetime").startsWith(want)
         } ?: list.getOrNull(if (evening) 1 else 0)
         val label = I18n.s(if (evening) R.string.txt_tomorrow else R.string.txt_today_2)

@@ -122,8 +122,9 @@ object WeatherMoreInfo {
             val f = forecast ?: return
             val hourly = fcType == "hourly"; val twice = fcType == "twice_daily"
             val withHeader = hourly || twice
-            val tf = SimpleDateFormat("HH:mm", I18n.locale)
-            val wf = SimpleDateFormat("EEE", I18n.locale)
+            // more-info-weather: formatTime / formatDateWeekdayShort (Profil) über HaTime
+            val tf = object { fun format(d: Date) = HaTime.time(d.time) }
+            val wf = object { fun format(d: Date) = HaTime.dateWeekdayShort(d.time) }
             var lastDay: String? = null
             for (i in 0 until f.length()) {
                 val o = f.optJSONObject(i) ?: continue
@@ -260,26 +261,14 @@ object WeatherMoreInfo {
         return listOfNotNull(hi?.let { num(it) + " " + unit }, lo?.let { num(it) + " " + unit }).joinToString(" / ")
     }
 
-    fun parseIso(s: String): Date? = parse(s)
+    /** ISO timestamp like new Date() in HA (ab 3.3.3b1: [HaTime.parse]). */
+    fun parseIso(s: String?): Date? = HaTime.parseMs(s)?.let { Date(it) }
 
-    // ab 3.3.2b8 (Int#50): wie new Date() im Frontend auch „2026-12-16 00:00:00“ (Leerzeichen statt T, ohne Zone = Ortszeit),
-    // z. B. Waste Collection Schedule mit device_class timestamp per customize
-    private fun parse(s0: String): Date? = try {
-        val s = if (s0.length >= 19 && s0[10] == ' ' && s0[4] == '-') s0.substring(0, 10) + "T" + s0.substring(11) else s0
-        if (s.length > 19) SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US).parse(s.replace(Regex("\\.\\d+"), ""))
-        else SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).parse(s)
-    } catch (e: Exception) { null }
+    private fun parse(s: String): Date? = parseIso(s)
 
-    /** HA ha-relative-time (de), grosser Anfangsbuchstabe. */
+    /** ha-relative-time capitalize (ab 3.3.3b1: [HaTime.relative], with future, weeks, months). */
     fun relative(epochSec: Double): String {
         if (epochSec <= 0) return ""
-        val s = (System.currentTimeMillis() / 1000.0 - epochSec).toLong().coerceAtLeast(0)
-        return when {
-            s < 60 -> I18n.plural(R.plurals.ago_seconds, s.toInt())
-            s < 3600 -> I18n.plural(R.plurals.ago_minutes, (s / 60).toInt())
-            s < 86400 -> I18n.plural(R.plurals.ago_hours, (s / 3600).toInt())
-            s < 2 * 86400 -> I18n.s(R.string.yesterday)
-            else -> I18n.plural(R.plurals.ago_days, (s / 86400).toInt())
-        }
+        return HaTime.relative((epochSec * 1000).toLong(), capitalize = true)
     }
 }
