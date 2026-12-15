@@ -19,9 +19,7 @@ import android.widget.TextView
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.DayOfWeek
-import java.time.Instant
 import java.time.LocalDate
-import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -378,9 +376,7 @@ object ClockWeatherCard : CardType {
 
         private fun now(): ZonedDateTime = ZonedDateTime.now(zone)
 
-        private fun parse(s: String?): ZonedDateTime? = try { OffsetDateTime.parse(s).atZoneSameInstant(zone) } catch (e: Exception) {
-            try { Instant.parse(s).atZone(zone) } catch (e2: Exception) { null }
-        }
+        private fun parse(s: String?): ZonedDateTime? = HaTime.parse(s)?.atZone(zone)
 
         // --- Zahlen und Temperaturen ---
         private fun fmtNum(v: Double, precision: Int? = null): String {

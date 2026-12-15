@@ -261,10 +261,6 @@ object BerlinTransportCard : CardType {
                 .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
         }
 
-        private fun parseTs(s: String): Long? = try {
-            java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli()
-        } catch (e: Exception) {
-            try { java.time.LocalDateTime.parse(s).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() } catch (e2: Exception) { null }
-        }
+        private fun parseTs(s: String): Long? = HaTime.parseMs(s)
     }
 }

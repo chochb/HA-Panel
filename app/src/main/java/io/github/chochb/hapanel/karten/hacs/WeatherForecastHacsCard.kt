@@ -96,11 +96,7 @@ internal object WfcMath {
     private fun d(o: JSONObject, k: String): Double? =
         if (!o.has(k) || o.isNull(k)) null else o.optDouble(k, Double.NaN).takeIf { !it.isNaN() }
 
-    fun time(s: String): Long? = try {
-        java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli()
-    } catch (e: Exception) {
-        try { java.time.LocalDateTime.parse(s).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() } catch (e2: Exception) { null }
-    }
+    fun time(s: String): Long? = HaTime.parseMs(s)
 
     fun parse(a: JSONArray?): List<Fc> {
         if (a == null) return emptyList()

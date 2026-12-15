@@ -363,7 +363,7 @@ object MoreInfo {
             state.text = MoreInfoDomains.headerText(id, st) ?: Ha.stateText(id, st)
             // Skript: HA changedOverride = last_triggered
             val lt = if (Ha.domain(id) == "script") st?.attrs?.optString("last_triggered")?.takeIf { it.isNotEmpty() && it != "null" }
-                ?.let { runCatching { java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli() / 1000.0 }.getOrNull() } else null
+                ?.let { HaTime.parseMs(it)?.let { ms -> ms / 1000.0 } } else null
             time.text = (lt ?: st?.lc)?.takeIf { it > 0 }?.let { TodoListCard.relative(Instant.ofEpochMilli((it * 1000).toLong()).atZone(ZoneId.systemDefault())) } ?: ""
         }
         return col

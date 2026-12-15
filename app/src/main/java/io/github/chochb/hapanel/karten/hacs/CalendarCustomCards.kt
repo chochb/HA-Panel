@@ -24,9 +24,7 @@ internal object CalSource {
     fun parse(s: String): Pair<Date, Boolean>? {
         if (s.isEmpty()) return null
         if (s.length == 10) return try { SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(s)!! to true } catch (e: Exception) { null }
-        for (f in listOf("yyyy-MM-dd'T'HH:mm:ssXXX", "yyyy-MM-dd'T'HH:mm:ss.SSSXXX", "yyyy-MM-dd'T'HH:mmXXX"))
-            try { return SimpleDateFormat(f, Locale.US).parse(s)!! to false } catch (e: Exception) {}
-        return null
+        return HaTime.parseMs(s)?.let { Date(it) to false }
     }
 
     private fun regex(s: String?): Regex? = s?.takeIf { it.isNotEmpty() }?.let { runCatching { Regex(it, RegexOption.IGNORE_CASE) }.getOrNull() }

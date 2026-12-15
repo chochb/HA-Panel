@@ -13,7 +13,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import org.json.JSONArray
 import org.json.JSONObject
-import java.time.OffsetDateTime
 import kotlin.math.ceil
 import kotlin.math.max
 
@@ -36,7 +35,7 @@ object TimerListCardType : CardType {
         return TimerListView(p, card, id)
     }
 
-    private fun ms(s: String?): Long? = s?.takeIf { it.isNotEmpty() && it != "null" }?.let { runCatching { OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() }
+    private fun ms(s: String?): Long? = s?.takeIf { it.isNotEmpty() && it != "null" }?.let { HaTime.parseMs(it) }
 
     /** timerListTimerRemaining: Sekunden, aktiv aus finishes_at, pausiert paused_remaining. */
     fun remaining(t: JSONObject, now: Long = System.currentTimeMillis()): Double = when (t.optString("status")) {

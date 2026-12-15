@@ -50,9 +50,7 @@ object BubbleCalendar {
         }
         if (s.isEmpty()) return null
         if (s.length == 10) return try { DAY.parse(s)!! to true } catch (e: Exception) { null }
-        for (f in listOf("yyyy-MM-dd'T'HH:mm:ssXXX", "yyyy-MM-dd'T'HH:mm:ss.SSSXXX", "yyyy-MM-dd'T'HH:mmXXX"))
-            try { return SimpleDateFormat(f, Locale.US).parse(s)!! to false } catch (e: Exception) {}
-        return null
+        return HaTime.parseMs(s)?.let { Date(it) to false }
     }
 
     private fun startOfDay(d: Date): Date = Calendar.getInstance().apply { time = d; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.time

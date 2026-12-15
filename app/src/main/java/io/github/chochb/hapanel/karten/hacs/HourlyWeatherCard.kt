@@ -100,9 +100,7 @@ object HourlyWeatherCard : CardType {
 
         private fun label(cond: String): String = Registry.translateState(eid, cond, "") ?: if (I18n.de) Ha.COND[cond] ?: cond else cond
 
-        private fun parse(s: String): Date? = try {
-            java.time.OffsetDateTime.parse(s).toInstant().let { Date.from(it) }
-        } catch (e: Exception) { null }
+        private fun parse(s: String): Date? = HaTime.parseMs(s)?.let { Date(it) }
 
         /** Windrichtung als Himmelsrichtung wie die Wetterkarte (Weather.kt). */
         private fun bearing(b: Any): String {

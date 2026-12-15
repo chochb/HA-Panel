@@ -476,7 +476,7 @@ object MoreInfoControls {
                 val d = a.optDouble("media_duration", 0.0)
                 var at = a.optDouble("media_position", 0.0)
                 if (st.state == "playing") a.optString("media_position_updated_at").takeIf { it.isNotEmpty() }?.let { u ->
-                    try { at += (System.currentTimeMillis() - java.time.OffsetDateTime.parse(u).toInstant().toEpochMilli()) / 1000.0 } catch (e: Exception) {} }
+                    HaTime.parseMs(u)?.let { at += (System.currentTimeMillis() - it) / 1000.0 } }
                 at = at.coerceIn(0.0, if (d > 0) d else 0.0)
                 pos.set(if (d > 0) (at / d).toFloat() else 0f)
                 tStart.text = fmtTime(at); tEnd.text = fmtTime(d)
