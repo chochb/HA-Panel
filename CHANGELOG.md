@@ -8,6 +8,7 @@ Per-card details: [changes.json](changes.json). Integration changes:
 Beta. Works with integration 3.1.2 and later.
 
 - **PIN for the settings: one entry instead of two** ([Integration #54](https://github.com/chochb/HA-Panel-Integration/issues/54)): the PIN window now has its own number pad (like the Alarmo code dialog) and no longer opens the Android keyboard. Before, the keyboard showed a second full-screen input box on small displays such as the NSPanel Pro. On low displays the keys get smaller and the explanation is left out so everything fits.
+- **Locked settings lock other apps too** ([Integration #54](https://github.com/chochb/HA-Panel-Integration/issues/54)): while the settings on the display are locked (*Never*, *… with PIN* before the PIN is entered, *Only without connection* while connected), HA Panel comes back to the front after about a second if another app takes over – for example the Sonoff app via the hidden floating button of the NSPanel Pro. The other app keeps running in the background; switching to the original interface from Home Assistant works as before.
 
 ## 3.3.3
 

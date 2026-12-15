@@ -319,6 +319,7 @@ class MainActivity : Activity(), HaClient.Listener {
         handler.removeCallbacks(ticker)
         MemCare.stop()
         enterBackground()
+        guardOtherApps()  // ab 3.3.4b1 (Int#54): gesperrte Einstellungen sperren auch andere Apps
         super.onStop()
     }
 

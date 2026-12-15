@@ -192,3 +192,22 @@ internal fun MainActivity.enforceSettingsLock() {
         lastSwipeDir = 0; viewIndex = firstMain() ?: 0; navPending = true; render()
     }
 }
+
+/**
+ * ab 3.3.4b1 (Int#54): while the settings are locked, other apps are locked too. NSPanel Pro: a hidden floating button of
+ * the Sonoff system goes back and starts the Sonoff app – a way out past the lock. If HA Panel is fully hidden
+ * (onStop) with the screen on, not because of the (unlocked) Android settings and not in Stargate mode, it comes back
+ * to the front after [OTHER_APP_MS]. The other app keeps running in the background; switching to the original
+ * interface from HA (Stargate mode) ends the process before this check.
+ */
+private const val OTHER_APP_MS = 1_000L
+
+internal fun MainActivity.guardOtherApps() {
+    if (SettingsLock.open(connected) || SettingsLock.androidOpen || AdbCtl.stargate(this)) return
+    handler.postDelayed({
+        val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+        if (Autostart.visible || !pm.isInteractive || isFinishing || SettingsLock.open(connected) || SettingsLock.androidOpen || AdbCtl.stargate(this)) return@postDelayed
+        AppLog.add("Andere App vorn, Einstellungen gesperrt: HA Panel zurück")
+        Autostart.launch(this, "Einstellungen gesperrt")
+    }, OTHER_APP_MS)
+}
