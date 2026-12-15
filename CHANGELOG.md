@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.4b1
+
+Beta. Works with integration 3.1.2 and later.
+
+- **PIN for the settings: one entry instead of two** ([Integration #54](https://github.com/chochb/HA-Panel-Integration/issues/54)): the PIN window now has its own number pad (like the Alarmo code dialog) and no longer opens the Android keyboard. Before, the keyboard showed a second full-screen input box on small displays such as the NSPanel Pro. On low displays the keys get smaller and the explanation is left out so everything fits.
+
 ## 3.3.3
 
 Stable release of 3.3.3b1–3.3.3b2. Works with integration 3.1.2; *Always, with PIN* needs it, everything else works with integration 3.1.1.

@@ -2,8 +2,20 @@ package io.github.chochb.hapanel
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
+import android.os.Build
+import android.text.InputFilter
 import android.text.InputType
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
+import android.widget.TextView
 import org.json.JSONObject
 import java.security.MessageDigest
 
@@ -93,16 +105,29 @@ internal fun MainActivity.openSettingsPage(why: String) {
     }
 }
 
-/** PIN dialog for always_pin/offline_pin; [onOk] after the right PIN. */
+/**
+ * PIN dialog for always_pin/offline_pin; [onOk] after the right PIN.
+ * ab 3.3.4b1 (Int#54): one entry only – the dialog brings its own number pad (like the Alarmo code dialog) and never
+ * opens the Android keyboard; before, the field opened the keyboard, which on small landscape displays (NSPanel Pro)
+ * showed its own full-screen box (extract UI) – two boxes for one PIN. Keys shrink on low displays (480 px).
+ */
 internal fun MainActivity.askSettingsPin(onOk: () -> Unit) {
     val d = HaDialog(this, I18n.s(R.string.settings_pin_title))
-    d.content.setPadding(space(6), space(4), space(6), 0)
-    d.content.addView(d.text(I18n.s(R.string.settings_pin_message)))
+    val hDp = resources.configuration.screenHeightDp
+    val small = hDp in 1 until 560
+    d.content.setPadding(space(6), if (small) space(1) else space(4), space(6), space(4))
+    if (!small) d.content.addView(d.text(I18n.s(R.string.settings_pin_message)))
     val f = d.field(I18n.s(R.string.settings_pin_hint)).apply {
         isSingleLine = true
         inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN or EditorInfo.IME_ACTION_DONE
+        showSoftInputOnFocus = false
+        isCursorVisible = false
+        gravity = Gravity.CENTER
+        filters = arrayOf(InputFilter.LengthFilter(8))
+        if (Build.VERSION.SDK_INT >= 26) importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
     }
-    d.content.addView(f, LinearLayout.LayoutParams(-1, -2).apply { topMargin = space(4) })
+    d.content.addView(f, LinearLayout.LayoutParams(dpi(240), -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = if (small) 0 else space(4) })
     fun submit() {
         if (!SettingsLock.pinNeeded(connected)) { d.dismiss(); return }   // reconnected meanwhile
         if (SettingsLock.check(f.text.toString().trim())) {
@@ -113,10 +138,44 @@ internal fun MainActivity.askSettingsPin(onOk: () -> Unit) {
         }
     }
     f.setOnEditorActionListener { _, _, _ -> submit(); true }
-    d.footerAction(I18n.s(R.string.cancel), false) { d.dismiss() }
-    d.footerAction(I18n.s(R.string.ok), true) { submit() }
+    // number pad: 1–9, delete / 0 / OK; key 56 dp (HA alarm keypad), smaller when the display is low
+    val key = if (small) ((hDp - 200) / 5).coerceIn(36, 56) else 56
+    val gap = if (small) key / 5 else 20
+    val green = Theme.color("green-color", 0xFF4CAF50.toInt())
+    fun bg(fill: Int): RippleDrawable {
+        val r = dpf(key / 2f)
+        return RippleDrawable(ColorStateList.valueOf(HaUi.alpha(C.TEXT, 0.12f)),
+            GradientDrawable().apply { setColor(fill); cornerRadius = r }, GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = r })
+    }
+    val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    for ((ri, r) in listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("del", "0", "ok")).withIndex()) {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        for ((ci, k) in r.withIndex()) {
+            val b = TextView(this).apply {
+                gravity = Gravity.CENTER; includeFontPadding = false; setTextSize(TypedValue.COMPLEX_UNIT_DIP, if (key < 50) 20f else 24f)
+                when (k) {
+                    "del" -> { typeface = Mdi.typeface; text = Mdi.glyph("mdi:backspace-outline"); setTextColor(C.TEXT); background = bg(C.BTN)
+                        contentDescription = I18n.s(R.string.delete); setOnLongClickListener { f.setText(""); true } }
+                    "ok" -> { typeface = Mdi.typeface; text = Mdi.glyph("mdi:check"); setTextColor(green); background = bg(HaUi.alpha(green, 0.2f))
+                        contentDescription = I18n.s(R.string.ok) }
+                    else -> { text = k; typeface = Theme.typeface(500); setTextColor(C.TEXT); background = bg(C.BTN) }
+                }
+                setOnClickListener {
+                    f.error = null
+                    when (k) {
+                        "del" -> f.text.let { t -> if (t.isNotEmpty()) t.delete(t.length - 1, t.length) }
+                        "ok" -> submit()
+                        else -> f.append(k)
+                    }
+                }
+            }
+            row.addView(b, LinearLayout.LayoutParams(dpi(key), dpi(key)).apply { if (ci > 0) marginStart = dpi(gap) })
+        }
+        grid.addView(row, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; if (ri > 0) topMargin = dpi(gap) })
+    }
+    d.content.addView(grid, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = space(3) })
+    d.dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
     d.show()
-    f.requestFocus()
 }
 
 /** Policy or connection changed: close the settings page or leave the Android settings if no longer allowed. */
