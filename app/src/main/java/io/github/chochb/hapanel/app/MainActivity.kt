@@ -84,6 +84,7 @@ class MainActivity : Activity(), HaClient.Listener {
         AdbCtl.schedule(this)
         DeviceReboot.afterBoot(this)
         Screen.attach(this)
+        SettingsLock.attach(this)
         Notifications.attach(this)  // ab 1.76 (HP-074): Ebene für Mitteilungen über dem Inhalt
         Screen.onDensity = { handler.post { recreate() } }
         Screen.onPrebuild = { handler.post { while (prebuiltSubs.size > subPrebuildMax) prebuiltSubs.remove(prebuiltSubs.last()); val keep = neighbours().toSet() + viewIndex + recentSubs + prebuiltSubs; for (k in pages.keys.toList()) if (k !in keep) pages.remove(k)?.panel?.clear(); handler.removeCallbacks(subPrebuild); handler.postDelayed(subPrebuild, 500) } }
@@ -293,7 +294,7 @@ class MainActivity : Activity(), HaClient.Listener {
         super.onDestroy()
     }
 
-    override fun onResume() { super.onResume(); Autostart.visible = true; MotionCam.resume(); SettingsUi.refresh?.invoke() }  // 3.2.1b4: Freigaben (#21) nach Rückkehr aus Android-Dialogen
+    override fun onResume() { super.onResume(); SettingsLock.androidOpen = false; Autostart.visible = true; MotionCam.resume(); SettingsUi.refresh?.invoke() }  // 3.2.1b4: Freigaben (#21) nach Rückkehr aus Android-Dialogen
 
     override fun onPause() {
         Autostart.visible = false; Autostart.hiddenSince = android.os.SystemClock.elapsedRealtime()
@@ -476,7 +477,7 @@ class MainActivity : Activity(), HaClient.Listener {
         Bubble.closePopup()
         val key = parts.getOrNull(1)
         // ab 1.75: Einstellungsseite gezielt öffnen (hapanel-dev, Intent --es nav /<dashboard>/__settings)
-        if (key == "__settings") { lastSwipeDir = 0; viewIndex = SETTINGS_INDEX; navPending = true; render(); return }
+        if (key == "__settings") { openSettingsPage("nav"); return }
         val views = config?.optJSONArray("views") ?: return
         val idx = when {
             key == null -> (0 until views.length()).firstOrNull { viewVisible(views.optJSONObject(it)) } ?: 0
@@ -588,7 +589,7 @@ class MainActivity : Activity(), HaClient.Listener {
         val main = (0 until views.length()).filter { views.optJSONObject(it)?.optBoolean("subview") != true && viewVisible(views.optJSONObject(it)) }
         val pos = main.indexOf(index)
         if (pos < 0) return emptyList()
-        return listOfNotNull(main.getOrNull(pos - 1) ?: SETTINGS_INDEX, main.getOrNull(pos + 1))
+        return listOfNotNull(main.getOrNull(pos - 1) ?: SETTINGS_INDEX.takeIf { SettingsLock.open(connected) }, main.getOrNull(pos + 1))
     }
 
     internal val panelReady: Boolean get() = ::panel.isInitialized
@@ -709,6 +710,9 @@ class MainActivity : Activity(), HaClient.Listener {
 
     internal fun render(rebuild: Boolean = false) {
         handler.removeCallbacks(renderLater)
+        // ab 3.3.2b6 (#56): Einstellungsseite nur, solange die Zugriffsregel sie erlaubt (alle Wege führen hierher)
+        if (viewIndex != SETTINGS_INDEX) SettingsLock.unlocked = false
+        else if (configured && !SettingsLock.open(connected)) { viewIndex = firstMain() ?: 0; lastSwipeDir = 0 }
         // Theme des Dashboards (erste Ansicht mit `theme`) – ab Integration 0.18 statt Profil
         config?.optJSONArray("views")?.let { vs ->
             val t = (0 until vs.length()).asSequence().mapNotNull { vs.optJSONObject(it)?.optString("theme")?.takeIf { x -> x.isNotEmpty() } }.firstOrNull().orEmpty()
@@ -729,10 +733,12 @@ class MainActivity : Activity(), HaClient.Listener {
                 setContentView(frame)
                 return
             }
-            val frame = SwipeFrame(this) { d -> if (d < 0) { viewIndex = SETTINGS_INDEX; render() } }
+            // ab 3.3.2b6 (#56): eingerichtet, aber ohne Dashboard gilt die Zugriffsregel (nicht eingerichtet: immer)
+            fun toSettings() { if (!configured) { viewIndex = SETTINGS_INDEX; render() } else openSettingsPage("ohne Dashboard") }
+            val frame = SwipeFrame(this) { d -> if (d < 0) toSettings() }
             frame.setBackgroundColor(C.BG)
             frame.addView(root)
-            root.addView(makeButton(this, I18n.s(R.string.settings_settings)) { viewIndex = SETTINGS_INDEX; render() },
+            if (!configured || SettingsLock.reachable(connected)) root.addView(makeButton(this, I18n.s(R.string.settings_settings)) { toSettings() },
                 FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply { setMargins(dpi(24), 0, 0, dpi(24)) })
             root.addView(TextView(this).apply {
                 setTextColor(C.TEXT); textSize = 18f
@@ -788,8 +794,8 @@ class MainActivity : Activity(), HaClient.Listener {
             page.setPadding(0, hh, 0, 0)
             // Titel wie hui-root: config.title, sonst Titel des Dashboards (Seitenleiste, get_panels)
             val hb = HeaderBar(this, views, viewIndex, { viewVisible(it) }, cfg.optString("title").ifEmpty { null } ?: NavInfo.panelTitle(dashboardId()),
-                onSelect = { i -> lastSwipeDir = 0; viewIndex = i; viewExplicit = true; navPending = true; render() },
-                onBack = { goBack(view) })
+                onSelect = { i -> if (i == SETTINGS_INDEX) openSettingsPage("Titelleiste") else { lastSwipeDir = 0; viewIndex = i; viewExplicit = true; navPending = true; render() } },
+                onBack = { goBack(view) }, showSettings = SettingsLock.reachable(connected))
             // --bar-box-shadow bei gescrollter Seite (hui-root [scrolled]); Außenschatten als Ebene unter der Kopfzeile
             hb.shadowLayer()?.let { frame.addView(it, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, hh + dpf(hb.shadowExtraDp()).toInt(), Gravity.TOP)) }
             frame.addView(hb, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, hh, Gravity.TOP))
@@ -912,6 +918,8 @@ class MainActivity : Activity(), HaClient.Listener {
         dot?.visibility = if (ok) View.GONE else View.VISIBLE
         SettingsUi.update()
         thermoConnection(ok)
+        // ab 3.3.2b6 (#56): Regeln „nur offline“ hängen an der Verbindung
+        if (SettingsLock.mode == "offline" || SettingsLock.mode == "offline_pin") { enforceSettingsLock(); if (viewIndex != SETTINGS_INDEX && configured) handler.post { render() } }
     }
 
     /** Name des HA-Benutzers (auth/current_user), gemerkt für den nächsten Start. */

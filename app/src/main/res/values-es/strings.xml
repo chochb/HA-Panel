@@ -156,4 +156,9 @@
     <string name="cam_stream_not_in_app">No disponible en HA Panel</string>
     <string name="cam_stream_hls">El vídeo se envía en fragmentos cortos a través de Home Assistant. Funciona en casi cualquier red y dispositivo, pero con unos segundos de retraso.</string>
     <string name="cam_stream_webrtc">Vídeo en tiempo real con el menor retraso, normalmente menos de un segundo. Necesario para hablar con la cámara.</string>
+    <string name="settings_locked">Los ajustes están bloqueados en esta pantalla</string>
+    <string name="settings_pin_title">Introducir PIN</string>
+    <string name="settings_pin_message">Los ajustes locales están protegidos. Introduce el PIN definido en Home Assistant.</string>
+    <string name="settings_pin_hint">PIN</string>
+    <string name="settings_pin_wrong">PIN incorrecto</string>
 </resources>

@@ -155,4 +155,9 @@
     <string name="cam_stream_not_in_app">In HA Panel nicht verfügbar</string>
     <string name="cam_stream_hls">Das Video kommt in kurzen Stücken über Home Assistant. Funktioniert in fast jedem Netz und auf jedem Gerät, ist aber einige Sekunden verzögert.</string>
     <string name="cam_stream_webrtc">Echtzeitvideo mit der geringsten Verzögerung, meist unter einer Sekunde. Nötig, um mit der Kamera zu sprechen.</string>
+    <string name="settings_locked">Einstellungen sind auf diesem Display gesperrt</string>
+    <string name="settings_pin_title">PIN eingeben</string>
+    <string name="settings_pin_message">Die lokalen Einstellungen sind geschützt. Gib die in Home Assistant festgelegte PIN ein.</string>
+    <string name="settings_pin_hint">PIN</string>
+    <string name="settings_pin_wrong">Falsche PIN</string>
 </resources>

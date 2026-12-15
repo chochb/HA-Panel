@@ -364,7 +364,7 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
         }
     }
     // ab 2.43 (#28): standard Android settings (Wi-Fi, sound, date …) without leaving the launcher for good; back returns
-    actionRow(aBox, "mdi:android", I18n.s(R.string.settings_android_settings), I18n.s(R.string.settings_open)) { openAndroidSettings() }
+    actionRow(aBox, "mdi:android", I18n.s(R.string.settings_android_settings), I18n.s(R.string.settings_open)) { SettingsLock.androidOpen = true; openAndroidSettings() }
     switchRow(aBox, "mdi:android-debug-bridge", I18n.s(R.string.settings_adb), { AdbCtl.enabled(ctx) }) { on ->
         val ok = AdbCtl.set(ctx, on)
         AppLog.add("adb " + (if (on) "ein" else I18n.s(R.string.settings_heating_off)) + " (Einstellungen)" + (if (ok) "" else " – nicht erlaubt"))

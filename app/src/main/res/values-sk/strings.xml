@@ -168,4 +168,9 @@
     <string name="cam_stream_not_in_app">Nie je dostupné v HA Panel</string>
     <string name="cam_stream_hls">Video sa posiela po krátkych častiach cez Home Assistant. Funguje takmer v každej sieti a na každom zariadení, ale má oneskorenie niekoľko sekúnd.</string>
     <string name="cam_stream_webrtc">Video v reálnom čase s najnižším oneskorením, zvyčajne pod sekundu. Potrebné na rozhovor cez kameru.</string>
+    <string name="settings_locked">Nastavenia sú na tomto displeji zamknuté</string>
+    <string name="settings_pin_title">Zadajte PIN</string>
+    <string name="settings_pin_message">Lokálne nastavenia sú chránené. Zadajte PIN nastavený v Home Assistant.</string>
+    <string name="settings_pin_hint">PIN</string>
+    <string name="settings_pin_wrong">Nesprávny PIN</string>
 </resources>

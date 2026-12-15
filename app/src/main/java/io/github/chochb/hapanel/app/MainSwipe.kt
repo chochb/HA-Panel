@@ -29,7 +29,7 @@ internal fun MainActivity.swipeTarget(dir: Int): Int? {
     val main = (0 until views.length()).filter { views.optJSONObject(it)?.optBoolean("subview") != true && viewVisible(views.optJSONObject(it)) }
     val pos = main.indexOf(viewIndex)
     if (pos < 0) return null
-    return main.getOrNull(pos + dir) ?: if (pos == 0 && dir < 0) SETTINGS_INDEX else null
+    return main.getOrNull(pos + dir) ?: if (pos == 0 && dir < 0 && SettingsLock.open(connected)) SETTINGS_INDEX else null
 }
 
 /** Current view is a sub page: swiping right (dir -1) goes back like its back arrow. */
@@ -151,6 +151,8 @@ internal fun MainActivity.dragEnd(frame: FrameLayout, page: View, dx: Float, vx:
         }.start()
     } else {
         SwipeNotch.hide()
+        // ab 3.3.2b6 (#56): Einstellungen nur nach PIN – Wischen von der ersten Ansicht fragt danach
+        if (dir < 0 && target == null && back == null && abs(dx) > w * 0.18f && viewIndex == firstMain() && SettingsLock.pinNeeded(connected)) openSettingsPage("Wischen")
         page.animate().translationX(0f).setDuration(180).setUpdateListener(null).withEndAction { dragLayersOff(page) }.start()
         // Nachbar bleibt vorgelegt (außerhalb des Bildes)
         nb?.animate()?.translationX(dir * w)?.setDuration(180)?.setUpdateListener(null)?.withEndAction { dragLayersOff(nb) }?.start()

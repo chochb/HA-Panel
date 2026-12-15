@@ -67,7 +67,7 @@ internal fun MainActivity.runAction(action: String, target: String, data: String
         "restart" -> restartApp(log = false)
         // ab 3.2b6
         "reboot" -> rebootDevice(why)
-        "settings" -> { lastSwipeDir = 0; viewIndex = SETTINGS_INDEX; navPending = true; render() }
+        "settings" -> openSettingsPage(why)  // ab 3.3.2b6 (#56): Zugriffsregel
         "home" -> { if (!leaveTempDashboard()) firstMain()?.let { lastSwipeDir = 0; viewIndex = it; viewExplicit = false; navPending = true; render() } }
         "reconnect" -> reconnect()
         // ab 2.29 (HP-108)

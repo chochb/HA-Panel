@@ -3,7 +3,11 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
-## 3.3.2b5
+## 3.3.2b6
+
+Beta. Works with integration 3.1.1b5 (older integrations: settings stay always reachable, as before).
+
+- **Local settings access** ([#56](https://github.com/chochb/HA-Panel/issues/56)): new device-wide option in the HA Panel page of Home Assistant: *Always* (default), *Offline only*, *Offline only, with PIN* or *Never*. It applies to every way into the settings: the swipe from the first view, the cog in the title bar, gestures and buttons with the action "Settings", and with them the Android settings that open from there. "Offline" means the display has no connection to Home Assistant. An open settings page closes, and the Android settings are left, as soon as the option no longer allows them (for example when the connection returns). The option is stored on the display and keeps working after a restart without Home Assistant; remote administration through Home Assistant is not affected. The PIN is set in Home Assistant and only a salted hash reaches the display.
 
 Beta. Works with integration 3.1.0.
 

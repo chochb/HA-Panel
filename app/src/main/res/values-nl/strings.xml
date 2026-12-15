@@ -156,4 +156,9 @@
     <string name="cam_stream_not_in_app">Niet beschikbaar in HA Panel</string>
     <string name="cam_stream_hls">De video wordt in korte stukjes via Home Assistant verstuurd. Werkt op bijna elk netwerk en apparaat, maar loopt enkele seconden achter.</string>
     <string name="cam_stream_webrtc">Realtime video met de kleinste vertraging, meestal onder een seconde. Nodig om met de camera te praten.</string>
+    <string name="settings_locked">Instellingen zijn vergrendeld op dit scherm</string>
+    <string name="settings_pin_title">Pincode invoeren</string>
+    <string name="settings_pin_message">De lokale instellingen zijn beveiligd. Voer de pincode in die in Home Assistant is ingesteld.</string>
+    <string name="settings_pin_hint">Pincode</string>
+    <string name="settings_pin_wrong">Onjuiste pincode</string>
 </resources>

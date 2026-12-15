@@ -71,11 +71,12 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
         // Schalter „Dunkelmodus“ der Integration (ab 0.8.2) steht in der Anmeldeantwort
         result?.takeIf { it.has("night") }?.let { applyNight(c, it.optBoolean("night"), null) }
         // Bildschirm: gespeicherte Einstellungen der Integration übernehmen, dann Zustand melden (ab Integration 0.10)
-        result?.takeIf { it.has("screen") }?.let { r -> runOnUiThread { Screen.configure(r.optJSONObject("screen") ?: JSONObject()) } }
+        result?.takeIf { it.has("screen") }?.let { r -> runOnUiThread { (r.optJSONObject("screen") ?: JSONObject()).let { Screen.configure(it); SettingsLock.configure(it) } } }
         // ab 3.1b9: Modus des Displays (Integration ab 3.0.1b9)
         result?.optJSONObject("op_mode")?.let { m ->
             OpMode.sender = { mode, minutes -> sendOpMode(mode, minutes) }
             OpMode.onChange = { if (viewIndex == SETTINGS_INDEX) refreshSettingsPage() }
+            SettingsLock.onChange = { runOnUiThread { enforceSettingsLock(); if (viewIndex != SETTINGS_INDEX) render() } }
             runOnUiThread { OpMode.apply(m) }
         }
         // ab 2.13 (HP-095): Bluetooth-Proxy laut Integration (ab 0.54.0), danach Zustand melden
@@ -222,6 +223,7 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
             "notify_mute" -> runOnUiThread { Notifications.setMute(ev.optLong("mute"), report = false) }
             "set_screen" -> runOnUiThread {
                 Screen.configure(ev)
+                SettingsLock.configure(ev)  // ab 3.3.2b6 (#56)
                 ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", true)) { _, _ -> } }
             }
         }

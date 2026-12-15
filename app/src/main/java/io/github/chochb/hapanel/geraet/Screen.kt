@@ -767,7 +767,7 @@ object Screen : SensorEventListener {
         return stateJson()
     }
 
-    private fun stateJson(): JSONObject = JSONObject().put("available", available).put("enabled", enabled).put("on", on).put("sleep_adb", sleepViaAdb && !on)
+    private fun stateJson(): JSONObject = SettingsLock.state(JSONObject()).put("available", available).put("enabled", enabled).put("on", on).put("sleep_adb", sleepViaAdb && !on)
         .put("real_off", act?.let { AdminReceiver.active(it) } ?: false)
         .put("brightness", if (on && current > 0) current else level())
         .put("auto_brightness", autoBrightness).put("min_brightness", minBrightness).put("lux_dark", luxDark.toDouble()).put("lux_bright", luxBright.toDouble())
