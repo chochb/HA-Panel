@@ -70,7 +70,7 @@ def history():
     except (OSError, ValueError, KeyError):
         pass
     stable = "0"
-    for m in re.finditer(r"^## (\d+\.\d+(?:\.\d+)?) \(", (ROOT / "CHANGELOG.md").read_text(), re.M):
+    for m in re.finditer(r"^## (\d+\.\d+(?:\.\d+)?)(?: \(.*)?$", (ROOT / "CHANGELOG.md").read_text(), re.M):
         stable = m.group(1)
         break
     return since, stable

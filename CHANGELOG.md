@@ -3,97 +3,39 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
-## 3.3.2rc1
+## 3.3.2
 
-Beta (release candidate; 3.3.2b9 was the last b-number). Works with integration 3.1.1b6.
+Stable release of 3.3.2b1–3.3.2rc1. Works with integration 3.1.1; the settings access and the temperature correction need it, everything else works with integration 3.1.0.
 
-- **Date attributes shown as raw text** ([Integration #50](https://github.com/chochb/HA-Panel-Integration/issues/50)): attributes that hold a date or timestamp, e.g. `start_time` of a calendar in a badge or tile with `state_content`, and in the attribute list of the more-info dialog, are now formatted like Home Assistant: a timestamp (with `T` or a space) as date and time with seconds, a date as date.
-- **Long date with time like the browser**: displays with an older Android (7–13) joined a long date and a time with a comma ("18. Dezember 2026, 18:00"); they now use the same wording as current browsers and Home Assistant ("18. Dezember 2026 um 18:00", "December 18, 2026 at 6:00 PM").
+### New features
 
-## 3.3.2b9
+- **Dates and times like Home Assistant, everywhere**: one central module formats every date and time the way the Home Assistant frontend does, following your HA profile: language, time format (12/24 h), date format (order or custom), first weekday and time zone (server or local). Relative times use HA's thresholds and wording (*Tomorrow*, *The day after tomorrow*, *Next week*). Applies to timestamp states, tiles, badges, entities and glance rows, logbook, calendar, weather and forecasts, history and statistics axes, energy period labels, the date card and the screensaver clock. M3 cards format like their original cards (with the profile hour cycle and the date order of every language), all HACS cards read timestamps like HA.
+- **Settings access on the display** *(integration 3.1.1)*: per display *Always* (default), *Offline only*, *Offline only, with PIN* or *Never*. Covers every way into the settings (swipe, cog, gestures and buttons, the Android settings opened from there); an open settings page closes as soon as access is no longer allowed. Works after a restart without Home Assistant; remote administration through HA is not affected. Only a salted hash of the PIN reaches the display ([#56](https://github.com/chochb/HA-Panel/issues/56)).
+- **Temperature correction for the built-in sensor** *(integration 3.1.1)*: a static offset of −10 to +10 °C per display (HA Panel page › Hardware › Sensors). The corrected value goes to the temperature sensor in HA, is shown on the display and is used by the thermostat with the display sensor, also without HA ([#53](https://github.com/chochb/HA-Panel/issues/53)).
+- **M3 Cards 2.18** with the new **Pet card** (`custom:m3-pet-card`): feeding slots, chores as rings and bars, food stock with refill and edit, presets for cat, dog and other animals; tap sets the helper to now, *Undo* sets it back ([#58](https://github.com/chochb/HA-Panel/issues/58)).
 
-Beta. Works with integration 3.1.1b6 (no particular integration version needed).
+### Improvements
 
-- **Dates and times like Home Assistant, everywhere**: one central module now formats every date and time the way the Home Assistant frontend does. It follows your HA profile: language, time format (12/24 h), date format (order or custom), first weekday and time zone (server or local). Relative times ("3 minutes ago", "yesterday", "next week") use HA's thresholds, and timestamps are read in every variant HA uses (space or `T`, with or without zone, fractions, date only). Applies to timestamp states, tiles, badges, entities and glance rows, logbook, calendar, weather and forecasts, history and statistics axes, energy period labels, the date card and the screensaver clock.
-- **M3 and HACS cards**: M3 cards format like the original cards (Intl), now with the profile hour cycle and the date order of every language instead of a fixed German pattern; all HACS cards read timestamps the same way as HA.
+- **M3 Cards 2.18 options**: area and floor filters (`exclude_area`, `include_floor`, `exclude_floor`), `group_by_floor`, cover card `icon_states`/`show_since`/`chips`, openings card `include_covers`, departures card line options and `show_arrival_options`, waste card calendar events, printer card `layout: appliance`, room card `category_picker_mode`, `detail_options`/`control_options` for the detail sheet ([#58](https://github.com/chochb/HA-Panel/issues/58)).
+- **HOMEii Music Flow**: in a panel view the card fills the whole view like in the browser (`height` only caps it); on portrait screens the cover grows to the column width and the player is centred.
+- **Entities card**: timestamp sensors are shown relative like in HA (row option `format`: `date`, `time`, `datetime`).
+- **Long date with time** on displays with Android 7–13 reads like current browsers and HA ("18. Dezember 2026 um 18:00", "December 18, 2026 at 6:00 PM").
+- **clock-weather-card**: the v2 options `forecast_rows`, `hourly_forecast` and `hide_forecast_section` are applied.
+- **Thermostat › Temperature correction**: range widened to −10 to +10 °C; it adds to the sensor correction.
 
-## 3.3.2b8
+### Optimisations
 
-Beta. Works with integration 3.1.1b6 (the fixes below need no particular integration version).
-
-- **Date sensors shown as raw text** ([Integration #50](https://github.com/chochb/HA-Panel-Integration/issues/50)): a sensor with the device class *timestamp* whose state is written as `2026-12-16 00:00:00` (space instead of `T`, no time zone, e.g. Waste Collection Schedule with a customized device class) is now read like Home Assistant does, as local time, and shown relative instead of as the raw text. Relative times a day or more ahead now read like Home Assistant: *Tomorrow*, *The day after tomorrow* (in languages that have it), *Next week* instead of *In 2 days* etc. In the entities card a timestamp sensor is now shown relative too (row option `format`: `date`, `time`, `datetime`), as in Home Assistant.
-- **Shelly Wall Display X1: no proximity entity** ([Integration #46](https://github.com/chochb/HA-Panel-Integration/issues/46)): the X1 has no proximity sensor; the Android sensor it still announces only flickered between off and unavailable. HA Panel no longer reads it on the X1 and no longer reports proximity there, so the integration removes the entity. Waking the screen on approach is not available on the X1.
-
-## 3.3.2b7
-
-Beta. Works with integration 3.1.1b6 (older integrations: no correction, as before).
-
-- **Temperature correction for the built-in sensor** ([#53](https://github.com/chochb/HA-Panel/issues/53)): the display adds a static offset (−10 to +10 °C, set per display in the HA Panel page under Hardware › Sensors) to its own temperature sensor. The corrected value goes to the temperature sensor in Home Assistant, is shown on the display and is used by the thermostat when it regulates with the display sensor, also without Home Assistant. Stored on the display.
-- **Thermostat › Temperature correction:** range widened to −10 to +10 °C. It adds to the sensor correction above.
-
-## 3.3.2b6
-
-Beta. Works with integration 3.1.1b5 (older integrations: settings stay always reachable, as before).
-
-- **Local settings access** ([#56](https://github.com/chochb/HA-Panel/issues/56)): new device-wide option in the HA Panel page of Home Assistant: *Always* (default), *Offline only*, *Offline only, with PIN* or *Never*. It applies to every way into the settings: the swipe from the first view, the cog in the title bar, gestures and buttons with the action "Settings", and with them the Android settings that open from there. "Offline" means the display has no connection to Home Assistant. An open settings page closes, and the Android settings are left, as soon as the option no longer allows them (for example when the connection returns). The option is stored on the display and keeps working after a restart without Home Assistant; remote administration through Home Assistant is not affected. The PIN is set in Home Assistant and only a salted hash reaches the display.
-
-## 3.3.2b5
-
-Beta. Works with integration 3.1.0.
-
-### HOMEii Music Flow
-
-- **Actions fan:** now stays opaque. It was opaque only the first time it was drawn; from then on the fill was drawn at 8 % because the paint kept the alpha of the inner arc line, so the controls below showed through.
-
-## 3.3.2b4
-
-Beta. Works with integration 3.1.0.
-
-### HOMEii Music Flow
-
-- **Panel view:** the card fills the whole view edge to edge like in the browser (before it stood in the scrolling page and stopped at about 80 % of the screen height). The `height` option only caps the height (280–1800 px), as in the original.
-- **Portrait screens:** the cover may grow up to the column width and the player is centred vertically, so no empty area is left below it.
-- **Actions fan:** opaque. The original lays a 91 % dark fill over a blur of what is behind it; without the blur the volume bar and buttons showed through sharply.
-
-## 3.3.2b3
-
-Beta. Works with integration 3.1.0.
-
-### M3 Cards 2.18
-
-- **Area and floor filters:** `exclude_area` for the battery, power list, leak, occupancy, openings and presence cards, `include_floor` / `exclude_floor` for those and the climate overview, lights overview, multi-graph and to-do cards. The floors come from Home Assistant's floor registry.
-- **`group_by_floor`** on the climate overview, lights overview and occupancy cards: a heading per floor in Home Assistant's order, rooms without a floor last.
-- **Cover card (and mini):** `icon_states` with `icon_entity` / `icon_attribute` set the header icon and its colour by state, `show_since` adds "since 12:00" to the status, `chips` / `chip_style` show readings and buttons at the foot of the card.
-- **Openings card:** `include_covers` and `cover_open_above`.
-- **Departures card:** `line`, `line_color`, `line_type` for sensors without a line (card or per stop); `show_arrival_options` lists the arrival stops with their times under each departure.
-- **Waste card:** `calendar_events` and `calendar_only_listed` for calendar-based bins.
-- **Printer card:** `show_pause: false`; `layout: appliance` looks like the appliance card (remaining time large in the header with "done at", progress bar instead of the wave). **Appliance card:** `progress.done_at_full`.
-- **Room card:** `category_picker_mode`: `inline` (default) opens the list of a category as a sheet that rises inside the card, `dialog` keeps the separate sheet.
-- **Cover card in group mode:** `icon_states` through `icon_entity` set the header icon and colour.
-- **New: Pet card** (`custom:m3-pet-card`): feeding today as time slots (1×/2×/3× or own slots, `day_start`), chores as rings (every n hours) and bars (every n days), food stock with refill and edit, presets for cat, dog and other animals. Tapping a task sets its helper to now; "Undo" sets it back. The notification part of the original is not part of the card.
-- **Detail sheet:** `detail_options` of the opening card are passed to the sheet, `control_options` per domain to the embedded control card (e.g. a flat light bar).
+- **Shelly Wall Display X1**: the proximity sensor the X1 announces but does not have is no longer read; the flickering proximity entity disappears ([Int#46](https://github.com/chochb/HA-Panel-Integration/issues/46)).
+- Dates and times come from one module instead of separate formatters per card, so every card shows the same format.
 
 ### Bug fixes
 
-- **Rooms within a floor** (climate overview, lights overview with `sort: area`) are now in the order of Home Assistant's area settings like the original; before they were in discovery order.
-- **Openings card with found sensors** (`auto_discover`, `include_covers`): "open since" now comes from Home Assistant's history, so a door open for weeks shows "over 14 days" instead of the time since the app connected, and found covers no longer show as unavailable. The found entities were not subscribed before.
-
-## 3.3.2b2
-
-Beta. Works with integration 3.1.0.
-
-### Bug fixes
-
-- **Notifications with a card pop-up** (`data.card` + `popup: true`): the pop-up now closes together with its notification, when `timeout` runs out, on `clear_notification` or when the notification is removed in HA. Before, only the banner went away and the pop-up stayed open until closed by hand (Int#47).
-
-## 3.3.2b1
-
-Beta. Works with integration 3.1.0.
-
-### Bug fixes
-
-- **Bubble Card horizontal-buttons-stack** is now fixed at the bottom of the screen like the original (16 px from the bottom, at most `width_desktop` wide, gradient behind it unless `hide_gradient`, rise animation unless `rise_animation: false`); the page gets 80 px extra space at the bottom so the last cards stay reachable. Before, it stood inside its section.
-- **clock-weather-card:** the v2 options `forecast_rows`, `hourly_forecast` and `hide_forecast_section` are applied to the forecast list (`count`, `forecast_type: hourly`, `hide`) when the list itself does not set them. Before, they were reported as unknown and ignored.
+- **Dates shown as raw text** ([Int#50](https://github.com/chochb/HA-Panel-Integration/issues/50)): timestamp states written with a space (`2026-12-16 00:00:00`, e.g. Waste Collection Schedule) and date attributes such as `start_time` of a calendar in `state_content` or the more-info attribute list are now formatted like HA.
+- **Notification card pop-up** (`data.card` + `popup: true`) now closes together with its notification (`timeout`, `clear_notification`, removed in HA) ([Int#47](https://github.com/chochb/HA-Panel-Integration/issues/47)).
+- **Bubble Card horizontal-buttons-stack** is fixed at the bottom of the screen like the original (`width_desktop`, gradient, rise animation), with extra space below the last cards.
+- **M3 Cards**: rooms within a floor follow HA's area order; the openings card shows "open since" from HA's history and found covers are no longer unavailable.
+- **HOMEii Music Flow**: the actions fan stays opaque (it turned see-through after the first redraw).
+- History timeline labels, tile `state_content: state` and M3 camera times now look like HA.
 
 ## 3.3.1
 
