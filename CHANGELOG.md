@@ -3,6 +3,13 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.2b7
+
+Beta. Works with integration 3.1.1b6 (older integrations: no correction, as before).
+
+- **Temperature correction for the built-in sensor** ([#53](https://github.com/chochb/HA-Panel/issues/53)): the display adds a static offset (−10 to +10 °C, set per display in the HA Panel page under Hardware › Sensors) to its own temperature sensor. The corrected value goes to the temperature sensor in Home Assistant, is shown on the display and is used by the thermostat when it regulates with the display sensor, also without Home Assistant. Stored on the display.
+- **Thermostat › Temperature correction:** range widened to −10 to +10 °C. It adds to the sensor correction above.
+
 ## 3.3.2b6
 
 Beta. Works with integration 3.1.1b5 (older integrations: settings stay always reachable, as before).

@@ -151,6 +151,27 @@ object Hardware : SensorEventListener {
     @Volatile var off: Set<String> = emptySet()
         private set
 
+    /**
+     * ab 3.3.2b7 (#53): Korrektur des eingebauten Temperatursensors in °C (−10 … +10), aus den Bildschirm-
+     * einstellungen der Integration (set_screen „temp_offset“, bei jedem Verbinden). Gilt für den Wert an HA, die
+     * Anzeige und das Thermostat mit Display-Sensor; gemerkt in Prefs „hw“, gilt auch ohne HA.
+     */
+    @Volatile var tempOffset: Double = 0.0
+        private set
+
+    /** Teil von set_screen (fehlt der Schlüssel: unverändert). */
+    fun configure(c: JSONObject) {
+        if (!c.has("temp_offset")) return
+        val v = c.optDouble("temp_offset", 0.0).let { if (it.isNaN()) 0.0 else Math.round(it.coerceIn(-10.0, 10.0) * 10.0) / 10.0 }
+        if (v == tempOffset) return
+        tempOffset = v
+        prefs()?.edit()?.putFloat("temp_offset", v.toFloat())?.apply()
+        AppLog.add("Temperaturkorrektur: $v °C")
+        readClimate()
+        changed()
+        if (LocalThermostat.useDisplaySensor) LocalThermostat.regulate("Temperaturkorrektur")
+    }
+
     /** Abgewählte Funktionen setzen (Auftrag set_features); gemerkt in Prefs „hw“, gilt auch ohne HA. */
     fun setOff(list: Collection<String>) {
         val n = list.toSet()
@@ -169,6 +190,7 @@ object Hardware : SensorEventListener {
         sm = s
         s?.getDefaultSensor(Sensor.TYPE_LIGHT)?.let { hasLight = s.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
         s?.getDefaultSensor(Sensor.TYPE_PROXIMITY)?.let { hasProxSensor = s.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
+        tempOffset = prefs()?.getFloat("temp_offset", 0f)?.toDouble()?.let { Math.round(it * 10.0) / 10.0 } ?: 0.0
         readClimate()
         startInput()
         startBattery(ctx.applicationContext)
@@ -377,7 +399,7 @@ object Hardware : SensorEventListener {
     /** Temperatur/Feuchte (sht3x) wie ShellyElevate: T = raw·175/65535 − 45 + Versatz, F = raw·100/65535 + Versatz. */
     private fun readClimate() {
         if (HwSim.active) {
-            if (model?.name == "Pegasus") HwSim.climate()?.let { (t, h) -> temperature = t; humidity = h }
+            if (model?.name == "Pegasus") HwSim.climate()?.let { (t, h) -> temperature = Math.round((t + tempOffset) * 10.0) / 10.0; humidity = h }
             return
         }
         try {
@@ -386,7 +408,7 @@ object Hardware : SensorEventListener {
             val p = f.readText().trim().split(":")
             if (p.size < 2) return
             val m = model
-            val t = p[1].trim().toDouble() * 175.0 / 65535.0 - 45.0 + (m?.tempOffset ?: 0.0)
+            val t = p[1].trim().toDouble() * 175.0 / 65535.0 - 45.0 + (m?.tempOffset ?: 0.0) + tempOffset
             val h = p[0].trim().toDouble() * 100.0 / 65535.0 + (m?.humOffset ?: 0.0)
             temperature = Math.round(t * 10.0) / 10.0
             humidity = Math.round(h.coerceIn(0.0, 100.0)).toDouble()

@@ -224,6 +224,7 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
             "set_screen" -> runOnUiThread {
                 Screen.configure(ev)
                 SettingsLock.configure(ev)  // ab 3.3.2b6 (#56)
+                Hardware.configure(ev)  // ab 3.3.2b7 (#53): Temperaturkorrektur
                 ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", true)) { _, _ -> } }
             }
         }
