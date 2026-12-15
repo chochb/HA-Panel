@@ -86,4 +86,14 @@ class HaTimeTest {
         assertEquals(false, HaTime.isDate("2026-13-15"))
         assertEquals(false, HaTime.isDate("2026-12-15T08:00"))
     }
+
+    /** state-display TIMESTAMP_DOMAIN_CONTENTS: only the listed attributes of those domains, only with a value (Int#50). */
+    @Test fun domainTimestampContentScope() {
+        val cal = org.json.JSONObject().put("message", "Papier").put("start_time", org.json.JSONObject.NULL)
+        assertNull(HaTime.domainTimestampContent("calendar", "message", cal))       // normal attribute
+        assertNull(HaTime.domainTimestampContent("calendar", "start_time", cal))    // no value
+        assertNull(HaTime.domainTimestampContent("calendar", "end_time", cal))      // missing
+        assertNull(HaTime.domainTimestampContent("sensor", "start_time", org.json.JSONObject().put("start_time", "2026-12-16 00:00:00")))
+        assertNull(HaTime.domainTimestampContent("input_datetime", "timestamp", org.json.JSONObject().put("timestamp", "x")))
+    }
 }

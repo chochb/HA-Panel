@@ -512,6 +512,30 @@ object HaTime {
         return timestampDisplay(ts, if (hasFormat) timeFormat else if (dc == "uptime") "total" else "relative", capitalize = true)
     }
 
+    /**
+     * state-display TIMESTAMP_DOMAIN_CONTENTS (HA frontend state-display.ts): these attributes are shown as
+     * hui-timestamp-display (relative unless the card or the domain sets a format, capitalized), not as plain
+     * attribute values. Int#50: calendar start_time in a badge reads „Morgen“ in HA, not the full date.
+     */
+    private val TIMESTAMP_DOMAIN_CONTENTS: Map<String, Map<String, String?>> = mapOf(
+        "calendar" to mapOf("start_time" to null, "end_time" to null),
+        "input_datetime" to mapOf("timestamp" to null),
+        "sun" to listOf("next_dawn", "next_dusk", "next_midnight", "next_noon", "next_rising", "next_setting").associateWith { null },
+        "timer" to mapOf("finishes_at" to "datetime"),
+    )
+
+    /** Timestamp attribute of [domain] as in state-display (null = no such attribute or no value). */
+    fun domainTimestampContent(domain: String, key: String, attrs: org.json.JSONObject, timeFormat: Any? = null): String? {
+        val contents = TIMESTAMP_DOMAIN_CONTENTS[domain] ?: return null
+        if (!contents.containsKey(key) || !attrs.has(key) || attrs.isNull(key)) return null
+        val ts: Instant = if (domain == "input_datetime" && key == "timestamp") {
+            val sec = attrs.optDouble(key, Double.NaN).takeIf { !it.isNaN() } ?: return null
+            Instant.ofEpochMilli((sec * 1000).toLong())
+        } else parse(attrs.optString(key).takeIf { it.isNotEmpty() }) ?: return null
+        val hasFormat = timeFormat != null && timeFormat != org.json.JSONObject.NULL && timeFormat.toString().isNotEmpty()
+        return timestampDisplay(ts, if (hasFormat) timeFormat else contents[key], capitalize = true)
+    }
+
     // --- hui-timestamp-display ------------------------------------------------------------------------------
 
     /**
