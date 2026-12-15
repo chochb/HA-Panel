@@ -8,6 +8,7 @@ Per-card details: [changes.json](changes.json). Integration changes:
 Beta. Works with integration 3.1.1 (no particular integration version needed).
 
 - **Calendar times in badges and tiles relative like Home Assistant** ([Integration #50](https://github.com/chochb/HA-Panel-Integration/issues/50)): with `state_content`, `start_time` and `end_time` of a calendar now read like in HA (*Tomorrow*, *In 3 days*) instead of a full date. The same applies to `timestamp` of `input_datetime`, the `next_*` times of `sun` (relative) and `finishes_at` of a timer (date and time). Other date attributes and the more-info attribute list stay as in 3.3.2.
+- **Timestamp sensors in heading badges** relative like Home Assistant (*In 14 hours*) instead of the full date.
 
 ## 3.3.2
 

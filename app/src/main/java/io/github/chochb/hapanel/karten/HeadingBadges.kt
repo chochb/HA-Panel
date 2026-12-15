@@ -180,7 +180,7 @@ object HeadingBadges {
         }
         val parts = keys.mapNotNull { k ->
             when (k) {
-                "state" -> if (st.state == "unavailable" || st.state == "unknown") "—" else Ha.stateText(id, st)
+                "state" -> if (st.state == "unavailable" || st.state == "unknown") "—" else StdUtil.timestamp(st, null, id) ?: Ha.stateText(id, st)   // Zeitstempel relativ wie state-display
                 "name" -> name
                 else -> Ha.stateContent(id, st, k).ifEmpty { null }
             }
