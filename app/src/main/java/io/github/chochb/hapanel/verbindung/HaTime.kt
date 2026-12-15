@@ -269,11 +269,28 @@ object HaTime {
         val sk = skeleton.replace('j', if (amPm) 'h' else 'H')
         val key = "${loc.toLanguageTag()}|$sk"
         val ul = ULocale.forLocale(loc)
-        val pat = patterns.getOrPut(key) { DateTimePatternGenerator.getInstance(ul).getBestPattern(sk, DateTimePatternGenerator.MATCH_HOUR_FIELD_LENGTH) }
+        val pat = patterns.getOrPut(key) { bestPattern(sk, ul, loc) }
         val f = SimpleDateFormat(pat, ul)
         f.timeZone = android.icu.util.TimeZone.getTimeZone(zone.id)
         // V8 (Chrome, HA companion apps) replaces the narrow no-break space before AM/PM with a normal space
         return f.format(java.util.Date(epochMs)).replace('\u202F', ' ')
+    }
+
+    /**
+     * CLDR 42+ (ICU 72, V8) joins a long/full date with a time by the "atTime" pattern ("18. Dezember 2026 um 18:05");
+     * older device ICU (Android 7–13) only knows "{1}, {0}". Join those cases ourselves so every display matches the browser.
+     */
+    private val AT_TIME = mapOf("de" to " 'um' ", "en" to " 'at' ", "fr" to " 'à' ", "nl" to " 'om' ", "es" to " 'a las' ",
+        "it" to " 'alle ore' ", "pl" to " ", "sk" to " 'o' ")
+    private val AT_TIME_FULL = mapOf("es" to ", ")
+    private fun bestPattern(sk: String, ul: ULocale, loc: Locale): String {
+        val gen = DateTimePatternGenerator.getInstance(ul)
+        val timeSk = sk.filter { it in "hHkKjmsa" }; val dateSk = sk.filter { it !in "hHkKjmsa" }
+        val long = dateSk.count { it == 'M' || it == 'L' } >= 4
+        val glue = (if (dateSk.contains("EEEE")) AT_TIME_FULL[loc.language] else null) ?: AT_TIME[loc.language]
+        if (timeSk.isEmpty() || dateSk.isEmpty() || !long || glue == null) return gen.getBestPattern(sk, DateTimePatternGenerator.MATCH_HOUR_FIELD_LENGTH)
+        return gen.getBestPattern(dateSk, DateTimePatternGenerator.MATCH_HOUR_FIELD_LENGTH) + glue +
+            gen.getBestPattern(timeSk, DateTimePatternGenerator.MATCH_HOUR_FIELD_LENGTH)
     }
 
     /** Intl.DateTimeFormat.formatRange (FullCalendar titles): "15.–21. Dez. 2026". */

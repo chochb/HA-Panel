@@ -8,6 +8,7 @@ Per-card details: [changes.json](changes.json). Integration changes:
 Beta (release candidate; 3.3.2b9 was the last b-number). Works with integration 3.1.1b6.
 
 - **Date attributes shown as raw text** ([Integration #50](https://github.com/chochb/HA-Panel-Integration/issues/50)): attributes that hold a date or timestamp, e.g. `start_time` of a calendar in a badge or tile with `state_content`, and in the attribute list of the more-info dialog, are now formatted like Home Assistant: a timestamp (with `T` or a space) as date and time with seconds, a date as date.
+- **Long date with time like the browser**: displays with an older Android (7–13) joined a long date and a time with a comma ("18. Dezember 2026, 18:00"); they now use the same wording as current browsers and Home Assistant ("18. Dezember 2026 um 18:00", "December 18, 2026 at 6:00 PM").
 
 ## 3.3.2b9
 
