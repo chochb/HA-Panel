@@ -454,6 +454,17 @@ object HaTime {
     /** Timestamp states (sensor device_class timestamp, button, scene, event …): formatDateTime. */
     fun timestampState(state: String): String? = parse(state)?.let { dateTime(it.toEpochMilli()) }
 
+    /**
+     * compute_attribute_display.ts for string attributes: timestamp (T or space) → formatDateTimeWithSeconds,
+     * date only → formatDate at local midnight in the device zone, else null (ab 3.3.2rc1, Int#50).
+     */
+    fun attributeDisplay(v: String): String? {
+        if (!Regex("""^\d{4}-(0[1-9]|1[0-2])-([12]\d|0[1-9]|3[01])""").containsMatchIn(v)) return null
+        if (isDate(v)) return parse(v, dateOnlyLocal = true, zone = ZoneId.systemDefault())?.let { date(it.toEpochMilli(), ZoneId.systemDefault()) }
+        if (v.length > 10 && (v[10] == 'T' || v[10] == ' ')) return parse(v)?.let { dateTimeWithSeconds(it.toEpochMilli()) }
+        return null
+    }
+
     /** const.ts TIMESTAMP_STATE_DOMAINS: the state is the time of the last use. */
     val TIMESTAMP_STATE_DOMAINS = setOf("ai_task", "button", "conversation", "event", "image", "infrared", "input_button",
         "notify", "radio_frequency", "scene", "stt", "tag", "tts", "wake_word", "datetime")

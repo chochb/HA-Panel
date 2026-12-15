@@ -218,7 +218,7 @@ object Ha {
                     ?.let { WeatherMoreInfo.parseIso(it)?.time?.let { t -> WeatherMoreInfo.relative(t / 1000.0) } }
                 // formatEntityAttributeValue: Werte mit Übersetzung (state_attributes, z. B. media_content_type „music“ → „Musik“)
                 else -> st.attrs.opt(k)?.takeIf { it != JSONObject.NULL }?.toString()?.takeIf { it.isNotEmpty() }
-                    ?.let { v -> Registry.translateAttr(id, k, v) ?: attrNumber(id, st, k, v) ?: v }
+                    ?.let { v -> Registry.translateAttr(id, k, v) ?: attrNumber(id, st, k, v) ?: HaTime.attributeDisplay(v) ?: v }
             }
         }.joinToString(sep).ifEmpty { stateText(id, st) }   // state-display: ohne Werte der Zustand
     }

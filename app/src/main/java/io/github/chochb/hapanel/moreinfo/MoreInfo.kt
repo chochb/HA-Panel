@@ -397,7 +397,7 @@ object MoreInfo {
                 is JSONObject -> v.toString()
                 null, JSONObject.NULL -> "—"
                 is Boolean -> I18n.s(if (v) R.string.yes else R.string.no)
-                else -> Registry.translateAttr(id, k, v.toString()) ?: v.toString()
+                else -> Registry.translateAttr(id, k, v.toString()) ?: (v as? String)?.let { HaTime.attributeDisplay(it) } ?: v.toString()
             }
             val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, ctx.dpi(6), 0, ctx.dpi(6)) }
             row.addView(TextView(ctx).apply { this.text = k.replace('_', ' ').replaceFirstChar { it.uppercase(I18n.locale) }; setTextColor(C.TEXT); haFont("m", 14f) },

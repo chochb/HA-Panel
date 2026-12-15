@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.2rc1
+
+Beta (release candidate; 3.3.2b9 was the last b-number). Works with integration 3.1.1b6.
+
+- **Date attributes shown as raw text** ([Integration #50](https://github.com/chochb/HA-Panel-Integration/issues/50)): attributes that hold a date or timestamp, e.g. `start_time` of a calendar in a badge or tile with `state_content`, and in the attribute list of the more-info dialog, are now formatted like Home Assistant: a timestamp (with `T` or a space) as date and time with seconds, a date as date.
+
 ## 3.3.2b9
 
 Beta. Works with integration 3.1.1b6 (no particular integration version needed).
