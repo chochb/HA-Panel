@@ -6,6 +6,7 @@ orgjson = "20250517"
 litert = "2.1.6"
 media3 = "1.8.0"
 desugar = "2.1.5"
+quickjs = "3.2.3"
 
 [libraries]
 desugar = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "desugar" }
@@ -16,6 +17,7 @@ orgjson = { group = "org.json", name = "json", version.ref = "orgjson" }
 
 litert = { group = "com.google.ai.edge.litert", name = "litert", version.ref = "litert" }
 media3exo = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
+quickjs = { group = "wang.harlon.quickjs", name = "wrapper-android", version.ref = "quickjs" }
 media3hls = { group = "androidx.media3", name = "media3-exoplayer-hls", version.ref = "media3" }
 
 [plugins]

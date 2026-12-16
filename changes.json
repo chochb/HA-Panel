@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "3.3.4b8", "date": "2026-12-16", "kind": "card", "type": "custom:button-card", "text": "JavaScript templates [[[ … ]]] run in QuickJS (const/if/arrow functions/map/filter/${…}/Intl via ICU) instead of the expression parser, which showed complex templates as source text (#64); entities read by templates trigger a redraw"},
     {"version": "3.3.4b7", "date": "2026-12-16", "kind": "card", "type": "custom:button-card", "text": "no visible icon/name/state/label (custom_fields only, empty name template): no grid rows instead of ArrayIndexOutOfBounds in onMeasure that crashed the app (Int#56)"},
     {"version": "3.3.4b7", "date": "2026-12-16", "kind": "app", "type": "card-guard", "text": "an error while building, measuring, laying out or drawing a card replaces that card with an error card instead of crashing the app; reported to the integration (device/state health.card_errors)"},
     {"version": "3.3.4b7", "date": "2026-12-16", "kind": "app", "type": "safe-mode", "text": "after 3 crashes in 5 min the app starts once more without dashboard (safe mode), stays connected and reports the crash (device/state health); ends with a changed dashboard, the button on the display or an app update"},
