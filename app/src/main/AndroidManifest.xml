@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- ab 3.3.4b1 (Int#54): HA Panel zurück nach vorn holen, wenn bei gesperrten Einstellungen eine laufende App vorkommt -->
+    <uses-permission android:name="android.permission.REORDER_TASKS" />
     <!-- ab 1.56 (HP-048): Verbindung zu HA bei ausgeschaltetem Bildschirm halten -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- ab 3.2.1b4 (#21): Tablets – Ausnahme von der Akku-Optimierung, damit die Verbindung bei Display aus bleibt -->

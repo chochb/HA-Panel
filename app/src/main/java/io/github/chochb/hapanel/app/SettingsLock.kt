@@ -128,13 +128,17 @@ internal fun MainActivity.askSettingsPin(onOk: () -> Unit) {
         if (Build.VERSION.SDK_INT >= 26) importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
     }
     d.content.addView(f, LinearLayout.LayoutParams(dpi(240), -2).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = if (small) 0 else space(4) })
+    // Fehler als Zeile unter dem Feld (die EditText-Fehlerblase verdeckte auf 480² eine Taste, Emulator 3.3.4b1)
+    val err = TextView(this).apply { gravity = Gravity.CENTER; setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13f)
+        setTextColor(Theme.color("error-color", 0xFFDB4437.toInt())); visibility = View.GONE; text = I18n.s(R.string.settings_pin_wrong) }
+    d.content.addView(err, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dpi(2) })
     fun submit() {
         if (!SettingsLock.pinNeeded(connected)) { d.dismiss(); return }   // reconnected meanwhile
         if (SettingsLock.check(f.text.toString().trim())) {
             SettingsLock.unlocked = true; d.dismiss(); AppLog.add("Einstellungen mit PIN geöffnet"); onOk()
         } else {
             AppLog.add("Einstellungen: falsche PIN")
-            f.setText(""); f.error = I18n.s(R.string.settings_pin_wrong)
+            f.setText(""); err.visibility = View.VISIBLE
         }
     }
     f.setOnEditorActionListener { _, _, _ -> submit(); true }
@@ -161,7 +165,7 @@ internal fun MainActivity.askSettingsPin(onOk: () -> Unit) {
                     else -> { text = k; typeface = Theme.typeface(500); setTextColor(C.TEXT); background = bg(C.BTN) }
                 }
                 setOnClickListener {
-                    f.error = null
+                    err.visibility = View.GONE
                     when (k) {
                         "del" -> f.text.let { t -> if (t.isNotEmpty()) t.delete(t.length - 1, t.length) }
                         "ok" -> submit()
@@ -201,13 +205,25 @@ internal fun MainActivity.enforceSettingsLock() {
  * interface from HA (Stargate mode) ends the process before this check.
  */
 private const val OTHER_APP_MS = 1_000L
+private const val OTHER_APP_TRIES = 10
+private var guardRun = 0
 
 internal fun MainActivity.guardOtherApps() {
     if (SettingsLock.open(connected) || SettingsLock.androidOpen || AdbCtl.stargate(this)) return
-    handler.postDelayed({
-        val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
-        if (Autostart.visible || !pm.isInteractive || isFinishing || SettingsLock.open(connected) || SettingsLock.androidOpen || AdbCtl.stargate(this)) return@postDelayed
-        AppLog.add("Andere App vorn, Einstellungen gesperrt: HA Panel zurück")
-        Autostart.launch(this, "Einstellungen gesperrt")
-    }, OTHER_APP_MS)
+    val run = ++guardRun
+    fun attempt(n: Int) {
+        handler.postDelayed({
+            if (run != guardRun) return@postDelayed
+            val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+            if (Autostart.visible || !pm.isInteractive || isFinishing || SettingsLock.open(connected) || SettingsLock.androidOpen || AdbCtl.stargate(this)) return@postDelayed
+            if (n == 0) AppLog.add("Andere App vorn, Einstellungen gesperrt: HA Panel zurück")
+            // Emulator 3.3.4b1: startActivity(REORDER_TO_FRONT) holt den Task nicht nach vorn, wenn die andere App schon lief
+            // (nur nach vorn gebracht) → moveTaskToFront (REORDER_TASKS), danach prüfen und wiederholen
+            try { (getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).moveTaskToFront(taskId, 0) }
+            catch (e: Exception) { if (n == 0) AppLog.add("Nach vorn holen: ${e.message}") }
+            if (n == 0) Autostart.launch(this, "Einstellungen gesperrt")
+            if (n + 1 < OTHER_APP_TRIES) attempt(n + 1)
+        }, OTHER_APP_MS)
+    }
+    attempt(0)
 }
