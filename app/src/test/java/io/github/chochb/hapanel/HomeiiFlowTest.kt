@@ -109,4 +109,42 @@ class HomeiiFlowTest {
         assertEquals(listOf("album", "radio"), tabs)
         assertFalse(liked)
     }
+
+    // ---------------- ab 3.3.4b5: Extras ----------------
+
+    @Test fun quickActionsFromCard() {
+        val a = HomeiiFlow.actions(JSONObject("""{"mobile_quick_actions": ["timer", "like", "lyrics", "queue", "queue_flow", "radio", "history", "settings"]}"""))
+        assertEquals(listOf("timer", "like", "lyrics", "queue", "queue_flow", "radio", "history", "shuffle", "repeat"), a)
+        assertEquals(HomeiiFlow.ACTIONS, HomeiiFlow.actions(JSONObject("{}")))
+        assertEquals(listOf("lyrics", "shuffle", "repeat"), HomeiiFlow.actions(JSONObject("""{"mobile_quick_action_1": "lyrics"}""")))
+    }
+
+    @Test fun parsesLrc() {
+        val l = HomeiiFlow.parseLrc("[ar:Freya]\n[00:12.50]Second\n[00:01.00][01:00.00]First\nno tag")
+        assertEquals(listOf(1.0 to "First", 12.5 to "Second", 60.0 to "First"), l)
+        assertEquals(-1, HomeiiFlow.lyricIndex(l, 0.2))
+        assertEquals(0, HomeiiFlow.lyricIndex(l, 5.0))
+        assertEquals(1, HomeiiFlow.lyricIndex(l, 12.4))
+        assertEquals(2, HomeiiFlow.lyricIndex(l, 99.0))
+    }
+
+    @Test fun lyricsSources() {
+        val g = HomeiiFlow.lyricsFromLrclib("""{"instrumental": false, "plainLyrics": "a\nb", "syncedLyrics": "[00:01.00]a\n[00:02.00]b"}""")
+        assertNotNull(g); assertTrue(g!!.synced); assertEquals("a\nb", g.plain)
+        val s = HomeiiFlow.lyricsFromLrclib("""[{"plainLyrics": "x"}, {"syncedLyrics": "[00:03.00]y"}]""")
+        assertEquals(listOf(3.0 to "y"), s!!.lines)
+        assertEquals(null, HomeiiFlow.lyricsFromLrclib("""{"instrumental": true}"""))
+        assertEquals(null, HomeiiFlow.lyricsFromMa(JSONObject("""{"data": [null, null]}""")))
+        assertEquals("plain", HomeiiFlow.lyricsFromMa(JSONObject("""{"data": ["plain", null]}"""))!!.plain)
+        assertEquals(null, HomeiiFlow.lyricsFromItem(JSONObject("""{"metadata": {"lyrics": null, "lrc_lyrics": null}}""")))
+        assertTrue(HomeiiFlow.lrclibQuery("Waking Up", "Freya Ridings", "", 226.4).startsWith("track_name=Waking+Up&artist_name=Freya+Ridings&duration=226"))
+    }
+
+    @Test fun parsesSleepTimer() {
+        val off = HomeiiFlow.parseSleep(JSONObject("""{"timers": [], "native_timer": {"enabled": false, "ends_at": null, "mode": "duration"}}"""), "media_player.a")
+        assertFalse(off.enabled)
+        val on = HomeiiFlow.parseSleep(JSONObject("""{"native_timer": {"enabled": true, "ends_at": "2026-12-16T12:00:00+00:00", "mode": "duration"}}"""), "media_player.a")
+        assertTrue(on.enabled); assertEquals(1797422400000L, on.endsAt)
+        assertEquals("1:01:05", HomeiiFlow.left(3665_000)); assertEquals("4:05", HomeiiFlow.left(245_000))
+    }
 }

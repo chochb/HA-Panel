@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.4b5
+
+Beta. Works with integration 3.1.2 and later; integration 3.1.3b4 stops reporting these HOMEii options as unsupported.
+
+- **HOMEii Music Flow: extras from the card** – the actions fan follows `mobile_quick_actions`: **sleep timer** (15–90 min or end of track, Music Assistant timer, cancel), **lyrics** (from Music Assistant, with `lrclib_lyrics_enabled` also from lrclib.net; synced lyrics highlight and follow the current line), **Queue Flow** (queue covers side by side, tap jumps straight to that track like 6.3.0), **track radio** and **history** (recently played albums). Shuffle and repeat stay in the fan.
+- **HOMEii Music Flow: volume wheel** – tapping the volume percentage opens the wheel (`volume_wheel`, on by default): drag around the ring, mute, close. The volume slider looks like 6.3.0 (inset track, wider grip).
+- **m3-nav-card:** if a bar with `max_width: fit` does not fit, the entries first move closer together and then share the width by their size – before, the last entry got only the rest and its label shrank to „H…“.
+
 ## 3.3.4b4
 
 Beta. Works with integration 3.1.2 and later; integration 3.1.3b3 stops reporting these styles as unsupported.

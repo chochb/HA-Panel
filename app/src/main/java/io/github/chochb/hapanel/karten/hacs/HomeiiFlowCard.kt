@@ -238,18 +238,6 @@ object HomeiiFlowCard : CardType {
                     "de": "eigener Bildschirmschoner der Karte fehlt (HA-Panel-Schoner nutzen) ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
                   }
                 },
-                "lrclib_lyrics_enabled": {
-                  "allowed": [
-                    false
-                  ],
-                  "partial": [
-                    true
-                  ],
-                  "message": {
-                    "en": "lyrics are missing ([wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow))",
-                    "de": "Liedtexte fehlen ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
-                  }
-                },
                 "ambient_light_enabled": {
                   "allowed": [
                     false
@@ -284,18 +272,6 @@ object HomeiiFlowCard : CardType {
                   "message": {
                     "en": "radio shortcuts are missing (use the library radio tab) ([wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow))",
                     "de": "Radio-Schnellwahl fehlt (Radio-Reiter der Bibliothek nutzen) ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
-                  }
-                },
-                "volume_wheel": {
-                  "allowed": [
-                    false
-                  ],
-                  "partial": [
-                    true
-                  ],
-                  "message": {
-                    "en": "volume wheel is missing, a slider is shown instead ([wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow))",
-                    "de": "Lautstärkerad fehlt, Schieberegler statt Rad ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
                   }
                 },
                 "power_button_enabled": {
@@ -410,11 +386,21 @@ object HomeiiFlowCard : CardType {
                 "mobile_quick_actions": {
                   "items": [
                     "like",
-                    "queue"
+                    "queue",
+                    "timer",
+                    "lyrics",
+                    "queue_flow",
+                    "radio",
+                    "history",
+                    "shuffle",
+                    "repeat",
+                    "players",
+                    "group",
+                    "transfer"
                   ],
                   "message": {
-                    "en": "only Favourite and Queue exist natively (actions fan) ([wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow))",
-                    "de": "nativ nur Favorit und Warteschlange (Aktionen-Fächer) ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
+                    "en": "this quick action is missing natively (actions fan) ([wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow))",
+                    "de": "diese Schnellaktion fehlt nativ (Aktionen-Fächer) ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
                   }
                 }
               }
@@ -432,6 +418,9 @@ object HomeiiFlowCard : CardType {
 
     /** Gewählter Player je Karte (card_id bzw. Konfiguration), bleibt beim Neuaufbau der Ansicht. */
     val selected = HashMap<String, String>()
+
+    /** Für lrclib.net (Liedtexte, nur mit lrclib_lyrics_enabled). */
+    val http by lazy { okhttp3.OkHttpClient() }
 }
 
 @SuppressLint("ViewConstructor")
@@ -518,12 +507,14 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
 
     private fun loadQueue() {
         val pid = playerId ?: return
-        val full = screenKind == "queue"
+        val full = screenKind == "queue" || screenKind == "queue_flow"
         req("queue/get", JSONObject().put("entity_id", pid).put("limit_before", if (full) 25 else 0).put("limit_after", if (full) 250 else 0)) { ok, r ->
             if (pid != playerId) return@req
             queue = if (ok) HomeiiFlow.parseQueue(r) else null
             renderMain()
             if (screenKind == "queue") renderQueue()
+            if (screenKind == "queue_flow") renderQueueFlow()
+            if (screenKind == "lyrics") loadLyrics()
         }
     }
 
@@ -534,7 +525,7 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
         card.optString("homeii_engine_instance_id").takeIf { it.isNotEmpty() }?.let { d.put("instance_id", it) }
         subId = c.subscribe(d, { ok, _ -> if (!ok) subId = -1 }) { ev ->
             val kind = ev.optJSONObject("event")?.optString("kind").orEmpty()
-            if (kind == "queue" && screenKind == "queue") refreshQueueSoon()
+            if (kind == "queue" && (screenKind == "queue" || screenKind == "queue_flow")) refreshQueueSoon()
             if (kind != "connection") loadPlayersSoon()
         }
     }
@@ -812,6 +803,11 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
             addView(nextBtn, LinearLayout.LayoutParams(ctx.dpi(64), ctx.dpi(64)))
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(14) })
         volPill.addView(volPct, LinearLayout.LayoutParams(ctx.dpi(44), -2))
+        // ab 3.3.4b5: volume_wheel (Standard an) – Antippen der Prozentzahl öffnet das Lautstärkerad
+        if (card.optBoolean("volume_wheel", true)) volPct.apply {
+            background = ripple(Color.TRANSPARENT, ctx.dpf(14f)); gravity = Gravity.CENTER; minHeight = ctx.dpi(40)
+            contentDescription = HomeiiFlow.tr("volume"); setOnClickListener { openWheel() }
+        }
         if (card.optBoolean("mobile_volume_step_buttons", false)) volPill.addView(volMinus, LinearLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)))
         volPill.addView(volume, LinearLayout.LayoutParams(0, ctx.dpi(40), 1f).apply { marginStart = ctx.dpi(6); marginEnd = ctx.dpi(6) })
         if (card.optBoolean("mobile_volume_step_buttons", false)) volPill.addView(volPlus, LinearLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)))
@@ -959,7 +955,7 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
         return if (fanKind == "players") players.map { pl ->
             FanItem(if (pl.type == "group" || pl.groupMembers.size > 1) "mdi:speaker-multiple" else "mdi:speaker", pl.name,
                 live(pl)?.takeIf { it.state == "playing" || it.state == "paused" }?.art, pl.playing) { select(pl.id); closeFan() }
-        } else HomeiiFlow.ACTIONS.map { a ->
+        } else HomeiiFlow.actions(card).map { a ->
             when (a) {
                 "shuffle" -> FanItem(if (l?.shuffle == true) "mdi:shuffle-variant" else "mdi:shuffle-disabled",
                     HomeiiFlow.tr(if (l?.shuffle == true) "shuffle" else "shuffle_off"), null, l?.shuffle == true) {
@@ -974,6 +970,11 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
                 "queue" -> FanItem("mdi:playlist-play", HomeiiFlow.tr("queue"), null, false) { closeFan(); openScreen("queue") }
                 "players" -> FanItem("mdi:speaker-multiple", HomeiiFlow.tr("players"), null, false) { closeFan(); openScreen("players") }
                 "group" -> FanItem("mdi:link-variant", HomeiiFlow.tr("group"), null, (player?.groupMembers?.size ?: 0) > 1) { closeFan(); openScreen("players") }
+                "timer" -> FanItem(if (sleep?.enabled == true) "mdi:timer-sand" else "mdi:timer-outline", HomeiiFlow.tr("timer"), null, sleep?.enabled == true) { closeFan(); openScreen("timer") }
+                "lyrics" -> FanItem("mdi:script-text-outline", HomeiiFlow.tr("lyrics"), null, false) { closeFan(); openScreen("lyrics") }
+                "queue_flow" -> FanItem("mdi:view-carousel-outline", HomeiiFlow.tr("queue_flow"), null, false) { closeFan(); openScreen("queue_flow") }
+                "radio" -> FanItem("mdi:radio-tower", HomeiiFlow.tr("track_radio"), null, false) { closeFan(); trackRadio() }
+                "history" -> FanItem("mdi:history", HomeiiFlow.tr("history"), null, false) { closeFan(); openScreen("history") }
                 else -> FanItem("mdi:swap-horizontal", HomeiiFlow.tr("transfer"), null, false) { closeFan(); openScreen("players") }
             }
         }
@@ -982,7 +983,8 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
     private fun openFan(kind: String) {
         if (fan.visibility == VISIBLE && fanKind == kind) { closeFan(); return }
         fanKind = kind
-        fanCenter = if (kind == "players") players.indexOfFirst { it.id == playerId }.coerceAtLeast(0) else 2
+        fanCenter = if (kind == "players") players.indexOfFirst { it.id == playerId }.coerceAtLeast(0) else minOf(2, HomeiiFlow.actions(card).size - 1)
+        if (kind == "actions" && "timer" in HomeiiFlow.actions(card)) loadSleep()
         fan.visibility = VISIBLE
         fan.invalidateItems()
     }
@@ -1202,6 +1204,10 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
             "queue" -> "mdi:playlist-play" to "queue"
             "library" -> "mdi:music-box-multiple-outline" to "library"
             "search" -> "mdi:magnify" to "search"
+            "timer" -> "mdi:timer-outline" to "timer"
+            "lyrics" -> "mdi:script-text-outline" to "lyrics"
+            "queue_flow" -> "mdi:view-carousel-outline" to "queue_flow"
+            "history" -> "mdi:history" to "history"
             else -> "mdi:speaker" to "players"
         }
         screenIcon.set(ic, accent, false)
@@ -1211,12 +1217,17 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
             "queue" -> { buildQueue(); renderQueue(); loadQueue() }
             "players" -> { renderPlayers(); loadPlayers(true) }
             "library", "search" -> buildMedia(kind == "search")
+            "history" -> buildMedia(search = false, history = true)
+            "timer" -> { buildTimer(); loadSleep() }
+            "lyrics" -> buildLyrics()
+            "queue_flow" -> { buildQueueFlow(); renderQueueFlow(); loadQueue() }
         }
         renderScreenBar()
     }
 
     private fun closeScreen() {
         hideKeyboard()
+        removeCallbacks(lyricsTick)
         screenKind = null
         screen.visibility = GONE
         screenBody.removeAllViews()
@@ -1332,12 +1343,369 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
         m.show()
     }
 
+    // ---------------- Schlaf-Timer (ab 3.3.4b5) ----------------
+
+    private var sleep: HomeiiFlow.Sleep? = null
+    private var sleepError = false
+    private val timerBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+    private val timerStatus = text(30f, 600).apply { gravity = Gravity.CENTER }
+    private val timerTick = object : Runnable {
+        override fun run() { if (screenKind == "timer") { renderTimerStatus(); postDelayed(this, 1000) } }
+    }
+
+    /** Music-Assistant-Schlaf-Timer des gewählten Players lesen (timers/get mit player). */
+    private fun loadSleep() {
+        val pid = playerId ?: return
+        req("timers/get", JSONObject().put("player", pid)) { ok, r ->
+            if (pid != playerId) return@req
+            sleep = if (ok) HomeiiFlow.parseSleep(r, pid) else null
+            if (screenKind == "timer") renderTimer()
+            if (fan.visibility == VISIBLE) fan.invalidateItems()
+        }
+    }
+
+    private fun setSleep(mode: String, seconds: Int? = null) {
+        val pid = playerId ?: return
+        val d = JSONObject().put("player", pid).put("scope", "music_assistant").put("mode", mode).put("action", "stop")
+        if (seconds != null) d.put("seconds", seconds)
+        req("timers/set", d) { ok, _ -> sleepError = !ok; loadSleep() }
+    }
+
+    private fun cancelSleep() {
+        val pid = playerId ?: return
+        req("timers/delete", JSONObject().put("player", pid).put("scope", "music_assistant")) { ok, _ -> sleepError = !ok; loadSleep() }
+    }
+
+    private fun buildTimer() {
+        sleepError = false
+        val sc = innerScroll()
+        sc.addView(timerBox.detached(), LayoutParams(-1, -2))
+        screenBody.addView(sc, LayoutParams(-1, -1))
+        renderTimer()
+    }
+
+    private fun renderTimer() {
+        timerBox.removeAllViews()
+        val pad = ctx.dpi(16)
+        timerBox.setPadding(pad, ctx.dpi(18), pad, pad)
+        timerBox.addView(timerStatus.detached(), LinearLayout.LayoutParams(-1, -2))
+        renderTimerStatus()
+        fun pill(label: String, on: Boolean, click: () -> Unit) = text(16f, 600, if (on) 0xFF141414.toInt() else WHITE).apply {
+            text = label; gravity = Gravity.CENTER
+            background = ripple(if (on) accent else 0x1AFFFFFF, ctx.dpf(24f), if (on) 0 else 0x26FFFFFF)
+            setOnClickListener { click() }
+        }
+        val grid = android.widget.GridLayout(ctx).apply { columnCount = 3 }
+        val cellW = ctx.dpi(118)
+        val s = sleep
+        for (m in HomeiiFlow.TIMER_MINUTES) grid.addView(pill(HomeiiFlow.tr("min").format(m), false) { setSleep("duration", m * 60) },
+            android.widget.GridLayout.LayoutParams().apply { width = cellW; height = ctx.dpi(52); setMargins(ctx.dpi(5), ctx.dpi(5), ctx.dpi(5), ctx.dpi(5)) })
+        grid.addView(pill(HomeiiFlow.tr("timer_end"), s?.enabled == true && s.mode == "end_of_item") { setSleep("end_of_item") },
+            android.widget.GridLayout.LayoutParams().apply { width = cellW; height = ctx.dpi(52); setMargins(ctx.dpi(5), ctx.dpi(5), ctx.dpi(5), ctx.dpi(5)) })
+        timerBox.addView(grid, LinearLayout.LayoutParams(-2, -2).apply { topMargin = ctx.dpi(18) })
+        if (s?.enabled == true) timerBox.addView(pill(HomeiiFlow.tr("timer_off"), false) { cancelSleep() }.apply { setTextColor(0xFFFF8A80.toInt()) },
+            LinearLayout.LayoutParams(ctx.dpi(220), ctx.dpi(52)).apply { topMargin = ctx.dpi(14) })
+        removeCallbacks(timerTick); if (s?.enabled == true && s.endsAt != null) postDelayed(timerTick, 1000)
+    }
+
+    private fun renderTimerStatus() {
+        val s = sleep
+        timerStatus.setTextColor(if (s?.enabled == true) accent else DIM)
+        timerStatus.text = when {
+            sleepError -> HomeiiFlow.tr("unavailable")
+            s?.enabled != true -> HomeiiFlow.tr("timer_none")
+            s.endsAt != null -> HomeiiFlow.tr("timer_left").format(HomeiiFlow.left(s.endsAt - System.currentTimeMillis()))
+            else -> HomeiiFlow.tr("timer_end")
+        }
+    }
+
+    // ---------------- Track-Radio (ab 3.3.4b5) ----------------
+
+    /** Radio zum laufenden Titel (Music Assistant radio_mode) wie die Schnellaktion „radio“ des Originals. */
+    private fun trackRadio() {
+        val cur = queue?.current ?: return
+        if (cur.uri.isEmpty()) return
+        playMedia(HomeiiFlow.MItem(cur.id, "", cur.title, cur.artist, cur.uri, "track", cur.image, cur.favorite, cur.duration, 0, 0), "play", radio = true)
+    }
+
+    // ---------------- Liedtexte (ab 3.3.4b5) ----------------
+
+    private var lyricsKey: String? = null
+    private var lyrics: HomeiiFlow.Lyrics? = null
+    private var lyricsLoading = false
+    private var lyricLine = -2
+    private val lyricsCol = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+    private val lyricsScroll by lazy { innerScroll() }
+    private val lyricsTick = object : Runnable {
+        override fun run() { if (screenKind == "lyrics") { highlightLyric(); postDelayed(this, 400) } }
+    }
+
+    private fun buildLyrics() {
+        lyricsScroll.removeAllViews()
+        lyricsScroll.addView(lyricsCol.detached(), LayoutParams(-1, -2))
+        lyricsScroll.isVerticalScrollBarEnabled = false
+        screenBody.addView(lyricsScroll.detached(), LayoutParams(-1, -1))
+        lyricLine = -2
+        renderLyrics()
+        loadLyrics()
+    }
+
+    /** Quelle wie das Original: MA-Metadaten des Titels, dann metadata/get_track_lyrics, dann lrclib.net (lrclib_lyrics_enabled). */
+    private fun loadLyrics() {
+        val l = live(player)
+        val cur = queue?.current
+        val title = cur?.title?.ifEmpty { null } ?: l?.title.orEmpty()
+        val artist = cur?.artist?.ifEmpty { null } ?: l?.artist.orEmpty()
+        val key = "${cur?.uri}|$title|$artist"
+        if (key == lyricsKey) return
+        lyricsKey = key; lyrics = null; lyricsLoading = true; lyricLine = -2
+        renderLyrics()
+        fun done(ly: HomeiiFlow.Lyrics?) {
+            if (lyricsKey != key) return
+            if (ly != null) { lyrics = ly; lyricsLoading = false; renderLyrics(); return }
+            if (card.optBoolean("lrclib_lyrics_enabled", false) && title.isNotEmpty()) lrclib(title, artist, cur?.album ?: l?.album.orEmpty(), cur?.duration ?: l?.duration ?: 0.0) { r ->
+                if (lyricsKey != key) return@lrclib
+                lyrics = r; lyricsLoading = false; renderLyrics()
+            } else { lyricsLoading = false; renderLyrics() }
+        }
+        val uri = cur?.uri.orEmpty()
+        if (uri.isEmpty()) { done(null); return }
+        val args = JSONObject().put("uri", uri).put("allow_update_metadata", false)
+        req("ma/command", JSONObject().put("command", "music/item_by_uri").put("args", args)) { ok, r ->
+            val item = r?.optJSONObject("data")
+            HomeiiFlow.lyricsFromItem(item)?.let { done(it); return@req }
+            if (!ok || item == null || item.optString("media_type") != "track") { done(null); return@req }
+            req("ma/command", JSONObject().put("command", "metadata/get_track_lyrics").put("args", JSONObject().put("track", item))) { _, r2 ->
+                done(HomeiiFlow.lyricsFromMa(r2))
+            }
+        }
+    }
+
+    private fun lrclib(title: String, artist: String, album: String, duration: Double, cb: (HomeiiFlow.Lyrics?) -> Unit) {
+        val q = HomeiiFlow.lrclibQuery(title, artist, album, duration)
+        Thread {
+            fun get(url: String): String? = try {
+                val rq = okhttp3.Request.Builder().url(url).header("User-Agent", "HA-Panel (https://github.com/chochb/HA-Panel)").build()
+                HomeiiFlowCard.http.newCall(rq).execute().use { if (it.isSuccessful) it.body.string() else null }
+            } catch (e: Exception) { null }
+            val r = try {
+                HomeiiFlow.lyricsFromLrclib(get("https://lrclib.net/api/get?$q"))
+                    ?: HomeiiFlow.lyricsFromLrclib(get("https://lrclib.net/api/search?" + HomeiiFlow.lrclibQuery(title, artist, "", 0.0)))
+            } catch (e: Exception) { null }
+            post { cb(r) }
+        }.start()
+    }
+
+    private fun renderLyrics() {
+        lyricsCol.removeAllViews()
+        val pad = ctx.dpi(22)
+        lyricsCol.setPadding(pad, ctx.dpi(18), pad, ctx.dpi(18))
+        val ly = lyrics
+        if (ly == null) {
+            lyricsCol.addView(text(16f, 500, DIM).apply {
+                gravity = Gravity.CENTER; text = HomeiiFlow.tr(if (lyricsLoading) "loading" else "no_lyrics")
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(24) })
+            removeCallbacks(lyricsTick)
+            return
+        }
+        // Radio/Streams ohne Dauer: die Position läuft seit Senderstart, Zeitmarken passen nicht → Text ohne Mitlaufen
+        if (ly.synced && duration > 0) {
+            // Platz oben/unten, damit erste und letzte Zeile in die Mitte scrollen können
+            lyricsCol.addView(View(ctx), LinearLayout.LayoutParams(-1, ctx.dpi(120)))
+            for ((_, t) in ly.lines) lyricsCol.addView(text(22f, 600, 0x66FFFFFF, lines = 4).apply {
+                text = t.ifEmpty { "♪" }; gravity = Gravity.CENTER; setPadding(0, ctx.dpi(7), 0, ctx.dpi(7))
+            }, LinearLayout.LayoutParams(-1, -2))
+            lyricsCol.addView(View(ctx), LinearLayout.LayoutParams(-1, ctx.dpi(160)))
+            lyricLine = -2
+            removeCallbacks(lyricsTick); post(lyricsTick)
+        } else {
+            lyricsCol.addView(text(18f, 500, WHITE, lines = 2000).apply {
+                text = ly.plain.ifBlank { ly.lines.joinToString("\n") { it.second } }; gravity = Gravity.CENTER; setLineSpacing(ctx.dpf(6f), 1f)
+            }, LinearLayout.LayoutParams(-1, -2))
+            removeCallbacks(lyricsTick)
+        }
+    }
+
+    /** Aktuelle Zeile hervorheben und mittig halten (synchroner Text). */
+    private fun highlightLyric() {
+        val ly = lyrics?.takeIf { it.synced && duration > 0 } ?: return
+        val pos = HomeiiFlow.position(posBase, posAt, playing, System.currentTimeMillis(), duration)
+        val i = HomeiiFlow.lyricIndex(ly.lines, pos)
+        if (i == lyricLine) return
+        val old = lyricLine
+        lyricLine = i
+        (lyricsCol.getChildAt(old + 1) as? TextView)?.let { it.setTextColor(0x66FFFFFF); it.scaleX = 1f; it.scaleY = 1f }
+        val v = lyricsCol.getChildAt(i + 1) as? TextView ?: return
+        v.setTextColor(WHITE)
+        v.pivotX = v.width / 2f; v.scaleX = 1.06f; v.scaleY = 1.06f
+        lyricsScroll.smoothScrollTo(0, (v.top + v.height / 2 - lyricsScroll.height / 2).coerceAtLeast(0))
+    }
+
+    // ---------------- Queue Flow (ab 3.3.4b5) ----------------
+
+    private val flowRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    private val flowScroll by lazy {
+        object : android.widget.HorizontalScrollView(ctx) {
+            override fun dispatchTouchEvent(e: MotionEvent): Boolean { parent?.requestDisallowInterceptTouchEvent(true); return super.dispatchTouchEvent(e) }
+        }.apply { isHorizontalScrollBarEnabled = false; isFillViewport = true }
+    }
+    private val flowTitle = text(20f, 700).apply { gravity = Gravity.CENTER }
+    private val flowSub = text(14f, 400, DIM).apply { gravity = Gravity.CENTER }
+    private var flowSig: String? = null
+
+    /** Cover der Warteschlange nebeneinander (aktueller Titel mittig, größer); Antippen springt direkt dorthin (6.3.0). */
+    private fun buildQueueFlow() {
+        flowSig = null
+        val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+        flowScroll.removeAllViews()
+        flowScroll.addView(flowRow.detached(), LayoutParams(-2, -1))
+        box.addView(flowScroll.detached(), LinearLayout.LayoutParams(-1, ctx.dpi(236)))
+        box.addView(flowTitle.detached(), LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(12); marginStart = ctx.dpi(20); marginEnd = ctx.dpi(20) })
+        box.addView(flowSub.detached(), LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(6); marginStart = ctx.dpi(20); marginEnd = ctx.dpi(20) })
+        screenBody.addView(box, LayoutParams(-1, -1))
+    }
+
+    private fun renderQueueFlow() {
+        val q = queue
+        val items = q?.items.orEmpty()
+        val curId = q?.current?.id
+        flowTitle.text = q?.current?.title ?: HomeiiFlow.tr("queue_empty")
+        flowSub.text = q?.current?.let { listOf(it.artist, it.album).filter { s -> s.isNotEmpty() }.joinToString(" · ") }.orEmpty()
+        val sig = items.joinToString("|") { it.id } + "#" + curId
+        if (sig == flowSig) return
+        flowSig = sig
+        flowRow.removeAllViews()
+        val side = ((width - ctx.dpi(40)) / 2 - ctx.dpi(90)).coerceAtLeast(ctx.dpi(16))
+        flowRow.setPadding(side, 0, side, 0)
+        var curView: View? = null
+        items.forEach { it ->
+            val current = it.id == curId
+            val sz = ctx.dpi(if (current) 180 else 136)
+            val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+            val box = FrameLayout(ctx).apply {
+                background = GradientDrawable().apply { setColor(0x1AFFFFFF); cornerRadius = ctx.dpf(16f); if (current) setStroke(ctx.dpi(2), accent) }
+            }
+            rounded(box, ctx.dpf(16f))
+            box.addView(icon("mdi:music", 40, 0x66FFFFFF), LayoutParams(-2, -2, Gravity.CENTER))
+            val img = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+            box.addView(img, LayoutParams(-1, -1))
+            if (it.image != null) Images.load(it.image, img, sz)
+            if (!current) box.alpha = 0.72f
+            col.addView(box, LinearLayout.LayoutParams(sz, sz))
+            col.addView(text(12f, if (current) 700 else 500, if (current) accent else DIM).apply {
+                text = it.title; gravity = Gravity.CENTER; maxWidth = sz
+            }, LinearLayout.LayoutParams(sz, -2).apply { topMargin = ctx.dpi(6) })
+            col.setOnClickListener { _ -> if (!current) playIndex(it) }
+            col.contentDescription = it.title
+            flowRow.addView(col, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(8); marginEnd = ctx.dpi(8) })
+            if (current) curView = col
+        }
+        curView?.let { v -> flowScroll.post { flowScroll.smoothScrollTo((v.left + v.width / 2 - flowScroll.width / 2).coerceAtLeast(0), 0) } }
+    }
+
+    // ---------------- Lautstärkerad (volume_wheel, ab 3.3.4b5) ----------------
+
+    private var wheel: VolumeWheel? = null
+
+    /** Antippen der Prozentzahl öffnet das Rad wie im Original (Drehen setzt die Lautstärke, Mitte zeigt %, Stumm/Schließen). */
+    private fun openWheel() {
+        val l = live(player) ?: return
+        val w = wheel ?: VolumeWheel().also { wheel = it; it.outlineProvider = null; it.elevation = ctx.dpf(15f); addView(it, LayoutParams(-1, -1)) }
+        w.show(l.volume.toFloat(), l.muted)
+    }
+
+    private inner class VolumeWheel : FrameLayout(ctx) {
+        val dial = Dial()
+        val pct = text(40f, 600).apply { gravity = Gravity.CENTER }
+        val label = text(13f, 500, DIM).apply { gravity = Gravity.CENTER; text = HomeiiFlow.tr("volume") }
+        val muteI = icon("mdi:volume-high", 24)
+        var muted = false
+
+        init {
+            setBackgroundColor(0xB3000000.toInt())
+            isClickable = true
+            setOnClickListener { hide() }
+            val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; isClickable = true }
+            val dialBox = FrameLayout(ctx)
+            dialBox.addView(dial, LayoutParams(-1, -1))
+            dialBox.addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                addView(pct, LinearLayout.LayoutParams(-2, -2)); addView(label, LinearLayout.LayoutParams(-2, -2))
+            }, LayoutParams(-2, -2, Gravity.CENTER))
+            box.addView(dialBox, LinearLayout.LayoutParams(ctx.dpi(260), ctx.dpi(260)))
+            box.addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+                addView(FrameLayout(ctx).apply {
+                    background = ripple(0x26FFFFFF, ctx.dpf(26f)); addView(muteI, LayoutParams(-2, -2, Gravity.CENTER))
+                    contentDescription = HomeiiFlow.tr("mute")
+                    setOnClickListener { muted = !muted; paintMute(); command(if (muted) "mute" else "unmute") }
+                }, LinearLayout.LayoutParams(ctx.dpi(52), ctx.dpi(52)))
+                addView(roundButton("mdi:close", 52, 24, 0x26FFFFFF, WHITE, HomeiiFlow.tr("close")) { hide() },
+                    LinearLayout.LayoutParams(ctx.dpi(52), ctx.dpi(52)).apply { marginStart = ctx.dpi(28) })
+            }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = ctx.dpi(12) })
+            addView(box, LayoutParams(-2, -2, Gravity.CENTER))
+        }
+
+        fun show(v: Float, m: Boolean) { dial.value = v; muted = m; paintPct(v); paintMute(); dial.invalidate(); visibility = VISIBLE }
+        fun hide() { visibility = GONE; renderMain() }
+        fun paintPct(v: Float) { pct.text = "${(v * 100).roundToInt()}%" }
+        fun paintMute() = muteI.set(if (muted) "mdi:volume-off" else "mdi:volume-high", if (muted) accent else WHITE, false)
+
+        /** Ring mit 270°-Bogen (unten offen), Füllung in Akzentfarbe, Griff am Ende; Ziehen dreht, Loslassen setzt. */
+        inner class Dial : View(ctx) {
+            var value = 0f
+            private val pt = Paint(Paint.ANTI_ALIAS_FLAG)
+            private var lastSent = 0L
+            override fun onDraw(c: Canvas) {
+                val sw = ctx.dpf(16f)
+                val r = minOf(width, height) / 2f - sw
+                val cx = width / 2f; val cy = height / 2f
+                val oval = RectF(cx - r, cy - r, cx + r, cy + r)
+                pt.style = Paint.Style.FILL; pt.color = 0xFF1B1D22.toInt(); c.drawCircle(cx, cy, r + sw / 2, pt)
+                pt.style = Paint.Style.STROKE; pt.strokeWidth = sw; pt.strokeCap = Paint.Cap.ROUND
+                pt.color = 0x26FFFFFF; c.drawArc(oval, 135f, 270f, false, pt)
+                pt.color = accent; if (value > 0f) c.drawArc(oval, 135f, 270f * value, false, pt)
+                val a = Math.toRadians(135.0 + 270.0 * value)
+                pt.style = Paint.Style.FILL; pt.color = WHITE
+                c.drawCircle(cx + r * kotlin.math.cos(a).toFloat(), cy + r * kotlin.math.sin(a).toFloat(), sw * 0.85f, pt)
+            }
+
+            private fun valueAt(x: Float, y: Float): Float {
+                var deg = Math.toDegrees(kotlin.math.atan2((y - height / 2f).toDouble(), (x - width / 2f).toDouble())) - 135.0
+                while (deg < 0) deg += 360.0
+                // Lücke unten: zur näheren Seite einrasten
+                if (deg > 270.0) return if (deg > 315.0) 0f else 1f
+                return (deg / 270.0).toFloat()
+            }
+
+            @SuppressLint("ClickableViewAccessibility")
+            override fun onTouchEvent(e: MotionEvent): Boolean {
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                        parent?.requestDisallowInterceptTouchEvent(true)
+                        val v = valueAt(e.x, e.y)
+                        // kein Sprung über die Lücke von 0 auf 100 % beim Ziehen
+                        if (e.actionMasked == MotionEvent.ACTION_MOVE && abs(v - value) > 0.5f) return true
+                        value = v; paintPct(v); invalidate()
+                        val now = System.currentTimeMillis()
+                        if (now - lastSent > 350) { lastSent = now; send() }
+                    }
+                    MotionEvent.ACTION_UP -> send()
+                }
+                return true
+            }
+
+            private fun send() = command("volume", JSONObject().put("volume_level", (value * 100).roundToInt() / 100.0))
+        }
+    }
+
     // ---------------- Bibliothek und Suche (Welle 2) ----------------
 
     /** Zeile der Medienliste: Überschrift (Suchgruppe / Detailkopf) oder Eintrag. */
     private class MRow(val header: String? = null, val item: HomeiiFlow.MItem? = null, val container: HomeiiFlow.MItem? = null)
 
     private var mSearch = false
+    private var mHistory = false
     private val libTabs = HomeiiFlow.libTabs(card)
     private var mTab = libTabs.first.first()
     private var mFav = false
@@ -1366,8 +1734,9 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
     private var searchField: android.widget.EditText? = null
     private val searchRun = Runnable { runSearch() }
 
-    private fun buildMedia(search: Boolean) {
+    private fun buildMedia(search: Boolean, history: Boolean = false) {
         mSearch = search
+        mHistory = history
         mStack.clear(); mRows = emptyList()
         val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         box.addView(mTop.detached(), LinearLayout.LayoutParams(-1, -2))
@@ -1376,7 +1745,7 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
         mList.setOnScrollListener(object : android.widget.AbsListView.OnScrollListener {
             override fun onScrollStateChanged(v: android.widget.AbsListView?, s: Int) {}
             override fun onScroll(v: android.widget.AbsListView?, first: Int, visible: Int, total: Int) {
-                if (!mSearch && mStack.isEmpty() && mMore && !mLoading && total > 0 && first + visible >= total - 6) loadLibrary(false)
+                if (!mSearch && !mHistory && mStack.isEmpty() && mMore && !mLoading && total > 0 && first + visible >= total - 6) loadLibrary(false)
             }
         })
         listBox.addView(mList.detached(), LayoutParams(-1, -1).apply { setMargins(ctx.dpi(10), 0, ctx.dpi(10), ctx.dpi(8)) })
@@ -1384,7 +1753,7 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
         box.addView(listBox, LinearLayout.LayoutParams(-1, 0, 1f))
         screenBody.addView(box, LayoutParams(-1, -1))
         renderMediaTop()
-        if (search) { renderMedia(); searchField?.let { f -> f.requestFocus(); showKeyboard(f) } } else loadLibrary(true)
+        if (search) { renderMedia(); searchField?.let { f -> f.requestFocus(); showKeyboard(f) } } else reloadMediaRoot()
     }
 
     /** Kopf: Reiter + Favoriten (Bibliothek), Suchfeld (Suche) oder Zurück-Zeile (Drill-down). */
@@ -1399,13 +1768,14 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
                     orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                     setPadding(ctx.dpi(6), 0, ctx.dpi(14), 0); background = ripple(0x1AFFFFFF, ctx.dpf(20f), 0x26FFFFFF)
                     addView(icon("mdi:chevron-left", 22), LinearLayout.LayoutParams(-2, -2))
-                    addView(text(14f, 600).apply { text = mStack.getOrNull(mStack.size - 2)?.name ?: HomeiiFlow.tr(if (mSearch) "search" else "t_$mTab") },
+                    addView(text(14f, 600).apply { text = mStack.getOrNull(mStack.size - 2)?.name ?: HomeiiFlow.tr(if (mHistory) "history" else if (mSearch) "search" else "t_$mTab") },
                         LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(4) })
-                    setOnClickListener { mStack.removeAt(mStack.size - 1); renderMediaTop(); if (mStack.isEmpty()) { if (mSearch) runSearch() else loadLibrary(true) } else loadDetail() }
+                    setOnClickListener { mStack.removeAt(mStack.size - 1); renderMediaTop(); if (mStack.isEmpty()) reloadMediaRoot() else loadDetail() }
                 }, LinearLayout.LayoutParams(-2, ctx.dpi(40)))
             }, LayoutParams(-1, -2))
             return
         }
+        if (mHistory) return
         if (mSearch) {
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -1481,6 +1851,20 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
         }
     }
 
+    private fun reloadMediaRoot() = when { mHistory -> loadHistory(); mSearch -> runSearch(); else -> loadLibrary(true) }
+
+    /** Verlauf wie im Original: zuletzt gespielte Alben (music/recently_played_items). */
+    private fun loadHistory() {
+        val seq = ++mSeq
+        mRows = emptyList(); renderMedia(loading = true)
+        val args = JSONObject().put("limit", 50).put("media_types", JSONArray().put("album"))
+        req("ma/command", JSONObject().put("command", "music/recently_played_items").put("args", args)) { _, r ->
+            if (seq != mSeq || screenKind != "history" || mStack.isNotEmpty()) return@req
+            mRows = HomeiiFlow.parseDetail(r, false).map { MRow(item = it) }
+            renderMedia()
+        }
+    }
+
     private fun runSearch() {
         if (screenKind != "search" || mStack.isNotEmpty()) return
         mQuery = searchField?.text?.toString()?.trim().orEmpty()
@@ -1538,7 +1922,7 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
         opts += HomeiiFlow.tr("play_replace") to { playMedia(m, "replace") }
         if (m.type in setOf("track", "artist", "album", "playlist")) opts += HomeiiFlow.tr("radio_mode") to { playMedia(m, "play", radio = true) }
         if (m.type != "radio" || m.uri.isNotEmpty()) opts += HomeiiFlow.tr(if (m.favorite) "fav_remove" else "fav_add") to {
-            req("favorites/set", JSONObject().put("favorite", !m.favorite).put("uri", m.uri)) { ok, _ -> if (ok) { if (mSearch && mStack.isEmpty()) runSearch() else if (mStack.isEmpty()) loadLibrary(true) else loadDetail() } }
+            req("favorites/set", JSONObject().put("favorite", !m.favorite).put("uri", m.uri)) { ok, _ -> if (ok) { if (mStack.isEmpty()) reloadMediaRoot() else loadDetail() } }
         }
         opts.forEachIndexed { i, (l, _) -> pm.menu.add(0, i, i, l) }
         pm.setOnMenuItemClickListener { mi -> opts[mi.itemId].second(); true }
@@ -1789,22 +2173,36 @@ private class HSlider(ctx: Context, val thin: Boolean, val onChange: ((Float) ->
     private val pt = Paint(Paint.ANTI_ALIAS_FLAG)
     fun set(f: Float) { if (drag == null) { frac = f.coerceIn(0f, 1f); invalidate() } }
     override fun onDraw(c: Canvas) {
-        val h = context.dpf(if (thin) 4f else 8f); val cy = height / 2f; val f = drag ?: frac
-        val r = context.dpf(if (thin) 5f else 11f)
-        val l = paddingLeft + r; val rr = width - paddingRight - r
-        val x = l + (rr - l) * f
-        pt.color = track; c.drawRoundRect(RectF(l, cy - h / 2, rr, cy + h / 2), h, h, pt)
-        pt.color = fill; c.drawRoundRect(RectF(l, cy - h / 2, x, cy + h / 2), h, h, pt)
-        if (thin) { c.drawCircle(x, cy, r, pt) } else {
-            pt.color = fill; c.drawCircle(x, cy, r, pt)
-            pt.style = Paint.Style.STROKE; pt.strokeWidth = context.dpf(2f); pt.color = 0xE6FFFFFF.toInt(); c.drawCircle(x, cy, r - context.dpf(1f), pt)
-            pt.style = Paint.Style.FILL
+        val cy = height / 2f; val f = drag ?: frac
+        if (thin) {
+            val h = context.dpf(4f); val r = context.dpf(5f)
+            val l = paddingLeft + r; val rr = width - paddingRight - r
+            val x = l + (rr - l) * f
+            pt.color = track; c.drawRoundRect(RectF(l, cy - h / 2, rr, cy + h / 2), h, h, pt)
+            pt.color = fill; c.drawRoundRect(RectF(l, cy - h / 2, x, cy + h / 2), h, h, pt)
+            c.drawCircle(x, cy, r, pt)
+            return
         }
+        // ab 3.3.4b5 wie HOMEii 6.3.0: eingelassene Spur (dunkel, feiner Rand), Füllung in Akzentfarbe darin, breiterer Griff
+        val h = context.dpf(12f); val gw = context.dpf(30f); val gh = context.dpf(20f); val inset = context.dpf(2.5f)
+        val l = paddingLeft + gw / 2; val rr = width - paddingRight - gw / 2
+        val x = l + (rr - l) * f
+        val outer = RectF(paddingLeft.toFloat(), cy - h / 2, (width - paddingRight).toFloat(), cy + h / 2)
+        pt.style = Paint.Style.FILL; pt.color = 0x59000000; c.drawRoundRect(outer, h, h, pt)
+        pt.color = track; c.drawRoundRect(outer, h, h, pt)
+        pt.style = Paint.Style.STROKE; pt.strokeWidth = context.dpf(1f); pt.color = 0x1FFFFFFF; c.drawRoundRect(outer, h, h, pt)
+        pt.style = Paint.Style.FILL; pt.color = fill
+        val ih = h - 2 * inset
+        if (x > outer.left + inset) c.drawRoundRect(RectF(outer.left + inset, cy - ih / 2, x, cy + ih / 2), ih, ih, pt)
+        val grip = RectF(x - gw / 2, cy - gh / 2, x + gw / 2, cy + gh / 2)
+        pt.color = 0x40000000; c.drawRoundRect(RectF(grip.left, grip.top + context.dpf(1.5f), grip.right, grip.bottom + context.dpf(1.5f)), gh, gh, pt)
+        pt.color = Color.WHITE; c.drawRoundRect(grip, gh, gh, pt)
+        pt.color = fill; c.drawCircle(x, cy, context.dpf(3.5f), pt)
     }
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (!isEnabled) return false
-        val r = context.dpf(if (thin) 5f else 11f)
+        val r = context.dpf(if (thin) 5f else 15f)
         val f = ((e.x - paddingLeft - r) / (width - paddingLeft - paddingRight - 2 * r).coerceAtLeast(1f)).coerceIn(0f, 1f)
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { parent?.requestDisallowInterceptTouchEvent(true); drag = f; onChange?.invoke(f); invalidate() }

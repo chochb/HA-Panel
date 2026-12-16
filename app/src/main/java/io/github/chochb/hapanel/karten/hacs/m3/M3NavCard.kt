@@ -236,7 +236,24 @@ object M3NavCard : CardType {
 
             val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
             // Leiste
-            val bar = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            // ab 3.3.4b5: passt die Leiste mit max_width fit nicht in die Breite (z. B. in der Fußzeile der Ansicht),
+            // rücken die Einträge erst enger zusammen und teilen sich sonst den Platz nach ihrer Breite – vorher bekam der
+            // letzte nur den Rest und wurde zu „H…“ gekürzt
+            val bar = object : LinearLayout(ctx) {
+                fun need(): Int = paddingLeft + paddingRight + (0 until childCount).sumOf { i -> getChildAt(i).let { c ->
+                    val lp = c.layoutParams as LinearLayout.LayoutParams
+                    c.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(lp.height.coerceAtLeast(0), MeasureSpec.EXACTLY))
+                    c.measuredWidth + lp.marginStart + lp.marginEnd } }
+                override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                    val avail = MeasureSpec.getSize(widthMeasureSpec)
+                    if (!fit || segmented || MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED || childCount == 0 || need() <= avail) {
+                        super.onMeasure(widthMeasureSpec, heightMeasureSpec); return }
+                    if (!stacked) for (i in 0 until childCount) getChildAt(i).let { c -> c.setPadding(s(6f), c.paddingTop, s(6f), c.paddingBottom); c.minimumWidth = 0 }
+                    if (need() > avail) for (i in 0 until childCount) getChildAt(i).let { c ->
+                        (c.layoutParams as LinearLayout.LayoutParams).apply { width = 0; weight = c.measuredWidth.toFloat().coerceAtLeast(1f) } }
+                    super.onMeasure(MeasureSpec.makeMeasureSpec(avail, MeasureSpec.EXACTLY), heightMeasureSpec)
+                }
+            }.apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 val r = if (card.has("radius")) ctx.dpf(card.optDouble("radius").toFloat()) else ctx.dpf(999f)
                 background = GradientDrawable().apply { cornerRadius = if (segmented) ctx.dpf(22f * scale) else r; setColor(barBg)
                     if (segmented && container != "transparent") setStroke(ctx.dpi(1), HaUi.alpha(C.TEXT, 0.12f)) }

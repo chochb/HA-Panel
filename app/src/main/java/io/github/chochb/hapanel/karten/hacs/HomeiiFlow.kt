@@ -2,6 +2,7 @@ package io.github.chochb.hapanel
 
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.roundToLong
 
 /**
  * Reine Logik der HOMEii Music Flow Karte (custom:homeii-music-flow, r11a/homeii-music-flow 6.x), ohne Android,
@@ -206,8 +207,128 @@ object HomeiiFlow {
         return if (duration > 0) p.coerceIn(0.0, duration) else p.coerceAtLeast(0.0)
     }
 
-    /** Aktionen im Fächer (mobile_quick_actions bestimmt nur, ob „like“/„queue“ vorne stehen; Welle 1 baut diese). */
+    /** Aktionen im Fächer ohne mobile_quick_actions (Welle 1). */
     val ACTIONS = listOf("shuffle", "repeat", "like", "queue", "players", "group", "transfer")
+
+    /** Schnellaktionen, die die App kennt (ab 3.3.4b5 auch Timer, Liedtexte, Queue Flow, Track-Radio, Verlauf). */
+    val QUICK = setOf("shuffle", "repeat", "like", "queue", "players", "group", "transfer", "timer", "lyrics", "queue_flow", "radio", "history")
+
+    /**
+     * Fächer-Aktionen nach mobile_quick_actions (bzw. mobile_quick_action_1…10) in deren Reihenfolge; Zufall und
+     * Wiederholen hängen hinten an, wenn sie fehlen. Unbekannte Einträge fallen weg, ohne Liste gilt [ACTIONS].
+     */
+    fun actions(card: JSONObject): List<String> {
+        val raw = list(card, "mobile_quick_actions").ifEmpty { (1..10).map { card.optString("mobile_quick_action_$it") }.filter { it.isNotEmpty() } }
+        val l = raw.filter { it in QUICK }.distinct()
+        if (l.isEmpty()) return ACTIONS
+        return l + listOf("shuffle", "repeat").filter { it !in l }
+    }
+
+    // ---------------- Schlaf-Timer ----------------
+
+    /** Minuten der Timer-Auswahl wie im Original. */
+    val TIMER_MINUTES = listOf(15, 30, 45, 60, 90)
+
+    /** Laufender Music-Assistant-Schlaf-Timer aus timers/get: (aktiv, Ende in ms oder null, Modus). */
+    class Sleep(val enabled: Boolean, val endsAt: Long?, val mode: String)
+
+    fun parseSleep(result: JSONObject?, player: String?): Sleep {
+        val n = result?.optJSONObject("native_timer")
+            ?: result?.optJSONArray("timers")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.firstOrNull { str(it, "player") == player } }
+            ?: return Sleep(false, null, "duration")
+        val ends = str(n, "ends_at").takeIf { it.isNotEmpty() }?.let { iso(it) }
+        return Sleep(n.optBoolean("enabled", ends != null), ends, str(n, "mode").ifEmpty { "duration" })
+    }
+
+    /** ISO-Zeit mit Zone (2026-12-16T12:00:00.123+00:00) in ms. */
+    fun iso(s: String): Long? = try {
+        java.time.OffsetDateTime.parse(s).toInstant().toEpochMilli()
+    } catch (e: Exception) { null }
+
+    /** Restzeit h:mm:ss bzw. m:ss. */
+    fun left(ms: Long): String {
+        val s = (ms / 1000).coerceAtLeast(0)
+        return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+    }
+
+    // ---------------- Liedtexte ----------------
+
+    /** Liedtext: synchron (Zeit in s → Zeile) oder nur Text. */
+    class Lyrics(val lines: List<Pair<Double, String>>, val plain: String) {
+        val synced get() = lines.isNotEmpty()
+        val empty get() = lines.isEmpty() && plain.isBlank()
+    }
+
+    private val LRC_TAG = Regex("""\[(\d+):(\d+(?:[.:]\d+)?)]""")
+
+    /** LRC ([mm:ss.xx]Zeile, auch mehrere Zeitmarken je Zeile) → nach Zeit sortiert; Metazeilen ([ar:…]) fallen weg. */
+    fun parseLrc(lrc: String?): List<Pair<Double, String>> {
+        if (lrc.isNullOrBlank()) return emptyList()
+        val out = ArrayList<Pair<Double, String>>()
+        for (line in lrc.lines()) {
+            val tags = LRC_TAG.findAll(line).toList()
+            if (tags.isEmpty()) continue
+            val text = line.substring(tags.last().range.last + 1).trim()
+            for (t in tags) {
+                val sec = t.groupValues[2].replace(':', '.').toDoubleOrNull() ?: continue
+                out += (t.groupValues[1].toInt() * 60 + sec) to text
+            }
+        }
+        return out.sortedBy { it.first }
+    }
+
+    fun lyrics(lrc: String?, plain: String?): Lyrics? {
+        val l = parseLrc(lrc)
+        val p = plain?.takeIf { it.isNotBlank() && it != "null" } ?: l.joinToString("\n") { it.second }
+        return Lyrics(l, p).takeIf { !it.empty }
+    }
+
+    /** Liedtext aus einem MA-Medienobjekt (metadata.lrc_lyrics / metadata.lyrics). */
+    fun lyricsFromItem(item: JSONObject?): Lyrics? {
+        val md = item?.optJSONObject("metadata") ?: return null
+        return lyrics(str(md, "lrc_lyrics"), str(md, "lyrics"))
+    }
+
+    /** metadata/get_track_lyrics → data [lyrics, lrc] oder Text. */
+    fun lyricsFromMa(result: JSONObject?): Lyrics? {
+        val d = result?.opt("data") ?: result?.opt("result")
+        return when (d) {
+            is JSONArray -> lyrics(d.optString(1).takeIf { !d.isNull(1) }, d.optString(0).takeIf { !d.isNull(0) })
+            is String -> lyrics(d.takeIf { it.contains('[') }, d)
+            else -> null
+        }
+    }
+
+    /** lrclib.net /api/get (Objekt) oder /api/search (Liste, erster mit synchronem Text bevorzugt). */
+    fun lyricsFromLrclib(body: String?): Lyrics? {
+        val b = body?.trim().orEmpty()
+        val o = when {
+            b.startsWith("[") -> JSONArray(b).let { a ->
+                val l = (0 until a.length()).mapNotNull { a.optJSONObject(it) }
+                l.firstOrNull { str(it, "syncedLyrics").isNotEmpty() } ?: l.firstOrNull { str(it, "plainLyrics").isNotEmpty() }
+            }
+            b.startsWith("{") -> JSONObject(b)
+            else -> null
+        } ?: return null
+        if (o.optBoolean("instrumental")) return null
+        return lyrics(str(o, "syncedLyrics"), str(o, "plainLyrics"))
+    }
+
+    /** Index der aktuellen Zeile (letzte mit Zeit ≤ Position), -1 vor der ersten. */
+    fun lyricIndex(lines: List<Pair<Double, String>>, pos: Double): Int {
+        var r = -1
+        for (i in lines.indices) if (lines[i].first <= pos + 0.25) r = i else break
+        return r
+    }
+
+    /** Abfrage für lrclib (Titel, Künstler, Album, Dauer in s). */
+    fun lrclibQuery(title: String, artist: String, album: String, duration: Double): String {
+        fun e(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
+        val q = StringBuilder("track_name=${e(title)}&artist_name=${e(artist)}")
+        if (album.isNotEmpty()) q.append("&album_name=${e(album)}")
+        if (duration > 0) q.append("&duration=${duration.roundToLong()}")
+        return q.toString()
+    }
 
     /** Fenster von [visible] Einträgen um den mittleren Index (im Kreis). */
     fun window(size: Int, center: Int, visible: Int = 5): List<Int> {
@@ -287,6 +408,20 @@ object HomeiiFlow {
         "radio_mode" to mapOf("en" to "Start radio", "de" to "Radio starten", "fr" to "Lancer la radio", "nl" to "Radio starten", "es" to "Iniciar radio", "it" to "Avvia radio", "pl" to "Uruchom radio", "sk" to "Spustiť rádio"),
         "fav_add" to mapOf("en" to "Add to favorites", "de" to "Zu Favoriten", "fr" to "Ajouter aux favoris", "nl" to "Aan favorieten toevoegen", "es" to "Añadir a favoritos", "it" to "Aggiungi ai preferiti", "pl" to "Dodaj do ulubionych", "sk" to "Pridať k obľúbeným"),
         "fav_remove" to mapOf("en" to "Remove from favorites", "de" to "Aus Favoriten entfernen", "fr" to "Retirer des favoris", "nl" to "Uit favorieten verwijderen", "es" to "Quitar de favoritos", "it" to "Rimuovi dai preferiti", "pl" to "Usuń z ulubionych", "sk" to "Odstrániť z obľúbených"),
+        "timer" to mapOf("en" to "Sleep timer", "de" to "Schlaf-Timer", "fr" to "Minuterie", "nl" to "Slaaptimer", "es" to "Temporizador", "it" to "Timer di spegnimento", "pl" to "Wyłącznik czasowy", "sk" to "Časovač spánku"),
+        "timer_off" to mapOf("en" to "Cancel timer", "de" to "Timer beenden", "fr" to "Annuler la minuterie", "nl" to "Timer stoppen", "es" to "Cancelar temporizador", "it" to "Annulla timer", "pl" to "Anuluj wyłącznik", "sk" to "Zrušiť časovač"),
+        "timer_end" to mapOf("en" to "End of track", "de" to "Ende des Titels", "fr" to "Fin du titre", "nl" to "Einde van nummer", "es" to "Final de la canción", "it" to "Fine del brano", "pl" to "Koniec utworu", "sk" to "Koniec skladby"),
+        "timer_left" to mapOf("en" to "Stops in %s", "de" to "Stoppt in %s", "fr" to "Arrêt dans %s", "nl" to "Stopt over %s", "es" to "Se detiene en %s", "it" to "Si ferma tra %s", "pl" to "Zatrzyma za %s", "sk" to "Zastaví o %s"),
+        "timer_none" to mapOf("en" to "No timer", "de" to "Kein Timer", "fr" to "Aucune minuterie", "nl" to "Geen timer", "es" to "Sin temporizador", "it" to "Nessun timer", "pl" to "Brak wyłącznika", "sk" to "Žiadny časovač"),
+        "min" to mapOf("en" to "%d min", "de" to "%d min", "fr" to "%d min", "nl" to "%d min", "es" to "%d min", "it" to "%d min", "pl" to "%d min", "sk" to "%d min"),
+        "lyrics" to mapOf("en" to "Lyrics", "de" to "Liedtext", "fr" to "Paroles", "nl" to "Songtekst", "es" to "Letra", "it" to "Testo", "pl" to "Tekst", "sk" to "Text"),
+        "no_lyrics" to mapOf("en" to "No lyrics found", "de" to "Kein Liedtext gefunden", "fr" to "Aucune parole trouvée", "nl" to "Geen songtekst gevonden", "es" to "No se encontró la letra", "it" to "Nessun testo trovato", "pl" to "Nie znaleziono tekstu", "sk" to "Text sa nenašiel"),
+        "queue_flow" to mapOf("en" to "Queue Flow", "de" to "Queue Flow", "fr" to "Queue Flow", "nl" to "Queue Flow", "es" to "Queue Flow", "it" to "Queue Flow", "pl" to "Queue Flow", "sk" to "Queue Flow"),
+        "track_radio" to mapOf("en" to "Track radio", "de" to "Track-Radio", "fr" to "Radio du titre", "nl" to "Nummerradio", "es" to "Radio de la canción", "it" to "Radio del brano", "pl" to "Radio utworu", "sk" to "Rádio skladby"),
+        "history" to mapOf("en" to "History", "de" to "Verlauf", "fr" to "Historique", "nl" to "Geschiedenis", "es" to "Historial", "it" to "Cronologia", "pl" to "Historia", "sk" to "História"),
+        "up_next" to mapOf("en" to "Up next", "de" to "Als Nächstes", "fr" to "À suivre", "nl" to "Hierna", "es" to "A continuación", "it" to "Successivo", "pl" to "Następne", "sk" to "Ďalej"),
+        "volume" to mapOf("en" to "Volume", "de" to "Lautstärke", "fr" to "Volume", "nl" to "Volume", "es" to "Volumen", "it" to "Volume", "pl" to "Głośność", "sk" to "Hlasitosť"),
+        "close" to mapOf("en" to "Close", "de" to "Schließen", "fr" to "Fermer", "nl" to "Sluiten", "es" to "Cerrar", "it" to "Chiudi", "pl" to "Zamknij", "sk" to "Zavrieť"),
         "loading" to mapOf("en" to "Loading…", "de" to "Lädt …", "fr" to "Chargement…", "nl" to "Laden…", "es" to "Cargando…", "it" to "Caricamento…", "pl" to "Ładowanie…", "sk" to "Načítava sa…"),
         "no_players" to mapOf("en" to "No Music Assistant players", "de" to "Keine Music-Assistant-Player", "fr" to "Aucun lecteur Music Assistant", "nl" to "Geen Music Assistant-spelers", "es" to "Sin reproductores de Music Assistant", "it" to "Nessun lettore Music Assistant", "pl" to "Brak odtwarzaczy Music Assistant", "sk" to "Žiadne prehrávače Music Assistant"),
     )
