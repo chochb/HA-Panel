@@ -39,7 +39,11 @@ class HaDialog(private val ctx: android.app.Activity, title: String, subtitle: S
         val bg = Theme.color(arrayOf("ha-dialog-surface-background", "mdc-theme-surface", "card-background-color", "ha-color-surface-default"), C.DIALOG)
         // ab 2.29b8: Tippen neben ein Textfeld schließt die Tastatur
         val root = object : LinearLayout(ctx) {
-            override fun onInterceptTouchEvent(ev: android.view.MotionEvent): Boolean { KeyboardOut.onTouch(dialog.window, ev); return false }
+            override fun onInterceptTouchEvent(ev: android.view.MotionEvent): Boolean {
+                KeyboardOut.onTouch(dialog.window, ev)
+                TouchSound.onTouch(this, ev)  // ab 3.3.4b1 (HA-Panel#49): Tippton auch in Dialogen (eigenes Fenster, nicht über MainActivity)
+                return false
+            }
         }.apply { orientation = LinearLayout.VERTICAL; background = Backdrop.dialogSurface(bg, FloatArray(8) { r }) }
         // Kopf
         val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.space(2), 0, ctx.space(2), 0) }

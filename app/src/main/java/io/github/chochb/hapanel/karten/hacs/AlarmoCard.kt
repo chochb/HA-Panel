@@ -444,6 +444,9 @@ private class AlarmoView(private val p: Panel, private val card: JSONObject, pri
         val s = st?.state
         if (backend == false) p.client?.let { loadBackend(it) }
         if (st != null && s != null) {
+            // ab 3.3.4b1 (HA-Panel#49): Codedialog schließt auch, wenn sich nach dem Senden der Zustand ändert – nicht nur über
+            // alarmo_updated (das ohne bekannte Alarmo-Fläche/area nicht zugeordnet wird; dann blieb der Dialog offen)
+            if (lastState != null && s != lastState) dialog?.stateChanged()
             if (s == "disarmed") clearCode()
             else if (lastState != null && st.lc != lastChanged) clearCode()
             if (s != lastState) {
@@ -810,6 +813,7 @@ private class AlarmoView(private val p: Panel, private val card: JSONObject, pri
         private var error = false
         private var clear: TextView? = null
         private var result: String? = null
+        private var sent = false
         private val timer = Runnable { setCode(""); clearError() }
 
         fun show() {
@@ -870,6 +874,12 @@ private class AlarmoView(private val p: Panel, private val card: JSONObject, pri
 
         fun dismiss() = d.dismiss()
 
+        /** Zustand der Entität hat sich geändert: nach gesendetem Code wie arm/disarm schließen. */
+        fun stateChanged() {
+            if (!sent) return
+            result = if (action == "disarm") "disarm" else "arm"; d.dismiss()
+        }
+
         fun onEvent(e: String) {
             when (e) {
                 "disarm", "arm", "trigger", "failed_to_arm", "command_not_allowed" -> { result = e; d.dismiss() }
@@ -899,6 +909,7 @@ private class AlarmoView(private val p: Panel, private val card: JSONObject, pri
             val c = code
             clearError()
             lastDialogCode = c
+            sent = true
             send(action, c)
         }
 
