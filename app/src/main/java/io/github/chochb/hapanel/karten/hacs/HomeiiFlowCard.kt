@@ -286,30 +286,6 @@ object HomeiiFlowCard : CardType {
                     "de": "Radio-Schnellwahl fehlt (Radio-Reiter der Bibliothek nutzen) ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
                   }
                 },
-                "mobile_studio_shortcut": {
-                  "allowed": [
-                    false
-                  ],
-                  "partial": [
-                    true
-                  ],
-                  "message": {
-                    "en": "studio shortcut (card editor) is missing ([wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow))",
-                    "de": "Studio-Abkürzung (Karteneditor) fehlt ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
-                  }
-                },
-                "show_theme_toggle": {
-                  "allowed": [
-                    false
-                  ],
-                  "partial": [
-                    true
-                  ],
-                  "message": {
-                    "en": "theme toggle is missing (theme follows HA Panel) ([wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow))",
-                    "de": "Hell/Dunkel-Schalter fehlt (Design folgt HA Panel) ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
-                  }
-                },
                 "volume_wheel": {
                   "allowed": [
                     false

@@ -21,7 +21,7 @@ import kotlin.math.roundToInt
  */
 object M3NavCard : CardType {
     override val types = setOf("custom:m3-nav-card")
-    override val specs = mapOf("custom:m3-nav-card" to """{"keys": ["accent_color", "accent_opacity", "action_button", "active_style", "animation", "auto_hide_on_scroll", "bar_scroll", "blur", "breakpoint", "card_background", "card_version", "collapse_on_navigate", "config_from", "container_opacity", "container_style", "corners", "desktop", "detail_mode", "detail_options", "edge_distance", "glass_background", "haptics", "hidden", "icon", "icon_size", "icon_visibility", "item_background", "items", "label_position", "label_size", "label_visibility", "marker_motion", "max_width", "mobile", "name", "page_transition", "page_transition_ms", "pill_size", "position", "preload_views", "radius", "secondary_text_color", "sheet_action", "sheet_cards", "sheet_columns", "sheet_default", "sheet_item_style", "sheet_items", "sheet_max_height", "sheet_state_entity", "sheet_title", "show_icons", "size", "snap_points", "style", "styles", "submenu_columns", "submenu_style", "submenu_trigger", "swipe_direction", "swipe_navigation", "text_color"]}""")
+    override val specs = mapOf("custom:m3-nav-card" to """{"keys": ["accent_color", "accent_opacity", "action_button", "active_style", "animation", "auto_hide_on_scroll", "bar_scroll", "blur", "breakpoint", "card_background", "card_version", "collapse_on_navigate", "config_from", "container_opacity", "container_style", "corners", "desktop", "detail_mode", "detail_options", "edge_distance", "glass_background", "haptics", "hidden", "icon", "icon_size", "icon_visibility", "item_background", "items", "label_position", "label_size", "label_visibility", "marker_motion", "max_width", "mobile", "name", "page_transition", "page_transition_ms", "pill_size", "position", "preload_views", "radius", "secondary_text_color", "sheet_action", "sheet_cards", "sheet_columns", "sheet_default", "sheet_item_style", "sheet_items", "sheet_max_height", "sheet_state_entity", "sheet_title", "show_icons", "size", "snap_points", "style", "styles", "submenu_columns", "submenu_style", "submenu_trigger", "swipe_direction", "swipe_navigation", "text_color"], "style": {"selectors": [".item", ".item:first-child", ".item:last-child", ".item:nth-child(N)"], "properties": ["background-image", "background-size", "background-position", "background-repeat"]}}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -243,7 +243,7 @@ object M3NavCard : CardType {
                 alpha = opacity
                 if (segmented) gravity = Gravity.CENTER
                 val pad = if (segmented) s(4f) else s(6f); setPadding(pad, pad, pad, pad)
-                items.forEachIndexed { i, it -> addView(itemView(it).apply { if (fit && !segmented) minimumWidth = s(64f) }, if (segmented) LinearLayout.LayoutParams(-2, s(36f)).apply { if (i > 0) marginStart = s(4f) }
+                items.forEachIndexed { i, it -> addView(itemView(it).apply { if (fit && !segmented) minimumWidth = s(64f); M3NavItemStyle.apply(card, this, i, items.size) }, if (segmented) LinearLayout.LayoutParams(-2, s(36f)).apply { if (i > 0) marginStart = s(4f) }
                     else LinearLayout.LayoutParams(if (fit) -2 else 0, s(50f), if (fit) 0f else 1f).apply { if (i > 0) marginStart = s(2f) }) }
             }
             val barH = if (segmented) s(44f) else s(62f)

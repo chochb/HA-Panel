@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.4b4
+
+Beta. Works with integration 3.1.2 and later; integration 3.1.3b3 stops reporting these styles as unsupported.
+
+- **m3-nav-card: card_mod on the entries** – rules for `.item`, `.item:first-child`, `.item:last-child` and `.item:nth-child(n)` with `background-image: linear-gradient(…)` plus `background-size`, `background-position` and `background-repeat` are drawn like in the browser, e.g. a thin divider before the last entry. Other images (`url(…)`, radial gradients) are not read.
+
 ## 3.3.4b3
 
 Beta. Grafit cards in normal dashboards need integration 3.1.3b2 or later; everything else works with integration 3.1.2 and later.
