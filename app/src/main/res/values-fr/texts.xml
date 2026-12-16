@@ -202,4 +202,7 @@
     <string name="tbl_battery_charged" formatted="false">"Batterie chargée"</string>
     <string name="tbl_grid_imported" formatted="false">"Réseau importé"</string>
     <string name="tbl_grid_exported" formatted="false">"Réseau exporté"</string>
+    <string name="card_error" formatted="false">"Impossible d’afficher la carte : %1$s"</string>
+    <string name="safe_mode_text" formatted="false">"Mode sans échec\n\nHA Panel a planté plusieurs fois en affichant le tableau de bord « %1$s » et démarre maintenant sans lui. L’écran reste connecté à Home Assistant, l’erreur y figure sous Paramètres › Réparations.\n\nCorrigez ou changez le tableau de bord dans Home Assistant – HA Panel le recharge alors automatiquement."</string>
+    <string name="safe_mode_retry" formatted="false">"Recharger le tableau de bord"</string>
 </resources>

@@ -202,4 +202,7 @@
     <string name="tbl_battery_charged" formatted="false">"Batterie geladen"</string>
     <string name="tbl_grid_imported" formatted="false">"Netz bezogen"</string>
     <string name="tbl_grid_exported" formatted="false">"Netz eingespeist"</string>
+    <string name="card_error" formatted="false">"Karte konnte nicht angezeigt werden: %1$s"</string>
+    <string name="safe_mode_text" formatted="false">"Sicherer Modus\n\nHA Panel ist beim Anzeigen des Dashboards „%1$s“ mehrfach abgestürzt und startet jetzt ohne Dashboard. Das Display bleibt mit Home Assistant verbunden, der Fehler steht dort unter Einstellungen › Reparaturen.\n\nDashboard in Home Assistant korrigieren oder wechseln – HA Panel lädt es dann von selbst neu."</string>
+    <string name="safe_mode_retry" formatted="false">"Dashboard erneut laden"</string>
 </resources>

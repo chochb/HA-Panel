@@ -30,7 +30,21 @@ object Cards {
         "logbook", "markdown", "media-control", "picture", "picture-elements", "picture-entity", "picture-glance",
         "plant-status", "statistic", "thermostat", "timer-list", "todo-list", "weather-forecast")
 
+    /**
+     * ab 3.3.4b7 (Int#56): Fehler beim Aufbau einer Karte ergeben eine Fehlerkarte an ihrer Stelle statt eines
+     * App-Absturzes ([CardGuard]); der Kartentyp hängt an der View, damit spätere Fehler (Messen, Zeichnen) ihn nennen.
+     */
     fun create(card: JSONObject, p: Panel): View? {
+        val type = card.optString("type")
+        val v = try { build(card, p) } catch (e: Exception) {
+            CardGuard.record(type, "build", e)
+            CardGuard.errorView(p.act, type)
+        } ?: return null
+        CardGuard.tag(v, type)
+        return v
+    }
+
+    private fun build(card: JSONObject, p: Panel): View? {
         val type = card.optString("type")
         val t = CardRegistry.of(type)
         if (t == null) {

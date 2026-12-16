@@ -202,4 +202,7 @@
     <string name="tbl_battery_charged" formatted="false">"Batterij geladen"</string>
     <string name="tbl_grid_imported" formatted="false">"Net afgenomen"</string>
     <string name="tbl_grid_exported" formatted="false">"Net teruggeleverd"</string>
+    <string name="card_error" formatted="false">"Kaart kon niet worden weergegeven: %1$s"</string>
+    <string name="safe_mode_text" formatted="false">"Veilige modus\n\nHA Panel is meerdere keren gecrasht bij het tonen van het dashboard ‘%1$s’ en start nu zonder dashboard. Het scherm blijft verbonden met Home Assistant, de fout staat daar onder Instellingen › Reparaties.\n\nCorrigeer of wissel het dashboard in Home Assistant – HA Panel laadt het dan automatisch opnieuw."</string>
+    <string name="safe_mode_retry" formatted="false">"Dashboard opnieuw laden"</string>
 </resources>

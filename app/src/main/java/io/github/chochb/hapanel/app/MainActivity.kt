@@ -72,6 +72,10 @@ class MainActivity : Activity(), HaClient.Listener {
         // hand over to it instead of taking the screen back
         if (toOriginalHome(intent)) { handedOver = true; finish(); return }
         CrashRestart.install(this)  // ab 1.66 (HP-060): nach Absturz selbst neu starten
+        // ab 3.3.4b7 (Int#56): sicherer Modus endet mit einem App-Update; Kartenfehler gesammelt an die Integration
+        SafeMode.checkVersion(this)
+        CardGuard.onError = { handler.removeCallbacks(healthLater); handler.postDelayed(healthLater, 1500) }
+        SafeMode.onLeave = { handler.removeCallbacks(healthLater); handler.postDelayed(healthLater, 1500) }
         CardTemplates.init(this)  // ab 3.0 (HP-136): eingebaute Kartenvorlagen (Home Connect)
         // ab 2.23: normaler Start (Startbildschirm, Launcher, am start ohne Extras) beendet einen liegen gebliebenen
         // Stargate-Modus. Sonst startet die App nach dem nächsten Neustart nicht und Stargate bleibt vorn (X2i 29.11.2026)
@@ -723,7 +727,9 @@ class MainActivity : Activity(), HaClient.Listener {
         Bubble.popups.clear()
         status = null
         val root = FrameLayout(this).apply { setBackgroundColor(C.BG) }
-        val cfg = config
+        // ab 3.3.4b7 (Int#56): im sicheren Modus kein Dashboard (es hat die App abstürzen lassen), Verbindung bleibt
+        val safe = configured && SafeMode.active(this)
+        val cfg = if (safe) null else config
         if (!configured || cfg == null) {
             // ohne Dashboard (nicht eingerichtet, HA nie erreicht): Einstellungen links daneben, auch per Knopf
             if (viewIndex == SETTINGS_INDEX) {
@@ -746,8 +752,11 @@ class MainActivity : Activity(), HaClient.Listener {
                 setPadding(dpi(24), dpi(24), dpi(24), dpi(24))
                 text = if (!configured) "Nicht konfiguriert.\n\nadb shell am start -n $packageName/.MainActivity " +
                     "--es url http://<ha>:8123 --es token <token> --es dashboard <url_path>"
+                else if (safe) I18n.s(R.string.safe_mode_text, dashboard)
                 else layoutError?.let { "Dashboard „$dashboard“ lässt sich nicht laden:\n$it" } ?: "Lade Dashboard „$dashboard“ …"
             })
+            if (safe) root.addView(makeButton(this, I18n.s(R.string.safe_mode_retry)) { SafeMode.leave(this, "Knopf am Display"); render(true) },
+                FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dpi(24), dpi(24)) })
             addStatus(root)
             setContentView(frame)
             return
@@ -855,6 +864,7 @@ class MainActivity : Activity(), HaClient.Listener {
     internal var hardwareOk = false
 
     private val reportLater = Runnable { reportTheme() }
+    private val healthLater = Runnable { reportHealth() }
 
     /** Bildschirm-Zustand und Übernahmen an die Integration (Entitäten „Bildschirm“ …). */
     private val reportScreen = Runnable {
@@ -892,6 +902,7 @@ class MainActivity : Activity(), HaClient.Listener {
 
     /** Theme-Stand an die Integration melden (Seite „Wanddisplays“); aeltere Integration kennt den Befehl nicht. */
     internal var lastThemeState = ""
+    internal var lastHealth: String? = null
 
     // --- HaClient.Listener ---
 
@@ -967,6 +978,9 @@ class MainActivity : Activity(), HaClient.Listener {
         if (json == configJson && this.config != null) return
         configJson = json
         layoutError = null
+        // ab 3.3.4b7 (Int#56): anderes/geändertes Dashboard als beim Absturz → normal versuchen; Kartenfehler gelten neu
+        if (SafeMode.active(this) && SafeMode.changed(this, json)) SafeMode.leave(this, "Dashboard geändert")
+        CardGuard.clear()
         if (tempDashboard == null) prefs.edit().putString("layout", json).apply()
         this.config = config
         Perf.log("render", "rebuild=true why=layout")

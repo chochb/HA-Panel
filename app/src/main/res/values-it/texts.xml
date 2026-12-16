@@ -202,4 +202,7 @@
     <string name="tbl_battery_charged" formatted="false">"Batteria caricata"</string>
     <string name="tbl_grid_imported" formatted="false">"Rete prelevata"</string>
     <string name="tbl_grid_exported" formatted="false">"Rete immessa"</string>
+    <string name="card_error" formatted="false">"Impossibile mostrare la scheda: %1$s"</string>
+    <string name="safe_mode_text" formatted="false">"Modalità provvisoria\n\nHA Panel si è chiuso più volte mostrando la dashboard “%1$s” e ora si avvia senza. Il display resta connesso a Home Assistant, l’errore è indicato lì in Impostazioni › Riparazioni.\n\nCorreggi o cambia la dashboard in Home Assistant: HA Panel la ricaricherà automaticamente."</string>
+    <string name="safe_mode_retry" formatted="false">"Ricarica la dashboard"</string>
 </resources>

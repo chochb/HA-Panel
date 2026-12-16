@@ -202,4 +202,7 @@
     <string name="tbl_battery_charged" formatted="false">"Batéria nabitá"</string>
     <string name="tbl_grid_imported" formatted="false">"Import zo siete"</string>
     <string name="tbl_grid_exported" formatted="false">"Export do siete"</string>
+    <string name="card_error" formatted="false">"Kartu nebolo možné zobraziť: %1$s"</string>
+    <string name="safe_mode_text" formatted="false">"Núdzový režim\n\nHA Panel pri zobrazení dashboardu „%1$s“ viackrát spadol a teraz sa spúšťa bez neho. Displej zostáva pripojený k Home Assistant, chyba je tam v Nastavenia › Opravy.\n\nOpravte alebo zmeňte dashboard v Home Assistant – HA Panel ho potom znova načíta automaticky."</string>
+    <string name="safe_mode_retry" formatted="false">"Znova načítať dashboard"</string>
 </resources>

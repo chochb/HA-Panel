@@ -202,4 +202,7 @@
     <string name="tbl_battery_charged" formatted="false">"Batería cargada"</string>
     <string name="tbl_grid_imported" formatted="false">"Red importada"</string>
     <string name="tbl_grid_exported" formatted="false">"Red exportada"</string>
+    <string name="card_error" formatted="false">"No se pudo mostrar la tarjeta: %1$s"</string>
+    <string name="safe_mode_text" formatted="false">"Modo seguro\n\nHA Panel se ha cerrado varias veces al mostrar el panel «%1$s» y ahora arranca sin él. La pantalla sigue conectada a Home Assistant; el error aparece allí en Ajustes › Reparaciones.\n\nCorrige o cambia el panel en Home Assistant y HA Panel lo volverá a cargar automáticamente."</string>
+    <string name="safe_mode_retry" formatted="false">"Volver a cargar el panel"</string>
 </resources>

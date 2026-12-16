@@ -202,4 +202,7 @@
     <string name="tbl_battery_charged" formatted="false">"Bateria naładowana"</string>
     <string name="tbl_grid_imported" formatted="false">"Sieć pobrana"</string>
     <string name="tbl_grid_exported" formatted="false">"Sieć oddana"</string>
+    <string name="card_error" formatted="false">"Nie można wyświetlić karty: %1$s"</string>
+    <string name="safe_mode_text" formatted="false">"Tryb awaryjny\n\nHA Panel kilka razy uległ awarii podczas wyświetlania pulpitu „%1$s” i uruchamia się teraz bez niego. Wyświetlacz pozostaje połączony z Home Assistant, błąd widać tam w Ustawienia › Naprawy.\n\nPopraw lub zmień pulpit w Home Assistant – HA Panel wczyta go wtedy ponownie automatycznie."</string>
+    <string name="safe_mode_retry" formatted="false">"Wczytaj pulpit ponownie"</string>
 </resources>

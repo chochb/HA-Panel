@@ -572,7 +572,9 @@ object ButtonCustomCard : CardType {
                         val present = listOf('n' to name, 's' to state, 'l' to label).filter { it.second }.map { it.first }
                         val full = listOf('n', 's', 'l').filter { it in present || present.size == 3 }
                         areas = full.map { it.toString() }; cols = listOf(1f)
-                        rows = when (full.size) { 3 -> listOf("fr", "min", "fr"); 2 -> listOf("fr", "fr"); else -> listOf("fr") }
+                        // ab 3.3.4b7 (Int#56): nichts sichtbar (nur custom_fields, leeres Namens-Template) – keine Zeilen; vorher
+                        // ArrayIndexOutOfBounds in onMeasure (rows hatte eine Zeile, areas keine) → App-Absturz beim Laden des Dashboards
+                        rows = when (full.size) { 3 -> listOf("fr", "min", "fr"); 2 -> listOf("fr", "fr"); 1 -> listOf("fr"); else -> emptyList() }
                         if (full.size == 3) { alignOf['n'] = Gravity.BOTTOM; alignOf['l'] = Gravity.TOP }
                         if (full.size == 2) { alignOf[full[0]] = Gravity.BOTTOM; alignOf[full[1]] = Gravity.TOP }
                     }
@@ -702,7 +704,7 @@ object ButtonCustomCard : CardType {
             }
             val heights = IntArray(nRows)
             // im festen Kasten füllt auch eine auto-Zeile (Symbol in section_mode) den Rest
-            val frRows = rows.indices.filter { rows[it] == "fr" || (rows[it] == "auto" && fixedH != null) }
+            val frRows = rows.indices.filter { it < nRows && (rows[it] == "fr" || (rows[it] == "auto" && fixedH != null)) }
             if (section && iconView != null && nameV != null && (layout == "vertical" || layout == "name_state")) {
                 val ni = areas.indexOfFirst { it.contains('n') }; if (ni >= 0) content[ni] += (8 * dens).roundToInt()
             }
@@ -716,7 +718,7 @@ object ButtonCustomCard : CardType {
                 frRows.forEach { heights[it] = frSize }
                 // Symbol über mehrere fr-Zeilen
                 val iconRows = (0 until nRows).filter { areas[it].contains('i') }
-                if (iconRows.size > 1) { val need = iconW - iconRows.sumOf { heights[it] }; if (need > 0) iconRows.filter { rows[it] == "fr" }.let { fr -> fr.forEach { heights[it] += need / max(1, fr.size) } } }
+                if (iconRows.size > 1) { val need = iconW - iconRows.sumOf { heights[it] }; if (need > 0) iconRows.filter { rows.getOrNull(it) == "fr" }.let { fr -> fr.forEach { heights[it] += need / max(1, fr.size) } } }
             }
             // Lage der Zellen
             cellRect.clear()

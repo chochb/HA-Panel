@@ -42,6 +42,8 @@ object CrashRestart {
         Log.e("HaPanelLog", "Absturz", e)
         // ab 3.1b6: Stacktrace für den Diagnose-Download sichern (auch ohne Autostart)
         try { CrashStore.save(ctx, t, e) } catch (_: Throwable) {}
+        // ab 3.3.4b7 (Int#56): beim nächsten Verbinden an die Integration melden (Reparatur in HA)
+        try { SafeMode.rememberCrash(ctx, e) } catch (_: Throwable) {}
         if (!Autostart.enabled(ctx)) return false
         val prefs = ctx.getSharedPreferences("cfg", Context.MODE_PRIVATE)
         val now = SystemClock.elapsedRealtime()
@@ -50,8 +52,12 @@ object CrashRestart {
         val ok = CrashBudget.allowed(recent, now, MAX, WINDOW_MS)
         // commit(): der Prozess endet gleich danach
         prefs.edit().putString("crash_times", CrashBudget.remember(recent, now, MAX, WINDOW_MS).joinToString(",")).commit()
-        AppLog.add("Absturz: ${e.javaClass.simpleName}: ${e.message} – ${if (ok) "Neustart in ${DELAY_MS / 1000} s" else "kein Neustart ($MAX in 5 min)"}")
-        if (!ok) return true  // Wächter des Autostart-Dienstes übernimmt
+        // ab 3.3.4b7 (Int#56): Budget erschöpft → noch ein Start im sicheren Modus (ohne Dashboard, mit HA verbunden).
+        // Stürzt auch der ab, bleibt es wie bisher beim Wächter des Autostart-Dienstes.
+        val safe = !ok && !SafeMode.active(ctx)
+        if (safe) SafeMode.enter(ctx, e)
+        AppLog.add("Absturz: ${e.javaClass.simpleName}: ${e.message} – ${when { ok -> "Neustart in ${DELAY_MS / 1000} s"; safe -> "Neustart im sicheren Modus"; else -> "kein Neustart ($MAX in 5 min)" }}")
+        if (!ok && !safe) return true
         val pi = PendingIntent.getActivity(ctx, 4712,
             Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
             PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE)

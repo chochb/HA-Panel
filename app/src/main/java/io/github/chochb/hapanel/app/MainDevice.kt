@@ -59,7 +59,7 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
             return@subscribe
         }
         if (ok && level >= 5) { hardwareOk = true; handler.postDelayed(reportHw, 1000) }
-        if (ok) handler.post { if (client === c) { registered = true; sendPendingSettings(); sendThermoPending(); thermoWatchSensor(); checkUpdate(false) } }
+        if (ok) handler.post { if (client === c) { registered = true; sendPendingSettings(); sendThermoPending(); thermoWatchSensor(); checkUpdate(false); lastHealth = null; handler.postDelayed({ reportHealth() }, 2000) } }
         AppLog.add(if (ok) "bei der Integration angemeldet" else "Integration nicht verfuegbar: ${msg.optJSONObject("error")?.optString("message")}")
         if (ok) loadCustomIcons(c)
         // Hell/Dunkel je Display (ab Integration 0.18)
@@ -274,6 +274,27 @@ internal fun MainActivity.reportAdb() {
     c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("adb", AdbCtl.state(this))) { _, _ -> }
 }
 
+/**
+ * ab 3.3.4b7 (Int#56): sicherer Modus, letzter Absturz und fehlerhafte Karten an die Integration (Reparaturen in HA).
+ * Eigene Meldung: ältere Integration (vor 3.1.3b6) lehnt „health“ ab, ohne andere Werte zu verlieren.
+ */
+internal fun MainActivity.reportHealth() {
+    val c = client ?: return
+    if (deviceId.isEmpty() || !registered) return
+    val h = SafeMode.health(this)
+    if (h.toString() == lastHealth) return
+    lastHealth = h.toString()
+    // Nur senden, wenn es etwas zu melden gibt – oder einmal zum Aufräumen nach einer Meldung. Integrationen vor
+    // 3.1.3b6 kennen „health“ nicht und protokollierten sonst bei jedem Verbinden einen Fehler.
+    val issue = SafeMode.hasIssue(h)
+    if (!issue && !SafeMode.reported(this)) return
+    c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("health", h)) { ok, _ ->
+        if (!ok) return@request
+        SafeMode.setReported(applicationContext, issue)
+        if (h.has("crash")) SafeMode.crashReported(applicationContext)
+    }
+}
+
 internal fun MainActivity.reportTheme() {
     val c = client ?: return
     if (deviceId.isEmpty()) return
@@ -367,6 +388,7 @@ internal fun MainActivity.setDashboard(ev: JSONObject) {
     c.request(res.put("ok", true).put("dashboard", path)) { _, _ -> }
     AppLog.add("Dashboard von der Integration: $path")
     handler.postDelayed({
+        SafeMode.leave(this, "Dashboard von der Integration: $path")
         tempDashboard = null
         homeStash?.pages?.values?.forEach { it.panel.clear() }; homeStash = null
         prefs.edit().putString("dashboard", path).remove("layout").apply()

@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.4b7
+
+Beta. Works with integration 3.1.2 and later; integration 3.1.3b6 shows crashes, safe mode and broken cards as repairs in Home Assistant.
+
+- **Fix: app crashed on dashboards with certain button-cards** ([Int#56](https://github.com/chochb/HA-Panel-Integration/issues/56)): a `custom:button-card` that shows neither icon, name, state nor label (for example only `custom_fields`, or a name template that returns nothing) crashed the app while the dashboard was drawn. After three crashes the app stayed closed and a Shelly display went back to the Shelly app.
+- **A broken card no longer takes the app down**: if a card fails while it is built, measured or drawn, an error card takes its place and the rest of the dashboard works. The error is listed in Home Assistant under *Settings › Repairs* and in the diagnostics.
+- **Safe mode**: if the app still crashes three times within five minutes, it starts once more without the dashboard, stays connected to Home Assistant and reports the crash there. As soon as the dashboard is changed in Home Assistant (or another one is chosen), the display loads it again; *Load dashboard again* on the display does the same.
+
 ## 3.3.4b6
 
 Beta. Works with integration 3.1.2 and later; integration 3.1.3b5 stops reporting the radio shortcuts as unsupported.

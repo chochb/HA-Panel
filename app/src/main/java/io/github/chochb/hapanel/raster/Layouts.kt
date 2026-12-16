@@ -17,6 +17,22 @@ class SectionGrid(ctx: Context, private val columns: Int = 12) : ViewGroup(ctx) 
     private val rgapf = ctx.dpf(Theme.len("var(--ha-section-grid-row-gap, 8px)") ?: 8f)
     private val xs = ArrayList<Int>()
     private val ys = ArrayList<Int>()
+    // ab 3.3.4b7 (Int#56): Karten, die beim Messen/Anordnen/Zeichnen einen Fehler warfen – bis zum Austausch gegen die
+    // Fehlerkarte ([CardGuard.replace]) mit Höhe 0 übergangen, statt die App abstürzen zu lassen
+    private val broken = HashSet<View>()
+
+    private fun fail(c: View, phase: String, e: Exception) {
+        if (!broken.add(c)) return
+        CardGuard.record(CardGuard.typeOf(c), phase, e)
+        CardGuard.replace(this, c)
+    }
+
+    override fun onViewRemoved(child: View?) { super.onViewRemoved(child); broken.remove(child) }
+
+    override fun drawChild(canvas: android.graphics.Canvas, child: View, drawingTime: Long): Boolean {
+        if (child in broken) return false
+        return try { super.drawChild(canvas, child, drawingTime) } catch (e: Exception) { fail(child, "draw", e); false }
+    }
 
     class LP(val cols: Int, val rows: Int) : ViewGroup.LayoutParams(MATCH, WRAP)
 
@@ -67,11 +83,13 @@ class SectionGrid(ctx: Context, private val columns: Int = 12) : ViewGroup(ctx) 
             val cw = (colW * span + gap * (span - 1)).toInt()
             val hs = if (lp.rows > 0) MeasureSpec.makeMeasureSpec(Math.round(rowHf * lp.rows + rgapf * (lp.rows - 1)), MeasureSpec.EXACTLY)
             else MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
-            c.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), hs)
+            if (c in broken) continue
+            try { c.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), hs) } catch (e: Exception) { fail(c, "measure", e) }
         }
         // Schutz: einmal (22.11.2026, X2) lieferte eine Karte im ersten Durchgang eine Höhe um 2^29 – Seite dann leer.
         // Solche Werte als 0 werten und mit Klasse protokollieren (Ursache offen).
-        fun h(i: Int): Int { val v = getChildAt(i).measuredHeight
+        fun h(i: Int): Int { if (getChildAt(i) in broken) return 0
+            val v = getChildAt(i).measuredHeight
             if (v > 100_000) { android.util.Log.w("HaPanelLog", "Kartenhöhe unplausibel: ${getChildAt(i).javaClass.simpleName} $v"); return 0 }
             return v }
         val tracks = GridMath.trackSizes(place.rowCount, rgap, (0 until n).filter { pr[it] >= 0 }.map { Triple(pr[it], prs[it], h(it)) })
@@ -82,8 +100,9 @@ class SectionGrid(ctx: Context, private val columns: Int = 12) : ViewGroup(ctx) 
             val c = getChildAt(i)
             val lp = c.layoutParams as? LP ?: LP(columns, 0)
             // „auto“: wie align-items: stretch auf die Spurhöhe
-            if (lp.rows <= 0 && c.measuredHeight < tracks[pr[i]])
-                c.measure(MeasureSpec.makeMeasureSpec(c.measuredWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(tracks[pr[i]], MeasureSpec.EXACTLY))
+            if (c !in broken && lp.rows <= 0 && c.measuredHeight < tracks[pr[i]])
+                try { c.measure(MeasureSpec.makeMeasureSpec(c.measuredWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(tracks[pr[i]], MeasureSpec.EXACTLY)) }
+                catch (e: Exception) { fail(c, "measure", e) }
             xs += (pc[i] * (colW + gap)).toInt(); ys += top[pr[i]]
         }
         val any = tracks.isNotEmpty()
@@ -93,8 +112,8 @@ class SectionGrid(ctx: Context, private val columns: Int = 12) : ViewGroup(ctx) 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         for (i in 0 until childCount) {
             val c = getChildAt(i)
-            if (c.visibility == View.GONE || i >= xs.size) continue
-            c.layout(xs[i], ys[i], xs[i] + c.measuredWidth, ys[i] + c.measuredHeight)
+            if (c.visibility == View.GONE || i >= xs.size || c in broken) continue
+            try { c.layout(xs[i], ys[i], xs[i] + c.measuredWidth, ys[i] + c.measuredHeight) } catch (e: Exception) { fail(c, "layout", e) }
         }
     }
 }

@@ -202,4 +202,7 @@
     <string name="tbl_battery_charged" formatted="false">"Battery charged"</string>
     <string name="tbl_grid_imported" formatted="false">"Grid imported"</string>
     <string name="tbl_grid_exported" formatted="false">"Grid exported"</string>
+    <string name="card_error" formatted="false">"Card could not be displayed: %1$s"</string>
+    <string name="safe_mode_text" formatted="false">"Safe mode\n\nHA Panel crashed several times while showing the dashboard “%1$s” and now starts without it. The display stays connected to Home Assistant, the error is listed under Settings › Repairs there.\n\nFix or change the dashboard in Home Assistant – HA Panel then loads it again automatically."</string>
+    <string name="safe_mode_retry" formatted="false">"Load dashboard again"</string>
 </resources>
