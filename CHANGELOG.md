@@ -3,6 +3,13 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.4b8
+
+Beta. Works with integration 3.1.2 and later.
+
+- **button-card: JavaScript templates now run like in the browser** ([#64](https://github.com/chochb/HA-Panel/issues/64)): templates in `[[[ … ]]]` are executed by a real JavaScript engine (QuickJS) instead of a small expression parser. `const`/`let`, `if`, arrow functions, `map`/`filter`, template strings with `${…}`, `Number(…).toFixed(1)`, `Math`, optional chaining, `html` and `Intl.DateTimeFormat`/`NumberFormat` (via the Android locale data) now work in names, labels, states, icons, colors, styles, `custom_fields` and `variables`. Previously such templates showed their source text (for example `Target ${Number(t).toFixed(1)}°`).
+- **button-card redraws when an entity used in a template changes**, also entities read indirectly (for example `variables.opening_entities.map(id => states[id])`), without `triggers_update`.
+
 ## 3.3.4b7
 
 Beta. Works with integration 3.1.2 and later; integration 3.1.3b6 shows crashes, safe mode and broken cards as repairs in Home Assistant.

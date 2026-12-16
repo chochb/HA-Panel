@@ -27,7 +27,8 @@ import kotlin.math.roundToInt
  * Symbol: Breite size (Standard 40 %) der Symbolzelle, quadratisch bzw. auf die Zellhöhe begrenzt.
  * Farben wie _cardHtml/_buildCssColorAttribute (color, auto/auto-no-temperature für Licht, Zustandsfarben, color_type
  * icon/card/label-card/blank-card mit Schriftfarbe nach Hintergrund). Vorlagen button_card_templates (template, auch
- * Liste) aus dem Dashboard. JavaScript-Vorlagen [[[ … ]]] nur einfache Ausdrücke (Literale, entity/states/variables,
+ * Liste) aus dem Dashboard. JavaScript-Vorlagen [[[ … ]]] ab 3.3.4b8 mit echter Engine ([JsTemplates], QuickJS); der
+ * Mini-Auswerter unten bleibt Rückfall ohne Engine: nur einfache Ausdrücke (Literale, entity/states/variables,
  * Vergleich mit ?:, Verkettung mit +); sonst leer. styles: card/icon/name/state/label/img_cell mit einer Auswahl an
  * Eigenschaften (Farben, Größen, Schrift, Innenabstand, Radius, justify-self).
  * Ab 2.27 (HP-056): custom_fields (Text/Vorlage oder Karte; Lage per styles.custom_fields.<name> mit position: absolute
@@ -102,6 +103,8 @@ object ButtonCustomCard : CardType {
     override fun create(card: JSONObject, p: Panel): View? = V(p, resolve(card, p.act.dashboardConfig()?.optJSONObject("button_card_templates")))
 
     private const val FONT = 16.8f  // 1.2rem
+    private val HTML_TAG = Regex("<(b|i|u|em|strong|span|div|br|p|small|big|font|sup|sub|ul|li|ha-icon)\\b[^>]*>", RegexOption.IGNORE_CASE)
+    private val BLOCK_TAG = Regex("<(div|br|p|ul|li)\\b", RegexOption.IGNORE_CASE)
 
     // --- Vorlagen ---
     private fun mergeStyles(a: JSONObject?, b: JSONObject?): JSONObject? {
@@ -179,11 +182,16 @@ object ButtonCustomCard : CardType {
         private var unlockedUntil = 0L
         private val relock = Runnable { render() }
         private var liveFrame: android.widget.FrameLayout? = null
+        // ab 3.3.4b8 (JS-Vorlagen): vor init, render() läuft schon dort
+        private var varCache: JSONObject? = null
+        private var varResolving = false
+        private val bound = HashSet<String>().apply { eid?.let { add(it) } }
+        private val pendingBind = LinkedHashSet<String>()
 
         init {
             clipChildren = true
             eid?.let { p.bind(it) { render() } }
-            cfg.optJSONArray("triggers_update")?.let { a -> for (i in 0 until a.length()) a.optString(i).takeIf { it.isNotEmpty() && it != "all" }?.let { p.bind(it) { render() } } }
+            cfg.optJSONArray("triggers_update")?.let { a -> for (i in 0 until a.length()) a.optString(i).takeIf { it.isNotEmpty() && it != "all" }?.let { bound += it; p.bind(it) { render() } } }
             render()
         }
 
@@ -202,6 +210,11 @@ object ButtonCustomCard : CardType {
             if (v !is String) return v
             val s = v.trim()
             if (!(s.startsWith("[[[") && s.endsWith("]]]"))) return v
+            JsTemplates.eval(s.substring(3, s.length - 3), p, eid, vars())?.let { r ->
+                // Grenze: Vorlagen, die alle Entitäten durchgehen (Object.entries(states)…), nicht an jede binden
+                if (r.used.size <= 40) for (id in r.used) if (bound.add(id)) pendingBind += id
+                return r.value
+            }
             var body = s.substring(3, s.length - 3).trim()
             body = body.removePrefix("return").trim().removeSuffix(";").trim()
             return expr(body)
@@ -417,8 +430,12 @@ object ButtonCustomCard : CardType {
         }
 
         private fun text(t: String) = TextView(ctx).apply {
-            text = t; setTextSize(TypedValue.COMPLEX_UNIT_DIP, FONT); includeFontPadding = false
-            maxLines = 1; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_DIP, FONT); includeFontPadding = false; gravity = Gravity.CENTER
+            // ab 3.3.4b8: button-card zeigt name/state/label als HTML (unsafeHTML) – Vorlagen liefern oft <span style=…>/<div>
+            if (HTML_TAG.containsMatchIn(t)) {
+                text = android.text.Html.fromHtml(t, android.text.Html.FROM_HTML_MODE_COMPACT).trim()
+                if (BLOCK_TAG.containsMatchIn(t)) maxLines = 12 else { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+            } else { text = t; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         }
 
         private fun stateString(): String? {
@@ -439,6 +456,31 @@ object ButtonCustomCard : CardType {
         }
 
         fun render() {
+            varCache = null
+            renderInner()
+            // ab 3.3.4b8: Entitäten, die JS-Vorlagen gelesen haben (auch variables.x.map(id => states[id])), neu zeichnen
+            // lassen. button-card selbst erkennt nur states['…'] im Text; das hier ist robuster.
+            if (pendingBind.isNotEmpty()) {
+                val ids = pendingBind.toList(); pendingBind.clear()
+                for (id in ids) { var first = true; p.bind(id) { if (first) first = false else render() } }
+            }
+        }
+
+        /** variables mit ausgewerteten Vorlagen (in Reihenfolge, wie button-card), je Zeichnen einmal. */
+        private fun vars(): JSONObject {
+            varCache?.let { return it }
+            val raw = cfg.optJSONObject("variables") ?: return JSONObject().also { varCache = it }
+            if (varResolving) return JSONObject()
+            varResolving = true
+            val out = JSONObject()
+            try {
+                varCache = out  // Vorlagen in variables sehen die schon ausgewerteten
+                for (k in raw.keys()) out.put(k, tpl(raw.opt(k)) ?: JSONObject.NULL)
+            } finally { varResolving = false }
+            return out
+        }
+
+        private fun renderInner() {
             removeAllViews(); anim?.cancel(); anim = null; CardAnims.animator(this, null)
             val s = st()
             // hidden (Wert oder Vorlage)
