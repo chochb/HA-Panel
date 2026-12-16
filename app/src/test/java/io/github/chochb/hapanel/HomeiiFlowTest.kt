@@ -1,5 +1,6 @@
 package io.github.chochb.hapanel
 
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -146,5 +147,28 @@ class HomeiiFlowTest {
         val on = HomeiiFlow.parseSleep(JSONObject("""{"native_timer": {"enabled": true, "ends_at": "2026-12-16T12:00:00+00:00", "mode": "duration"}}"""), "media_player.a")
         assertTrue(on.enabled); assertEquals(1797422400000L, on.endsAt)
         assertEquals("1:01:05", HomeiiFlow.left(3665_000)); assertEquals("4:05", HomeiiFlow.left(245_000))
+    }
+
+    @Test
+    fun radioShortcutsFromFavorites() {
+        val a = JSONArray()
+        for (n in 1..7) a.put(JSONObject().put("uri", "library://radio/$n").put("name", "R$n").put("media_type", "radio"))
+        a.put(1, JSONObject().put("uri", "").put("name", "ohne"))
+        val l = HomeiiFlow.radioShortcuts(HomeiiFlow.parseLibrary(JSONObject().put("items", a)))
+        assertEquals(listOf("R1", "R3", "R4", "R5", "R6"), l.map { it.name })
+        assertEquals("radio", l[0].type)
+    }
+
+    @Test
+    fun radioPinsToggleAndPersist() {
+        fun r(n: Int) = HomeiiFlow.MItem("$n", "p", "R$n", "", "library://radio/$n", "radio", null, true, 0.0, 0, 0)
+        var pins = emptyList<HomeiiFlow.MItem>()
+        for (n in 1..5) pins = HomeiiFlow.togglePin(pins, r(n))!!
+        assertEquals(null, HomeiiFlow.togglePin(pins, r(6)))
+        pins = HomeiiFlow.togglePin(pins, r(2))!!
+        assertEquals(listOf("R1", "R3", "R4", "R5"), pins.map { it.name })
+        val back = HomeiiFlow.pinsFromJson(HomeiiFlow.pinsToJson(pins))
+        assertEquals(pins.map { it.uri }, back.map { it.uri })
+        assertTrue(HomeiiFlow.pinsFromJson("kaputt").isEmpty())
     }
 }

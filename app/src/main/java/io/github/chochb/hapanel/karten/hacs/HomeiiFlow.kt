@@ -229,6 +229,30 @@ object HomeiiFlow {
     /** Minuten der Timer-Auswahl wie im Original. */
     val TIMER_MINUTES = listOf(15, 30, 45, 60, 90)
 
+    /** Radio-Schnellwahl: höchstens 5 Sender mit URI und Namen (wie das Original). */
+    const val RADIO_SHORTCUTS = 5
+
+    fun radioShortcuts(items: List<MItem>): List<MItem> =
+        items.filter { it.uri.isNotEmpty() && it.name.isNotEmpty() }.take(RADIO_SHORTCUTS)
+
+    /** Angeheftete Sender je Display (SharedPreferences, je card_id) – wie homeii_radio_shortcuts im Browser. */
+    fun pinsFromJson(s: String?): List<MItem> = try {
+        val a = JSONArray(s ?: "[]")
+        radioShortcuts((0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { o ->
+            MItem("", "", str(o, "name"), "", str(o, "uri"), "radio", str(o, "image").ifEmpty { null }, false, 0.0, 0, 0) })
+    } catch (e: Exception) { emptyList() }
+
+    fun pinsToJson(l: List<MItem>): String = JSONArray().apply {
+        l.forEach { m -> put(JSONObject().put("uri", m.uri).put("name", m.name).apply { m.image?.let { put("image", it) } }) }
+    }.toString()
+
+    /** Anheften/Lösen: vorhandener Sender (gleiche URI) fliegt raus, neuer kommt hinten dran; null = schon 5 angeheftet. */
+    fun togglePin(pins: List<MItem>, m: MItem): List<MItem>? = when {
+        pins.any { it.uri == m.uri } -> pins.filter { it.uri != m.uri }
+        pins.size >= RADIO_SHORTCUTS -> null
+        else -> pins + MItem("", "", m.name, "", m.uri, "radio", m.image, false, 0.0, 0, 0)
+    }
+
     /** Laufender Music-Assistant-Schlaf-Timer aus timers/get: (aktiv, Ende in ms oder null, Modus). */
     class Sleep(val enabled: Boolean, val endsAt: Long?, val mode: String)
 
@@ -405,6 +429,9 @@ object HomeiiFlow {
         "t_audiobook" to mapOf("en" to "Audiobooks", "de" to "Hörbücher", "fr" to "Livres audio", "nl" to "Luisterboeken", "es" to "Audiolibros", "it" to "Audiolibri", "pl" to "Audiobooki", "sk" to "Audioknihy"),
         "play_add" to mapOf("en" to "Add to queue", "de" to "Hinten anfügen", "fr" to "Ajouter à la file", "nl" to "Achteraan toevoegen", "es" to "Añadir a la cola", "it" to "Aggiungi alla coda", "pl" to "Dodaj do kolejki", "sk" to "Pridať na koniec"),
         "play_replace" to mapOf("en" to "Replace queue", "de" to "Warteschlange ersetzen", "fr" to "Remplacer la file", "nl" to "Wachtrij vervangen", "es" to "Reemplazar cola", "it" to "Sostituisci coda", "pl" to "Zastąp kolejkę", "sk" to "Nahradiť poradie"),
+        "pin_radio" to mapOf("en" to "Pin to radio shortcuts", "de" to "An Radio-Schnellwahl anheften", "fr" to "Épingler aux raccourcis radio", "nl" to "Vastzetten in radiosnelkeuze", "es" to "Fijar en accesos rápidos de radio", "it" to "Fissa nelle scorciatoie radio", "pl" to "Przypnij do skrótów radia", "sk" to "Pripnúť do rýchlej voľby rádia"),
+        "unpin_radio" to mapOf("en" to "Remove from radio shortcuts", "de" to "Von Radio-Schnellwahl lösen", "fr" to "Retirer des raccourcis radio", "nl" to "Losmaken uit radiosnelkeuze", "es" to "Quitar de accesos rápidos de radio", "it" to "Rimuovi dalle scorciatoie radio", "pl" to "Odepnij od skrótów radia", "sk" to "Odopnúť z rýchlej voľby rádia"),
+        "pins_full" to mapOf("en" to "Radio shortcuts are full (5)", "de" to "Radio-Schnellwahl ist voll (5)", "fr" to "Raccourcis radio complets (5)", "nl" to "Radiosnelkeuze is vol (5)", "es" to "Accesos rápidos de radio llenos (5)", "it" to "Scorciatoie radio piene (5)", "pl" to "Skróty radia są pełne (5)", "sk" to "Rýchla voľba rádia je plná (5)"),
         "radio_mode" to mapOf("en" to "Start radio", "de" to "Radio starten", "fr" to "Lancer la radio", "nl" to "Radio starten", "es" to "Iniciar radio", "it" to "Avvia radio", "pl" to "Uruchom radio", "sk" to "Spustiť rádio"),
         "fav_add" to mapOf("en" to "Add to favorites", "de" to "Zu Favoriten", "fr" to "Ajouter aux favoris", "nl" to "Aan favorieten toevoegen", "es" to "Añadir a favoritos", "it" to "Aggiungi ai preferiti", "pl" to "Dodaj do ulubionych", "sk" to "Pridať k obľúbeným"),
         "fav_remove" to mapOf("en" to "Remove from favorites", "de" to "Aus Favoriten entfernen", "fr" to "Retirer des favoris", "nl" to "Uit favorieten verwijderen", "es" to "Quitar de favoritos", "it" to "Rimuovi dai preferiti", "pl" to "Usuń z ulubionych", "sk" to "Odstrániť z obľúbených"),

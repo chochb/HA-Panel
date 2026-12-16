@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.4b6
+
+Beta. Works with integration 3.1.2 and later; integration 3.1.3b5 stops reporting the radio shortcuts as unsupported.
+
+- **HOMEii Music Flow: radio shortcuts** – with `radio_shortcuts_enabled` (on by default) a row of up to 5 stations sits above the bottom bar; tap plays the station. The card keeps its pinned stations in the browser, which a wall display cannot read, so each display keeps its own pins: long-press a shortcut, or use the menu of a radio station in the library or search, to pin or unpin it (up to 5 per card). Without pins the row shows your radio favorites from Music Assistant; no pins and no favorites, no row.
+
 ## 3.3.4b5
 
 Beta. Works with integration 3.1.2 and later; integration 3.1.3b4 stops reporting these HOMEii options as unsupported.

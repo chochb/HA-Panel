@@ -24,12 +24,14 @@ import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.widget.BaseAdapter
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.PopupMenu
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.abs
@@ -262,18 +264,6 @@ object HomeiiFlowCard : CardType {
                     "de": "Sprachassistent in der Karte fehlt ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
                   }
                 },
-                "radio_shortcuts_enabled": {
-                  "allowed": [
-                    false
-                  ],
-                  "partial": [
-                    true
-                  ],
-                  "message": {
-                    "en": "radio shortcuts are missing (use the library radio tab) ([wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow))",
-                    "de": "Radio-Schnellwahl fehlt (Radio-Reiter der Bibliothek nutzen) ([Wiki](https://github.com/chochb/HA-Panel-Integration/wiki/HOMEii-Music-Flow.de))"
-                  }
-                },
                 "power_button_enabled": {
                   "allowed": [
                     false
@@ -502,7 +492,54 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
             watchPlayers()
             render()
             if (queue == null || screenKind == "queue") loadQueue()
+            loadRadio()
         }
+    }
+
+    /** Radio-Favoriten aus Music Assistant für die Schnellwahl (höchstens einmal pro Minute neu). */
+    private fun loadRadio() {
+        if (!card.optBoolean("radio_shortcuts_enabled", true)) return
+        if (radioPins.isNotEmpty()) { renderRadio(radioPins); return }
+        val now = System.currentTimeMillis()
+        if (now - radioLoaded < 60_000) return
+        radioLoaded = now
+        val d = JSONObject().put("media_type", "radio").put("favorite", true).put("limit", HomeiiFlow.RADIO_SHORTCUTS).put("offset", 0).put("compact", true)
+        req("library/get", d) { ok, r ->
+            if (!ok) { radioLoaded = 0L; return@req }
+            renderRadio(HomeiiFlow.radioShortcuts(HomeiiFlow.parseLibrary(r)))
+        }
+    }
+
+    private fun renderRadio(items: List<HomeiiFlow.MItem>) {
+        radioRow.removeAllViews()
+        items.forEachIndexed { i, m ->
+            radioRow.addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+                setPadding(ctx.dpi(14), 0, ctx.dpi(16), 0); minimumWidth = ctx.dpi(92)
+                background = ripple(0x1AFFFFFF, ctx.dpf(22f), 0x29FFFFFF)
+                contentDescription = m.name
+                addView(icon("mdi:radio", 18), LinearLayout.LayoutParams(-2, -2))
+                addView(text(13f, 500).apply { text = m.name; maxWidth = ctx.dpi(150) }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(6) })
+                setOnClickListener { playMedia(m, "play") }
+                setOnLongClickListener { v -> PopupMenu(ctx, v).apply {
+                    menu.add(HomeiiFlow.tr(if (radioPins.any { it.uri == m.uri }) "unpin_radio" else "pin_radio"))
+                    setOnMenuItemClickListener { togglePin(m); true }
+                }.show(); true }
+            }, LinearLayout.LayoutParams(-2, -1, 1f).apply { if (i > 0) marginStart = ctx.dpi(8) })
+        }
+        val v = if (items.isEmpty()) GONE else VISIBLE
+        if (radioScroll.visibility != v) { radioScroll.visibility = v; post { layoutMain(width, height) } }
+    }
+
+    /** Sender an-/abheften; ohne Pins zeigt die Reihe wieder die Radio-Favoriten aus Music Assistant. */
+    private fun togglePin(m: HomeiiFlow.MItem) {
+        val next = HomeiiFlow.togglePin(radioPins, m)
+        if (next == null) { Toast.makeText(ctx, HomeiiFlow.tr("pins_full"), Toast.LENGTH_SHORT).show(); return }
+        radioPins = next
+        radioPrefs.edit().apply { if (next.isEmpty()) remove(key) else putString(key, HomeiiFlow.pinsToJson(next)) }.apply()
+        radioLoaded = 0L
+        if (next.isEmpty()) renderRadio(emptyList())
+        loadRadio()
     }
 
     private fun loadQueue() {
@@ -760,6 +797,16 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
     }
     private val bar = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     private val divider = View(ctx).apply { setBackgroundColor(0x26FFFFFF) }
+    // ab 3.3.4b6: Radio-Schnellwahl (radio_shortcuts_enabled, Standard an) – das Original liest angeheftete Sender aus dem
+    // Browser-Speicher, nativ kommen bis zu 5 Radio-Favoriten aus Music Assistant
+    private val radioRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    private val radioScroll = HorizontalScrollView(ctx).apply {
+        isHorizontalScrollBarEnabled = false; isFillViewport = true; visibility = GONE
+        addView(radioRow, LayoutParams(-2, -1))
+    }
+    private var radioLoaded = 0L
+    private val radioPrefs = ctx.getSharedPreferences("homeii_radio_shortcuts", Context.MODE_PRIVATE)
+    private var radioPins: List<HomeiiFlow.MItem> = HomeiiFlow.pinsFromJson(radioPrefs.getString(key, null))
     private val chipName = text(13f, 500)
     private val chip = LinearLayout(ctx).apply {
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -821,6 +868,7 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
         }, LinearLayout.LayoutParams(0, -1, 1f))
         bar.addView(actionsBtn, LinearLayout.LayoutParams(ctx.dpi(76), ctx.dpi(56)))
         bar.addView(FrameLayout(ctx).apply { addView(chip, LayoutParams(-2, ctx.dpi(44), Gravity.CENTER)) }, LinearLayout.LayoutParams(0, -1, 1f))
+        column.addView(radioScroll, LinearLayout.LayoutParams(-1, ctx.dpi(44)).apply { topMargin = ctx.dpi(8) })
         column.addView(bar, LinearLayout.LayoutParams(-1, ctx.dpi(60)))
     }
 
@@ -830,7 +878,7 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
         val colW = minOf(w - ctx.dpi(48), ctx.dpi(620))
         val side = (w - colW) / 2
         column.setPadding(side, ctx.dpi(14), side, ctx.dpi(4))
-        val fixed = ctx.dpi(14 + 16 + 30 + 8 + 18 + 18 + 32 + 16 + 14 + 76 + 12 + 66 + 12 + 1 + 60 + 6)
+        val fixed = ctx.dpi(14 + 16 + 30 + 8 + 18 + 18 + 32 + 16 + 14 + 76 + 12 + 66 + 12 + 1 + 60 + 6 + (if (radioScroll.visibility == VISIBLE) 52 else 0))
         // ab 3.3.2b4: im Hochformat darf das Cover bis zur Spaltenbreite wachsen (vorher 62 %), Rest mittig verteilt
         val s = (h - fixed).coerceIn(ctx.dpi(96), minOf(colW, ctx.dpi(520)))
         (artBox.layoutParams as LinearLayout.LayoutParams).apply { width = s; height = s }
@@ -1924,6 +1972,8 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
         if (m.type != "radio" || m.uri.isNotEmpty()) opts += HomeiiFlow.tr(if (m.favorite) "fav_remove" else "fav_add") to {
             req("favorites/set", JSONObject().put("favorite", !m.favorite).put("uri", m.uri)) { ok, _ -> if (ok) { if (mStack.isEmpty()) reloadMediaRoot() else loadDetail() } }
         }
+        if (m.type == "radio" && m.uri.isNotEmpty() && card.optBoolean("radio_shortcuts_enabled", true))
+            opts += HomeiiFlow.tr(if (radioPins.any { it.uri == m.uri }) "unpin_radio" else "pin_radio") to { togglePin(m) }
         opts.forEachIndexed { i, (l, _) -> pm.menu.add(0, i, i, l) }
         pm.setOnMenuItemClickListener { mi -> opts[mi.itemId].second(); true }
         pm.show()
