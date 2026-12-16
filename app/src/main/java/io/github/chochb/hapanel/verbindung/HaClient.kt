@@ -108,6 +108,7 @@ class HaClient(
     /** offene Dashboard-Abfragen: id → url_path; resolveReqs = Strategie-Dashboards über die Integration (ab 2.35) */
     private val layoutReqs = HashMap<Int, String>()
     private val resolveReqs = HashMap<Int, String>()
+    private val resolveStored = HashMap<Int, JSONObject>()
     private val callbacks = HashMap<Int, (Boolean, JSONObject) -> Unit>()
     private val eventHandlers = HashMap<Int, (JSONObject) -> Unit>()
 
@@ -206,7 +207,7 @@ class HaClient(
                 authRetried = false
                 backoffMs = 1000L
                 entitySubId = -1
-                callbacks.clear(); eventHandlers.clear(); layoutReqs.clear(); resolveReqs.clear(); viaHubMsgs.clear(); viaHub = null
+                callbacks.clear(); eventHandlers.clear(); layoutReqs.clear(); resolveReqs.clear(); resolveStored.clear(); viaHubMsgs.clear(); viaHub = null
                 // Zusatz-Abos legen die Panels nach dem Verbinden neu an (resubscribe), alte Marken gelten nicht mehr
                 extraSubId = -1; extra.clear(); watchTokens.clear(); firstWaiters.clear(); main.removeCallbacks(syncExtras)
                 listener.onConnection(I18n.s(R.string.conn_ok), true)
@@ -257,14 +258,19 @@ class HaClient(
                     val res = msg.optJSONObject("result")
                     val code = msg.optJSONObject("error")?.optString("code")
                     // Strategie-Dashboard (nur {strategy}) oder Standard ohne Konfig (= Übersicht): Integration rechnet es aus
-                    if (ok && res != null && needsResolve(res)) resolveLayout(path)
+                    if (ok && res != null && DashResolve.strategy(res)) resolveLayout(path)
+                    else if (ok && res != null && DashResolve.grafit(res)) resolveLayout(path, res)
                     else if (!ok && code == "config_not_found") resolveLayout(path)
                     else if (ok) res?.let { CardMod.normalizeUix(it); listener.onLayout(it) }
                     else listener.onError("Dashboard: ${msg.optJSONObject("error")?.optString("message")}")
                 } else if (resolveReqs.containsKey(id)) {
                     resolveReqs.remove(id)
+                    val stored = resolveStored.remove(id)
                     if (ok) msg.optJSONObject("result")?.optJSONObject("config")?.let { CardMod.normalizeUix(it); listener.onLayout(it) }
-                    else listener.onError("Dashboard: ${msg.optJSONObject("error")?.optString("message")}")
+                    else if (stored != null) {
+                        AppLog.add("Grafit-Karten: Integration ohne Ergebnis (${msg.optJSONObject("error")?.optString("message")})")
+                        CardMod.normalizeUix(stored); listener.onLayout(stored)
+                    } else listener.onError("Dashboard: ${msg.optJSONObject("error")?.optString("message")}")
                 } else if (ok && predCalls.remove(id) != null) {
                 } else if (failedSub) {
                     listener.onSubscriptionFailed(id, msg.optJSONObject("error") ?: JSONObject())
@@ -449,24 +455,13 @@ class HaClient(
         s.send(JSONObject().put("id", id).put("type", "lovelace/config").put("url_path", p).toString())
     }
 
-    /** Strategie auf Dashboard-, Ansichts- oder Abschnittsebene (automatische Ansichten/Abschnitte, ab 2.35b2). */
-    private fun needsResolve(cfg: JSONObject): Boolean {
-        if (cfg.has("strategy") && !cfg.has("views")) return true
-        val views = cfg.optJSONArray("views") ?: return false
-        for (i in 0 until views.length()) {
-            val v = views.optJSONObject(i) ?: continue
-            if (v.has("strategy")) return true
-            val secs = v.optJSONArray("sections") ?: continue
-            for (j in 0 until secs.length()) if (secs.optJSONObject(j)?.has("strategy") == true) return true
-        }
-        return false
-    }
-
-    /** Automatisches Dashboard (Strategie): die Integration führt die Strategie aus und liefert fertige Ansichten (ab 1.4.0). */
-    private fun resolveLayout(urlPath: String) {
+    /** Automatisches Dashboard (Strategie): die Integration führt die Strategie aus und liefert fertige Ansichten (ab 1.4.0).
+     *  [stored] = gespeicherte Konfiguration, falls die Integration scheitert (normale Dashboards mit Grafit-Karten, ab 3.3.4b3). */
+    private fun resolveLayout(urlPath: String, stored: JSONObject? = null) {
         val s = ws ?: return
         val id = nextId++
         resolveReqs[id] = urlPath
+        if (stored != null) resolveStored[id] = stored
         s.send(JSONObject().put("id", id).put("type", "hapanel/dashboard/resolve").put("url_path", urlPath).put("language", I18n.lang).toString())
     }
 

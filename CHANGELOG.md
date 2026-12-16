@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.4b3
+
+Beta. Grafit cards in normal dashboards need integration 3.1.3b2 or later; everything else works with integration 3.1.2 and later.
+
+- **Grafit cards placed by hand in a normal dashboard are drawn** ([Int#55](https://github.com/chochb/HA-Panel-Integration/issues/55)): until now the app drew Grafit cards only in dashboards built by a strategy. A normal dashboard that contains a Grafit card (`custom:grafit-room`, `-card`, `-glance`, `-media`, `-key`, `-cameras`, also inside stacks or `grafit-columns`) is now loaded through the integration, which computes the cards' content like in the Grafit dashboard. With an older integration, or if the integration cannot compute the cards, the dashboard shows as before.
+
 ## 3.3.4b2
 
 Beta. Works with integration 3.1.2 and later.
