@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "3.3.4b2", "date": "2026-12-16", "kind": "card", "type": "tile", "text": "Timer finished pulse from the timer state (active to idle at finishes_at) instead of subscribe_events timer.finished, which non-admin users may not subscribe to (HA-Panel#62); refused subscriptions (unauthorized) are not retried"},
     {"version": "3.3.3b2", "date": "2026-12-15", "kind": "app", "type": "settings_access", "text": "New policy always_pin: settings only after the PIN, also while connected (Int#54)"},
     {"version": "3.3.3b1", "date": "2026-12-15", "kind": "heading-badge", "type": "entity", "text": "Timestamp states (sensor device_class timestamp, input_datetime …) relative like state-display instead of the full date"},
     {"version": "3.3.3b1", "date": "2026-12-15", "kind": "app", "type": "state-content", "text": "state_content timestamp attributes per domain like state-display TIMESTAMP_DOMAIN_CONTENTS: calendar start_time/end_time, input_datetime timestamp, sun next_* relative (capitalized), timer finishes_at as date and time (Integration #50)"},

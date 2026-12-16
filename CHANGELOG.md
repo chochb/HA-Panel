@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.4b2
+
+Beta. Works with integration 3.1.2 and later.
+
+- **Tile card with a timer: no more "Unauthorized"** ([#62](https://github.com/chochb/HA-Panel/issues/62)): the tile subscribed to the `timer.finished` event, which Home Assistant does not allow for non-admin users such as the display user; the display retried every 10 s and then showed "Unauthorized". The pulse at the end of a timer now follows the timer's own state (active → idle at `finishes_at`). A subscription Home Assistant refuses for lack of permission is no longer retried.
+
 ## 3.3.4b1
 
 Beta. Works with integration 3.1.2 and later.

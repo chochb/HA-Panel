@@ -187,16 +187,24 @@ object TileCard : CardType {
             root.addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
         }
 
-        // hui-tile-card: Timer abgelaufen → Symbol pulsiert zweimal 0,5 s nach --error-color (timer-finished-pulse)
-        if (Ha.domain(id) == "timer") p.subscription { c ->
-            c.subscribe(org.json.JSONObject().put("type", "subscribe_events").put("event_type", "timer.finished")) { ev ->
-                if (ev.optJSONObject("data")?.optString("entity_id") != id) return@subscribe
-                val base = icon.currentTextColor
-                val err = Theme.color("error-color", 0xFFDB4437.toInt())
-                android.animation.ValueAnimator.ofArgb(base, err, base).apply {
-                    duration = 500; repeatCount = 1; interpolator = android.view.animation.AccelerateDecelerateInterpolator()
-                    addUpdateListener { a -> val c2 = a.animatedValue as Int; icon.setTextColor(c2); if (iconInteractive) iconBg.setColor(HaUi.mul(c2, 0.2f)); icon.invalidate() }
-                    start()
+        // hui-tile-card: Timer abgelaufen → Symbol pulsiert zweimal 0,5 s nach --error-color (timer-finished-pulse).
+        // ab 3.3.4b2 aus dem Zustand des Timers statt subscribe_events timer.finished: das darf der Display-Benutzer
+        // (kein Admin) nicht abonnieren, HA antwortete „Unauthorized“ (HA-Panel#62)
+        if (Ha.domain(id) == "timer") {
+            val fin = TimerFinish()
+            p.bind(id) {
+                val st = p.state(id) ?: return@bind
+                val until = if (st.state == "active") HaTime.parseMs(st.attrs.optString("finishes_at").takeIf { it.isNotEmpty() && it != "null" }) else null
+                if (!fin.update(st.state, until, (st.lc * 1000).toLong())) return@bind
+                // nach der Zustandsbindung unten (Farbe für idle) starten
+                icon.post {
+                    val base = icon.currentTextColor
+                    val err = Theme.color("error-color", 0xFFDB4437.toInt())
+                    android.animation.ValueAnimator.ofArgb(base, err, base).apply {
+                        duration = 500; repeatCount = 1; interpolator = android.view.animation.AccelerateDecelerateInterpolator()
+                        addUpdateListener { a -> val c2 = a.animatedValue as Int; icon.setTextColor(c2); if (iconInteractive) iconBg.setColor(HaUi.mul(c2, 0.2f)); icon.invalidate() }
+                        start()
+                    }
                 }
             }
         }
