@@ -3,6 +3,13 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.5b5
+
+Beta on top of 3.3.5b4. Works with integration 3.1.2 and later.
+
+- **adb fallback works in a crash loop** ([#64](https://github.com/chochb/HA-Panel/issues/64)): the fallback that switches adb back on after 30 minutes without Home Assistant could never fire while the app crashed again and again as home screen, because every start pushed its timer back by 5 minutes. The timer is now only set once (and after a boot or update), and when the app keeps crashing the fallback is checked right away.
+- **Crash loop no longer ends in a black screen**: if the app still crashes after its own restarts and the safe mode, it now hands the crash to Android instead of quietly ending itself. Android then releases the home screen choice, so the Shelly interface (or the launcher) comes back. To use HA Panel again afterwards, reconnect the display from the integration.
+
 ## 3.3.5b4
 
 Beta on top of 3.3.5b3. Works with integration 3.1.2 and later; the integration's dashboard check knows the new confirmation labels from 3.1.4b5.

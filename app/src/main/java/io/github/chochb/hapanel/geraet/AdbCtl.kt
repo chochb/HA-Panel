@@ -17,7 +17,8 @@ import java.io.File
  *
  * Die Integration schaltet über die bestehende HA-Verbindung (Auftrag set_adb), kein eigener Server am Display.
  * Recht WRITE_SECURE_SETTINGS vergibt die Integration per „pm grant“ (START_RIGHTS). Rückfall: AdbGuardReceiver läuft in
- * eigenem Prozess (:guard) und schaltet adb ein, wenn die App HA seit über 30 min nicht erreicht hat.
+ * eigenem Prozess (:guard) und schaltet adb ein, wenn die App HA seit über 30 min nicht erreicht hat. Ab 3.3.5b5 prüft
+ * auch der Absturz-Handler bei erschöpftem Budget sofort ([CrashRestart]).
  */
 object AdbCtl {
     private const val PERM = "android.permission.WRITE_SECURE_SETTINGS"
@@ -40,15 +41,26 @@ object AdbCtl {
         try { val f = File(ctx.filesDir, SEEN); if (!f.exists()) f.createNewFile(); f.setLastModified(System.currentTimeMillis()) } catch (_: Exception) {}
     }
 
-    /** Prüfung alle 15 min (nach Neustart und Update neu planen: MainActivity, AutostartReceiver). */
+    /** Prüfung alle 15 min (nach Neustart und Update neu planen: AutostartReceiver). */
     fun schedule(ctx: Context) {
         try {
             val am = ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-            val pi = PendingIntent.getBroadcast(ctx, 47, Intent(ctx, AdbGuardReceiver::class.java),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            am.setInexactRepeating(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + 5 * 60_000L, 15 * 60_000L, pi)
+            am.setInexactRepeating(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + 5 * 60_000L, 15 * 60_000L,
+                guardIntent(ctx, PendingIntent.FLAG_UPDATE_CURRENT) ?: return)
         } catch (_: Exception) {}
     }
+
+    /**
+     * ab 3.3.5b5 (#64): vom App-Start nur planen, wenn noch kein Wecker steht. Bisher stellte jeder Start den Wecker neu
+     * auf „jetzt + 5 min“ – in einer Absturzschleife (HA Panel als Startbildschirm, Neustart alle paar Sekunden) kam
+     * der Rückfall so nie dran und adb blieb aus.
+     */
+    fun scheduleIfMissing(ctx: Context) {
+        if (guardIntent(ctx, PendingIntent.FLAG_NO_CREATE) == null) schedule(ctx)
+    }
+
+    private fun guardIntent(ctx: Context, flag: Int): PendingIntent? =
+        PendingIntent.getBroadcast(ctx, 47, Intent(ctx, AdbGuardReceiver::class.java), flag or PendingIntent.FLAG_IMMUTABLE)
 
     /** Ab 2.11 (HP-088): Stargate-Modus – Shelly-App ist Startbildschirm, HA Panel ruht; adb bleibt an (Rückweg). */
     fun stargate(ctx: Context) = File(ctx.filesDir, STARGATE).exists()

@@ -85,7 +85,7 @@ class MainActivity : Activity(), HaClient.Listener {
             Autostart.startService(this)
         }
         handler.postDelayed(statsTick, 15_000)
-        AdbCtl.schedule(this)
+        AdbCtl.scheduleIfMissing(this)  // ab 3.3.5b5 (#64): nicht bei jedem Start neu stellen
         DeviceReboot.afterBoot(this)
         Screen.attach(this)
         SettingsLock.attach(this)

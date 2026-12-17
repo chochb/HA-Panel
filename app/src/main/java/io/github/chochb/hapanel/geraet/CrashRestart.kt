@@ -13,6 +13,11 @@ import kotlin.system.exitProcess
  * AlarmManager den Start der Oberfläche in [DELAY_MS] und beendet dann den Prozess wie bisher. Dashboard, Sensoren,
  * Relais und Tasten sind so nach wenigen Sekunden wieder da. Höchstens [MAX] Neustarts in [WINDOW_MS], damit ein
  * Fehler beim Start keine Schleife erzeugt (danach greift nur noch der Wächter in [AutostartService]).
+ *
+ * Ab 3.3.5b5 (#64): Hilft auch der sichere Modus nicht, geht der Absturz an Android (Standard-Handler) statt stumm
+ * killProcess. Android zählt ihn dann als Absturz und gibt bei einem abstürzenden Startbildschirm die Startbildschirm-
+ * Wahl frei (AppErrors: home process ohne FLAG_SYSTEM → clearPackagePreferredActivities), sodass z. B. Shelly Stargate
+ * wieder vorn ist statt eines schwarzen Bildschirms. Vorher wird der adb-Rückfall sofort geprüft.
  */
 object CrashRestart {
     const val DELAY_MS = 2_000L
@@ -37,7 +42,7 @@ object CrashRestart {
         }
     }
 
-    /** true, wenn der Absturz übernommen ist (Autostart an): dann ohne System-Dialog beenden. */
+    /** true, wenn der Absturz übernommen ist (Neustart geplant): dann ohne System-Dialog beenden; false = an Android. */
     private fun onCrash(ctx: Context, t: Thread, e: Throwable): Boolean {
         Log.e("HaPanelLog", "Absturz", e)
         // ab 3.1b6: Stacktrace für den Diagnose-Download sichern (auch ohne Autostart)
@@ -57,7 +62,11 @@ object CrashRestart {
         val safe = !ok && !SafeMode.active(ctx)
         if (safe) SafeMode.enter(ctx, e)
         AppLog.add("Absturz: ${e.javaClass.simpleName}: ${e.message} – ${when { ok -> "Neustart in ${DELAY_MS / 1000} s"; safe -> "Neustart im sicheren Modus"; else -> "kein Neustart ($MAX in 5 min)" }}")
-        if (!ok && !safe) return true
+        if (!ok && !safe) {
+            // ab 3.3.5b5 (#64): adb-Rückfall nicht erst per Wecker (der kam in der Schleife nie dran), dann an Android
+            try { AdbCtl.guard(ctx) } catch (_: Throwable) {}
+            return false
+        }
         val pi = PendingIntent.getActivity(ctx, 4712,
             Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
             PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE)
