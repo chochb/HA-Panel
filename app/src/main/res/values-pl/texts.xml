@@ -205,4 +205,9 @@
     <string name="card_error" formatted="false">"Nie można wyświetlić karty: %1$s"</string>
     <string name="safe_mode_text" formatted="false">"Tryb awaryjny\n\nHA Panel kilka razy uległ awarii podczas wyświetlania pulpitu „%1$s” i uruchamia się teraz bez niego. Wyświetlacz pozostaje połączony z Home Assistant, błąd widać tam w Ustawienia › Naprawy.\n\nPopraw lub zmień pulpit w Home Assistant – HA Panel wczyta go wtedy ponownie automatycznie."</string>
     <string name="safe_mode_retry" formatted="false">"Wczytaj pulpit ponownie"</string>
+    <string name="pf_need_source" formatted="false">"Należy podać co najmniej jedną encję dla baterii, sieci lub fotowoltaiki"</string>
+    <string name="pf_outdated" formatted="false">"Przestarzała konfiguracja: zastąp individual1 i individual2 listą individual"</string>
+    <string name="pf_energy_dashboard" formatted="false">"Przejdź do panelu energii"</string>
+    <string name="pf_power_outage" formatted="false">"Brak\nprądu"</string>
+    <string name="pf_low_carbon" formatted="false">"Niskoemisyjne"</string>
 </resources>

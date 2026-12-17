@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.5b6
+
+Beta on top of 3.3.5b5. Works with integration 3.1.2 and later.
+
+- **Power Flow Card Plus native** ([#67](https://github.com/chochb/HA-Panel/issues/67)): `custom:power-flow-card-plus` (flixlix) is drawn by the app, with live power in W/kW from any sensors like the original 0.6: grid (one entity with sign or separate import/export, power outage with generator), solar, battery with state of charge, home (calculated or own sensor, `subtract_individual`), low-carbon circle, up to four devices (sorted, two below 359 dp unless `allow_layout_break`), auxiliary circle, secondary info from an entity or a template, flows split in the order of the HA energy dashboard (`topology` standard, battery hub, isolated battery), moving dots with the original speed models, zero-line modes, colours, decimals and thresholds, tap/hold/double tap per circle and value, buttons and dashboard links. Not applied: `style_ha_card`/`style_card_content` (CSS) and `full_size`.
+
 ## 3.3.5b5
 
 Beta on top of 3.3.5b4. Works with integration 3.1.2 and later.

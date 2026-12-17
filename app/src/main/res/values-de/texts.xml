@@ -205,4 +205,9 @@
     <string name="card_error" formatted="false">"Karte konnte nicht angezeigt werden: %1$s"</string>
     <string name="safe_mode_text" formatted="false">"Sicherer Modus\n\nHA Panel ist beim Anzeigen des Dashboards „%1$s“ mehrfach abgestürzt und startet jetzt ohne Dashboard. Das Display bleibt mit Home Assistant verbunden, der Fehler steht dort unter Einstellungen › Reparaturen.\n\nDashboard in Home Assistant korrigieren oder wechseln – HA Panel lädt es dann von selbst neu."</string>
     <string name="safe_mode_retry" formatted="false">"Dashboard erneut laden"</string>
+    <string name="pf_need_source" formatted="false">"Mindestens eine Entität für Akku, Netz oder Solar muss angegeben sein"</string>
+    <string name="pf_outdated" formatted="false">"Veraltete Konfiguration: individual1 und individual2 durch die Liste individual ersetzen"</string>
+    <string name="pf_energy_dashboard" formatted="false">"Zum Energie-Dashboard"</string>
+    <string name="pf_power_outage" formatted="false">"Strom-\nausfall"</string>
+    <string name="pf_low_carbon" formatted="false">"CO2-arm"</string>
 </resources>

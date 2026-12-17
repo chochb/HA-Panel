@@ -205,4 +205,9 @@
     <string name="card_error" formatted="false">"Kartu nebolo možné zobraziť: %1$s"</string>
     <string name="safe_mode_text" formatted="false">"Núdzový režim\n\nHA Panel pri zobrazení dashboardu „%1$s“ viackrát spadol a teraz sa spúšťa bez neho. Displej zostáva pripojený k Home Assistant, chyba je tam v Nastavenia › Opravy.\n\nOpravte alebo zmeňte dashboard v Home Assistant – HA Panel ho potom znova načíta automaticky."</string>
     <string name="safe_mode_retry" formatted="false">"Znova načítať dashboard"</string>
+    <string name="pf_need_source" formatted="false">"Musí byť zadaná aspoň jedna entita pre batériu, sieť alebo solár"</string>
+    <string name="pf_outdated" formatted="false">"Zastaraná konfigurácia: nahraďte individual1 a individual2 zoznamom individual"</string>
+    <string name="pf_energy_dashboard" formatted="false">"Prejsť na energetický panel"</string>
+    <string name="pf_power_outage" formatted="false">"Výpadok\nprúdu"</string>
+    <string name="pf_low_carbon" formatted="false">"Nízkouhlíkové"</string>
 </resources>

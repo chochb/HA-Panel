@@ -205,4 +205,9 @@
     <string name="card_error" formatted="false">"Impossible d’afficher la carte : %1$s"</string>
     <string name="safe_mode_text" formatted="false">"Mode sans échec\n\nHA Panel a planté plusieurs fois en affichant le tableau de bord « %1$s » et démarre maintenant sans lui. L’écran reste connecté à Home Assistant, l’erreur y figure sous Paramètres › Réparations.\n\nCorrigez ou changez le tableau de bord dans Home Assistant – HA Panel le recharge alors automatiquement."</string>
     <string name="safe_mode_retry" formatted="false">"Recharger le tableau de bord"</string>
+    <string name="pf_need_source" formatted="false">"Au moins une entité pour la batterie, le réseau ou le solaire doit être définie"</string>
+    <string name="pf_outdated" formatted="false">"Configuration obsolète : remplacez individual1 et individual2 par la liste individual"</string>
+    <string name="pf_energy_dashboard" formatted="false">"Aller au tableau de bord énergie"</string>
+    <string name="pf_power_outage" formatted="false">"Panne de\ncourant"</string>
+    <string name="pf_low_carbon" formatted="false">"Bas carbone"</string>
 </resources>

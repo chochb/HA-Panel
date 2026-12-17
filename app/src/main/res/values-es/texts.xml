@@ -205,4 +205,9 @@
     <string name="card_error" formatted="false">"No se pudo mostrar la tarjeta: %1$s"</string>
     <string name="safe_mode_text" formatted="false">"Modo seguro\n\nHA Panel se ha cerrado varias veces al mostrar el panel «%1$s» y ahora arranca sin él. La pantalla sigue conectada a Home Assistant; el error aparece allí en Ajustes › Reparaciones.\n\nCorrige o cambia el panel en Home Assistant y HA Panel lo volverá a cargar automáticamente."</string>
     <string name="safe_mode_retry" formatted="false">"Volver a cargar el panel"</string>
+    <string name="pf_need_source" formatted="false">"Debe definirse al menos una entidad para batería, red o solar"</string>
+    <string name="pf_outdated" formatted="false">"Configuración obsoleta: sustituye individual1 e individual2 por la lista individual"</string>
+    <string name="pf_energy_dashboard" formatted="false">"Ir al panel de energía"</string>
+    <string name="pf_power_outage" formatted="false">"Corte de\nluz"</string>
+    <string name="pf_low_carbon" formatted="false">"Bajo en carbono"</string>
 </resources>

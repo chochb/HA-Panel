@@ -205,4 +205,9 @@
     <string name="card_error" formatted="false">"Impossibile mostrare la scheda: %1$s"</string>
     <string name="safe_mode_text" formatted="false">"Modalità provvisoria\n\nHA Panel si è chiuso più volte mostrando la dashboard “%1$s” e ora si avvia senza. Il display resta connesso a Home Assistant, l’errore è indicato lì in Impostazioni › Riparazioni.\n\nCorreggi o cambia la dashboard in Home Assistant: HA Panel la ricaricherà automaticamente."</string>
     <string name="safe_mode_retry" formatted="false">"Ricarica la dashboard"</string>
+    <string name="pf_need_source" formatted="false">"Deve essere definita almeno un\'entità per batteria, rete o solare"</string>
+    <string name="pf_outdated" formatted="false">"Configurazione obsoleta: sostituisci individual1 e individual2 con l\'elenco individual"</string>
+    <string name="pf_energy_dashboard" formatted="false">"Vai alla dashboard energia"</string>
+    <string name="pf_power_outage" formatted="false">"Black-\nout"</string>
+    <string name="pf_low_carbon" formatted="false">"A basse emissioni"</string>
 </resources>

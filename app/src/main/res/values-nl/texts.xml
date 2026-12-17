@@ -205,4 +205,9 @@
     <string name="card_error" formatted="false">"Kaart kon niet worden weergegeven: %1$s"</string>
     <string name="safe_mode_text" formatted="false">"Veilige modus\n\nHA Panel is meerdere keren gecrasht bij het tonen van het dashboard ‘%1$s’ en start nu zonder dashboard. Het scherm blijft verbonden met Home Assistant, de fout staat daar onder Instellingen › Reparaties.\n\nCorrigeer of wissel het dashboard in Home Assistant – HA Panel laadt het dan automatisch opnieuw."</string>
     <string name="safe_mode_retry" formatted="false">"Dashboard opnieuw laden"</string>
+    <string name="pf_need_source" formatted="false">"Er moet minstens één entiteit voor batterij, net of zon zijn opgegeven"</string>
+    <string name="pf_outdated" formatted="false">"Verouderde configuratie: vervang individual1 en individual2 door de lijst individual"</string>
+    <string name="pf_energy_dashboard" formatted="false">"Naar het energiedashboard"</string>
+    <string name="pf_power_outage" formatted="false">"Stroom-\nstoring"</string>
+    <string name="pf_low_carbon" formatted="false">"Koolstofarm"</string>
 </resources>

@@ -205,4 +205,9 @@
     <string name="card_error" formatted="false">"Card could not be displayed: %1$s"</string>
     <string name="safe_mode_text" formatted="false">"Safe mode\n\nHA Panel crashed several times while showing the dashboard “%1$s” and now starts without it. The display stays connected to Home Assistant, the error is listed under Settings › Repairs there.\n\nFix or change the dashboard in Home Assistant – HA Panel then loads it again automatically."</string>
     <string name="safe_mode_retry" formatted="false">"Load dashboard again"</string>
+    <string name="pf_need_source" formatted="false">"At least one entity for battery, grid or solar must be defined"</string>
+    <string name="pf_outdated" formatted="false">"Outdated configuration: replace individual1 and individual2 with the individual list"</string>
+    <string name="pf_energy_dashboard" formatted="false">"Go to the energy dashboard"</string>
+    <string name="pf_power_outage" formatted="false">"Power\nOutage"</string>
+    <string name="pf_low_carbon" formatted="false">"Low-carbon"</string>
 </resources>
