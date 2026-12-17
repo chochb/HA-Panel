@@ -159,12 +159,12 @@ class HaDialog(private val ctx: android.app.Activity, title: String, subtitle: S
             setOnEditorActionListener { v, id, _ -> KeyboardOut.done(v as android.widget.EditText, id) }
         }
 
-        /** dialog-box (Bestätigung): Titel, Text, Abbrechen + Bestätigen (danger = Warnfarbe). */
-        fun confirm(act: android.app.Activity, title: String?, text: String, confirmText: String, danger: Boolean = false, onConfirm: () -> Unit) {
+        /** dialog-box (Bestätigung): Titel, Text, Abbrechen + Bestätigen (danger = Warnfarbe); dismissText = eigene Abbrechen-Beschriftung. */
+        fun confirm(act: android.app.Activity, title: String?, text: String, confirmText: String, danger: Boolean = false, dismissText: String? = null, onConfirm: () -> Unit) {
             val d = HaDialog(act, title ?: "")
             d.content.setPadding(act.space(6), act.space(4), act.space(6), 0)
             d.content.addView(d.text(text))
-            d.footerAction(I18n.s(R.string.cancel), false) { d.dismiss() }
+            d.footerAction(dismissText ?: I18n.s(R.string.cancel), false) { d.dismiss() }
             d.footerAction(confirmText, true, danger) { d.dismiss(); onConfirm() }
             d.show()
         }

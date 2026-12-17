@@ -191,7 +191,10 @@ class Panel(val act: MainActivity) : StateSource {
         val c = action?.opt("confirmation")
         if (c == null || c == false || c == JSONObject.NULL) { f(); return }
         val o = c as? JSONObject
+        // HA ConfirmationRestrictionConfig: title, text, confirm_text, dismiss_text (#66)
         HaDialog.confirm(act, o?.optString("title")?.ifEmpty { null },
-            o?.optString("text")?.ifEmpty { null } ?: I18n.s(R.string.confirm_action), I18n.s(R.string.yes)) { f() }
+            o?.optString("text")?.ifEmpty { null } ?: I18n.s(R.string.confirm_action),
+            o?.optString("confirm_text")?.ifEmpty { null } ?: I18n.s(R.string.yes),
+            dismissText = o?.optString("dismiss_text")?.ifEmpty { null }) { f() }
     }
 }

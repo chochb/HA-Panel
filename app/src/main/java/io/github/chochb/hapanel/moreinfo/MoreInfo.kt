@@ -40,6 +40,9 @@ object MoreInfo {
     private val NEW = setOf("alarm_control_panel", "cover", "climate", "conversation", "fan", "humidifier", "input_boolean",
         "lawn_mower", "light", "lock", "siren", "script", "switch", "timer", "vacuum", "valve", "water_heater", "weather", "media_player")
 
+    /** HA DOMAINS_HIDE_DEFAULT_MORE_INFO: keine Attributliste. */
+    private val HIDE_DEFAULT = setOf("input_number", "input_select", "input_text", "number", "scene", "select", "text", "update")
+
     /** HA DOMAINS_WITH_MORE_INFO: Verlauf/Aktivität nicht im Info-Teil, sondern über die Verlauf-Taste im Kopf. */
     private val HISTORY_BUTTON = setOf("alarm_control_panel", "automation", "calendar", "camera", "climate", "configurator",
         "conversation", "counter", "cover", "date", "datetime", "fan", "group", "humidifier", "image", "input_boolean",
@@ -327,13 +330,21 @@ object MoreInfo {
             "lock" -> { MoreInfoDomains.lock(p, id, content); attributes(p, id, content); return }
             "vacuum" -> { MoreInfoDomains.vacuum(p, id, content); attributes(p, id, content); return }
             "counter" -> { MoreInfoDomains.counter(p, id, content); attributes(p, id, content); return }
+            "input_datetime", "date", "time", "datetime" -> { MoreInfoDomains.dateTime(p, id, content); attributes(p, id, content); return }
             "script" -> { MoreInfoDomains.script(p, id, content); attributes(p, id, content); return }
         }
         val feats = when (d) {
             "cover" -> listOf("cover-open-close", "cover-position")
             "climate" -> listOf("target-temperature", "climate-hvac-modes")
             "media_player" -> listOf("media-player-playback", "media-player-volume-slider")
-            "fan", "humidifier", "valve", "lock" -> listOf("toggle")
+            "fan", "valve", "lock" -> listOf("toggle")
+            // ab 3.3.5b2 (#66): Bedienung wie HA-Dialoge über vorhandene Kachel-Funktionen
+            "humidifier" -> listOf("humidifier-toggle", "target-humidity", "humidifier-modes")
+            "water_heater" -> listOf("target-temperature", "water-heater-operation-modes")
+            "alarm_control_panel" -> listOf("alarm-modes")
+            "lawn_mower" -> listOf("lawn-mower-commands")
+            "timer" -> listOf("timer-actions")
+            "update" -> listOf("update-actions")
             "script" -> listOf("toggle")
             else -> emptyList()
         }
@@ -342,7 +353,7 @@ object MoreInfo {
                 content.addView(it, LinearLayout.LayoutParams(MATCH, ctx.dpi(52)).apply { topMargin = ctx.dpi(14) })
             }
         }
-        attributes(p, id, content)
+        if (d !in HIDE_DEFAULT) attributes(p, id, content)
     }
 
     /** ha-more-info-state-header: Zustand 36 px, darunter „vor x Minuten“ (16 medium). */

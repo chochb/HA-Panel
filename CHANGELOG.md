@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.5b4
+
+Beta on top of 3.3.5b3. Works with integration 3.1.2 and later; the integration's dashboard check knows the new confirmation labels from 3.1.4b5.
+
+- **More-info dialog: date and time fields like in Home Assistant** ([#66](https://github.com/chochb/HA-Panel/issues/66)): `input_datetime`, `date`, `time` and `datetime` entities get large date and time fields below the entity row (for `input_datetime` depending on `has_date`/`has_time`); a tap opens the picker and sets the value. Until now only the small fields in the entity row of `input_datetime` could be tapped, `date`, `time` and `datetime` had no picker at all. The small fields now follow the date format of the HA profile instead of a fixed DD.MM.YYYY.
+- **More-info dialog: more controls**: alarm panels (modes), humidifiers (switch, target humidity, modes), water heaters (target temperature, operation modes), lawn mowers (commands), timers (start, pause, cancel, finish) and updates (install) show their controls instead of the state only. Number, select, text, button and scene entities show no attribute list any more, like in HA.
+- **Confirmations use their own button labels** ([#66](https://github.com/chochb/HA-Panel/issues/66)): `confirmation` in actions reads `confirm_text` and `dismiss_text` besides `title` and `text`.
+
 ## 3.3.5b3
 
 Beta on top of 3.3.5b2. Works with integration 3.1.2 and later; with integration 3.1.4b4 these findings disappear and stable displays learn that this beta solves them.

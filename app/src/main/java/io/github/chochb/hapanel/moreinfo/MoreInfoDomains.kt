@@ -223,6 +223,71 @@ object MoreInfoDomains {
 
     // ---------------------------------------------------------------- Zähler, Skript
 
+    /**
+     * more-info-input_datetime / -date / -time / -datetime: Datum- und Uhrzeitfeld wie HA (ha-date-input, ha-time-input).
+     * input_datetime zeigt die Felder je nach has_date/has_time; gesetzt über input_datetime.set_datetime bzw. date/time/datetime.set_value.
+     */
+    fun dateTime(p: Panel, id: String, into: LinearLayout) {
+        val ctx = p.act
+        val d = Ha.domain(id)
+        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        fun field() = TextView(ctx).apply {
+            haFont("l", 16f); setTextColor(C.TEXT); minHeight = ctx.dpi(48); gravity = Gravity.CENTER_VERTICAL
+            setPadding(ctx.space(4), 0, ctx.space(4), 0); background = HaDialog.fieldOf(ctx).background; isClickable = true
+        }
+        val date = field(); val time = field()
+        row.addView(date, LinearLayout.LayoutParams(0, WRAP, 1f))
+        row.addView(time, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = ctx.dpi(8) })
+        into.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dpi(8); bottomMargin = ctx.dpi(8) })
+        p.bind(id) {
+            val st = p.state(id)
+            val a = st?.attrs ?: JSONObject()
+            val zone = HaTime.zone()
+            // Aktueller Wert als lokales Datum/Uhrzeit (datetime-Zustand ist UTC → Zeitzone von HA)
+            var ld: java.time.LocalDate? = null; var lt: java.time.LocalTime? = null
+            val hasDate: Boolean; val hasTime: Boolean
+            when (d) {
+                "input_datetime" -> {
+                    hasDate = a.optBoolean("has_date", false); hasTime = a.optBoolean("has_time", false)
+                    if (a.has("year")) ld = runCatching { java.time.LocalDate.of(a.optInt("year"), a.optInt("month", 1), a.optInt("day", 1)) }.getOrNull()
+                    if (a.has("hour")) lt = runCatching { java.time.LocalTime.of(a.optInt("hour"), a.optInt("minute"), a.optInt("second")) }.getOrNull()
+                }
+                "date" -> { hasDate = true; hasTime = false; ld = runCatching { java.time.LocalDate.parse(st?.state) }.getOrNull() }
+                "time" -> { hasDate = false; hasTime = true; lt = runCatching { java.time.LocalTime.parse(st?.state) }.getOrNull() }
+                else -> {
+                    hasDate = true; hasTime = true
+                    runCatching { java.time.OffsetDateTime.parse(st?.state).atZoneSameInstant(zone) }.getOrNull()?.let { ld = it.toLocalDate(); lt = it.toLocalTime() }
+                }
+            }
+            val un = st == null || st.state == "unavailable"
+            date.visibility = if (hasDate) View.VISIBLE else View.GONE
+            time.visibility = if (hasTime) View.VISIBLE else View.GONE
+            date.text = ld?.let { HaTime.format(it.atStartOfDay(zone).toInstant().toEpochMilli(), "yMd", zone) } ?: "–"
+            time.text = lt?.let { HaTime.time(it.atDate(java.time.LocalDate.now(zone)).atZone(zone).toInstant().toEpochMilli(), zone) } ?: "–"
+            for (f in listOf(date, time)) { f.isEnabled = !un; f.alpha = if (un) 0.5f else 1f }
+            fun setDateTime(nd: java.time.LocalDate?, nt: java.time.LocalTime?) {
+                val dStr = nd?.toString(); val tStr = nt?.let { String.format(java.util.Locale.US, "%02d:%02d:%02d", it.hour, it.minute, it.second) }
+                when (d) {
+                    "input_datetime" -> p.callEntity("input_datetime.set_datetime", id, JSONObject().apply {
+                        if (hasDate && dStr != null) put("date", dStr); if (hasTime && tStr != null) put("time", tStr) })
+                    "date" -> if (dStr != null) p.callEntity("date.set_value", id, JSONObject().put("date", dStr))
+                    "time" -> if (tStr != null) p.callEntity("time.set_value", id, JSONObject().put("time", tStr))
+                    else -> {
+                        val z = java.time.ZonedDateTime.of(nd ?: java.time.LocalDate.now(zone), nt ?: java.time.LocalTime.MIDNIGHT, zone)
+                        p.callEntity("datetime.set_value", id, JSONObject().put("datetime", z.toOffsetDateTime().toString()))
+                    }
+                }
+            }
+            date.setOnClickListener {
+                if (date.isEnabled) HaPickers.date(ctx, ld, false) { nd -> if (nd != null) setDateTime(nd, lt) }
+            }
+            time.setOnClickListener {
+                if (time.isEnabled) HaPickers.time(ctx, lt?.hour ?: 0, lt?.minute ?: 0, I18n.is24(ctx)) { h, m ->
+                    setDateTime(ld, java.time.LocalTime.of(h, m, 0)) }
+            }
+        }
+    }
+
     /** more-info-counter: Tasten Erhöhen, Verringern, Zurücksetzen (schlicht, klein). */
     fun counter(p: Panel, id: String, into: LinearLayout) {
         val ctx = p.act

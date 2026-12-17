@@ -370,8 +370,11 @@ object EntitiesCard : CardType {
             val h = a.optInt("hour", 0); val mi = a.optInt("minute", 0)
             date.visibility = if (hasDate) View.VISIBLE else View.GONE
             time.visibility = if (hasTime) View.VISIBLE else View.GONE
-            date.text = String.format(I18n.locale, "%02d.%02d.%04d", dd, mo, y)
-            time.text = String.format(I18n.locale, "%02d:%02d", h, mi)
+            // wie ha-date-input/ha-time-input: Format aus dem HA-Profil (vorher fest TT.MM.JJJJ)
+            val z = HaTime.zone()
+            date.text = runCatching { HaTime.format(java.time.LocalDate.of(y, mo, dd).atStartOfDay(z).toInstant().toEpochMilli(), "yMd", z) }
+                .getOrElse { String.format(I18n.locale, "%02d.%02d.%04d", dd, mo, y) }
+            time.text = HaTime.time(java.time.LocalDate.now(z).atTime(h, mi).atZone(z).toInstant().toEpochMilli(), z)
             date.setOnClickListener {
                 HaPickers.date(ctx as android.app.Activity, java.time.LocalDate.of(y, mo, dd), false) { nd ->
                     if (nd != null) p.callEntity("input_datetime.set_datetime", id, JSONObject().put("date", nd.toString()))
