@@ -3,54 +3,37 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
-## 3.3.4b7
+## 3.3.4
 
-Beta. Works with integration 3.1.2 and later; integration 3.1.3b6 shows crashes, safe mode and broken cards as repairs in Home Assistant.
+Stable release of 3.3.4b1–3.3.4b7. Works with integration 3.1.2 and later; integration 3.1.3 adds the repairs for crashes and broken cards and draws Grafit cards in normal dashboards.
 
-- **Fix: app crashed on dashboards with certain button-cards** ([Int#56](https://github.com/chochb/HA-Panel-Integration/issues/56)): a `custom:button-card` that shows neither icon, name, state nor label (for example only `custom_fields`, or a name template that returns nothing) crashed the app while the dashboard was drawn. After three crashes the app stayed closed and a Shelly display went back to the Shelly app.
-- **A broken card no longer takes the app down**: if a card fails while it is built, measured or drawn, an error card takes its place and the rest of the dashboard works. The error is listed in Home Assistant under *Settings › Repairs* and in the diagnostics.
-- **Safe mode**: if the app still crashes three times within five minutes, it starts once more without the dashboard, stays connected to Home Assistant and reports the crash there. As soon as the dashboard is changed in Home Assistant (or another one is chosen), the display loads it again; *Load dashboard again* on the display does the same.
+### New features
 
-## 3.3.4b6
-
-Beta. Works with integration 3.1.2 and later; integration 3.1.3b5 stops reporting the radio shortcuts as unsupported.
-
-- **HOMEii Music Flow: radio shortcuts** – with `radio_shortcuts_enabled` (on by default) a row of up to 5 stations sits above the bottom bar; tap plays the station. The card keeps its pinned stations in the browser, which a wall display cannot read, so each display keeps its own pins: long-press a shortcut, or use the menu of a radio station in the library or search, to pin or unpin it (up to 5 per card). Without pins the row shows your radio favorites from Music Assistant; no pins and no favorites, no row.
-
-## 3.3.4b5
-
-Beta. Works with integration 3.1.2 and later; integration 3.1.3b4 stops reporting these HOMEii options as unsupported.
-
-- **HOMEii Music Flow: extras from the card** – the actions fan follows `mobile_quick_actions`: **sleep timer** (15–90 min or end of track, Music Assistant timer, cancel), **lyrics** (from Music Assistant, with `lrclib_lyrics_enabled` also from lrclib.net; synced lyrics highlight and follow the current line), **Queue Flow** (queue covers side by side, tap jumps straight to that track like 6.3.0), **track radio** and **history** (recently played albums). Shuffle and repeat stay in the fan.
-- **HOMEii Music Flow: volume wheel** – tapping the volume percentage opens the wheel (`volume_wheel`, on by default): drag around the ring, mute, close. The volume slider looks like 6.3.0 (inset track, wider grip).
-- **m3-nav-card:** if a bar with `max_width: fit` does not fit, the entries first move closer together and then share the width by their size – before, the last entry got only the rest and its label shrank to „H…“.
-
-## 3.3.4b4
-
-Beta. Works with integration 3.1.2 and later; integration 3.1.3b3 stops reporting these styles as unsupported.
-
+- **A broken card no longer takes the app down**: if a card fails while it is built, measured or drawn, an error card takes its place and the rest of the dashboard keeps working. The error is listed in Home Assistant under *Settings › Repairs* and in the diagnostics *(integration 3.1.3)*.
+- **Safe mode**: if the app still crashes three times within five minutes, it starts once more without the dashboard, stays connected to Home Assistant and reports the crash there *(integration 3.1.3)*. As soon as the dashboard is changed in Home Assistant (or another one is chosen), the display loads it again; *Load dashboard again* on the display does the same. Before, a Shelly display went back to the Shelly app after three crashes and stayed offline.
+- **Grafit cards placed by hand in a normal dashboard are drawn** ([Int#55](https://github.com/chochb/HA-Panel-Integration/issues/55)) *(integration 3.1.3)*: until now the app drew Grafit cards only in dashboards built by a strategy. A normal dashboard that contains a Grafit card (`custom:grafit-room`, `-card`, `-glance`, `-media`, `-key`, `-cameras`, also inside stacks or `grafit-columns`) is now loaded through the integration, which computes the cards' content like in the Grafit dashboard. With an older integration the dashboard shows as before.
+- **HOMEii Music Flow: extras from the card** – the actions fan follows `mobile_quick_actions`: **sleep timer** (15–90 min or end of track, Music Assistant timer, cancel), **lyrics** (from Music Assistant, with `lrclib_lyrics_enabled` also from lrclib.net; synced lyrics highlight and follow the current line), **Queue Flow** (queue covers side by side, tap jumps straight to that track like card 6.3.0), **track radio** and **history** (recently played albums). Shuffle and repeat stay in the fan.
+- **HOMEii Music Flow: volume wheel** – tapping the volume percentage opens the wheel (`volume_wheel`, on by default): drag around the ring, mute, close.
+- **HOMEii Music Flow: radio shortcuts** – with `radio_shortcuts_enabled` (on by default) a row of up to 5 stations sits above the bottom bar; tap plays the station. The card keeps its pinned stations in the browser, which a wall display cannot read, so each display keeps its own pins: long-press a shortcut, or use the menu of a radio station in the library or search, to pin or unpin it (up to 5 per card). Without pins the row shows your radio favorites from Music Assistant.
 - **m3-nav-card: card_mod on the entries** – rules for `.item`, `.item:first-child`, `.item:last-child` and `.item:nth-child(n)` with `background-image: linear-gradient(…)` plus `background-size`, `background-position` and `background-repeat` are drawn like in the browser, e.g. a thin divider before the last entry. Other images (`url(…)`, radial gradients) are not read.
 
-## 3.3.4b3
+### Improvements
 
-Beta. Grafit cards in normal dashboards need integration 3.1.3b2 or later; everything else works with integration 3.1.2 and later.
-
-- **Grafit cards placed by hand in a normal dashboard are drawn** ([Int#55](https://github.com/chochb/HA-Panel-Integration/issues/55)): until now the app drew Grafit cards only in dashboards built by a strategy. A normal dashboard that contains a Grafit card (`custom:grafit-room`, `-card`, `-glance`, `-media`, `-key`, `-cameras`, also inside stacks or `grafit-columns`) is now loaded through the integration, which computes the cards' content like in the Grafit dashboard. With an older integration, or if the integration cannot compute the cards, the dashboard shows as before.
-
-## 3.3.4b2
-
-Beta. Works with integration 3.1.2 and later.
-
-- **Tile card with a timer: no more "Unauthorized"** ([#62](https://github.com/chochb/HA-Panel/issues/62)): the tile subscribed to the `timer.finished` event, which Home Assistant does not allow for non-admin users such as the display user; the display retried every 10 s and then showed "Unauthorized". The pulse at the end of a timer now follows the timer's own state (active → idle at `finishes_at`). A subscription Home Assistant refuses for lack of permission is no longer retried.
-
-## 3.3.4b1
-
-Beta. Works with integration 3.1.2 and later.
-
-- **PIN for the settings: one entry instead of two** ([Integration #54](https://github.com/chochb/HA-Panel-Integration/issues/54)): the PIN window now has its own number pad (like the Alarmo code dialog) and no longer opens the Android keyboard. Before, the keyboard showed a second full-screen input box on small displays such as the NSPanel Pro. On low displays the keys get smaller and the explanation is left out so everything fits.
-- **Locked settings lock other apps too** ([Integration #54](https://github.com/chochb/HA-Panel-Integration/issues/54)): while the settings on the display are locked (*Never*, *… with PIN* before the PIN is entered, *Only without connection* while connected), HA Panel comes back to the front after about a second if another app takes over – for example the Sonoff app via the hidden floating button of the NSPanel Pro. The other app keeps running in the background; switching to the original interface from Home Assistant works as before.
-- **Alarmo Card: code dialog closes after the code** ([#49](https://github.com/chochb/HA-Panel/issues/49)): with `use_code_dialog: true` the dialog now also closes when the alarm state changes after the code was sent. Before, it only closed on Alarmo's own event, which is not matched when the alarm panel has no Alarmo area, so the dialog stayed open.
+- **PIN for the settings: one entry instead of two** ([Int#54](https://github.com/chochb/HA-Panel-Integration/issues/54)): the PIN window has its own number pad (like the Alarmo code dialog) and no longer opens the Android keyboard, which showed a second full-screen input box on small displays such as the NSPanel Pro. On low displays the keys get smaller and the explanation is left out so everything fits. A wrong PIN shows as a text line in the window.
+- **Locked settings lock other apps too** ([Int#54](https://github.com/chochb/HA-Panel-Integration/issues/54)): while the settings on the display are locked (*Never*, *… with PIN* before the PIN is entered, *Only without connection* while connected), HA Panel comes back to the front after about a second if another app takes over – for example the Sonoff app via the hidden floating button of the NSPanel Pro. The other app keeps running in the background; switching to the original interface from Home Assistant works as before.
 - **Touch sound in dialogs** ([#49](https://github.com/chochb/HA-Panel/issues/49)): the touch sound now also plays for buttons in dialogs – the Alarmo code dialog, the PIN window and all other HA Panel dialogs.
+- **HOMEii Music Flow:** the volume slider looks like card 6.3.0 (inset track, wider grip).
+
+### Optimizations
+
+- **m3-nav-card with `max_width: fit`**: if the bar does not fit, the entries first move closer together and then share the width by their size – before, the last entry got only the rest and its label shrank to „H…“.
+- **Subscriptions that Home Assistant refuses for lack of permission are no longer retried** every 10 s (display users are usually not admins).
+
+### Bug fixes
+
+- **App crashed on dashboards with certain button-cards** ([Int#56](https://github.com/chochb/HA-Panel-Integration/issues/56), [Int#52](https://github.com/chochb/HA-Panel-Integration/issues/52), [#64](https://github.com/chochb/HA-Panel/issues/64)): a `custom:button-card` that shows neither icon, name, state nor label (for example only `custom_fields`, or a name template that returns nothing) crashed the app while the dashboard was drawn. After three crashes the app stayed closed and a Shelly display went back to the Shelly app.
+- **Tile card with a timer: no more "Unauthorized"** ([#62](https://github.com/chochb/HA-Panel/issues/62)): the tile subscribed to the `timer.finished` event, which Home Assistant does not allow for non-admin users such as the display user. The pulse at the end of a timer now follows the timer's own state (active → idle at `finishes_at`).
+- **Alarmo Card: code dialog closes after the code** ([#49](https://github.com/chochb/HA-Panel/issues/49)): with `use_code_dialog: true` the dialog now also closes when the alarm state changes after the code was sent. Before, it only closed on Alarmo's own event, which is not matched when the alarm panel has no Alarmo area.
 
 ## 3.3.3
 
