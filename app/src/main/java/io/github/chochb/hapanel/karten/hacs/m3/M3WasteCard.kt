@@ -21,7 +21,7 @@ import java.util.Date
  */
 object M3WasteCard : CardType {
     override val types = setOf("custom:m3-waste-card")
-    override val specs = mapOf("custom:m3-waste-card" to """{"keys": ["accent_color", "ack_entity", "animation", "auto_discover", "calendar_entity", "calendar_events", "calendar_only_listed", "card_background", "card_version", "corners", "detail_mode", "detail_options", "entities", "glass_background", "hero_icon", "hero_primary", "icon", "layout", "max_rows", "max_visible", "mode", "name", "name_strip", "notify_automation_id", "notify_enabled", "notify_entities", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "radius", "reminder_offset", "reminder_time", "secondary_text_color", "show_entity_picture", "show_timeline", "text_color", "timeline_days"]}""")
+    override val specs = mapOf("custom:m3-waste-card" to """{"keys": ["accent_color", "ack_entity", "animation", "auto_discover", "calendar_entity", "calendar_events", "calendar_only_listed", "card_background", "card_version", "corners", "detail_mode", "detail_options", "entities", "expand_on_tap", "glass_background", "hero_icon", "hero_primary", "icon", "layout", "max_rows", "max_visible", "mode", "name", "name_strip", "notify_automation_id", "notify_enabled", "notify_entities", "notify_message", "notify_mode", "notify_service", "notify_time", "notify_title", "notify_weekday", "radius", "reminder_offset", "reminder_time", "secondary_text_color", "show_entity_picture", "show_timeline", "text_color", "timeline_days"]}""")
     override fun defaultSize(card: JSONObject) = when (card.optString("layout")) { "tile" -> SectionGrid.LP(6, 0); else -> SectionGrid.LP(12, 0) }
     override fun minSize(card: JSONObject) = SectionGrid.LP(3, 0)
 
@@ -145,9 +145,13 @@ object M3WasteCard : CardType {
                     addView(glyph(s, icon, M3.ink(s.color, bg, 3.0)), FrameLayout.LayoutParams(ctx.dpi(icon), ctx.dpi(icon), Gravity.CENTER)) },
                     LinearLayout.LayoutParams(ctx.dpi(sz), ctx.dpi(sz)).apply { if (i > 0) marginStart = -ctx.dpi(overlap) }) } }
 
+        // expand_on_tap (m3-cards 2.19, #166): kompaktes Layout öffnet sich per Tipp zur vollen Karte, Tipp auf den Kopf faltet zurück
+        val expandOnTap = M3.bool(card, "expand_on_tap", false)
+        var showFull = false
         render = render@{
             f.removeAllViews()
-            if (layout == "pill") { f.gravity = Gravity.CENTER_VERTICAL; f.setPadding(ctx.dpi(6), ctx.dpi(6), ctx.dpi(18), ctx.dpi(6)) }
+            if (layout == "pill") { if (showFull) { f.gravity = Gravity.NO_GRAVITY; f.setPadding(ctx.dpi(12), ctx.dpi(12), ctx.dpi(12), ctx.dpi(12)) }
+                else { f.gravity = Gravity.CENTER_VERTICAL; f.setPadding(ctx.dpi(6), ctx.dpi(6), ctx.dpi(18), ctx.dpi(6)) } }
             val all = streams(); val known = all.filter { it.days != null }
             val next = known.firstOrNull(); val same = next?.let { n -> known.filter { it.days == n.days } } ?: emptyList()
             val primary = next?.color ?: DEF_COLOR
@@ -159,11 +163,11 @@ object M3WasteCard : CardType {
                 escalate = next.days < off || (next.days == off && nowM >= rem) }
             val accent = if (escalate) M3.HEAT else primary
             val lead = card.optString("hero_primary").ifEmpty { "days" }
-            fun openFor(v: View) { if (next == null) return; if (same.size < 2) M3DetailSheet.open(p, card, next.entity) else
+            fun openFor(v: View) { if (expandOnTap) { showFull = true; render(); return }; if (next == null) return; if (same.size < 2) M3DetailSheet.open(p, card, next.entity) else
                 android.widget.PopupMenu(ctx, v).apply { same.forEachIndexed { i, s -> menu.add(0, i, i, s.name) }
                     setOnMenuItemClickListener { M3DetailSheet.open(p, card, same[it.itemId].entity); true }; show() } }
 
-            if (layout != "full") {
+            if (layout != "full" && !showFull) {
                 val days = next?.days
                 val urgency = if (escalate || days == 0) "today" else if (days == 1) "tomorrow" else if (days == null) "none" else "later"
                 val names = if (same.size > 1) same.joinToString(" · ") { it.name } else next?.name ?: M3.t(ctx, "waste_none_label")
@@ -228,6 +232,7 @@ object M3WasteCard : CardType {
                 else -> daysHero(next.days!!) to (next.date?.let { "$joined · ${weekday.format(Date(it))}" } ?: joined) }
             f.add(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(13), ctx.dpi(13), ctx.dpi(13), ctx.dpi(13))
                 background = M3.rounded(M3.tint(accent, if (escalate) 20f else 9f), 20f, ctx)
+                if (showFull) setOnClickListener { showFull = false; render() }
                 if (card.optString("hero_icon") == "multi" && same.size > 1) addView(FrameLayout(ctx).apply { addView(minis(same, 26, 9f, 16, 8), FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_VERTICAL)) },
                     LinearLayout.LayoutParams(ctx.dpi(56), ctx.dpi(56)))
                 else addView(well(same.firstOrNull() ?: Stream("", "", M3.str(card, "icon") ?: DEF_ICON, primary, null, null, null), 56, 20f, 28, M3.str(card, "icon") ?: DEF_ICON))

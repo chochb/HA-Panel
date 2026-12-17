@@ -18,6 +18,14 @@ object M3MediaLibrary {
         "music" to "mdi:music", "playlist" to "mdi:playlist-music", "podcast" to "mdi:podcast", "track" to "mdi:file-music",
         "tv_show" to "mdi:television-classic", "url" to "mdi:web", "video" to "mdi:video")
 
+    private val NON_MUSIC_SOURCES = setOf("ai_task", "camera", "image", "image_upload", "tts", "shelly", "tapo_control", "motioneye", "frigate", "nest",
+        "unifiprotect", "reolink", "xiaomi_miio", "synology_dsm", "immich", "google_photos", "netatmo", "ring")
+    /** shared/media-links.ts isMusicSource: nur die oberste Ebene, nach Domain der media-source. */
+    fun isMusicSource(contentId: String?): Boolean {
+        val m = Regex("^media-source://([^/]+)").find(contentId ?: "") ?: return true
+        return m.groupValues[1] !in NON_MUSIC_SOURCES
+    }
+
     fun show(p: Panel, card: JSONObject, id: String, accent: Int) {
         val ctx = p.act
         val stack = ArrayList<Pair<String?, String?>>()
@@ -68,6 +76,8 @@ object M3MediaLibrary {
                 if (ch.length() == 0) { note(M3.t(ctx, "media_browse_empty")); return@post }
                 for (i in 0 until ch.length()) {
                     val item = ch.optJSONObject(i) ?: continue
+                    // library_sources: music (m3-cards 2.19): oben keine Kamera-, Bild-, Sprach- und Aufnahme-Quellen
+                    if (!deep && tab != "queue" && card.optString("library_sources") == "music" && !isMusicSource(item.optString("media_content_id"))) continue
                     val canPlay = item.optBoolean("can_play"); val canExpand = item.optBoolean("can_expand")
                     fun play() { p.callEntity("media_player.play_media", id, JSONObject().put("media_content_id", item.optString("media_content_id"))
                         .put("media_content_type", item.optString("media_content_type"))); handle?.close?.invoke(null) }

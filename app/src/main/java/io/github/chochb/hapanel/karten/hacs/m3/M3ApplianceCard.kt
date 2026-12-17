@@ -14,7 +14,7 @@ import org.json.JSONObject
  */
 object M3ApplianceCard : CardType {
     override val types = setOf("custom:m3-appliance-card")
-    override val specs = mapOf("custom:m3-appliance-card" to """{"keys": ["accent_color", "accent_opacity", "active_fill", "animation", "attribute", "buttons", "buttons[]", "card_background", "card_version", "cards", "chip_style", "chips", "chips[]", "collapse_blocks", "collapse_memory", "collapse_state_entity", "collapsible", "corners", "default_collapsed", "detail_mode", "detail_options", "done_states", "entity", "finish_action", "finish_label", "fold_when_idle", "glass_background", "icon", "idle_states", "layout", "name", "name_wrap", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_on_start", "notify_service", "notify_start_message", "notify_time", "notify_title", "notify_weekday", "popup", "progress", "progress.color", "progress.done_at_full", "progress.label", "progress.percentage_entity", "progress.remaining_entity", "radius", "scroll_duration", "scroll_on_expand", "secondary_text_color", "selects", "selects[]", "shape_by_state", "show_end_time", "sliders", "sliders[]", "states", "tap_action", "text_color", "tile_appearance", "wave_style"]}""")
+    override val specs = mapOf("custom:m3-appliance-card" to """{"keys": ["accent_color", "accent_opacity", "active_fill", "animation", "attribute", "buttons", "buttons[]", "card_background", "card_version", "cards", "chip_style", "chips", "chips[]", "collapse_blocks", "collapse_memory", "collapse_state_entity", "collapsible", "corners", "default_collapsed", "detail_mode", "detail_options", "done_states", "entity", "finish_action", "finish_label", "fold_when_idle", "glass_background", "icon", "idle_states", "layout", "name", "name_wrap", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_on_start", "notify_service", "notify_start_message", "notify_time", "notify_title", "notify_weekday", "popup", "progress", "progress.color", "progress.done_at_full", "progress.label", "progress.percentage_entity", "progress.remaining_entity", "radius", "scroll_duration", "scroll_on_expand", "secondary_text_color", "selects", "selects[]", "shape_by_state", "show_end_time", "sliders", "sliders[]", "states", "tap_action", "text_color", "tile_appearance", "unavailable_style", "wave_style"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -113,6 +113,10 @@ object M3ApplianceCard : CardType {
             val tile = main == null
             val raw = (M3.str(card, "attribute")?.let { st?.attrs?.opt(it)?.toString() } ?: st?.state ?: "")
             val unavailable = !tile && (raw == "unavailable" || raw == "unknown") && System.currentTimeMillis() - (st!!.lc * 1000).toLong() > 90_000
+            // unavailable_style (m3-cards 2.19): dimmed (Standard), normal = volle Farbe, hidden = Karte weg
+            val unStyle = card.optString("unavailable_style", "dimmed")
+            f.visibility = if (unavailable && unStyle == "hidden") View.GONE else View.VISIBLE
+            if (unavailable && unStyle == "hidden") return@render
             val idle = (card.optJSONArray("idle_states")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: IDLE).any { it.equals(raw, true) }
             val pr = if (idle) null else progress()
             // progress.done_at_full: false = bei 100 % entscheidet der Zustand (m3-cards 2.18, WashData-Schätzung)
@@ -215,7 +219,7 @@ object M3ApplianceCard : CardType {
                         setPadding(ctx.dpi(10), 0, ctx.dpi(10), 0); alpha = if (miss) 0.4f else 1f }, LinearLayout.LayoutParams(0, ctx.dpi(44), 1f).apply { if (childCount > 0) marginStart = ctx.dpi(6) }) } }) }
                 "chips" -> infoChips(p, card, objs("chips"))?.let { f.add(it) }
             }
-            f.alpha = if (unavailable) 0.5f else 1f
+            f.alpha = if (unavailable && unStyle != "normal") 0.5f else 1f
         }
         val ids = (listOfNotNull(main) + listOfNotNull(card.optJSONObject("progress")?.let { M3.str(it, "percentage_entity") }, card.optJSONObject("progress")?.let { M3.str(it, "remaining_entity") }) +
             listOf("sliders", "selects", "buttons", "chips").flatMap { k -> objs(k).mapNotNull { M3.str(it, "entity") } }).toSet()

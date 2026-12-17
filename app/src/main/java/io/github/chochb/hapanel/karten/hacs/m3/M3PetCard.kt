@@ -23,7 +23,7 @@ import java.util.Calendar
  */
 object M3PetCard : CardType {
     override val types = setOf("custom:m3-pet-card")
-    override val specs = mapOf("custom:m3-pet-card" to """{"keys": ["card_background", "card_version", "color", "corners", "day_start", "detail_mode", "detail_options", "feeding_entity", "feeding_slots", "feedings_entity", "feedings_per_day", "food", "glass_background", "icon", "name", "pet_type", "pets", "radius", "secondary_text_color", "show_header", "show_hint", "tasks", "text_color"]}""")
+    override val specs = mapOf("custom:m3-pet-card" to """{"keys": ["card_background", "card_version", "collapsible", "color", "corners", "day_start", "default_collapsed", "detail_mode", "detail_options", "feeding_entity", "feeding_slots", "feedings_entity", "feedings_per_day", "food", "glass_background", "icon", "name", "pet_type", "pets", "radius", "secondary_text_color", "show_header", "tasks", "text_color"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -201,7 +201,8 @@ object M3PetCard : CardType {
         fun t(k: String, vararg a: Pair<String, Any>) = M3.t(ctx, k, *a)
         val tx: (String) -> String = { t(it) }
         val type = petType(card)
-        val accent = when (val c = card.optString("color").ifEmpty { "pet" }) { "pet" -> PET_COLORS.getValue(type); "theme" -> C.PRIMARY; else -> M3.color(c) ?: PET_COLORS.getValue(type) }
+        // m3-cards 2.19: Standard Theme-Primärfarbe, color: pet je Tier
+        val accent = when (val c = card.optString("color").ifEmpty { "theme" }) { "pet" -> PET_COLORS.getValue(type); "theme" -> C.PRIMARY; else -> M3.color(c) ?: PET_COLORS.getValue(type) }
         val sec = C.TEXT
         val dayStart = parseHm(card.optString("day_start")) ?: 0
         var now = System.currentTimeMillis()
@@ -333,6 +334,11 @@ object M3PetCard : CardType {
             d.show()
         }
 
+        // collapsible / default_collapsed (m3-cards 2.19): zugeklappt bleibt der Kopf mit der Stimmungszeile; ohne Kopf kein Pfeil
+        val collapsible = M3.bool(card, "collapsible", false) && M3.bool(card, "show_header", true)
+        val foldKey = "m3fold:pet:" + (M3.str(card, "name") ?: M3.str(card, "pet_type") ?: "pet")
+        val prefs = ctx.getSharedPreferences("m3", Context.MODE_PRIVATE)
+        var folded = collapsible && prefs.getBoolean(foldKey, M3.bool(card, "default_collapsed", false))
         render = render@{
             f.removeAllViews()
             now = System.currentTimeMillis()
@@ -377,7 +383,12 @@ object M3PetCard : CardType {
                 head.swatchBg.setColor(moodTone.well); head.icon.set(icon, moodTone.wellInk, false)
                 if (mood != "happy") { head.sub.setTextColor(moodTone.text); head.sub.alpha = 1f }
                 next?.let { n -> head.right.addView(M3.text(ctx, 12f, 400, sec).apply { alpha = 0.7f; text = n.second; fontFeatureSettings = "tnum" }) }
+                if (collapsible) head.right.addView(M3Button(ctx, 22f, 14f) {
+                    folded = !folded; prefs.edit().putBoolean(foldKey, folded).apply(); render() }.apply {
+                        bind(M3.tint(accent, 7f), accent, "mdi:chevron-down"); this.icon.rotation = if (folded) 0f else 180f; contentDescription = M3.str(card, "name") ?: "" },
+                    LinearLayout.LayoutParams(ctx.dpi(44), ctx.dpi(44)).apply { marginStart = ctx.dpi(8) })
                 f.add(head)
+                if (folded) return@render
             }
 
             fun slotGroup(v: View2?, title: String) {
@@ -520,7 +531,6 @@ object M3PetCard : CardType {
                         LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(14) })
                     if (!disabled) setOnClickListener { ask(v.task) { done(v.task, v.task.entity, key, false) } } })
             }
-            if (M3.bool(card, "show_hint", false)) f.add(M3.text(ctx, 12f, 400, sec).apply { text = t("pet_hint"); gravity = Gravity.CENTER; alpha = 0.7f })
             // Ersatz für showSnackbar: Zeile mit „Rückgängig“ unten in der Karte, 4 s
             undo?.let { u -> val ub = M3.mix(M3.surface, C.TEXT, 0.85f); val fg = M3.on(ub)
                 f.add(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(16), 0, ctx.dpi(8), 0); background = M3.rounded(ub, 12f, ctx)

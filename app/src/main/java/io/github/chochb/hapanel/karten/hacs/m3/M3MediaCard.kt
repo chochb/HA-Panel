@@ -32,7 +32,7 @@ import kotlin.math.sin
  */
 object M3MediaCard : CardType {
     override val types = setOf("custom:m3-media-card")
-    override val specs = mapOf("custom:m3-media-card" to """{"keys": ["accent_color", "accent_opacity", "active_fill", "aging", "animation", "artwork_action", "browse_height", "card_background", "card_version", "collapse_memory", "collapse_state_entity", "collapsible", "compact_buttons", "corners", "default_collapsed", "default_tab", "detail_mode", "detail_options", "entity", "fold_when_idle", "glass_background", "hide_when_idle", "icon", "icon_toggle", "meta_chips", "name", "output_mode", "output_players", "player_grouping", "players", "playing_layout", "radius", "scroll_duration", "scroll_on_expand", "secondary_text_color", "shape_by_state", "show_browser", "show_device_chip", "show_shuffle_repeat", "show_source_chip", "show_source_select", "show_volume", "side_label", "strip_track_number", "style", "text_color", "time_display", "use_artwork_color", "volume_down_action", "volume_only", "volume_only_title", "volume_up_action", "year"]}""")
+    override val specs = mapOf("custom:m3-media-card" to """{"keys": ["accent_color", "accent_opacity", "active_fill", "aging", "animation", "artwork_action", "artwork_layout", "artwork_size", "browse_height", "card_background", "card_version", "collapse_memory", "collapse_state_entity", "collapsible", "compact_buttons", "corners", "custom_buttons", "default_collapsed", "default_tab", "detail_mode", "detail_options", "entity", "fold_when_idle", "glass_background", "hide_when_idle", "icon", "icon_toggle", "library_sources", "meta_chips", "name", "output_mode", "output_players", "player_grouping", "players", "playing_layout", "radius", "scroll_duration", "scroll_on_expand", "secondary_text_color", "shape_by_state", "show_browser", "show_device_chip", "show_shuffle_repeat", "show_source_chip", "show_source_select", "show_volume", "side_label", "strip_track_number", "style", "text_color", "time_display", "use_artwork_color", "volume_down_action", "volume_only", "volume_only_title", "volume_up_action", "year"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -148,7 +148,17 @@ object M3MediaCard : CardType {
         val artBg = GradientDrawable().apply { cornerRadius = ctx.dpf(24f) }
         val artImg = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         val artIcon = IconView(ctx, 40, false).apply { gravity = Gravity.CENTER }
-        val art = FrameLayout(ctx).apply {
+        // artwork_size (m3-cards 2.19): Seite des Covers im Layout full (CSS-px → dp); artwork_layout: top = Cover groß über Titel/Interpret
+        val artDp = card.optDouble("artwork_size", Double.NaN).takeIf { it.isFinite() && it > 0 }?.toFloat() ?: 88f
+        val artTopCfg = card.optString("artwork_layout") == "top"
+        var artTop = false
+        val art = object : FrameLayout(ctx) {
+            override fun onMeasure(w: Int, h: Int) {
+                if (!artTop) { super.onMeasure(w, h); return }
+                val side = min(MeasureSpec.getSize(w), (resources.displayMetrics.heightPixels * 0.45f).toInt())
+                super.onMeasure(MeasureSpec.makeMeasureSpec(side, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(side, MeasureSpec.EXACTLY))
+            }
+        }.apply {
             background = artBg; clipToOutline = true
             outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, ctx.dpf(24f)) } }
             addView(artIcon, FrameLayout.LayoutParams(-1, -1)); addView(artImg, FrameLayout.LayoutParams(-1, -1))
@@ -167,8 +177,19 @@ object M3MediaCard : CardType {
             addView(title); addView(artistRow, M3.lp().apply { topMargin = ctx.dpi(2) }); addView(albumRow, M3.lp().apply { topMargin = ctx.dpi(2) })
             addView(chips, M3.lp().apply { topMargin = ctx.dpi(7) }) }
         val top = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP
-            addView(art, LinearLayout.LayoutParams(ctx.dpi(88), ctx.dpi(88)))
+            addView(art, LinearLayout.LayoutParams(ctx.dpf(artDp).toInt(), ctx.dpf(artDp).toInt()))
             addView(meta, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(12) }) }
+        fun applyArtLayout(hasPic: Boolean) {
+            val want = artTopCfg && hasPic
+            if (want == artTop && art.layoutParams != null) return
+            artTop = want
+            top.orientation = if (want) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+            art.layoutParams = if (want) LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_HORIZONTAL }
+                else LinearLayout.LayoutParams(ctx.dpf(artDp).toInt(), ctx.dpf(artDp).toInt())
+            artBg.cornerRadius = ctx.dpf(if (want) 36f else 24f)
+            meta.layoutParams = if (want) LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(14) }
+                else LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(12) }
+        }
 
         var duration = 0.0
         var posBase = 0.0; var posAt = 0L; var playing = false
@@ -190,8 +211,13 @@ object M3MediaCard : CardType {
         val next = roundBtn("mdi:skip-next", 48, 24, 24f)
         val repeat = roundBtn("mdi:repeat", 40, 20, 20f)
         val output = roundBtn("mdi:speaker-multiple", 40, 20, 20f).apply { setOnClickListener { openOutput(it) } }
+        // custom_buttons (m3-cards 2.19, #160): eigene Symbole mit Aktion neben den Wiedergabetasten (show_in card/both; details = nur im Blatt)
+        val customCfg = M3.list(card.optJSONArray("custom_buttons")).mapNotNull { it as? JSONObject }
+            .filter { M3.str(it, "icon") != null && it.optJSONObject("tap_action") != null && it.optString("show_in", "card") != "details" }
+        val customBtns = customCfg.map { b -> roundBtn(M3.str(b, "icon")!!, 40, 20, 20f).also { v ->
+            attachActions(v, p, b, id, "none", defHold = "none"); v.contentDescription = M3.str(b, "name") ?: M3.str(b, "icon") } }
         val transport = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
-            for ((i, b) in listOf(shuffle, prev, play, next, repeat, output).withIndex()) { (b.layoutParams as LinearLayout.LayoutParams).marginStart = if (i > 0) ctx.dpi(10) else 0; addView(b) } }
+            for ((i, b) in (listOf(shuffle, prev, play, next, repeat, output) + customBtns).withIndex()) { (b.layoutParams as LinearLayout.LayoutParams).marginStart = if (i > 0) ctx.dpi(10) else 0; addView(b) } }
 
         val muteBg = GradientDrawable()
         val muteIcon = IconView(ctx, 20, false).apply { gravity = Gravity.CENTER }
@@ -265,6 +291,7 @@ object M3MediaCard : CardType {
         var lastPic: String? = null
         lateinit var render: () -> Unit
         fun loadArt(pic: String?) {
+            applyArtLayout(pic != null)
             if (pic == lastPic) return
             lastPic = pic
             if (pic == null) { artImg.setImageDrawable(null); cArtImg.setImageDrawable(null); cass.picture = null; artColor = null; return }
@@ -469,6 +496,7 @@ object M3MediaCard : CardType {
             shuffle.visibility = if (sr && has(SHUFFLE) && !cassNow) View.VISIBLE else View.GONE
             repeat.visibility = if (sr && has(REPEAT) && !cassNow) View.VISIBLE else View.GONE
             style(output, tb, C.TEXT, "mdi:speaker-multiple")
+            customBtns.forEachIndexed { i, b -> style(b, tb, C.TEXT, M3.str(customCfg[i], "icon")!!) }
             output.visibility = if (outputMode() != null) View.VISIBLE else View.GONE
             shuffle.setOnClickListener { call("shuffle_set", JSONObject().put("shuffle", !shufOn)) }
             repeat.setOnClickListener { call("repeat_set", JSONObject().put("repeat", when (rep) { "off" -> "all"; "all" -> "one"; else -> "off" })) }
