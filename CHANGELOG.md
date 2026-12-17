@@ -3,6 +3,16 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.5b1
+
+Beta on top of stable 3.3.4 (continues the former betas 3.3.4b8, 3.3.4b9 and 3.3.4rc1). Works with integration 3.1.2 and later.
+
+- **button-card: JavaScript templates now run like in the browser** ([#64](https://github.com/chochb/HA-Panel/issues/64)): templates in `[[[ … ]]]` are executed by a real JavaScript engine (QuickJS) instead of a small expression parser. `const`/`let`, `if`, arrow functions, `map`/`filter`, template strings with `${…}`, `Number(…).toFixed(1)`, `Math`, optional chaining, `html` and `Intl.DateTimeFormat`/`NumberFormat` (via the Android locale data) now work in names, labels, states, icons, colors, styles, `custom_fields` and `variables`. Previously such templates showed their source text (for example `Target ${Number(t).toFixed(1)}°`).
+- **button-card redraws when an entity used in a template changes**, also entities read indirectly (for example `variables.opening_entities.map(id => states[id])`), without `triggers_update`.
+- **M3 Cards 2.19 options**: appliance and printer cards `unavailable_style` (`dimmed`, `normal`, `hidden`); humidifier card `wave_style`; detail card `show_changed` (the age now reads "Changed 3 minutes ago", the trend chip names its period); waste card `expand_on_tap` (a compact layout opens into the full card, a tap on its header folds it back); media card `artwork_size`, `artwork_layout: top`, `custom_buttons` and `library_sources: music`; pet card `collapsible` / `default_collapsed` and the theme's primary colour as the default (`color: pet` for one per animal); `m3-badge` `detail_mode` / `detail_options`.
+- **Fix: photo screensaver crashed on Android 7** ([Int#57](https://github.com/chochb/HA-Panel-Integration/issues/57)): on displays with Android 7.0/7.1 (for example the Shelly Wall Display X1) the app crashed as soon as the first photo was shown.
+- **HOMEii Music Flow: shared radio shortcuts** – with HOMEii Music Flow 6.3.1 and Engine 1.3.1, `shortcut_scope: user` or `global` keeps the pinned stations in the Engine instead of the browser. HA Panel then reads the same list as the card in the browser (refreshed every 20 seconds) and pins or unpins there too; shared (`global`) pins need an administrator account. With `device` (default) or an older Engine nothing changes: each display keeps its own pins, otherwise your Music Assistant radio favorites.
+
 ## 3.3.4
 
 Stable release of 3.3.4b1–3.3.4b7. Works with integration 3.1.2 and later; integration 3.1.3 adds the repairs for crashes and broken cards and draws Grafit cards in normal dashboards.

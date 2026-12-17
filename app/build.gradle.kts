@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.chochb.hapanel"
         minSdk = 24
         targetSdk = 36
-        versionCode = 442
-        versionName = "3.3.4"
+        versionCode = 443
+        versionName = "3.3.5b1"
         // ab 1.94 (HP-085): Mel-Frontend fürs Aktivwort als native Bibliothek; X2/XL 32 Bit, X2i 64 Bit
         // ab 2.25: Architekturen über splits (unten); cmake baut nur diese beiden
         externalNativeBuild { cmake { cppFlags("-std=c++17"); abiFilters(*abis.toTypedArray()) } }
@@ -98,6 +98,9 @@ dependencies {
     // ab 2.15 (HP-064): Kamera live per HLS. Der Android-Player (NuPlayer) kann die fMP4-Segmente von HA nicht lesen
     // (Android 8.1: „Unable to parse ID3 tag“, Fehler -1007), Media3/ExoPlayer schon
     implementation(libs.media3exo)
+    // ab 3.3.4b8 (App#64): JavaScript-Vorlagen [[[ … ]]] der button-card mit echter Engine (QuickJS, MIT, ~1 MB je
+    // Architektur) statt des Mini-Auswerters – Benutzer schreiben dort beliebiges JS (const, map/filter, `${…}`, Intl)
+    implementation(libs.quickjs)
     implementation(libs.media3hls)
     testImplementation(libs.junit)
     // Android liefert org.json nur als Attrappe ohne Funktion; für Tests die echte Bibliothek
