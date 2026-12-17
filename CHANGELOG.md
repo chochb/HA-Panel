@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.5b2
+
+Beta on top of 3.3.5b1. Needs integration 3.1.4b3 for the setting (without it the default applies).
+
+- **Tap on music opens HOMEii Music Flow**: a tap on a live badge or live activity of a media player, or on the music line in the screensaver, opens HOMEii Music Flow as a full-screen pop-up with that player selected. The pop-up takes its settings from the HOMEii card of the dashboard (same card ID, Engine instance, profile and shared radio shortcuts). Without the HOMEii Flow Engine, or with *More info* selected, the more-info dialog opens as before; *Open page* switches to a chosen view instead. `data.card` and `clickAction` in a notification still take precedence.
+
 ## 3.3.5b1
 
 Beta on top of stable 3.3.4 (continues the former betas 3.3.4b8, 3.3.4b9 and 3.3.4rc1). Works with integration 3.1.2 and later.

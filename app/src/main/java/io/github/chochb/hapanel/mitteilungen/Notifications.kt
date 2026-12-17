@@ -91,7 +91,7 @@ object Notifications {
     fun saverMode(): Boolean = host?.prefs?.getBoolean("live_saver_mode", false) ?: false
     private fun entOf(d: JSONObject): String? = d.optString("entity_id").ifEmpty { d.optString("entity") }.ifEmpty { null }
     /** Entität als Pop-up (Mehr-Infos), solange das Dashboard noch lädt über openEntity. */
-    private fun entityPopup(ent: String) { val a = host ?: return; if (a.panelReady) MoreInfo.show(a.panel, ent) else a.openEntity(ent) }
+    private fun entityPopup(ent: String) { val a = host ?: return; if (HomeiiOpen.open(a, ent)) return; if (a.panelReady) MoreInfo.show(a.panel, ent) else a.openEntity(ent) }
     /** Live-Aktivität eingeklappt (als Badge)? */
     private fun isCollapsed(tag: String) = if (asBadge(tag)) tag !in expanded else tag in collapsed
     /** ab 2.47b2: je Mitteilung überstimmt data.badge (true/false) den Modus des Displays. */
@@ -274,6 +274,7 @@ object Notifications {
     fun dynJson(): JSONObject = JSONObject().put("enabled", dynEnabled()).put("row", dynRow())
         .put("views", org.json.JSONArray(dynViews())).put("pos", dynPos())
         .put("mode", liveMode()).put("saver", saverLive()).put("saver_tap", saverTap()).put("badge_tap", badgeTap()).put("saver_mode", saverMode())
+        .put("music_tap", host?.let { HomeiiOpen.mode(it) } ?: "homeii").put("music_path", host?.let { HomeiiOpen.path(it) } ?: "")
     private fun reportDyn() { send(JSONObject().put("op", "badges").put("badges", dynJson())) }
 
     /** Von der Integration (notify_sync / notify_badges): übernehmen, ohne zurückzumelden. */
@@ -290,6 +291,9 @@ object Notifications {
         b.optString("saver_tap").takeIf { it in SAVER_TAPS }?.let { e.putString("live_saver_tap", it) }
         b.optString("badge_tap").takeIf { it in BADGE_TAPS }?.let { e.putString("live_badge_tap", it) }  // ab 2.54 (HP-130)
         if (b.has("saver_mode")) e.putBoolean("live_saver_mode", b.optBoolean("saver_mode"))  // ab 3.1rc2
+        // ab 3.3.5b2: Tippen auf Musik (HOMEii-Pop-up | Seite | Mehr-Infos)
+        b.optString("music_tap").takeIf { it in HomeiiOpen.MODES }?.let { e.putString("music_tap", it) }
+        if (b.has("music_path")) e.putString("music_path", b.optString("music_path").trim())
         val before = dynJson().toString()
         e.apply()
         if (dynJson().toString() != before) dynChanged(report = false)
@@ -593,7 +597,7 @@ object Notifications {
             // ab 2.54 (HP-129): mitgegebene Karte(n) als Pop-up
             if (!hold && showCard(n)) return true
             // nur Entität angegeben: Tippen öffnet Mehr-Infos
-            if (!hold && ent != null) { if (popup) entityPopup(ent) else open("entityId:$ent"); return true }
+            if (!hold && ent != null) { if (popup) entityPopup(ent) else if (!HomeiiOpen.open(a, ent)) open("entityId:$ent"); return true }
             return false
         }
         open(s); return true
