@@ -336,6 +336,7 @@ object Saver {
         // Entitäten außerhalb des Dashboards beobachten (gemeinsames Zusatz-Abo)
         // ab 2.33b2: sun.sun für die Tageszeit mit beobachten – ohne Sonnen-Entität im Dashboard war die Phase immer „Tag“
         val ids = infoRows.map { it.first } + mediaRows.map { it.id } + listOfNotNull(cfg.optString("weather").ifEmpty { null }) +
+            (if (cfg.optString("weather").isNotEmpty()) STATION_KEYS.mapNotNull { station(it) } else emptyList()) +
             listOfNotNull(if (photosMode) "sun.sun" else null)
         for (id in ids) a.client?.watch(id) { handler.post { update() } }?.takeIf { it >= 0 }?.let { watches += it }
         lastShift = -1L
@@ -384,11 +385,15 @@ object Saver {
         cfg.optString("weather").ifEmpty { null }?.let { id ->
             val st = p.state(id)
             // ab 2.51b1: „Wetter testen“ auch in der Wetterzeile (vorher echtes Wetter neben Testfoto → wirkte wirkungslos)
-            val test = testNow()
-            weatherIcon?.text = Mdi.glyph(Ha.WEATHER_ICON[test ?: st?.state] ?: "weather-partly-cloudy") ?: ""
-            val t = st?.attrs?.opt("temperature")?.takeIf { it != JSONObject.NULL }?.toString()
-            val unit = st?.attrs?.optString("temperature_unit")?.ifEmpty { "°C" } ?: "°C"
-            weatherText?.text = listOfNotNull(t?.let { "${Ha.fmtNum(it)} $unit" }, if (test != null) (Registry.translateState(id, test, "") ?: condName(test)) else st?.let { Ha.stateText(id, it) }).joinToString(" · ")
+            // ab 3.3.5b6 (Int#58): Regen der Wetterstation gleicht den Zustand ab, Temperatur/Feuchte der Station haben Vorrang
+            val cond = testNow() ?: condNow(a)
+            weatherIcon?.text = Mdi.glyph(Ha.WEATHER_ICON[cond] ?: "weather-partly-cloudy") ?: ""
+            val tSt = station("station_temperature")?.let { p.state(it) }?.takeIf { WeatherStation.number(it.state) != null }
+            val t = tSt?.state ?: st?.attrs?.opt("temperature")?.takeIf { it != JSONObject.NULL }?.toString()
+            val unit = (if (tSt != null) tSt.attrs.optString("unit_of_measurement") else st?.attrs?.optString("temperature_unit"))?.ifEmpty { "°C" } ?: "°C"
+            val hum = station("station_humidity")?.let { p.state(it) }?.let { WeatherStation.number(it.state) }
+            val condText = if (cond != null && cond != st?.state) (Registry.translateState(id, cond, "") ?: condName(cond)) else st?.let { Ha.stateText(id, it) }
+            weatherText?.text = listOfNotNull(t?.let { "${Ha.fmtNum(it)} $unit" }, hum?.let { "${Ha.fmtNum(it)} %" }, condText).joinToString(" · ")
         }
         for ((id, t) in infoRows) t.text = infoLine(id, p.state(id))
         for (m in mediaRows) {
@@ -713,6 +718,17 @@ object Saver {
 
     private fun testNow(): String? = testCond?.takeIf { System.currentTimeMillis() < testUntil }
 
+    /** ab 3.3.5b6 (Int#58): Sensoren der Wetterstation; leer = Wert der Wetter-Entität */
+    private val STATION_KEYS = listOf("station_temperature", "station_humidity", "station_rain")
+    private fun station(key: String): String? = cfg.optString(key).takeIf { it.contains('.') }
+
+    /** Zustand jetzt: Wetter-Entität, mit dem Regen der Wetterstation abgeglichen (meldet sie trocken, kein Regenbild). */
+    private fun condNow(a: MainActivity): String? {
+        val raw = cfg.optString("weather").ifEmpty { null }?.let { if (a.panelReady) a.panel.state(it)?.state else null }
+        val rid = station("station_rain") ?: return raw
+        return WeatherStation.condition(raw, WeatherStation.rain(rid, if (a.panelReady) a.panel.state(rid)?.state else null))
+    }
+
     /** ab 2.32b3: Tageszeit testen (Konfigseite): dawn|day|dusk|night für 2 Minuten statt des Sonnenstands, leer = Ende */
     private var testPhase: String? = null
     private var testPhaseUntil = 0L
@@ -808,7 +824,7 @@ object Saver {
 
     /** Was die Auslöser Tageszeit/Wetter beobachten; ändert sich der Wert, kommt ein neues Bild. */
     private fun triggerKey(a: MainActivity): String {
-        val cond = cfg.optString("weather").ifEmpty { null }?.let { if (a.panelReady) a.panel.state(it)?.state else null }
+        val cond = condNow(a)
         return listOf(if (changePhase()) phaseNow(a, cond) else "", if (changeWeather()) cond.orEmpty() else "").joinToString("|")
     }
     /** Übergang fade | kenburns (überblenden + langsamer Zoom) | cut, Dauer in ms. */
@@ -957,8 +973,7 @@ object Saver {
                 }
             }
             if (item == "wx:now") {
-                val cond = wid?.let { if (a.panelReady) a.panel.state(it)?.state else null }
-                pick("now", cond, I18n.s(R.string.txt_now))
+                pick("now", condNow(a), I18n.s(R.string.txt_now))
             } else if (wid != null) daily(a, wid) { list -> val (cond, label) = dayTarget(list); pick("day", cond, label) }
             else handler.postDelayed(nextPhoto, 1000)
             return

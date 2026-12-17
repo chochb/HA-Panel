@@ -3,6 +3,13 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.5b7
+
+Beta on top of 3.3.5b6. Needs integration 3.1.4b6 or later for the weather station settings; works with integration 3.1.2 and later.
+
+- **Local weather station in the screensaver** ([Integration#58](https://github.com/chochb/HA-Panel-Integration/issues/58)): next to the weather entity you can pick your own sensors for temperature, humidity and rain (per display, *Screensaver › Weather › Weather station*). Where a sensor is set, the screensaver shows its value instead of the weather service's. The weather entity still provides the condition, the forecast and the weather photos.
+- **Rain from the station corrects the weather**: if the rain sensor reports dry while the weather service says rain, the screensaver shows clouds (thunderstorm stays a thunderstorm, sleet becomes snow) – photo, animation and icon alike. If the station reports rain while the service says dry, it shows rain. A rain sensor can be a binary sensor (on = rain) or a sensor with a rain rate (above 0 = rain); while it is unavailable the weather entity applies.
+
 ## 3.3.5b6
 
 Beta on top of 3.3.5b5. Works with integration 3.1.2 and later.
