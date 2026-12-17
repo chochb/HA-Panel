@@ -104,6 +104,7 @@ object HomeiiFlowCard : CardType {
                 "ambient_light_enabled",
                 "voice_assistant_enabled",
                 "radio_shortcuts_enabled",
+                "shortcut_scope",
                 "mobile_studio_shortcut",
                 "show_theme_toggle",
                 "volume_wheel",
@@ -496,9 +497,31 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
         }
     }
 
-    /** Radio-Favoriten aus Music Assistant für die Schnellwahl (höchstens einmal pro Minute neu). */
-    private fun loadRadio() {
+    /**
+     * Radio-Schnellwahl: mit shortcut_scope user/global (Engine ab 1.3.1, media_shortcuts) die gemeinsame Liste aus
+     * homeii_flow/shortcuts/get – alle 20 s neu wie das Original; sonst bzw. ohne Engine-Unterstützung die Pins dieses Displays.
+     */
+    private fun loadRadio(force: Boolean = false) {
         if (!card.optBoolean("radio_shortcuts_enabled", true)) return
+        if (syncScope == null) { showRadio(); return }
+        val now = System.currentTimeMillis()
+        if (!force && now - syncLoaded < 20_000) return
+        syncLoaded = now
+        req("shortcuts/get", JSONObject().put("scope", syncScope)) { ok, r ->
+            val arr = r?.optJSONArray("radio")
+            if (ok && r != null && arr != null) {
+                syncRev = r.optInt("revision", 0)
+                radioPins = HomeiiFlow.pinsFromJson(arr.toString())
+            } else {
+                syncRev = null
+                radioPins = HomeiiFlow.pinsFromJson(radioPrefs.getString(key, null))
+            }
+            showRadio()
+        }
+    }
+
+    /** Pins zeigen, ohne Pins die Radio-Favoriten aus Music Assistant (höchstens einmal pro Minute neu). */
+    private fun showRadio() {
         if (radioPins.isNotEmpty()) { renderRadio(radioPins); return }
         val now = System.currentTimeMillis()
         if (now - radioLoaded < 60_000) return
@@ -535,11 +558,29 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
     private fun togglePin(m: HomeiiFlow.MItem) {
         val next = HomeiiFlow.togglePin(radioPins, m)
         if (next == null) { Toast.makeText(ctx, HomeiiFlow.tr("pins_full"), Toast.LENGTH_SHORT).show(); return }
+        val rev = syncRev
+        if (syncScope != null && rev != null) {
+            val items = JSONArray(HomeiiFlow.pinsToJson(next.map { HomeiiFlow.MItem("", "", it.name, "", it.uri, "radio", null, false, 0.0, 0, 0) }))
+            req("shortcuts/set", JSONObject().put("scope", syncScope).put("kind", "radio").put("revision", rev).put("items", items)) { ok, r ->
+                val arr = r?.optJSONArray("radio")
+                if (ok && r != null && arr != null) {
+                    syncRev = r.optInt("revision", rev + 1); syncLoaded = System.currentTimeMillis()
+                    radioPins = HomeiiFlow.pinsFromJson(arr.toString())
+                    radioLoaded = 0L
+                    if (radioPins.isEmpty()) renderRadio(emptyList())
+                    showRadio()
+                } else {
+                    Toast.makeText(ctx, HomeiiFlow.tr(if (syncScope == "global") "pin_failed_global" else "pin_failed"), Toast.LENGTH_LONG).show()
+                    loadRadio(true)
+                }
+            }
+            return
+        }
         radioPins = next
         radioPrefs.edit().apply { if (next.isEmpty()) remove(key) else putString(key, HomeiiFlow.pinsToJson(next)) }.apply()
         radioLoaded = 0L
         if (next.isEmpty()) renderRadio(emptyList())
-        loadRadio()
+        showRadio()
     }
 
     private fun loadQueue() {
@@ -807,6 +848,13 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
     private var radioLoaded = 0L
     private val radioPrefs = ctx.getSharedPreferences("homeii_radio_shortcuts", Context.MODE_PRIVATE)
     private var radioPins: List<HomeiiFlow.MItem> = HomeiiFlow.pinsFromJson(radioPrefs.getString(key, null))
+    // ab 3.3.4b9: shortcut_scope user/global = Liste in der Engine (Card 6.3.1 / Engine 1.3.1); null = nur dieses Display
+    private val syncScope: String? = card.optString("shortcut_scope").takeIf { it == "user" || it == "global" }
+    private var syncRev: Int? = null
+    private var syncLoaded = 0L
+    private val radioTick = object : Runnable {
+        override fun run() { loadRadio(); postDelayed(this, 20_000) }
+    }
     private val chipName = text(13f, 500)
     private val chip = LinearLayout(ctx).apply {
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -2181,11 +2229,12 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
         subscribe()
         loadPlayers(true)
         if (players.isNotEmpty()) watchPlayers()
+        if (syncScope != null) { removeCallbacks(radioTick); postDelayed(radioTick, 20_000) }
     }
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
-        removeCallbacks(ticker); removeCallbacks(playersRunnable); removeCallbacks(queueRunnable); removeCallbacks(playersRender)
+        removeCallbacks(ticker); removeCallbacks(playersRunnable); removeCallbacks(queueRunnable); removeCallbacks(playersRender); removeCallbacks(radioTick)
         if (subId >= 0) { p.client?.unsubscribe(subId); subId = -1 }
         clearWatches()
     }
