@@ -32,7 +32,7 @@ import kotlin.math.roundToInt
  */
 object M3DetailCard : CardType {
     override val types = setOf("custom:m3-detail-card")
-    override val specs = mapOf("custom:m3-detail-card" to """{"keys": ["animation", "card_background", "card_version", "color", "control_card", "control_options", "corners", "detail_mode", "details", "entity", "glass_background", "icon", "max_related", "name", "radius", "range", "ranges", "secondary_color", "secondary_entity", "secondary_text_color", "secondary_y_min_span", "show_related", "show_tooltip", "smoothing", "stats", "text_color", "trend_inverted", "type_overrides", "y_axis", "y_min_span"]}""")
+    override val specs = mapOf("custom:m3-detail-card" to """{"keys": ["animation", "card_background", "card_version", "color", "control_card", "control_options", "corners", "detail_mode", "details", "entity", "glass_background", "icon", "max_related", "name", "radius", "range", "ranges", "secondary_color", "secondary_entity", "secondary_text_color", "secondary_y_min_span", "show_changed", "show_related", "show_tooltip", "smoothing", "stats", "text_color", "trend_inverted", "type_overrides", "y_axis", "y_min_span"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -411,11 +411,15 @@ object M3DetailCard : CardType {
                                 addView(LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(7), 0, ctx.dpi(9), 0)
                                     background = M3.rounded(bg, 10f, ctx); alpha = if (seriesRange != range()) 0.5f else 1f
                                     addView(IconView(ctx, 15, false).apply { set("mdi:arrow-right", ink, false); rotation = if (dir > 0) -45f else if (dir < 0) 45f else 0f }, LinearLayout.LayoutParams(ctx.dpi(15), ctx.dpi(15)).apply { marginEnd = ctx.dpi(4) })
-                                    addView(M3.text(ctx, 13f, 700, ink).apply { text = (if (dir > 0) "+" else if (dir < 0) "−" else "±") + fmt(abs(diff), dec) }) },
+                                    addView(M3.text(ctx, 13f, 700, ink).apply { text = (if (dir > 0) "+" else if (dir < 0) "−" else "±") + fmt(abs(diff), dec) })
+                                    // m3-cards 2.19: der Chip nennt seinen Zeitraum ("+426 · 1 h")
+                                    addView(M3.text(ctx, 12f, 500, ink).apply { text = " · " + t("detail_range_$seriesRange"); alpha = 0.8f }) },
                                     LinearLayout.LayoutParams(-2, ctx.dpi(26)).apply { bottomMargin = ctx.dpi(6) })
                             }
                         }
-                        addView(M3.text(ctx, 12f, 400).apply { text = since(st.lc); alpha = 0.6f }, LinearLayout.LayoutParams(-2, -2))
+                        // m3-cards 2.19: "Geändert vor 3 Minuten"; show_changed: false lässt das Alter weg (#163)
+                        if (card.optBoolean("show_changed", true) && st.lc > 0) addView(M3.text(ctx, 12f, 400).apply { alpha = 0.6f
+                            text = if (System.currentTimeMillis() - st.lc * 1000 < 60_000) t("detail_changed_now") else t("detail_changed").replace("{time}", since(st.lc)) }, LinearLayout.LayoutParams(-2, -2))
                     }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(14) })
                 })
             }

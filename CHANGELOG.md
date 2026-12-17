@@ -3,6 +3,13 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.4b9
+
+Beta. Works with integration 3.1.2 and later.
+
+- **Fix: photo screensaver crashed on Android 7** ([Int#57](https://github.com/chochb/HA-Panel-Integration/issues/57)): on displays with Android 7.0/7.1 (for example the Shelly Wall Display X1) the app crashed as soon as the first photo was shown.
+- **M3 Cards 2.19 options**: appliance and printer cards `unavailable_style` (`dimmed`, `normal`, `hidden`); humidifier card `wave_style`; detail card `show_changed` (the age now reads "Changed 3 minutes ago", the trend chip names its period); waste card `expand_on_tap` (a compact layout opens into the full card, a tap on its header folds it back); media card `artwork_size`, `artwork_layout: top`, `custom_buttons` and `library_sources: music`; pet card `collapsible` / `default_collapsed` and the theme's primary colour as the default (`color: pet` for one per animal); `m3-badge` `detail_mode` / `detail_options`.
+
 ## 3.3.4b8
 
 Beta. Works with integration 3.1.2 and later.

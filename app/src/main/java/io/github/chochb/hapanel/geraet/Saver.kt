@@ -1060,7 +1060,7 @@ private class Scrim(ctx: Context, private val mode: String, private val inset: F
     /** Helligkeit unter jedem Feld aus dem Bild der Ebene (centerCrop) messen; helle Stellen zählen stärker. */
     fun measure(iv: ImageView) {
         val bmp = (iv.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap ?: return
-        if (bmp.config == android.graphics.Bitmap.Config.HARDWARE || width == 0 || height == 0) return
+        if ((android.os.Build.VERSION.SDK_INT >= 26 && bmp.config == android.graphics.Bitmap.Config.HARDWARE) || width == 0 || height == 0) return
         val sc = maxOf(width.toFloat() / bmp.width, height.toFloat() / bmp.height)
         val ox = (width - bmp.width * sc) / 2f; val oy = (height - bmp.height * sc) / 2f
         getLocationOnScreen(me)

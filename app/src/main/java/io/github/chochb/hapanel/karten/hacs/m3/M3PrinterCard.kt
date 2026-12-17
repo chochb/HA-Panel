@@ -18,7 +18,7 @@ import org.json.JSONObject
  */
 object M3PrinterCard : CardType {
     override val types = setOf("custom:m3-printer-card")
-    override val specs = mapOf("custom:m3-printer-card" to """{"keys": ["accent_color", "accent_opacity", "accessories", "active_fill", "ams_slots", "animation", "bed_target_entity", "bed_temp_entity", "camera_entity", "camera_live", "camera_refresh", "card_background", "card_version", "chamber_target_entity", "chamber_temp_entity", "chip_style", "chips", "collapse_blocks", "collapse_memory", "collapse_state_entity", "collapsible", "confirm_power_off", "confirm_stop", "corners", "default_collapsed", "detail_mode", "detail_options", "end_time_entity", "entity", "error_entity", "filament_action", "filament_warn", "files_action", "finished_picture", "fold_when_idle", "glass_background", "icon", "job_name_entity", "layer_entity", "layout", "light_entity", "name", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_on_start", "notify_service", "notify_start_message", "notify_time", "notify_title", "notify_weekday", "nozzle_target_entity", "nozzle_temp_entity", "online_entity", "optimistic_timeout", "pause_action", "power_entity", "preheat_action", "progress_entity", "radius", "remaining_entity", "resume_action", "scroll_duration", "scroll_on_expand", "secondary_actions", "secondary_text_color", "shape_by_state", "show_ams", "show_camera", "show_details", "show_pause", "show_progress", "show_speed", "show_temps", "speed_entity", "speed_state_entity", "stage_entity", "start_action", "start_time_entity", "state_map", "stop_action", "strip_extension", "tap_action", "text_color", "tile_appearance", "total_layers_entity", "wave_style"]}""")
+    override val specs = mapOf("custom:m3-printer-card" to """{"keys": ["accent_color", "accent_opacity", "accessories", "active_fill", "ams_slots", "animation", "bed_target_entity", "bed_temp_entity", "camera_entity", "camera_live", "camera_refresh", "card_background", "card_version", "chamber_target_entity", "chamber_temp_entity", "chip_style", "chips", "collapse_blocks", "collapse_memory", "collapse_state_entity", "collapsible", "confirm_power_off", "confirm_stop", "corners", "default_collapsed", "detail_mode", "detail_options", "end_time_entity", "entity", "error_entity", "filament_action", "filament_warn", "files_action", "finished_picture", "fold_when_idle", "glass_background", "icon", "job_name_entity", "layer_entity", "layout", "light_entity", "name", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_on_start", "notify_service", "notify_start_message", "notify_time", "notify_title", "notify_weekday", "nozzle_target_entity", "nozzle_temp_entity", "online_entity", "optimistic_timeout", "pause_action", "power_entity", "preheat_action", "progress_entity", "radius", "remaining_entity", "resume_action", "scroll_duration", "scroll_on_expand", "secondary_actions", "secondary_text_color", "shape_by_state", "show_ams", "show_camera", "show_details", "show_pause", "show_progress", "show_speed", "show_temps", "speed_entity", "speed_state_entity", "stage_entity", "start_action", "start_time_entity", "state_map", "stop_action", "strip_extension", "tap_action", "text_color", "tile_appearance", "total_layers_entity", "unavailable_style", "wave_style"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -135,6 +135,10 @@ object M3PrinterCard : CardType {
             val opt = optimistic?.takeIf { System.currentTimeMillis() < it.second && actual !in setOf("error", "offline") && actual != it.first }
             if (opt == null) optimistic = null
             val state = opt?.first ?: actual; val pending = opt != null
+            // unavailable_style (m3-cards 2.19): dimmed (Standard), normal = volle Farbe offline (Drucker am Stecker aus), hidden = Karte weg
+            val unStyle = card.optString("unavailable_style", "dimmed")
+            f.visibility = if (state == "offline" && unStyle == "hidden") View.GONE else View.VISIBLE
+            if (state == "offline" && unStyle == "hidden") return@render
             val accent = M3.color(card.opt("accent_color")) ?: stateColor(state); val ink = M3.on(accent)
             val run = running(state)
             // Kamera
@@ -361,7 +365,7 @@ object M3PrinterCard : CardType {
                             LinearLayout.LayoutParams(-1, ctx.dpi(46)).apply { topMargin = ctx.dpi(if (chips.isNotEmpty() && childCount == 2) 12 else 8) }) } })
             }
             card.optJSONArray("chips")?.let { a -> M3ApplianceCard.infoChips(p, card, (0 until a.length()).mapNotNull { a.optJSONObject(it) })?.let { f.add(it) } }
-            f.alpha = if (state == "offline") 0.6f else 1f
+            f.alpha = if (state == "offline" && unStyle != "normal") 0.6f else 1f
         }
         val watched = HashSet<String>()
         fun watchAll() {
