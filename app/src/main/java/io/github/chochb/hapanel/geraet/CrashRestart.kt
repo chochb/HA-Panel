@@ -15,9 +15,9 @@ import kotlin.system.exitProcess
  * Fehler beim Start keine Schleife erzeugt (danach greift nur noch der Wächter in [AutostartService]).
  *
  * Ab 3.3.5b5 (#64): Hilft auch der sichere Modus nicht, geht der Absturz an Android (Standard-Handler) statt stumm
- * killProcess. Android zählt ihn dann als Absturz und gibt bei einem abstürzenden Startbildschirm die Startbildschirm-
- * Wahl frei (AppErrors: home process ohne FLAG_SYSTEM → clearPackagePreferredActivities), sodass z. B. Shelly Stargate
- * wieder vorn ist statt eines schwarzen Bildschirms. Vorher wird der adb-Rückfall sofort geprüft.
+ * killProcess. Android zählt ihn dann als Absturz, zeigt „HA Panel wird wiederholt beendet“ und startet die App nicht
+ * mehr als Startbildschirm neu (Emulator 8.1: Launcher bleibt vorn; die Startbildschirm-Wahl selbst bleibt gesetzt),
+ * auf Shelly ist dann Stargate vorn statt eines schwarzen Bildschirms. Vorher wird der adb-Rückfall sofort geprüft.
  */
 object CrashRestart {
     const val DELAY_MS = 2_000L
