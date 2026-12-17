@@ -3,6 +3,13 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.5b3
+
+Beta on top of 3.3.5b2. Works with integration 3.1.2 and later; with integration 3.1.4b4 these findings disappear and stable displays learn that this beta solves them.
+
+- **Masonry views in columns like in the browser**: views of the classic type *Masonry* (cards without sections) are now laid out in columns from 600 dp width, like Home Assistant: one column per 300 px step (up to 4), each at most 500 px wide and centred, the cards sorted into the columns by their height. Before, the display stacked them in a single column.
+- **Grafit cards: all options of Grafit 0.2.0** – a `custom:grafit-card` or `custom:grafit-media` placed by hand with options such as `weather`, `temperature_inside`, `calendars`, `lights`, `media_player`, `players` or `volume_step` already reached the card (the integration computes it with the original code) but was listed as "unknown option" under Repairs. The display now reports these options.
+
 ## 3.3.5b2
 
 Beta on top of 3.3.5b1. Needs integration 3.1.4b3 for the setting (without it the default applies).

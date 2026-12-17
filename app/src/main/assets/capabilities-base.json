@@ -37,10 +37,10 @@
     "values": {
       "type": {
         "allowed": [
-          "sections"
+          "sections",
+          "masonry"
         ],
         "partial": [
-          "masonry",
           "panel",
           "sidebar"
         ],

@@ -50,4 +50,20 @@ class GridMathTest {
 
     @Test fun mehrzeiligeKarteKleinerAlsSpurenAendertNichts() =
         assertArrayEquals(intArrayOf(100, 100), GridMath.trackSizes(2, 8, listOf(Triple(0, 2, 50), Triple(0, 1, 100), Triple(1, 1, 100))))
+
+    // ab 3.3.5b3: hui-masonry-view
+    @Test fun masonrySpaltenNachBreite() {
+        assertEquals(1, GridMath.masonryColumns(480, 5))
+        assertEquals(2, GridMath.masonryColumns(600, 5))
+        assertEquals(4, GridMath.masonryColumns(1280, 5))
+        assertEquals(2, GridMath.masonryColumns(1280, 2))
+        assertEquals(1, GridMath.masonryColumns(1280, 0))
+    }
+
+    @Test fun masonryErsteSpalteUnterFuenfDannNiedrigste() =
+        // 3 → Spalte 0 (0 < 5); 4 → Spalte 0 (3 < 5); 2 → Spalte 1 (0 = 7 ≥ 5, 1 leer); 6 → Spalte 1 (2 < 5); 1 → 0 (7 < 8)
+        assertArrayEquals(intArrayOf(0, 0, 1, 1, 0), GridMath.masonryAssign(2, listOf(3, 4, 2, 6, 1)))
+
+    @Test fun masonryAusgeblendetZaehltNull() =
+        assertArrayEquals(intArrayOf(0, 0, 0), GridMath.masonryAssign(2, listOf(null, 4, null)))
 }

@@ -92,4 +92,30 @@ object GridMath {
         if (extra > 0) ts.indices.forEach { k -> val add = extra / (ts.size - k); inc[k] += add; extra -= add }
         return inc
     }
+
+    /**
+     * Spaltenzahl von hui-masonry-view (ab 3.3.5b3): je erfüllter Breitenstufe min-width 300/600/900/1200 px eine Spalte,
+     * mindestens 1; höchstens so viele Spalten wie Karten. Das Display hat keine angedockte HA-Seitenleiste (dort −1).
+     */
+    fun masonryColumns(widthDp: Int, cards: Int): Int =
+        maxOf(1, listOf(300, 600, 900, 1200).count { widthDp >= it }).coerceAtMost(maxOf(1, cards))
+
+    /**
+     * Spaltenwahl von hui-masonry-view getColumnIndex: die erste Spalte unter 5 Einheiten nimmt die Karte, sonst die
+     * niedrigste (bei Gleichstand die vordere). sizes = getCardSize je Karte (1 Einheit ≈ 50 px), null = ausgeblendet
+     * (wie HA trotzdem mit Größe 0 einsortiert). Ergebnis: Spalte je Karte.
+     */
+    fun masonryAssign(columns: Int, sizes: List<Int?>): IntArray {
+        val col = IntArray(maxOf(1, columns))
+        return IntArray(sizes.size) { k ->
+            val size = sizes[k] ?: 0
+            var min = 0
+            for (i in col.indices) {
+                if (col[i] < 5) { min = i; break }
+                if (col[i] < col[min]) min = i
+            }
+            col[min] += size
+            min
+        }
+    }
 }

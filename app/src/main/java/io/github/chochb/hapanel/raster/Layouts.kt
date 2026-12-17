@@ -119,6 +119,98 @@ class SectionGrid(ctx: Context, private val columns: Int = 12) : ViewGroup(ctx) 
 }
 
 /**
+ * Masonry-Ansicht wie hui-masonry-view (ab 3.3.5b3): Spalten nach Breite ([GridMath.masonryColumns], 300/600/900/1200 px),
+ * je Spalte flex 1 bis höchstens 500 px, mittig; Karten mit margin 4 4 8 (unter 500 px seitlich 0), Spaltenreihe mit
+ * 4 px Rand links/rechts. Einsortiert wird wie getColumnIndex nach getCardSize – hier aus der gemessenen Höhe
+ * (eine Einheit 50 px, aufgerundet). HA sortiert nur beim Aufbau ein; damit Karten nicht springen, wenn sich später
+ * eine Höhe ändert, gilt die Verteilung nach den ersten Sekunden (erste Zustände) fest, bis sich Spalten- oder
+ * Kartenzahl ändert.
+ */
+class MasonryLayout(ctx: Context, private val widthDp: Int) : ViewGroup(ctx) {
+    private val dens = ctx.resources.displayMetrics.density
+    private val edge = ctx.dpi(4)
+    private val mSide = if (widthDp <= 500) 0 else ctx.dpi(4)
+    private val mTop = ctx.dpi(4)
+    private val mBottom = ctx.dpi(8)
+    private val maxCol = ctx.dpi(500)
+    private var assign = IntArray(0)
+    private var assignCols = -1
+    private var attachedAt = 0L
+    private var settlePosted = false
+    private val xs = ArrayList<Int>()
+    private val ys = ArrayList<Int>()
+    private val broken = HashSet<View>()
+
+    private fun fail(c: View, phase: String, e: Exception) {
+        if (!broken.add(c)) return
+        CardGuard.record(CardGuard.typeOf(c), phase, e)
+        CardGuard.replace(this, c)
+    }
+
+    override fun onViewRemoved(child: View?) { super.onViewRemoved(child); broken.remove(child) }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); if (attachedAt == 0L) attachedAt = android.os.SystemClock.uptimeMillis() }
+
+    override fun drawChild(canvas: android.graphics.Canvas, child: View, drawingTime: Long): Boolean {
+        if (child in broken) return false
+        return try { super.drawChild(canvas, child, drawingTime) } catch (e: Exception) { fail(child, "draw", e); false }
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val w = MeasureSpec.getSize(widthMeasureSpec)
+        val n = childCount
+        val cols = GridMath.masonryColumns(widthDp, n)
+        // Messbreite: alle Spalten gleich breit, solange noch keine leer ist (wie #columns.placing)
+        val inner = w - 2 * edge
+        val colW0 = minOf(maxCol, inner / cols)
+        for (i in 0 until n) {
+            val c = getChildAt(i)
+            if (c.visibility == View.GONE || c in broken) continue
+            try { c.measure(MeasureSpec.makeMeasureSpec(maxOf(0, colW0 - 2 * mSide), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)) }
+            catch (e: Exception) { fail(c, "measure", e) }
+        }
+        val settling = attachedAt == 0L || android.os.SystemClock.uptimeMillis() - attachedAt < SETTLE_MS
+        if (settling || cols != assignCols || assign.size != n) {
+            assign = GridMath.masonryAssign(cols, (0 until n).map { i ->
+                val c = getChildAt(i)
+                if (c.visibility == View.GONE || c in broken) null
+                else { val h = c.measuredHeight.takeIf { it in 0..100_000 } ?: 0; Math.ceil(h / dens / 50.0).toInt().coerceAtLeast(1) }
+            })
+            assignCols = cols
+        }
+        // leere Spalten fallen weg (flex-grow 0); die übrigen teilen sich die Breite, höchstens 500 px, mittig
+        val used = (0 until cols).filter { k -> (0 until n).any { assign[it] == k && getChildAt(it).visibility != View.GONE && getChildAt(it) !in broken } }
+        val vis = maxOf(1, used.size)
+        val colW = minOf(maxCol, inner / vis)
+        val left = edge + (inner - colW * vis) / 2
+        val bottoms = IntArray(cols)
+        xs.clear(); ys.clear()
+        for (i in 0 until n) {
+            val c = getChildAt(i)
+            val k = assign[i]
+            if (c.visibility == View.GONE || c in broken) { xs += 0; ys += 0; continue }
+            if (colW != colW0) try { c.measure(MeasureSpec.makeMeasureSpec(maxOf(0, colW - 2 * mSide), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)) }
+                catch (e: Exception) { fail(c, "measure", e); xs += 0; ys += 0; continue }
+            val slot = used.indexOf(k).coerceAtLeast(0)
+            xs += left + slot * colW + mSide
+            ys += bottoms[k] + mTop
+            bottoms[k] += mTop + c.measuredHeight.coerceIn(0, 100_000) + mBottom
+        }
+        setMeasuredDimension(w, bottoms.maxOrNull() ?: 0)
+        if (settling && !settlePosted) { settlePosted = true; postDelayed({ requestLayout() }, SETTLE_MS) }
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        for (i in 0 until childCount) {
+            val c = getChildAt(i)
+            if (c.visibility == View.GONE || i >= xs.size || c in broken) continue
+            try { c.layout(xs[i], ys[i], xs[i] + c.measuredWidth, ys[i] + c.measuredHeight) } catch (e: Exception) { fail(c, "layout", e) }
+        }
+    }
+
+    private companion object { const val SETTLE_MS = 2500L }
+}
+
+/**
  * Zeilenumbruch fuer Badges (hui-view-badges: flex-wrap, justify-content --badges-aligmnent, gap 8).
  * align: -1 Anfang, 0 Mitte (Standard), 1 Ende. nowrap (ab 2.13, HP-094 badges_wrap: scroll): eine Zeile in
  * voller Inhaltsbreite, der Bildlauf kommt vom umgebenden HorizontalScrollView.

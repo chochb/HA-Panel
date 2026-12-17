@@ -222,17 +222,24 @@ object GHtml {
 object GrafitCardType : CardType {
     override val types = setOf("custom:grafit-room", "custom:grafit-card", "custom:grafit-glance", "custom:grafit-media", "custom:grafit-key", "custom:grafit-cameras")
 
-    // ab 2.44: der Integration melden (sonst prüft sie die Karten als „geht nicht“). Schlüssel wie die Grafit-Strategie sie
-    // erzeugt; gezeichnet wird nur aus hp (die Integration rechnet die Regionen mit dem Original-Code der Karte).
-    private val common = listOf("hp", "_grafit_origin", "_grafit_setup")
+    // ab 2.44: der Integration melden (sonst prüft sie die Karten als „geht nicht“). Gezeichnet wird nur aus hp (die
+    // Integration rechnet die Regionen mit dem Original-Code der Karte, auch von Hand gesetzte Karten ab Int 3.1.3) –
+    // daher gelten alle Optionen, die die Karte selbst liest (ab 3.3.5b3 Grafit 0.2.0, card/src/02-config.js:
+    // CONFIG_KEYS, CFG_LOOK_KEYS, CFG_PLAN_KEYS und die Schlüssel je normalize*).
+    private val common = listOf("hp", "_grafit_origin", "_grafit_setup", "_grafit_preview", "_grafit_phase", "screen", "language", "palette", "font")
+    private val plan = listOf("include", "exclude", "switches", "cameras", "areas", "layout", "favorites_auto", "plan_favorites", "plan_views")
     private val keys = mapOf(
-        "custom:grafit-room" to listOf("area", "climate", "kinds", "sentence"),
-        "custom:grafit-card" to listOf("display", "parts", "view"),
-        "custom:grafit-glance" to listOf("topic"),
-        "custom:grafit-media" to listOf("entity", "entities"),
-        "custom:grafit-key" to listOf("entity", "name", "icon", "tap"),
-        // Grafit 0.1.2 (#45): Kamerabilder je Raum; Plan-Schlüssel wie die Strategie sie mitgibt
-        "custom:grafit-cameras" to listOf("area", "floor", "hide", "cameras", "include", "exclude", "switches", "areas", "layout", "favorites_auto", "screen", "language", "palette", "font"),
+        "custom:grafit-room" to listOf("area", "show", "kinds", "hide", "sentence", "climate", "more") + plan,
+        "custom:grafit-card" to listOf("weather", "temperature_outside", "temperature_inside", "door", "door_name", "calendars",
+            "holiday_calendar", "scenes", "lights", "cover", "media_player", "media_name", "favorites", "volume_start", "volume_step",
+            "phase_entity", "phase_times", "night_entity", "alarm", "wake_time", "night", "warnings", "energy", "aspect", "display",
+            "demo", "auto", "view", "views", "motion", "parts") + plan,
+        "custom:grafit-glance" to listOf("topic", "floor", "area") + plan,
+        // entity/entities: ältere Strategie-Stände
+        "custom:grafit-media" to listOf("entity", "entities", "players", "favorites", "volume_start", "volume_step"),
+        "custom:grafit-key" to listOf("entity", "name", "icon", "tap", "hold", "confirm"),
+        // Grafit 0.1.2 (#45): Kamerabilder je Raum
+        "custom:grafit-cameras" to listOf("area", "floor", "hide") + plan,
     )
     override val specs = keys.mapValues { (_, k) -> org.json.JSONObject().put("keys", org.json.JSONArray(common + k)).toString() }
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)

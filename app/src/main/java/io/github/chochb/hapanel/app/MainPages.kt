@@ -148,9 +148,18 @@ internal fun MainActivity.buildPageInner(view: JSONObject, p: Panel): LinearLayo
     // ab 3.3.2b4: auch HOMEii Music Flow (rechnet im Original mit der Viewport-Höhe und füllt die Panel-Ansicht randlos)
     val panelCard = view.optJSONArray("cards")?.optJSONObject(0)?.takeIf { view.optString("type") == "panel" && it.optString("type") in PANEL_FILL }
     if (panelCard == null) view.optJSONArray("cards")?.takeIf { it.length() > 0 }?.let { cards ->
-        val g = SectionGrid(this)
-        Cards.addAll(g, cards, p, full = true)
-        add(g, 12)
+        // ab 3.3.5b3: Masonry-Ansicht (Standardtyp ohne Abschnitte) ab 600 dp in Spalten wie hui-masonry-view; schmaler
+        // hat HA ebenfalls eine Spalte, dort bleibt das bisherige Raster
+        if (secs == null && view.optString("type", "masonry").ifEmpty { "masonry" } == "masonry" && wDp >= 600) {
+            val m = MasonryLayout(this, wDp)
+            for (i in 0 until cards.length()) { val c = cards.optJSONObject(i) ?: continue; Cards.create(c, p)?.let { m.addView(it) } }
+            // Rand der Spaltenreihe 4 px statt des Seitenrands
+            col.addView(m, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dpi(4); marginStart = dpi(4 - side); marginEnd = dpi(4 - side) })
+        } else {
+            val g = SectionGrid(this)
+            Cards.addAll(g, cards, p, full = true)
+            add(g, 12)
+        }
     }
     val footer = view.optJSONObject("footer")?.optJSONObject("card")?.let { c -> Cards.create(c, p) }
     p.footerHost = null
