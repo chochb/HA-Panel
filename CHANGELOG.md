@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.4rc1
+
+Beta. Works with integration 3.1.2 and later.
+
+- **HOMEii Music Flow: shared radio shortcuts** – with HOMEii Music Flow 6.3.1 and Engine 1.3.1, `shortcut_scope: user` or `global` keeps the pinned stations in the Engine instead of the browser. HA Panel then reads the same list as the card in the browser (refreshed every 20 seconds) and pins or unpins there too; shared (`global`) pins need an administrator account. With `device` (default) or an older Engine nothing changes: each display keeps its own pins, otherwise your Music Assistant radio favorites.
+
 ## 3.3.4b9
 
 Beta. Works with integration 3.1.2 and later.
