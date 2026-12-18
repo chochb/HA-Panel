@@ -26,9 +26,25 @@ object M3MediaLibrary {
         return m.groupValues[1] !in NON_MUSIC_SOURCES
     }
 
+    /**
+     * show_spotify (m3-cards 2.19, m3-media-card.ts _spotifyPlayer): Spotifys eigener Player in HA, der diesen Lautsprecher
+     * (friendly_name) in seiner source_list führt – Plattform spotify laut Entitätsregister oder media_player.spotify*.
+     */
+    fun spotifyPlayer(card: JSONObject, name: String?, own: String, states: Map<String, EntityState>, platforms: Map<String, String>): String? {
+        if (!M3.bool(card, "show_spotify", true) || name.isNullOrEmpty()) return null
+        return states.keys.sorted().firstOrNull { eid ->
+            if (!eid.startsWith("media_player.") || eid == own) return@firstOrNull false
+            val spotify = platforms[eid] == "spotify" || eid.startsWith("media_player.spotify")
+            val src = states[eid]?.attrs?.optJSONArray("source_list")
+            spotify && src != null && (0 until src.length()).any { src.optString(it) == name }
+        }
+    }
+
     fun show(p: Panel, card: JSONObject, id: String, accent: Int) {
         val ctx = p.act
-        val stack = ArrayList<Pair<String?, String?>>()
+        // Ebenen: media_content_id, media_content_type, fremder Player (Spotify) – null = eigener Player
+        val stack = ArrayList<Triple<String?, String?, String?>>()
+        var spotify: String? = null
         val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         var handle: M3Sheet.Handle? = null
         val well = M3.tint(accent, 20f)
@@ -64,8 +80,9 @@ object M3MediaLibrary {
             iconBox.isClickable = deep
             list.removeAllViews()
             if (title.text.isNullOrEmpty()) title.text = M3.t(ctx, "media_browse_root")
-            val (cid, ctype) = if (tab == "queue") ("" to "queue") else stack.last()
-            val req = JSONObject().put("type", "media_player/browse_media").put("entity_id", id)
+            val (cid, ctype, player) = if (tab == "queue") Triple("", "queue", null) else stack.last()
+            val atRoot = tab != "queue" && stack.size == 1
+            val req = JSONObject().put("type", "media_player/browse_media").put("entity_id", player ?: id)
             if (cid != null) req.put("media_content_id", cid).put("media_content_type", ctype ?: "")
             p.client?.request(req) { ok, msg -> list.post {
                 list.removeAllViews()
@@ -73,14 +90,27 @@ object M3MediaLibrary {
                 title.text = r?.optString("title").orEmpty().ifEmpty { M3.t(ctx, "media_browse_root") }
                 val ch = r?.optJSONArray("children") ?: JSONArray()
                 if (!ok) { note(M3.t(ctx, "media_browse_error")); return@post }
-                if (ch.length() == 0) { note(M3.t(ctx, "media_browse_empty")); return@post }
-                for (i in 0 until ch.length()) {
-                    val item = ch.optJSONObject(i) ?: continue
+                // show_spotify: Spotify oben in der obersten Ebene (Cast führt Spotify selbst nicht)
+                val items = ArrayList<JSONObject>()
+                if (atRoot) spotify?.let { items += JSONObject().put("title", "Spotify").put("media_class", "app").put("media_content_id", "").put("media_content_type", "")
+                    .put("can_expand", true).put("_player", it) }
+                for (i in 0 until ch.length()) ch.optJSONObject(i)?.let { items += it.apply { if (player != null) put("_player", player) } }
+                if (items.isEmpty()) { note(M3.t(ctx, "media_browse_empty")); return@post }
+                for (item in items) {
                     // library_sources: music (m3-cards 2.19): oben keine Kamera-, Bild-, Sprach- und Aufnahme-Quellen
-                    if (!deep && tab != "queue" && card.optString("library_sources") == "music" && !isMusicSource(item.optString("media_content_id"))) continue
+                    val via = item.optString("_player").ifEmpty { null }
+                    if (atRoot && via == null && card.optString("library_sources") == "music" && !isMusicSource(item.optString("media_content_id"))) continue
                     val canPlay = item.optBoolean("can_play"); val canExpand = item.optBoolean("can_expand")
-                    fun play() { p.callEntity("media_player.play_media", id, JSONObject().put("media_content_id", item.optString("media_content_id"))
-                        .put("media_content_type", item.optString("media_content_type"))); handle?.close?.invoke(null) }
+                    fun play() {
+                        val data = JSONObject().put("media_content_id", item.optString("media_content_id")).put("media_content_type", item.optString("media_content_type"))
+                        if (via != null) {
+                            // Spotify erst auf diesen Lautsprecher holen, dann dort spielen (_playOnSpotify)
+                            val name = p.state(id)?.attrs?.optString("friendly_name").orEmpty()
+                            if (name.isNotEmpty() && p.state(via)?.attrs?.optString("source") != name) p.callEntity("media_player.select_source", via, JSONObject().put("source", name))
+                            p.callEntity("media_player.play_media", via, data)
+                        } else p.callEntity("media_player.play_media", id, data)
+                        handle?.close?.invoke(null)
+                    }
                     list.addView(LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                         setPadding(ctx.dpi(8), ctx.dpi(6), ctx.dpi(8), ctx.dpi(6)); background = M3.rounded(rowBg, 15f, ctx); minimumHeight = ctx.dpi(56)
                         val thumb = item.optString("thumbnail").takeIf { it.isNotEmpty() && it != "null" }
@@ -99,24 +129,33 @@ object M3MediaLibrary {
                             addView(IconView(ctx, 18, false).apply { gravity = Gravity.CENTER; set("mdi:play", M3.on(accent), false) }, FrameLayout.LayoutParams(-1, -1))
                             setOnClickListener { play() } }, LinearLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)).apply { marginStart = ctx.dpi(8) })
                         if (canExpand) addView(IconView(ctx, 18, false).apply { set("mdi:chevron-right", C.TEXT, false); alpha = 0.4f }, LinearLayout.LayoutParams(ctx.dpi(20), ctx.dpi(20)).apply { marginStart = ctx.dpi(6) })
-                        setOnClickListener { if (canExpand) { stack += item.optString("media_content_id") to item.optString("media_content_type"); load() } else if (canPlay) play() }
+                        setOnClickListener { if (canExpand) { val c = item.optString("media_content_id")
+                            stack += if (via != null && c.isEmpty()) Triple(null, null, via) else Triple(c, item.optString("media_content_type"), via); load() } else if (canPlay) play() }
                     }, LinearLayout.LayoutParams(-1, -2).apply { if (list.childCount > 0) topMargin = ctx.dpi(6) })
                 }
                 handle?.toTop?.invoke()
             } }
         }
-        stack += null to null
+        stack += Triple(null, null, null)
         fun drawTabs() {
             tabs.removeAllViews()
             for (k in listOf("queue", "library")) { val on = k == tab
                 tabs.addView(M3.text(ctx, 14f, if (on) 700 else 500, if (on) M3.on(accent) else C.TEXT).apply { text = M3.t(ctx, "media_browse_tab_$k"); gravity = Gravity.CENTER
                     background = if (on) M3.rounded(accent, 16f, ctx) else null
-                    setOnClickListener { if (tab != k) { tab = k; if (k == "library") { stack.clear(); stack += null to null }; drawTabs(); load() } } },
+                    setOnClickListener { if (tab != k) { tab = k; if (k == "library") { stack.clear(); stack += Triple(null, null, null) }; drawTabs(); load() } } },
                     LinearLayout.LayoutParams(0, -1, 1f)) }
         }
         p.client?.request(JSONObject().put("type", "media_player/browse_media").put("entity_id", id).put("media_content_id", "").put("media_content_type", "queue")) { ok, msg ->
             if (ok && (msg.optJSONObject("result")?.optJSONArray("children")?.length() ?: 0) > 0) tabs.post { tabs.visibility = View.VISIBLE; drawTabs() } }
-        load()
+        // show_spotify: Spotify-Player suchen (Plattform aus dem Entitätsregister), dann die oberste Ebene laden
+        val name = p.state(id)?.attrs?.optString("friendly_name")
+        val states = p.client?.states?.let { HashMap(it) } ?: HashMap()
+        if (M3.bool(card, "show_spotify", true) && states.keys.any { it.startsWith("media_player.") && it != id }) M3NasCard.registry(p) { reg ->
+            val plat = HashMap<String, String>()
+            if (reg != null) for (i in 0 until reg.length()) reg.optJSONObject(i)?.let { r -> if (r.optString("platform") == "spotify") plat[r.optString("entity_id")] = "spotify" }
+            spotify = spotifyPlayer(card, name, id, states, plat)
+            load()
+        } else load()
         handle = M3Sheet.present(p, card, col, ArrayList())
     }
 }

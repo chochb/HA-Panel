@@ -139,6 +139,9 @@
     <string name="time_picker_title">Vyberte čas</string>
     <string name="script_run_title">Spustiť skript</string>
     <string name="date_set">Nastaviť dátum</string>
+    <string name="time_hour">Hodina</string>
+    <string name="time_minute">Minúta</string>
+    <string name="time_period">AM/PM</string>
     <string name="timer_presets">Predvoľby</string>
     <string name="voice_ime">Hlasový vstup HA Panel</string>
     <string name="cover_open">Otvoriť</string>

@@ -47,7 +47,7 @@ object MoreInfo {
     private val HISTORY_BUTTON = setOf("alarm_control_panel", "automation", "calendar", "camera", "climate", "configurator",
         "conversation", "counter", "cover", "date", "datetime", "fan", "group", "humidifier", "image", "input_boolean",
         "input_datetime", "lawn_mower", "light", "lock", "media_player", "person", "remote", "script", "scene", "siren", "sun",
-        "switch", "time", "timer", "update", "vacuum", "valve", "water_heater", "weather")
+        "switch", "time", "timer", "timer_list", "update", "vacuum", "valve", "water_heater", "weather")
 
     /** Attribute, die HA in der Attributliste nicht zeigt (STATE_ATTRIBUTES, Auszug). */
     private val HIDDEN_ATTRS = setOf("friendly_name", "icon", "entity_picture", "unit_of_measurement", "device_class",
@@ -332,6 +332,8 @@ object MoreInfo {
             "counter" -> { MoreInfoDomains.counter(p, id, content); attributes(p, id, content); return }
             "input_datetime", "date", "time", "datetime" -> { MoreInfoDomains.dateTime(p, id, content); attributes(p, id, content); return }
             "script" -> { MoreInfoDomains.script(p, id, content); attributes(p, id, content); return }
+            // more-info-timer_list: nur die Timer-Liste (ha-timer-list create-at-end), ohne Attribute
+            "timer_list" -> { TimerListCardType.create(JSONObject().put("entity", id), p)?.let { content.addView(it, LinearLayout.LayoutParams(MATCH, WRAP)) }; return }
         }
         val feats = when (d) {
             "cover" -> listOf("cover-open-close", "cover-position")

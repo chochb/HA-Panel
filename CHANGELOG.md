@@ -3,6 +3,15 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.5b8
+
+Beta on top of 3.3.5b7 (weather station). Works with integration 3.1.2 and later; from integration 3.1.4b7 on, confirmation `exemptions` are no longer reported.
+
+- **M3 media card: Spotify in the library** ([#65](https://github.com/chochb/HA-Panel/issues/65)): `show_spotify` of M3 Cards 2.19 (on by default). When the Spotify integration lists the speaker as a source, the library starts with a *Spotify* entry; opening it browses Spotify, and picking something moves Spotify to this speaker and plays it there. `show_spotify: false` leaves it out.
+- **Confirmation exemptions**: users listed under `confirmation.exemptions` (`- user: <user id>`) run the action without the question, as in Home Assistant.
+- **More info for `timer_list`**: the dialog shows the timer list (add, pause, cancel, +1:00) like Home Assistant, history behind the header button.
+- **New tile features from the coming Home Assistant frontend**: `time-set` (hour, minute and AM/PM menus for `time`, `datetime` and `input_datetime` with a time; `time_format` 12/24) and `timer-progress` (a bar with the share of the timer still left).
+
 ## 3.3.5b7
 
 Beta on top of 3.3.5b6. Needs integration 3.1.4b6 or later for the weather station settings; works with integration 3.1.2 and later.

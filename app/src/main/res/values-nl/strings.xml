@@ -127,6 +127,9 @@
     <string name="time_picker_title">"Tijd selecteren"</string>
     <string name="script_run_title">"Script uitvoeren"</string>
     <string name="date_set">"Datum instellen"</string>
+    <string name="time_hour">Uur</string>
+    <string name="time_minute">Minuut</string>
+    <string name="time_period">AM/PM</string>
     <string name="timer_presets">"Presets"</string>
     <string name="voice_ime">"HA Panel spraakinvoer"</string>
     <string name="cover_open">Openen</string>

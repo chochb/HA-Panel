@@ -191,6 +191,9 @@ class Panel(val act: MainActivity) : StateSource {
         val c = action?.opt("confirmation")
         if (c == null || c == false || c == JSONObject.NULL) { f(); return }
         val o = c as? JSONObject
+        // HA ConfirmationRestrictionConfig.exemptions: Benutzer ohne Rückfrage (hui-action-handler: exemptions.some(e => e.user === hass.user.id))
+        val ex = o?.optJSONArray("exemptions")
+        if (ex != null && userId != null && (0 until ex.length()).any { ex.optJSONObject(it)?.optString("user") == userId }) { f(); return }
         // HA ConfirmationRestrictionConfig: title, text, confirm_text, dismiss_text (#66)
         HaDialog.confirm(act, o?.optString("title")?.ifEmpty { null },
             o?.optString("text")?.ifEmpty { null } ?: I18n.s(R.string.confirm_action),
