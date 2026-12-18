@@ -8,6 +8,7 @@ import android.text.InputType
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -19,11 +20,14 @@ import java.util.Calendar
  * m3-pet-card (m3-cards 2.18, src/m3-pet-card.ts + shared/pet-tasks.ts + shared/pet-food.ts): ein Haustier versorgen.
  * Füttern heute (Zeitfenster), weitere Zeitfenster-Aufgaben, Ring-Kacheln (alle n Stunden), Intervall-Aufgaben (alle n Tage)
  * und optional der Futtervorrat. Jede Aufgabe liest „zuletzt erledigt“ aus einem Helfer (input_datetime / input_button);
- * Antippen setzt ihn auf jetzt. Der Benachrichtigungs-Teil (pet-notify, Editor) bleibt beim Original.
+ * Antippen setzt ihn auf jetzt. Der Benachrichtigungs-Teil (pet-notify, Editor; notify_automation_id) bleibt beim Original.
+ * Ab 3.3.5rc1 devices (m3-cards 2.19, shared/pet-devices.ts → [M3PetDevices]): je Gerät ein Abschnitt nach dem Futtervorrat –
+ * Symbol, Name, Status und bis zu zwei Tageszahlen, Kamerabild, aktive Störungen als Chips, Füllstände als Balken, Tasten
+ * (Füttern mit Portionswahl, Reinigen, weitere); Füttern/Reinigen hakt die passende Aufgabe (tick_task) mit ab.
  */
 object M3PetCard : CardType {
     override val types = setOf("custom:m3-pet-card")
-    override val specs = mapOf("custom:m3-pet-card" to """{"keys": ["card_background", "card_version", "collapsible", "color", "corners", "day_start", "default_collapsed", "detail_mode", "detail_options", "feeding_entity", "feeding_slots", "feedings_entity", "feedings_per_day", "food", "glass_background", "icon", "name", "pet_type", "pets", "radius", "secondary_text_color", "show_header", "tasks", "text_color"]}""")
+    override val specs = mapOf("custom:m3-pet-card" to """{"keys": ["card_background", "card_version", "collapsible", "color", "corners", "day_start", "default_collapsed", "detail_mode", "detail_options", "devices", "feeding_entity", "feeding_slots", "feedings_entity", "feedings_per_day", "food", "glass_background", "icon", "name", "notify_automation_id", "pet_type", "pets", "radius", "secondary_text_color", "show_header", "tasks", "text_color"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -334,6 +338,35 @@ object M3PetCard : CardType {
             d.show()
         }
 
+        // devices (m3-cards 2.19): Registrierung der Geräte-Entitäten, Zustände, Abos
+        val devices = M3.objs(card.optJSONArray("devices"))
+        val devState: (String) -> M3PetDevices.St? = { id -> p.state(id)?.let { M3PetDevices.St(it.state, it.attrs) } }
+        fun catName(id: String) = when (Registry.categoryOf(id)) { 0 -> "config"; 1 -> "diagnostic"; else -> null }
+        fun devRegistry(): Map<String, M3PetDevices.Entry> {
+            val out = HashMap<String, M3PetDevices.Entry>()
+            if (devices.isEmpty()) return out
+            val byDevice = Registry.deviceEntities()
+            for (d in devices) {
+                M3.str(d, "device")?.let { dev -> byDevice[dev]?.forEach { id -> out[id] = M3PetDevices.Entry(dev, catName(id), Registry.isHidden(id)) } }
+                d.optJSONArray("entities")?.let { a -> for (i in 0 until a.length()) a.optString(i).takeIf { it.isNotEmpty() && it !in out }?.let { id ->
+                    out[id] = M3PetDevices.Entry(Registry.deviceOf(id), catName(id), Registry.isHidden(id)) } }
+            }
+            return out
+        }
+        val devBound = HashSet<String>()
+        val devWatched = HashSet<String>()
+        val devTokens = ArrayList<Int>()
+        // Geräte-Entitäten stehen meist nicht im Dashboard: einzeln abonnieren; solange die Verbindung fehlt (watch -1),
+        // beim nächsten Zeichnen erneut versuchen
+        fun watchDevices() {
+            if (devices.isEmpty()) return
+            val reg = devRegistry()
+            for (d in devices) for (id in M3PetDevices.candidateIds(d, reg)) {
+                if (devBound.add(id)) p.bind(id) { f.post { render() } }
+                if (p.state(id) == null && id !in devWatched) p.client?.watch(id) { f.post { render() } }?.takeIf { it >= 0 }?.let { devTokens += it; devWatched += id }
+            }
+        }
+
         // collapsible / default_collapsed (m3-cards 2.19): zugeklappt bleibt der Kopf mit der Stimmungszeile; ohne Kopf kein Pfeil
         val collapsible = M3.bool(card, "collapsible", false) && M3.bool(card, "show_header", true)
         val foldKey = "m3fold:pet:" + (M3.str(card, "name") ?: M3.str(card, "pet_type") ?: "pet")
@@ -464,6 +497,109 @@ object M3PetCard : CardType {
                         setOnLongClickListener { editFood(); true }
                     } })
             }
+            // Geräte (devices, m3-cards 2.19): nach dem Futtervorrat, vor den weiteren Aufgaben
+            if (devices.isNotEmpty()) {
+                watchDevices()
+                val reg = devRegistry()
+                devices.forEachIndexed { di, dcfg ->
+                    val plan = M3PetDevices.plan(dcfg, devState, reg)
+                    if (plan.entities.isEmpty()) return@forEachIndexed
+                    val devName = M3.str(dcfg, "name") ?: M3.str(dcfg, "device")?.let { Registry.deviceName(it) }
+                    val name = devName ?: t("pet_device_kind_${plan.kind}")
+                    val icon = M3.str(dcfg, "icon") ?: M3PetDevices.DEVICE_ICON.getValue(plan.kind)
+                    fun stateText(id: String) = p.state(id)?.let { M3.stateWithUnit(id, it) } ?: "–"
+                    fun label(id: String) = M3PetDevices.shortName(p.state(id)?.attrs?.opt("friendly_name") as? String, devName, id)
+                    val meta = listOfNotNull(plan.status?.let { stateText(it) }) + plan.stats.map { "${label(it)} ${stateText(it)}" }
+                    val err = plan.problems.isNotEmpty()
+                    val tileBg = if (err) tError.tile else neutralTile
+                    val camera = if (dcfg.optBoolean("show_camera", true)) plan.camera else null
+                    f.add(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(ctx.dpi(12), ctx.dpi(10), ctx.dpi(10), ctx.dpi(10)); background = M3.rounded(tileBg, 18f, ctx)
+                        contentDescription = name
+                        // Kopfzeile: Symbol, Name, Status · Zahlen; Kamerabild rechts
+                        addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL
+                            addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL
+                                val well = if (err) tError.well else M3.tint(accent, 20f); val wellInk = if (err) tError.wellInk else tAccent.text
+                                addView(FrameLayout(ctx).apply { background = M3.rounded(well, 12f, ctx)
+                                    addView(IconView(ctx, 20, false).apply { gravity = Gravity.CENTER; set(icon, wellInk, false) }, FrameLayout.LayoutParams(-1, -1)) },
+                                    LinearLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)))
+                                addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
+                                    addView(M3.text(ctx, 14f, 600).apply { text = name; ellipsize = TextUtils.TruncateAt.END })
+                                    if (meta.isNotEmpty()) addView(M3.text(ctx, 12f, 400, if (err) tError.tileText else neutral.tileText).apply { text = meta.joinToString(" · "); ellipsize = TextUtils.TruncateAt.END }) },
+                                    LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(10) })
+                                (plan.status ?: plan.entities.firstOrNull())?.let { target -> setOnClickListener { M3DetailSheet.open(p, card, target) } } },
+                                LinearLayout.LayoutParams(0, -2, 1f))
+                            camera?.let { cam -> addView(FrameLayout(ctx).apply { background = M3.rounded(if (err) tError.well else neutral.well, 12f, ctx); clipToOutline = true
+                                contentDescription = label(cam)
+                                val pic = p.state(cam)?.attrs?.opt("entity_picture") as? String
+                                if (!pic.isNullOrEmpty()) addView(android.widget.ImageView(ctx).apply { scaleType = android.widget.ImageView.ScaleType.CENTER_CROP; Images.load(pic, this, ctx.dpi(72), false) }, FrameLayout.LayoutParams(-1, -1))
+                                else addView(IconView(ctx, 22, false).apply { gravity = Gravity.CENTER; set("mdi:cctv", neutral.wellInk, false) }, FrameLayout.LayoutParams(-1, -1))
+                                setOnClickListener { M3DetailSheet.open(p, card, cam) } }, LinearLayout.LayoutParams(ctx.dpi(72), ctx.dpi(48)).apply { marginStart = ctx.dpi(10) }) } }, M3.lp())
+                        // Störungen
+                        if (plan.problems.isNotEmpty()) addView(M3Flow(ctx, ctx.dpi(6), ctx.dpi(6)).apply {
+                            for (id in plan.problems) addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0); minimumHeight = ctx.dpi(32)
+                                background = M3.rounded(M3.tint(ERROR, 18f), 15f, ctx)
+                                addView(IconView(ctx, 16, false).apply { set("mdi:alert-circle-outline", tError.text, false) }, LinearLayout.LayoutParams(ctx.dpi(16), ctx.dpi(16)).apply { marginEnd = ctx.dpi(6) })
+                                addView(M3.text(ctx, 13f, 600, tError.text).apply { text = if (id.startsWith("binary_sensor.")) label(id) else "${label(id)}: ${stateText(id)}" }) },
+                                ViewGroup.LayoutParams(-2, ctx.dpi(32))) }, M3.lp().apply { topMargin = ctx.dpi(10) })
+                        // Füllstände
+                        for (id in plan.levels) {
+                            val v = p.state(id)?.state?.toDoubleOrNull()?.takeIf { it.isFinite() }?.let { it / 100 } ?: 0.0
+                            addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL
+                                addView(M3.text(ctx, 12f, 400, if (err) tError.tileText else neutral.tileText).apply { text = label(id) }, LinearLayout.LayoutParams(-2, -2))
+                                addView(FrameLayout(ctx).apply { background = M3.rounded(M3.tint(C.TEXT, 10f), 3f, ctx); clipToOutline = true
+                                    val w = if (v >= 1) 1.0 else maxOf(if (v > 0) 0.03 else 0.0, maxOf(0.0, v))
+                                    addView(View(ctx).apply { background = M3.rounded(tAccent.solid, 3f, ctx) }, FrameLayout.LayoutParams(0, -1))
+                                    addOnLayoutChangeListener { fl, l, _, r, _, _, _, _, _ -> val c = (fl as FrameLayout).getChildAt(0); val px = ((r - l) * w).toInt()
+                                        if (c.layoutParams.width != px) fl.post { c.layoutParams = FrameLayout.LayoutParams(px, -1) } } },
+                                    LinearLayout.LayoutParams(0, ctx.dpi(6), 1f).apply { marginStart = ctx.dpi(10); marginEnd = ctx.dpi(10) })
+                                addView(M3.text(ctx, 12f, 600).apply { text = stateText(id); fontFeatureSettings = "tnum" }, LinearLayout.LayoutParams(-2, -2)) },
+                                M3.lp().apply { topMargin = ctx.dpi(10) })
+                        }
+                        // Tasten: Füttern (Portion), Reinigen, weitere; die erste gefüllt
+                        if (plan.actions.isNotEmpty()) addView(M3Flow(ctx, ctx.dpi(6), ctx.dpi(6)).apply {
+                            plan.actions.forEachIndexed { j, a ->
+                                val key = "dev:$di:$j"
+                                val feed = a.kind == "feed_select" || a.kind == "feed_button"
+                                val aIcon = if (feed) "mdi:food-drumstick-outline" else if (a.kind == "clean") "mdi:broom" else "mdi:gesture-tap-button"
+                                val aLabel = if (feed) t("pet_device_feed") else if (a.kind == "clean" && a.entity.startsWith("vacuum.")) t("pet_device_clean") else label(a.entity)
+                                val portion = if (a.kind == "feed_select") M3.str(dcfg, "feed_portion")?.takeIf { it in a.options } else null
+                                fun runAction(option: String?) {
+                                    val id = a.entity; val target = JSONObject().put("entity_id", id)
+                                    when (id.substringBefore('.')) {
+                                        "select" -> p.call("select.select_option", target, JSONObject().put("option", option))
+                                        "vacuum" -> p.call("vacuum.start", target)
+                                        "script" -> p.call("script.turn_on", target)
+                                        else -> p.call("button.press", target)
+                                    }
+                                    sprung = key; f.postDelayed({ if (sprung == key) { sprung = null; render() } }, 700)
+                                    // Füttern oder Reinigen hakt die Aufgabe ab, als wäre sie hier angetippt
+                                    val tickId = M3PetDevices.tickTask(dcfg, plan.kind)
+                                    val view = if ((feed || a.kind == "clean") && tickId != null) views.firstOrNull { it.task.id == tickId } else null
+                                    if (view != null && !view.unlinked && !view.unknown) {
+                                        if (view.task.type == "slots") {
+                                            val i = view.slots?.indexOfFirst { it.status == "due" } ?: -1
+                                            if (i >= 0) { done(view.task, view.task.slots[i].entity ?: view.task.entity, key, true); return }
+                                        } else { done(view.task, view.task.entity, key, false); return }
+                                    }
+                                    showUndo(if (feed) (option?.let { t("pet_device_fed_portion", "portion" to it) } ?: t("pet_device_fed")) else t("pet_device_started", "name" to aLabel), null)
+                                }
+                                val main = j == 0
+                                addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0)
+                                    val cb = if (main) tAccent.solid else M3.tint(sec, 18f); val fg = if (main) tAccent.ink else C.TEXT
+                                    background = M3.rounded(cb, 15f, ctx)
+                                    addView(IconView(ctx, 16, false).apply { set(aIcon, fg, false) }, LinearLayout.LayoutParams(ctx.dpi(16), ctx.dpi(16)).apply { marginEnd = ctx.dpi(6) })
+                                    addView(M3.text(ctx, 13f, 600, fg).apply { text = if (portion != null) "$aLabel · $portion" else aLabel })
+                                    if (sprung == key) { scaleX = 0.9f; scaleY = 0.9f; animate().scaleX(1f).scaleY(1f).setDuration(600).setInterpolator(android.view.animation.OvershootInterpolator(2.2f)).start() }
+                                    setOnClickListener { v ->
+                                        if (a.kind == "feed_select" && portion == null) android.widget.PopupMenu(ctx, v).apply {
+                                            a.options.forEachIndexed { i, o -> menu.add(0, i, i, o) }
+                                            setOnMenuItemClickListener { mi -> runAction(a.options[mi.itemId]); true }; show() }
+                                        else runAction(portion) } },
+                                    ViewGroup.LayoutParams(-2, ctx.dpi(32)))
+                            } }, M3.lp().apply { topMargin = ctx.dpi(10) })
+                    })
+                }
+            }
             views.filter { it.task.type == "slots" && !it.task.feeding }.forEach { slotGroup(it, t("pet_task_today", "task" to it.task.name)) }
 
             fun ringTone(v: View2) = if (v.unknown || v.unlinked) neutral else toneOf(when (v.ring?.tone) { "due" -> "error"; "warn" -> "warn"; null -> "neutral"; else -> "accent" })
@@ -547,11 +683,12 @@ object M3PetCard : CardType {
         var bound = false
         for (id in ids) { p.bind(id) { if (bound) render() }; if (p.state(id) == null) p.client?.watch(id) { f.post { render() } }?.takeIf { it >= 0 }?.let { tokens[id] = it } }
         bound = true
+        watchDevices()
         // Minutentakt (VisibleTicker „minute“)
         val tick = object : Runnable { override fun run() { if (f.isAttachedToWindow) { render(); f.postDelayed(this, 60_000L - System.currentTimeMillis() % 60_000L) } } }
         f.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) { f.removeCallbacks(tick); f.postDelayed(tick, 60_000L - System.currentTimeMillis() % 60_000L) }
-            override fun onViewDetachedFromWindow(v: View) { f.removeCallbacks(tick); tokens.values.forEach { p.client?.unsubscribe(it) }; tokens.clear() } })
+            override fun onViewAttachedToWindow(v: View) { f.removeCallbacks(tick); f.postDelayed(tick, 60_000L - System.currentTimeMillis() % 60_000L); watchDevices() }
+            override fun onViewDetachedFromWindow(v: View) { f.removeCallbacks(tick); tokens.values.forEach { p.client?.unsubscribe(it) }; tokens.clear(); devTokens.forEach { p.client?.unsubscribe(it) }; devTokens.clear(); devWatched.clear() } })
         render()
         return f
     }

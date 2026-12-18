@@ -3,6 +3,13 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.5rc1
+
+Release candidate on top of 3.3.5b9. Works with integration 3.1.2 and later.
+
+- **M3 nav card: mini player** ([#65](https://github.com/chochb/HA-Panel/issues/65)): `media_bar` of M3 Cards 2.19. While something plays, a strip with cover, title and artist, the player's name and a progress line (a moving wave while playing) stands above the bar (below it for `header`). A tap opens the player in the detail sheet, the play button pauses on the spot, a sideways swipe skips to the next or previous track. Several players at once: the speaker button shows how many and lets you pick one; a TV alone gets a remote button instead. Follows `players` or every media player (less `exclude` and Spotify's mirror of a speaker), paused players for `paused_timeout` minutes (30 by default, `show_paused: false` hides them), TVs while an app is in front; `show_progress`, `swipe_tracks`, `align`, `remote` and `remotes` as in M3 Cards.
+- **M3 pet card: devices** ([#65](https://github.com/chochb/HA-Panel/issues/65)): `devices` of M3 Cards 2.19. Each feeder, litter box or fountain gets a section after the food stock: name with status and today's counts, the camera picture, problems that are on as chips, fill levels as bars, and buttons – *Feed* (with the portion from `feed_portion` or a choice), *Clean* and the device's other buttons. Feeding or cleaning also ticks off the matching task (`tick_task`). The entities come from the device (`device`), plus `entities`, less `exclude`; `kind`, `name`, `icon`, `stats` and `show_camera` as in M3 Cards. `notify_automation_id` is accepted (editor setting, nothing to show).
+
 ## 3.3.5b9
 
 Beta on top of 3.3.5b8. Works with integration 3.1.2 and later.

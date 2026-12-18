@@ -1,6 +1,11 @@
 package io.github.chochb.hapanel
 
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.drawable.GradientDrawable
+import android.view.MotionEvent
 import android.view.Gravity
 import android.view.View
 import android.view.ViewTreeObserver
@@ -18,10 +23,14 @@ import kotlin.math.roundToInt
  * always/active_only/never. Badges (Vorlage/Entität/Zählung, count|dot), Untermenü (Tippen/Halten, Liste/Raster), runder
  * Aktionsknopf (nur floating; sonst Menüeinträge in der Leiste), Schublade (sheet_items/sheet_cards). Jinja2 in Name/Symbol/Farbe/hidden.
  * Andocken: footer/floating/sheet unten, header oben über der Seite (Platzreserve in der Spalte); in der Fußzeile der Ansicht oder mit inline: true im Fluss.
+ * Ab 3.3.5rc1 media_bar (m3-cards 2.19, Logik in [M3NavMediaBar]): Mini-Player über der Leiste (header: darunter), solange ein
+ * Player läuft – Cover 44/r12, Titel 14/600 • Interpret, Player-Zeile 12 mit Equalizer/Pause, Fortschritt 6 hoch (spielend Welle),
+ * Lautsprecher-Knopf 38 (mehrere laufende: Auswahl mit Zahl; Fernseher allein: Fernbedienung), Play 44 (r16 spielend, rund pausiert).
+ * Tipp öffnet den Player im Detailblatt, Wischen seitwärts nächster/vorheriger Titel; Fußzeile/Kopfzeile: höchstens 480 breit nach align.
  */
 object M3NavCard : CardType {
     override val types = setOf("custom:m3-nav-card")
-    override val specs = mapOf("custom:m3-nav-card" to """{"keys": ["accent_color", "accent_opacity", "action_button", "active_style", "animation", "auto_hide_on_scroll", "bar_scroll", "blur", "breakpoint", "card_background", "card_version", "collapse_on_navigate", "config_from", "container_opacity", "container_style", "corners", "desktop", "detail_mode", "detail_options", "edge_distance", "glass_background", "haptics", "hidden", "icon", "icon_size", "icon_visibility", "item_background", "items", "label_position", "label_size", "label_visibility", "marker_motion", "max_width", "mobile", "name", "page_transition", "page_transition_ms", "pill_size", "position", "preload_views", "radius", "secondary_text_color", "sheet_action", "sheet_cards", "sheet_columns", "sheet_default", "sheet_item_style", "sheet_items", "sheet_max_height", "sheet_state_entity", "sheet_title", "show_icons", "size", "snap_points", "style", "styles", "submenu_columns", "submenu_style", "submenu_trigger", "swipe_direction", "swipe_navigation", "text_color"], "style": {"selectors": [".item", ".item:first-child", ".item:last-child", ".item:nth-child(N)"], "properties": ["background-image", "background-size", "background-position", "background-repeat"]}}""")
+    override val specs = mapOf("custom:m3-nav-card" to """{"keys": ["accent_color", "accent_opacity", "action_button", "active_style", "animation", "auto_hide_on_scroll", "bar_scroll", "blur", "breakpoint", "card_background", "card_version", "collapse_on_navigate", "config_from", "container_opacity", "container_style", "corners", "desktop", "detail_mode", "detail_options", "edge_distance", "glass_background", "haptics", "hidden", "icon", "icon_size", "icon_visibility", "item_background", "items", "label_position", "label_size", "label_visibility", "marker_motion", "max_width", "media_bar", "mobile", "name", "page_transition", "page_transition_ms", "pill_size", "position", "preload_views", "radius", "secondary_text_color", "sheet_action", "sheet_cards", "sheet_columns", "sheet_default", "sheet_item_style", "sheet_items", "sheet_max_height", "sheet_state_entity", "sheet_title", "show_icons", "size", "snap_points", "style", "styles", "submenu_columns", "submenu_style", "submenu_trigger", "swipe_direction", "swipe_navigation", "text_color"], "style": {"selectors": [".item", ".item:first-child", ".item:last-child", ".item:nth-child(N)"], "properties": ["background-image", "background-size", "background-position", "background-repeat"]}}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -82,6 +91,158 @@ object M3NavCard : CardType {
         }
 
         val accentDefault = M3.color(card.opt("accent_color")) ?: C.PRIMARY
+        // ---- media_bar: Mini-Player (m3-cards 2.19, shared/nav-media-bar.ts → M3NavMediaBar) --------------------------
+        val media = M3NavMediaBar.config(card.opt("media_bar"))
+        val mReg = object : M3NavMediaBar.Reg {
+            override fun platform(id: String) = Registry.platformOf(id)
+            override fun device(id: String) = Registry.deviceOf(id)
+            override fun deviceName(deviceId: String) = Registry.deviceName(deviceId)
+            override fun area(id: String) = Registry.areaIdOf(id)
+        }
+        val mStates: (String) -> M3NavMediaBar.St? = { id -> p.state(id)?.let { M3NavMediaBar.St(it.state, it.attrs, if (it.lc > 0) (it.lc * 1000).toLong() else null) } }
+        fun known(domain: String): List<String> = (Registry.idsIn(setOf(domain)) + (p.client?.states?.keys?.filter { it.startsWith("$domain.") } ?: emptyList())).distinct().sorted()
+        class Pending(val id: String, val playing: Boolean, val from: String, val until: Long)
+        var mediaPicked: String? = null
+        var miniPending: Pending? = null
+        var miniHost: FrameLayout? = null
+        var miniTick: Runnable? = null
+        var miniExpiry: Runnable? = null
+        val animated = card.opt("animation") != false
+        lateinit var renderMini: () -> Unit
+        // Player einzeln abonnieren (die meisten stehen nicht im Dashboard); ohne Verbindung (watch -1) beim nächsten Mal erneut
+        val mBound = HashSet<String>(); val mWatched = HashSet<String>()
+        fun watchMedia() { val m = media ?: return
+            for (id in m.players.ifEmpty { known("media_player") }) {
+                if (mBound.add(id)) p.bind(id) { f.post { renderMini() } }
+                if (p.state(id) == null && id !in mWatched) p.client?.watch(id) { f.post { renderMini() } }?.takeIf { it >= 0 }?.let { mWatched += id }
+            } }
+        renderMini = renderMini@{
+            val host = miniHost ?: return@renderMini
+            watchMedia()
+            host.removeAllViews()
+            miniTick?.let { f.removeCallbacks(it) }; miniTick = null
+            miniExpiry?.let { f.removeCallbacks(it) }; miniExpiry = null
+            val m = media ?: return@renderMini
+            val now = System.currentTimeMillis()
+            val rule = M3NavMediaBar.pausedRule(m)
+            val cands = M3NavMediaBar.candidates(m, known("media_player"), mStates, mReg)
+            val running = M3NavMediaBar.runningPlayers(cands, mStates, rule, now, mReg)
+            // Nichts in HA ändert sich, wenn ein pausierter Player seine Zeit abgelaufen hat: selbst aufwachen
+            running.filter { mStates(it)?.state == "paused" }.mapNotNull { M3NavMediaBar.pausedUntil(mStates(it), rule) }.minOrNull()?.let { next ->
+                val r = Runnable { renderMini() }; miniExpiry = r; f.postDelayed(r, max(1000L, next - now + 500)) }
+            val id = M3NavMediaBar.player(running, mStates, mediaPicked)
+            host.visibility = if (id == null) View.GONE else View.VISIBLE
+            if (id == null) return@renderMini
+            val st = mStates(id) ?: return@renderMini
+            val (title, subtitle) = M3NavMediaBar.text(st)
+            val tv = M3NavMediaBar.tvApp(st)
+            val reported = st.state == "playing" || st.state == "buffering" || (st.state == "on" && tv != null)
+            val pend = miniPending
+            val playing = if (pend != null && pend.id == id && pend.from == st.state && now < pend.until) pend.playing else reported
+            val toggle = st.state == "on"
+            val picture = (st.attrs.opt("entity_picture") as? String)?.takeIf { it.isNotEmpty() }
+            val fill = M3.fill(accentDefault); val onFill = M3.on(fill); val accentText = M3.fill(accentDefault, 4.5)
+            val container = str(card, "container_style") ?: (if (M3.bool(card, "glass_background", true)) "glass" else "solid")
+            val bg = M3.color(card.opt("card_background")) ?: if (container == "glass") HaUi.alpha(M3.surface, 0.72f) else C.TILE
+            val ink = M3.color(card.opt("text_color")) ?: C.TEXT
+            val name = (st.attrs.opt("friendly_name") as? String) ?: id
+            val others = running.size - 1
+            val remote = if (others == 0) M3NavMediaBar.remote(m, id, known("remote"), mReg) else null
+            val prog = if (m.showProgress) M3NavMediaBar.progress(st, now) else null
+            val fallbackIcon = tv?.icon ?: if (st.attrs.optString("device_class") == "tv") "mdi:television-play" else "mdi:music-note"
+
+            val art = FrameLayout(ctx).apply { background = M3.rounded(HaUi.alpha(ink, 0.10f), 12f, ctx); clipToOutline = true
+                if (picture != null) addView(android.widget.ImageView(ctx).apply { scaleType = android.widget.ImageView.ScaleType.CENTER_CROP; Images.load(picture, this, ctx.dpi(44)) }, FrameLayout.LayoutParams(-1, -1))
+                else addView(IconView(ctx, 22, false).apply { gravity = Gravity.CENTER; set((st.attrs.opt("icon") as? String) ?: fallbackIcon, ink, false) }, FrameLayout.LayoutParams(-1, -1)) }
+            val track = prog?.let { M3NavMiniTrack(ctx).apply { progress = it; wavy = st.state == "playing"; moving = animated; this.fill = fill; rest = HaUi.alpha(ink, 0.12f) } }
+            val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
+                val head = if (title == name) M3.t(ctx, "nav_media_tv_on") else title
+                addView(M3.text(ctx, 14f, 600, ink).apply {
+                    text = if (subtitle.isEmpty()) head else android.text.SpannableStringBuilder(head).apply { val s0 = length; append(" • $subtitle")
+                        setSpan(android.text.style.ForegroundColorSpan(HaUi.alpha(ink, 0.7f)), s0, length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+                    if (animated) { ellipsize = android.text.TextUtils.TruncateAt.MARQUEE; marqueeRepeatLimit = -1; isSelected = true } else ellipsize = android.text.TextUtils.TruncateAt.END })
+                addView(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL
+                    addView(IconView(ctx, 13, false).apply { set(if (playing) "mdi:equalizer" else "mdi:pause", accentText, false) }, LinearLayout.LayoutParams(ctx.dpi(13), ctx.dpi(13)))
+                    addView(M3.text(ctx, 12f, 500, accentText).apply { text = name; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(4) }) },
+                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(2) })
+                track?.let { addView(it, LinearLayout.LayoutParams(-1, ctx.dpi(6)).apply { topMargin = ctx.dpi(4) }) } }
+            fun openPlayer(pid: String) = M3DetailSheet.open(p, card, pid)
+            val btn = FrameLayout(ctx).apply {
+                addView(FrameLayout(ctx).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(HaUi.alpha(ink, 0.08f)) }
+                    addView(IconView(ctx, 20, false).apply { gravity = Gravity.CENTER; set(if (others > 0) "mdi:speaker-multiple" else if (remote != null) "mdi:remote-tv" else "mdi:speaker", ink, false) }, FrameLayout.LayoutParams(-1, -1)) },
+                    FrameLayout.LayoutParams(ctx.dpi(38), ctx.dpi(38), Gravity.CENTER))
+                if (others > 0) addView(M3.text(ctx, 10f, 700, onFill).apply { text = (others + 1).toString(); gravity = Gravity.CENTER; includeFontPadding = false
+                    setPadding(ctx.dpi(4), 0, ctx.dpi(4), 0); minWidth = ctx.dpi(16); background = M3.rounded(fill, 8f, ctx) }, FrameLayout.LayoutParams(-2, ctx.dpi(16), Gravity.TOP or Gravity.END))
+                contentDescription = M3.t(ctx, if (others > 0) "nav_media_players" else if (remote != null) "nav_media_remote" else "nav_media_open")
+                setOnClickListener { v ->
+                    when {
+                        others == 0 && remote != null -> openPlayer(remote)
+                        others == 0 -> openPlayer(id)
+                        else -> android.widget.PopupMenu(ctx, v).apply {
+                            running.forEachIndexed { i, pid -> menu.add(0, i, i, "${(mStates(pid)?.attrs?.opt("friendly_name") as? String) ?: pid} · ${M3NavMediaBar.text(mStates(pid)).first}") }
+                            setOnMenuItemClickListener { mi -> mediaPicked = running[mi.itemId]; renderMini(); true }; show() }
+                    } } }
+            val play = FrameLayout(ctx).apply { background = M3.rounded(fill, if (playing || toggle) 16f else 22f, ctx)
+                addView(IconView(ctx, 24, false).apply { gravity = Gravity.CENTER; set(if (toggle) "mdi:play-pause" else if (playing) "mdi:pause" else "mdi:play", onFill, false) }, FrameLayout.LayoutParams(-1, -1))
+                contentDescription = M3.t(ctx, if (playing) "nav_media_pause" else "nav_media_play")
+                setOnClickListener {
+                    if (!toggle) { val mine = Pending(id, !playing, st.state, System.currentTimeMillis() + 4000); miniPending = mine
+                        f.postDelayed({ if (miniPending === mine) { miniPending = null; renderMini() } }, 4000) }
+                    p.call("media_player.media_play_pause", JSONObject().put("entity_id", id))
+                    renderMini() } }
+            val strip = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                val pad = ctx.dpi(8); setPadding(pad, pad, pad, pad)
+                background = GradientDrawable().apply { cornerRadius = ctx.dpf(20f); setColor(bg); setStroke(ctx.dpi(1), 0x40646464) }
+                contentDescription = "$name: $title"
+                addView(art, LinearLayout.LayoutParams(ctx.dpi(44), ctx.dpi(44)))
+                addView(texts, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(10) })
+                addView(btn, LinearLayout.LayoutParams(ctx.dpi(38), ctx.dpi(38)).apply { marginStart = ctx.dpi(10) })
+                addView(play, LinearLayout.LayoutParams(ctx.dpi(44), ctx.dpi(44)).apply { marginStart = ctx.dpi(10) })
+                setOnClickListener { openPlayer(id) } }
+            // Wischen seitwärts: nächster (links) / vorheriger Titel (rechts), wie Spotifys Mini-Player
+            val feats = st.attrs.optLong("supported_features", 0L)
+            val canNext = feats and 32L != 0L; val canPrev = feats and 16L != 0L
+            if (m.swipeTracks && (canNext || canPrev)) strip.setOnTouchListener(object : View.OnTouchListener {
+                var x0 = 0f; var y0 = 0f; var dragging = false; var dx = 0f
+                fun set(off: Float, fade: Float, anim: Boolean) { for (v in listOf(art, texts)) {
+                    if (anim) v.animate().translationX(off).alpha(fade).setDuration(160).start() else { v.animate().cancel(); v.translationX = off; v.alpha = fade } } }
+                override fun onTouch(v: View, e: MotionEvent): Boolean {
+                    when (e.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; dragging = false; dx = 0f; return false }
+                        MotionEvent.ACTION_MOVE -> {
+                            val mx = e.rawX - x0; val my = e.rawY - y0
+                            if (!dragging) {
+                                if (Math.abs(mx) < ctx.dpf(10f) || Math.abs(mx) < Math.abs(my)) return false
+                                dragging = true; v.parent?.requestDisallowInterceptTouchEvent(true); v.isPressed = false
+                            }
+                            dx = if (if (mx < 0) canNext else canPrev) mx else mx * 0.25f
+                            set(dx, max(0.35f, 1 - Math.abs(dx) / max(1, v.width)), false); return true
+                        }
+                        MotionEvent.ACTION_UP -> {
+                            if (!dragging) return false
+                            dragging = false; v.isPressed = false
+                            val next = dx <= -ctx.dpf(56f) && canNext; val prev = dx >= ctx.dpf(56f) && canPrev
+                            if (!next && !prev) { set(0f, 1f, true); return true }
+                            p.call("media_player.${if (next) "media_next_track" else "media_previous_track"}", JSONObject().put("entity_id", id))
+                            val out = (if (next) -1 else 1) * max(200, v.width) * 0.6f
+                            set(out, 0f, true)
+                            v.postDelayed({ set(-Math.signum(out) * ctx.dpf(40f), 0f, false); set(0f, 1f, true) }, 160)
+                            return true
+                        }
+                        MotionEvent.ACTION_CANCEL -> { if (dragging) { dragging = false; set(0f, 1f, true) }; return false }
+                    }
+                    return false
+                } })
+            host.addView(strip, FrameLayout.LayoutParams(-1, -2))
+            // Fortschritt läuft mit der Uhr weiter
+            if (track != null && st.state == "playing") {
+                val tick = object : Runnable { override fun run() {
+                    if (!f.isAttachedToWindow) return
+                    M3NavMediaBar.progress(mStates(id), System.currentTimeMillis())?.let { track.progress = it; track.invalidate() }
+                    f.postDelayed(this, 1000) } }
+                miniTick = tick; f.postDelayed(tick, 1000)
+            }
+        }
         fun actionMenu(): List<JSONObject> = card.optJSONObject("action_button")?.optJSONArray("menu")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } ?: emptyList()
 
         fun run(o: JSONObject, kind: String) {
@@ -315,6 +476,32 @@ object M3NavCard : CardType {
             } else {
                 col.addView(bar, LinearLayout.LayoutParams(if (maxW > 0) maxW else if (fit) -2 else -1, barH).apply { gravity = Gravity.CENTER_HORIZONTAL })
             }
+            // media_bar: Streifen über der Leiste (header/position top: darunter), so breit wie Leiste samt Knopf;
+            // Fußzeile/Kopfzeile höchstens 480 breit, nach align
+            miniHost = null
+            if (media != null && !segmented && col.childCount == 1) {
+                val body = col.getChildAt(0)
+                val blp = body.layoutParams as LinearLayout.LayoutParams
+                col.removeView(body)
+                val top = variant == "header" || str(card, "position") == "top"
+                val cap = if (variant == "footer" || variant == "header") ctx.dpi(480) else 0
+                val minW = ctx.dpi(120)
+                val host = object : FrameLayout(ctx) {
+                    override fun onMeasure(w: Int, h: Int) {
+                        val size = MeasureSpec.getSize(w)
+                        val target = if (MeasureSpec.getMode(w) == MeasureSpec.EXACTLY) (if (cap > 0) minOf(size, cap) else size) else minOf(size, minW)
+                        super.onMeasure(MeasureSpec.makeMeasureSpec(target, MeasureSpec.EXACTLY), h)
+                    }
+                }
+                miniHost = host
+                val align = when (media.align) { "left" -> Gravity.START; "right" -> Gravity.END; else -> Gravity.CENTER_HORIZONTAL }
+                col.addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
+                    val bodyLp = LinearLayout.LayoutParams(if (blp.width == -2) -2 else -1, blp.height)
+                    val miniLp = LinearLayout.LayoutParams(-1, -2).apply { gravity = align; if (top) topMargin = ctx.dpi(8) else bottomMargin = ctx.dpi(8) }
+                    if (top) { addView(body, bodyLp); addView(host, miniLp) } else { addView(host, miniLp); addView(body, bodyLp) } },
+                    LinearLayout.LayoutParams(blp.width, -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
+                renderMini()
+            }
             val edge = if (segmented) 0 else ctx.dpi(card.optInt("edge_distance", if (variant == "floating" || variant == "sheet") 8 else 6))
             host().addView(col, FrameLayout.LayoutParams(-1, -2).apply { topMargin = edge; bottomMargin = edge; marginStart = if (variant == "floating" || variant == "sheet") ctx.dpi(8) else 0; marginEnd = if (variant == "floating" || variant == "sheet") ctx.dpi(8) else 0 })
         }
@@ -326,15 +513,41 @@ object M3NavCard : CardType {
         card.optJSONArray("items")?.let { a -> for (i in 0 until a.length()) { val o = a.optJSONObject(i); collect(o); o?.optJSONArray("submenu")?.let { s -> for (j in 0 until s.length()) collect(s.optJSONObject(j)) } } }
         card.optJSONObject("action_button")?.let { ab -> collect(ab); ab.optJSONArray("menu")?.let { a -> for (i in 0 until a.length()) collect(a.optJSONObject(i)) } }
         for (id in ids) { p.bind(id) { f.post { render() } }; if (p.state(id) == null) p.client?.watch(id) { f.post { render() } } }
+        watchMedia()
         val pre = ViewTreeObserver.OnPreDrawListener { if (currentPath() != lastPath) f.post { render() }; true }
         f.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) { f.viewTreeObserver.addOnPreDrawListener(pre)
                 val was = dock != null; tryDock(); if (currentPath() != lastPath || was != (dock != null)) render() }
             // 2.42b4: never change the view tree while Android detaches it (the overlay is a sibling in the page frame,
             // removing it mid-dispatch crashed the app in a loop on the XL) – undock afterwards, if still detached
-            override fun onViewDetachedFromWindow(v: View) { f.viewTreeObserver.removeOnPreDrawListener(pre)
+            override fun onViewDetachedFromWindow(v: View) { f.viewTreeObserver.removeOnPreDrawListener(pre); miniTick?.let { f.removeCallbacks(it) }; miniExpiry?.let { f.removeCallbacks(it) }
                 f.post { if (!f.isAttachedToWindow && dock != null) { undock(); render() } } } })
         render()
         return f
+    }
+}
+
+/** Fortschrittslinie des Mini-Players (6 hoch): gespielt als Welle (Strich 2, Amplitude 1,6, Wellenlänge 16, wandert) oder flach 3, Lücke 3, Rest flach. */
+private class M3NavMiniTrack(ctx: Context) : View(ctx) {
+    var progress = 0.0; var wavy = false; var moving = true; var fill = 0; var rest = 0
+    private val pt = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+    private val bar = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val path = Path()
+    private var phase = 0f
+    override fun onDraw(c: Canvas) {
+        val d = resources.displayMetrics.density
+        val w = width.toFloat(); val mid = height / 2f
+        val px = (w * progress.coerceIn(0.0, 1.0)).toFloat()
+        val rs = if (px > 0) px + 3 * d else 0f
+        if (rs < w) { bar.color = rest; c.drawRoundRect(rs, mid - 1.5f * d, w, mid + 1.5f * d, 2 * d, 2 * d, bar) }
+        if (px <= 0) return
+        if (wavy) {
+            pt.strokeWidth = 2 * d; pt.color = fill; path.reset()
+            val a = 1.6f * d; val wl = 16 * d; val k = (2 * Math.PI / wl).toFloat()
+            var x = d; path.moveTo(x, mid + a * kotlin.math.sin(x * k + phase))
+            while (x < px - d) { x = kotlin.math.min(px - d, x + 2f); path.lineTo(x, mid + a * kotlin.math.sin(x * k + phase)) }
+            c.drawPath(path, pt)
+            if (moving && isShown) { phase -= (2 * Math.PI / 72).toFloat(); postInvalidateOnAnimation() }
+        } else { bar.color = fill; c.drawRoundRect(0f, mid - 1.5f * d, px, mid + 1.5f * d, 2 * d, 2 * d, bar) }
     }
 }
