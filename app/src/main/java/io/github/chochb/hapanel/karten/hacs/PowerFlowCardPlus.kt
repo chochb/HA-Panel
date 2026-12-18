@@ -98,10 +98,14 @@ object PowerFlowCardPlus : CardType {
         if (links.isEmpty() && btns.length() == 0) return null
         val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         box.addView(View(ctx).apply { setBackgroundColor(Theme.color("divider-color", HaUi.alpha(C.DIM, 0.2f))) }, LinearLayout.LayoutParams(-1, ctx.dpi(1)))
-        val row = FlowRow(ctx).apply { setPadding(ctx.dpi(8), ctx.dpi(4), ctx.dpi(8), ctx.dpi(4)) }
+        val row = FlowRow(ctx).apply { align = -1 } // FlowRow kennt kein Padding: Abstand über die Ränder unten
         fun button(label: String?, icon: String?, onClick: (View) -> Unit) = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = ctx.dpi(32)
-            setPadding(ctx.dpi(8), 0, ctx.dpi(8), 0); background = HaUi.pressable(ctx, C.PRIMARY, 16f); isClickable = true
+            setPadding(ctx.dpi(8), 0, ctx.dpi(8), 0); // mwc-button (Text): durchsichtig, getönt nur beim Drücken
+            background = android.graphics.drawable.StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_pressed), HaUi.rounded(ctx, HaUi.alpha(C.PRIMARY, 0.12f), 4f))
+                addState(intArrayOf(), android.graphics.drawable.ColorDrawable(0))
+            }; isClickable = true
             if (icon != null) addView(IconView(ctx, 18, false).apply { set(icon, C.PRIMARY, false) }, LinearLayout.LayoutParams(ctx.dpi(20), ctx.dpi(20)))
             if (label != null) addView(TextView(ctx).apply { text = label; textSize = 14f; setTextColor(C.PRIMARY); typeface = Theme.typeface(500)
                 if (icon != null) setPadding(ctx.dpi(6), 0, 0, 0) })
@@ -118,7 +122,7 @@ object PowerFlowCardPlus : CardType {
             attachActions(v, p, b, ent, if (ent != null) "more-info" else "none", defHold = "none")
             row.addView(v)
         }
-        box.addView(row, LinearLayout.LayoutParams(-1, -2))
+        box.addView(row, LinearLayout.LayoutParams(-1, -2).apply { setMargins(ctx.dpi(8), ctx.dpi(6), ctx.dpi(8), ctx.dpi(6)) })
         return box
     }
 }
