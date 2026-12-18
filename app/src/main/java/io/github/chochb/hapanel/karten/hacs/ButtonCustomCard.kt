@@ -664,15 +664,40 @@ object ButtonCustomCard : CardType {
             dlg.show()
         }
 
+        /**
+         * ab 3.3.5rc2 (#68): [[[ … ]]]-Vorlagen in Aktionen (navigation_path, data, entity …) auswerten wie button-card
+         * (_evalActions); vorher wurden sie wörtlich genommen. Ohne Vorlage bleibt die Konfiguration unverändert.
+         */
+        private fun withActionTemplates(c: JSONObject): JSONObject {
+            fun has(v: Any?): Boolean = when (v) {
+                is String -> v.trim().let { it.startsWith("[[[") && it.endsWith("]]]") }
+                is JSONObject -> v.keys().asSequence().any { has(v.opt(it)) }
+                is JSONArray -> (0 until v.length()).any { has(v.opt(it)) }
+                else -> false
+            }
+            fun ev(v: Any?): Any? = when (v) {
+                is String -> tpl(v) ?: JSONObject.NULL
+                is JSONObject -> JSONObject().also { o -> for (k in v.keys()) o.put(k, ev(v.opt(k))) }
+                is JSONArray -> JSONArray().also { o -> for (i in 0 until v.length()) o.put(ev(v.opt(i))) }
+                else -> v
+            }
+            val keys = arrayOf("tap_action", "hold_action", "double_tap_action", "icon_tap_action", "icon_hold_action", "icon_double_tap_action")
+            if (keys.none { has(c.opt(it)) }) return c
+            val out = JSONObject(c.toString())
+            for (k in keys) c.optJSONObject(k)?.let { if (has(it)) out.put(k, ev(it)) }
+            return out
+        }
+
         private fun setupActions(s: EntityState?) {
+            val ac = withActionTemplates(cfg)
             val defTap = if (eid != null) "toggle" else "none"
-            val tap = cfg.optJSONObject("tap_action")
-            val conf = str(cfg.opt("confirmation"))
-            val card = if (conf != null && tap != null && !tap.has("confirmation")) JSONObject(cfg.toString()).apply { put("tap_action", JSONObject(tap.toString()).put("confirmation", JSONObject().put("text", conf))) } else cfg
-            val clickable = p.actionOf(tap, defTap) != "none" || p.actionOf(cfg.optJSONObject("hold_action"), "none") != "none" || p.actionOf(cfg.optJSONObject("double_tap_action"), "none") != "none"
+            val tap = ac.optJSONObject("tap_action")
+            val conf = str(ac.opt("confirmation"))
+            val card = if (conf != null && tap != null && !tap.has("confirmation")) JSONObject(ac.toString()).apply { put("tap_action", JSONObject(tap.toString()).put("confirmation", JSONObject().put("text", conf))) } else ac
+            val clickable = p.actionOf(tap, defTap) != "none" || p.actionOf(ac.optJSONObject("hold_action"), "none") != "none" || p.actionOf(ac.optJSONObject("double_tap_action"), "none") != "none"
             val prot = protectedCard(card)
-            val tip = str(cfg.opt("tooltip"))
-            if (prot !== card || (tip != null && !cfg.has("hold_action"))) {
+            val tip = str(ac.opt("tooltip"))
+            if (prot !== card || (tip != null && !ac.has("hold_action"))) {
                 // protect/tooltip: eigene Gesten, Aktion nach PIN über eine Kopie ohne protect
                 fun run(k: String, defA: String) {
                     val a = prot.optJSONObject(k)
@@ -680,7 +705,7 @@ object ButtonCustomCard : CardType {
                     if (inner != null) {
                         val sec = a.optString("hapanel_secret")
                         askSecret(sec, pr(inner, sec)) { p.run(inner, eid, defA) }
-                    } else if (k == "hold_action" && tip != null && !cfg.has("hold_action")) {
+                    } else if (k == "hold_action" && tip != null && !ac.has("hold_action")) {
                         android.widget.Toast.makeText(ctx, tip, android.widget.Toast.LENGTH_SHORT).show()
                     } else p.run(card.optJSONObject(k), eid, defA)
                 }
@@ -693,7 +718,7 @@ object ButtonCustomCard : CardType {
                 setOnTouchListener { _, ev -> gd.onTouchEvent(ev) }; isClickable = true
             } else if (clickable) attachActions(this, p, card, eid, defTap, defHold = "none") else { setOnTouchListener(null); isClickable = false }
             val iv = iconView ?: return
-            if (cfg.has("icon_tap_action") || cfg.has("icon_hold_action") || cfg.has("icon_double_tap_action")) attachActions(iv, p, cfg, eid, "none", prefix = "icon_", defHold = "none")
+            if (ac.has("icon_tap_action") || ac.has("icon_hold_action") || ac.has("icon_double_tap_action")) attachActions(iv, p, ac, eid, "none", prefix = "icon_", defHold = "none")
         }
 
         private fun pr(inner: JSONObject, sec: String) = sec.all { it.isDigit() }
@@ -780,6 +805,8 @@ object ButtonCustomCard : CardType {
             var extra = 0
             for ((_, pair) in fields) {
                 val (v, st) = pair
+                // ab 3.3.5rc2 (#68): ausgeblendete Felder (hidden/display: none) nicht messen
+                if (v.visibility == View.GONE) continue
                 v.measure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
                 if (st["position"] != "absolute") extra += v.measuredHeight
             }
@@ -806,6 +833,7 @@ object ButtonCustomCard : CardType {
             var fy = flowY
             for ((_, pair) in fields) {
                 val (v, st) = pair
+                if (v.visibility == View.GONE) continue
                 val vw = v.measuredWidth; val vh = v.measuredHeight
                 if (st["position"] == "absolute") {
                     fun px(k: String, ref: Int) = st[k]?.let { lenPx(it, ref) }

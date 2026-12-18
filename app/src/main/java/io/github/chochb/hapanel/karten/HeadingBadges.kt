@@ -67,7 +67,13 @@ object HeadingBadges {
         val fix = { for (i in 0 until r.childCount) { val c = r.getChildAt(i); val lp = c.layoutParams as LinearLayout.LayoutParams
             val first = (0 until i).none { r.getChildAt(it).visibility != View.GONE }
             val m = if (first) 0 else ctx.dpi(8); if (lp.marginStart != m) { lp.marginStart = m; c.layoutParams = lp } } }
-        r.viewTreeObserver.addOnGlobalLayoutListener { fix() }
+        // ab 3.3.5rc2 (#68): nur solange angehängt. Vorher landete der Listener im Fenster-Observer und wurde nie
+        // entfernt: jede neu gebaute Seite (Dashboard gespeichert) blieb samt aller Views im Speicher und lief bei jedem Layout mit
+        val gl = android.view.ViewTreeObserver.OnGlobalLayoutListener { fix() }
+        r.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) { v.viewTreeObserver.addOnGlobalLayoutListener(gl) }
+            override fun onViewDetachedFromWindow(v: View) { v.viewTreeObserver.removeOnGlobalLayoutListener(gl) }
+        })
         fix()
         return HorizontalScrollView(ctx).apply {
             isHorizontalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER

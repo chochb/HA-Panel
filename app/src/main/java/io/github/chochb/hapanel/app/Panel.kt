@@ -17,7 +17,8 @@ class Panel(val act: MainActivity) : StateSource {
 
     private val binders = HashMap<String, MutableList<() -> Unit>>()
     private class Vis(val view: View, val conds: JSONArray, val entity: String?, val cols: Int?)
-    private val visibles = ArrayList<Vis>()
+    /** Sichtbarkeitsbedingungen je View (ab 3.3.5rc2, #68: gruppiert statt Liste – vorher O(n²) je Zustandswechsel). */
+    private val visibles = LinkedHashMap<View, ArrayList<Vis>>()
     private val subMakers = ArrayList<(HaClient) -> Int>()
     private val subIds = ArrayList<Int>()
     /** Abo-ID → Erzeuger und Zahl der Versuche (für die Wiederholung abgelehnter Abos). */
@@ -52,19 +53,22 @@ class Panel(val act: MainActivity) : StateSource {
     fun visibility(view: View, conds: JSONArray?, entity: String?) {
         if (conds == null || conds.length() == 0) return
         val v = Vis(view, conds, entity, viewColumns)
-        visibles += v
-        scope?.add { visibles.remove(v) }
-        apply(v)
+        val list = visibles.getOrPut(view) { ArrayList(1) }
+        list += v
+        scope?.add { list.remove(v); if (list.isEmpty() && visibles[view] === list) visibles.remove(view) }
+        apply(view, list)
     }
 
-    private fun apply(v: Vis) {
-        val ok = visibles.filter { it.view === v.view }.all { x ->
+    private fun apply(view: View, list: List<Vis>) {
+        val ok = list.all { x ->
             // Spaltenzahl der Ansicht, in der die Karte steht (view_columns)
             val src = if (x.cols == viewColumns) this else object : StateSource by this { override val viewColumns = x.cols }
             Visibility.eval(x.conds, src, x.entity) }
         val vis = if (ok) View.VISIBLE else View.GONE
-        if (v.view.visibility != vis) v.view.visibility = vis
+        if (view.visibility != vis) view.visibility = vis
     }
+
+    private fun applyAll() { for ((view, list) in visibles) apply(view, list) }
 
     /** Abo, das bei jedem (Neu-)Verbinden neu angelegt wird. */
     fun subscription(make0: (HaClient) -> Int) {
@@ -132,15 +136,15 @@ class Panel(val act: MainActivity) : StateSource {
 
     fun changed(ids: Set<String>) {
         for (id in ids) binders[id]?.toList()?.forEach { it() }
-        visibles.forEach { apply(it) }
+        applyAll()
     }
 
     fun refreshAll() {
         binders.values.flatten().forEach { it() }
-        visibles.forEach { apply(it) }
+        applyAll()
     }
 
-    fun tick() = visibles.forEach { apply(it) }
+    fun tick() = applyAll()
 
     // --- Aktionen ---
 
