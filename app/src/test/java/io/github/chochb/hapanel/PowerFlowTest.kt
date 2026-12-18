@@ -93,4 +93,12 @@ class PowerFlowTest {
         for (id in listOf("sensor.imp", "sensor.exp", "binary_sensor.out", "sensor.gen", "sensor.bat", "sensor.soc", "sensor.pv1", "sensor.pv2", "sensor.yield", "sensor.car", "binary_sensor.plugged"))
             assertTrue(id, id in w)
     }
+
+    @Test fun entityIdsLikeHa() {
+        for (ok in listOf("sensor.wc_power", "light.a1", "binary_sensor.x_2")) assertTrue(ok, EntityIds.valid(ok))
+        for (bad in listOf("sensor.a|sensor.b", "sensor.a | sensor.b", "Sensor.A", "sensor._a", "sensor.a_", "sensor.a__b", "sensor", "[[[ x ]]]", ""))
+            assertTrue(bad, !EntityIds.valid(bad))
+        val card = JSONObject("""{"entities": {"grid": {"entity": "sensor.relais_2_power_l2|sensor.wc_power"}}}""")
+        assertTrue(PowerFlow.watched(card) == setOf("sensor.relais_2_power_l2", "sensor.wc_power"))
+    }
 }

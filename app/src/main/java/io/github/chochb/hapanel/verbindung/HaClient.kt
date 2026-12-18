@@ -362,7 +362,7 @@ class HaClient(
         states.clear(); real.clear(); preds.clear(); predCalls.clear()
         entitySubId = nextId++
         s.send(JSONObject().put("id", entitySubId).put("type", "subscribe_entities")
-            .put("entity_ids", JSONArray(ids)).toString())
+            .put("entity_ids", JSONArray(EntityIds.filter(ids))).toString())
         // states wurde geleert: Zusatz-Entitäten neu anfordern (HA schickt dann wieder den vollen Zustand)
         if (extra.size > 0) resubscribeExtras()
     }
@@ -399,7 +399,7 @@ class HaClient(
         if (!authOk) return
         if (extraSubId >= 0) s.send(JSONObject().put("id", nextId++).put("type", "unsubscribe_events").put("subscription", extraSubId).toString())
         extraSubId = -1
-        val ids = extra.ids()
+        val ids = EntityIds.filter(extra.ids())
         if (ids.isEmpty()) return
         extraSubId = nextId++
         s.send(JSONObject().put("id", extraSubId).put("type", "subscribe_entities").put("entity_ids", JSONArray(ids)).toString())

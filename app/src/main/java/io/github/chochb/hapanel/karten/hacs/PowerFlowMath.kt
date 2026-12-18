@@ -194,7 +194,7 @@ object PowerFlow {
         val e = card.optJSONObject("entities") ?: return out
         fun add(v: Any?) {
             when (v) {
-                is String -> out += ids(v).filter { it.contains('.') }
+                is String -> out += ids(v).filter(EntityIds::valid)
                 is JSONObject -> { add(v.opt("consumption")); add(v.opt("production")) }
             }
         }
