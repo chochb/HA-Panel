@@ -343,7 +343,7 @@ object Saver {
         tick.run()
         // ab 2.48b1: neue Sitzung zeigt immer sofort ein Bild – ein verspäteter Ladevorgang der vorigen Sitzung konnte
         // shownUrl setzen, dann hielt showPhoto das (nie geladene) Bild für sichtbar und der Schoner blieb bis zu 15 min schwarz
-        shownUrl = null; lastChange = 0L; lastKey = ""
+        shownUrl = null; lastChange = 0L; lastKey = ""; lastCond = null
         if (photosMode) startPhotos(a, maxOf(dm.widthPixels, dm.heightPixels))
     }
 
@@ -387,6 +387,15 @@ object Saver {
             // ab 2.51b1: „Wetter testen“ auch in der Wetterzeile (vorher echtes Wetter neben Testfoto → wirkte wirkungslos)
             // ab 3.3.5b6 (Int#58): Regen der Wetterstation gleicht den Zustand ab, Temperatur/Feuchte der Station haben Vorrang
             val cond = testNow() ?: condNow(a)
+            // ab 3.3.5b9: Wetterwechsel (auch durch die Station) sofort zeigen statt erst bei der Prüfung je Minute:
+            // mit „Bei Wetterwechsel“ gleich neues Foto, sonst wenigstens die Animation umstellen
+            if (cond != lastCond) {
+                val first = lastCond == null
+                lastCond = cond
+                if (!first && cond != null && source() == "weather" && photo != null && testNow() == null) {
+                    if (changeWeather()) handler.post { showPhoto() } else fx?.cond = cond
+                }
+            }
             weatherIcon?.text = Mdi.glyph(Ha.WEATHER_ICON[cond] ?: "weather-partly-cloudy") ?: ""
             val tSt = station("station_temperature")?.let { p.state(it) }?.takeIf { WeatherStation.number(it.state) != null }
             val t = tSt?.state ?: st?.attrs?.opt("temperature")?.takeIf { it != JSONObject.NULL }?.toString()
@@ -809,6 +818,8 @@ object Saver {
     private fun changeWeather(): Boolean = if (cfg.has("change_weather")) cfg.optBoolean("change_weather") else changeMode() == "weather"
     private var lastChange = 0L
     private var lastKey = ""
+    /** ab 3.3.5b9: zuletzt gezeigter Zustand (Wetter-Entität mit Station), für sofortigen Wechsel in [update] */
+    private var lastCond: String? = null
 
     /**
      * ab 2.27b3: Tageszeit aus der Sonnenhöhe; ab 2.32b4 in 6 Stufen ([PhotoPhase.fromSun]):

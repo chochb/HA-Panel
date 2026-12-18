@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.5b9
+
+Beta on top of 3.3.5b8. Works with integration 3.1.2 and later.
+
+- **Weather changes show at once in the screensaver** ([Integration#58](https://github.com/chochb/HA-Panel-Integration/issues/58)): when the weather condition changes – from the weather entity or from the rain sensor of the weather station – the photo and the moving weather follow right away with *On weather change* on. Until now the weather line changed at once, but the photo only after up to a minute. Without *On weather change* the photo stays and only the animation switches.
+
 ## 3.3.5b8
 
 Beta on top of 3.3.5b7 (weather station). Works with integration 3.1.2 and later; from integration 3.1.4b7 on, confirmation `exemptions` are no longer reported.
