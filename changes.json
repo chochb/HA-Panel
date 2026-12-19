@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "3.3.6b7", "date": "2026-12-19", "kind": "app", "type": "saver-weather", "text": "HP-143: gusty wind (rain angle, snow drift + wrap), rain splashes/rings on the ground, softer/larger mid snowflakes"},
     {"version": "3.3.6b6", "date": "2026-12-19", "kind": "app", "type": "subview-back", "text": "HP-150: round back button on subviews/temporary dashboards without title bar can be turned off per display (screen setting sub_back, default on) and per subview (sub_back_views, keys dashboard/path or ~temp; integration 3.1.5b9)"},
     {"version": "3.3.6b5", "date": "2026-12-19", "kind": "app", "type": "navigate-action", "text": "navigation history like the browser in HA: Back returns to the previous view/dashboard; navigation_replace: true replaces the current place instead of pushing one (HA navigate(path, {replace}))"},
     {"version": "3.3.6b5", "date": "2026-12-19", "kind": "app", "type": "url-action", "text": "new: url_path opens in the device browser via an Android intent (no web view or iframe); paths without scheme are relative to the HA address; a toast when no browser is installed"},

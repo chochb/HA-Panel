@@ -78,7 +78,9 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
     private val storm get() = c == "lightning" || c == "lightning-rainy" || c == "exceptional"
     private val fog get() = c == "fog"
     private val windy get() = c == "windy" || c == "windy-variant"
-    private val wind get() = if (c == "pouring" || c == "exceptional") 0.2f else 0.12f
+    private val wind get() = (if (c == "pouring" || c == "exceptional") 0.2f else 0.12f) * (1f + 0.35f * gw)
+    /** ab 3.3.6b7 (HP-143): Böen statt festem Wind – Regen neigt sich mal mehr, mal weniger, Schnee treibt und pendelt */
+    private var gw = 0f
 
     // Maßstab wie im Mockup (1280 × 800 → 1)
     private var dens = 1f
@@ -101,6 +103,8 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
     private class Veil { var x = 0f; var y = 0f; var w = 0f; var h = 0f; var v = 0f; var a = 0f; var ph = 0f }
     private class Shadow(var x: Float, val y: Float, val w: Float, val v: Float)
     private class Bolt(val pts: FloatArray, val br: List<FloatArray>) { var t = 0f }
+    /** ab 3.3.6b7 (HP-143): Spritzer am Boden (Ring + kleine Krone) */
+    private class Splash(val x: Float, val y: Float, val z: Float, val k: Float) { var a = 0f }
 
     private val layers = ArrayList<Layer>()
     private val curtains = ArrayList<Curtain>()
@@ -109,6 +113,7 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
     private val flakes = ArrayList<Flake>()
     private val stuck = ArrayList<Stuck>()
     private val hits = ArrayList<Hit>()
+    private val splashes = ArrayList<Splash>()
     private val starList = ArrayList<Star>()
     private val specks = ArrayList<Speck>()
     private val motes = ArrayList<Mote>()
@@ -231,7 +236,7 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
 
     // ---------- Aufbau je Wetter ----------
     private fun seed() {
-        layers.clear(); curtains.clear(); beads.clear(); drops.clear(); flakes.clear(); stuck.clear(); hits.clear()
+        layers.clear(); curtains.clear(); beads.clear(); drops.clear(); flakes.clear(); stuck.clear(); hits.clear(); splashes.clear()
         starList.clear(); specks.clear(); motes.clear(); veils.clear(); shadows.clear(); bolt = null; flash = 0f; shootT = -1f
         condBmp = null; condCv = null; frosted = null; frost = null
         last = 0L; seeded = false
@@ -250,7 +255,7 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
             repeat((22 * rk * q).toInt().coerceAtLeast(4)) { drops += newDrop(r() * H) }
         }
         if (snow) {
-            for ((n, r0, r1, v, a, z) in listOf(Spec(340, 0.8f, 1.6f, 30f, 0.75f, 0f), Spec(120, 1.8f, 3.2f, 55f, 0.85f, 1f), Spec(14, 9f, 18f, 95f, 0.35f, 2f)))
+            for ((n, r0, r1, v, a, z) in listOf(Spec(340, 0.8f, 1.6f, 30f, 0.75f, 0f), Spec(120, 2.2f, 4.5f, 55f, 0.8f, 1f), Spec(18, 9f, 20f, 95f, 0.33f, 2f)))
                 repeat((n * q * (if (rk > 0f) 0.6f else 1f)).toInt().coerceAtLeast(6)) { flakes += Flake(r() * W, r() * H, (r0 + r() * (r1 - r0)) * dens, v * (0.7f + r() * 0.6f) * dens, a, z.toInt(), r() * 6, (6 + r() * 18) * dens) }
             repeat((32 * q).toInt()) { stuck += Stuck().also { s -> resetStuck(s, r() * 8) } }
             frost = frostEdge()
@@ -335,15 +340,30 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
     private fun resetVeil(u: Veil, x: Float) { u.x = x; u.y = H * (0.15f + r() * 0.75f); u.w = (300 + r() * 500) * dens; u.h = (14 + r() * 40) * dens; u.v = (700 + r() * 500) * dens; u.a = 0.035f + r() * 0.05f; u.ph = r() * 6 }
     // ---------- Bewegung ----------
     private fun step(dt: Float) {
+        val st = simT.toFloat()
+        gw = 0.6f * sin(st * 0.21f) + 0.3f * sin(st * 0.53f + 1.3f) + 0.1f * sin(st * 1.7f)
         val rk = rainK; val wd = wind
         for (L in layers) for (p in L.p) {
             p.y += p.v * dt; p.x += p.v * dt * wd
             if (p.y - p.l > H) { p.y = -r() * 40; p.x = r() * (W + 200) - 100 - H * wd }
         }
         for (cu in curtains) { cu.x += cu.v * dt; if (cu.x - cu.w > W) cu.x = -cu.w }
+        if (rk > 0f) {
+            // Spritzer: Tropfen aus der mittleren Tiefe treffen den Boden (untere Bildhälfte, weiter unten = näher)
+            var n = dt * 70 * rk * q
+            while (n > 0f && splashes.size < (140 * q).toInt()) { if (n >= 1f || r() < n) { val z = r(); splashes += Splash(r() * W, H * (0.55f + z * 0.45f), z, r()) }; n -= 1f }
+            for (s in splashes) s.a += dt * 3.2f
+            splashes.removeAll { it.a >= 1f }
+        }
         if (rk > 0f) { var n = dt * 26 * rk * q; while (n > 0f) { if (n >= 1f || r() < n) addBead(bead(r() * W, r() * H, 0f), 1.2f); n -= 1f } }
         if (snow) {
-            for (f in flakes) { f.y += f.v * dt; if (f.y - f.r > H) { f.y = -f.r; f.x = r() * W } }
+            // Böen: nahe Flocken treiben stärker (Parallaxe); links/rechts hinaus = auf der anderen Seite wieder herein
+            val drift = (0.15f + 0.6f * gw) * dens
+            for (f in flakes) {
+                f.y += f.v * dt; f.x += drift * (40f + 65f * f.z) * dt
+                if (f.y - f.r > H) { f.y = -f.r; f.x = r() * W }
+                if (f.x - f.r - f.sw > W) f.x = -f.r - f.sw else if (f.x + f.r + f.sw < 0f) f.x = W + f.r + f.sw
+            }
             for (k in stuck) { k.age += dt; if (k.age > k.life) { beads += Bead(k.x, k.y, k.r * 0.55f, 1f, 0.95f); resetStuck(k, 0f) } }
             trim((120 * q).toInt() + if (rk > 0f) (460 * rk * q).toInt() else 0)
         }
@@ -531,6 +551,17 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
             }
             cv.restore()
             bmpPaint.colorFilter = null; bmpPaint.alpha = 255
+            strokePaint.strokeWidth = dens; strokePaint.xfermode = null
+            for (s in splashes) {
+                val rr = (2f + 12f * s.a) * (0.5f + 0.9f * s.z) * dens
+                strokePaint.color = Color.argb(((1 - s.a) * 0.35f * 255).toInt(), 230, 238, 248)
+                rect.set(s.x - rr, s.y - rr * 0.28f, s.x + rr, s.y + rr * 0.28f); cv.drawOval(rect, strokePaint)
+                if (s.a < 0.4f) {
+                    paint.color = Color.argb(((0.4f - s.a) * 0.9f * 255).toInt(), 240, 245, 255)
+                    val up = sin(s.a * 7.8f) * 6 * dens * (1 + s.k)
+                    for (j in -1..1) cv.drawCircle(s.x + j * rr * 0.7f, s.y - up, 1.1f * dens, paint)
+                }
+            }
         }
         bolt?.let { b ->
             val a = if (b.t < 0.25f) 1f else max(0f, 1 - (b.t - 0.25f) * 2.5f)
@@ -546,7 +577,7 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
         if (flash > 0f) { paint.color = Color.argb((flash * 0.35f * 255).toInt(), 225, 225, 255); cv.drawRect(0f, 0f, W, H, paint) }
         if (snow) for (f in flakes) {
             val x = f.x + sin(t * (0.6 + f.z * 0.2) + f.ph).toFloat() * f.sw
-            if (f.z < 2) { paint.color = Color.argb((f.a * 255).toInt(), 255, 255, 255); cv.drawCircle(x, f.y, f.r, paint) }
+            if (f.z == 0) { paint.color = Color.argb((f.a * 255).toInt(), 255, 255, 255); cv.drawCircle(x, f.y, f.r, paint) }
             else soft(cv, x, f.y, f.r, Color.WHITE, f.a)
         }
         if (hail) {

@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.6b7
+
+Beta on top of 3.3.6b6. Works with integration 3.1.2 and later.
+
+- **Rain and snow in the screensaver look more real** (HP-143, like Apple Weather): wind comes in gusts – rain leans more or less, snowflakes drift and sway with the gusts and wrap around the screen edges. Raindrops hitting the ground leave small rings and splashes in the lower half of the picture. Mid-distance snowflakes are soft and slightly larger, near ones big and out of focus.
+
 ## 3.3.6b6
 
 Beta on top of 3.3.6b5. Works with integration 3.1.2 and later; the switch in the integration needs 3.1.5b9.
