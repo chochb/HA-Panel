@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.6rc3
+
+Release candidate on top of 3.3.6rc2. Works with integration 3.1.2 and later.
+
+- **Screensaver: clock no longer cut off** when a live badge is shown at the top: the field now keeps its place, leaves room below the badge and shrinks if needed (big clock top left in portrait was cut in half before).
+- **Digital clock with seconds stays on one line**: too wide in portrait, the font gets smaller instead of wrapping.
+- **Drawn clocks follow the theme** without their own colour: dark text in a light theme (word clock, bold, stacked … were white and invisible on a light background).
+
 ## 3.3.6rc2
 
 Release candidate on top of 3.3.6rc1. Works with integration 3.1.2 and later; the new clocks need integration 3.1.5rc4.

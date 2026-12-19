@@ -137,6 +137,18 @@ object Saver {
         val loc = IntArray(2)
         for (v in cellViews) {
             if (v.width == 0 || !v.isShown) continue
+            // ab 3.3.6rc3: im Raster rückt das Feld nicht mehr aus seinem Platz (wurde unten abgeschnitten, z. B. große
+            // Uhr oben links hochkant), sondern bekommt oben Abstand und wird bei Bedarf kleiner
+            val fit = v.parent as? SlotGrid.Fit
+            if (fit != null) {
+                fit.getLocationOnScreen(loc)
+                val top0 = loc[1] + fit.top0()
+                val x = loc[0] + v.left
+                val hit = badges != null && x < badges.right && x + v.width > badges.left && top0 < badges.bottom + gap && loc[1] + fit.height > badges.top
+                val dy = if (hit) (badges!!.bottom + gap - loc[1]).coerceIn(0, fit.height / 2) else 0
+                if (fit.inset != dy) { fit.inset = dy; fit.requestLayout(); scrim?.invalidate() }
+                continue
+            }
             v.getLocationOnScreen(loc)
             val top = loc[1] - v.translationY.toInt()
             val x = loc[0] - v.translationX.toInt()
@@ -277,7 +289,7 @@ object Saver {
             if (ww > maxW) { ww = maxW; hh = ww / asp }
             val clock = SaverClock(a, clockStyle, clockFont, clockColor, photosMode, { use12h() }, secs,
                 weather = { weatherIcon?.text?.toString()?.ifEmpty { null }?.let { it to (weatherText?.text?.toString() ?: "") } },
-                photo = { (photo?.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap })
+                photo = { (photo?.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap }, themeInk = fg)
             add("clock", clock, 0f, ww.toInt(), hh.toInt())
             clockView = clock
         } else if (analog) {
@@ -303,6 +315,11 @@ object Saver {
         } else {
             clockText = text(big * k("clock"), clockColor ?: fg, "clock").also { v ->
                 if (clockFont != "system") v.typeface = SaverClock.typeface(clockFont, false)
+                // ab 3.3.6rc3: Uhrzeit (mit Sekunden) bleibt einzeilig – zu breit hochkant: Schrift kleiner statt Umbruch
+                val sample = (if (cfg.optBoolean("seconds")) "00:00:00" else "00:00") + (if (use12h()) " PM" else "")
+                val tw = v.paint.measureText(sample); val maxW = dm.widthPixels - 2 * pad.toFloat()
+                if (tw > maxW) v.setTextSize(TypedValue.COMPLEX_UNIT_PX, v.textSize * maxW / tw * 0.97f)
+                v.maxLines = 1
                 add("clock", v, 0f) }
             clockDate?.let { pat -> clockDateText = text(small * 1.2f * k("clock"), fg, "clock").also { it.tag = pat; add("clock", it, 0f) } }
         }
@@ -1089,7 +1106,7 @@ object Saver {
  * eigenes Feld; was nicht hineinpasst, wird verkleinert – Inhalte überlappen nie.
  */
 @android.annotation.SuppressLint("ViewConstructor")
-private class SlotGrid(ctx: Context, cells: Map<String, View>) : LinearLayout(ctx) {
+class SlotGrid(ctx: Context, cells: Map<String, View>) : LinearLayout(ctx) {
     init {
         orientation = VERTICAL
         val rows = listOf("t", "m", "b")
@@ -1117,7 +1134,14 @@ private class SlotGrid(ctx: Context, cells: Map<String, View>) : LinearLayout(ct
     }
 
     /** Ein Feld: Inhalt in natürlicher Größe, bei Bedarf verkleinert, nach Schwerkraft ausgerichtet. */
-    private class Fit(ctx: Context, private val g: Int) : FrameLayout(ctx) {
+    class Fit(ctx: Context, private val g: Int) : FrameLayout(ctx) {
+        /** ab 3.3.6rc3: oben frei lassen (Live-Badges), der Inhalt passt sich in den Rest ein */
+        var inset = 0
+        private fun k(avail: Int): Float { val c = getChildAt(0) ?: return 1f
+            return if (c.measuredWidth <= 0 || c.measuredHeight <= 0) 1f else minOf(1f, width.toFloat() / c.measuredWidth, avail.toFloat() / c.measuredHeight) }
+        /** Oberkante des (verkleinerten) Inhalts ohne Abstand, relativ zum Feld */
+        fun top0(): Int { val c = getChildAt(0) ?: return 0; val sh = (c.measuredHeight * k(height)).toInt()
+            return when (g and Gravity.VERTICAL_GRAVITY_MASK) { Gravity.TOP -> 0; Gravity.BOTTOM -> height - sh; else -> (height - sh) / 2 } }
         override fun onMeasure(w: Int, h: Int) {
             val wd = MeasureSpec.getSize(w); val ht = MeasureSpec.getSize(h)
             getChildAt(0)?.measure(MeasureSpec.makeMeasureSpec(wd, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
@@ -1129,9 +1153,10 @@ private class SlotGrid(ctx: Context, cells: Map<String, View>) : LinearLayout(ct
             val wd = r - l; val ht = b - t
             val cw = c.measuredWidth; val ch = c.measuredHeight
             if (cw <= 0 || ch <= 0) return
-            val k = minOf(1f, wd.toFloat() / cw, ht.toFloat() / ch)
+            val avail = (ht - inset).coerceAtLeast(1)
+            val k = minOf(1f, wd.toFloat() / cw, avail.toFloat() / ch)
             val x = when (g and Gravity.HORIZONTAL_GRAVITY_MASK) { Gravity.START, Gravity.LEFT -> 0; Gravity.END, Gravity.RIGHT -> wd - cw; else -> (wd - cw) / 2 }
-            val y = when (g and Gravity.VERTICAL_GRAVITY_MASK) { Gravity.TOP -> 0; Gravity.BOTTOM -> ht - ch; else -> (ht - ch) / 2 }
+            val y = when (g and Gravity.VERTICAL_GRAVITY_MASK) { Gravity.TOP -> inset; Gravity.BOTTOM -> ht - ch; else -> inset + (avail - ch) / 2 }
             c.layout(x, y, x + cw, y + ch)
             c.pivotX = when (g and Gravity.HORIZONTAL_GRAVITY_MASK) { Gravity.START, Gravity.LEFT -> 0f; Gravity.END, Gravity.RIGHT -> cw.toFloat(); else -> cw / 2f }
             c.pivotY = when (g and Gravity.VERTICAL_GRAVITY_MASK) { Gravity.TOP -> 0f; Gravity.BOTTOM -> ch.toFloat(); else -> ch / 2f }

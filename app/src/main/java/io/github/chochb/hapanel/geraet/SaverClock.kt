@@ -22,7 +22,8 @@ import java.util.TimeZone
  */
 class SaverClock(ctx: Context, val style: String, font: String, private val color: Int?, private val onPhoto: Boolean,
                  private val use12h: () -> Boolean, private val seconds: Boolean,
-                 private val weather: () -> Pair<String, String>? = { null }, private val photo: () -> Bitmap? = { null }) : View(ctx) {
+                 private val weather: () -> Pair<String, String>? = { null }, private val photo: () -> Bitmap? = { null },
+                 themeInk: Int = Color.WHITE) : View(ctx) {
 
     companion object {
         val STYLES = listOf("flip", "wall", "word", "m3", "clock_weather", "bold", "stacked")
@@ -98,7 +99,8 @@ class SaverClock(ctx: Context, val style: String, font: String, private val colo
         }
     }
 
-    private val ink = color ?: Color.WHITE
+    // ab 3.3.6rc3: ohne eigene Farbe Textfarbe des Themes (helles Theme: weiße Schrift war unsichtbar)
+    private val ink = color ?: themeInk
     private val tf = typeface(font, false)
     private val tfBold = typeface(font, true)
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -186,7 +188,7 @@ class SaverClock(ctx: Context, val style: String, font: String, private val colo
         // Minuten 1–4 als Punkte in den Ecken
         val dots = c.get(Calendar.MINUTE) % 5; val dr = cell * 0.08f
         val pts = listOf(x0 - cell * 0.5f to y0 - cell * 0.5f, x0 + cell * 10.5f to y0 - cell * 0.5f, x0 + cell * 10.5f to y0 + cell * 9.5f, x0 - cell * 0.5f to y0 + cell * 9.5f)
-        pts.forEachIndexed { i, (px, py) -> p.color = if (i < dots) ink else Color.argb(40, 255, 255, 255); cv.drawCircle(px, py, dr, p) }
+        pts.forEachIndexed { i, (px, py) -> p.color = if (i < dots) ink else Color.argb(40, Color.red(ink), Color.green(ink), Color.blue(ink)); cv.drawCircle(px, py, dr, p) }
     }
 
     private fun m3(cv: Canvas, w: Float, h: Float, c: Calendar) {
