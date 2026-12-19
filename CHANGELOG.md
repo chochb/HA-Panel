@@ -3,6 +3,15 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.6b2
+
+Beta on top of 3.3.6b1. Works with integration 3.1.2 and later.
+
+- **Valve open/close feature**: now a switch between open and closed, as in Home Assistant. Valves that report an assumed state, or whose state is unknown, get buttons instead – close, stop and open, each only if the valve supports it. Before, there were always three buttons, including a stop button the valve may not have.
+- **Humidifier features**: *Humidifier toggle* is now a choice between off and on with Home Assistant's icons, and *Target humidity* shows a slider unless `style: buttons` is set (it showed buttons by default). The step follows `target_humidity_step`.
+- **Humidifier cards**: the humidifier card shows the target humidity while the humidifier is off too, with the humidity icon next to the current value. Mushroom's humidifier card shows the current humidity next to the state, also while off. Values like 42.0 % read 42 % on these cards and in tiles.
+- **Fan features**: *Fan preset modes* and *Fan direction* use Home Assistant's icons (a dot for each preset, rotate right/left for the direction).
+
 ## 3.3.6b1
 
 Beta on top of 3.3.5. Works with integration 3.1.2 and later; the setting in the screensaver card needs integration 3.1.5b5.

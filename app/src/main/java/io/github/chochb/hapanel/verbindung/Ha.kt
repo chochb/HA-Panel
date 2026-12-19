@@ -237,7 +237,7 @@ object Ha {
             "light" -> pct("brightness")?.let { "${Math.round(it / 2.55)} %" } ?: stateText(id, st)
             "fan" -> pct("percentage")?.let { "${Math.round(it)} %" } ?: stateText(id, st)
             "cover", "valve" -> { val base = stateText(id, st).substringBefore(" · "); pct("current_position")?.let { "$base · ${Math.round(it)} %" } ?: base }
-            "humidifier" -> { val base = stateText(id, st); if (a.has("current_humidity") && !a.isNull("current_humidity")) "$base · ${fmtNum(a.optString("current_humidity"))} %" else base }
+            "humidifier" -> { val base = stateText(id, st); if (a.has("current_humidity") && !a.isNull("current_humidity")) "$base · ${fmtTrim(a.optDouble("current_humidity"))} %" else base }
             else -> stateText(id, st)
         }
     }
@@ -265,6 +265,10 @@ object Ha {
         val n = fmtNum(v)
         return if (unit.isEmpty() || unit == "null") n else if (unit == "%") "$n %" else "$n $unit"
     }
+
+    /** Zahl wie formatEntityAttributeValue/Intl ohne Nachkommavorgabe: höchstens 3 Stellen, ohne Null am Ende (42.0 → 42, 42.5 → 42,5). */
+    fun fmtTrim(d: Double): String =
+        String.format(I18n.locale, "%.3f", d).let { if (it.contains(',') || it.contains('.')) it.trimEnd('0').trimEnd(',', '.') else it }
 
     fun fmtNum(s: String): String {
         val d = s.toDoubleOrNull() ?: return s

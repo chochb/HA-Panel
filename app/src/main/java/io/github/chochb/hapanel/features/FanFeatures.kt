@@ -71,8 +71,9 @@ object FanPresetModesFeature : FeatureType {
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
+            // Symbole wie HA (fan/icons.json): jede Voreinstellung mdi:circle-medium, Auswahlfeld mdi:tune-variant
             modes(I18n.s(R.string.preset), "preset_modes", { a().optString("preset_mode").ifEmpty { null } }, "preset_modes", false,
-            PRESET_ICON, PRESET_TEXT, "mdi:tune") { call("fan.set_preset_mode", JSONObject().put("preset_mode", it)) }
+            emptyMap(), PRESET_TEXT, "mdi:tune-variant", optIcon = "mdi:circle-medium") { call("fan.set_preset_mode", JSONObject().put("preset_mode", it)) }
     } }
 }
 
@@ -85,7 +86,7 @@ object FanDirectionFeature : FeatureType {
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
             HaSegmented(ctx).also { seg ->
             p.bind(id, own) {
-                seg.set(listOf(Triple("forward", "mdi:axis-z-rotate-counterclockwise", I18n.s(R.string.forward)), Triple("reverse", "mdi:axis-z-rotate-clockwise", I18n.s(R.string.reverse))),
+                seg.set(listOf(Triple("forward", "mdi:rotate-right", I18n.s(R.string.forward)), Triple("reverse", "mdi:rotate-left", I18n.s(R.string.reverse))),
                     a().optString("direction"), { col() }) { call("fan.set_direction", JSONObject().put("direction", it)) }
             }
         }

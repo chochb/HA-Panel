@@ -129,8 +129,33 @@ object ValveOpenCloseFeature : FeatureType {
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
-            buttons(listOf("mdi:valve-open" to { call("valve.open_valve") }, "mdi:stop" to { call("valve.stop_valve") },
-            "mdi:valve-closed" to { call("valve.close_valve") }))
+            // wie hui-valve-open-close-card-feature: Schalter (offen/zu); nur bei assumed_state oder unknown
+            // Tasten Schließen, Stopp, Öffnen – jeweils nur, wenn das Ventil sie kann (OPEN 1, CLOSE 2, STOP 8)
+            val box = android.widget.FrameLayout(ctx)
+            val sw = HaSwitch(ctx, "mdi:valve-open", "mdi:valve-closed") {
+                val open = st()?.state in setOf("open", "opening", "closing")
+                call(if (open) "valve.close_valve" else "valve.open_valve")
+            }
+            var group: View? = null
+            var groupKey = -1
+            box.addView(sw, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
+            p.bind(id, own) {
+                val s = st(); val sf = a().optInt("supported_features")
+                val asButtons = a().optBoolean("assumed_state") || s?.state == "unknown"
+                sw.visibility = if (asButtons) View.GONE else View.VISIBLE
+                sw.color = col(); sw.checked = s?.state in setOf("open", "opening", "closing")
+                if (asButtons && groupKey != sf) {
+                    group?.let { box.removeView(it) }
+                    group = HaUi.group(ctx, listOfNotNull(
+                        if (sf and 2 != 0) HaUi.button(ctx, "mdi:valve-closed") { call("valve.close_valve") } else null,
+                        if (sf and 8 != 0) HaUi.button(ctx, "mdi:stop") { call("valve.stop_valve") } else null,
+                        if (sf and 1 != 0) HaUi.button(ctx, "mdi:valve-open") { call("valve.open_valve") } else null,
+                    )).also { box.addView(it, android.widget.FrameLayout.LayoutParams(MATCH, MATCH)) }
+                    groupKey = sf
+                }
+                group?.visibility = if (asButtons) View.VISIBLE else View.GONE
+            }
+            box
     } }
 }
 

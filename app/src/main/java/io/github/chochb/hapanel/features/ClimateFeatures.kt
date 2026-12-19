@@ -99,9 +99,11 @@ object TargetHumidityFeature : FeatureType {
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
-            if (f.optString("style") == "slider") return@with targetSlider(c, "humidity", "min_humidity", "max_humidity", 0.0, 100.0, { 1.0 }) { v ->
+            // wie hui-target-humidity-card-feature: Regler, außer style: buttons; Schritt target_humidity_step (Standard 1)
+            val step = { a().optDouble("target_humidity_step", 1.0).takeIf { it > 0 } ?: 1.0 }
+            if (f.optString("style") != "buttons") return@with targetSlider(c, "humidity", "min_humidity", "max_humidity", 0.0, 100.0, step) { v ->
                 call("humidifier.set_humidity", JSONObject().put("humidity", v.roundToInt())) }
-            numberButtons(id, p, own, "humidity", "min_humidity", "max_humidity", 0.0, 100.0, { 1.0 }, { "%" }) { v ->
+            numberButtons(id, p, own, "humidity", "min_humidity", "max_humidity", 0.0, 100.0, step, { "%" }) { v ->
             call("humidifier.set_humidity", JSONObject().put("humidity", v.roundToInt()))
         }
     } }
@@ -126,8 +128,13 @@ object HumidifierToggleFeature : FeatureType {
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
-            HaSwitch(ctx, "mdi:power", "mdi:power-off") { p.toggle(id) }.also { s ->
-            p.bind(id, own) { s.color = col(); s.checked = st()?.state == "on" }
+            // wie hui-humidifier-toggle-card-feature: ha-control-select mit Aus (mdi:power) und An (mdi:water-percent), nur Symbole
+            HaSegmented(ctx).also { seg ->
+            p.bind(id, own) {
+                val s = st()
+                seg.set(listOf(Triple("off", "mdi:power", I18n.s(R.string.off)), Triple("on", "mdi:water-percent", I18n.s(R.string.on))),
+                    s?.state, { col() }) { v -> if (v != st()?.state) call(if (v == "on") "humidifier.turn_on" else "humidifier.turn_off") }
+            }
         }
     } }
 }

@@ -468,7 +468,9 @@ object MushroomHumidifierCard : CardType {
             slider.inactive = !on; if (!h.isNaN() && hi > lo) slider.set(((h - lo) / (hi - lo)).toFloat())
             m.actions.visibility = if (!card.optBoolean("show_target_humidity_control") || (card.optBoolean("collapsible_controls") && !on)) View.GONE else View.VISIBLE
             m.paintIcon(card.optString("icon").ifEmpty { null } ?: Icons.forEntity(id, st), on, col)
-            m.bindInfo(st, Ha.cardName(card, "name", st, id) ?: id, Ha.stateText(id, st) + if (on && !h.isNaN()) " · ${h.roundToInt()} %" else "")
+            // wie mushroom humidifier-card: Zustand · Ist-Feuchte (current_humidity), auch wenn aus
+            val cur = a.optDouble("current_humidity", Double.NaN)
+            m.bindInfo(st, Ha.cardName(card, "name", st, id) ?: id, Ha.stateText(id, st) + if (!cur.isNaN()) " · ${Ha.fmtTrim(cur)} %" else "")
         }
         return m.finish("toggle")
     }

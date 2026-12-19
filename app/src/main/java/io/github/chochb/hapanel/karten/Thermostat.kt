@@ -324,7 +324,8 @@ class ThermostatGauge(ctx: Context, private val onSet: (Double) -> Unit) : View(
         val small = sp(when (cls) { "lg", "md" -> 16f; "sm" -> 14f; else -> 12f })
         val cur = current
         // wie HA _renderPrimary/_renderSecondary: groß Ist (show_current_as_primary) bzw. Soll, klein jeweils das andere
-        val hasTarget = enabled && t != null
+        // humidifier (ha-state-control-humidifier-humidity): Soll groß, sobald es einen Sollwert gibt – auch wenn aus
+        val hasTarget = t != null && (enabled || humidifier)
         val bigVal: Double? = if (currentPrimary && cur != null) cur else if (!currentPrimary && hasTarget) t else null
         val secondary = cls != "xs" && (if (currentPrimary) hasTarget else cur != null)
         val showBig = bigVal != null
@@ -367,9 +368,11 @@ class ThermostatGauge(ctx: Context, private val onSet: (Double) -> Unit) : View(
             y += gap
             // Ist mit Thermometer bzw. (show_current_as_primary) Soll mit Thermostat-Symbol wie HA
             val v = if (currentPrimary) t!! else cur!!
-            val curStr = String.format(I18n.locale, "%.${if (currentPrimary) decimals() else 1}f", v) + " " + unit
+            // humidifier: formatEntityAttributeValue ohne überflüssige Nachkommastelle (42,0 → 42 %)
+            val num = String.format(I18n.locale, "%.${if (currentPrimary) decimals() else 1}f", v)
+            val curStr = (if (humidifier && !currentPrimary) Ha.fmtTrim(v) else num) + " " + unit
             txt.typeface = Mdi.typeface; txt.textSize = small
-            val icon = Mdi.glyph(if (currentPrimary) "mdi:thermostat" else "mdi:thermometer") ?: ""
+            val icon = Mdi.glyph(if (currentPrimary) "mdi:thermostat" else if (humidifier) "mdi:water-percent" else "mdi:thermometer") ?: ""
             val wi = txt.measureText(icon) + sp(4f)   // Abstand Symbol – Text wie HA
             txt.typeface = medium
             val wt = txt.measureText(curStr)
