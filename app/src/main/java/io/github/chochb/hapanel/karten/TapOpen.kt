@@ -65,7 +65,7 @@ object TapOpen {
     private fun popup(a: MainActivity, id: String, type: String) {
         if (CardRegistry.of(type) == null) { AppLog.add("Tippen: Karte $type kennt die App nicht → Mehr-Infos"); MoreInfo.show(a.panel, id); return }
         val cfg = cardConfig(findCard(a.config, type, id.substringBefore('.') + "."), type, id)
-        runCatching { M3CardPopup.show(a.panel, JSONObject(), Ha.friendly(a.panel.state(id), id), null, cfg) }
+        runCatching { M3CardPopup.show(a.panel, JSONObject(), Ha.friendly(a.panel.state(id), id), null, cfg, style = PopupStyle.of(cfg)) }
             .onFailure { AppLog.add("Tippen: Karte $type nicht darstellbar (${it.message}) → Mehr-Infos"); MoreInfo.show(a.panel, id) }
     }
 

@@ -39,11 +39,8 @@ object M3DetailSheet {
 
     val isOpen: Boolean get() = dialog?.isShowing == true
 
-    /** detail_mode der Karte; ohne Angabe ab 2.47 der Stil des Displays („M3“ = Blatt). */
-    fun sheetMode(card: JSONObject?): Boolean {
-        val m = card?.optString("detail_mode").orEmpty()
-        return if (m.isNotEmpty()) m == "sheet" else Screen.cardStyle == "m3"
-    }
+    /** detail_mode der Karte; ohne Angabe Mehr-Infos von HA (ab 3.3.6b9, HP-151: kein Kartenstil „M3“ des Displays mehr). */
+    fun sheetMode(card: JSONObject?): Boolean = card?.optString("detail_mode") == "sheet"
 
     /** openEntityDetail: Blatt oder Mehr-Infos. */
     fun open(p: Panel, card: JSONObject?, id: String?) {
@@ -99,7 +96,7 @@ object M3Sheet {
     private const val CLICK_GUARD_MS = 250L
     private val EASE = PathInterpolator(0.2f, 0f, 0f, 1f)
 
-    class Handle(val dialog: Dialog, val close: ((() -> Unit)?) -> Unit, val toTop: () -> Unit)
+    class Handle(val dialog: Dialog, val close: ((() -> Unit)?) -> Unit, val toTop: () -> Unit, val recolor: (Int) -> Unit = {})
 
     /** Kopf wie popup-sheet.ts: Symbol 44 (Squircle), Titel 18/700 (2 Zeilen), Schließen 34 rund. */
     fun header(p: Panel, title: String, icon: String?, accent: Int, onClose: () -> Unit): View {
@@ -117,23 +114,29 @@ object M3Sheet {
     }
 
     fun present(p: Panel, opener: JSONObject, content: View, own: MutableList<() -> Unit>, widthPx: Int? = null, fillOverride: Int? = null,
-                forceCenter: Boolean = false, full: Boolean = false, onDismiss: () -> Unit = {}): Handle {
+                forceCenter: Boolean = false, full: Boolean = false, onDismiss: () -> Unit = {},
+                style: PopupStyle? = null, styleCard: JSONObject? = null): Handle {
         val ctx = p.act
         val dm = ctx.resources.displayMetrics
         val wDp = dm.widthPixels / dm.density; val hDp = dm.heightPixels / dm.density
-        val centered = !full && (forceCenter || (wDp >= 600f && hDp >= 600f))
+        // ab 3.3.6b9 (HP-151): Pop-ups von HA Panel nach PopupStyle (Lage, Größe, Ecken, Abdunkeln, Farbe der Karte …)
+        val centered = !full && (style?.let { it.position == "center" } ?: (forceCenter || (wDp >= 600f && hDp >= 600f)))
         val still = opener.optString("animation") == "off" || android.provider.Settings.Global.getFloat(ctx.contentResolver,
             android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-        val glass = M3.bool(opener, "glass_background", true)
-        val r = ctx.dpf(RADIUS)
+        val glass = style == null && M3.bool(opener, "glass_background", true)
+        val r = ctx.dpf(style?.radius?.toFloat() ?: RADIUS)
         val radii = if (full) FloatArray(8) else if (centered) FloatArray(8) { r } else floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
-        val fill = fillOverride ?: if (glass) HaUi.alpha(M3.surface, 0.55f) else C.TILE
+        val fill = fillOverride ?: style?.fill(p, styleCard) ?: if (glass) HaUi.alpha(M3.surface, 0.55f) else C.TILE
 
-        val root = FrameLayout(ctx)
-        val scrim = View(ctx).apply { setBackgroundColor(0x80000000.toInt()); alpha = 0f }
+        var touched: () -> Unit = {}
+        val root = object : FrameLayout(ctx) {
+            override fun dispatchTouchEvent(e: MotionEvent): Boolean { if (e.actionMasked == MotionEvent.ACTION_DOWN) touched(); return super.dispatchTouchEvent(e) }
+        }
+        val scrim = View(ctx).apply { setBackgroundColor(Color.argb((style?.dim ?: 50) * 255 / 100, 0, 0, 0)); alpha = 0f }
         root.addView(scrim, FrameLayout.LayoutParams(-1, -1))
 
-        val maxH = if (full) dm.heightPixels else (dm.heightPixels * if (centered) 0.85f else 0.92f).toInt()
+        val fixedH = style?.height?.takeIf { it > 0 && !full }?.let { dm.heightPixels * it / 100 }
+        val maxH = if (full) dm.heightPixels else fixedH ?: (dm.heightPixels * if (centered) 0.85f else 0.92f).toInt()
         val sheet = object : LinearLayout(ctx) {
             // ab 2.54 (HP-125): nie höher als der Platz über der Tastatur (Abstand unten aus KeyboardOut.avoid)
             override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, MeasureSpec.makeMeasureSpec(
@@ -150,7 +153,9 @@ object M3Sheet {
                     if (full) o.setRect(0, 0, v.width, v.height) else if (centered) o.setRoundRect(0, 0, v.width, v.height, r) else o.setRoundRect(0, 0, v.width, v.height + r.toInt(), r) }
             }
         }
-        val sw = if (full) dm.widthPixels else minOf(widthPx ?: ctx.dpi(MAX_W), if (centered) (dm.widthPixels * 0.94f).toInt() else dm.widthPixels)
+        val sw = if (full) dm.widthPixels else style?.width?.takeIf { it > 0 }?.let { dm.widthPixels * it / 100 }
+            ?: minOf(widthPx ?: ctx.dpi(MAX_W), if (centered) (dm.widthPixels * 0.94f).toInt() else dm.widthPixels)
+        if (fixedH != null) sheet.minimumHeight = fixedH
         root.addView(sheet, FrameLayout.LayoutParams(sw, -2, if (centered) Gravity.CENTER else Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
 
         // Griff (Telefon 22 hoch mit Strich 42×4; mittig nur 14 Abstand)
@@ -211,7 +216,7 @@ object M3Sheet {
         body.addView(content, FrameLayout.LayoutParams(-1, -2))
 
         val openedAt = System.currentTimeMillis()
-        scrim.setOnClickListener { if (System.currentTimeMillis() - openedAt >= CLICK_GUARD_MS) dismiss(false, null) }
+        scrim.setOnClickListener { if (style?.closeOutside != false && System.currentTimeMillis() - openedAt >= CLICK_GUARD_MS) dismiss(false, null) }
 
         val d = object : Dialog(ctx, android.R.style.Theme_Translucent_NoTitleBar) {
             override fun onBackPressed() { dismiss(false, null) }
@@ -246,7 +251,17 @@ object M3Sheet {
             @Suppress("DEPRECATION")
             p.act.window?.decorView?.systemUiVisibility?.let { decorView.systemUiVisibility = it }
         }
+        // Hintergrund-Unschärfe (Android 12+; ältere Geräte nur abgedunkelt)
+        if (style != null && style.blur > 0 && android.os.Build.VERSION.SDK_INT >= 31) d.window?.let { w ->
+            w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            w.attributes = w.attributes.apply { blurBehindRadius = ctx.dpi(style.blur) }
+        }
+        // Automatisch schließen nach Ruhe; jede Berührung im Pop-up startet die Zeit neu
+        val autoMs = (style?.autoClose ?: 0) * 1000L
+        val autoClose = Runnable { dismiss(false, null) }
+        if (autoMs > 0) { touched = { root.removeCallbacks(autoClose); root.postDelayed(autoClose, autoMs) }; root.postDelayed(autoClose, autoMs) }
         d.setOnDismissListener {
+            root.removeCallbacks(autoClose)
             own.forEach { it() }; own.clear()
             onDismiss()
         }
@@ -267,7 +282,8 @@ object M3Sheet {
         // Glasfläche richtet sich nach der Bildschirmlage
         for (ms in longArrayOf(120, 450, 800)) sheet.postDelayed({ sheet.invalidate() }, ms)
         sheet.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> v.invalidate() }
-        return Handle(d, { then -> dismiss(false, then) }, { scroll.smoothScrollTo(0, 0) })
+        return Handle(d, { then -> dismiss(false, then) }, { scroll.smoothScrollTo(0, 0) },
+            { c -> (sheet.background as? GradientDrawable)?.let { it.setColor(c); sheet.invalidate() } })
     }
 }
 
@@ -314,10 +330,16 @@ object M3CardPopup {
     }
 
     /** ab 3.3.2b2: gibt das Blatt zurück, damit z. B. eine abgelaufene Mitteilung (timeout) ihr Pop-up schließen kann (Int#47). */
-    fun show(p: Panel, opener: JSONObject, title: String?, size: String?, content: JSONObject, onDismiss: () -> Unit = {}): M3Sheet.Handle {
+    fun show(p: Panel, opener: JSONObject, title: String?, size: String?, content: JSONObject, onDismiss: () -> Unit = {},
+             style: PopupStyle? = null): M3Sheet.Handle {
         val ctx = p.act
         val own = ArrayList<() -> Unit>()
         var handle: M3Sheet.Handle? = null
+        // ab 3.3.6rc1 (HP-151): Pop-ups von HA Panel zeigen auch Entitäten, die nicht im Dashboard stehen (Zusatz-Abo bis zum Schließen)
+        if (style != null) {
+            val tokens = entityIds(content).mapNotNull { id -> p.client?.watch(id) {}?.takeIf { it >= 0 } }
+            own.add { tokens.forEach { p.client?.unsubscribe(it) } }
+        }
         val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         col.addView(M3Sheet.header(p, title ?: "", null, C.PRIMARY) { handle?.close?.invoke(null) })
         val prev = p.scope
@@ -325,7 +347,29 @@ object M3CardPopup {
         val v = try { Cards.create(content, p) } catch (e: Exception) { null } finally { p.scope = prev }
         if (v != null) col.addView(ShadowHost(ctx).apply { orientation = LinearLayout.VERTICAL; addView(v, LinearLayout.LayoutParams(-1, -2)) }, LinearLayout.LayoutParams(-1, -2))
         val w = when (size) { "wide" -> ctx.dpi(860); else -> ctx.dpi(560) }
-        return M3Sheet.present(p, opener, col, own, w, null, forceCenter = true, full = size == "fullscreen", onDismiss = onDismiss).also { handle = it }
+        return M3Sheet.present(p, opener, col, own, w, null, forceCenter = true, full = size == "fullscreen", onDismiss = onDismiss,
+            style = style, styleCard = content).also { h ->
+            handle = h
+            // Farbe der Karte folgt dem Zustand (auch wenn er erst mit dem Zusatz-Abo ankommt)
+            if (style != null && style.color == "card") content.optString("entity").takeIf { it.contains('.') }?.let { id ->
+                p.bind(id, own) { h.recolor(style.fill(p, content)) } }
+        }
+    }
+
+    /** Entitäten einer Kartenkonfiguration (entity, entities als Text oder {entity}), höchstens 50. */
+    internal fun entityIds(cfg: Any?, out: LinkedHashSet<String> = LinkedHashSet()): Set<String> {
+        fun add(v: Any?) { (v as? String)?.takeIf { it.contains('.') && !it.contains(' ') && out.size < 50 }?.let { out.add(it) } }
+        when (cfg) {
+            is JSONObject -> {
+                add(cfg.opt("entity"))
+                val keys = cfg.keys()
+                while (keys.hasNext()) { val k = keys.next(); val v = cfg.opt(k)
+                    if (k == "entities" && v is org.json.JSONArray) for (i in 0 until v.length()) add(v.opt(i))
+                    if (v is JSONObject || v is org.json.JSONArray) entityIds(v, out) }
+            }
+            is org.json.JSONArray -> for (i in 0 until cfg.length()) entityIds(cfg.opt(i), out)
+        }
+        return out
     }
 
     /** Eigenes `popup` der Karte (appliance, vacuum): { title, size, content }. false = keins konfiguriert. */

@@ -26,7 +26,7 @@ object HomeiiOpen {
             a.runOnUiThread {
                 if (!engine) { AppLog.add("Musik: HOMEii Flow Engine nicht erreichbar → Mehr-Infos"); MoreInfo.show(a.panel, id); return@runOnUiThread }
                 val pid = enginePlayer(id, HomeiiFlow.parsePlayers(r.optJSONObject("result")).map { it.id }) { Registry.area(it) }
-                runCatching { M3CardPopup.show(a.panel, JSONObject(), null, "fullscreen", popupConfig(base, pid, a)) }
+                runCatching { popupConfig(base, pid, a).let { c -> M3CardPopup.show(a.panel, JSONObject(), null, "fullscreen", c, style = PopupStyle.of(c)) } }
                     .onFailure { AppLog.add("Musik: HOMEii-Pop-up nicht darstellbar (${it.message})"); MoreInfo.show(a.panel, id) }
             }
         }

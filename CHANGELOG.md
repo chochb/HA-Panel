@@ -3,6 +3,13 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.6rc1
+
+Release candidate on top of 3.3.6b9. Works with integration 3.1.2 and later; the pop-up settings need integration 3.1.5rc3.
+
+- **Pop-ups in one look** (HP-151): cards HA Panel shows as pop-up (tap in the screensaver, card of a notification, HOMEii) take the colour of the card – card colour or entity colour, lights in their light colour – and follow the per-display settings: centred or sheet from the bottom, width/height, corners, background blur (Android 12+), dimming, opacity, close on tap outside, close automatically. Per card via `hapanel_popup:` in the card YAML.
+- **Card style M3 removed**: badges always follow the theme and more-info always shows Home Assistant's content. A card's own `detail_mode: sheet` (M3 Cards) still opens its sheet.
+
 ## 3.3.6b9
 
 Beta on top of 3.3.6b8. Works with integration 3.1.2 and later; the settings need integration 3.1.5rc2.

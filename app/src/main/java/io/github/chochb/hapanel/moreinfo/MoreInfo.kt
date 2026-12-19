@@ -63,8 +63,7 @@ object MoreInfo {
 
     /** ab 2.27 (HP-103): Kameras öffnen das Vollbild (dort „Details“ für diesen Dialog). */
     fun show(p: Panel, id: String) {
-        // ab 2.47: Stil „M3“ des Displays → Detailblatt der M3 Cards, wo es die Entität zeigen kann
-        if (Screen.cardStyle == "m3") { M3DetailSheet.open(p, null, id); return }
+        // ab 3.3.6b9 (HP-151): immer der Inhalt von HA (kein Kartenstil „M3“ des Displays mehr)
         showStandard(p, id)
     }
 

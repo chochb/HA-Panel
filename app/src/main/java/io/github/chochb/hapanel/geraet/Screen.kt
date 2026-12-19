@@ -78,7 +78,6 @@ object Screen : SensorEventListener {
      * (wake → saver, saver → on) und keep_awake.
      */
     val TARGETS = listOf("none", "saver", "on")
-    val CARD_STYLES = listOf("standard", "m3")
     var proximityTarget = "on"; private set
     /** Ziel bei Mitteilungen; wichtige wecken immer nach „on“, unwichtige (low/min) nie (Notifications) */
     var notifTarget = "on"; private set
@@ -112,8 +111,8 @@ object Screen : SensorEventListener {
     /** ab 3.0b3: Lautstärke des Tipptons in % (relativ zur Medienlautstärke). */
     var touchVolume = 80; private set
     /** ab 2.47: Kartenstil des Displays „standard“ oder „m3“ (Badges als m3-badge, Mehr-Infos als M3-Blatt); Integration ab 2.4.0. */
-    var cardStyle = "standard"; private set
-    var onStyle: (() -> Unit)? = null
+    /** ab 3.3.6b9 (HP-151): Aussehen der Pop-ups (PopupStyle), ersetzt den Kartenstil Standard/M3 */
+    var popup = JSONObject(); private set
     var onSubBack: (() -> Unit)? = null
     /** ab 2.03: Seite dafür ("" = Startseite, sonst Pfad oder Nummer der Ansicht) */
     var homeView = ""; private set
@@ -260,7 +259,7 @@ object Screen : SensorEventListener {
         proximityAction = p.getString("prox_action", null) ?: if (wakeProximity) "saver" else "none"
         proximityTarget = p.getString("prox_target", null)?.takeIf { it in TARGETS } ?: oldToTarget(proximityAction)
         notifTarget = p.getString("notif_target", null)?.takeIf { it in TARGETS } ?: "on"
-        keepAwake = p.getInt("keep_awake", 10); homeOnWake = p.getBoolean("home_on_wake", false); touchSound = p.getBoolean("touch_sound", false); animations = p.getBoolean("animations", true); subBack = p.getBoolean("sub_back", true); subBackViews = runCatching { JSONObject(p.getString("sub_back_views", null) ?: "{}") }.getOrDefault(JSONObject()); touchVolume = p.getInt("touch_volume", 80); homeView = p.getString("home_view", "") ?: ""; cardStyle = p.getString("card_style", "standard") ?: "standard"; prebuildPages = p.getInt("prebuild_pages", -1)
+        keepAwake = p.getInt("keep_awake", 10); homeOnWake = p.getBoolean("home_on_wake", false); touchSound = p.getBoolean("touch_sound", false); animations = p.getBoolean("animations", true); subBack = p.getBoolean("sub_back", true); subBackViews = runCatching { JSONObject(p.getString("sub_back_views", null) ?: "{}") }.getOrDefault(JSONObject()); touchVolume = p.getInt("touch_volume", 80); homeView = p.getString("home_view", "") ?: ""; popup = runCatching { JSONObject(p.getString("popup", null) ?: "{}") }.getOrDefault(JSONObject()); prebuildPages = p.getInt("prebuild_pages", -1)
         autoBrightness = p.getBoolean("auto_brightness", false); minBrightness = p.getInt("min_brightness", 48)
         luxDark = p.getFloat("lux_dark", 1f); luxBright = p.getFloat("lux_bright", 15f)
         density = p.getInt("density", 0)
@@ -442,7 +441,7 @@ object Screen : SensorEventListener {
     private fun save() {
         act?.getSharedPreferences("screen", Context.MODE_PRIVATE)?.edit()
             ?.putBoolean("enabled", enabled)?.putInt("delay", delay)?.putBoolean("wake_proximity", wakeProximity)
-            ?.putString("prox_action", proximityAction)?.putString("prox_target", proximityTarget)?.putString("notif_target", notifTarget)?.putBoolean("wake_touch", wakeTouch)?.putInt("keep_awake", keepAwake)?.putBoolean("home_on_wake", homeOnWake)?.putBoolean("touch_sound", touchSound)?.putBoolean("animations", animations)?.putBoolean("sub_back", subBack)?.putString("sub_back_views", subBackViews.toString())?.putInt("touch_volume", touchVolume)?.putString("home_view", homeView)?.putString("card_style", cardStyle)?.putInt("prebuild_pages", prebuildPages)?.putInt("brightness", brightness)
+            ?.putString("prox_action", proximityAction)?.putString("prox_target", proximityTarget)?.putString("notif_target", notifTarget)?.putBoolean("wake_touch", wakeTouch)?.putInt("keep_awake", keepAwake)?.putBoolean("home_on_wake", homeOnWake)?.putBoolean("touch_sound", touchSound)?.putBoolean("animations", animations)?.putBoolean("sub_back", subBack)?.putString("sub_back_views", subBackViews.toString())?.putInt("touch_volume", touchVolume)?.putString("home_view", homeView)?.putString("popup", popup.toString())?.putInt("prebuild_pages", prebuildPages)?.putInt("brightness", brightness)
             ?.putBoolean("auto_brightness", autoBrightness)?.putInt("min_brightness", minBrightness)
             ?.putFloat("lux_dark", luxDark)?.putFloat("lux_bright", luxBright)?.putInt("density", density)?.apply()
     }
@@ -470,7 +469,7 @@ object Screen : SensorEventListener {
         c.optJSONObject("sub_back_views")?.let { if (it.toString() != subBackViews.toString()) { subBackViews = it; onSubBack?.invoke() } }
         if (c.has("touch_volume")) touchVolume = c.optInt("touch_volume").coerceIn(5, 100)
         if (c.has("home_view")) homeView = c.optString("home_view")
-        if (c.has("card_style")) c.optString("card_style").takeIf { it in CARD_STYLES && it != cardStyle }?.let { cardStyle = it; onStyle?.invoke() }
+        c.optJSONObject("popup")?.let { popup = it }
         if (c.has("prebuild_pages")) c.optInt("prebuild_pages", -1).coerceIn(-1, PREBUILD_MAX).let { if (it != prebuildPages) { prebuildPages = it; onPrebuild?.invoke() } }
         if (c.has("brightness")) brightness = c.optInt("brightness").coerceIn(1, 255)
         if (c.has("auto_brightness")) autoBrightness = c.optBoolean("auto_brightness")
@@ -791,7 +790,7 @@ object Screen : SensorEventListener {
         .put("density", density).put("system_density", android.content.res.Resources.getSystem().displayMetrics.densityDpi)
         .put("lux", if (lux >= 0) Math.round(lux * 10) / 10.0 else JSONObject.NULL)
         .put("delay", delay).put("wake_proximity", wakeProximity).put("proximity_action", proximityAction).put("wake_touch", wakeTouch).put("keep_awake", keepAwake)
-        .put("home_on_wake", homeOnWake).put("touch_sound", touchSound).put("animations", animations).put("sub_back", subBack).put("sub_back_views", subBackViews).put("touch_volume", touchVolume).put("home_view", homeView).put("card_style", cardStyle).put("prebuild_pages", prebuildPages)
+        .put("home_on_wake", homeOnWake).put("touch_sound", touchSound).put("animations", animations).put("sub_back", subBack).put("sub_back_views", subBackViews).put("touch_volume", touchVolume).put("home_view", homeView).put("popup", popup).put("prebuild_pages", prebuildPages)
         .put("saver", saverShown).put("saver_enabled", saverEnabled).put("saver_after", saverAfter)
         .put("proximity_target", proximityTarget).put("notif_target", notifTarget).put("saver_hold", saverHold).put("cause", cause)
 }

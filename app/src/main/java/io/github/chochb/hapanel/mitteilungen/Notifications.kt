@@ -628,7 +628,7 @@ object Notifications {
             cardPopups.remove(tag)?.close?.invoke(null)
             var h: M3Sheet.Handle? = null
             h = M3CardPopup.show(a.panel, JSONObject(), title, d.optString("card_size").ifEmpty { null }, content,
-                onDismiss = { if (cardPopups[tag] === h) cardPopups.remove(tag) })
+                onDismiss = { if (cardPopups[tag] === h) cardPopups.remove(tag) }, style = PopupStyle.of(content))
             if (tag.isNotEmpty()) cardPopups[tag] = h
             true
         }
