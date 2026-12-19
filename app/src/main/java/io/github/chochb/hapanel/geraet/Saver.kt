@@ -85,6 +85,7 @@ object Saver {
 
     /** Entität unter dem Finger (Bildschirmkoordinaten), sonst null. */
     fun targetAt(x: Float, y: Float): String? {
+        music?.takeIf { it.isShown }?.buttonAt(x, y)?.let { return "music:$it" }
         val loc = IntArray(2)
         for ((v, id) in targets) {
             if (!v.isShown) continue
@@ -94,6 +95,29 @@ object Saver {
         return null
     }
     private val watches = mutableListOf<Int>()
+    /** ab 3.3.6b9 (HP-149): Ansicht „Musik läuft“ über dem Schoner (cfg music_view), null = nicht gezeigt */
+    private var music: SaverMusic? = null
+    /** Tasten der Ansicht „Musik läuft“ bedienen sich selbst, statt den Schoner zu beenden. */
+    fun passThrough(id: String?): Boolean = id?.startsWith("music:") == true
+    private fun mediaIds(): List<String> = cfg.optJSONArray("media")?.let { m -> (0 until m.length()).map { m.optString(it) } }.orEmpty().filter { it.contains('.') }
+    // Automatisch ein (cfg music_auto): Wiedergabe-Entitäten des Schoners beobachten, beim Start der Wiedergabe den Schoner zeigen
+    private val autoWatched = HashMap<String, Int>()
+    private var autoClient: Any? = null
+    private var autoPlaying = false
+    private val auto = object : Runnable { override fun run() { autoCheck(); handler.postDelayed(this, 3000L) } }
+    private fun autoCheck() {
+        val a = act ?: return
+        val c = a.client
+        if (c !== autoClient) { autoClient = c; autoWatched.clear() }
+        val want = if (cfg.optBoolean("enabled") && cfg.optBoolean("music_auto")) mediaIds() else emptyList()
+        for ((id, tok) in autoWatched.entries.toList()) if (id !in want) { c?.unsubscribe(tok); autoWatched.remove(id) }
+        if (c == null || want.isEmpty()) { autoPlaying = false; return }
+        for (id in want) if (id !in autoWatched) c.watch(id) {}.takeIf { it >= 0 }?.let { autoWatched[id] = it }
+        val playing = a.panelReady && want.any { a.panel.state(it)?.state == "playing" }
+        // nur beim Start der Wiedergabe, bei eingeschaltetem Bildschirm und ohne Berührung in den letzten 10 s
+        if (playing && !autoPlaying && Screen.on && !Screen.saverShown && Screen.idleMs() > 10_000L) Screen.showSaver("Musik")
+        autoPlaying = playing
+    }
     private var photo: ImageView? = null
     /** ab 2.20: zweite Ebene zum Überblenden; die Bilder wechseln zwischen [photo] (sichtbar) und [photoNext] */
     private var photoNext: ImageView? = null
@@ -139,9 +163,10 @@ object Saver {
         val s = a.getSharedPreferences("screen", Context.MODE_PRIVATE).getString("saver", null)
         cfg = s?.let { runCatching { JSONObject(it) }.getOrNull() } ?: JSONObject()
         Screen.configureSaver(cfg)
+        handler.removeCallbacks(auto); handler.postDelayed(auto, 3000L)
     }
 
-    fun detach() { removeView(); act = null }
+    fun detach() { removeView(); handler.removeCallbacks(auto); autoWatched.clear(); autoClient = null; act = null }
 
     fun configure(a: MainActivity, c: JSONObject) {
         act = a
@@ -365,6 +390,7 @@ object Saver {
         watches.forEach { c?.unsubscribe(it) }; watches.clear()
         val had = root != null
         root?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        music = null
         root = null; content = null; clockText = null; clockView = null; dateText = null; clockDateText = null; weatherText = null; weatherIcon = null; photo = null; photoNext = null; caption = null; scrim = null; fx = null; cellViews = emptyList()
         infoRows.clear(); mediaRows.clear(); targets.clear(); kenBurns?.cancel(); kenBurns = null; shownUrl = null
         gridViews.clear(); entItem = null; paused = false; pauseMark = null; history.clear(); pinUrl = null
@@ -427,6 +453,7 @@ object Saver {
                 if (pic == null) { cv.visibility = View.GONE } else { cv.visibility = View.VISIBLE; Images.load(pic, cv, (cv.layoutParams.width).coerceAtLeast(64)) }
             }
         }
+        updateMusic(a)
         // Einbrennschutz: jede Minute leicht verschieben
         val minute = System.currentTimeMillis() / 60_000L
         if (minute != lastShift) {
@@ -435,6 +462,35 @@ object Saver {
             content?.translationX = ((minute * 7) % 5 - 2) * d / 2
             content?.translationY = ((minute * 3) % 5 - 2) * d / 2
         }
+    }
+
+    /**
+     * ab 3.3.6b9 (HP-149): „Musik läuft“ – spielt eine Wiedergabe-Entität des Schoners, liegt die Ansicht über Foto und Uhr.
+     * Pausiert die gezeigte Entität, bleibt sie stehen (Taste Weiter); aus/idle oder eine andere spielt → wechseln/weg.
+     */
+    private fun updateMusic(a: MainActivity) {
+        val r = root ?: return
+        val ids = if (cfg.optBoolean("music_view")) mediaIds() else emptyList()
+        val cur = music?.entity
+        val id = ids.firstOrNull { a.panel.state(it)?.state == "playing" }
+            ?: cur?.takeIf { it in ids && a.panel.state(it)?.state == "paused" }
+        if (id == null) {
+            music?.let { r.removeView(it); music = null; content?.visibility = View.VISIBLE }
+            return
+        }
+        val st = a.panel.state(id) ?: return
+        val m = music ?: run {
+            val dm = a.resources.displayMetrics
+            SaverMusic(a, minOf(dm.widthPixels, dm.heightPixels).toFloat(), dm.widthPixels >= dm.heightPixels).also {
+                // unter Live-Badges und Bildbeschriftung einsortieren
+                val at = (r.indexOfChild(content) + 1).coerceIn(0, r.childCount)
+                r.addView(it, at, FrameLayout.LayoutParams(-1, -1))
+                music = it
+                content?.visibility = View.INVISIBLE
+            }
+        }
+        m.bind(id, st) { eid, key -> a.panel.call(SaverMusic.service(key), JSONObject().put("entity_id", eid)) }
+        m.header(listOfNotNull(clockText?.text?.toString(), weatherText?.text?.toString()?.ifEmpty { null }).joinToString("  ·  "))
     }
 
     /** Zeile einer Info-Entität: Kalender = nächster Termin, To-do = offene Einträge, Wiedergabe = Titel, sonst Zustand. */

@@ -90,7 +90,7 @@ object Screen : SensorEventListener {
     private fun targetToOld(t: String) = when (t) { "none" -> "none"; "saver" -> "wake"; else -> "saver" }
     private fun causeOf(why: String?) = when (why) {
         "Berührung" -> "touch"; "Annäherung" -> "proximity"; "Mitteilung" -> "notification"; "Integration", "Befehl" -> "ha"
-        "Wartezeit", "Bildschirmschoner" -> "timer"; else -> "app"
+        "Wartezeit", "Bildschirmschoner" -> "timer"; "Musik" -> "media"; else -> "app"
     }
     var wakeTouch = true; private set
     var keepAwake = 10; private set
@@ -568,7 +568,11 @@ object Screen : SensorEventListener {
      * damit z. B. Wischen gleich wirkt. Nur ein Tippen ohne Bewegung wird beim Loslassen abgebrochen (TOUCH_CANCEL),
      * damit man im Dunkeln nichts aus Versehen schaltet. Ohne „Durch Berührung aufwecken“ bleibt die Geste verschluckt.
      */
+    /** ab 3.3.6b9 (HP-149): Zeit seit der letzten Berührung (für „Musik läuft“ automatisch). */
+    private var lastTouchAt = 0L
+    fun idleMs(): Long = android.os.SystemClock.uptimeMillis() - lastTouchAt
     fun onTouch(e: MotionEvent): Int {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) lastTouchAt = android.os.SystemClock.uptimeMillis()
         // ab 2.16: Berührung beendet den Schoner; die Geste geht nicht an die Ansicht
         if (e.actionMasked == MotionEvent.ACTION_DOWN) saverPass = false
         if (e.actionMasked == MotionEvent.ACTION_DOWN && on && saverShown) {

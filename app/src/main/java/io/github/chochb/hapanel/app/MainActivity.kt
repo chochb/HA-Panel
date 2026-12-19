@@ -106,7 +106,7 @@ class MainActivity : Activity(), HaClient.Listener {
         Screen.saverTarget = { x, y -> Notifications.saverTargetAt(x, y) ?: Saver.targetAt(x, y) }
         Screen.saverTapKeeps = { id -> Notifications.saverTapKeeps(id) }
         Screen.onSaverSwipe = { id, dx -> Notifications.swipeFromSaver(id, dx) }
-        Screen.saverPassThrough = { id -> Notifications.saverPassThrough(id) }
+        Screen.saverPassThrough = { id -> Notifications.saverPassThrough(id) || Saver.passThrough(id) }
         Screen.onSaverPassEnd = { Notifications.saverPassEnd() }
         // ab 2.54b10 (HP-127): Ablaufprotokoll an die Integration (Logbuch, Verlauf)
         Trace.sender = { ev, done ->

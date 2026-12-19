@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.6b9
+
+Beta on top of 3.3.6b8. Works with integration 3.1.2 and later; the settings need integration 3.1.5rc2.
+
+- **Screensaver “Now playing”** (HP-149): while a media player chosen for the screensaver plays, the screensaver shows a large cover with the cover as soft background, title, artist, album, progress and previous/play/next buttons; clock and weather stay small at the top. The buttons work without closing the screensaver. Optionally the screensaver turns on by itself when playback starts (display on and untouched for 10 s).
+
 ## 3.3.6b8
 
 Beta on top of 3.3.6b7. Works with integration 3.1.2 and later.
