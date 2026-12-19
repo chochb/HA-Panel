@@ -3,85 +3,37 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
-## 3.3.5rc3
+## 3.3.5
 
-Release candidate on top of 3.3.5rc2. Works with integration 3.1.2 and later.
+Stable release of 3.3.5b1–3.3.5rc3. Works with integration 3.1.2 and later; integration 3.1.4 adds the weather station settings, the confirmation labels in the dashboard check and the HOMEii tap setting.
 
-- **Light colour favourites without saved favourites**: the tile feature *Light color favorites* stayed empty for lights whose favourite colours were never changed in Home Assistant. It now shows the same default favourites as Home Assistant – four white tones across the light's colour temperature range (warm to cold white for colour-only lights) and, for colour lights, blue, purple, pink and red.
+### New features
 
-## 3.3.5rc1
+- **button-card: JavaScript templates run like in the browser** ([#64](https://github.com/chochb/HA-Panel/issues/64)): templates in `[[[ … ]]]` are executed by a real JavaScript engine (QuickJS) instead of a small expression parser – `const`/`let`, `if`, arrow functions, `map`/`filter`, template strings, `Number(…).toFixed(1)`, `Math`, optional chaining, `html` and `Intl` work in names, labels, states, icons, colors, styles, `custom_fields`, `variables` and actions. The card redraws when an entity used in a template changes, also when it is read indirectly, without `triggers_update`.
+- **Power Flow Card Plus native** ([#67](https://github.com/chochb/HA-Panel/issues/67)): `custom:power-flow-card-plus` is drawn by the app with live values like the original 0.6 – grid, solar, battery, home, low-carbon, up to four devices, flows in the order of the HA energy dashboard, moving dots, colours, thresholds and actions. Not applied: `style_ha_card`/`style_card_content` and `full_size`.
+- **Local weather station in the screensaver** ([Integration#58](https://github.com/chochb/HA-Panel-Integration/issues/58)) *(integration 3.1.4)*: your own sensors for temperature, humidity and rain replace the weather service's values. The rain sensor also corrects the weather (dry → clouds, rain → rain) for photo, animation and icon. Weather changes now switch the photo at once.
+- **M3 Cards 2.19** ([#65](https://github.com/chochb/HA-Panel/issues/65)): nav card mini player (`media_bar`), pet card devices (feeder, litter box, fountain), media card Spotify in the library (`show_spotify`), and the new options of the appliance, printer, humidifier, detail, waste, media, pet and badge cards.
+- **More-info dialog** ([#66](https://github.com/chochb/HA-Panel/issues/66)): date and time fields with pickers for `input_datetime`, `date`, `time` and `datetime`; controls for alarm panels, humidifiers, water heaters, lawn mowers, timers, updates and `timer_list`.
+- **New tile features** from the coming Home Assistant frontend: `time-set` and `timer-progress`.
+- **Masonry views in columns** like in the browser from 600 dp width (up to 4 columns, cards sorted by height).
+- **HOMEii Music Flow**: a tap on music (live badge, live activity, screensaver) opens HOMEii as a full-screen pop-up with that player *(integration 3.1.4 for the setting)*; shared radio shortcuts with `shortcut_scope: user`/`global` (HOMEii 6.3.1, Engine 1.3.1).
 
-Release candidate on top of 3.3.5b9. Works with integration 3.1.2 and later.
+### Improvements
 
-- **M3 nav card: mini player** ([#65](https://github.com/chochb/HA-Panel/issues/65)): `media_bar` of M3 Cards 2.19. While something plays, a strip with cover, title and artist, the player's name and a progress line (a moving wave while playing) stands above the bar (below it for `header`). A tap opens the player in the detail sheet, the play button pauses on the spot, a sideways swipe skips to the next or previous track. Several players at once: the speaker button shows how many and lets you pick one; a TV alone gets a remote button instead. Follows `players` or every media player (less `exclude` and Spotify's mirror of a speaker), paused players for `paused_timeout` minutes (30 by default, `show_paused: false` hides them), TVs while an app is in front; `show_progress`, `swipe_tracks`, `align`, `remote` and `remotes` as in M3 Cards.
-- **M3 pet card: devices** ([#65](https://github.com/chochb/HA-Panel/issues/65)): `devices` of M3 Cards 2.19. Each feeder, litter box or fountain gets a section after the food stock: name with status and today's counts, the camera picture, problems that are on as chips, fill levels as bars, and buttons – *Feed* (with the portion from `feed_portion` or a choice), *Clean* and the device's other buttons. Feeding or cleaning also ticks off the matching task (`tick_task`). The entities come from the device (`device`), plus `entities`, less `exclude`; `kind`, `name`, `icon`, `stats` and `show_camera` as in M3 Cards. `notify_automation_id` is accepted (editor setting, nothing to show).
+- **Confirmations** read `confirm_text` and `dismiss_text`, and users under `confirmation.exemptions` run the action without the question, as in Home Assistant.
+- **Grafit cards**: all options of Grafit 0.2.0 are known, no more "unknown option" repairs.
+- **Crash loop**: the adb fallback after 30 minutes without Home Assistant now fires even while the app keeps crashing, and a final crash goes to Android's "keeps stopping" dialog instead of a black screen.
 
-## 3.3.5b9
+### Optimizations
 
-Beta on top of 3.3.5b8. Works with integration 3.1.2 and later.
+- **Faster on large dashboards**: visibility conditions are checked per card in one pass instead of comparing every card with every other; hidden button-card fields are skipped in layout.
 
-- **Weather changes show at once in the screensaver** ([Integration#58](https://github.com/chochb/HA-Panel-Integration/issues/58)): when the weather condition changes – from the weather entity or from the rain sensor of the weather station – the photo and the moving weather follow right away with *On weather change* on. Until now the weather line changed at once, but the photo only after up to a minute. Without *On weather change* the photo stays and only the animation switches.
+### Bug fixes
 
-## 3.3.5b8
-
-Beta on top of 3.3.5b7 (weather station). Works with integration 3.1.2 and later; from integration 3.1.4b7 on, confirmation `exemptions` are no longer reported.
-
-- **M3 media card: Spotify in the library** ([#65](https://github.com/chochb/HA-Panel/issues/65)): `show_spotify` of M3 Cards 2.19 (on by default). When the Spotify integration lists the speaker as a source, the library starts with a *Spotify* entry; opening it browses Spotify, and picking something moves Spotify to this speaker and plays it there. `show_spotify: false` leaves it out.
-- **Confirmation exemptions**: users listed under `confirmation.exemptions` (`- user: <user id>`) run the action without the question, as in Home Assistant.
-- **More info for `timer_list`**: the dialog shows the timer list (add, pause, cancel, +1:00) like Home Assistant, history behind the header button.
-- **New tile features from the coming Home Assistant frontend**: `time-set` (hour, minute and AM/PM menus for `time`, `datetime` and `input_datetime` with a time; `time_format` 12/24) and `timer-progress` (a bar with the share of the timer still left).
-
-## 3.3.5b7
-
-Beta on top of 3.3.5b6. Needs integration 3.1.4b6 or later for the weather station settings; works with integration 3.1.2 and later.
-
-- **Local weather station in the screensaver** ([Integration#58](https://github.com/chochb/HA-Panel-Integration/issues/58)): next to the weather entity you can pick your own sensors for temperature, humidity and rain (per display, *Screensaver › Weather › Weather station*). Where a sensor is set, the screensaver shows its value instead of the weather service's. The weather entity still provides the condition, the forecast and the weather photos.
-- **Rain from the station corrects the weather**: if the rain sensor reports dry while the weather service says rain, the screensaver shows clouds (thunderstorm stays a thunderstorm, sleet becomes snow) – photo, animation and icon alike. If the station reports rain while the service says dry, it shows rain. A rain sensor can be a binary sensor (on = rain) or a sensor with a rain rate (above 0 = rain); while it is unavailable the weather entity applies.
-
-## 3.3.5b6
-
-Beta on top of 3.3.5b5. Works with integration 3.1.2 and later.
-
-- **Power Flow Card Plus native** ([#67](https://github.com/chochb/HA-Panel/issues/67)): `custom:power-flow-card-plus` (flixlix) is drawn by the app, with live power in W/kW from any sensors like the original 0.6: grid (one entity with sign or separate import/export, power outage with generator), solar, battery with state of charge, home (calculated or own sensor, `subtract_individual`), low-carbon circle, up to four devices (sorted, two below 359 dp unless `allow_layout_break`), auxiliary circle, secondary info from an entity or a template, flows split in the order of the HA energy dashboard (`topology` standard, battery hub, isolated battery), moving dots with the original speed models, zero-line modes, colours, decimals and thresholds, tap/hold/double tap per circle and value, buttons and dashboard links. Not applied: `style_ha_card`/`style_card_content` (CSS) and `full_size`.
-- **Invalid entity IDs no longer break the dashboard**: an ID like `sensor.a|sensor.b` (power-flow-card-plus sums several sensors that way) went into the state subscription as is; Home Assistant then rejected the whole subscription and every card showed "–". The app now splits such values and leaves out every ID that Home Assistant would not accept.
-
-## 3.3.5b5
-
-Beta on top of 3.3.5b4. Works with integration 3.1.2 and later.
-
-- **adb fallback works in a crash loop** ([#64](https://github.com/chochb/HA-Panel/issues/64)): the fallback that switches adb back on after 30 minutes without Home Assistant could never fire while the app crashed again and again as home screen, because every start pushed its timer back by 5 minutes. The timer is now only set once (and after a boot or update), and when the app keeps crashing the fallback is checked right away.
-- **Crash loop no longer ends in a black screen**: if the app still crashes after its own restarts and the safe mode, it now hands the crash to Android instead of quietly ending itself. Android then stops restarting it as home screen and shows its "keeps stopping" dialog, with the Shelly interface (or the launcher) behind it instead of a black screen.
-
-## 3.3.5b4
-
-Beta on top of 3.3.5b3. Works with integration 3.1.2 and later; the integration's dashboard check knows the new confirmation labels from 3.1.4b5.
-
-- **More-info dialog: date and time fields like in Home Assistant** ([#66](https://github.com/chochb/HA-Panel/issues/66)): `input_datetime`, `date`, `time` and `datetime` entities get large date and time fields below the entity row (for `input_datetime` depending on `has_date`/`has_time`); a tap opens the picker and sets the value. Until now only the small fields in the entity row of `input_datetime` could be tapped, `date`, `time` and `datetime` had no picker at all. The small fields now follow the date format of the HA profile instead of a fixed DD.MM.YYYY.
-- **More-info dialog: more controls**: alarm panels (modes), humidifiers (switch, target humidity, modes), water heaters (target temperature, operation modes), lawn mowers (commands), timers (start, pause, cancel, finish) and updates (install) show their controls instead of the state only. Number, select, text, button and scene entities show no attribute list any more, like in HA.
-- **Confirmations use their own button labels** ([#66](https://github.com/chochb/HA-Panel/issues/66)): `confirmation` in actions reads `confirm_text` and `dismiss_text` besides `title` and `text`.
-
-## 3.3.5b3
-
-Beta on top of 3.3.5b2. Works with integration 3.1.2 and later; with integration 3.1.4b4 these findings disappear and stable displays learn that this beta solves them.
-
-- **Masonry views in columns like in the browser**: views of the classic type *Masonry* (cards without sections) are now laid out in columns from 600 dp width, like Home Assistant: one column per 300 px step (up to 4), each at most 500 px wide and centred, the cards sorted into the columns by their height. Before, the display stacked them in a single column.
-- **Grafit cards: all options of Grafit 0.2.0** – a `custom:grafit-card` or `custom:grafit-media` placed by hand with options such as `weather`, `temperature_inside`, `calendars`, `lights`, `media_player`, `players` or `volume_step` already reached the card (the integration computes it with the original code) but was listed as "unknown option" under Repairs. The display now reports these options.
-
-## 3.3.5b2
-
-Beta on top of 3.3.5b1. Needs integration 3.1.4b3 for the setting (without it the default applies).
-
-- **Tap on music opens HOMEii Music Flow**: a tap on a live badge or live activity of a media player, or on the music line in the screensaver, opens HOMEii Music Flow as a full-screen pop-up with that player selected. The pop-up takes its settings from the HOMEii card of the dashboard (same card ID, Engine instance, profile and shared radio shortcuts). Without the HOMEii Flow Engine, or with *More info* selected, the more-info dialog opens as before; *Open page* switches to a chosen view instead. `data.card` and `clickAction` in a notification still take precedence.
-
-## 3.3.5b1
-
-Beta on top of stable 3.3.4 (continues the former betas 3.3.4b8, 3.3.4b9 and 3.3.4rc1). Works with integration 3.1.2 and later.
-
-- **button-card: JavaScript templates now run like in the browser** ([#64](https://github.com/chochb/HA-Panel/issues/64)): templates in `[[[ … ]]]` are executed by a real JavaScript engine (QuickJS) instead of a small expression parser. `const`/`let`, `if`, arrow functions, `map`/`filter`, template strings with `${…}`, `Number(…).toFixed(1)`, `Math`, optional chaining, `html` and `Intl.DateTimeFormat`/`NumberFormat` (via the Android locale data) now work in names, labels, states, icons, colors, styles, `custom_fields` and `variables`. Previously such templates showed their source text (for example `Target ${Number(t).toFixed(1)}°`).
-- **button-card redraws when an entity used in a template changes**, also entities read indirectly (for example `variables.opening_entities.map(id => states[id])`), without `triggers_update`.
-- **M3 Cards 2.19 options**: appliance and printer cards `unavailable_style` (`dimmed`, `normal`, `hidden`); humidifier card `wave_style`; detail card `show_changed` (the age now reads "Changed 3 minutes ago", the trend chip names its period); waste card `expand_on_tap` (a compact layout opens into the full card, a tap on its header folds it back); media card `artwork_size`, `artwork_layout: top`, `custom_buttons` and `library_sources: music`; pet card `collapsible` / `default_collapsed` and the theme's primary colour as the default (`color: pet` for one per animal); `m3-badge` `detail_mode` / `detail_options`.
-- **Fix: photo screensaver crashed on Android 7** ([Int#57](https://github.com/chochb/HA-Panel-Integration/issues/57)): on displays with Android 7.0/7.1 (for example the Shelly Wall Display X1) the app crashed as soon as the first photo was shown.
-- **HOMEii Music Flow: shared radio shortcuts** – with HOMEii Music Flow 6.3.1 and Engine 1.3.1, `shortcut_scope: user` or `global` keeps the pinned stations in the Engine instead of the browser. HA Panel then reads the same list as the card in the browser (refreshed every 20 seconds) and pins or unpins there too; shared (`global`) pins need an administrator account. With `device` (default) or an older Engine nothing changes: each display keeps its own pins, otherwise your Music Assistant radio favorites.
+- **Memory grew with every dashboard rebuild** ([#68](https://github.com/chochb/HA-Panel/issues/68)): heading badges kept each old page alive, so the display got slower over the day. Rebuilt dashboards are released again.
+- **Photo screensaver crashed on Android 7** ([Int#57](https://github.com/chochb/HA-Panel-Integration/issues/57)), for example on the Shelly Wall Display X1.
+- **Invalid entity IDs broke every card**: an ID like `sensor.a|sensor.b` made Home Assistant reject the whole state subscription and all cards showed "–". Such values are now split or left out.
+- **Light colour favourites stayed empty** when no favourites were saved in Home Assistant; they now show Home Assistant's default favourites.
 
 ## 3.3.4
 
