@@ -11,6 +11,7 @@
     <string name="settings_touch_wake" formatted="false">Réveiller au toucher</string>
     <string name="settings_touch_sound" formatted="false">"Son des touches"</string>
     <string name="settings_animations" formatted="false">"Animations"</string>
+    <string name="settings_sub_back" formatted="false">"Bouton retour sur les sous-vues"</string>
     <string name="settings_touch_volume" formatted="false">"Volume du son des touches"</string>
     <string name="settings_screen_off" formatted="false">Éteindre l’écran</string>
     <string name="settings_off" formatted="false">Désactivé</string>

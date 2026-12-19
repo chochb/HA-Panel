@@ -94,6 +94,7 @@ class MainActivity : Activity(), HaClient.Listener {
         Screen.onPrebuild = { handler.post { while (prebuiltSubs.size > subPrebuildMax) prebuiltSubs.remove(prebuiltSubs.last()); val keep = neighbours().toSet() + viewIndex + recentSubs + prebuiltSubs; for (k in pages.keys.toList()) if (k !in keep) pages.remove(k)?.panel?.clear(); handler.removeCallbacks(subPrebuild); handler.postDelayed(subPrebuild, 500) } }
         // ab 2.47: Kartenstil Standard/M3 gewechselt → Seiten neu aufbauen (Badges, Detailansicht)
         Screen.onStyle = { requestRender("card_style") }
+        Screen.onSubBack = { requestRender("sub_back") }
         // ab 2.02 (HP-090): Bildschirm an → Startseite (erste Ansicht), offene Details schließen
         Screen.onWake = { handler.post { MoreInfo.current?.dismiss(); leaveTempDashboard(); wakeView()?.let { if (viewIndex != it) { lastSwipeDir = 0; viewIndex = it; viewExplicit = false; navPending = true; render() } } } }
         // ab 2.16 (HP-043): Bildschirmschoner-Ansicht
@@ -850,7 +851,10 @@ class MainActivity : Activity(), HaClient.Listener {
         } else {
             page.setPadding(0, 0, 0, 0)
             // without a header bar a sub page (or a dashboard shown for now) still needs a way back: a round back key top left
-            if (view.optBoolean("subview") || tempDashboard != null) frame.addView(floatingBack { goBack(view) },
+            // ab 3.3.6b6 (HP-150): je Display abschaltbar, wenn das Dashboard eigene Zurück-Knöpfe hat
+            // je Unterseite abweichend (Integration: Unterseiten › Auswählen …); Pfad wie in HA: path, sonst Nummer der Ansicht
+            val sub = view.optBoolean("subview")
+            if ((sub || tempDashboard != null) && Screen.subBackFor(dashboard, if (sub) view.optString("path").ifEmpty { viewIndex.toString() } else null)) frame.addView(floatingBack { goBack(view) },
                 FrameLayout.LayoutParams(dpf(44f).toInt(), dpf(44f).toInt(), Gravity.TOP or Gravity.START).apply { leftMargin = dpf(12f).toInt(); topMargin = dpf(12f).toInt() })
         }
         addStatus(frame)

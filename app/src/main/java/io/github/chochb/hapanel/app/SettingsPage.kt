@@ -200,6 +200,8 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     switchRow(sBox, "mdi:volume-high", I18n.s(R.string.settings_touch_sound), { Screen.touchSound }) { localScreen("touch_sound", it) }
     // ab 3.2b6 (Int#40): card_mod-Animationen und animierte Bilder
     switchRow(sBox, "mdi:animation-play", I18n.s(R.string.settings_animations), { Screen.animations }) { localScreen("animations", it) }
+    // ab 3.3.6b6 (HP-150): runder Zurück-Knopf auf Unterseiten ohne Kopfzeile
+    switchRow(sBox, "mdi:arrow-left-circle-outline", I18n.s(R.string.settings_sub_back), { Screen.subBack }) { localScreen("sub_back", it) }
     // ab 3.0b3: Lautstärke des Tipptons (Test-Klick beim Loslassen)
     sliderRow(sBox, "mdi:volume-medium", I18n.s(R.string.settings_touch_volume), 5.0, 100.0, 5.0, { Screen.touchVolume.toDouble() }, { "${it.toInt()} %" }) { localScreen("touch_volume", it.toInt()); TouchSound.test(ctx) }
     actionRow(sBox, "mdi:power-sleep", I18n.s(R.string.settings_screen_off), I18n.s(R.string.settings_off)) { Screen.setOn(false, I18n.s(R.string.settings_settings)) }

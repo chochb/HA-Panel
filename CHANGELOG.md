@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.6b6
+
+Beta on top of 3.3.6b5. Works with integration 3.1.2 and later; the switch in the integration needs 3.1.5b9.
+
+- **Back button on subviews can be turned off** (HP-150): without a title bar, subviews and dashboards shown for now get a round back button top left. New switch *Back button on subviews* per display (integration: Dashboard and appearance › Display; on the display: Settings › Screen), default on. Turn it off if your dashboard brings its own back buttons (e.g. Bubble Card, M3 navigation). Going back by gesture or key still works; with the title bar on, its back arrow stays. **Per subview** (integration *Subviews › Choose …*): single subviews, and dashboards shown for now, can differ from the switch; new subviews follow the switch.
+
 ## 3.3.6b5
 
 Beta on top of 3.3.6b4. Works with integration 3.1.2 and later. Remaining Home Assistant frontend actions (HA-Panel#69).
