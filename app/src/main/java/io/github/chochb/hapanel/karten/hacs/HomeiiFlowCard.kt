@@ -502,22 +502,36 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
      * homeii_flow/shortcuts/get – alle 20 s neu wie das Original; sonst bzw. ohne Engine-Unterstützung die Pins dieses Displays.
      */
     private fun loadRadio(force: Boolean = false) {
-        if (!card.optBoolean("radio_shortcuts_enabled", true)) return
-        if (syncScope == null) { showRadio(); return }
+        val radioOn = card.optBoolean("radio_shortcuts_enabled", true)
+        if (syncScope == null) { if (radioOn) showRadio(); return }
         val now = System.currentTimeMillis()
         if (!force && now - syncLoaded < 20_000) return
         syncLoaded = now
+        // ab 3.3.6b3: wie das Original erst die Fähigkeit media_shortcuts aus get_context prüfen (einmal je Karte)
+        if (shortcutsCap == null) {
+            req("get_context", JSONObject().put("card_version", "hapanel").put("selected_player", playerId ?: "")) { ok, r ->
+                shortcutsCap = ok && HomeiiFlow.hasCapability(r, "media_shortcuts")
+                syncLoaded = 0L; loadRadio(true)
+            }
+            return
+        }
+        if (shortcutsCap == false) { useLocalPins(); if (radioOn) showRadio(); return }
         req("shortcuts/get", JSONObject().put("scope", syncScope)) { ok, r ->
             val arr = r?.optJSONArray("radio")
             if (ok && r != null && arr != null) {
                 syncRev = r.optInt("revision", 0)
                 radioPins = HomeiiFlow.pinsFromJson(arr.toString())
-            } else {
-                syncRev = null
-                radioPins = HomeiiFlow.pinsFromJson(radioPrefs.getString(key, null))
-            }
-            showRadio()
+                pickPins = HomeiiFlow.picksFromJson(r.optJSONArray("picks")?.toString())
+            } else useLocalPins()
+            if (radioOn) showRadio()
         }
+    }
+
+    /** Ohne Engine-Unterstützung: Pins dieses Displays. */
+    private fun useLocalPins() {
+        syncRev = null
+        radioPins = HomeiiFlow.pinsFromJson(radioPrefs.getString(key, null))
+        pickPins = HomeiiFlow.picksFromJson(pickPrefs.getString(key, null))
     }
 
     /** Pins zeigen, ohne Pins die Radio-Favoriten aus Music Assistant (höchstens einmal pro Minute neu). */
@@ -566,6 +580,7 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
                 if (ok && r != null && arr != null) {
                     syncRev = r.optInt("revision", rev + 1); syncLoaded = System.currentTimeMillis()
                     radioPins = HomeiiFlow.pinsFromJson(arr.toString())
+                    r.optJSONArray("picks")?.let { pickPins = HomeiiFlow.picksFromJson(it.toString()) }
                     radioLoaded = 0L
                     if (radioPins.isEmpty()) renderRadio(emptyList())
                     showRadio()
@@ -581,6 +596,127 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
         radioLoaded = 0L
         if (next.isEmpty()) renderRadio(emptyList())
         showRadio()
+    }
+
+    /**
+     * ab 3.3.6b3 (r11a/homeii-music-flow#115): Quick play anheften/lösen wie quick-picks.js – höchstens 5 Titel, Alben,
+     * Künstler, Playlists oder Sender; mit shortcut_scope user/global in der Engine (kind „picks“, mit Revision), sonst auf diesem Display.
+     */
+    private fun togglePickItem(m: HomeiiFlow.MItem, done: (() -> Unit)? = null) {
+        val adding = pickPins.none { it.uri == m.uri }
+        val next = HomeiiFlow.togglePick(pickPins, m)
+        if (next == null) { if (HomeiiFlow.canPick(m)) Toast.makeText(ctx, HomeiiFlow.tr("picks_full"), Toast.LENGTH_LONG).show(); return }
+        val saved = {
+            Toast.makeText(ctx, HomeiiFlow.tr(if (adding) "pick_pinned" else "pick_unpinned"), Toast.LENGTH_SHORT).show()
+            done?.invoke(); Unit
+        }
+        val rev = syncRev
+        if (syncScope != null && shortcutsCap == true) {
+            if (rev == null) { Toast.makeText(ctx, HomeiiFlow.tr("pick_sync_failed"), Toast.LENGTH_LONG).show(); loadRadio(true); return }
+            val items = JSONArray(HomeiiFlow.picksToJson(next))
+            req("shortcuts/set", JSONObject().put("scope", syncScope).put("kind", "picks").put("revision", rev).put("items", items)) { ok, r ->
+                val arr = r?.optJSONArray("picks")
+                if (ok && r != null && arr != null) {
+                    syncRev = r.optInt("revision", rev + 1); syncLoaded = System.currentTimeMillis()
+                    pickPins = HomeiiFlow.picksFromJson(arr.toString())
+                    r.optJSONArray("radio")?.let { radioPins = HomeiiFlow.pinsFromJson(it.toString()) }
+                    saved()
+                } else {
+                    Toast.makeText(ctx, HomeiiFlow.tr(if (syncScope == "global") "pin_failed_global" else "pick_sync_failed"), Toast.LENGTH_LONG).show()
+                    loadRadio(true)
+                }
+            }
+            return
+        }
+        pickPins = next
+        pickPrefs.edit().apply { if (next.isEmpty()) remove(key) else putString(key, HomeiiFlow.picksToJson(next)) }.apply()
+        saved()
+    }
+
+    /** Bibliothek gedrückt halten: Fächer „Quick play“ über dem Knopf (Pins, angeheftete Sender, zuletzt Gespieltes). */
+    private fun showQuickPlay(anchor: View) {
+        closeQuickPlay()
+        val overlay = FrameLayout(ctx).apply { isClickable = true; setOnClickListener { closeQuickPlay() } }
+        quickOverlay = overlay
+        val panel = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL; isClickable = true
+            setPadding(ctx.dpi(14), ctx.dpi(10), ctx.dpi(10), ctx.dpi(12))
+            background = GradientDrawable().apply { setColor(0xF0202024.toInt()); cornerRadius = ctx.dpf(22f); setStroke(ctx.dpi(1), 0x29FFFFFF) }
+            elevation = ctx.dpf(12f)
+        }
+        var editing = false
+        var recent: List<HomeiiFlow.MItem> = emptyList()
+        lateinit var render: () -> Unit
+        render = {
+            panel.removeAllViews()
+            val items = HomeiiFlow.quickPicks(pickPins, if (card.optBoolean("radio_shortcuts_enabled", true)) radioPins else emptyList(), recent)
+            if (editing && items.none { it.second }) editing = false
+            panel.addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                addView(text(15f, 700).apply { text = HomeiiFlow.tr("quick_play") }, LinearLayout.LayoutParams(-2, -2))
+                addView(text(13f, 400, DIM).apply { text = players.firstOrNull { it.id == playerId }?.name.orEmpty() },
+                    LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(8) })
+                if (items.any { it.second } && true)
+                    addView(text(13f, 600, accent).apply {
+                        text = HomeiiFlow.tr(if (editing) "pick_done" else "pick_edit"); setPadding(ctx.dpi(10), ctx.dpi(6), ctx.dpi(10), ctx.dpi(6))
+                        background = ripple(0, ctx.dpf(14f)); setOnClickListener { editing = !editing; render() }
+                    }, LinearLayout.LayoutParams(-2, -2))
+                addView(roundButton("mdi:close", 36, 20, 0, DIM, "×") { closeQuickPlay() }, LinearLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)))
+            }, LinearLayout.LayoutParams(-1, -2))
+            if (items.isEmpty()) {
+                panel.addView(text(14f, 500, WHITE, lines = 2).apply {
+                    text = HomeiiFlow.tr("pick_empty"); gravity = Gravity.CENTER; setPadding(ctx.dpi(12), ctx.dpi(14), ctx.dpi(12), ctx.dpi(14))
+                    background = ripple(0x14FFFFFF, ctx.dpf(14f)); setOnClickListener { closeQuickPlay(); openScreen("library") }
+                }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(6) })
+            } else {
+                val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_HORIZONTAL }
+                items.forEach { (m, pinned) ->
+                    row.addView(LinearLayout(ctx).apply {
+                        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+                        setPadding(ctx.dpi(4), ctx.dpi(6), ctx.dpi(4), ctx.dpi(4)); background = ripple(0, ctx.dpf(14f))
+                        contentDescription = m.name
+                        alpha = if (editing && !pinned) 0.35f else 1f
+                        val box = FrameLayout(ctx)
+                        box.addView(icon(typeIcon(m.type), 30, 0x66FFFFFF), LayoutParams(-2, -2, Gravity.CENTER))
+                        val img = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+                        rounded(img, ctx.dpf(if (m.type == "artist") 32f else 12f))
+                        box.addView(img, LayoutParams(-1, -1))
+                        if (!m.image.isNullOrEmpty()) Images.load(m.image, img, ctx.dpi(64))
+                        box.background = GradientDrawable().apply { setColor(0x1AFFFFFF); cornerRadius = ctx.dpf(if (m.type == "artist") 32f else 12f) }
+                        if (pinned) box.addView(icon(if (editing) "mdi:close-circle" else "mdi:pin", 16, if (editing) WHITE else accent),
+                            LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(0, ctx.dpi(3), ctx.dpi(3), 0) })
+                        addView(box, LinearLayout.LayoutParams(ctx.dpi(64), ctx.dpi(64)))
+                        addView(text(12f, 500).apply { text = m.name; gravity = Gravity.CENTER; maxWidth = ctx.dpi(76); ellipsize = android.text.TextUtils.TruncateAt.END },
+                            LinearLayout.LayoutParams(ctx.dpi(76), -2).apply { topMargin = ctx.dpi(4) })
+                        setOnClickListener {
+                            if (editing) { if (pinned) togglePickItem(m) { if (quickOverlay === overlay) render() } }
+                            else { closeQuickPlay(); playMedia(m, "play") }
+                        }
+                    }, LinearLayout.LayoutParams(-2, -2))
+                }
+                panel.addView(HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; addView(row) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(6) })
+                panel.addView(text(12f, 400, DIM).apply {
+                    text = if (editing) HomeiiFlow.tr("pick_remove_hint") else HomeiiFlow.tr("play_now"); gravity = Gravity.CENTER
+                }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(4) })
+            }
+        }
+        render()
+        val a = IntArray(2); val me = IntArray(2)
+        anchor.getLocationInWindow(a); getLocationInWindow(me)
+        val bottom = (height - (a[1] - me[1]) + ctx.dpi(6)).coerceIn(ctx.dpi(6), (height - ctx.dpi(60)).coerceAtLeast(ctx.dpi(6)))
+        overlay.addView(panel, LayoutParams((width - ctx.dpi(16)).coerceAtMost(ctx.dpi(460)), -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = bottom })
+        addView(overlay, LayoutParams(-1, -1))
+        // wie das Original auffüllen mit zuletzt Gespieltem
+        if (pickPins.size + radioPins.size < HomeiiFlow.QUICK_PICKS)
+            req("ma/command", JSONObject().put("command", "music/recently_played_items").put("args", JSONObject().put("limit", 10))) { ok, r ->
+                if (!ok || quickOverlay !== overlay) return@req
+                recent = HomeiiFlow.parseDetail(r, false); render()
+            }
+        if (syncScope != null) loadRadio(true)
+    }
+
+    private fun closeQuickPlay() {
+        quickOverlay?.let { removeView(it) }; quickOverlay = null
     }
 
     private fun loadQueue() {
@@ -852,6 +988,11 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
     private val syncScope: String? = card.optString("shortcut_scope").takeIf { it == "user" || it == "global" }
     private var syncRev: Int? = null
     private var syncLoaded = 0L
+    // ab 3.3.6b3: Quick play (homeii_quick_picks je card_id), Engine-Fähigkeit media_shortcuts (null = noch nicht gefragt)
+    private val pickPrefs = ctx.getSharedPreferences("homeii_quick_picks", Context.MODE_PRIVATE)
+    private var pickPins: List<HomeiiFlow.MItem> = HomeiiFlow.picksFromJson(pickPrefs.getString(key, null))
+    private var shortcutsCap: Boolean? = null
+    private var quickOverlay: FrameLayout? = null
     private val radioTick = object : Runnable {
         override fun run() { loadRadio(); postDelayed(this, 20_000) }
     }
@@ -911,7 +1052,9 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
         column.addView(divider, LinearLayout.LayoutParams(-1, ctx.dpi(1)).apply { topMargin = ctx.dpi(12) })
         bar.addView(LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
-            addView(roundButton("mdi:music-box-multiple-outline", 48, 26, 0, WHITE, HomeiiFlow.tr("library")) { openScreen("library") }, LinearLayout.LayoutParams(ctx.dpi(52), ctx.dpi(52)))
+            addView(roundButton("mdi:music-box-multiple-outline", 48, 26, 0, WHITE, HomeiiFlow.tr("library")) { openScreen("library") }.apply {
+                setOnLongClickListener { v -> showQuickPlay(v); true }
+            }, LinearLayout.LayoutParams(ctx.dpi(52), ctx.dpi(52)))
             addView(roundButton("mdi:magnify", 48, 26, 0, WHITE, HomeiiFlow.tr("search")) { openScreen("search") }, LinearLayout.LayoutParams(ctx.dpi(52), ctx.dpi(52)).apply { marginStart = ctx.dpi(6) })
         }, LinearLayout.LayoutParams(0, -1, 1f))
         bar.addView(actionsBtn, LinearLayout.LayoutParams(ctx.dpi(76), ctx.dpi(56)))
@@ -2022,6 +2165,7 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
         }
         if (m.type == "radio" && m.uri.isNotEmpty() && card.optBoolean("radio_shortcuts_enabled", true))
             opts += HomeiiFlow.tr(if (radioPins.any { it.uri == m.uri }) "unpin_radio" else "pin_radio") to { togglePin(m) }
+        if (HomeiiFlow.canPick(m)) opts += HomeiiFlow.tr(if (pickPins.any { it.uri == m.uri }) "unpin_pick" else "pin_pick") to { togglePickItem(m) }
         opts.forEachIndexed { i, (l, _) -> pm.menu.add(0, i, i, l) }
         pm.setOnMenuItemClickListener { mi -> opts[mi.itemId].second(); true }
         pm.show()
@@ -2235,6 +2379,7 @@ private class HomeiiView(private val p: Panel, private val card: JSONObject) : F
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
         removeCallbacks(ticker); removeCallbacks(playersRunnable); removeCallbacks(queueRunnable); removeCallbacks(playersRender); removeCallbacks(radioTick)
+        closeQuickPlay()
         if (subId >= 0) { p.client?.unsubscribe(subId); subId = -1 }
         clearWatches()
     }

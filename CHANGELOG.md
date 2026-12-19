@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.6b3
+
+Beta on top of 3.3.6b2. Works with integration 3.1.2 and later.
+
+- **HOMEii Music Flow – Quick play**: pin up to five tracks, albums, artists, playlists or stations from the ⋮ menu of the library, and hold the Library button to open the Quick play fan (pins first, then pinned stations and recently played). *Edit* removes pins. With `shortcut_scope: user` or `global` the pins are shared through the HOMEii Flow Engine (1.3.1 or later), otherwise they stay on the display ([r11a/homeii-music-flow#115](https://github.com/r11a/homeii-music-flow/issues/115)).
+
 ## 3.3.6b2
 
 Beta on top of 3.3.6b1. Works with integration 3.1.2 and later.

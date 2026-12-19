@@ -171,4 +171,43 @@ class HomeiiFlowTest {
         assertEquals(pins.map { it.uri }, back.map { it.uri })
         assertTrue(HomeiiFlow.pinsFromJson("kaputt").isEmpty())
     }
+
+    // ab 3.3.6b3: Quick play (#115)
+    private fun m(n: Int, type: String = "album") = HomeiiFlow.MItem("", "", "N$n", "", "library://$type/$n", type, null, false, 0.0, 0, 0)
+
+    @Test fun picksToggleCapAndOrder() {
+        var p = emptyList<HomeiiFlow.MItem>()
+        for (n in 1..5) p = HomeiiFlow.togglePick(p, m(n))!!
+        assertEquals(listOf("N5", "N4", "N3", "N2", "N1"), p.map { it.name })
+        assertEquals(null, HomeiiFlow.togglePick(p, m(6)))
+        assertEquals(null, HomeiiFlow.togglePick(emptyList(), m(1, "podcast")))
+        p = HomeiiFlow.togglePick(p, m(3))!!
+        assertEquals(4, p.size)
+    }
+
+    @Test fun picksJsonRoundTripDropsSignedImages() {
+        val l = listOf(HomeiiFlow.MItem("", "", "A", "", "spotify://album/1", "album", "https://x/a.jpg?token=1", false, 0.0, 0, 0),
+            HomeiiFlow.MItem("", "", "T", "", "library://track/2", "track", "https://x/t.jpg", false, 0.0, 0, 0))
+        val j = JSONArray(HomeiiFlow.picksToJson(l))
+        assertEquals("", j.getJSONObject(0).getString("image"))
+        assertEquals("album", j.getJSONObject(0).getString("media_type"))
+        val back = HomeiiFlow.picksFromJson(j.toString() + "")
+        assertEquals(listOf("spotify://album/1", "library://track/2"), back.map { it.uri })
+        assertEquals("track", back[1].type)
+        assertTrue(HomeiiFlow.picksFromJson("""[{"uri": "x://p/1", "media_type": "podcast", "name": "P"}]""").isEmpty())
+    }
+
+    @Test fun quickPicksMergePinsRadiosRecent() {
+        val radio = HomeiiFlow.MItem("", "", "R", "", "library://radio/9", "radio", null, false, 0.0, 0, 0)
+        val q = HomeiiFlow.quickPicks(listOf(m(1)), listOf(radio), listOf(m(1), m(2), m(3), m(4), m(5)))
+        assertEquals(listOf("N1", "R", "N2", "N3", "N4"), q.map { it.first.name })
+        assertEquals(listOf(true, false, false, false, false), q.map { it.second })
+    }
+
+    @Test fun capabilitiesListOrObject() {
+        assertTrue(HomeiiFlow.hasCapability(JSONObject("""{"capabilities": ["wheels", "media_shortcuts"]}"""), "media_shortcuts"))
+        assertTrue(HomeiiFlow.hasCapability(JSONObject("""{"data": {"capabilities": {"media_shortcuts": true}}}"""), "media_shortcuts"))
+        assertFalse(HomeiiFlow.hasCapability(JSONObject("""{"capabilities": {"media_shortcuts": false}}"""), "media_shortcuts"))
+        assertFalse(HomeiiFlow.hasCapability(null, "media_shortcuts"))
+    }
 }

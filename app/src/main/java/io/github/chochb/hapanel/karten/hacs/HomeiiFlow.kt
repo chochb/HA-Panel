@@ -253,6 +253,59 @@ object HomeiiFlow {
         else -> pins + MItem("", "", m.name, "", m.uri, "radio", m.image, false, 0.0, 0, 0)
     }
 
+    // ---------------- Quick play (ab 3.3.6b3, r11a/homeii-music-flow#115) ----------------
+
+    /** Anheftbare Medienarten und Höchstzahl wie quick-picks.js im Original (homeii_quick_picks). */
+    val PICK_TYPES = setOf("playlist", "album", "artist", "radio", "track")
+    const val QUICK_PICKS = 5
+    private val SIGNED = Regex("[?&](?:authSig|token|access_token)=", RegexOption.IGNORE_CASE)
+
+    fun canPick(m: MItem): Boolean = m.uri.isNotEmpty() && m.type in PICK_TYPES
+
+    /** Pins aus dem Display-Speicher oder aus shortcuts/get „picks“ ({uri, media_type, name, image}). */
+    fun picksFromJson(s: String?): List<MItem> = try {
+        val a = JSONArray(s ?: "[]")
+        (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { o ->
+            val uri = str(o, "uri")
+            MItem("", "", str(o, "name").ifEmpty { uri }, "", uri, str(o, "media_type"), str(o, "image").ifEmpty { null }, false, 0.0, 0, 0)
+        }.filter { canPick(it) }.take(QUICK_PICKS)
+    } catch (e: Exception) { emptyList() }
+
+    /** Wie das Original: uri, media_type, name, image (ohne signierte Bild-URLs). */
+    fun picksToJson(l: List<MItem>): String = JSONArray().apply {
+        l.forEach { m -> put(JSONObject().put("uri", m.uri).put("media_type", m.type).put("name", m.name.ifEmpty { m.uri })
+            .put("image", m.image?.takeIf { !SIGNED.containsMatchIn(it) } ?: "")) }
+    }.toString()
+
+    /** Anheften/Lösen: vorhandene URI fliegt raus, neuer Eintrag kommt nach vorn; null = schon 5 angeheftet oder nicht anheftbar. */
+    fun togglePick(pins: List<MItem>, m: MItem): List<MItem>? = when {
+        !canPick(m) -> null
+        pins.any { it.uri == m.uri } -> pins.filter { it.uri != m.uri }
+        pins.size >= QUICK_PICKS -> null
+        else -> listOf(MItem("", "", m.name.ifEmpty { m.uri }, "", m.uri, m.type, m.image, false, 0.0, 0, 0)) + pins
+    }
+
+    /** Fächer „Quick play“: erst die Pins, dann angeheftete Sender, dann zuletzt Gespieltes – ohne Doppel, höchstens 5. */
+    fun quickPicks(pins: List<MItem>, radios: List<MItem>, recent: List<MItem>): List<Pair<MItem, Boolean>> {
+        val out = ArrayList<Pair<MItem, Boolean>>(); val seen = HashSet<String>()
+        for (m in pins + radios.map { MItem(it.id, it.provider, it.name, it.sub, it.uri, "radio", it.image, false, 0.0, 0, 0) } + recent) {
+            if (m.name.isEmpty() || !canPick(m) || !seen.add(m.uri)) continue
+            out += m to pins.any { it.uri == m.uri }
+            if (out.size == QUICK_PICKS) break
+        }
+        return out
+    }
+
+    /** Fähigkeit aus get_context: capabilities als Liste oder Objekt (normalizeHomeiiEngineCapabilities). */
+    fun hasCapability(ctx: JSONObject?, cap: String): Boolean {
+        val src = ctx?.opt("capabilities") ?: ctx?.optJSONObject("data")?.opt("capabilities") ?: return false
+        return when (src) {
+            is JSONArray -> (0 until src.length()).any { src.optString(it) == cap }
+            is JSONObject -> src.optBoolean(cap, false)
+            else -> false
+        }
+    }
+
     /** Laufender Music-Assistant-Schlaf-Timer aus timers/get: (aktiv, Ende in ms oder null, Modus). */
     class Sleep(val enabled: Boolean, val endsAt: Long?, val mode: String)
 
@@ -452,6 +505,17 @@ object HomeiiFlow {
         "volume" to mapOf("en" to "Volume", "de" to "Lautstärke", "fr" to "Volume", "nl" to "Volume", "es" to "Volumen", "it" to "Volume", "pl" to "Głośność", "sk" to "Hlasitosť"),
         "close" to mapOf("en" to "Close", "de" to "Schließen", "fr" to "Fermer", "nl" to "Sluiten", "es" to "Cerrar", "it" to "Chiudi", "pl" to "Zamknij", "sk" to "Zavrieť"),
         "loading" to mapOf("en" to "Loading…", "de" to "Lädt …", "fr" to "Chargement…", "nl" to "Laden…", "es" to "Cargando…", "it" to "Caricamento…", "pl" to "Ładowanie…", "sk" to "Načítava sa…"),
+        "quick_play" to mapOf("en" to "Quick play", "de" to "Schnellstart", "fr" to "Lecture rapide", "nl" to "Snel afspelen", "es" to "Reproducción rápida", "it" to "Riproduzione rapida", "pl" to "Szybkie odtwarzanie", "sk" to "Rýchle prehrávanie"),
+        "pin_pick" to mapOf("en" to "Pin to Quick play", "de" to "An Schnellstart anheften", "fr" to "Épingler à la lecture rapide", "nl" to "Vastzetten in Snel afspelen", "es" to "Fijar en reproducción rápida", "it" to "Fissa in riproduzione rapida", "pl" to "Przypnij do szybkiego odtwarzania", "sk" to "Pripnúť do rýchleho prehrávania"),
+        "unpin_pick" to mapOf("en" to "Remove from Quick play", "de" to "Von Schnellstart lösen", "fr" to "Retirer de la lecture rapide", "nl" to "Losmaken uit Snel afspelen", "es" to "Quitar de reproducción rápida", "it" to "Rimuovi da riproduzione rapida", "pl" to "Odepnij od szybkiego odtwarzania", "sk" to "Odopnúť z rýchleho prehrávania"),
+        "picks_full" to mapOf("en" to "Five pins saved. Hold Library to remove one.", "de" to "Fünf Einträge angeheftet. Bibliothek gedrückt halten, um einen zu lösen.", "fr" to "Cinq épingles enregistrées. Maintenez Bibliothèque pour en retirer une.", "nl" to "Vijf items vastgezet. Houd Bibliotheek ingedrukt om er een te verwijderen.", "es" to "Cinco fijados. Mantén pulsada Biblioteca para quitar uno.", "it" to "Cinque elementi fissati. Tieni premuto Libreria per rimuoverne uno.", "pl" to "Zapisano pięć przypięć. Przytrzymaj Bibliotekę, aby jedno usunąć.", "sk" to "Uložených päť pripnutí. Podržte Knižnicu a jedno odstráňte."),
+        "pick_pinned" to mapOf("en" to "Pinned · hold Library to play", "de" to "Angeheftet · Bibliothek gedrückt halten zum Abspielen", "fr" to "Épinglé · maintenez Bibliothèque pour lire", "nl" to "Vastgezet · houd Bibliotheek ingedrukt om af te spelen", "es" to "Fijado · mantén pulsada Biblioteca para reproducir", "it" to "Fissato · tieni premuto Libreria per riprodurre", "pl" to "Przypięto · przytrzymaj Bibliotekę, aby odtworzyć", "sk" to "Pripnuté · podržte Knižnicu a prehrajte"),
+        "pick_unpinned" to mapOf("en" to "Unpinned", "de" to "Gelöst", "fr" to "Désépinglé", "nl" to "Losgemaakt", "es" to "Desfijado", "it" to "Rimosso", "pl" to "Odpięto", "sk" to "Odopnuté"),
+        "pick_edit" to mapOf("en" to "Edit", "de" to "Bearbeiten", "fr" to "Modifier", "nl" to "Bewerken", "es" to "Editar", "it" to "Modifica", "pl" to "Edytuj", "sk" to "Upraviť"),
+        "pick_done" to mapOf("en" to "Done", "de" to "Fertig", "fr" to "Terminé", "nl" to "Klaar", "es" to "Listo", "it" to "Fatto", "pl" to "Gotowe", "sk" to "Hotovo"),
+        "pick_empty" to mapOf("en" to "Open the library and pin music from the ⋮ menu", "de" to "Bibliothek öffnen und Musik über das ⋮-Menü anheften", "fr" to "Ouvrez la bibliothèque et épinglez de la musique via le menu ⋮", "nl" to "Open de bibliotheek en zet muziek vast via het ⋮-menu", "es" to "Abre la biblioteca y fija música desde el menú ⋮", "it" to "Apri la libreria e fissa la musica dal menu ⋮", "pl" to "Otwórz bibliotekę i przypnij muzykę z menu ⋮", "sk" to "Otvorte knižnicu a pripnite hudbu z ponuky ⋮"),
+        "pick_remove_hint" to mapOf("en" to "Select a pin to remove it", "de" to "Eintrag antippen, um ihn zu lösen", "fr" to "Sélectionnez une épingle pour la retirer", "nl" to "Kies een item om het te verwijderen", "es" to "Selecciona un fijado para quitarlo", "it" to "Seleziona un elemento per rimuoverlo", "pl" to "Wybierz przypięcie, aby je usunąć", "sk" to "Vyberte pripnutie na odstránenie"),
+        "pick_sync_failed" to mapOf("en" to "Not saved. Check the latest pins and retry.", "de" to "Nicht gespeichert. Aktuelle Einträge prüfen und erneut versuchen.", "fr" to "Non enregistré. Vérifiez les épingles et réessayez.", "nl" to "Niet opgeslagen. Controleer de items en probeer opnieuw.", "es" to "No guardado. Revisa los fijados y vuelve a intentarlo.", "it" to "Non salvato. Controlla gli elementi e riprova.", "pl" to "Nie zapisano. Sprawdź przypięcia i spróbuj ponownie.", "sk" to "Neuložené. Skontrolujte pripnutia a skúste znova."),
         "no_players" to mapOf("en" to "No Music Assistant players", "de" to "Keine Music-Assistant-Player", "fr" to "Aucun lecteur Music Assistant", "nl" to "Geen Music Assistant-spelers", "es" to "Sin reproductores de Music Assistant", "it" to "Nessun lettore Music Assistant", "pl" to "Brak odtwarzaczy Music Assistant", "sk" to "Žiadne prehrávače Music Assistant"),
     )
 
