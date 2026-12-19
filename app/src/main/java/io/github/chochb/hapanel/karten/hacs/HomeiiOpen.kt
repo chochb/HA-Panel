@@ -4,32 +4,15 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * ab 3.3.5b2: Tippen auf Musik (Live-Badge/-Aktivität mit media_player, Medienzeile im Bildschirmschoner) öffnet nach
- * Einstellung „Tippen auf Musik“ (Integration › Live-Badges, Prefs „music_tap“/„music_path“):
- *  - homeii (Standard): HOMEii Music Flow als Pop-up, Konfiguration von der ersten HOMEii-Karte des Dashboards
- *    (gleiche card_id/Engine-Instanz/Profil → gleiche Radio-Schnellwahl, shortcut_scope), der angetippte Player vorgewählt.
- *    Ohne HOMEii Flow Engine (homeii_flow/players/get schlägt fehl) wie bisher Mehr-Infos.
- *  - page: Seite des Dashboards (Pfad wie navigation_path), Player egal.
- *  - more_info: Mehr-Infos wie bis 3.3.5b1.
+ * ab 3.3.5b2: HOMEii Music Flow als Pop-up für einen angetippten Mediaplayer (Live-Badge/-Aktivität, Medien im
+ * Bildschirmschoner). Konfiguration von der ersten HOMEii-Karte des Dashboards (gleiche card_id/Engine-Instanz/Profil
+ * → gleiche Radio-Schnellwahl, shortcut_scope), der angetippte Player vorgewählt. Ohne HOMEii Flow Engine
+ * (homeii_flow/players/get schlägt fehl) Mehr-Infos. Ab 3.3.6b1 entscheidet [TapOpen], ob HOMEii geöffnet wird.
  */
 object HomeiiOpen {
     const val TYPE = "custom:homeii-music-flow"
-    val MODES = listOf("homeii", "page", "more_info")
 
-    fun mode(a: MainActivity): String = a.prefs.getString("music_tap", "homeii")?.takeIf { it in MODES } ?: "homeii"
-    fun path(a: MainActivity): String = a.prefs.getString("music_path", "") ?: ""
-
-    /** Übernimmt das Tippen auf [id]? false = nicht zuständig (kein media_player, Mehr-Infos gewählt, Seite ohne Pfad). */
-    fun open(a: MainActivity, id: String): Boolean {
-        if (!id.startsWith("media_player.") || !a.panelReady) return false
-        return when (mode(a)) {
-            "page" -> path(a).trim().takeIf { it.isNotEmpty() }?.let { p -> a.navigate(p); AppLog.add("Musik: $id → Seite $p"); true } ?: false
-            "homeii" -> { popup(a, id); true }
-            else -> false
-        }
-    }
-
-    private fun popup(a: MainActivity, id: String) {
+    internal fun popup(a: MainActivity, id: String) {
         val base = findCard(a.config) ?: JSONObject().put("type", TYPE)
         val c = a.client
         if (c == null) { MoreInfo.show(a.panel, id); return }

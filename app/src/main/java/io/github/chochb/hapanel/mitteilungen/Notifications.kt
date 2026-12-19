@@ -85,13 +85,14 @@ object Notifications {
     /** ab 2.54 (HP-130): Tippen auf ein Live-Badge – „live“ (Standard) klappt die Aktivität auf, Halten bzw. Tippen auf
      *  die Aktivität zeigt die Entität; „entity“ = Verhalten bis 2.53 (Tippen = Entität, Halten = Aktivität). */
     val BADGE_TAPS = listOf("live", "entity")
+    val TAP_KINDS = listOf("music", "weather")  // ab 3.3.6b1: Tippen auf Musik/Wetter im Schoner (TapOpen), nur Sync
     fun badgeTap(): String = host?.prefs?.getString("live_badge_tap", "live")?.takeIf { it in BADGE_TAPS } ?: "live"
     fun setBadgeTap(v: String) { host?.prefs?.edit()?.putString("live_badge_tap", v)?.apply(); reportDyn() }
     /** ab 3.1rc2: Symbol des aktiven Modus links in der Badge-Leiste des Schoners (Option, Standard aus). */
     fun saverMode(): Boolean = host?.prefs?.getBoolean("live_saver_mode", false) ?: false
     private fun entOf(d: JSONObject): String? = d.optString("entity_id").ifEmpty { d.optString("entity") }.ifEmpty { null }
-    /** Entität als Pop-up (Mehr-Infos), solange das Dashboard noch lädt über openEntity. */
-    private fun entityPopup(ent: String) { val a = host ?: return; if (HomeiiOpen.open(a, ent)) return; if (a.panelReady) MoreInfo.show(a.panel, ent) else a.openEntity(ent) }
+    /** Entität als Pop-up (Mehr-Infos; Live-Badges/-Aktivitäten ohne TapOpen – das gilt nur für den Schoner), solange das Dashboard noch lädt über openEntity. */
+    private fun entityPopup(ent: String) { val a = host ?: return; if (a.panelReady) MoreInfo.show(a.panel, ent) else a.openEntity(ent) }
     /** Live-Aktivität eingeklappt (als Badge)? */
     private fun isCollapsed(tag: String) = if (asBadge(tag)) tag !in expanded else tag in collapsed
     /** ab 2.47b2: je Mitteilung überstimmt data.badge (true/false) den Modus des Displays. */
@@ -274,7 +275,7 @@ object Notifications {
     fun dynJson(): JSONObject = JSONObject().put("enabled", dynEnabled()).put("row", dynRow())
         .put("views", org.json.JSONArray(dynViews())).put("pos", dynPos())
         .put("mode", liveMode()).put("saver", saverLive()).put("saver_tap", saverTap()).put("badge_tap", badgeTap()).put("saver_mode", saverMode())
-        .put("music_tap", host?.let { HomeiiOpen.mode(it) } ?: "homeii").put("music_path", host?.let { HomeiiOpen.path(it) } ?: "")
+        .also { j -> host?.let { h -> for (k in TAP_KINDS) TapOpen.report(h, k).let { r -> j.put("${k}_tap", r.optString("tap")).put("${k}_card", r.optString("card")).put("${k}_path", r.optString("path")) } } }
     private fun reportDyn() { send(JSONObject().put("op", "badges").put("badges", dynJson())) }
 
     /** Von der Integration (notify_sync / notify_badges): übernehmen, ohne zurückzumelden. */
@@ -291,9 +292,12 @@ object Notifications {
         b.optString("saver_tap").takeIf { it in SAVER_TAPS }?.let { e.putString("live_saver_tap", it) }
         b.optString("badge_tap").takeIf { it in BADGE_TAPS }?.let { e.putString("live_badge_tap", it) }  // ab 2.54 (HP-130)
         if (b.has("saver_mode")) e.putBoolean("live_saver_mode", b.optBoolean("saver_mode"))  // ab 3.1rc2
-        // ab 3.3.5b2: Tippen auf Musik (HOMEii-Pop-up | Seite | Mehr-Infos)
-        b.optString("music_tap").takeIf { it in HomeiiOpen.MODES }?.let { e.putString("music_tap", it) }
-        if (b.has("music_path")) e.putString("music_path", b.optString("music_path").trim())
+        // ab 3.3.5b2: Tippen auf Musik; ab 3.3.6b1 auch Wetter und beliebige Karte (card + <art>_card)
+        for (k in TAP_KINDS) {
+            b.optString("${k}_tap").takeIf { it in TapOpen.MODES }?.let { e.putString("${k}_tap", it) }
+            if (b.has("${k}_card")) e.putString("${k}_card", b.optString("${k}_card").trim())
+            if (b.has("${k}_path")) e.putString("${k}_path", b.optString("${k}_path").trim())
+        }
         val before = dynJson().toString()
         e.apply()
         if (dynJson().toString() != before) dynChanged(report = false)
@@ -597,7 +601,7 @@ object Notifications {
             // ab 2.54 (HP-129): mitgegebene Karte(n) als Pop-up
             if (!hold && showCard(n)) return true
             // nur Entität angegeben: Tippen öffnet Mehr-Infos
-            if (!hold && ent != null) { if (popup) entityPopup(ent) else if (!HomeiiOpen.open(a, ent)) open("entityId:$ent"); return true }
+            if (!hold && ent != null) { if (popup) entityPopup(ent) else open("entityId:$ent"); return true }
             return false
         }
         open(s); return true

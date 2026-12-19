@@ -125,7 +125,7 @@ class MainActivity : Activity(), HaClient.Listener {
         Screen.saverGesture = { kind -> Saver.gesture(kind) }
         Screen.saverGesturesOn = { Saver.gesturesOn() }
         Screen.saverDoubleOn = { Saver.doubleOn() }
-        Screen.onSaverTap = { id -> handler.postDelayed({ if (Notifications.isLiveTarget(id)) Notifications.tapFromSaver(id) else if (panelReady && !HomeiiOpen.open(this, id)) MoreInfo.show(panel, id) }, 150) }
+        Screen.onSaverTap = { id -> handler.postDelayed({ if (Notifications.isLiveTarget(id)) Notifications.tapFromSaver(id) else if (panelReady && !TapOpen.open(this, id)) MoreInfo.show(panel, id) }, 150) }
         Screen.onChange = { handler.removeCallbacks(reportScreen); handler.postDelayed(reportScreen, 300); handler.post { SettingsUi.update() } }
         // ab 1.57 (HP-039/HP-040): Sensoren, Relais, Tasten/Eingang
         Hardware.onChange = { handler.removeCallbacks(reportHw); handler.postDelayed(reportHw, 300) }
@@ -242,6 +242,7 @@ class MainActivity : Activity(), HaClient.Listener {
         }
         // Diagnose: Detail-Dialog einer Entität öffnen (adb … --es more_info light.x)
         intent.getStringExtra("more_info")?.let { id -> MoreInfo.show(panel, id); return }
+        intent.getStringExtra("tap_open")?.let { id -> if (!TapOpen.open(this, id)) MoreInfo.show(panel, id); return }  // ab 3.3.6b1: Diagnose wie Tippen im Schoner
         // Diagnose: Medienbrowser bzw. Lautsprecher-Auswahl ohne Antippen öffnen
         intent.getStringExtra("browse_media")?.let { id -> MediaExtras.browse(panel, id); return }
         intent.getStringExtra("join_media")?.let { id -> MediaExtras.group(panel, id); return }

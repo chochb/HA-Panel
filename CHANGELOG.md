@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.6b1
+
+Beta on top of 3.3.5. Works with integration 3.1.2 and later; the setting in the screensaver card needs integration 3.1.5b5.
+
+- **Tap on music and weather in the screensaver opens any card**: tapping music or weather in the screensaver opens per the screensaver card's *Tap on music* / *Tap on weather*: a card as pop-up (the first card of the chosen type in the dashboard, with the tapped entity), a page, or more info. Music stays HOMEii Music Flow by default, weather stays more info. A card the app does not know opens more info. Live badges and live activities are not affected: they open the card sent with the notification, otherwise more info.
+
 ## 3.3.5
 
 Stable release of 3.3.5b1–3.3.5rc3. Works with integration 3.1.2 and later; integration 3.1.4 adds the weather station settings, the confirmation labels in the dashboard check and the HOMEii tap setting.
