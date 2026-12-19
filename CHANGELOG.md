@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.6rc2
+
+Release candidate on top of 3.3.6rc1. Works with integration 3.1.2 and later; the new clocks need integration 3.1.5rc4.
+
+- **New screensaver clocks** (HP-152): besides digital and analog now flip clock, wall clock, word clock (German or English grid, minutes as corner dots), M3 clock, Clock-Weather (weather symbol and condition next to the time), big bold with a colour gradient taken from the photo, and minimal stacked. Font (system, light, serif, monospace, condensed, rounded) and colour can be set, also for the digital clock.
+
 ## 3.3.6rc1
 
 Release candidate on top of 3.3.6b9. Works with integration 3.1.2 and later; the pop-up settings need integration 3.1.5rc3.

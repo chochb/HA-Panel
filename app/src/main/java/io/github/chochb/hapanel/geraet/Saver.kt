@@ -264,7 +264,23 @@ object Saver {
         val cdParts = cfg.optJSONArray("clock_date")?.let { j -> (0 until j.length()).map { j.optString(it) } }.orEmpty()
         val clockDate = ClockCard.partsPattern(cdParts)
         val analog = cfg.optString("clock") == "analog"
-        if (analog) {
+        // ab 3.3.6rc2 (HP-152): gezeichnete Uhren (Klappuhr, Wanduhr, Wortuhr, M3, Clock-Weather, groß fett, gestapelt)
+        val clockStyle = cfg.optString("clock").takeIf { it in SaverClock.STYLES }
+        val clockColor = cfg.optString("clock_color").takeIf { it.startsWith("#") }?.let { runCatching { Color.parseColor(it) }.getOrNull() }
+        val clockFont = cfg.optString("clock_font", "system")
+        if (clockStyle != null) {
+            val secs = cfg.optBoolean("seconds") && clockStyle != "word"
+            val asp = SaverClock.aspect(clockStyle, secs)
+            var hh = minDim * (if (photosMode) 0.34f else 0.5f) * k("clock") * (if (clockStyle == "wall" || clockStyle == "word") 1.2f else 1f)
+            var ww = hh * asp
+            val maxW = dm.widthPixels * 0.92f
+            if (ww > maxW) { ww = maxW; hh = ww / asp }
+            val clock = SaverClock(a, clockStyle, clockFont, clockColor, photosMode, { use12h() }, secs,
+                weather = { weatherIcon?.text?.toString()?.ifEmpty { null }?.let { it to (weatherText?.text?.toString() ?: "") } },
+                photo = { (photo?.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap })
+            add("clock", clock, 0f, ww.toInt(), hh.toInt())
+            clockView = clock
+        } else if (analog) {
             val clock = AnalogClock(a, JSONObject().put("clock_size", "large").put("face_style", cfg.optString("face_style", "numbers_upright"))
                 .put("border", cfg.optBoolean("border", true)).put("ticks", cfg.optString("ticks", "minute"))
                 .put("seconds_motion", cfg.optString("seconds_motion", "continuous")).put("show_seconds", cfg.optBoolean("seconds"))
@@ -285,17 +301,21 @@ object Saver {
             add("clock", box, 0f, want.toInt(), want.toInt())
             clockView = clock
         } else {
-            clockText = text(big * k("clock"), fg, "clock").also { add("clock", it, 0f) }
+            clockText = text(big * k("clock"), clockColor ?: fg, "clock").also { v ->
+                if (clockFont != "system") v.typeface = SaverClock.typeface(clockFont, false)
+                add("clock", v, 0f) }
             clockDate?.let { pat -> clockDateText = text(small * 1.2f * k("clock"), fg, "clock").also { it.tag = pat; add("clock", it, 0f) } }
         }
-        if (cfg.optBoolean("date", true)) dateText = text(small * 1.2f * k("date"), fg, "date").also { add("date", it, small * 0.3f) }
+        // M3-Uhr und gestapelte Uhr zeigen das Datum selbst
+        if (cfg.optBoolean("date", true) && clockStyle != "m3" && clockStyle != "stacked") dateText = text(small * 1.2f * k("date"), fg, "date").also { add("date", it, small * 0.3f) }
         if (cfg.optString("weather").isNotEmpty()) {
             val kw = k("weather")
             val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             weatherIcon = text(small * 1.5f * kw, fg, "weather").apply { typeface = Mdi.typeface; setPadding(0, 0, (small * 0.4f * kw).toInt(), 0) }
             weatherText = text(small * 1.2f * kw, fg, "weather")
             row.addView(weatherIcon); row.addView(weatherText)
-            add("weather", row, small * 0.6f)
+            // Clock-Weather zeigt das Wetter in der Uhr (Zeile bleibt für die Werte unsichtbar)
+            if (clockStyle != "clock_weather") add("weather", row, small * 0.6f)
             targets += row to cfg.optString("weather")
         }
         val ents = cfg.optJSONArray("entities")
