@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.5rc3
+
+Release candidate on top of 3.3.5rc2. Works with integration 3.1.2 and later.
+
+- **Light colour favourites without saved favourites**: the tile feature *Light color favorites* stayed empty for lights whose favourite colours were never changed in Home Assistant. It now shows the same default favourites as Home Assistant – four white tones across the light's colour temperature range (warm to cold white for colour-only lights) and, for colour lights, blue, purple, pink and red.
+
 ## 3.3.5rc1
 
 Release candidate on top of 3.3.5b9. Works with integration 3.1.2 and later.

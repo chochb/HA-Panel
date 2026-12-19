@@ -44,13 +44,14 @@ object Features {
 
     /** Favoriten aus der Entitaets-Registry (options.<domain>.<key>), eine Taste je Eintrag. */
     internal fun favorites(id: String, p: Panel, own: MutableList<() -> Unit>?, domain: String, key: String,
-                          make: (Any, LinearLayout) -> View?): View {
+                          defaults: (() -> JSONArray?)? = null, make: (Any, LinearLayout) -> View?): View {
         val ctx = p.act
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         p.subscription { c ->
             c.request(JSONObject().put("type", "config/entity_registry/get").put("entity_id", id)) { ok, msg ->
-                if (!ok) return@request
-                val favs = msg.optJSONObject("result")?.optJSONObject("options")?.optJSONObject(domain)?.optJSONArray(key) ?: return@request
+                // Ohne gespeicherte Favoriten: Vorgabe wie HA (computeDefaultFavoriteColors), sonst nichts
+                val favs = (if (ok) msg.optJSONObject("result")?.optJSONObject("options")?.optJSONObject(domain)?.optJSONArray(key) else null)
+                    ?: defaults?.invoke() ?: return@request
                 row.removeAllViews()
                 for (i in 0 until favs.length()) {
                     val v = make(favs.get(i), row) ?: continue
@@ -91,12 +92,15 @@ object Features {
     }
 
     /** Naeherung Farbtemperatur -> RGB fuer Favoriten-Kreise. */
-    internal fun kelvin(k: Int): Int {
+    internal fun kelvin(k: Int): Int = kelvinRgb(k).let { Color.rgb(it[0], it[1], it[2]) }
+
+    /** temperature2rgb (HA common/color/convert-light-color.ts), gerundet, ohne android.graphics. */
+    internal fun kelvinRgb(k: Int): IntArray {
         val t = k / 100.0
         val r = if (t <= 66) 255.0 else 329.698727446 * Math.pow(t - 60, -0.1332047592)
         val g = if (t <= 66) 99.4708025861 * Math.log(t) - 161.1195681661 else 288.1221695283 * Math.pow(t - 60, -0.0755148492)
         val b = if (t >= 66) 255.0 else if (t <= 19) 0.0 else 138.5177312231 * Math.log(t - 10) - 305.0447927307
-        return Color.rgb(r.coerceIn(0.0, 255.0).toInt(), g.coerceIn(0.0, 255.0).toInt(), b.coerceIn(0.0, 255.0).toInt())
+        return intArrayOf(Math.round(r.coerceIn(0.0, 255.0)).toInt(), Math.round(g.coerceIn(0.0, 255.0)).toInt(), Math.round(b.coerceIn(0.0, 255.0)).toInt())
     }
 }
 

@@ -60,12 +60,32 @@ object LightEffectFeature : FeatureType {
 
 object LightColorFavoritesFeature : FeatureType {
     override val types = setOf("light-color-favorites")
+
+    private val COLOR_MODES = setOf("hs", "xy", "rgb", "rgbw", "rgbww")
+
+    /** Wie computeDefaultFavoriteColors (HA data/light.ts): 4 Weißtöne (color_temp_kelvin, sonst rgb 2000–6500 K),
+     *  bei Farblicht dazu Blau, Lila, Rosa, Rot. Gilt, solange in der Registry keine favorite_colors stehen. */
+    internal fun defaultFavoriteColors(a: JSONObject): JSONArray {
+        val modes = a.optJSONArray("supported_color_modes")?.let { m -> (0 until m.length()).map { m.optString(it) } } ?: emptyList()
+        val ct = "color_temp" in modes; val color = modes.any { it in COLOR_MODES }
+        val out = JSONArray()
+        if (ct) {
+            val min = a.optDouble("min_color_temp_kelvin", 2000.0); val max = a.optDouble("max_color_temp_kelvin", 6500.0)
+            for (i in 0 until 4) out.put(JSONObject().put("color_temp_kelvin", (min + (max - min) / 3 * i).roundToInt()))
+        } else if (color) {
+            for (i in 0 until 4) { val c = Features.kelvinRgb((2000 + 4500.0 / 3 * i).roundToInt())
+                out.put(JSONObject().put("rgb_color", JSONArray().put(c[0]).put(c[1]).put(c[2]))) }
+        }
+        if (color) for (rgb in listOf(intArrayOf(127, 172, 255), intArrayOf(215, 150, 255), intArrayOf(255, 158, 243), intArrayOf(255, 110, 84)))
+            out.put(JSONObject().put("rgb_color", JSONArray().put(rgb[0]).put(rgb[1]).put(rgb[2])))
+        return out
+    }
     override val specs = mapOf(
         "light-color-favorites" to """[]""",
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
-            favorites(id, p, own, "light", "favorite_colors") { fav, row ->
+            favorites(id, p, own, "light", "favorite_colors", { defaultFavoriteColors(a()) }) { fav, row ->
             val o = fav as? JSONObject ?: return@favorites null
             val col = o.optJSONArray("rgb_color")?.let { Color.rgb(it.optInt(0), it.optInt(1), it.optInt(2)) }
                 ?: o.optJSONArray("hs_color")?.let { Color.HSVToColor(floatArrayOf(it.optDouble(0).toFloat(), it.optDouble(1).toFloat() / 100f, 1f)) }
