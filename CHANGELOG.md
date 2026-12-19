@@ -3,6 +3,16 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.6b4
+
+Beta on top of 3.3.6b3. Works with integration 3.1.2 and later.
+
+- **Lawn mower commands**: *Dock* is greyed out while the mower is docked, like in Home Assistant.
+- **Climate fan modes**: low, medium and high use Home Assistant's speedometer icons.
+- **Climate horizontal swing modes**: own icons like Home Assistant (arrow-expand-horizontal for on).
+- **Cover tilt position**: the slider looks like Home Assistant's – a cursor instead of a filled bar, open on the left and a slat pattern that follows the tilt.
+- **Covers**: open covers are blue like in Home Assistant 2026.12 (was purple).
+
 ## 3.3.6b3
 
 Beta on top of 3.3.6b2. Works with integration 3.1.2 and later.

@@ -21,12 +21,14 @@ object Features {
     internal val PRESET_TEXT = mapOf("none" to "Keine", "eco" to "Eco", "away" to "Abwesend", "boost" to "Boost", "comfort" to "Komfort",
         "home" to "Zuhause", "sleep" to "Schlafen", "activity" to "Aktivität",
         "schedule" to "Zeitplan", "manual" to "Manuell")
-    internal val FAN_ICON = mapOf("on" to "mdi:fan", "off" to "mdi:fan-off", "auto" to "mdi:fan-auto", "low" to "mdi:fan-speed-1",
-        "medium" to "mdi:fan-speed-2", "middle" to "mdi:fan-speed-2", "high" to "mdi:fan-speed-3", "focus" to "mdi:target", "diffuse" to "mdi:weather-windy", "top" to "mdi:fan-chevron-up")
+    internal val FAN_ICON = mapOf("on" to "mdi:fan", "off" to "mdi:fan-off", "auto" to "mdi:fan-auto", "low" to "mdi:speedometer-slow",
+        "medium" to "mdi:speedometer-medium", "middle" to "mdi:speedometer-medium", "high" to "mdi:speedometer", "focus" to "mdi:target", "diffuse" to "mdi:weather-windy", "top" to "mdi:fan-chevron-up")
     internal val FAN_TEXT = mapOf("on" to "An", "off" to "Aus", "auto" to "Auto", "low" to "Niedrig", "medium" to "Mittel", "middle" to "Mittel",
         "high" to "Hoch", "focus" to "Fokus", "diffuse" to "Diffus", "top" to "Oben")
     internal val SWING_ICON = mapOf("off" to "mdi:arrow-oscillating-off", "on" to "mdi:arrow-oscillating", "vertical" to "mdi:arrow-up-down",
         "horizontal" to "mdi:arrow-left-right", "both" to "mdi:arrow-all")
+    /** ab 3.3.6b4: climate/icons.json swing_horizontal_mode (on = mdi:arrow-expand-horizontal). */
+    internal val SWING_H_ICON = mapOf("off" to "mdi:arrow-oscillating-off", "on" to "mdi:arrow-expand-horizontal")
     internal val SWING_TEXT = mapOf("off" to "Aus", "on" to "An", "vertical" to "Vertikal", "horizontal" to "Horizontal", "both" to "Beide")
     internal val WH_ICON = mapOf("off" to "mdi:power", "eco" to "mdi:leaf", "electric" to "mdi:lightning-bolt", "gas" to "mdi:fire-circle",
         "heat_pump" to "mdi:heat-wave", "high_demand" to "mdi:finance", "performance" to "mdi:rocket-launch")

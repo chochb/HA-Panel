@@ -76,8 +76,15 @@ object CoverTiltPositionFeature : FeatureType {
     )
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
-            slider({ a().optDouble("current_tilt_position", 0.0).toFloat() / 100f }) { fr ->
-            call("cover.set_cover_tilt_position", JSONObject().put("tilt_position", (fr * 100).roundToInt()))
+            // ab 3.3.6b4 wie HA: Cursor statt Füllung, umgekehrt (offen links), Lamellen-Verlauf (computeTiltGradient), geschlossen in der Farbe von „offen“
+            slider({ 1f - a().optDouble("current_tilt_position", 0.0).toFloat() / 100f }) { fr ->
+            call("cover.set_cover_tilt_position", JSONObject().put("tilt_position", ((1f - fr) * 100).roundToInt()))
+        }.also { s ->
+            s.cursor = true
+            p.bind(id, own) {
+                if (st()?.state == "closed") StateColor.stateColor(id, EntityState("open", a()))?.let { s.color = it }
+                s.slats = tiltSlats(a())
+            }
         }
     } }
 }
@@ -170,4 +177,25 @@ object ValvePositionFeature : FeatureType {
             call("valve.set_valve_position", JSONObject().put("position", (fr * 100).roundToInt()))
         }
     } }
+}
+
+/** HA computeTiltGradient (hui-cover-tilt-position-card-feature): 24 Lamellen, Breite 0,2 + 0,8 × Geschlossenheit; von links nach rechts. */
+internal fun tiltSlats(a: JSONObject): FloatArray {
+    val n = 24
+    val start = if (a.has("tilt_start_angle") && !a.isNull("tilt_start_angle")) a.optDouble("tilt_start_angle") else null
+    val end = if (a.has("tilt_end_angle") && !a.isNull("tilt_end_angle")) a.optDouble("tilt_end_angle") else null
+    val open = if (a.has("open_tilt_position") && !a.isNull("open_tilt_position")) a.optDouble("open_tilt_position") else 100.0
+    val out = FloatArray(n)
+    for (i in 0 until n) {
+        val tilt = (i + 0.5) / n * 100
+        val angle = when {
+            start != null && end != null -> start + (end - start) * tilt / 100
+            tilt <= open -> if (open == 0.0) 0.0 else -90 * (open - tilt) / open
+            else -> 90 * (tilt - open) / (100 - open)
+        }
+        val closedness = 1 - (1 - minOf(1.0, kotlin.math.abs(angle) / 90))
+        // Gradient „to left“: Lamelle i liegt von rechts gezählt an Stelle i
+        out[n - 1 - i] = (0.2 + 0.8 * closedness).toFloat()
+    }
+    return out
 }

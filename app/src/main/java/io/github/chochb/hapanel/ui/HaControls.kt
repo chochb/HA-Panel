@@ -266,6 +266,11 @@ class HaSlider(ctx: Context, private val onCommit: (Float) -> Unit) : View(ctx) 
     var radiusDp = HaUi.RADIUS
     /** Griff auch bei 0 (ha-control-slider show-handle), z. B. Rollo-Position (ab 3.0b9, #25). */
     var showHandle = false
+    /** ab 3.3.6b4: ha-control-slider mode="cursor" – kein Füllbalken, weißer Cursor (Breite Höhe/4) mit Strich in secondary-text. */
+    var cursor = false
+    /** ab 3.3.6b4: Lamellen von links nach rechts (Breite je Lamelle 0..1), in der Zustandsfarbe mit Deckkraft 0,6 (cover-tilt-position). */
+    var slats: FloatArray? = null
+        set(v) { field = v; invalidate() }
     private var frac = 0f
     private var dragging = false
     private var downX = 0f; private var downY = 0f
@@ -282,6 +287,7 @@ class HaSlider(ctx: Context, private val onCommit: (Float) -> Unit) : View(ctx) 
         if (vertical) return drawVertical(c)
         val rad = context.dpf(HaUi.RADIUS)
         rect.set(0f, 0f, width.toFloat(), height.toFloat())
+        if (cursor) return drawCursor(c, rad)
         c.save()
         val g = gradient
         if (g != null) {
@@ -302,6 +308,21 @@ class HaSlider(ctx: Context, private val onCommit: (Float) -> Unit) : View(ctx) 
             rect.set(x - hw / 2, height * 0.25f, x + hw / 2, height * 0.75f)
             c.drawRoundRect(rect, hw, hw, p)
         }
+    }
+
+    private fun drawCursor(c: Canvas, rad: Float) {
+        p.color = HaUi.mul(color, 0.2f); c.drawRect(rect, p)
+        slats?.let { sl ->
+            val cell = width.toFloat() / sl.size
+            p.color = HaUi.mul(color, 0.6f)
+            sl.forEachIndexed { j, w -> val sw = cell * w; val x0 = j * cell + (cell - sw) / 2; c.drawRect(x0, 0f, x0 + sw, height.toFloat(), p) }
+        }
+        val cs = height / 4f; val left = frac * (width - cs)
+        p.color = Color.WHITE
+        rect.set(left, 0f, left + cs, height.toFloat()); c.drawRoundRect(rect, minOf(rad, context.dpf(4f)), minOf(rad, context.dpf(4f)), p)
+        val hs = context.dpf(4f)
+        p.color = Theme.color("secondary-text-color", 0xFF727272.toInt())
+        rect.set(left + cs / 2 - hs / 2, height * 0.25f, left + cs / 2 + hs / 2, height * 0.75f); c.drawRoundRect(rect, hs, hs, p)
     }
 
     /** Wie oben, gedreht: Füllung von unten, Verlauf von unten (Anfang) nach oben, Griff als waagerechter Strich. */

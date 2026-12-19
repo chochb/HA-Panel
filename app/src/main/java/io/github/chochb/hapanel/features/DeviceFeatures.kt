@@ -91,9 +91,12 @@ object LawnMowerCommandsFeature : FeatureType {
             HaUi.group(ctx, cmds.mapNotNull { c ->
                 when (c) {
                     "start_pause" -> HaUi.button(ctx, "mdi:play") { call(if (st()?.state == "mowing") "lawn_mower.pause" else "lawn_mower.start_mowing") }.also { b ->
-                        p.bind(id, own) { b.text = Mdi.glyph(if (st()?.state == "mowing") "mdi:pause" else "mdi:play") }
+                        p.bind(id, own) { b.text = Mdi.glyph(if (st()?.state == "mowing") "mdi:pause" else "mdi:play"); setDisabled(b, st()?.state in setOf("unavailable", null)) }
                     }
-                    "dock" -> HaUi.button(ctx, "mdi:home-import-outline") { call("lawn_mower.dock") }
+                    // ab 3.3.6b4 wie HA canDock(): angedockt (oder nicht verfügbar) ist „Andocken“ ausgegraut
+                    "dock" -> HaUi.button(ctx, "mdi:home-import-outline") { call("lawn_mower.dock") }.also { b ->
+                        p.bind(id, own) { setDisabled(b, st()?.state in setOf("docked", "unavailable", null)) }
+                    }
                     else -> null
                 }
             })

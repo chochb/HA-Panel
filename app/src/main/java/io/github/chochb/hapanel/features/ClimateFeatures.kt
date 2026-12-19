@@ -70,7 +70,7 @@ object ClimateSwingHorizontalModesFeature : FeatureType {
 
     override fun create(c: FeatureCtx): View? = with(c) { with(Features) {
             modes(I18n.s(R.string.swing_horizontal_mode), "swing_horizontal_modes", { a().optString("swing_horizontal_mode").ifEmpty { null } },
-            "swing_horizontal_modes", false, SWING_ICON, SWING_TEXT, "mdi:arrow-left-right") { call("climate.set_swing_horizontal_mode", JSONObject().put("swing_horizontal_mode", it)) }
+            "swing_horizontal_modes", false, SWING_H_ICON, SWING_TEXT, "mdi:arrow-left-right") { call("climate.set_swing_horizontal_mode", JSONObject().put("swing_horizontal_mode", it)) }
     } }
 }
 
