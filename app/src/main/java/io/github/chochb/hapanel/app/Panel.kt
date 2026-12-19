@@ -35,6 +35,9 @@ class Panel(val act: MainActivity) : StateSource {
     override fun state(id: String): EntityState? =
         (if (LocalThermostat.isEntity(id)) LocalThermostat.entityState() else null) ?: client?.states?.get(id)
 
+    /** ab 3.3.6b5 (HA-Panel#69): Entität ist HA unbekannt (Karten zeigen dann „Entität nicht gefunden“ wie hui-warning). */
+    fun missing(id: String): Boolean = !LocalThermostat.isEntity(id) && client?.missing(id) == true
+
     /** Diagnose (HP-059): angemeldete Rückrufe; wächst die Zahl bei gleicher Ansicht, wird nicht abgemeldet. */
     val binderCount: Int get() = binders.values.sumOf { it.size }
 
@@ -182,7 +185,11 @@ class Panel(val act: MainActivity) : StateSource {
                 val target = a.optJSONObject("target")
                 confirm(a) { call(svc, target, data, entity) }
             }
-            "navigate" -> action?.optString("navigation_path")?.let { path -> confirm(action) { act.navigate(path) } }
+            // ab 3.3.6b5 (HA-Panel#69): navigation_replace ersetzt den Ort im Verlauf statt einen neuen anzulegen
+            "navigate" -> action?.optString("navigation_path")?.let { path -> confirm(action) { act.navigate(path, action.optBoolean("navigation_replace", false)) } }
+            // ab 3.3.6b5: url_path im Browser des Geräts, assist mit pipeline_id/start_listening (Sprachassistent der App bzw. Textdialog)
+            "url" -> action?.optString("url_path")?.takeIf { it.isNotEmpty() }?.let { u -> confirm(action) { act.openUrl(u) } }
+            "assist" -> confirm(action) { act.assistAction(action?.optString("pipeline_id")?.ifEmpty { null }, action?.optBoolean("start_listening", false) == true) }
             // HA: more-info darf eine eigene Entität nennen (action.entity)
             // M3-Karten mit detail_mode: sheet öffnen ihr Detail-Blatt (entity-detail.ts)
             "popup" -> M3CardPopup.openOwn(this, card)

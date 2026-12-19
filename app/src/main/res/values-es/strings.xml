@@ -164,4 +164,25 @@
     <string name="settings_pin_message">Los ajustes locales están protegidos. Introduce el PIN definido en Home Assistant.</string>
     <string name="settings_pin_hint">PIN</string>
     <string name="settings_pin_wrong">PIN incorrecto</string>
+    <string name="url_no_browser">Ningún navegador de este dispositivo puede abrir %1$s</string>
+    <string name="assist_title">Assist</string>
+    <string name="assist_hint">Escribe una petición</string>
+    <string name="assist_error">Error: %1$s</string>
+    <string name="assist_voice_off">El asistente de voz de esta pantalla está desactivado, escribe tu petición aquí.</string>
+    <string name="unavail_not_found_title">Entidad no encontrada</string>
+    <string name="unavail_not_found">Home Assistant no conoce esta entidad. Puede que se haya eliminado o que su ID haya cambiado.</string>
+    <string name="unavail_not_provided_title">La entidad no está disponible</string>
+    <string name="unavail_not_provided">La integración %1$s no proporciona esta entidad ahora mismo. Si acabas de activarla, aparecerá cuando la integración se haya recargado.</string>
+    <string name="unavail_no_longer_provided">La integración %1$s no proporciona esta entidad. Si acabas de activarla, aparecerá cuando la integración se haya recargado. Si ya no la usas, puedes eliminarla en los ajustes.</string>
+    <string name="unavail_setup_retry">La integración %1$s no puede conectarse ahora mismo y sigue intentándolo.</string>
+    <string name="unavail_setup_error">No se pudo configurar la integración %1$s.</string>
+    <string name="unavail_setup_in_progress">La integración %1$s todavía se está iniciando.</string>
+    <string name="unavail_not_loaded">La integración %1$s no está cargada.</string>
+    <string name="unavail_disabled_title">La entidad está desactivada</string>
+    <string name="unavail_disabled_user">Home Assistant no sigue ni controla esta entidad mientras está desactivada. Actívala para volver a usarla.</string>
+    <string name="unavail_disabled_integration">La integración %1$s desactiva esta entidad por defecto. Actívala para usarla.</string>
+    <string name="unavail_disabled_config_entry">La entrada de la integración %1$s de esta entidad está desactivada. Activa la entrada para volver a usar esta entidad.</string>
+    <string name="unavail_disabled_device">El dispositivo de esta entidad está desactivado. Activa el dispositivo para volver a usar esta entidad.</string>
+    <string name="unavail_since">No disponible desde</string>
+    <string name="unavail_last_known">Último estado conocido</string>
 </resources>

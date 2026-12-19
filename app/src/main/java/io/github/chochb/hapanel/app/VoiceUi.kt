@@ -142,3 +142,13 @@ private fun stopPlayer() {
     player?.let { runCatching { it.stop() }; runCatching { it.release() } }
     player = null
 }
+
+/**
+ * ab 3.3.6b5 (HA-Panel#69): Aktion „assist“. Mit start_listening und laufendem Sprachassistenten startet sofort eine
+ * Sprachsitzung über die Pipeline des Displays (wie nach dem Aktivwort); sonst öffnet sich der Assist-Dialog zum Tippen,
+ * der die Pipeline pipeline_id nutzt (ohne bzw. „preferred“/„last_used“: bevorzugte Pipeline von HA).
+ */
+internal fun MainActivity.assistAction(pipelineId: String?, listen: Boolean) {
+    if (listen && Voice.enabled && Voice.permitted() && Voice.state == Voice.State.LISTEN) { voiceStart(null); return }
+    AssistDialog.show(this, pipelineId, if (listen) I18n.s(R.string.assist_voice_off) else null)
+}

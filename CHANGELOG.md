@@ -3,6 +3,16 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.6b5
+
+Beta on top of 3.3.6b4. Works with integration 3.1.2 and later. Remaining Home Assistant frontend actions (HA-Panel#69).
+
+- **Navigate action**: the display keeps a history like the browser in Home Assistant – *Back* returns to the previous view or dashboard; `navigation_replace: true` replaces the current place instead of adding one.
+- **URL action** (`url_path`): opens the address in the device's browser (no embedded web view); a path without scheme is relative to Home Assistant. Without a browser a hint appears.
+- **Assist action**: with `start_listening` and the display's voice assistant on, a voice session starts right away; otherwise the Assist dialog opens for typed requests, using `pipeline_id`.
+- **More info of unavailable entities**: like Home Assistant, entities that Home Assistant doesn't know or that their integration doesn't provide show the reason (not found, not provided, disabled, integration state), when they became unavailable and their last known state instead of the controls.
+- **Entity not found**: tile cards and entities rows of an entity that Home Assistant doesn't know show the warning *Entity not found* like Home Assistant (was an empty card with a dash).
+
 ## 3.3.6b4
 
 Beta on top of 3.3.6b3. Works with integration 3.1.2 and later.

@@ -99,7 +99,11 @@ object EntitiesCard : CardType {
         return root
     }
 
-    fun row(cfg: JSONObject, p: Panel, stateColor: Boolean): View? {
+    /** ab 3.3.6b5: Zeile einer HA unbekannten Entität als hui-warning „Entität nicht gefunden“. */
+    fun row(cfg: JSONObject, p: Panel, stateColor: Boolean): View? =
+        rowPlain(cfg, p, stateColor)?.let { v -> if (cfg.optString("type") in setOf("", "simple-entity")) NotFoundWarning.wrap(v, cfg.optString("entity"), p, true) else v }
+
+    private fun rowPlain(cfg: JSONObject, p: Panel, stateColor: Boolean): View? {
         val ctx = p.act
         when (cfg.optString("type")) {
             "section" -> return section(ctx, cfg.optString("label"))

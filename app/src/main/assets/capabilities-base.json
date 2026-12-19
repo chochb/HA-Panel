@@ -121,27 +121,7 @@
       "max_rows"
     ]
   },
-  "actions": {
-    "keys": [
-      "action",
-      "perform_action",
-      "service",
-      "data",
-      "service_data",
-      "target",
-      "navigation_path",
-      "confirmation",
-      "entity"
-    ],
-    "supported": [
-      "toggle",
-      "more-info",
-      "none",
-      "perform-action",
-      "call-service",
-      "navigate"
-    ]
-  },
+  "actions": {"keys": ["action", "perform_action", "service", "data", "service_data", "target", "navigation_path", "confirmation", "entity", "navigation_replace", "url_path", "pipeline_id", "start_listening"], "supported": ["toggle", "more-info", "none", "perform-action", "call-service", "navigate", "url", "assist"]},
   "conditions": {
     "state": [
       "condition",

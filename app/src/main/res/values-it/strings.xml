@@ -164,4 +164,25 @@
     <string name="settings_pin_message">Le impostazioni locali sono protette. Inserisci il PIN impostato in Home Assistant.</string>
     <string name="settings_pin_hint">PIN</string>
     <string name="settings_pin_wrong">PIN errato</string>
+    <string name="url_no_browser">Nessun browser di questo dispositivo può aprire %1$s</string>
+    <string name="assist_title">Assist</string>
+    <string name="assist_hint">Inserisci una richiesta</string>
+    <string name="assist_error">Errore: %1$s</string>
+    <string name="assist_voice_off">L\'assistente vocale di questo display è disattivato, scrivi qui la tua richiesta.</string>
+    <string name="unavail_not_found_title">Entità non trovata</string>
+    <string name="unavail_not_found">Home Assistant non conosce questa entità. Potrebbe essere stata eliminata o il suo ID potrebbe essere cambiato.</string>
+    <string name="unavail_not_provided_title">L\'entità non è disponibile</string>
+    <string name="unavail_not_provided">L\'integrazione %1$s al momento non fornisce questa entità. Se l\'hai appena attivata, comparirà dopo il ricaricamento dell\'integrazione.</string>
+    <string name="unavail_no_longer_provided">L\'integrazione %1$s non fornisce questa entità. Se l\'hai appena attivata, comparirà dopo il ricaricamento dell\'integrazione. Se non la usi più, puoi eliminarla nelle impostazioni.</string>
+    <string name="unavail_setup_retry">L\'integrazione %1$s al momento non riesce a connettersi e continua a riprovare.</string>
+    <string name="unavail_setup_error">Non è stato possibile configurare l\'integrazione %1$s.</string>
+    <string name="unavail_setup_in_progress">L\'integrazione %1$s si sta ancora avviando.</string>
+    <string name="unavail_not_loaded">L\'integrazione %1$s non è caricata.</string>
+    <string name="unavail_disabled_title">L\'entità è disattivata</string>
+    <string name="unavail_disabled_user">Home Assistant non monitora né controlla questa entità finché è disattivata. Attivala per usarla di nuovo.</string>
+    <string name="unavail_disabled_integration">L\'integrazione %1$s disattiva questa entità per impostazione predefinita. Attivala per usarla.</string>
+    <string name="unavail_disabled_config_entry">La voce dell\'integrazione %1$s di questa entità è disattivata. Attiva la voce per usare di nuovo questa entità.</string>
+    <string name="unavail_disabled_device">Il dispositivo di questa entità è disattivato. Attiva il dispositivo per usare di nuovo questa entità.</string>
+    <string name="unavail_since">Non disponibile da</string>
+    <string name="unavail_last_known">Ultimo stato noto</string>
 </resources>

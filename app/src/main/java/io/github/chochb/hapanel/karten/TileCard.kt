@@ -71,7 +71,7 @@ object TileCard : CardType {
         return SectionGrid.LP(cols, 1 + featureRows(card) + (if (vertical) 1 else 0))
     }
 
-    override fun create(card: JSONObject, p: Panel): View? = tile(card, p)
+    override fun create(card: JSONObject, p: Panel): View? = NotFoundWarning.wrap(tile(card, p), card.optString("entity"), p, false)
 
     /**
      * Kachel nach HA (hui-tile-card / ha-tile-container): Inhaltszeile min. 56 dp, Innenabstand 10 dp, Abstand 10 dp;

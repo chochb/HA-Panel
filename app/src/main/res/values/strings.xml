@@ -164,4 +164,25 @@
     <string name="settings_pin_message">The local settings are protected. Enter the PIN set in Home Assistant.</string>
     <string name="settings_pin_hint">PIN</string>
     <string name="settings_pin_wrong">Wrong PIN</string>
+    <string name="url_no_browser">No browser on this device can open %1$s</string>
+    <string name="assist_title">Assist</string>
+    <string name="assist_hint">Enter a request</string>
+    <string name="assist_error">Error: %1$s</string>
+    <string name="assist_voice_off">The voice assistant of this display is off, type your request instead.</string>
+    <string name="unavail_not_found_title">Entity not found</string>
+    <string name="unavail_not_found">Home Assistant doesn\'t know this entity. It might have been deleted, or its entity ID might have changed.</string>
+    <string name="unavail_not_provided_title">Entity isn\'t available</string>
+    <string name="unavail_not_provided">The %1$s integration isn\'t providing this entity right now. If you just enabled it, it shows up once the integration has reloaded.</string>
+    <string name="unavail_no_longer_provided">The %1$s integration isn\'t providing this entity. If you just enabled it, it shows up once the integration has reloaded. If you don\'t use it anymore, you can delete it in the settings.</string>
+    <string name="unavail_setup_retry">The %1$s integration can\'t connect right now and keeps trying.</string>
+    <string name="unavail_setup_error">The %1$s integration couldn\'t be set up.</string>
+    <string name="unavail_setup_in_progress">The %1$s integration is still starting.</string>
+    <string name="unavail_not_loaded">The %1$s integration isn\'t loaded.</string>
+    <string name="unavail_disabled_title">Entity is disabled</string>
+    <string name="unavail_disabled_user">Home Assistant doesn\'t track or control this entity while it\'s disabled. Enable it to use it again.</string>
+    <string name="unavail_disabled_integration">The %1$s integration disables this entity by default. Enable it to use it.</string>
+    <string name="unavail_disabled_config_entry">The %1$s integration entry of this entity is disabled. Enable the entry to use this entity again.</string>
+    <string name="unavail_disabled_device">The device of this entity is disabled. Enable the device to use this entity again.</string>
+    <string name="unavail_since">Unavailable since</string>
+    <string name="unavail_last_known">Last known state</string>
 </resources>

@@ -391,6 +391,11 @@ class MainActivity : Activity(), HaClient.Listener {
 
     override fun onBackPressed() {
         if (viewIndex == SETTINGS_INDEX && SettingsUi.back?.invoke() == true) return
+        if (viewIndex != SETTINGS_INDEX) navHistory.removeLastOrNull()?.let { to ->
+            navBack = true
+            try { navigate(to) } finally { navBack = false }
+            return
+        }
         if (viewIndex != 0) { viewIndex = 0; viewExplicit = false; render() } else @Suppress("DEPRECATION") super.onBackPressed()
     }
 
@@ -464,7 +469,32 @@ class MainActivity : Activity(), HaClient.Listener {
 
     // --- Navigation ---
 
-    fun navigate(path: String) {
+    /**
+     * ab 3.3.6b5 (HA-Panel#69): Verlauf der Sprünge wie der Browser-Verlauf in HA – navigate legt den bisherigen Ort ab,
+     * navigation_replace ersetzt ihn (kein neuer Eintrag), Zurück springt zum letzten Ort; ohne Verlauf wie bisher zur ersten Ansicht.
+     */
+    internal val navHistory = ArrayDeque<String>()
+    private var navDepth = 0
+    private var navBack = false
+
+    /** Aktueller Ort als Pfad /dashboard/ansicht (Ansicht = path oder Index); null in den Einstellungen. */
+    internal fun currentLocation(): String? {
+        if (viewIndex < 0) return null
+        val v = config?.optJSONArray("views")?.optJSONObject(viewIndex)?.optString("path")?.ifEmpty { null }
+        return "/$dashboard/${v ?: viewIndex}"
+    }
+
+    fun navigate(path: String, replace: Boolean = false) {
+        val top = navDepth == 0
+        val from = if (top) currentLocation() else null
+        navDepth++
+        try { navigateTo(path) } finally { navDepth-- }
+        if (top && !navBack && !replace && from != null && !path.startsWith("#") && currentLocation() != from) {
+            NavHistory.push(navHistory, from)
+        }
+    }
+
+    private fun navigateTo(path: String) {
         if (path.startsWith("#")) {
             if (!Bubble.openPopup(path, panel)) Toast.makeText(this, "Pop-up $path nicht gefunden", Toast.LENGTH_SHORT).show()
             return
@@ -991,6 +1021,23 @@ class MainActivity : Activity(), HaClient.Listener {
     }
 
     /** ab 2.34: anderes Dashboard vorübergehend zeigen; target = url_path oder url_path/ansicht. */
+    /**
+     * ab 3.3.6b5 (HA-Panel#69): Aktion „url“ – Adresse im Browser des Geräts öffnen (keine eingebettete Webansicht);
+     * ein Pfad ohne Schema gilt wie in HA relativ zur HA-Adresse. Ohne Browser ein Hinweis.
+     */
+    internal fun openUrl(url: String) {
+        val u = url.trim()
+        if (u.isEmpty()) return
+        val abs = NavHistory.absoluteUrl(u, Images.baseUrl)
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(abs)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            AppLog.add("Adresse geöffnet: $abs")
+        } catch (e: Exception) {
+            AppLog.add("Adresse nicht zu öffnen ($abs): ${e.javaClass.simpleName}")
+            Toast.makeText(this, I18n.s(R.string.url_no_browser, abs), Toast.LENGTH_LONG).show()
+        }
+    }
+
     internal fun openDashboard(target: String) {
         val parts = target.trim('/').split('/', limit = 2)
         val path = parts[0]

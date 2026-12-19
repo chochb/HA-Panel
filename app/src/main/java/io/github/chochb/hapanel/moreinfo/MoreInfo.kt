@@ -234,6 +234,16 @@ object MoreInfo {
         val d = Ha.domain(id)
         val content = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(ctx.space(6), ctx.space(2), ctx.space(6), ctx.space(6)) }
         body.addView(content, LinearLayout.LayoutParams(MATCH, WRAP))
+        // ab 3.3.6b5 (HA-Panel#69): computeShowUnavailableInfo – Grund statt Bedienung, Verlauf/Aktivität wie HA darunter
+        if (UnavailableInfo.applies(p.state(id))) {
+            UnavailableInfo.view(p, id, content)
+            if (p.state(id) != null && d !in HISTORY_BUTTON) {
+                val sec = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+                history(p, id, sec, false)
+                content.addView(sec, LinearLayout.LayoutParams(MATCH, WRAP).apply { marginStart = -ctx.space(6); marginEnd = -ctx.space(6) })
+            }
+            return
+        }
         if (p.state(id) == null) content.addView(TextView(ctx).apply {
             text = I18n.s(R.string.unavailable); setTextColor(Theme.color("warning-color", 0xFFFFA600.toInt())); haFont("m", 14f)
         })

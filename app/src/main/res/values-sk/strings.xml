@@ -176,4 +176,25 @@
     <string name="settings_pin_message">Lokálne nastavenia sú chránené. Zadajte PIN nastavený v Home Assistant.</string>
     <string name="settings_pin_hint">PIN</string>
     <string name="settings_pin_wrong">Nesprávny PIN</string>
+    <string name="url_no_browser">Žiadny prehliadač v tomto zariadení nemôže otvoriť %1$s</string>
+    <string name="assist_title">Assist</string>
+    <string name="assist_hint">Zadajte požiadavku</string>
+    <string name="assist_error">Chyba: %1$s</string>
+    <string name="assist_voice_off">Hlasový asistent tohto displeja je vypnutý, napíšte požiadavku sem.</string>
+    <string name="unavail_not_found_title">Entita sa nenašla</string>
+    <string name="unavail_not_found">Home Assistant túto entitu nepozná. Možno bola odstránená alebo sa zmenilo jej ID.</string>
+    <string name="unavail_not_provided_title">Entita nie je dostupná</string>
+    <string name="unavail_not_provided">Integrácia %1$s túto entitu momentálne neposkytuje. Ak ste ju práve povolili, zobrazí sa po opätovnom načítaní integrácie.</string>
+    <string name="unavail_no_longer_provided">Integrácia %1$s túto entitu neposkytuje. Ak ste ju práve povolili, zobrazí sa po opätovnom načítaní integrácie. Ak ju už nepoužívate, môžete ju odstrániť v nastaveniach.</string>
+    <string name="unavail_setup_retry">Integrácia %1$s sa momentálne nemôže pripojiť a skúša to znova.</string>
+    <string name="unavail_setup_error">Integráciu %1$s sa nepodarilo nastaviť.</string>
+    <string name="unavail_setup_in_progress">Integrácia %1$s sa ešte spúšťa.</string>
+    <string name="unavail_not_loaded">Integrácia %1$s nie je načítaná.</string>
+    <string name="unavail_disabled_title">Entita je zakázaná</string>
+    <string name="unavail_disabled_user">Home Assistant túto entitu nesleduje ani neovláda, kým je zakázaná. Povoľte ju, ak ju chcete znova používať.</string>
+    <string name="unavail_disabled_integration">Integrácia %1$s túto entitu predvolene zakazuje. Povoľte ju, ak ju chcete používať.</string>
+    <string name="unavail_disabled_config_entry">Položka integrácie %1$s tejto entity je zakázaná. Povoľte položku, ak chcete entitu znova používať.</string>
+    <string name="unavail_disabled_device">Zariadenie tejto entity je zakázané. Povoľte zariadenie, ak chcete entitu znova používať.</string>
+    <string name="unavail_since">Nedostupná od</string>
+    <string name="unavail_last_known">Posledný známy stav</string>
 </resources>

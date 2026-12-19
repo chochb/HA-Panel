@@ -239,7 +239,16 @@ class HaClient(
                 val ev = msg.optJSONObject("event") ?: msg.optJSONArray("event")?.let { JSONObject().put("list", it) } ?: return
                 eventHandlers[id]?.let { it(ev); return }
                 when (id) {
-                    entitySubId, extraSubId -> applyEvent(ev)
+                    entitySubId -> {
+                        applyEvent(ev)
+                        // ab 3.3.6b5 (HA-Panel#69): erste Meldung des Abos enthält alle vorhandenen Entitäten – fehlende sind HA unbekannt
+                        if (!entitiesComplete) {
+                            entitiesComplete = true
+                            val gone = subscribedIds.filterTo(HashSet()) { states[it] == null && real[it] == null }
+                            if (gone.isNotEmpty()) listener.onChanged(gone)
+                        }
+                    }
+                    extraSubId -> applyEvent(ev)
                     lovelaceSubId -> ev.optJSONObject("data")?.let { d -> listener.onLayoutChanged(if (d.isNull("url_path")) "lovelace" else d.optString("url_path")) }
                 }
             }
@@ -351,6 +360,13 @@ class HaClient(
         if (firstWaiters.isNotEmpty()) for (id in changed) firstWaiters.remove(id)?.forEach { it() }
     }
 
+    /** ab 3.3.6b5: IDs des Dashboard-Abos und ob dessen erste (vollständige) Meldung schon da ist. */
+    private var subscribedIds: Set<String> = emptySet()
+    @Volatile private var entitiesComplete = false
+
+    /** HA kennt die Entität nicht (im Abo angefragt, aber nicht in der ersten Meldung); vorher immer false. */
+    fun missing(id: String): Boolean = entitiesComplete && id in subscribedIds && states[id] == null && real[id] == null
+
     /** Abo auf genau diese Entitaeten (ersetzt ein vorheriges). */
     fun setEntities(ids: Collection<String>) {
         val s = ws ?: return
@@ -360,6 +376,7 @@ class HaClient(
                 .put("subscription", entitySubId).toString())
         }
         states.clear(); real.clear(); preds.clear(); predCalls.clear()
+        subscribedIds = EntityIds.filter(ids).toHashSet(); entitiesComplete = false
         entitySubId = nextId++
         s.send(JSONObject().put("id", entitySubId).put("type", "subscribe_entities")
             .put("entity_ids", JSONArray(EntityIds.filter(ids))).toString())
@@ -442,6 +459,9 @@ class HaClient(
         if (eventHandlers.remove(subId) == null) return
         ws?.send(JSONObject().put("id", nextId++).put("type", "unsubscribe_events").put("subscription", subId).toString())
     }
+
+    /** ab 3.3.6b5: Abo, das HA selbst beendet (assist_pipeline/run nach run-end), nur lokal vergessen. */
+    fun forget(subId: Int) { eventHandlers.remove(subId) }
 
     fun fetchLayout(urlPath: String) {
         val s = ws ?: return

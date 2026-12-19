@@ -164,4 +164,25 @@
     <string name="settings_pin_message">De lokale instellingen zijn beveiligd. Voer de pincode in die in Home Assistant is ingesteld.</string>
     <string name="settings_pin_hint">Pincode</string>
     <string name="settings_pin_wrong">Onjuiste pincode</string>
+    <string name="url_no_browser">Geen browser op dit apparaat kan %1$s openen</string>
+    <string name="assist_title">Assist</string>
+    <string name="assist_hint">Voer een verzoek in</string>
+    <string name="assist_error">Fout: %1$s</string>
+    <string name="assist_voice_off">De spraakassistent van dit scherm staat uit, typ je verzoek hier.</string>
+    <string name="unavail_not_found_title">Entiteit niet gevonden</string>
+    <string name="unavail_not_found">Home Assistant kent deze entiteit niet. Mogelijk is ze verwijderd of is haar entiteits-ID gewijzigd.</string>
+    <string name="unavail_not_provided_title">Entiteit is niet beschikbaar</string>
+    <string name="unavail_not_provided">De integratie %1$s levert deze entiteit op dit moment niet. Als je haar net hebt ingeschakeld, verschijnt ze zodra de integratie opnieuw is geladen.</string>
+    <string name="unavail_no_longer_provided">De integratie %1$s levert deze entiteit niet. Als je haar net hebt ingeschakeld, verschijnt ze zodra de integratie opnieuw is geladen. Gebruik je haar niet meer, dan kun je haar in de instellingen verwijderen.</string>
+    <string name="unavail_setup_retry">De integratie %1$s kan nu geen verbinding maken en blijft het proberen.</string>
+    <string name="unavail_setup_error">De integratie %1$s kon niet worden ingesteld.</string>
+    <string name="unavail_setup_in_progress">De integratie %1$s start nog.</string>
+    <string name="unavail_not_loaded">De integratie %1$s is niet geladen.</string>
+    <string name="unavail_disabled_title">Entiteit is uitgeschakeld</string>
+    <string name="unavail_disabled_user">Home Assistant volgt en bedient deze entiteit niet zolang ze is uitgeschakeld. Schakel haar in om haar weer te gebruiken.</string>
+    <string name="unavail_disabled_integration">De integratie %1$s schakelt deze entiteit standaard uit. Schakel haar in om haar te gebruiken.</string>
+    <string name="unavail_disabled_config_entry">De integratievermelding %1$s van deze entiteit is uitgeschakeld. Schakel de vermelding in om deze entiteit weer te gebruiken.</string>
+    <string name="unavail_disabled_device">Het apparaat van deze entiteit is uitgeschakeld. Schakel het apparaat in om deze entiteit weer te gebruiken.</string>
+    <string name="unavail_since">Niet beschikbaar sinds</string>
+    <string name="unavail_last_known">Laatst bekende status</string>
 </resources>

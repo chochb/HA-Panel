@@ -164,4 +164,25 @@
     <string name="settings_pin_message">Ustawienia lokalne są chronione. Wprowadź PIN ustawiony w Home Assistant.</string>
     <string name="settings_pin_hint">PIN</string>
     <string name="settings_pin_wrong">Nieprawidłowy PIN</string>
+    <string name="url_no_browser">Żadna przeglądarka na tym urządzeniu nie może otworzyć %1$s</string>
+    <string name="assist_title">Assist</string>
+    <string name="assist_hint">Wpisz polecenie</string>
+    <string name="assist_error">Błąd: %1$s</string>
+    <string name="assist_voice_off">Asystent głosowy tego wyświetlacza jest wyłączony, wpisz polecenie tutaj.</string>
+    <string name="unavail_not_found_title">Nie znaleziono encji</string>
+    <string name="unavail_not_found">Home Assistant nie zna tej encji. Mogła zostać usunięta lub zmienił się jej identyfikator.</string>
+    <string name="unavail_not_provided_title">Encja jest niedostępna</string>
+    <string name="unavail_not_provided">Integracja %1$s nie udostępnia teraz tej encji. Jeśli właśnie ją włączono, pojawi się po ponownym załadowaniu integracji.</string>
+    <string name="unavail_no_longer_provided">Integracja %1$s nie udostępnia tej encji. Jeśli właśnie ją włączono, pojawi się po ponownym załadowaniu integracji. Jeśli jej już nie używasz, możesz ją usunąć w ustawieniach.</string>
+    <string name="unavail_setup_retry">Integracja %1$s nie może się teraz połączyć i ponawia próby.</string>
+    <string name="unavail_setup_error">Nie udało się skonfigurować integracji %1$s.</string>
+    <string name="unavail_setup_in_progress">Integracja %1$s jeszcze się uruchamia.</string>
+    <string name="unavail_not_loaded">Integracja %1$s nie jest załadowana.</string>
+    <string name="unavail_disabled_title">Encja jest wyłączona</string>
+    <string name="unavail_disabled_user">Home Assistant nie śledzi ani nie steruje tą encją, dopóki jest wyłączona. Włącz ją, aby znów jej używać.</string>
+    <string name="unavail_disabled_integration">Integracja %1$s domyślnie wyłącza tę encję. Włącz ją, aby jej używać.</string>
+    <string name="unavail_disabled_config_entry">Wpis integracji %1$s tej encji jest wyłączony. Włącz wpis, aby znów używać tej encji.</string>
+    <string name="unavail_disabled_device">Urządzenie tej encji jest wyłączone. Włącz urządzenie, aby znów używać tej encji.</string>
+    <string name="unavail_since">Niedostępna od</string>
+    <string name="unavail_last_known">Ostatni znany stan</string>
 </resources>

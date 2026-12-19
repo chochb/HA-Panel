@@ -160,4 +160,25 @@
     <string name="settings_pin_message">Les paramètres locaux sont protégés. Saisissez le code PIN défini dans Home Assistant.</string>
     <string name="settings_pin_hint">Code PIN</string>
     <string name="settings_pin_wrong">Code PIN incorrect</string>
+    <string name="url_no_browser">Aucun navigateur de cet appareil ne peut ouvrir %1$s</string>
+    <string name="assist_title">Assist</string>
+    <string name="assist_hint">Saisissez une demande</string>
+    <string name="assist_error">Erreur : %1$s</string>
+    <string name="assist_voice_off">L\'assistant vocal de cet écran est désactivé, saisissez votre demande ici.</string>
+    <string name="unavail_not_found_title">Entité introuvable</string>
+    <string name="unavail_not_found">Home Assistant ne connaît pas cette entité. Elle a peut-être été supprimée ou son ID a changé.</string>
+    <string name="unavail_not_provided_title">L\'entité n\'est pas disponible</string>
+    <string name="unavail_not_provided">L\'intégration %1$s ne fournit pas cette entité pour le moment. Si vous venez de l\'activer, elle apparaîtra après le rechargement de l\'intégration.</string>
+    <string name="unavail_no_longer_provided">L\'intégration %1$s ne fournit pas cette entité. Si vous venez de l\'activer, elle apparaîtra après le rechargement de l\'intégration. Si vous ne l\'utilisez plus, vous pouvez la supprimer dans les paramètres.</string>
+    <string name="unavail_setup_retry">L\'intégration %1$s ne peut pas se connecter pour le moment et réessaie.</string>
+    <string name="unavail_setup_error">L\'intégration %1$s n\'a pas pu être configurée.</string>
+    <string name="unavail_setup_in_progress">L\'intégration %1$s démarre encore.</string>
+    <string name="unavail_not_loaded">L\'intégration %1$s n\'est pas chargée.</string>
+    <string name="unavail_disabled_title">L\'entité est désactivée</string>
+    <string name="unavail_disabled_user">Home Assistant ne suit ni ne contrôle cette entité tant qu\'elle est désactivée. Activez-la pour l\'utiliser à nouveau.</string>
+    <string name="unavail_disabled_integration">L\'intégration %1$s désactive cette entité par défaut. Activez-la pour l\'utiliser.</string>
+    <string name="unavail_disabled_config_entry">L\'entrée de l\'intégration %1$s de cette entité est désactivée. Activez l\'entrée pour utiliser à nouveau cette entité.</string>
+    <string name="unavail_disabled_device">L\'appareil de cette entité est désactivé. Activez l\'appareil pour utiliser à nouveau cette entité.</string>
+    <string name="unavail_since">Indisponible depuis</string>
+    <string name="unavail_last_known">Dernier état connu</string>
 </resources>
