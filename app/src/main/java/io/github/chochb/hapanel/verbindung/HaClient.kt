@@ -180,6 +180,7 @@ class HaClient(
     private fun dropped(why: String) {
         ws = null
         main.removeCallbacks(watchdog)
+        failPending(callbacks, "connection_lost")  // ab HA-Panel#70
         if (stopped) return
         listener.onConnection(I18n.s(R.string.conn_retry, why, backoffMs / 1000), false)
         main.postDelayed({ connect() }, backoffMs)
@@ -207,7 +208,10 @@ class HaClient(
                 authRetried = false
                 backoffMs = 1000L
                 entitySubId = -1
-                callbacks.clear(); eventHandlers.clear(); layoutReqs.clear(); resolveReqs.clear(); resolveStored.clear(); viaHubMsgs.clear(); viaHub = null
+                // ab HA-Panel#70: offene Anfragen der alten Verbindung mit Fehler beantworten statt still zu verwerfen
+                // (sonst warteten z. B. M3-Karten mit eigener Sensorsuche bis zum Neustart der App)
+                failPending(callbacks, "connection_lost")
+                eventHandlers.clear(); layoutReqs.clear(); resolveReqs.clear(); resolveStored.clear(); viaHubMsgs.clear(); viaHub = null
                 // Zusatz-Abos legen die Panels nach dem Verbinden neu an (resubscribe), alte Marken gelten nicht mehr
                 extraSubId = -1; extra.clear(); watchTokens.clear(); firstWaiters.clear(); main.removeCallbacks(syncExtras)
                 listener.onConnection(I18n.s(R.string.conn_ok), true)
@@ -530,6 +534,21 @@ class HaClient(
     }
 
     companion object {
+        /**
+         * ab HA-Panel#70: alle offenen Rückrufe mit (false, {"success":false,"error":{code}}) aufrufen und entfernen.
+         * Erst leeren, dann aufrufen: neue Anfragen aus einem Rückruf bleiben erhalten; ein Fehler bricht die übrigen nicht ab.
+         */
+        internal fun failPending(cbs: MutableMap<Int, (Boolean, JSONObject) -> Unit>, code: String): Int {
+            if (cbs.isEmpty()) return 0
+            val list = cbs.entries.sortedBy { it.key }.map { it.value }
+            cbs.clear()
+            for (cb in list) {
+                val err = JSONObject().put("success", false).put("error", JSONObject().put("code", code).put("message", code))
+                try { cb(false, err) } catch (e: Exception) { Log.w(TAG, "Rückruf nach Verbindungsverlust", e) }
+            }
+            return list.size
+        }
+
         const val TAG = "HaPanel"
         /** HA-Ping alle 20 s; als getrennt gilt die Verbindung erst nach 75 s ohne jede Nachricht. */
         const val PING_MS = 20_000L

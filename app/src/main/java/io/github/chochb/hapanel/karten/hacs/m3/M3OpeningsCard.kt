@@ -138,7 +138,7 @@ object M3OpeningsCard : CardType {
             val tone = when (summary) { "open" -> colOpen; "clear" -> colClosed; else -> M3.OFF }
             val header = M3Header(ctx)
             val sub = when (summary) {
-                "empty" -> M3.t(ctx, "openings_none")
+                "empty" -> if (auto && discovered == null) "" else M3.t(ctx, "openings_none")  // ab 3.3.6b8: Suche läuft noch
                 "clear" -> closed.filter { it.since != null }.maxByOrNull { it.since!! }?.let { M3.t(ctx, "openings_last_opened", "name" to it.name, "time" to M3Held.clock(card, ctx, it.since!!, now)) }
                     ?: M3.t(ctx, "openings_all_closed_sub", "n" to closed.size)
                 else -> M3.t(ctx, "openings_closed_of", "closed" to closed.size, "total" to rs.size) + if (missing.isNotEmpty()) " · " + M3.t(ctx, "openings_missing_n", "n" to missing.size) else ""

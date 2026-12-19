@@ -3,6 +3,13 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.6b8
+
+Beta on top of 3.3.6b7. Works with integration 3.1.2 and later.
+
+- **M3 cards stay empty after a reconnect** (HA-Panel#70): after the display lost and regained the connection to Home Assistant, M3 cards that search their sensors themselves (Climate overview, Multi graph, Openings, Router, Presence) could stay empty – *No temperature sensors found* – until the app was restarted. Requests still open when the connection drops are now answered with an error and retried, and the shared sensor search gives up after 15 s and tries again.
+- **M3 cards while searching**: Climate overview, Multi graph and Openings stay empty while their sensor search is still running instead of briefly showing *No temperature sensors found* / *No entities*; that message only appears once the search has finished.
+
 ## 3.3.6b7
 
 Beta on top of 3.3.6b6. Works with integration 3.1.2 and later.

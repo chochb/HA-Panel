@@ -151,6 +151,8 @@ object M3ClimateOverviewCard : CardType {
         val manual = M3.objs(card.optJSONArray("rooms"))
         val auto = manual.isEmpty() && M3.bool(card, "auto_discover", true)
         var discovered: List<Disc> = emptyList()
+        // ab 3.3.6b8 (HA-Panel#70): Suche läuft noch – leer statt „Keine Temperatursensoren gefunden“
+        var searching = auto
         var showAll = false
         val trend = HashMap<String, Double>()   // Wert vor 1 Std.
         var trendAt = 0L; var trendKey = ""
@@ -227,7 +229,7 @@ object M3ClimateOverviewCard : CardType {
             val valid = ts.mapNotNull { it.temp }
             val avg = if (valid.isEmpty()) null else valid.average()
             val avgT = avg?.let { "${f1(it)} $unit" } ?: "—"
-            val sub = if (ts.isEmpty()) M3.t(ctx, "climate_overview_empty") else if (ts.size == 1) M3.t(ctx, "climate_overview_subtitle_one", "temp" to avgT)
+            val sub = if (ts.isEmpty() && searching) "" else if (ts.isEmpty()) M3.t(ctx, "climate_overview_empty") else if (ts.size == 1) M3.t(ctx, "climate_overview_subtitle_one", "temp" to avgT)
                 else M3.t(ctx, "climate_overview_subtitle", "n" to ts.size, "temp" to avgT)
             if (card.optBoolean("show_header", true)) {
                 val header = M3Header(ctx)
@@ -257,6 +259,7 @@ object M3ClimateOverviewCard : CardType {
                 f.add(header)
             }
             if (folded) return@render
+            if (ts.isEmpty() && searching) { f.add(android.view.View(ctx), M3.lp(h = ctx.dpi(56))); return@render }
             if (ts.isEmpty()) { f.add(M3.text(ctx, 13f, 400, sec).apply { text = M3.t(ctx, "climate_overview_empty"); gravity = Gravity.CENTER; alpha = 0.6f; setPadding(0, ctx.dpi(16), 0, ctx.dpi(16)) }); return@render }
             val maxV = card.optInt("max_visible", 0)
             val vis = if (maxV > 0 && !showAll) ts.take(maxV) else ts
@@ -358,7 +361,7 @@ object M3ClimateOverviewCard : CardType {
         fun ids(): List<String> = if (manual.isNotEmpty()) manual.flatMap { listOfNotNull(M3.str(it, "temperature_entity"), M3.str(it, "humidity_entity"), M3.str(it, "climate_entity")) }
             else discovered.flatMap { listOfNotNull(it.temp, it.hum, it.climate) }
         fun bindAll() { for (id in ids()) if (bound.add(id)) p.bind(id) { myRender() } }
-        if (auto || card.optString("tile_tap_action") == "thermostat") discover(p, f, card) { r -> discovered = r; bindAll(); myRender() }
+        if (auto || card.optString("tile_tap_action") == "thermostat") discover(p, f, card) { r -> discovered = r; searching = false; bindAll(); myRender() }
         if (collapsible && foldEntity != null) p.bind(foldEntity) { val c = p.state(foldEntity)?.state == "on"; if (c != folded) { folded = c; myRender() } }
         bindAll(); render()
         return f

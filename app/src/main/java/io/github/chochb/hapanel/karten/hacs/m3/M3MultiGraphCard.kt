@@ -212,6 +212,7 @@ object M3MultiGraphCard : CardType {
                 val id = M3.str(r, if (cls == "humidity") "humidity_entity" else "temperature_entity") ?: M3.str(r, "entity") ?: return@mapNotNull null
                 Entry(id, M3.str(r, "name"), M3.color(r.opt("color"))) }.takeIf { it.isNotEmpty() }
         var discovered: List<Entry> = emptyList()
+        var searching = manual == null  // ab 3.3.6b8 (HA-Panel#70): bis die Suche fertig ist kein „keine Entitäten“
         fun entries(): List<Entry> = manual ?: discovered
 
         fun nameOf(e: Entry): String {
@@ -385,6 +386,7 @@ object M3MultiGraphCard : CardType {
             var hi = -1
             rs.forEachIndexed { i, r -> if (!r.foreign && r.live != null && (hi < 0 || r.live > rs[hi].live!!)) hi = i }
             val subtitle = when { card.optBoolean("show_subtitle", true).not() -> ""
+                rs.isEmpty() && searching -> ""
                 rs.isEmpty() -> M3.t(ctx, "multigraph_no_entities")
                 hi >= 0 -> classText("highest").replace("{name}", rs[hi].name)
                 else -> M3.t(ctx, "multigraph_no_data") }
@@ -448,7 +450,7 @@ object M3MultiGraphCard : CardType {
         fun bindAll() { for (e in entries()) if (bound.add(e.id)) p.bind(e.id) { appendLiveAll(); render(); ensure() } }
         M3.str(card, "summary_entity")?.let { p.bind(it) { render() } }
         if (manual == null) discover(p, f, cls, card) { list ->
-            discovered = list.map { Entry(it.first, it.second, null) }
+            discovered = list.map { Entry(it.first, it.second, null) }; searching = false
             bindAll(); ensure(); render()
         }
         bindAll()
@@ -461,18 +463,22 @@ object M3MultiGraphCard : CardType {
     /** Sensoren in Zustandsreihenfolge (get_states), je Klasse; 10 min geteilt. Lokal liegen nur abonnierte Zustände. */
     class Cand(val id: String, val state: String, val measurement: Boolean, val friendly: String)
     private var statesCache: Pair<Long, JSONArray>? = null
-    private val statesWaiting = ArrayList<(JSONArray?) -> Unit>()
+    /** ab HA-Panel#70: eine laufende get_states-Anfrage für alle Karten; nach STATES_TIMEOUT_MS ohne Antwort wieder frei. */
+    internal val statesWaiters = SharedRequest<JSONArray?>()
+    const val STATES_TIMEOUT_MS = 15_000L
+    private val mainHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
     fun allStates(p: Panel, cb: (JSONArray?) -> Unit) {
         statesCache?.takeIf { System.currentTimeMillis() - it.first < 10 * 60_000L }?.let { cb(it.second); return }
         val c = p.client?.takeIf { it.ready } ?: run { cb(null); return }
-        synchronized(statesWaiting) { statesWaiting += cb; if (statesWaiting.size > 1) return }
+        val gen = statesWaiters.join(cb) ?: return
         val rid = c.request(JSONObject().put("type", "get_states")) { ok, msg ->
             val a = if (ok) msg.optJSONArray("result") else null
             if (a != null) statesCache = System.currentTimeMillis() to a
-            val l = synchronized(statesWaiting) { statesWaiting.toList().also { statesWaiting.clear() } }
-            l.forEach { it(a) }
+            statesWaiters.finish(gen, a)
         }
-        if (rid < 0) { val l = synchronized(statesWaiting) { statesWaiting.toList().also { statesWaiting.clear() } }; l.forEach { it(null) } }
+        if (rid < 0) statesWaiters.finish(gen, null)
+        // Antwort bleibt aus (Verbindung weg, Anfrage verloren): Warteliste mit null freigeben, Karten versuchen es erneut
+        else mainHandler.postDelayed({ statesWaiters.finish(gen, null) }, STATES_TIMEOUT_MS)
     }
 
     val TIER = listOf(
