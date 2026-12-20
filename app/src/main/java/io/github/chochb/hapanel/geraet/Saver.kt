@@ -89,7 +89,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
 
     /** Entität unter dem Finger (Bildschirmkoordinaten), sonst null. */
     fun targetAt(x: Float, y: Float): String? {
-        music?.takeIf { it.isShown }?.buttonAt(x, y)?.let { return "music:$it" }
+        music?.takeIf { it.isShown }?.let { m -> m.buttonAt(x, y)?.let { return "music:$it" }; m.entityAt(x, y)?.let { return it } }
         val loc = IntArray(2)
         for ((v, id) in targets) {
             if (!v.isShown) continue
@@ -553,7 +553,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         }
         // ab 3.3.6rc4: Inhalt (Titel/Künstler/Album/App) und Cover wie in der Schoner-Karte „Wiedergabe“
         val mc = cfg.optJSONArray("media_content")?.let { j -> (0 until j.length()).map { j.optString(it) } }?.toSet() ?: setOf("title", "artist")
-        m.background(cfg.optString("music_bg", "cover"), cfg.optInt("music_glass", 40), cfg.optBoolean("music_no_cover_photo"))
+        m.background(cfg.optString("music_bg", "cover"), cfg.optInt("music_glass", 40), cfg.optBoolean("music_no_cover_photo"), cfg.optInt("music_photo_tint", 0))
         m.bind(id, st, mc, cfg.optBoolean("media_cover", true)) { eid, key -> a.panel.call(SaverMusic.service(key), JSONObject().put("entity_id", eid)) }
         // ab 3.3.6rc4: eigene Uhrzeit für jede Uhr-Art (analog/gezeichnet hatten keinen Text → Kopf ohne Uhr)
         val tz = android.icu.util.TimeZone.getTimeZone(HaTime.zone().id)

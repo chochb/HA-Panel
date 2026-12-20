@@ -3,11 +3,31 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.8b4
+
+Beta. Works with integration 3.1.2 and later; the new setting is in integration 3.1.7b4.
+
+- **Tap on “Now playing”**: tapping the cover or the title/artist/album/app text opens the player like the media row of the screensaver (setting *Tap on music*: card pop-up, page or more info). Tapping anywhere else still ends the screensaver.
+- **Photo background with cover colours**: with the photo background, the colour gradient from the cover can now be laid over the photo as well, with its own opacity in percent (*Cover gradient*, 0 % = off).
+- **Smooth cover change**: a new cover and the background gradient fade over instead of switching abruptly.
+
+## 3.3.8b3
+
+Beta. Works with integration 3.1.2 and later; the preview needs integration 3.1.7b1 or later.
+
+- **Screensaver preview while the screensaver runs**: the preview is always built in its own invisible instance, so the chosen content, photos, weather and time of day apply while the screensaver is running, too; the running screensaver stays untouched.
+
 ## 3.3.8b2
 
 Beta. Works with integration 3.1.2 and later; the setting is in integration 3.1.7b2.
 
 - **“Now playing” only for certain apps**: with *Only for apps* the view (and turning the screensaver on by itself) only reacts while one of the chosen apps runs on the player – e.g. Apple Music or Spotify on an Apple TV, but not YouTube.
+
+## 3.3.8b1
+
+Beta. Works with integration 3.1.2 and later; the preview needs integration 3.1.7b1.
+
+- **Screensaver preview for the settings page**: the display builds the screensaver invisibly with its own settings and optional overrides (content, photo source, weather, time of day, Now playing) and sends it as an image to *Screensaver › Preview* in the integration.
 
 ## 3.3.7
 

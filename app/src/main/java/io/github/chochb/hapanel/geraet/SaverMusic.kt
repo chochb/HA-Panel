@@ -2,7 +2,9 @@ package io.github.chochb.hapanel
 
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.TransitionDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -25,7 +27,11 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
     private val bg = View(a).apply { setBackgroundColor(BG) }
     // ab 3.3.7b2: Hintergrund wahlweise das Schoner-Foto samt Wetteranimation/Glas darunter, abgedunkelt per Regler
     private val glass = View(a).apply { setBackgroundColor(Color.BLACK); visibility = GONE }
-    private val cover = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setBackgroundColor(0x33FFFFFF) }
+    private val cover = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+    // ab 3.3.8b3: Coverwechsel blendet über – das alte Cover bleibt darunter stehen, bis das neue eingeblendet ist
+    private val coverOld = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+    private val coverBox = FrameLayout(a).apply { setBackgroundColor(0x33FFFFFF) }
+    private lateinit var info: LinearLayout
     // ab 3.3.7b2: Schrift, Cover und Tasten größer (Uhr/Wetter waren am X2 kaum lesbar)
     private val title = text(minDim * 0.085f, Color.WHITE, bold = true)
     private val artist = text(minDim * 0.06f, 0xE6FFFFFF.toInt())
@@ -54,12 +60,13 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
         val dm = a.resources.displayMetrics
         val ratio = maxOf(dm.widthPixels, dm.heightPixels) / minDim
         val coverSize = (minDim * (if (land) 0.68f else (ratio - 1.02f).coerceIn(0.45f, 0.78f))).toInt()
-        cover.clipToOutline = true
-        cover.outlineProvider = object : android.view.ViewOutlineProvider() {
+        coverBox.clipToOutline = true
+        coverBox.outlineProvider = object : android.view.ViewOutlineProvider() {
             override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, minDim * 0.03f) }
         }
-        cover.elevation = minDim * 0.02f
-        val info = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = if (land) Gravity.START else Gravity.CENTER_HORIZONTAL }
+        coverBox.elevation = minDim * 0.02f
+        coverBox.addView(coverOld, LayoutParams(-1, -1)); coverBox.addView(cover, LayoutParams(-1, -1))
+        info = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = if (land) Gravity.START else Gravity.CENTER_HORIZONTAL }
         for (t in listOf(title, artist, album, app)) { t.maxLines = 2; t.ellipsize = android.text.TextUtils.TruncateAt.END; if (!land) t.gravity = Gravity.CENTER }
         info.addView(title); info.addView(artist, lp(minDim * 0.01f)); info.addView(album, lp(minDim * 0.005f)); info.addView(app, lp(minDim * 0.005f))
         barBg.background = GradientDrawable().apply { cornerRadius = minDim; setColor(0x40FFFFFF) }
@@ -79,7 +86,7 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
             gravity = Gravity.CENTER
             // oben Platz für Uhr/Wetter
             setPadding(pad, pad + (minDim * 0.1f).toInt(), pad, pad)
-            addView(cover, LinearLayout.LayoutParams(coverSize, coverSize))
+            addView(coverBox, LinearLayout.LayoutParams(coverSize, coverSize))
             addView(info, if (land) LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = pad }
                 else LinearLayout.LayoutParams(-1, -2).apply { topMargin = pad })
         }
@@ -113,17 +120,21 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
      * Hintergrund: [mode] "cover" = Farbverlauf aus dem Cover, "photo" = Foto/Wetteranimation des Schoners scheint durch,
      * [glassPct] 0–90 = Abdunkelung der Glasscheibe darüber.
      */
-    fun background(mode: String, glassPct: Int, noCoverPhoto: Boolean = false) {
-        bgMode = mode; bgFallback = noCoverPhoto
+    fun background(mode: String, glassPct: Int, noCoverPhoto: Boolean = false, tintPct: Int = 0) {
+        bgMode = mode; bgFallback = noCoverPhoto; bgTint = tintPct.coerceIn(0, 100)
         glass.alpha = glassPct.coerceIn(0, 90) / 100f
         applyBg()
     }
 
     // ab 3.3.7b5: „Ohne Cover: Schoner-Foto“ – kein (ladbares) Cover → Foto/Wetter hinter Glas statt dunklem Grund
     private var bgMode = "cover"; private var bgFallback = false; private var coverOk = false
+    // ab 3.3.8b3: beim Foto-Hintergrund zusätzlich der Cover-Farbverlauf darüber, Deckkraft 0–100 % (music_photo_tint)
+    private var bgTint = 0
     private fun applyBg() {
         val photo = bgMode == "photo" || (bgFallback && !coverOk)
-        bg.visibility = if (photo) GONE else VISIBLE
+        val tinted = photo && coverOk && bgTint > 0
+        bg.visibility = if (!photo || tinted) VISIBLE else GONE
+        bg.alpha = if (photo) bgTint / 100f else 1f
         glass.visibility = if (photo) VISIBLE else GONE
     }
 
@@ -174,11 +185,26 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
         posAt = WeatherMoreInfo.parseIso(at.optString("media_position_updated_at"))?.time ?: 0L
         val p = if (!showCover) null else (at.optString("entity_picture_local").ifEmpty { at.optString("entity_picture") }).takeIf { it.isNotEmpty() && it != "null" }
         // ab 3.3.6rc4: ohne Bild keine leere Cover-Fläche
-        cover.visibility = if (p != null) VISIBLE else GONE
+        coverBox.visibility = if (p != null) VISIBLE else GONE
         if (p != pic) {
-            pic = p; coverOk = false; applyBg()
-            if (p == null) { cover.setImageDrawable(null); bg.background = null; bg.setBackgroundColor(BG) }
-            else Images.load(p, cover, cover.layoutParams.width.coerceAtLeast(128)) { ok -> if (pic == p) { coverOk = ok; if (ok) tint(); applyBg() } }
+            // auch beim Wechsel des Players (pic wurde dann zurückgesetzt) überblenden, solange ein Cover zu sehen war
+            val had = cover.drawable != null
+            pic = p
+            if (p == null) { coverOk = false; applyBg(); cover.setImageDrawable(null); coverOld.setImageDrawable(null); fadeBg(ColorDrawable(BG)) }
+            else {
+                // altes Cover bleibt sichtbar (coverOld), das neue blendet nach dem Laden darüber ein
+                cover.animate().cancel()
+                if (had) { coverOld.setImageDrawable(cover.drawable); cover.alpha = 0f } else coverOld.setImageDrawable(null)
+                Images.load(p, cover, coverBox.layoutParams.width.coerceAtLeast(128)) { ok ->
+                    if (pic != p) return@load
+                    val was = coverOk
+                    coverOk = ok
+                    if (ok) tint() else if (was) fadeBg(ColorDrawable(BG))
+                    applyBg()
+                    if (had) cover.animate().alpha(1f).setDuration(FADE_MS).withEndAction { if (pic == p) coverOld.setImageDrawable(null) }.start()
+                    else cover.alpha = 1f
+                }
+            }
         }
         tick()
     }
@@ -191,7 +217,16 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
         hsv[1] = (hsv[1] * 1.1f).coerceAtMost(0.8f); hsv[2] = hsv[2].coerceIn(0.25f, 0.42f)
         val top = Color.HSVToColor(hsv)
         hsv[2] = 0.08f
-        bg.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, Color.HSVToColor(hsv)))
+        fadeBg(GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, Color.HSVToColor(hsv))))
+    }
+
+    /** ab 3.3.8b3: Hintergrund weich vom alten zum neuen Verlauf überblenden statt schlagartig. */
+    private fun fadeBg(next: android.graphics.drawable.Drawable) {
+        val old = (bg.background as? TransitionDrawable)?.getDrawable(1) ?: bg.background
+        if (old == null || !bg.isShown) { bg.background = next; return }
+        val t = TransitionDrawable(arrayOf(old, next)).apply { isCrossFadeEnabled = true }
+        bg.background = t
+        t.startTransition(FADE_MS.toInt())
     }
 
     /** Fortschritt je Sekunde (vom Schoner-Takt). */
@@ -203,6 +238,21 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
         barBg.visibility = if (dur > 0) VISIBLE else INVISIBLE
         val w = barBg.width
         if (w > 0) bar.layoutParams = (bar.layoutParams as LayoutParams).apply { width = if (dur > 0) (w * (cur / dur)).toInt().coerceIn(0, w) else 0 }
+    }
+
+    /**
+     * ab 3.3.8b3: Tippen auf Cover oder Titel/Künstler/Album/App öffnet wie die Medienzeile des Schoners das Pop-up
+     * der Wiedergabe-Entität (Einstellung „Tippen auf Musik“); null = außerhalb, dann bleibt es beim Schoner-Verhalten.
+     */
+    fun entityAt(x: Float, y: Float): String? {
+        val id = entity ?: return null
+        val loc = IntArray(2)
+        fun hit(v: View): Boolean {
+            if (!v.isShown || v.width == 0) return false
+            v.getLocationOnScreen(loc)
+            return x >= loc[0] && x <= loc[0] + v.width && y >= loc[1] && y <= loc[1] + v.height
+        }
+        return id.takeIf { hit(coverBox) || listOf(title, artist, album, app).any { hit(it) } }
     }
 
     /** Bildschirmfläche der Taste unter (x, y) oder null. */
@@ -226,6 +276,7 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
         }
         val POSITIONS = listOf("top_start", "top_center", "top_end", "bottom_start", "bottom_center", "bottom_end")
         private const val BG = 0xFF181818.toInt()
+        private const val FADE_MS = 700L
         fun service(key: String) = when (key) { "previous" -> "media_player.media_previous_track"; "next" -> "media_player.media_next_track"; else -> "media_player.media_play_pause" }
     }
 }
