@@ -46,10 +46,11 @@ object M3LightsOverviewCard : CardType {
         val offColor = M3.color(card.opt("off_color")) ?: M3.OFF
         val accent = M3.color(card.opt("accent_color")) ?: onColor
         val drag = HashMap<String, Int>()
-        val incS = strs(card, "include_state"); val excS = strs(card, "exclude_state") ?: emptyList()
+        val incS = strs(card, "include_state")?.takeIf { it.isNotEmpty() };  // leer = kein Filter (HA-Panel#70)
+        val excS = strs(card, "exclude_state") ?: emptyList()
         val tf = card.optJSONObject("toggle_filter")
         fun showState(id: String) = p.state(id)?.state.let { (incS == null || it in incS) && it !in excS }
-        fun toggleState(id: String): Boolean { val st = p.state(id)?.state; val i = tf?.let { strs(it, "include_state") }; val e = tf?.let { strs(it, "exclude_state") } ?: emptyList()
+        fun toggleState(id: String): Boolean { val st = p.state(id)?.state; val i = tf?.let { strs(it, "include_state") }?.takeIf { it.isNotEmpty() }; val e = tf?.let { strs(it, "exclude_state") } ?: emptyList()
             return (i == null || st in i) && st !in e }
 
         fun discover(onDone: () -> Unit) {

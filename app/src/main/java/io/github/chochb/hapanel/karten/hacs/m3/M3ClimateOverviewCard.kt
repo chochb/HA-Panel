@@ -184,7 +184,8 @@ object M3ClimateOverviewCard : CardType {
                 Src(r.key, r.name, r.icon, r.areaId, null, if (useC) r.climate else r.temp, if (useC) "current_temperature" else null, r.hum ?: r.climate,
                     if (r.hum != null) null else "current_humidity", if (mode == "temperature") r.temp else r.climate ?: r.temp, r.climate)
             }
-            val incS = card.optJSONArray("include_state")?.let { a -> (0 until a.length()).map { a.optString(it) } }
+            // leere Liste = kein Filter (Karteneditor schreibt include_state: [], HA-Panel#70)
+            val incS = card.optJSONArray("include_state")?.let { a -> (0 until a.length()).map { a.optString(it) } }?.takeIf { it.isNotEmpty() }
             val excS = card.optJSONArray("exclude_state")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
             return src.filter { s -> val st = p.state(s.tempE ?: s.tapE ?: "")?.state; (incS == null || st in incS) && st !in excS }.mapNotNull { r ->
                 val entity = r.tempE ?: r.tapE ?: return@mapNotNull null
