@@ -124,6 +124,7 @@ object FeatureRegistry {
         AreaControlsFeature,
         TimeSetFeature,
         TimerProgressFeature,
+        SpookActionButtonsFeature,
     )
 
     private val byType: Map<String, FeatureType> = buildMap {

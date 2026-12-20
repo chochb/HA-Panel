@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.7b3
+
+Beta. Works with integration 3.1.2 and later.
+
+- **Spook action buttons** (#73): the tile feature `custom:spook-action-buttons-feature` from Spook is drawn natively. Each button has an icon and/or label and its own tap action, optionally with a confirmation; a button with its own entity lights up in that entity's state colour. Works on tile, area and thermostat cards.
+
 ## 3.3.7b1
 
 Beta. Works with integration 3.1.2 and later.

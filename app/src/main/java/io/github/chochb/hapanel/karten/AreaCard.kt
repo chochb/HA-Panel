@@ -131,7 +131,12 @@ object AreaCard : CardType {
             val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; if (inline(card)) setPadding(0, 0, ctx.dpi(10), 0) else setPadding(ctx.dpi(12), 0, ctx.dpi(12), ctx.dpi(12)) }
             for (i in 0 until fs.length()) {
                 val f = fs.optJSONObject(i) ?: continue
-                val fv = (if (f.optString("type") == "area-controls") AreaControlsFeature.build(f, area, exclude, p, inline(card), card.optJSONObject("hp")?.optJSONObject("controls")) else null) ?: continue
+                // ab 3.3.7b3 (#73): Spook-Aktionsknöpfe auch hier (ohne Karten-Entität)
+                val fv = (when (f.optString("type")) {
+                    "area-controls" -> AreaControlsFeature.build(f, area, exclude, p, inline(card), card.optJSONObject("hp")?.optJSONObject("controls"))
+                    SpookActionButtonsFeature.TYPE -> SpookActionButtonsFeature.create(FeatureCtx(f, "", p, null, null))
+                    else -> null
+                }) ?: continue
                 col.addView(fv, LinearLayout.LayoutParams(MATCH, ctx.dpi(42)).apply { if (col.childCount > 0) topMargin = ctx.dpi(12) })
             }
             if (col.childCount > 0) bottom.addView(col, if (inline(card)) LinearLayout.LayoutParams(WRAP, WRAP).apply { gravity = Gravity.CENTER_VERTICAL } else LinearLayout.LayoutParams(MATCH, WRAP))
