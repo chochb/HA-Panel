@@ -3,6 +3,28 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.7
+
+Stable release of 3.3.7b1–3.3.7b5. Works with integration 3.1.2 and later; the settings for the new screensaver options are in integration 3.1.6.
+
+### New features
+
+- **Spook action buttons** ([#73](https://github.com/chochb/HA-Panel/issues/73)): the tile feature `custom:spook-action-buttons-feature` from Spook is drawn natively. Each button has an icon and/or label and its own tap action, optionally with a confirmation; a button with its own entity lights up in that entity's state colour. Works on tile, area and thermostat cards.
+- **M3 Cards 2.20 options**: group card `columns` (up to six cards side by side); cover and mini cover card `set_on_release` (the slider sends the position once, when it is let go); appliance card `show_status_line`/`status_line` and `show_status_chip`/`status_chip`; multi graph `chip_unit: full` and every chip shows its own sensor's unit; solar battery card compact `layout: row | tile | pill` with `expand_on_tap`.
+- **“Now playing” background of your choice**: *Cover colour* (a calm gradient from the cover's colour) or *Screensaver photo* – the screensaver's photo and weather animation behind a pane of glass, darkened 0–90 %. With *Cover colour*, *Without cover: screensaver photo* uses the photo whenever the playback has no cover.
+- **“Now playing” clock and weather placed freely**: each top or bottom, left, centre or right; the same position stacks them.
+
+### Improvements
+
+- **“Now playing” easier to read**: clock, weather, cover, title, artist and buttons are larger (the clock and weather were hard to read on the X2), the cover fills more of a portrait display.
+- **German time with “Uhr”** in “Now playing” (“11:15 Uhr”, 24 h).
+
+### Bug fixes
+
+- **M3 climate and lights overview empty** ([#70](https://github.com/chochb/HA-Panel/issues/70)): an empty `include_state: []` (as the card editor writes it) no longer hides every room.
+- **Screensaver weather line broke word by word** in narrow columns (X1 with large font, [Int#58](https://github.com/chochb/HA-Panel-Integration/issues/58)): it now wraps only between the values and uses a smaller font for a value that does not fit; the digital clock shrinks instead of being cut off.
+- **“Now playing” background** showed the enlarged, sharp cover instead of a calm background.
+
 ## 3.3.7b3
 
 Beta. Works with integration 3.1.2 and later.
