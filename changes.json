@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "3.3.8b2", "date": "2026-12-20", "kind": "app", "type": "screensaver-music", "text": "Now playing only for certain apps: saver cfg music_apps (matched case-insensitively against app_name, source or app_id of the player; empty = any playback), also for auto-on; integration 3.1.7b2"},
     {"version": "3.3.7", "date": "2026-12-20", "kind": "app", "type": "release", "text": "Stable release of 3.3.7b1-3.3.7b5"},
     {"version": "3.3.7b5", "date": "2026-12-20", "kind": "app", "type": "screensaver-music", "text": "Now playing: music_no_cover_photo – without a (loadable) cover the screensaver photo and weather animation show behind the glass instead of the dark background"},
     {"version": "3.3.7b5", "date": "2026-12-20", "kind": "app", "type": "screensaver-music", "text": "Now playing: clock and weather on separate lines, each placed on its own (music_clock_pos / music_weather_pos: top or bottom, left/centre/right; same position = stacked)"},

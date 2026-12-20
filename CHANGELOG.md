@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.8b2
+
+Beta. Works with integration 3.1.2 and later; the setting is in integration 3.1.7b2.
+
+- **“Now playing” only for certain apps**: with *Only for apps* the view (and turning the screensaver on by itself) only reacts while one of the chosen apps runs on the player – e.g. Apple Music or Spotify on an Apple TV, but not YouTube.
+
 ## 3.3.7
 
 Stable release of 3.3.7b1–3.3.7b5. Works with integration 3.1.2 and later; the settings for the new screensaver options are in integration 3.1.6.

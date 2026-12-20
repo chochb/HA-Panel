@@ -217,6 +217,13 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
     }
 
     companion object {
+        /** ab 3.3.8b2: läuft eine der [apps] (Groß-/Kleinschreibung egal) laut app_name, source oder app_id? Leer = ja. */
+        fun appMatches(apps: List<String>, attrs: JSONObject): Boolean {
+            val want = apps.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+            if (want.isEmpty()) return true
+            val have = listOf("app_name", "source", "app_id").map { attrs.optString(it).trim().lowercase() }.filter { it.isNotEmpty() && it != "null" }
+            return have.any { it in want }
+        }
         val POSITIONS = listOf("top_start", "top_center", "top_end", "bottom_start", "bottom_center", "bottom_end")
         private const val BG = 0xFF181818.toInt()
         fun service(key: String) = when (key) { "previous" -> "media_player.media_previous_track"; "next" -> "media_player.media_next_track"; else -> "media_player.media_play_pause" }

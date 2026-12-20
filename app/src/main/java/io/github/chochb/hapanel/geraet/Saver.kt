@@ -106,6 +106,11 @@ object Saver {
         val sel = cfg.optJSONArray("music_entities")?.let { m -> (0 until m.length()).map { m.optString(it) } }.orEmpty().filter { it in all }
         return sel.ifEmpty { all }
     }
+    /** ab 3.3.8b2: nur bei bestimmten Apps (cfg music_apps; app_name, source oder app_id des Players; leer = jede Wiedergabe). */
+    private fun musicApp(st: EntityState?): Boolean {
+        val apps = cfg.optJSONArray("music_apps")?.let { m -> (0 until m.length()).map { m.optString(it) } }.orEmpty()
+        return st != null && SaverMusic.appMatches(apps, st.attrs)
+    }
     /** ab 3.3.6rc4: Datum ganz aus (cfg date=false) gilt auch für das Datum in der Uhr und in den gezeichneten Uhren. */
     private fun dateOn(): Boolean = cfg.optBoolean("date", true)
     // Automatisch ein (cfg music_auto): Wiedergabe-Entitäten des Schoners beobachten, beim Start der Wiedergabe den Schoner zeigen
@@ -121,7 +126,7 @@ object Saver {
         for ((id, tok) in autoWatched.entries.toList()) if (id !in want) { c?.unsubscribe(tok); autoWatched.remove(id) }
         if (c == null || want.isEmpty()) { autoPlaying = false; return }
         for (id in want) if (id !in autoWatched) c.watch(id) {}.takeIf { it >= 0 }?.let { autoWatched[id] = it }
-        val playing = a.panelReady && want.any { a.panel.state(it)?.state == "playing" }
+        val playing = a.panelReady && want.any { a.panel.state(it)?.let { st -> st.state == "playing" && musicApp(st) } == true }
         // nur beim Start der Wiedergabe, bei eingeschaltetem Bildschirm und ohne Berührung in den letzten 10 s
         if (playing && !autoPlaying && Screen.on && !Screen.saverShown && Screen.idleMs() > 10_000L) Screen.showSaver("Musik")
         autoPlaying = playing
@@ -523,8 +528,8 @@ object Saver {
         val r = root ?: return
         val ids = if (cfg.optBoolean("music_view")) musicIds() else emptyList()
         val cur = music?.entity
-        val id = ids.firstOrNull { a.panel.state(it)?.state == "playing" }
-            ?: cur?.takeIf { it in ids && a.panel.state(it)?.state == "paused" }
+        val id = ids.firstOrNull { a.panel.state(it)?.let { st -> st.state == "playing" && musicApp(st) } == true }
+            ?: cur?.takeIf { it in ids && a.panel.state(it)?.let { st -> st.state == "paused" && musicApp(st) } == true }
         if (id == null) {
             music?.let { r.removeView(it); music = null; content?.visibility = View.VISIBLE; scrim?.visibility = View.VISIBLE }
             return
