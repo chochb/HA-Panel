@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.7b1
+
+Beta. Works with integration 3.1.2 and later.
+
+- **M3 Cards 2.20 options**: group card `columns` (cards side by side, up to six to a row); cover card and mini cover card `set_on_release` (the slider sends the position once, when it is let go); appliance card `show_status_line`/`status_line` and `show_status_chip`/`status_chip` (leave out the line under the name or the pill, or give them your own text, a template included); multi graph `chip_unit: full` ("21.4 °C" instead of "21.4°"), and every chip now shows its own sensor's unit ("699 W" instead of "699°" on a card without `device_class`); solar battery card compact `layout: row | tile | pill` with `expand_on_tap`.
+
 ## 3.3.6
 
 Stable release of 3.3.6b1–3.3.6rc4. Works with integration 3.1.2 and later; the settings for the new features are in integration 3.1.5.

@@ -14,7 +14,7 @@ import org.json.JSONObject
  */
 object M3ApplianceCard : CardType {
     override val types = setOf("custom:m3-appliance-card")
-    override val specs = mapOf("custom:m3-appliance-card" to """{"keys": ["accent_color", "accent_opacity", "active_fill", "animation", "attribute", "buttons", "buttons[]", "card_background", "card_version", "cards", "chip_style", "chips", "chips[]", "collapse_blocks", "collapse_memory", "collapse_state_entity", "collapsible", "corners", "default_collapsed", "detail_mode", "detail_options", "done_states", "entity", "finish_action", "finish_label", "fold_when_idle", "glass_background", "icon", "idle_states", "layout", "name", "name_wrap", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_on_start", "notify_service", "notify_start_message", "notify_time", "notify_title", "notify_weekday", "popup", "progress", "progress.color", "progress.done_at_full", "progress.label", "progress.percentage_entity", "progress.remaining_entity", "radius", "scroll_duration", "scroll_on_expand", "secondary_text_color", "selects", "selects[]", "shape_by_state", "show_end_time", "sliders", "sliders[]", "states", "tap_action", "text_color", "tile_appearance", "unavailable_style", "wave_style"]}""")
+    override val specs = mapOf("custom:m3-appliance-card" to """{"keys": ["accent_color", "accent_opacity", "active_fill", "animation", "attribute", "buttons", "buttons[]", "card_background", "card_version", "cards", "chip_style", "chips", "chips[]", "collapse_blocks", "collapse_memory", "collapse_state_entity", "collapsible", "corners", "default_collapsed", "detail_mode", "detail_options", "done_states", "entity", "finish_action", "finish_label", "fold_when_idle", "glass_background", "icon", "idle_states", "layout", "name", "name_wrap", "notify_automation_id", "notify_enabled", "notify_message", "notify_mode", "notify_on_start", "notify_service", "notify_start_message", "notify_time", "notify_title", "notify_weekday", "popup", "progress", "progress.color", "progress.done_at_full", "progress.label", "progress.percentage_entity", "progress.remaining_entity", "radius", "scroll_duration", "scroll_on_expand", "secondary_text_color", "selects", "selects[]", "shape_by_state", "show_end_time", "show_status_chip", "show_status_line", "sliders", "sliders[]", "states", "status_chip", "status_line", "tap_action", "text_color", "tile_appearance", "unavailable_style", "wave_style"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -106,6 +106,9 @@ object M3ApplianceCard : CardType {
 
         lateinit var render: () -> Unit
         val wave = M3VacuumCard.WaveBar(ctx)
+        val noChip = card.optBoolean("show_status_chip", true) == false
+        val own = HashMap<String, String>()
+        var ready = false
         render = render@{
             f.removeAllViews()
             val st = main?.let { p.state(it) }
@@ -131,7 +134,9 @@ object M3ApplianceCard : CardType {
             val head = M3Header(ctx)
             val sub = when { phase == "done" && !unavailable -> since(((st?.attrs?.optString("finished_at")?.let { HaTime.parseMs(it) }) ?: (st!!.lc * 1000).toLong()), "appliance_done_since_m", "appliance_done_since_h")
                 phase == "ready" -> st?.let { since((it.lc * 1000).toLong(), "appliance_since_m", "appliance_since_h") } ?: ""; else -> subtitle }
-            head.bind(r?.let { M3.str(it, "icon") } ?: M3.str(card, "icon") ?: "mdi:washing-machine", accent, 20f, name, sub, wrap = M3.bool(card, "name_wrap", false))
+            // show_status_line / status_line (2.20, #183): Zeile weglassen oder eigener Text (auch Vorlage), in jeder Phase
+            val line = if (card.optBoolean("show_status_line", true) == false) "" else own["status_line"]?.ifEmpty { null } ?: sub
+            head.bind(r?.let { M3.str(it, "icon") } ?: M3.str(card, "icon") ?: "mdi:washing-machine", accent, 20f, name, line, wrap = M3.bool(card, "name_wrap", false))
             val pillBg = M3.tint(accent, 20f)
             fun pill(icon: String, text: String, neutral: Boolean = false) = LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(8), 0, ctx.dpi(10), 0)
                 val bg = if (neutral) M3.tint(C.TEXT, 10f) else pillBg; val fg = if (neutral) C.TEXT else M3.ink(accent, pillBg); background = M3.rounded(bg, 15f, ctx)
@@ -143,8 +148,9 @@ object M3ApplianceCard : CardType {
                     val remSt = card.optJSONObject("progress")?.let { M3.str(it, "remaining_entity") }?.let { p.state(it) }
                     val end = if (card.optBoolean("show_end_time", true)) remSt?.let { remainingMinutes(it.state, it.attrs, System.currentTimeMillis()) }?.let { System.currentTimeMillis() + (it * 60000).toLong() } else null
                     addView(M3.text(ctx, 10f, 400).apply { alpha = 0.7f; text = end?.let { e -> t("appliance_done_at").replace("{time}", M3.hm(e, card, ctx)) } ?: t("appliance_remaining") }) }) }
-                "done" -> head.right.addView(pill("mdi:check", t("appliance_done")), LinearLayout.LayoutParams(-2, ctx.dpi(30)))
-                else -> head.right.addView(pill(if (unavailable) "mdi:lan-disconnect" else "mdi:power-standby", subtitle, unavailable), LinearLayout.LayoutParams(-2, ctx.dpi(30)))
+                // show_status_chip / status_chip (2.20, #184): Pille weglassen oder eigener Text (auch Vorlage)
+                "done" -> if (noChip) Unit else head.right.addView(pill("mdi:check", own["status_chip"]?.ifEmpty { null } ?: t("appliance_done")), LinearLayout.LayoutParams(-2, ctx.dpi(30)))
+                else -> if (noChip) Unit else head.right.addView(pill(if (unavailable) "mdi:lan-disconnect" else "mdi:power-standby", own["status_chip"]?.ifEmpty { null } ?: subtitle, unavailable), LinearLayout.LayoutParams(-2, ctx.dpi(30)))
             }
             // ohne tap_action: eigenes popup, falls konfiguriert, sonst Details
             val ta = card.optJSONObject("tap_action") ?: if (card.optJSONObject("popup")?.has("content") == true) JSONObject().put("action", "popup") else if (tile) null else JSONObject().put("action", "more-info")
@@ -228,6 +234,10 @@ object M3ApplianceCard : CardType {
         f.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) { f.removeCallbacks(tick); f.postDelayed(tick, 60_000) }
             override fun onViewDetachedFromWindow(v: View) { f.removeCallbacks(tick) } })
+        for (k in listOf("status_line", "status_chip")) M3.str(card, k)?.let { tpl ->
+            if (!TemplateText.isTemplate(tpl)) own[k] = tpl
+            else Templates.render(p, tpl, Templates.mushVars(card, main)) { r -> own[k] = r.trim(); if (ready) f.post { render() } } }
+        ready = true
         render()
         return f
     }

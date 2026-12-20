@@ -37,7 +37,7 @@ import kotlin.math.roundToInt
  */
 object M3MultiGraphCard : CardType {
     override val types = setOf("custom:m3-multi-graph-card")
-    override val specs = mapOf("custom:m3-multi-graph-card" to """{"keys": ["accent_color", "animation", "auto_discover", "card_background", "card_version", "corners", "decimals", "default_focus", "default_range", "detail_mode", "device_class", "entities", "exclude_area", "exclude_entities", "exclude_floor", "exclude_labels", "exclude_state", "glass_background", "grid_lines", "haptics", "height", "icon", "include_area", "include_entities", "include_floor", "include_labels", "include_state", "name", "name_strip", "palette", "radius", "ranges", "rooms", "secondary_text_color", "show_axis", "show_chip_values", "show_chips", "show_extremes", "show_focus_range", "show_header", "show_now_marker", "show_ranges", "show_subtitle", "show_y_labels", "sort", "summary", "summary_entity", "summary_name", "text_color", "y_ticks"]}""")
+    override val specs = mapOf("custom:m3-multi-graph-card" to """{"keys": ["accent_color", "animation", "auto_discover", "card_background", "card_version", "chip_unit", "corners", "decimals", "default_focus", "default_range", "detail_mode", "device_class", "entities", "exclude_area", "exclude_entities", "exclude_floor", "exclude_labels", "exclude_state", "glass_background", "grid_lines", "haptics", "height", "icon", "include_area", "include_entities", "include_floor", "include_labels", "include_state", "name", "name_strip", "palette", "radius", "ranges", "rooms", "secondary_text_color", "show_axis", "show_chip_values", "show_chips", "show_extremes", "show_focus_range", "show_header", "show_now_marker", "show_ranges", "show_subtitle", "show_y_labels", "sort", "summary", "summary_entity", "summary_name", "text_color", "y_ticks"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -193,7 +193,14 @@ object M3MultiGraphCard : CardType {
         val fmt = java.text.NumberFormat.getNumberInstance(I18n.locale).apply { minimumFractionDigits = decimals; maximumFractionDigits = decimals }
         fun num(v: Double): String = fmt.format(if (abs(v) < 0.5 * 10.0.pow(-decimals)) 0.0 else v)
         var unit = ""
-        fun short(v: Double) = if (cls == "temperature") "${num(v)}°" else if (unit.isNotEmpty()) "${num(v)} $unit" else num(v)
+        // shared/multi-graph.ts shortValue (2.20, #180): jeder Chip in der Einheit seines Sensors, Grad nur bei °-Einheit
+        // (ohne Einheit nach device_class); chip_unit: full schreibt „21,4 °C“, Achse und Hoch/Tief bleiben kurz
+        val fullUnit = card.optString("chip_unit") == "full"
+        fun short(v: Double, u: String = unit, axis: Boolean = false): String {
+            val deg = if (u.isNotEmpty()) u.startsWith("°") else cls == "temperature"
+            if (deg && (axis || !fullUnit || u.isEmpty())) return "${num(v)}°"
+            return if (u.isNotEmpty()) "${num(v)} $u" else num(v)
+        }
         fun classText(kind: String): String {
             val own = mapOf("temperature" to mapOf("title" to "multigraph_title", "highest" to "multigraph_warmest"),
                 "humidity" to mapOf("title" to "multigraph_title_humidity", "highest" to "multigraph_most_humid"),
@@ -409,14 +416,14 @@ object M3MultiGraphCard : CardType {
                     addView(M3Dot(ctx).apply { color = M3.fill(r.color) }, LinearLayout.LayoutParams(ctx.dpi(10), ctx.dpi(10)))
                     addView(M3.text(ctx, 14f, 400).apply { text = r.name }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(7) })
                     if (card.optBoolean("show_chip_values", true))
-                        addView(M3.text(ctx, 14f, 600).apply { text = v?.let { short(it) } ?: "–" }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(7) })
+                        addView(M3.text(ctx, 14f, 600).apply { text = v?.let { short(it, r.unit) } ?: "–" }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(7) })
                     minimumHeight = ctx.dpi(34)
                     setOnClickListener { if (focusId != r.e.id) { focusId = r.e.id; render() } }
                 })
             }
             // Graph
             chart.visibility = if (rs.isEmpty()) View.GONE else View.VISIBLE
-            chart.set(rs, focus, scrub, shown != range, axisLabels(t0, t1), card, ::short,
+            chart.set(rs, focus, scrub, shown != range, axisLabels(t0, t1), card, { v -> short(v, unit, true) },
                 scrub?.let { s -> val t = t0 + ((s + 0.5) / n * (t1 - t0)).toLong(); val fv = rs.getOrNull(focus)?.takeIf { !it.foreign }?.values?.get(s)
                     "${timeLabel(t)} · ${fv?.let { short(it) } ?: "–"}" }, segFill, M3.ink(C.TEXT, segFill, 4.5))
             chart.onScrub = { render() }

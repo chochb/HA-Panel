@@ -11,12 +11,13 @@ import org.json.JSONObject
  * m3-solar-battery-card (src/m3-solar-battery-card.ts, shared/solar-battery.ts): Balkonspeicher. Kopf 44 + Phasen-Pille 30,
  * Ladestand 32/700 + gespeicherte kWh, Prognose „voll um/reicht bis“, Balken 14 (Reserve/Limit-Marker), Fluss Solar → Akku → Haus
  * (Kacheln R18, Symbol 28, Wert 17/700), MPPT-Säulen 44, weitere Akkus, Chips 28.
+ * 2.20 (#176): layout row | tile (min 160) | pill wie die Müllkarte, expand_on_tap öffnet die volle Karte, Tipp auf den Kopf faltet zurück.
  */
 object M3SolarBatteryCard : CardType {
     override val types = setOf("custom:m3-solar-battery-card")
-    override val specs = mapOf("custom:m3-solar-battery-card" to """{"keys": ["animation", "batteries", "battery_color", "battery_power", "battery_tap_action", "capacity_kwh", "card_background", "card_version", "charge_limit", "charge_power", "chips", "corners", "detail_mode", "detail_options", "discharge_power", "flow_tint_opacity", "glass_background", "hide_mppt_without_sun", "house_color", "icon", "idle_threshold_w", "invert", "kw_threshold", "mode", "mppt", "name", "output_power", "output_tap_action", "radius", "reserve", "secondary_text_color", "show_bar", "show_flow", "show_forecast", "show_mppt", "soc", "solar_color", "solar_power", "solar_tap_action", "subtitle", "tap_action", "text_color"]}""")
-    override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
-    override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
+    override val specs = mapOf("custom:m3-solar-battery-card" to """{"keys": ["animation", "batteries", "battery_color", "battery_power", "battery_tap_action", "capacity_kwh", "card_background", "card_version", "charge_limit", "charge_power", "chips", "corners", "detail_mode", "detail_options", "discharge_power", "expand_on_tap", "flow_tint_opacity", "glass_background", "hide_mppt_without_sun", "house_color", "icon", "idle_threshold_w", "invert", "kw_threshold", "layout", "mode", "mppt", "name", "output_power", "output_tap_action", "radius", "reserve", "secondary_text_color", "show_bar", "show_flow", "show_forecast", "show_mppt", "soc", "solar_color", "solar_power", "solar_tap_action", "subtitle", "tap_action", "text_color"]}""")
+    override fun defaultSize(card: JSONObject) = when (card.optString("layout")) { "tile" -> SectionGrid.LP(6, 0); "pill" -> SectionGrid.LP(4, 0); else -> SectionGrid.LP(12, 0) }
+    override fun minSize(card: JSONObject) = when (card.optString("layout")) { "tile", "pill" -> SectionGrid.LP(3, 0); else -> SectionGrid.LP(6, 0) }
 
     override fun create(card: JSONObject, p: Panel): View? {
         val ctx = p.act
@@ -66,6 +67,14 @@ object M3SolarBatteryCard : CardType {
         if (M3.bool(card, "show_mppt", true)) f.add(mpptBox)
         val extrasBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }; f.add(extrasBox)
         val chipsBox = M3Flow(ctx, ctx.dpi(8), ctx.dpi(8)); f.add(chipsBox)
+        val layout = card.optString("layout").takeIf { it in setOf("row", "tile", "pill") } ?: "full"
+        var showFull = false
+        val statics = (0 until f.childCount).map { f.getChildAt(it) }.filter { it !== flow && it !== mpptBox && it !== extrasBox && it !== chipsBox }
+        val fullKids = (0 until f.childCount).map { f.getChildAt(it) }
+        val compact = LinearLayout(ctx)
+        f.add(compact); (compact.layoutParams as LinearLayout.LayoutParams).topMargin = 0
+        val fullRadius = f.radii[0]; val pad0 = f.paddingTop
+        var pillShape = false
 
         fun render() {
             val reserve = (readNum(card.opt("reserve")) ?: 0.0).coerceIn(0.0, 100.0)
@@ -213,7 +222,51 @@ object M3SolarBatteryCard : CardType {
                     if (e != null || ch.has("tap_action")) setOnClickListener { act(ch.optJSONObject("tap_action"), e) } })
             }
             chipsBox.visibility = if (chipsBox.childCount > 0) View.VISIBLE else View.GONE
+            // Kompakt (#176)
+            val small = layout != "full" && !showFull
+            if (layout != "full") { if (small) fullKids.forEach { it.visibility = View.GONE } else statics.forEach { it.visibility = View.VISIBLE } }
+            compact.visibility = if (small) View.VISIBLE else View.GONE
+            val wantPill = small && layout == "pill"
+            if (wantPill != pillShape) { pillShape = wantPill; f.setCorner(if (wantPill) ctx.dpf(999f) else fullRadius)
+                if (!f.grouped) { if (wantPill) f.setPadding(ctx.dpi(6), ctx.dpi(6), ctx.dpi(18), ctx.dpi(6)) else f.setPadding(pad0, pad0, pad0, pad0) } }
+            if (small) {
+                compact.removeAllViews()
+                val socT = if (soc == null) "–" else "${Math.round(soc)} %"
+                val status = if (moving) fcRate.text.toString() else pillTxt.text.toString()
+                val pIcon = when (phase) { "charging" -> "mdi:lightning-bolt"; "discharging" -> "mdi:home-lightning-bolt-outline"; "full" -> "mdi:check"; else -> "mdi:pause" }
+                val well = M3.tint(batC, 20f); val socC = M3.ink(batC, M3.surface, 3.0)
+                fun squircle(sz: Int, r: Float, isz: Int) = FrameLayout(ctx).apply { background = M3.rounded(well, r, ctx)
+                    addView(IconView(ctx, isz, false).apply { gravity = Gravity.CENTER; set(icon, M3.ink(batC, well, 3.0), false) }, FrameLayout.LayoutParams(-1, -1)) }
+                when (layout) {
+                    "row" -> { compact.orientation = LinearLayout.HORIZONTAL; compact.gravity = Gravity.CENTER_VERTICAL
+                        compact.addView(squircle(44, 16f, 24), LinearLayout.LayoutParams(ctx.dpi(44), ctx.dpi(44)))
+                        compact.addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
+                            addView(M3.text(ctx, 16f, 700).apply { text = M3.str(card, "name") ?: M3.t(ctx, "sb_default_name"); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+                            addView(M3.text(ctx, 13f, 400).apply { alpha = 0.7f; text = if (st != null) "$socT · ${nf(st, 2)} kWh" else socT; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }) },
+                            LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(14); marginEnd = ctx.dpi(14) })
+                        val pb = M3.tint(statusC, 20f); val pf = M3.ink(statusC, pb, 4.5)
+                        compact.addView(LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(12), 0, ctx.dpi(12), 0); background = M3.rounded(pb, 15f, ctx)
+                            addView(IconView(ctx, 16, false).apply { set(pIcon, pf, false) })
+                            addView(M3.text(ctx, 14f, 600, pf).apply { text = status; maxLines = 1 }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(4) }) }, LinearLayout.LayoutParams(-2, ctx.dpi(30)))
+                    }
+                    "tile" -> { compact.orientation = LinearLayout.VERTICAL; compact.gravity = Gravity.NO_GRAVITY; compact.minimumHeight = ctx.dpi(160) - 2 * pad0
+                        compact.addView(LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL
+                            addView(squircle(44, 16f, 24), LinearLayout.LayoutParams(ctx.dpi(44), ctx.dpi(44))); addView(View(ctx), LinearLayout.LayoutParams(0, 0, 1f))
+                            addView(IconView(ctx, 22, false).apply { set(pIcon, M3.ink(statusC, M3.surface, 3.0), false) }) })
+                        compact.addView(View(ctx), LinearLayout.LayoutParams(-1, 0, 1f))
+                        compact.addView(M3.text(ctx, 40f, 700, socC).apply { includeFontPadding = false
+                            text = if (soc == null) "–" else android.text.SpannableStringBuilder("${Math.round(soc)}").apply { val s0 = length; append(" %"); setSpan(android.text.style.AbsoluteSizeSpan(18, true), s0, length, 0) } })
+                        compact.addView(M3.text(ctx, 13f, 400).apply { alpha = 0.7f; text = status; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+                    }
+                    else -> { compact.orientation = LinearLayout.HORIZONTAL; compact.gravity = Gravity.CENTER_VERTICAL
+                        compact.addView(squircle(36, 18f, 20), LinearLayout.LayoutParams(ctx.dpi(36), ctx.dpi(36)))
+                        compact.addView(M3.text(ctx, 15f, 700, socC).apply { text = socT; maxLines = 1 }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = ctx.dpi(10) })
+                    }
+                }
+            }
         }
+        compact.setOnClickListener { if (M3.bool(card, "expand_on_tap", false)) { showFull = true; render() } else act(card.optJSONObject("tap_action"), socId) }
+        header.setOnClickListener { if (showFull) { showFull = false; render() } else act(card.optJSONObject("tap_action"), socId) }
         render()
         val ids = (listOf(socId) + listOf("reserve", "charge_limit", "battery_power", "charge_power", "discharge_power", "output_power", "solar_power", "mode").mapNotNull { (card.opt(it) as? String)?.takeIf { s -> s.contains('.') } } +
             mppt.map { it.optString("entity") } + extras.map { it.optString("soc") } + chips.mapNotNull { M3.str(it, "entity") }).distinct()

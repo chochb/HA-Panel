@@ -29,8 +29,8 @@ import kotlin.math.sin
 object M3CoverCard : CardType {
     override val types = setOf("custom:m3-cover-card", "custom:m3-cover-card-mini")
     override val specs = mapOf(
-        "custom:m3-cover-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "button_layout", "card_background", "card_version", "chip_style", "chips", "corners", "detail_mode", "detail_options", "device_class", "down_entity", "entities", "entity", "entity_type", "glass_background", "icon", "icon_attribute", "icon_entity", "icon_states", "invert_position", "mode", "name", "preview_style", "radius", "row_tap_action", "secondary_text_color", "shape_by_state", "show_master", "show_preview", "show_since", "slider_style", "stop_entity", "text_color", "tile_appearance", "tilt_step", "travel_time", "up_entity"], "partial": {"tile_appearance": {"en": "Chip tiles always use the automatic look", "de": "Chip-Kacheln immer im automatischen Aussehen"}}}""",
-        "custom:m3-cover-card-mini" to """{"keys": ["button_layout", "card_version", "chip_style", "chips", "detail_mode", "device_class", "down_entity", "entities", "entity", "entity_type", "icon_attribute", "icon_entity", "icon_states", "invert_position", "mode", "name", "preview_style", "row_tap_action", "shape_by_state", "show_master", "show_preview", "show_since", "slider_style", "stop_entity", "tile_appearance", "tilt_step", "travel_time", "up_entity"], "partial": {"tile_appearance": {"en": "Chip tiles always use the automatic look", "de": "Chip-Kacheln immer im automatischen Aussehen"}}}""")
+        "custom:m3-cover-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "button_layout", "card_background", "card_version", "chip_style", "chips", "corners", "detail_mode", "detail_options", "device_class", "down_entity", "entities", "entity", "entity_type", "glass_background", "icon", "icon_attribute", "icon_entity", "icon_states", "invert_position", "mode", "name", "preview_style", "radius", "row_tap_action", "secondary_text_color", "set_on_release", "shape_by_state", "show_master", "show_preview", "show_since", "slider_style", "stop_entity", "text_color", "tile_appearance", "tilt_step", "travel_time", "up_entity"], "partial": {"tile_appearance": {"en": "Chip tiles always use the automatic look", "de": "Chip-Kacheln immer im automatischen Aussehen"}}}""",
+        "custom:m3-cover-card-mini" to """{"keys": ["button_layout", "card_version", "chip_style", "chips", "detail_mode", "device_class", "down_entity", "entities", "entity", "entity_type", "icon_attribute", "icon_entity", "icon_states", "invert_position", "mode", "name", "preview_style", "row_tap_action", "set_on_release", "shape_by_state", "show_master", "show_preview", "show_since", "slider_style", "stop_entity", "tile_appearance", "tilt_step", "travel_time", "up_entity"], "partial": {"tile_appearance": {"en": "Chip tiles always use the automatic look", "de": "Chip-Kacheln immer im automatischen Aussehen"}}}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -294,6 +294,7 @@ object M3CoverCard : CardType {
             else p.callEntity("cover.open_cover_tilt", m.entity) }
         slider.onMove = { v -> cur?.let { m -> h.sub.text = "${M3.t(ctx, "cover_status_open")} · $v %"; chip.text = "$v %"; preview.set(100 - v, false, previewStyle()) } }
         slider.onCommit = { v -> cur?.let { setPos(it, v) } }
+        slider.onRelease = M3.bool(card, "set_on_release", false)
 
         // icon_states / icon_entity / icon_attribute (m3-cards 2.18, #156): Kopf-Icon und seine Farbe nach Zustand; die
         // Bedienelemente behalten den Akzent. Ohne eigene Entität (Schalterpaar) nur mit icon_entity.
@@ -432,6 +433,8 @@ object M3CoverCard : CardType {
     class CoverSlider(ctx: Context, private val accent: Int, hDp: Int, private val wavy: Boolean) : View(ctx) {
         var onMove: ((Int) -> Unit)? = null
         var onCommit: ((Int) -> Unit)? = null
+        /** set_on_release (2.20, #169): beim Ziehen folgen nur Griff und Vorschau, gesendet wird einmal beim Loslassen. */
+        var onRelease = false
         private var pos = 0
         private var drag: Int? = null
         private var settle = 0L
@@ -459,7 +462,7 @@ object M3CoverCard : CardType {
                     if (!horiz) return false
                     val v = at(e.x); drag = v; onMove?.invoke(v); invalidate()
                     val now = System.currentTimeMillis()
-                    if (now - lastSent >= 200) { lastSent = now; onCommit?.invoke(v) }
+                    if (!onRelease && now - lastSent >= 200) { lastSent = now; onCommit?.invoke(v) }
                 }
                 MotionEvent.ACTION_UP -> {
                     if (!decided || horiz) { val v = at(e.x); drag = null; pos = v; settle = System.currentTimeMillis() + 600; onMove?.invoke(v); onCommit?.invoke(v); invalidate() }
