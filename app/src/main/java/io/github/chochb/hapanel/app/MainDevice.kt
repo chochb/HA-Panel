@@ -153,6 +153,16 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
             "saver_next" -> runOnUiThread { Saver.next(ev.optBoolean("ban")) }
             // ab 2.30b6: Wetter testen (Integration ab 0.63.0b7)
             // ab 2.32b3: Tageszeit testen (Integration ab 1.1.0b3, Schlüssel phase)
+            // ab 3.3.8b1: Vorschau des Schoners für die Konfigseite (Integration ab 3.1.7b1), Antwort als Bild
+            "saver_preview" -> runOnUiThread {
+                val rid = ev.optString("request_id")
+                Saver.preview(this, ev.optJSONObject("config"), ev.optString("weather").ifEmpty { null }, ev.optString("phase").ifEmpty { null }) { img, note ->
+                    val m = JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", img != null)
+                    img?.let { m.put("image", it) }
+                    note?.let { m.put("error_key", it) }
+                    c.request(m) { _, _ -> }
+                }
+            }
             "saver_test" -> runOnUiThread { if (ev.has("phase")) Saver.testTimeOfDay(ev.optString("phase")) else Saver.testWeather(ev.optString("weather")) }
             // ab 2.35: automatisches Dashboard neu berechnet (Integration ab 1.4.0)
             // ab 2.35b3: nur Live-Karten (Grafit) eines Dashboards neu (Integration ab 1.4.0b4)

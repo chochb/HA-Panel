@@ -190,6 +190,7 @@ object Saver {
 
     fun configure(a: MainActivity, c: JSONObject) {
         act = a
+        finishPreview("cancelled")
         cfg = c
         a.getSharedPreferences("screen", Context.MODE_PRIVATE).edit().putString("saver", c.toString()).apply()
         photos.clear(); shownUrl = null; kenBurns?.cancel(); kenBurns = null; lastKey = ""; lastChange = 0L
@@ -203,6 +204,8 @@ object Saver {
 
     fun show(a: MainActivity) {
         act = a
+        // ab 3.3.8b1: der echte Schoner hat Vorrang vor einer unsichtbaren Vorschau
+        finishPreview("cancelled")
         if (cfg.optString("content") == "dashboard") {
             val v = cfg.optString("view")
             if (v.isNotEmpty() && prevView == null) { prevView = a.viewIndex; a.navigate("/${a.dashboardId()}/$v") }
@@ -423,6 +426,7 @@ object Saver {
 
     /** Schoner beenden; restore: bei „dashboard“ zur vorigen Seite zurück. */
     fun hide(a: MainActivity, restore: Boolean = true) {
+        if (previewRestore != null) { finishPreview("cancelled"); return }
         removeView()
         val pv = prevView
         prevView = null
@@ -746,6 +750,106 @@ object Saver {
 
     /** ab 2.29b10: nächstes Bild auf Wunsch (Konfigseite); ban = aktuelles Pixabay-Bild der Integration als unpassend melden. */
     private var forceNew = false
+
+    // --- ab 3.3.8b1: Vorschau für die Konfigseite (Integration ab 3.1.7b1) ---
+    private var previewStep: Runnable? = null
+    private var previewRestore: (() -> Unit)? = null
+    private var previewCb: ((String?, String?) -> Unit)? = null
+
+    /**
+     * Schoner unsichtbar mit den Werten dieses Displays aufbauen (plus Abweichungen over, Wetter/Tageszeit zum Testen),
+     * nach dem ersten Bild als JPEG (Base64) zeichnen und wieder abbauen. cb(bild, hinweis): hinweis "running" = der
+     * Schoner läuft gerade und wurde so gezeichnet, wie er ist; "dashboard" = Dashboard-Seite, kein eigenes Bild.
+     */
+    fun preview(a: MainActivity, over: JSONObject?, weather: String?, phase: String?, cb: (String?, String?) -> Unit) {
+        act = a
+        // läuft der Schoner, genau das Bild vom Bildschirm (PixelCopy, mit Hardware-Bitmaps wie Cover und Fotos)
+        if (previewRestore == null) root?.let { r -> copyScreen(a, r) { img -> cb(img ?: snap(r), "running") }; return }
+        finishPreview("cancelled")
+        val merged = JSONObject(cfg.toString())
+        over?.keys()?.forEach { k -> merged.put(k, over.get(k)) }
+        if (merged.optString("content") == "dashboard") { cb(null, "dashboard"); return }
+        val saved = cfg; val sc = testCond; val su = testUntil; val sp = testPhase; val spu = testPhaseUntil
+        handler.removeCallbacks(testEnd); handler.removeCallbacks(testPhaseEnd)
+        cfg = merged
+        resetPhotos()
+        if (!weather.isNullOrEmpty()) { testCond = weather; testUntil = Long.MAX_VALUE }
+        if (!phase.isNullOrEmpty()) { testPhase = when (phase) { "dawn" -> "sunrise"; "dusk" -> "sunset"; else -> phase.takeIf { it in PhotoPhase.PHASES } }; testPhaseUntil = Long.MAX_VALUE }
+        show(a)
+        val r = root ?: run { cfg = saved; testCond = sc; testUntil = su; testPhase = sp; testPhaseUntil = spu; resetPhotos(); cb(null, "failed"); return }
+        // erst nach show(): show() beendet eine laufende Vorschau
+        previewRestore = { cfg = saved; testCond = sc; testUntil = su; testPhase = sp; testPhaseUntil = spu; resetPhotos()
+            if (sc != null && su != Long.MAX_VALUE) handler.postDelayed(testEnd, (su - System.currentTimeMillis()).coerceAtLeast(0L))
+            if (sp != null && spu != Long.MAX_VALUE) handler.postDelayed(testPhaseEnd, (spu - System.currentTimeMillis()).coerceAtLeast(0L)) }
+        previewCb = cb
+        r.visibility = View.INVISIBLE
+        val photosMode = merged.optString("content") == "photos"
+        val start = System.currentTimeMillis()
+        val step = object : Runnable {
+            override fun run() {
+                val rr = root ?: run { finishPreview("cancelled"); return }
+                val waited = System.currentTimeMillis() - start
+                val ready = !photosMode || (gridViews.isNotEmpty() && waited > 2500) || (shownUrl != null && waited > transitionMs() + 500)
+                if (!ready && waited < 15_000) { handler.postDelayed(this, 300); return }
+                val img = snap(rr)
+                finishPreview(if (ready) null else "timeout", img)
+            }
+        }
+        previewStep = step
+        handler.postDelayed(step, 700)
+    }
+
+    private fun finishPreview(note: String?, img: String? = null) {
+        previewStep?.let { handler.removeCallbacks(it) }; previewStep = null
+        val restore = previewRestore ?: return
+        val cb = previewCb
+        previewRestore = null; previewCb = null
+        removeView(); restore()
+        cb?.invoke(img, note)
+    }
+
+    private fun resetPhotos() { photos.clear(); shownUrl = null; kenBurns?.cancel(); kenBurns = null; lastKey = ""; lastChange = 0L; pxCache.clear(); wxChosen.clear() }
+
+    private fun copyScreen(a: MainActivity, v: View, cb: (String?) -> Unit) {
+        if (android.os.Build.VERSION.SDK_INT < 26 || v.width <= 0 || v.height <= 0) { cb(null); return }
+        val loc = IntArray(2); v.getLocationInWindow(loc)
+        val bmp = android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888)
+        runCatching {
+            android.view.PixelCopy.request(a.window, android.graphics.Rect(loc[0], loc[1], loc[0] + v.width, loc[1] + v.height), bmp, { res ->
+                cb(if (res == android.view.PixelCopy.SUCCESS) encode(bmp) else null.also { bmp.recycle() })
+            }, handler)
+        }.onFailure { bmp.recycle(); cb(null) }
+    }
+
+    private fun encode(src: android.graphics.Bitmap): String? = runCatching {
+        val sc = (1024f / maxOf(src.width, src.height)).coerceAtMost(1f)
+        val bmp = if (sc < 1f) android.graphics.Bitmap.createScaledBitmap(src, (src.width * sc).toInt().coerceAtLeast(1), (src.height * sc).toInt().coerceAtLeast(1), true).also { src.recycle() } else src
+        val out = java.io.ByteArrayOutputStream()
+        bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, out); bmp.recycle()
+        android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
+    }.getOrNull()
+
+    /** Hardware-Bitmaps (Cover, Fotos) lassen sich nicht in eine Software-Leinwand zeichnen – für das Vorschaubild kopieren. */
+    private fun softBitmaps(v: View) {
+        if (android.os.Build.VERSION.SDK_INT < 26) return
+        if (v is ImageView) (v.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap?.takeIf { it.config == android.graphics.Bitmap.Config.HARDWARE }
+            ?.copy(android.graphics.Bitmap.Config.ARGB_8888, false)?.let { v.setImageBitmap(it) }
+        (v.background as? android.graphics.drawable.BitmapDrawable)?.bitmap?.takeIf { it.config == android.graphics.Bitmap.Config.HARDWARE }
+            ?.copy(android.graphics.Bitmap.Config.ARGB_8888, false)?.let { v.background = android.graphics.drawable.BitmapDrawable(v.resources, it) }
+        if (v is ViewGroup) for (i in 0 until v.childCount) softBitmaps(v.getChildAt(i))
+    }
+
+    private fun snap(v: View): String? = runCatching {
+        val w = v.width; val h = v.height
+        if (w <= 0 || h <= 0) return@runCatching null
+        softBitmaps(v)
+        val sc = (1024f / maxOf(w, h)).coerceAtMost(1f)
+        val bmp = android.graphics.Bitmap.createBitmap((w * sc).toInt().coerceAtLeast(1), (h * sc).toInt().coerceAtLeast(1), android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp); c.scale(sc, sc); v.draw(c)
+        val out = java.io.ByteArrayOutputStream()
+        bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, out); bmp.recycle()
+        android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
+    }.getOrNull()
 
     fun next(ban: Boolean) {
         val a = act ?: return
