@@ -20,11 +20,13 @@ import org.json.JSONObject
  */
 class SaverMusic(private val a: MainActivity, minDim: Float, land: Boolean) : FrameLayout(a) {
     var entity: String? = null; private set
-    private val bg = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+    // ab 3.3.6rc4: deckender dunkler Grund unter dem Cover-Hintergrund – vorher schienen Foto und Kacheln durch, solange kein Bild geladen war
+    private val bg = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setBackgroundColor(0xFF202020.toInt()) }
     private val cover = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setBackgroundColor(0x33FFFFFF) }
     private val title = text(minDim * 0.075f, Color.WHITE, bold = true)
     private val artist = text(minDim * 0.045f, 0xE6FFFFFF.toInt())
     private val album = text(minDim * 0.035f, 0x99FFFFFF.toInt())
+    private val app = text(minDim * 0.03f, 0x99FFFFFF.toInt())
     private val clock = text(minDim * 0.04f, 0xE6FFFFFF.toInt())
     private val bar = View(a)
     private val barBg = FrameLayout(a)
@@ -46,8 +48,8 @@ class SaverMusic(private val a: MainActivity, minDim: Float, land: Boolean) : Fr
         }
         cover.elevation = minDim * 0.02f
         val info = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = if (land) Gravity.START else Gravity.CENTER_HORIZONTAL }
-        for (t in listOf(title, artist, album)) { t.maxLines = 2; t.ellipsize = android.text.TextUtils.TruncateAt.END; if (!land) t.gravity = Gravity.CENTER }
-        info.addView(title); info.addView(artist, lp(minDim * 0.01f)); info.addView(album, lp(minDim * 0.005f))
+        for (t in listOf(title, artist, album, app)) { t.maxLines = 2; t.ellipsize = android.text.TextUtils.TruncateAt.END; if (!land) t.gravity = Gravity.CENTER }
+        info.addView(title); info.addView(artist, lp(minDim * 0.01f)); info.addView(album, lp(minDim * 0.005f)); info.addView(app, lp(minDim * 0.005f))
         barBg.background = GradientDrawable().apply { cornerRadius = minDim; setColor(0x40FFFFFF) }
         bar.background = GradientDrawable().apply { cornerRadius = minDim; setColor(Color.WHITE) }
         barBg.addView(bar, LayoutParams(0, -1))
@@ -88,23 +90,30 @@ class SaverMusic(private val a: MainActivity, minDim: Float, land: Boolean) : Fr
     /** Uhr/Wetter oben rechts (fertiger Text vom Schoner). */
     fun header(s: CharSequence) { clock.text = s }
 
-    fun bind(id: String, st: EntityState, onAction: (String, String) -> Unit) {
+    /**
+     * ab 3.3.6rc4: [content] wie die Schoner-Karte „Wiedergabe“ (title, artist, album, app), [showCover] = Cover anzeigen.
+     * Ohne Cover bleibt der dunkle Grund, Text und Tasten stehen allein in der Mitte.
+     */
+    fun bind(id: String, st: EntityState, content: Set<String>, showCover: Boolean, onAction: (String, String) -> Unit) {
         if (id != entity) { entity = id; pic = null; for ((b, k) in buttons) b.setOnClickListener { onAction(id, k) } }
         val at = st.attrs
-        title.text = at.optString("media_title").ifEmpty { at.optString("friendly_name", id) }
-        artist.text = at.optString("media_artist").takeIf { it != "null" } ?: ""
-        album.text = at.optString("media_album_name").takeIf { it != "null" } ?: ""
-        artist.visibility = if (artist.text.isNullOrEmpty()) GONE else VISIBLE
-        album.visibility = if (album.text.isNullOrEmpty()) GONE else VISIBLE
+        fun attr(k: String) = at.optString(k).takeIf { it != "null" } ?: ""
+        title.text = if ("title" in content) attr("media_title").ifEmpty { at.optString("friendly_name", id) } else ""
+        artist.text = if ("artist" in content) attr("media_artist") else ""
+        album.text = if ("album" in content) attr("media_album_name") else ""
+        app.text = if ("app" in content) attr("app_name").ifEmpty { attr("source") } else ""
+        for (t in listOf(title, artist, album, app)) t.visibility = if (t.text.isNullOrEmpty()) GONE else VISIBLE
         playing = st.state == "playing"
         play.text = Mdi.glyph(if (playing) "mdi:pause-circle" else "mdi:play-circle") ?: ""
         dur = at.optDouble("media_duration", 0.0).takeIf { !it.isNaN() } ?: 0.0
         pos = at.optDouble("media_position", 0.0).takeIf { !it.isNaN() } ?: 0.0
         posAt = WeatherMoreInfo.parseIso(at.optString("media_position_updated_at"))?.time ?: 0L
-        val p = (at.optString("entity_picture_local").ifEmpty { at.optString("entity_picture") }).takeIf { it.isNotEmpty() && it != "null" }
+        val p = if (!showCover) null else (at.optString("entity_picture_local").ifEmpty { at.optString("entity_picture") }).takeIf { it.isNotEmpty() && it != "null" }
+        // ab 3.3.6rc4: ohne Bild keine leere Cover-Fläche
+        cover.visibility = if (p != null) VISIBLE else GONE
         if (p != pic) {
             pic = p
-            if (p == null) { cover.setImageDrawable(null); bg.setImageDrawable(null); bg.setBackgroundColor(0xFF202020.toInt()) }
+            if (p == null) { cover.setImageDrawable(null); bg.setImageDrawable(null) }
             else {
                 Images.load(p, cover, cover.layoutParams.width.coerceAtLeast(128))
                 // winziges Bild, groß gezogen = weicher Hintergrund (ohne RenderEffect, auch auf Android 8)

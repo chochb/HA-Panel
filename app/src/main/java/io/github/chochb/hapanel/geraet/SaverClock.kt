@@ -23,7 +23,7 @@ import java.util.TimeZone
 class SaverClock(ctx: Context, val style: String, font: String, private val color: Int?, private val onPhoto: Boolean,
                  private val use12h: () -> Boolean, private val seconds: Boolean,
                  private val weather: () -> Pair<String, String>? = { null }, private val photo: () -> Bitmap? = { null },
-                 themeInk: Int = Color.WHITE) : View(ctx) {
+                 themeInk: Int = Color.WHITE, private val showDate: Boolean = true) : View(ctx) {
 
     companion object {
         val STYLES = listOf("flip", "wall", "word", "m3", "clock_weather", "bold", "stacked")
@@ -199,6 +199,8 @@ class SaverClock(ctx: Context, val style: String, font: String, private val colo
         p.typeface = if (tf == typeface("system", false)) Typeface.SERIF else tf; p.color = fg; p.textAlign = Paint.Align.CENTER
         val t = hh(c) + ":" + mm(c) + if (seconds) ":" + ss(c) else ""
         p.textSize = fit(t, w * 0.8f, h * 0.5f)
+        // ab 3.3.6rc4: ohne Datum (cfg date=false) Uhrzeit mittig
+        if (!showDate) { cv.drawText(t, w / 2, h / 2 - (p.descent() + p.ascent()) / 2, p); return }
         cv.drawText(t, w / 2, h * 0.56f, p)
         val sub = HaTime.dateWeekdayDay(c.timeInMillis)
         p.typeface = Typeface.DEFAULT; p.textSize = fit(sub, w * 0.8f, h * 0.11f)
@@ -236,6 +238,7 @@ class SaverClock(ctx: Context, val style: String, font: String, private val colo
         p.textSize = line * 1.12f
         val x = w * 0.04f
         cv.drawText(hh(c), x, line, p); cv.drawText(mm(c), x, line * 2f, p)
+        if (!showDate) return
         val day = java.text.SimpleDateFormat("EEEE d", I18n.locale).apply { timeZone = TimeZone.getTimeZone(HaTime.zone().id) }.format(c.time).uppercase(I18n.locale)
         p.typeface = Typeface.DEFAULT; p.textSize = fit(day, w * 0.92f, h * 0.1f); cv.drawText(day, x + p.textSize * 0.05f, h * 0.95f, p)
     }

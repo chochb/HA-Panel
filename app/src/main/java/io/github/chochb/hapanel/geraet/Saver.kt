@@ -100,6 +100,14 @@ object Saver {
     /** Tasten der Ansicht „Musik läuft“ bedienen sich selbst, statt den Schoner zu beenden. */
     fun passThrough(id: String?): Boolean = id?.startsWith("music:") == true
     private fun mediaIds(): List<String> = cfg.optJSONArray("media")?.let { m -> (0 until m.length()).map { m.optString(it) } }.orEmpty().filter { it.contains('.') }
+    /** ab 3.3.6rc4: Wiedergabe-Entitäten, die „Musik läuft“ (und Auto-Ein) auslösen dürfen (cfg music_entities, leer = alle). */
+    private fun musicIds(): List<String> {
+        val all = mediaIds()
+        val sel = cfg.optJSONArray("music_entities")?.let { m -> (0 until m.length()).map { m.optString(it) } }.orEmpty().filter { it in all }
+        return sel.ifEmpty { all }
+    }
+    /** ab 3.3.6rc4: Datum ganz aus (cfg date=false) gilt auch für das Datum in der Uhr und in den gezeichneten Uhren. */
+    private fun dateOn(): Boolean = cfg.optBoolean("date", true)
     // Automatisch ein (cfg music_auto): Wiedergabe-Entitäten des Schoners beobachten, beim Start der Wiedergabe den Schoner zeigen
     private val autoWatched = HashMap<String, Int>()
     private var autoClient: Any? = null
@@ -109,7 +117,7 @@ object Saver {
         val a = act ?: return
         val c = a.client
         if (c !== autoClient) { autoClient = c; autoWatched.clear() }
-        val want = if (cfg.optBoolean("enabled") && cfg.optBoolean("music_auto")) mediaIds() else emptyList()
+        val want = if (cfg.optBoolean("enabled") && cfg.optBoolean("music_auto")) musicIds() else emptyList()
         for ((id, tok) in autoWatched.entries.toList()) if (id !in want) { c?.unsubscribe(tok); autoWatched.remove(id) }
         if (c == null || want.isEmpty()) { autoPlaying = false; return }
         for (id in want) if (id !in autoWatched) c.watch(id) {}.takeIf { it >= 0 }?.let { autoWatched[id] = it }
@@ -273,7 +281,7 @@ object Saver {
         val big = minDim * (if (photosMode) 0.16f else 0.26f)
         val small = minDim * (if (photosMode) 0.045f else 0.055f)
         // ab 2.33b3: Datum in der Uhr wie bei der Uhr-Karte (Wochentag, Tag, Monat, Jahr; clock_date)
-        val cdParts = cfg.optJSONArray("clock_date")?.let { j -> (0 until j.length()).map { j.optString(it) } }.orEmpty()
+        val cdParts = if (!dateOn()) emptyList() else cfg.optJSONArray("clock_date")?.let { j -> (0 until j.length()).map { j.optString(it) } }.orEmpty()
         val clockDate = ClockCard.partsPattern(cdParts)
         val analog = cfg.optString("clock") == "analog"
         // ab 3.3.6rc2 (HP-152): gezeichnete Uhren (Klappuhr, Wanduhr, Wortuhr, M3, Clock-Weather, groß fett, gestapelt)
@@ -289,7 +297,7 @@ object Saver {
             if (ww > maxW) { ww = maxW; hh = ww / asp }
             val clock = SaverClock(a, clockStyle, clockFont, clockColor, photosMode, { use12h() }, secs,
                 weather = { weatherIcon?.text?.toString()?.ifEmpty { null }?.let { it to (weatherText?.text?.toString() ?: "") } },
-                photo = { (photo?.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap }, themeInk = fg)
+                photo = { (photo?.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap }, themeInk = fg, showDate = dateOn())
             add("clock", clock, 0f, ww.toInt(), hh.toInt())
             clockView = clock
         } else if (analog) {
@@ -324,7 +332,7 @@ object Saver {
             clockDate?.let { pat -> clockDateText = text(small * 1.2f * k("clock"), fg, "clock").also { it.tag = pat; add("clock", it, 0f) } }
         }
         // M3-Uhr und gestapelte Uhr zeigen das Datum selbst
-        if (cfg.optBoolean("date", true) && clockStyle != "m3" && clockStyle != "stacked") dateText = text(small * 1.2f * k("date"), fg, "date").also { add("date", it, small * 0.3f) }
+        if (dateOn() && clockStyle != "m3" && clockStyle != "stacked") dateText = text(small * 1.2f * k("date"), fg, "date").also { add("date", it, small * 0.3f) }
         if (cfg.optString("weather").isNotEmpty()) {
             val kw = k("weather")
             val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -507,7 +515,7 @@ object Saver {
      */
     private fun updateMusic(a: MainActivity) {
         val r = root ?: return
-        val ids = if (cfg.optBoolean("music_view")) mediaIds() else emptyList()
+        val ids = if (cfg.optBoolean("music_view")) musicIds() else emptyList()
         val cur = music?.entity
         val id = ids.firstOrNull { a.panel.state(it)?.state == "playing" }
             ?: cur?.takeIf { it in ids && a.panel.state(it)?.state == "paused" }
@@ -526,8 +534,13 @@ object Saver {
                 content?.visibility = View.INVISIBLE
             }
         }
-        m.bind(id, st) { eid, key -> a.panel.call(SaverMusic.service(key), JSONObject().put("entity_id", eid)) }
-        m.header(listOfNotNull(clockText?.text?.toString(), weatherText?.text?.toString()?.ifEmpty { null }).joinToString("  ·  "))
+        // ab 3.3.6rc4: Inhalt (Titel/Künstler/Album/App) und Cover wie in der Schoner-Karte „Wiedergabe“
+        val mc = cfg.optJSONArray("media_content")?.let { j -> (0 until j.length()).map { j.optString(it) } }?.toSet() ?: setOf("title", "artist")
+        m.bind(id, st, mc, cfg.optBoolean("media_cover", true)) { eid, key -> a.panel.call(SaverMusic.service(key), JSONObject().put("entity_id", eid)) }
+        // ab 3.3.6rc4: eigene Uhrzeit für jede Uhr-Art (analog/gezeichnet hatten keinen Text → Kopf ohne Uhr)
+        val tz = android.icu.util.TimeZone.getTimeZone(HaTime.zone().id)
+        val time = SimpleDateFormat(if (use12h()) "h:mm" else "HH:mm", I18n.locale).apply { timeZone = tz }.format(Date())
+        m.header(listOfNotNull(time, weatherText?.text?.toString()?.ifEmpty { null }).joinToString("  ·  "))
     }
 
     /** Zeile einer Info-Entität: Kalender = nächster Termin, To-do = offene Einträge, Wiedergabe = Titel, sonst Zustand. */

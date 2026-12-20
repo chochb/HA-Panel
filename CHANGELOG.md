@@ -3,6 +3,16 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.6rc4
+
+Release candidate on top of 3.3.6rc3. Works with integration 3.1.2 and later; choosing the media players for "Now playing" needs integration 3.1.5rc6.
+
+- **Now playing: choose which media players may trigger it** when several are set for the screensaver (empty = all). Auto-on follows the same choice.
+- **Now playing shows the clock** for every clock style (analog and drawn clocks had none in the header).
+- **Now playing follows the media settings**: title, artist, album and app/source as ticked, cover only when "Show cover" is on and a picture exists (no empty cover box).
+- **Now playing has an opaque background** while the cover is still loading or missing (photo and tiles shone through before).
+- **Date off means no date at all**: also hides the date inside the clock and the date of the M3 and stacked clocks.
+
 ## 3.3.6rc3
 
 Release candidate on top of 3.3.6rc2. Works with integration 3.1.2 and later.
