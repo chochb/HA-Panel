@@ -3,6 +3,26 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.8
+
+Stable release of 3.3.8b1–3.3.8b5. Works with integration 3.1.2 and later; the settings for the new features are in integration 3.1.7.
+
+### New features
+
+- **Screensaver preview**: the display builds the screensaver invisibly with its own settings and sends it as an image to *Screensaver › Preview* in the integration – optionally with another content, photo source, weather, time of day or with “Now playing” hidden. Works while the screensaver is running, too; the running screensaver stays untouched.
+- **“Now playing” only for certain apps**: with *Only for apps* the view (and turning the screensaver on by itself) only reacts while one of the chosen apps runs on the player – e.g. Apple Music or Spotify on an Apple TV, but not YouTube.
+- **Tap on “Now playing”**: tapping the cover or the title, artist, album or app opens the player like the media row of the screensaver (*Tap on media*: card pop-up, page or more info). Tapping anywhere else still ends the screensaver.
+- **Cover gradient over the photo**: with the *Screensaver photo* background, the colour gradient from the cover can be laid over the photo as well, with its own strength (*Cover gradient*, 0–100 %, 0 = off).
+- **M3 Cards 2.20 – Dynamic tariff card** (`custom:m3-dynamic-tariff-card`, #74): hourly/quarter-hourly prices (Tibber, Nordpool, EPEX, aWATTar … via attributes or service) as a chart with cheap/expensive bands, average, now marker, cheapest window and touch scrubbing; compact row/tile/pill layouts.
+- **M3 Cards 2.20 – Plant card** (`custom:m3-plant-card`, #74): soil moisture per plant with thirst level, dry-since time, watering valves with confirmation, grouping by area with temperature/humidity, auto-discovery of moisture sensors.
+
+### Improvements
+
+- **Smooth cover change**: a new cover and the background gradient fade over (0.7 s) instead of switching abruptly, also when another player takes over.
+- **M3 power list `energy_untracked`** (#74): shows the untracked rest of a parent device (parent minus its sub-devices from the energy settings).
+- **M3 room card `categories[].add_entities`** (#74): extra entities per category, also from other domains, with toggle and sheet.
+- **M3 waste and solar battery `expand_on_tap`** (#74): expanding and collapsing animates smoothly instead of jumping.
+
 ## 3.3.8b5
 
 Beta. Works with integration 3.1.2 and later. Rest of M3 Cards 2.20 native (HA-Panel#74).
