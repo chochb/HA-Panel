@@ -288,7 +288,7 @@ object M3PlantCard : CardType {
                 val box = LinearLayout(ctx)
                 when (layout) {
                     "row" -> { box.orientation = LinearLayout.HORIZONTAL; box.gravity = Gravity.CENTER_VERTICAL
-                        val title = single?.name ?: if (thirsty.isNotEmpty()) M3.t(ctx, "plant_n_need_water").replace("{n}", "${thirsty.size}") else name
+                        val title = single?.name ?: if (thirsty.isNotEmpty()) (if (thirsty.size == 1) M3.t(ctx, "plant_one_needs_water") else M3.t(ctx, "plant_n_need_water").replace("{n}", "${thirsty.size}")) else name
                         val sub = single?.let { status(it, now) } ?: if (thirsty.isNotEmpty()) names else driest?.let {
                             M3.t(ctx, "plant_all_moist_driest").replace("{total}", "${rows.size}").replace("{name}", it.name).replace("{p}", pct(it.moisture)) } ?: M3.t(ctx, "plant_none")
                         if (single != null) box.addView(well(single, 40, true), LinearLayout.LayoutParams(ctx.dpi(40), ctx.dpi(40))) else box.addView(wells(3, 40))

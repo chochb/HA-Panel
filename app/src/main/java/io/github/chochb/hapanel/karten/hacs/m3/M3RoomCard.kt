@@ -132,6 +132,7 @@ object M3RoomCard : CardType {
                 "cover" -> state == "open" || s.attrs.optDouble("current_position", 0.0) > 0
                 "vacuum" -> state == "cleaning" || state == "returning"
                 "lock" -> state == "unlocked" || state == "open"
+                "valve" -> state == "open" || state == "opening"
                 else -> state == "on"
             }
         }
@@ -153,6 +154,7 @@ object M3RoomCard : CardType {
                     if (state == "closed" || pos == 0.0) M3.t(ctx, "room_state_closed") else if (!pos.isNaN() && pos < 100) "${pos.roundToInt()} %" else M3.t(ctx, "open") }
                 "vacuum" -> Ha.stateText(eid, s)
                 "lock" -> M3.t(ctx, if (state == "locked") "room_state_locked" else "room_state_unlocked")
+                "valve" -> M3.t(ctx, if (state == "open" || state == "opening") "open" else "room_state_closed")
                 else -> if (state == "on") M3.t(ctx, "room_state_on") else off
             }
         }
