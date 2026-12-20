@@ -3,6 +3,40 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.6
+
+Stable release of 3.3.6b1–3.3.6rc4. Works with integration 3.1.2 and later; the settings for the new features are in integration 3.1.5.
+
+### New features
+
+- **New screensaver clocks** (HP-152): besides digital and analog now flip clock, wall clock, word clock (German or English grid, minutes as corner dots), M3 clock, Clock-Weather, big bold with a colour gradient from the photo, and minimal stacked. Font and colour can be set, also for the digital clock.
+- **Screensaver “Now playing”** (HP-149): while a chosen media player plays, the screensaver shows a large cover with the cover as soft background, title, artist, album, progress and previous/play/next buttons; clock and weather stay small at the top. With several media players you choose which of them trigger it; content (title, artist, album, app) and cover follow the media settings. Optionally the screensaver turns on by itself when playback starts.
+- **Pop-ups in one look** (HP-151): cards HA Panel shows as pop-up (tap in the screensaver, card of a notification, HOMEii) take the colour of the card and follow the per-display settings – centred or sheet from the bottom, size, corners, background blur (Android 12+), dimming, opacity, close on tap outside or automatically. Per card via `hapanel_popup:` in the card YAML.
+- **Back button on subviews** (HP-150): without a title bar, subviews and dashboards shown for now get a round back button top left – per display and per subview switchable in the integration.
+- **Tap on music and weather in the screensaver opens any card**: a card as pop-up, a page, or more info.
+- **Rain and snow look more real** (HP-143): gusts of wind, drifting snowflakes, rings and splashes where raindrops hit the ground, soft mid-distance and out-of-focus near flakes.
+- **HOMEii Music Flow – Quick play**: pin up to five tracks, albums, artists, playlists or stations and open them from the Quick play fan (hold *Library*), shared through the HOMEii Flow Engine with `shortcut_scope`.
+- **Remaining Home Assistant actions** ([#69](https://github.com/chochb/HA-Panel/issues/69)): *navigate* keeps a history like the browser (*Back*, `navigation_replace`), *url* opens the device's browser, *assist* starts a voice session or the Assist dialog.
+
+### Improvements
+
+- **More info of unavailable entities** shows the reason, since when and the last known state like Home Assistant; cards of unknown entities show *Entity not found*.
+- **Features and cards closer to Home Assistant**: valve open/close as a switch (buttons for assumed state), humidifier toggle and target humidity slider, humidifier cards with target and current humidity, fan preset and direction icons, lawn mower *Dock* greyed out while docked, climate fan and swing icons, cover tilt slider with slat pattern, open covers blue like HA 2026.12.
+- **Card style M3 removed**: badges always follow the theme and more-info always shows Home Assistant's content; a card's own `detail_mode: sheet` still applies.
+
+### Optimizations
+
+- **Screensaver fields stay in place** when live badges appear and shrink if needed, instead of sliding below the badges.
+- **Date off means no date at all**: also hides the date inside the clock and the date of the M3 and stacked clocks.
+- **Drawn clocks follow the theme** colour when no own colour is set; the digital clock stays on one line and shrinks in portrait.
+
+### Bug fixes
+
+- **M3 cards empty after a reconnect** ([#70](https://github.com/chochb/HA-Panel/issues/70)): requests open while the connection drops are retried, and the shared sensor search gives up after 15 s and tries again; while searching the cards stay empty instead of showing *No temperature sensors found*.
+- **Screensaver clock cut off** in portrait when a live badge was shown.
+- **Clocks invisible in a light theme** (white text on a light background).
+- **“Now playing” without clock** for analog and drawn clocks, background shining through while the cover loaded, empty cover box without a picture.
+
 ## 3.3.6rc4
 
 Release candidate on top of 3.3.6rc3. Works with integration 3.1.2 and later; choosing the media players for "Now playing" needs integration 3.1.5rc6.
