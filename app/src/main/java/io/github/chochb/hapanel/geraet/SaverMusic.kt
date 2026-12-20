@@ -18,7 +18,7 @@ import org.json.JSONObject
  * Liegt über Foto/Uhr des Schoners, solange eine Wiedergabe-Entität des Schoners „playing“ meldet.
  * Tasten: [Saver.targetAt] liefert "music:<taste>", die Berührung geht dann an die Ansicht statt den Schoner zu beenden.
  */
-class SaverMusic(private val a: MainActivity, minDim: Float, land: Boolean) : FrameLayout(a) {
+class SaverMusic(private val a: MainActivity, private val minDim: Float, land: Boolean) : FrameLayout(a) {
     var entity: String? = null; private set
     // ab 3.3.6rc4: deckender dunkler Grund – vorher schienen Foto und Kacheln durch, solange kein Bild geladen war.
     // ab 3.3.7b2: Verlauf aus der Cover-Farbe statt vergrößertem Cover (der Bild-Cache lieferte das scharfe große Cover → unruhig)
@@ -32,6 +32,12 @@ class SaverMusic(private val a: MainActivity, minDim: Float, land: Boolean) : Fr
     private val album = text(minDim * 0.048f, 0xB3FFFFFF.toInt())
     private val app = text(minDim * 0.042f, 0x99FFFFFF.toInt())
     private val clock = text(minDim * 0.068f, Color.WHITE, bold = true)
+    // ab 3.3.7b5: Wetter eigene Zeile, Uhr und Wetter je an eigener Position (music_clock_pos / music_weather_pos)
+    private val weather = text(minDim * 0.052f, 0xE6FFFFFF.toInt())
+    private val slots = HashMap<String, LinearLayout>()
+    private var placed = ""
+    private val pad = (minDim * 0.06f).toInt()
+    private lateinit var box: LinearLayout
     private val bar = View(a)
     private val barBg = FrameLayout(a)
     private val tPos = text(minDim * 0.04f, 0xB3FFFFFF.toInt())
@@ -44,7 +50,6 @@ class SaverMusic(private val a: MainActivity, minDim: Float, land: Boolean) : Fr
     init {
         addView(bg, LayoutParams(-1, -1))
         addView(glass, LayoutParams(-1, -1))
-        val pad = (minDim * 0.06f).toInt()
         // hochkant: Cover so groß, dass Text (bis 2 Zeilen Titel + Album/App) und Tasten darunter noch passen
         val dm = a.resources.displayMetrics
         val ratio = maxOf(dm.widthPixels, dm.heightPixels) / minDim
@@ -69,7 +74,7 @@ class SaverMusic(private val a: MainActivity, minDim: Float, land: Boolean) : Fr
             buttons.forEachIndexed { i, (b, _) ->
                 addView(b, LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) marginStart = (minDim * 0.08f).toInt() }) }
         }, (if (land) LinearLayout.LayoutParams(-2, -2) else LinearLayout.LayoutParams(-1, -2)).apply { topMargin = (minDim * 0.02f).toInt() })
-        val box = LinearLayout(a).apply {
+        box = LinearLayout(a).apply {
             orientation = if (land) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             // oben Platz für Uhr/Wetter
@@ -79,8 +84,15 @@ class SaverMusic(private val a: MainActivity, minDim: Float, land: Boolean) : Fr
                 else LinearLayout.LayoutParams(-1, -2).apply { topMargin = pad })
         }
         addView(box, LayoutParams(-1, -1))
-        clock.maxLines = 1; clock.ellipsize = android.text.TextUtils.TruncateAt.END
-        addView(clock, LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { setMargins(pad / 2, pad / 2, pad / 2, pad / 2) })
+        for (t in listOf(clock, weather)) { t.maxLines = 1; t.ellipsize = android.text.TextUtils.TruncateAt.END }
+        for (k in POSITIONS) {
+            val v = k.startsWith("top"); val h = k.substringAfter('_')
+            val hg = when (h) { "start" -> Gravity.START; "end" -> Gravity.END; else -> Gravity.CENTER_HORIZONTAL }
+            val slot = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = hg }
+            slots[k] = slot
+            addView(slot, LayoutParams(-2, -2, (if (v) Gravity.TOP else Gravity.BOTTOM) or hg).apply { setMargins(pad / 2, pad / 2, pad / 2, pad / 2) })
+        }
+        place("top_center", "top_center")
         isClickable = true
     }
 
@@ -101,15 +113,46 @@ class SaverMusic(private val a: MainActivity, minDim: Float, land: Boolean) : Fr
      * Hintergrund: [mode] "cover" = Farbverlauf aus dem Cover, "photo" = Foto/Wetteranimation des Schoners scheint durch,
      * [glassPct] 0–90 = Abdunkelung der Glasscheibe darüber.
      */
-    fun background(mode: String, glassPct: Int) {
-        val photo = mode == "photo"
-        bg.visibility = if (photo) GONE else VISIBLE
-        glass.visibility = if (photo) VISIBLE else GONE
+    fun background(mode: String, glassPct: Int, noCoverPhoto: Boolean = false) {
+        bgMode = mode; bgFallback = noCoverPhoto
         glass.alpha = glassPct.coerceIn(0, 90) / 100f
+        applyBg()
     }
 
-    /** Uhr/Wetter oben (fertiger Text vom Schoner). */
-    fun header(s: CharSequence) { clock.text = s }
+    // ab 3.3.7b5: „Ohne Cover: Schoner-Foto“ – kein (ladbares) Cover → Foto/Wetter hinter Glas statt dunklem Grund
+    private var bgMode = "cover"; private var bgFallback = false; private var coverOk = false
+    private fun applyBg() {
+        val photo = bgMode == "photo" || (bgFallback && !coverOk)
+        bg.visibility = if (photo) GONE else VISIBLE
+        glass.visibility = if (photo) VISIBLE else GONE
+    }
+
+    /**
+     * ab 3.3.7b5: Uhr und Wetter je an eine der sechs Positionen (oben/unten × links/mitte/rechts); gleiche Position =
+     * untereinander (Uhr zuerst). Oben/unten bekommt der Inhalt Abstand, damit das Cover nichts verdeckt.
+     */
+    fun place(clockPos: String, weatherPos: String) {
+        val c = clockPos.takeIf { it in POSITIONS } ?: "top_center"
+        val w = weatherPos.takeIf { it in POSITIONS } ?: c
+        if ("$c|$w" == placed) return
+        placed = "$c|$w"
+        for (t in listOf(clock, weather)) (t.parent as? android.view.ViewGroup)?.removeView(t)
+        slots[c]?.addView(clock)
+        slots[w]?.addView(weather, LinearLayout.LayoutParams(-2, -2).apply { if (w == c) topMargin = (minDim * 0.008f).toInt() })
+        for (t in listOf(clock, weather)) t.gravity = (t.parent as LinearLayout).gravity
+        val top = c.startsWith("top") || w.startsWith("top")
+        val bottom = c.startsWith("bottom") || w.startsWith("bottom")
+        val same = c == w
+        val room = (minDim * (if (same) 0.15f else 0.1f)).toInt()
+        box.setPadding(pad, pad + (if (top) room else 0), pad, pad + (if (bottom) room else 0))
+    }
+
+    /** Uhrzeit und Wetterzeile (fertige Texte vom Schoner); leeres Wetter blendet die Zeile aus. */
+    fun header(time: CharSequence, weatherLine: CharSequence?) {
+        clock.text = time
+        weather.text = weatherLine ?: ""
+        weather.visibility = if (weatherLine.isNullOrEmpty()) GONE else VISIBLE
+    }
 
     /**
      * ab 3.3.6rc4: [content] wie die Schoner-Karte „Wiedergabe“ (title, artist, album, app), [showCover] = Cover anzeigen.
@@ -133,9 +176,9 @@ class SaverMusic(private val a: MainActivity, minDim: Float, land: Boolean) : Fr
         // ab 3.3.6rc4: ohne Bild keine leere Cover-Fläche
         cover.visibility = if (p != null) VISIBLE else GONE
         if (p != pic) {
-            pic = p
+            pic = p; coverOk = false; applyBg()
             if (p == null) { cover.setImageDrawable(null); bg.background = null; bg.setBackgroundColor(BG) }
-            else Images.load(p, cover, cover.layoutParams.width.coerceAtLeast(128)) { ok -> if (ok && pic == p) tint() }
+            else Images.load(p, cover, cover.layoutParams.width.coerceAtLeast(128)) { ok -> if (pic == p) { coverOk = ok; if (ok) tint(); applyBg() } }
         }
         tick()
     }
@@ -174,6 +217,7 @@ class SaverMusic(private val a: MainActivity, minDim: Float, land: Boolean) : Fr
     }
 
     companion object {
+        val POSITIONS = listOf("top_start", "top_center", "top_end", "bottom_start", "bottom_center", "bottom_end")
         private const val BG = 0xFF181818.toInt()
         fun service(key: String) = when (key) { "previous" -> "media_player.media_previous_track"; "next" -> "media_player.media_next_track"; else -> "media_player.media_play_pause" }
     }

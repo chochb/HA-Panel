@@ -540,12 +540,15 @@ object Saver {
         }
         // ab 3.3.6rc4: Inhalt (Titel/Künstler/Album/App) und Cover wie in der Schoner-Karte „Wiedergabe“
         val mc = cfg.optJSONArray("media_content")?.let { j -> (0 until j.length()).map { j.optString(it) } }?.toSet() ?: setOf("title", "artist")
-        m.background(cfg.optString("music_bg", "cover"), cfg.optInt("music_glass", 40))
+        m.background(cfg.optString("music_bg", "cover"), cfg.optInt("music_glass", 40), cfg.optBoolean("music_no_cover_photo"))
         m.bind(id, st, mc, cfg.optBoolean("media_cover", true)) { eid, key -> a.panel.call(SaverMusic.service(key), JSONObject().put("entity_id", eid)) }
         // ab 3.3.6rc4: eigene Uhrzeit für jede Uhr-Art (analog/gezeichnet hatten keinen Text → Kopf ohne Uhr)
         val tz = android.icu.util.TimeZone.getTimeZone(HaTime.zone().id)
-        val time = SimpleDateFormat(if (use12h()) "h:mm" else "HH:mm", I18n.locale).apply { timeZone = tz }.format(Date())
-        m.header(listOfNotNull(time, weatherText?.line?.ifEmpty { null }).joinToString("  ·  "))
+        val h12 = use12h()
+        val time = SimpleDateFormat(if (h12) "h:mm" else "HH:mm", I18n.locale).apply { timeZone = tz }.format(Date())
+        // ab 3.3.7b5: deutsch mit 24 h „11:15 Uhr“; Uhr und Wetter je an eigener Position
+        m.place(cfg.optString("music_clock_pos", "top_center"), cfg.optString("music_weather_pos", "top_center"))
+        m.header(if (I18n.de && !h12) "$time Uhr" else time, weatherText?.line?.ifEmpty { null })
     }
 
     /** Zeile einer Info-Entität: Kalender = nächster Termin, To-do = offene Einträge, Wiedergabe = Titel, sonst Zustand. */
