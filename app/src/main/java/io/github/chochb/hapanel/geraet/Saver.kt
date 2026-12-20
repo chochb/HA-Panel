@@ -27,7 +27,11 @@ import java.util.Date
  * - „dashboard“: keine Ansicht, sondern Wechsel zur Seite [view]; beim Beenden zurück zur vorigen Seite
  * Gegen Einbrennen verschiebt sich der Inhalt jede Minute um wenige Pixel.
  */
-object Saver {
+/** ab 3.3.8b3: der Schoner als Klasse – [Saver] ist der echte, die Vorschau baut eine eigene, unsichtbare Instanz,
+ *  damit die Auswahl auch bei laufendem Schoner wirkt und der laufende unberührt bleibt. */
+object Saver : SaverCore(false)
+
+open class SaverCore internal constructor(private val isPreview: Boolean) {
     /** ab 2.29 (HP-110): Stellen im Raster (oben/mitte/unten × links/mitte/rechts) */
     val SLOTS = setOf("tl", "tc", "tr", "ml", "c", "mr", "bl", "bc", "br")
     private val handler = Handler(Looper.getMainLooper())
@@ -412,7 +416,7 @@ object Saver {
         (a.window.decorView as? ViewGroup)?.addView(r, ViewGroup.LayoutParams(-1, -1)) ?: return
         root = r
         // ab 2.47 (HP-116): Live-Badges oben im Schoner (Einstellung „Im Bildschirmschoner“)
-        Notifications.attachSaver(r)
+        if (!isPreview) Notifications.attachSaver(r)
         // Entitäten außerhalb des Dashboards beobachten (gemeinsames Zusatz-Abo)
         // ab 2.33b2: sun.sun für die Tageszeit mit beobachten – ohne Sonnen-Entität im Dashboard war die Phase immer „Tag“
         val ids = infoRows.map { it.first } + mediaRows.map { it.id } + listOfNotNull(cfg.optString("weather").ifEmpty { null }) +
@@ -450,7 +454,7 @@ object Saver {
         root = null; content = null; clockText = null; clockView = null; dateText = null; clockDateText = null; weatherText = null; weatherIcon = null; photo = null; photoNext = null; caption = null; scrim = null; fx = null; cellViews = emptyList()
         infoRows.clear(); mediaRows.clear(); targets.clear(); kenBurns?.cancel(); kenBurns = null; shownUrl = null
         gridViews.clear(); entItem = null; paused = false; pauseMark = null; history.clear(); pinUrl = null
-        if (had) Notifications.detachSaver()
+        if (had && !isPreview) Notifications.detachSaver()
     }
 
     private fun update() {
@@ -689,9 +693,9 @@ object Saver {
     }
 
     /** ab 2.27 (HP-102): freie Wetterfotos aus dem Repository (weather/index.json), je Zustand; Openverse nur als Ersatz */
-    private const val WX_REPO = "https://raw.githubusercontent.com/chochb/HA-Panel/main/weather/"
+    private val WX_REPO = "https://raw.githubusercontent.com/chochb/HA-Panel/main/weather/"
     private val GLASS_PHOTOS = listOf("rainy-3.jpg", "rainy-4.jpg")
-    private const val TEST_MS = 120_000L
+    private val TEST_MS = 120_000L
     private var wxIndex: JSONObject? = null
     private var wxIndexAt = 0L
 
@@ -766,28 +770,32 @@ object Saver {
      * nach dem ersten Bild als JPEG (Base64) zeichnen und wieder abbauen. cb(bild, hinweis): hinweis "running" = der
      * Schoner läuft gerade und wurde so gezeichnet, wie er ist; "dashboard" = Dashboard-Seite, kein eigenes Bild.
      */
+    /** Vorschau für die Konfigseite (Bild, kein Anzeigen). ab 3.3.8b3 immer in einer eigenen, unsichtbaren Instanz:
+     *  vorher bekam man bei laufendem Schoner nur ein Bildschirmfoto, die Auswahl (Inhalt, Wetter, Tageszeit …) wirkte nicht. */
     fun preview(a: MainActivity, over: JSONObject?, weather: String?, phase: String?, cb: (String?, String?) -> Unit) {
-        act = a
-        // läuft der Schoner, genau das Bild vom Bildschirm (PixelCopy, mit Hardware-Bitmaps wie Cover und Fotos)
-        if (previewRestore == null) root?.let { r -> copyScreen(a, r) { img -> cb(img ?: snap(r), "running") }; return }
-        finishPreview("cancelled")
+        if (isPreview) { cb(null, "failed"); return }
         val merged = JSONObject(cfg.toString())
         over?.keys()?.forEach { k -> merged.put(k, over.get(k)) }
         if (merged.optString("content") == "dashboard") { cb(null, "dashboard"); return }
-        val saved = cfg; val sc = testCond; val su = testUntil; val sp = testPhase; val spu = testPhaseUntil
-        handler.removeCallbacks(testEnd); handler.removeCallbacks(testPhaseEnd)
+        previewInst?.finishPreview("cancelled")
+        val p = SaverCore(true)
+        previewInst = p
+        p.runPreview(a, merged, weather, phase) { img, note -> if (previewInst === p) previewInst = null; cb(img, note) }
+    }
+
+    private var previewInst: SaverCore? = null
+
+    private fun runPreview(a: MainActivity, merged: JSONObject, weather: String?, phase: String?, cb: (String?, String?) -> Unit) {
+        act = a
         cfg = merged
-        resetPhotos()
         if (!weather.isNullOrEmpty()) { testCond = weather; testUntil = Long.MAX_VALUE }
         if (!phase.isNullOrEmpty()) { testPhase = when (phase) { "dawn" -> "sunrise"; "dusk" -> "sunset"; else -> phase.takeIf { it in PhotoPhase.PHASES } }; testPhaseUntil = Long.MAX_VALUE }
         show(a)
-        val r = root ?: run { cfg = saved; testCond = sc; testUntil = su; testPhase = sp; testPhaseUntil = spu; resetPhotos(); cb(null, "failed"); return }
-        // erst nach show(): show() beendet eine laufende Vorschau
-        previewRestore = { cfg = saved; testCond = sc; testUntil = su; testPhase = sp; testPhaseUntil = spu; resetPhotos()
-            if (sc != null && su != Long.MAX_VALUE) handler.postDelayed(testEnd, (su - System.currentTimeMillis()).coerceAtLeast(0L))
-            if (sp != null && spu != Long.MAX_VALUE) handler.postDelayed(testPhaseEnd, (spu - System.currentTimeMillis()).coerceAtLeast(0L)) }
-        previewCb = cb
+        val r = root ?: run { cb(null, "failed"); return }
         r.visibility = View.INVISIBLE
+        // erst nach show(): show() beendet eine laufende Vorschau
+        previewRestore = {}
+        previewCb = cb
         val photosMode = merged.optString("content") == "photos"
         val start = System.currentTimeMillis()
         val step = object : Runnable {
@@ -811,19 +819,6 @@ object Saver {
         previewRestore = null; previewCb = null
         removeView(); restore()
         cb?.invoke(img, note)
-    }
-
-    private fun resetPhotos() { photos.clear(); shownUrl = null; kenBurns?.cancel(); kenBurns = null; lastKey = ""; lastChange = 0L; pxCache.clear(); wxChosen.clear() }
-
-    private fun copyScreen(a: MainActivity, v: View, cb: (String?) -> Unit) {
-        if (android.os.Build.VERSION.SDK_INT < 26 || v.width <= 0 || v.height <= 0) { cb(null); return }
-        val loc = IntArray(2); v.getLocationInWindow(loc)
-        val bmp = android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888)
-        runCatching {
-            android.view.PixelCopy.request(a.window, android.graphics.Rect(loc[0], loc[1], loc[0] + v.width, loc[1] + v.height), bmp, { res ->
-                cb(if (res == android.view.PixelCopy.SUCCESS) encode(bmp) else null.also { bmp.recycle() })
-            }, handler)
-        }.onFailure { bmp.recycle(); cb(null) }
     }
 
     private fun encode(src: android.graphics.Bitmap): String? = runCatching {
