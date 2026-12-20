@@ -35,11 +35,11 @@ object Saver {
     private var act: MainActivity? = null
     private var root: FrameLayout? = null
     private var content: View? = null
-    private var clockText: TextView? = null
+    private var clockText: SaverFitLine? = null
     private var clockView: View? = null
     private var dateText: TextView? = null
     private var clockDateText: TextView? = null
-    private var weatherText: TextView? = null
+    private var weatherText: SaverFitLine? = null
     private var weatherIcon: TextView? = null
     private val infoRows = mutableListOf<Pair<String, TextView>>()
     /** ab 2.22: Wiedergabe (nur sichtbar, solange etwas spielt): Zeile, Cover, Text */
@@ -268,7 +268,7 @@ object Saver {
         fun cell(e: String): LinearLayout = cells.getOrPut(slot(e)) {
             LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = hg(slot(e)) }
         }
-        fun text(sizePx: Float, color: Int, e: String, bold: Boolean = false) = TextView(a).apply {
+        fun text(sizePx: Float, color: Int, e: String, bold: Boolean = false, v: TextView = TextView(a)) = v.apply {
             setTextSize(TypedValue.COMPLEX_UNIT_PX, sizePx); setTextColor(color); includeFontPadding = false
             typeface = Typeface.create(if (bold) "sans-serif-medium" else "sans-serif-light", Typeface.NORMAL)
             if (photosMode) setShadowLayer(sizePx * 0.08f, 0f, sizePx * 0.03f, 0xAA000000.toInt())
@@ -296,7 +296,7 @@ object Saver {
             val maxW = dm.widthPixels * 0.92f
             if (ww > maxW) { ww = maxW; hh = ww / asp }
             val clock = SaverClock(a, clockStyle, clockFont, clockColor, photosMode, { use12h() }, secs,
-                weather = { weatherIcon?.text?.toString()?.ifEmpty { null }?.let { it to (weatherText?.text?.toString() ?: "") } },
+                weather = { weatherIcon?.text?.toString()?.ifEmpty { null }?.let { it to (weatherText?.line ?: "") } },
                 photo = { (photo?.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap }, themeInk = fg, showDate = dateOn())
             add("clock", clock, 0f, ww.toInt(), hh.toInt())
             clockView = clock
@@ -321,12 +321,13 @@ object Saver {
             add("clock", box, 0f, want.toInt(), want.toInt())
             clockView = clock
         } else {
-            clockText = text(big * k("clock"), clockColor ?: fg, "clock").also { v ->
+            clockText = (text(big * k("clock"), clockColor ?: fg, "clock", v = SaverFitLine(a, big * k("clock"))) as SaverFitLine).also { v ->
                 if (clockFont != "system") v.typeface = SaverClock.typeface(clockFont, false)
                 // ab 3.3.6rc3: Uhrzeit (mit Sekunden) bleibt einzeilig – zu breit hochkant: Schrift kleiner statt Umbruch
                 val sample = (if (cfg.optBoolean("seconds")) "00:00:00" else "00:00") + (if (use12h()) " PM" else "")
                 val tw = v.paint.measureText(sample); val maxW = dm.widthPixels - 2 * pad.toFloat()
-                if (tw > maxW) v.setTextSize(TypedValue.COMPLEX_UNIT_PX, v.textSize * maxW / tw * 0.97f)
+                if (tw > maxW) v.baseSize = v.textSize * maxW / tw * 0.97f
+                // ab 3.3.7: in schmaler Spalte (z. B. Wetter daneben) zusätzlich verkleinert statt abgeschnitten (SaverFitLine)
                 v.maxLines = 1
                 add("clock", v, 0f) }
             clockDate?.let { pat -> clockDateText = text(small * 1.2f * k("clock"), fg, "clock").also { it.tag = pat; add("clock", it, 0f) } }
@@ -337,7 +338,8 @@ object Saver {
             val kw = k("weather")
             val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             weatherIcon = text(small * 1.5f * kw, fg, "weather").apply { typeface = Mdi.typeface; setPadding(0, 0, (small * 0.4f * kw).toInt(), 0) }
-            weatherText = text(small * 1.2f * kw, fg, "weather")
+            // ab 3.3.7: Umbruch nur an den Trennern, zu breite Werte werden kleiner (Int#58, X1 mit großer Schrift)
+            weatherText = text(small * 1.2f * kw, fg, "weather", v = SaverFitLine(a, small * 1.2f * kw)) as SaverFitLine
             row.addView(weatherIcon); row.addView(weatherText)
             // Clock-Weather zeigt das Wetter in der Uhr (Zeile bleibt für die Werte unsichtbar)
             if (clockStyle != "clock_weather") add("weather", row, small * 0.6f)
@@ -447,7 +449,7 @@ object Saver {
         val now = Date()
         // ab 3.3.2b9: Zeitzone und Datum wie HA (Profil: resolveTimeZone, formatDateWeekdayDay)
         val tz = android.icu.util.TimeZone.getTimeZone(HaTime.zone().id)
-        clockText?.text = SimpleDateFormat((if (use12h()) "h:mm" else "HH:mm") + (if (cfg.optBoolean("seconds")) ":ss" else ""), I18n.locale).apply { timeZone = tz }.format(now)
+        clockText?.parts = listOf(SimpleDateFormat((if (use12h()) "h:mm" else "HH:mm") + (if (cfg.optBoolean("seconds")) ":ss" else ""), I18n.locale).apply { timeZone = tz }.format(now))
         clockView?.invalidate(); scrim?.invalidate()
         dateText?.text = HaTime.dateWeekdayDay(now.time)
         clockDateText?.let { v -> v.text = SimpleDateFormat(v.tag as String, I18n.locale).apply { timeZone = tz }.format(now) }
@@ -473,7 +475,7 @@ object Saver {
             val unit = (if (tSt != null) tSt.attrs.optString("unit_of_measurement") else st?.attrs?.optString("temperature_unit"))?.ifEmpty { "°C" } ?: "°C"
             val hum = station("station_humidity")?.let { p.state(it) }?.let { WeatherStation.number(it.state) }
             val condText = if (cond != null && cond != st?.state) (Registry.translateState(id, cond, "") ?: condName(cond)) else st?.let { Ha.stateText(id, it) }
-            weatherText?.text = listOfNotNull(t?.let { "${Ha.fmtNum(it)} $unit" }, hum?.let { "${Ha.fmtNum(it)} %" }, condText).joinToString(" · ")
+            weatherText?.parts = listOfNotNull(t?.let { "${Ha.fmtNum(it)} $unit" }, hum?.let { "${Ha.fmtNum(it)} %" }, condText)
         }
         for ((id, t) in infoRows) t.text = infoLine(id, p.state(id))
         for (m in mediaRows) {
@@ -543,7 +545,7 @@ object Saver {
         // ab 3.3.6rc4: eigene Uhrzeit für jede Uhr-Art (analog/gezeichnet hatten keinen Text → Kopf ohne Uhr)
         val tz = android.icu.util.TimeZone.getTimeZone(HaTime.zone().id)
         val time = SimpleDateFormat(if (use12h()) "h:mm" else "HH:mm", I18n.locale).apply { timeZone = tz }.format(Date())
-        m.header(listOfNotNull(time, weatherText?.text?.toString()?.ifEmpty { null }).joinToString("  ·  "))
+        m.header(listOfNotNull(time, weatherText?.line?.ifEmpty { null }).joinToString("  ·  "))
     }
 
     /** Zeile einer Info-Entität: Kalender = nächster Termin, To-do = offene Einträge, Wiedergabe = Titel, sonst Zustand. */
