@@ -367,6 +367,8 @@ object M3 {
 }
 
 /** Kartenrahmen (.card-inner): senkrecht, Innenabstand 12, Abstand 12 zwischen Blöcken. */
+private const val MORPH_MS = 420L
+
 class M3Frame(val p: Panel, val card: JSONObject, defRadius: Float = M3.R_CARD, gapDp: Int = 12, padDp: Int = 12) : LinearLayout(p.act) {
     private val gap = context.dpi(gapDp)
     val radii = M3.radii(context, card, defRadius)
@@ -400,6 +402,48 @@ class M3Frame(val p: Panel, val card: JSONObject, defRadius: Float = M3.R_CARD, 
     }
 
     fun unavailableLook(on: Boolean) { alpha = if (on) 0.4f else 1f }
+
+    /**
+     * expand_on_tap (m3-cards 2.20, shared/expand-morph.ts): Wechsel kompakt ↔ voll als eine Fläche, die ihre Form ändert.
+     * Die Höhe gleitet 420 ms (M3 emphasized decelerate) von der alten zur neuen, die wachsende Kante deckt den Inhalt auf,
+     * die Blöcke kommen nacheinander herein (30 ms versetzt, beim Wachsen von 10 dp oberhalb, beim Schrumpfen aus 96 %).
+     * Ohne Bewegung bei animation: off/false oder systemweit ausgeschalteten Animationen.
+     */
+    private var morphH = -1
+    private var morphAnim: ValueAnimator? = null
+    fun morph(change: () -> Unit) {
+        val still = card.opt("animation") == false || card.optString("animation") == "off" ||
+            android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        val h0 = height
+        morphAnim?.cancel(); morphH = -1
+        change()
+        if (still || h0 <= 0 || width <= 0 || !isAttachedToWindow) return
+        measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+        val h1 = measuredHeight
+        if (h1 <= 0 || abs(h1 - h0) < context.dpi(2)) return
+        val growing = h1 > h0
+        val ease = android.view.animation.PathInterpolator(0.05f, 0.7f, 0.1f, 1f)
+        morphH = h0
+        morphAnim = ValueAnimator.ofInt(h0, h1).setDuration(MORPH_MS).apply {
+            interpolator = ease
+            addUpdateListener { morphH = it.animatedValue as Int; requestLayout(); invalidateOutline() }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(a: android.animation.Animator) { morphH = -1; requestLayout(); invalidateOutline() }
+                override fun onAnimationCancel(a: android.animation.Animator) { morphH = -1 } })
+            start()
+        }
+        var step = 0
+        for (i in 0 until childCount) { val v = getChildAt(i); if (v.visibility != VISIBLE) continue
+            v.animate().cancel(); v.alpha = 0f
+            if (growing) v.translationY = -context.dpf(10f) else { v.scaleX = 0.96f; v.scaleY = 0.96f }
+            v.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f).setDuration((MORPH_MS * 0.7).toLong())
+                .setStartDelay(min(step++, 6) * 30L).setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)).start() }
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        if (morphH >= 0) setMeasuredDimension(measuredWidth, morphH)
+    }
 
     /** Radius ändern (shape_by_state): Fläche neu, Umriss mit, 300 ms. */
     private var cornerAnim: ValueAnimator? = null

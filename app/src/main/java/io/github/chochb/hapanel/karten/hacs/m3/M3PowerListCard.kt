@@ -13,11 +13,23 @@ import org.json.JSONObject
  */
 object M3PowerListCard : CardType {
     override val types = setOf("custom:m3-power-list-card")
-    override val specs = mapOf("custom:m3-power-list-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "auto_discover", "bar_tint_color", "card_background", "card_version", "corners", "detail_mode", "detail_options", "entities", "exclude_area", "exclude_entities", "exclude_floor", "exclude_label", "glass_background", "icon", "include_area", "include_floor", "include_label", "max_visible", "name", "notify_automation_id", "notify_duration_hours", "notify_enabled", "notify_exclude_entities", "notify_message", "notify_mode", "notify_power_threshold", "notify_service", "notify_time", "notify_title", "notify_weekday", "producer_color", "producer_opacity", "radius", "secondary_text_color", "show_idle", "show_idle_toggle", "sort", "source", "subtitle", "text_color", "threshold"]}""")
+    override val specs = mapOf("custom:m3-power-list-card" to """{"keys": ["accent_color", "accent_opacity", "animation", "auto_discover", "bar_tint_color", "card_background", "card_version", "corners", "detail_mode", "detail_options", "energy_untracked", "entities", "exclude_area", "exclude_entities", "exclude_floor", "exclude_label", "glass_background", "icon", "include_area", "include_floor", "include_label", "max_visible", "name", "notify_automation_id", "notify_duration_hours", "notify_enabled", "notify_exclude_entities", "notify_message", "notify_mode", "notify_power_threshold", "notify_service", "notify_time", "notify_title", "notify_weekday", "producer_color", "producer_opacity", "radius", "secondary_text_color", "show_idle", "show_idle_toggle", "sort", "source", "subtitle", "text_color", "threshold"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
     private class Row(val id: String, val name: String, val icon: String, val producer: Boolean, val power: Double, val active: Boolean, val order: Int)
+
+    /** Leistungssensor je Eltern-Gerät → die seiner direkten Kinder (Triple: stat_consumption, stat_rate, included_in_stat). */
+    fun childPowerSensors(devs: List<Triple<String, String?, String?>>): Map<String, List<String>> {
+        val byStat = devs.associate { it.first to it.second }
+        val out = LinkedHashMap<String, MutableList<String>>()
+        for ((_, power, parent) in devs) { if (parent == null || power == null) continue
+            val pp = byStat[parent] ?: continue; if (pp == power) continue
+            out.getOrPut(pp) { mutableListOf() } += power }
+        return out
+    }
+    /** Was das Eltern-Gerät zieht und kein Kind erfasst; nie unter 0 (Zähler driften). */
+    fun untracked(parent: Double, kids: List<Double>) = Math.max(0.0, parent - kids.filter { !it.isNaN() }.sum())
 
     fun nf(v: Double, dec: Int = 0) = java.text.NumberFormat.getNumberInstance(I18n.locale).apply { maximumFractionDigits = dec }.format(v)
 
@@ -50,10 +62,15 @@ object M3PowerListCard : CardType {
         var ids: List<String> = if (auto || fromEnergy) emptyList() else M3.objs(card.optJSONArray("entities")).map { it.optString("entity") }.filter { it.isNotEmpty() } +
             M3.list(card.optJSONArray("entities")).filterIsInstance<String>()
 
+        // energy_untracked (2.20.0, #185): Eltern-Gerät (included_in_stat) zeigt nur, was seine Kinder nicht erfassen
+        var children: Map<String, List<String>> = emptyMap()
+        fun read(id: String) = p.state(id)?.state?.toDoubleOrNull() ?: 0.0
         fun rows() = ids.mapIndexed { i, id ->
             val st = p.state(id); val o = cfgEnts[id]
-            val pw = st?.state?.toDoubleOrNull() ?: 0.0
-            Row(id, o?.optString("name")?.takeIf { it.isNotEmpty() } ?: st?.let { Ha.cardName(JSONObject(), "name", it, id) } ?: id,
+            val kids = children[id]
+            val pw = if (kids != null) untracked(read(id), kids.map { read(it) }) else st?.state?.toDoubleOrNull() ?: 0.0
+            val base = o?.optString("name")?.takeIf { it.isNotEmpty() } ?: st?.let { Ha.cardName(JSONObject(), "name", it, id) } ?: id
+            Row(id, if (kids != null) "$base · ${M3.t(ctx, "power_list_untracked")}" else base,
                 o?.optString("icon")?.takeIf { it.isNotEmpty() } ?: st?.attrs?.optString("icon")?.takeIf { it.isNotEmpty() } ?: "mdi:power-plug",
                 o?.optString("type") == "producer", pw, pw > threshold, i)
         }
@@ -111,13 +128,14 @@ object M3PowerListCard : CardType {
         }
         toggle.setOnClickListener { expanded = !expanded; render() }
         val bound = HashSet<String>()
-        fun bindAll() { for (id in ids) if (bound.add(id)) p.bind(id) { render() } }
+        fun bindAll() { for (id in ids + children.values.flatten()) if (bound.add(id)) p.bind(id) { render() } }
         render(); bindAll()
         if (fromEnergy) Energy.prefs(p) { prefs ->
             val excl = M3.list(card.optJSONArray("exclude_entities")).map { it.toString() }.toSet()
             val devs = prefs?.optJSONArray("device_consumption")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } ?: emptyList()
             val list = devs.mapNotNull { d -> d.optString("stat_rate").ifEmpty { null }?.takeIf { it !in excl }?.let { it to d.optString("name").ifEmpty { null } } }
             list.forEach { (id, n) -> if (n != null && id !in cfgEnts) cfgEnts[id] = JSONObject().put("entity", id).put("name", n) }
+            if (M3.bool(card, "energy_untracked", false)) children = childPowerSensors(devs.map { Triple(it.optString("stat_consumption"), it.optString("stat_rate").ifEmpty { null }, it.optString("included_in_stat").ifEmpty { null }) })
             ids = list.map { it.first }; bindAll(); render()
         }
         else if (auto) M3.discoverByClass(p, f, setOf("sensor"), setOf("power")) { found -> ids = M3BatteryCard.filterIds(card, found); bindAll(); render() }

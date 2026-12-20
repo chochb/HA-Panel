@@ -18,7 +18,7 @@ import kotlin.math.roundToInt
  */
 object M3RoomCard : CardType {
     override val types = setOf("custom:m3-room-card")
-    override val specs = mapOf("custom:m3-room-card" to """{"keys": ["accent_color", "animation", "area", "area_picture", "card_background", "card_version", "cards", "cards_columns", "categories", "categories[].active_color", "categories[].active_entity", "categories[].active_icon", "categories[].active_style", "category_order", "category_picker_mode", "category_tap", "collapse_memory", "collapse_state_entity", "collapsible", "corners", "default_collapsed", "detail_mode", "detail_options", "detail_path", "door_entities", "exclude_labels", "excluded_entities", "extra_domains", "extra_sensors", "folded_sensors", "glass_background", "hidden_categories", "humidity_entity", "icon", "icon_tap_action", "include_labels", "mode", "name", "power_entities", "power_entity", "power_threshold", "presence_entity", "presence_style", "radius", "scroll_duration", "scroll_on_expand", "secondary_text_color", "shape_by_state", "show_active_names", "show_sensors", "show_windows", "strip_area_name", "tap_action", "temperature_entity", "text_color", "window_entities"]}""")
+    override val specs = mapOf("custom:m3-room-card" to """{"keys": ["accent_color", "animation", "area", "area_picture", "card_background", "card_version", "cards", "cards_columns", "categories", "categories[].active_color", "categories[].active_entity", "categories[].active_icon", "categories[].active_style", "categories[].add_entities", "category_order", "category_picker_mode", "category_tap", "collapse_memory", "collapse_state_entity", "collapsible", "corners", "default_collapsed", "detail_mode", "detail_options", "detail_path", "door_entities", "exclude_labels", "excluded_entities", "extra_domains", "extra_sensors", "folded_sensors", "glass_background", "hidden_categories", "humidity_entity", "icon", "icon_tap_action", "include_labels", "mode", "name", "power_entities", "power_entity", "power_threshold", "presence_entity", "presence_style", "radius", "scroll_duration", "scroll_on_expand", "secondary_text_color", "shape_by_state", "show_active_names", "show_sensors", "show_windows", "strip_area_name", "tap_action", "temperature_entity", "text_color", "window_entities"]}""")
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
     override fun minSize(card: JSONObject) = SectionGrid.LP(6, 0)
 
@@ -40,6 +40,8 @@ object M3RoomCard : CardType {
         M3.str(card, "area")?.let { out += Registry.entitiesInArea(it) }
         // active_entity je Kategorie (2.17, #131)
         M3.objs(card.optJSONArray("categories")).mapNotNullTo(out) { M3.str(it, "active_entity") }
+        // add_entities (2.20, #171): Geräte jeder Art, auch aus anderen Räumen
+        M3.objs(card.optJSONArray("categories")).flatMapTo(out) { c -> M3.list(c.optJSONArray("add_entities")).map { it.toString() } }
         return out
     }
 
@@ -63,6 +65,21 @@ object M3RoomCard : CardType {
 
     private class Cat(val def: Def, val name: String, val icon: String, val color: Int, val entities: List<String>, val live: List<String>,
                       val active: Int, val badge: String, val tap: JSONObject?, val activeStyle: String = "tint", val markIcon: String = icon)
+
+    /**
+     * Entitäten je Kachel (2.20, #171, shared/room-categories.ts): jede geht zu ihrer Domäne, außer eine Kategorie holt sie per
+     * add_entities – dann dorthin (auch aus anderen Räumen) und nicht mehr in die eigene. Die erste Kategorie, die sie nennt, gewinnt.
+     */
+    fun groupByCategory(areaEntities: List<String>, categories: List<JSONObject>, excluded: Set<String>): Map<String, List<String>> {
+        val gathered = LinkedHashMap<String, String>()
+        for (c in categories) for (id in M3.list(c.optJSONArray("add_entities"))) {
+            val e = id as? String ?: continue
+            if (e.indexOf('.') > 0 && e !in excluded && e !in gathered) gathered[e] = c.optString("domain") }
+        val out = LinkedHashMap<String, MutableList<String>>()
+        for (id in areaEntities) if (id !in gathered) out.getOrPut(id.substringBefore('.')) { mutableListOf() } += id
+        for ((id, key) in gathered) out.getOrPut(key) { mutableListOf() } += id
+        return out
+    }
 
     /** Was ein active_entity im aktiven Zustand meldet (2.17, #131): an, offen, heizt, spielt … oder eine Zahl > 0. */
     private val ACTIVE_ENTITY_STATES = setOf("on", "open", "opening", "heat", "heating", "cool", "cooling", "playing", "home", "active", "true")
@@ -100,7 +117,9 @@ object M3RoomCard : CardType {
         fun domainOrder(): List<String> {
             val known = DEFS.map { it.domain }
             val extra = M3.list(card.optJSONArray("extra_domains")).map { it.toString() }.filter { it.isNotEmpty() && it !in known }
-            val all = known + extra
+            // Kategorie mit add_entities erscheint auch ohne eigene Entität der Domäne im Raum (#171)
+            val gathering = M3.objs(card.optJSONArray("categories")).filter { (it.optJSONArray("add_entities")?.length() ?: 0) > 0 }.map { it.optString("domain") }
+            val all = known + (extra + gathering).filter { it.isNotEmpty() && it !in known }.distinct()
             val pref = M3.list(card.optJSONArray("category_order")).map { it.toString() }.filter { it in all }
             return pref + all.filter { it !in pref }
         }
@@ -138,8 +157,7 @@ object M3RoomCard : CardType {
             }
         }
         fun categories(): List<Cat> {
-            val by = LinkedHashMap<String, MutableList<String>>()
-            for (id in areaEntities()) by.getOrPut(id.substringBefore('.')) { mutableListOf() } += id
+            val by = groupByCategory(areaEntities(), M3.objs(card.optJSONArray("categories")), excluded)
             val out = mutableListOf<Cat>()
             val areaName = Registry.areaName(area) ?: ""
             for (domain in domainOrder()) {
@@ -148,7 +166,8 @@ object M3RoomCard : CardType {
                 if (domain in hiddenCats || o?.optBoolean("hidden") == true) continue
                 val def = DEFS.firstOrNull { it.domain == domain } ?: Def(domain, "mdi:shape-outline", M3.HOME, "homeassistant")
                 val live = ents.filter { st(it)?.state !in DEAD && st(it) != null }
-                val deviceActive = live.count { isActive(domain, st(it)) }
+                // jedes Gerät nach seiner eigenen Art: ein Stecker unter Klima ist an, wenn er an ist
+                val deviceActive = live.count { isActive(it.substringBefore('.'), st(it)) }
                 // eigene Entität entscheidet, wo gesetzt (2.17, #131): z. B. Relais der Fußbodenheizung statt Thermostat
                 val own = o?.let { M3.str(it, "active_entity") }
                 val isOn = if (own != null) activeEntityOn(st(own)?.state) else deviceActive > 0
@@ -171,7 +190,7 @@ object M3RoomCard : CardType {
                     mode == "none" -> ""
                     live.isEmpty() -> "—"
                     mode == "count" || (mode == "auto" && ents.size > 1) -> "$deviceActive/${ents.size}"
-                    else -> st(live[0])?.let { singleBadge(domain, it, live[0]) } ?: "—"
+                    else -> st(live[0])?.let { singleBadge(live[0].substringBefore('.'), it, live[0]) } ?: "—"
                 }
                 out += Cat(def, name, icon, color, ents, live, active, badge, o?.optJSONObject("tap_action"), activeStyle, activeIcon ?: baseIcon)
             }
@@ -311,13 +330,15 @@ object M3RoomCard : CardType {
         }
         M3.str(card, "detail_path")?.let { path -> header.setOnLongClickListener { p.run(JSONObject().put("action", "navigate").put("navigation_path", path), null, "none"); true } }
 
+        /** cover nur, solange jedes Gerät der Kachel ein Rollo ist; ein geholter Stecker braucht homeassistant (#171). */
+        fun toggleSvc(cat: Cat) = if (cat.def.toggle == "cover" && cat.entities.all { it.startsWith("cover.") }) "cover.toggle" else "homeassistant.toggle"
         fun sheet(cat: Cat) {
             val list = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-            val svc = if (cat.def.toggle == "cover") "cover.toggle" else "homeassistant.toggle"
+            val svc = toggleSvc(cat)
             // category_picker_mode (m3-cards 2.18): inline (Standard) = Blatt steigt in der Karte auf; dialog = eigenes Blatt
             val dialog = (overrides[cat.def.domain]?.let { M3.str(it, "category_picker_mode") } ?: M3.str(card, "category_picker_mode")) == "dialog"
             for (id in cat.entities) {
-                val s = st(id); val on = isActive(cat.def.domain, s)
+                val s = st(id); val dom = id.substringBefore('.'); val on = isActive(dom, s)
                 val rowBg = if (on) M3.tint(cat.color, 14f) else M3.mix(surf, C.TEXT, 0.06f)
                 list.addView(LinearLayout(ctx).apply {
                     orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -327,7 +348,7 @@ object M3RoomCard : CardType {
                         addView(IconView(ctx, 18, false).apply { gravity = Gravity.CENTER; set(M3.icon(JSONObject(), id, s, cat.icon), if (on) inkOn(wb) else M3.ink(C.TEXT, wb), false) }, FrameLayout.LayoutParams(-1, -1)) },
                         LinearLayout.LayoutParams(ctx.dpi(32), ctx.dpi(32)))
                     addView(M3.text(ctx, 13f, 600).apply { text = s?.attrs?.optString("friendly_name")?.ifEmpty { null } ?: id }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = ctx.dpi(10) })
-                    addView(M3.text(ctx, 12f, if (on) 600 else 400, if (on) M3.ink(cat.color, rowBg, 4.5) else C.TEXT).apply { alpha = if (on) 1f else 0.6f; text = s?.let { singleBadge(cat.def.domain, it, id) } ?: "—" })
+                    addView(M3.text(ctx, 12f, if (on) 600 else 400, if (on) M3.ink(cat.color, rowBg, 4.5) else C.TEXT).apply { alpha = if (on) 1f else 0.6f; text = s?.let { singleBadge(dom, it, id) } ?: "—" })
                     setOnClickListener { if (s != null && s.state !in DEAD) p.callEntity(svc, id) }
                 }, LinearLayout.LayoutParams(-1, ctx.dpi(52)).apply { if (list.childCount > 0) topMargin = ctx.dpi(6) })
             }
@@ -373,7 +394,7 @@ object M3RoomCard : CardType {
             if (cat.tap != null) { M3.run(p, cat.tap, cat.live.firstOrNull(), card = card); return }
             if (cat.def.toggle != "none" && cat.live.size > 1 && card.optString("category_tap", "list") == "list") { sheet(cat); return }
             if (cat.def.toggle == "none" || cat.live.isEmpty()) { M3DetailSheet.open(p, card, cat.live.firstOrNull() ?: cat.entities.first()); return }
-            val svc = if (cat.def.toggle == "cover") "cover.toggle" else "homeassistant.toggle"
+            val svc = toggleSvc(cat)
             p.call(svc, JSONObject().put("entity_id", org.json.JSONArray(cat.live)), track = cat.live.first())
         }
 

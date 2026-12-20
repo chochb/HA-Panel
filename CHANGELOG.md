@@ -3,6 +3,16 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.8b5
+
+Beta. Works with integration 3.1.2 and later. Rest of M3 Cards 2.20 native (HA-Panel#74).
+
+- **Dynamic Tariff Card** (`custom:m3-dynamic-tariff-card`, new): hourly electricity prices from Tibber, Nord Pool, EPEX Spot or aWATTar – from the sensor's attributes or a service (`service`, `service_data`). Price now and its level (cheap/average/expensive/negative, relative to the day's average or fixed thresholds), how long it lasts, the next price, a bar chart for today, tomorrow or the next 24 h with the cheapest window, the peak and the average; tap or drag across the chart for a bar's details. Compact `layout: row | tile | pill` with `expand_on_tap`.
+- **Plant Card** (`custom:m3-plant-card`, new): soil moisture of every plant (moisture sensors or `plant.*`), thirstiest first, dry since (from the history), overdue and too wet, grouping by area or floor with the area's temperature and humidity, a valve per plant or per area (with confirmation), `max_visible`, `auto_discover` with area/floor/label filters, compact sizes with `expand_on_tap`.
+- **Power List Card** `energy_untracked` (with `source: energy`): a device the Energy dashboard has others *included in* shows only the power they leave untracked.
+- **Room Card** `categories[].add_entities`: devices of any kind, also from other rooms, join a category tile (e.g. a heater plug under climate); with an own domain name a category of its own. Each device counts as active by its own kind, a mixed tile toggles with `homeassistant.toggle`.
+- **Waste and Solar Battery Card** `expand_on_tap`: the compact card now opens and closes as one moving surface – the frame eases to its new height, the content comes in block by block (off with `animation: off`).
+
 ## 3.3.8b4
 
 Beta. Works with integration 3.1.2 and later; the new setting is in integration 3.1.7b4.

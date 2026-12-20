@@ -163,7 +163,7 @@ object M3WasteCard : CardType {
                 escalate = next.days < off || (next.days == off && nowM >= rem) }
             val accent = if (escalate) M3.HEAT else primary
             val lead = card.optString("hero_primary").ifEmpty { "days" }
-            fun openFor(v: View) { if (expandOnTap) { showFull = true; render(); return }; if (next == null) return; if (same.size < 2) M3DetailSheet.open(p, card, next.entity) else
+            fun openFor(v: View) { if (expandOnTap) { f.morph { showFull = true; render() }; return }; if (next == null) return; if (same.size < 2) M3DetailSheet.open(p, card, next.entity) else
                 android.widget.PopupMenu(ctx, v).apply { same.forEachIndexed { i, s -> menu.add(0, i, i, s.name) }
                     setOnMenuItemClickListener { M3DetailSheet.open(p, card, same[it.itemId].entity); true }; show() } }
 
@@ -232,7 +232,7 @@ object M3WasteCard : CardType {
                 else -> daysHero(next.days!!) to (next.date?.let { "$joined · ${weekday.format(Date(it))}" } ?: joined) }
             f.add(LinearLayout(ctx).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(ctx.dpi(13), ctx.dpi(13), ctx.dpi(13), ctx.dpi(13))
                 background = M3.rounded(M3.tint(accent, if (escalate) 20f else 9f), 20f, ctx)
-                if (showFull) setOnClickListener { showFull = false; render() }
+                if (showFull) setOnClickListener { f.morph { showFull = false; render() } }
                 if (card.optString("hero_icon") == "multi" && same.size > 1) addView(FrameLayout(ctx).apply { addView(minis(same, 26, 9f, 16, 8), FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_VERTICAL)) },
                     LinearLayout.LayoutParams(ctx.dpi(56), ctx.dpi(56)))
                 else addView(well(same.firstOrNull() ?: Stream("", "", M3.str(card, "icon") ?: DEF_ICON, primary, null, null, null), 56, 20f, 28, M3.str(card, "icon") ?: DEF_ICON))

@@ -265,8 +265,8 @@ object M3SolarBatteryCard : CardType {
                 }
             }
         }
-        compact.setOnClickListener { if (M3.bool(card, "expand_on_tap", false)) { showFull = true; render() } else act(card.optJSONObject("tap_action"), socId) }
-        header.setOnClickListener { if (showFull) { showFull = false; render() } else act(card.optJSONObject("tap_action"), socId) }
+        compact.setOnClickListener { if (M3.bool(card, "expand_on_tap", false)) { f.morph { showFull = true; render() } } else act(card.optJSONObject("tap_action"), socId) }
+        header.setOnClickListener { if (showFull) { f.morph { showFull = false; render() } } else act(card.optJSONObject("tap_action"), socId) }
         render()
         val ids = (listOf(socId) + listOf("reserve", "charge_limit", "battery_power", "charge_power", "discharge_power", "output_power", "solar_power", "mode").mapNotNull { (card.opt(it) as? String)?.takeIf { s -> s.contains('.') } } +
             mppt.map { it.optString("entity") } + extras.map { it.optString("soc") } + chips.mapNotNull { M3.str(it, "entity") }).distinct()
