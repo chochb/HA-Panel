@@ -13,35 +13,42 @@ import android.widget.TextView
 import org.json.JSONObject
 
 /**
- * ab 3.3.6b9 (HP-149): Schoner-Ansicht „Musik läuft“ im Stil von HOMEii Music Flow – großes Cover, Hintergrund aus dem
- * Cover (stark vergrößert = weich), Titel, Künstler, Album, Fortschritt und Tasten; Uhr und Wetter klein oben.
+ * ab 3.3.6b9 (HP-149): Schoner-Ansicht „Musik läuft“ im Stil von HOMEii Music Flow – großes Cover, Hintergrund als
+ * Farbverlauf aus dem Cover, Titel, Künstler, Album, Fortschritt und Tasten; Uhr und Wetter oben.
  * Liegt über Foto/Uhr des Schoners, solange eine Wiedergabe-Entität des Schoners „playing“ meldet.
  * Tasten: [Saver.targetAt] liefert "music:<taste>", die Berührung geht dann an die Ansicht statt den Schoner zu beenden.
  */
 class SaverMusic(private val a: MainActivity, minDim: Float, land: Boolean) : FrameLayout(a) {
     var entity: String? = null; private set
-    // ab 3.3.6rc4: deckender dunkler Grund unter dem Cover-Hintergrund – vorher schienen Foto und Kacheln durch, solange kein Bild geladen war
-    private val bg = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setBackgroundColor(0xFF202020.toInt()) }
+    // ab 3.3.6rc4: deckender dunkler Grund – vorher schienen Foto und Kacheln durch, solange kein Bild geladen war.
+    // ab 3.3.7b2: Verlauf aus der Cover-Farbe statt vergrößertem Cover (der Bild-Cache lieferte das scharfe große Cover → unruhig)
+    private val bg = View(a).apply { setBackgroundColor(BG) }
+    // ab 3.3.7b2: Hintergrund wahlweise das Schoner-Foto samt Wetteranimation/Glas darunter, abgedunkelt per Regler
+    private val glass = View(a).apply { setBackgroundColor(Color.BLACK); visibility = GONE }
     private val cover = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setBackgroundColor(0x33FFFFFF) }
-    private val title = text(minDim * 0.075f, Color.WHITE, bold = true)
-    private val artist = text(minDim * 0.045f, 0xE6FFFFFF.toInt())
-    private val album = text(minDim * 0.035f, 0x99FFFFFF.toInt())
-    private val app = text(minDim * 0.03f, 0x99FFFFFF.toInt())
-    private val clock = text(minDim * 0.04f, 0xE6FFFFFF.toInt())
+    // ab 3.3.7b2: Schrift, Cover und Tasten größer (Uhr/Wetter waren am X2 kaum lesbar)
+    private val title = text(minDim * 0.085f, Color.WHITE, bold = true)
+    private val artist = text(minDim * 0.06f, 0xE6FFFFFF.toInt())
+    private val album = text(minDim * 0.048f, 0xB3FFFFFF.toInt())
+    private val app = text(minDim * 0.042f, 0x99FFFFFF.toInt())
+    private val clock = text(minDim * 0.068f, Color.WHITE, bold = true)
     private val bar = View(a)
     private val barBg = FrameLayout(a)
-    private val tPos = text(minDim * 0.028f, 0xB3FFFFFF.toInt())
-    private val tDur = text(minDim * 0.028f, 0xB3FFFFFF.toInt())
-    private val play = button(minDim * 0.12f, "mdi:play-circle")
-    val buttons = listOf(button(minDim * 0.075f, "mdi:skip-previous") to "previous", play to "play_pause", button(minDim * 0.075f, "mdi:skip-next") to "next")
+    private val tPos = text(minDim * 0.04f, 0xB3FFFFFF.toInt())
+    private val tDur = text(minDim * 0.04f, 0xB3FFFFFF.toInt())
+    private val play = button(minDim * 0.2f, "mdi:play-circle")
+    val buttons = listOf(button(minDim * 0.13f, "mdi:skip-previous") to "previous", play to "play_pause", button(minDim * 0.13f, "mdi:skip-next") to "next")
     private var pic: String? = null
     private var pos = 0.0; private var posAt = 0L; private var dur = 0.0; private var playing = false
 
     init {
         addView(bg, LayoutParams(-1, -1))
-        addView(View(a).apply { setBackgroundColor(0x99000000.toInt()) }, LayoutParams(-1, -1))
+        addView(glass, LayoutParams(-1, -1))
         val pad = (minDim * 0.06f).toInt()
-        val coverSize = (minDim * (if (land) 0.62f else 0.55f)).toInt()
+        // hochkant: Cover so groß, dass Text (bis 2 Zeilen Titel + Album/App) und Tasten darunter noch passen
+        val dm = a.resources.displayMetrics
+        val ratio = maxOf(dm.widthPixels, dm.heightPixels) / minDim
+        val coverSize = (minDim * (if (land) 0.68f else (ratio - 1.02f).coerceIn(0.45f, 0.78f))).toInt()
         cover.clipToOutline = true
         cover.outlineProvider = object : android.view.ViewOutlineProvider() {
             override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, minDim * 0.03f) }
@@ -53,24 +60,27 @@ class SaverMusic(private val a: MainActivity, minDim: Float, land: Boolean) : Fr
         barBg.background = GradientDrawable().apply { cornerRadius = minDim; setColor(0x40FFFFFF) }
         bar.background = GradientDrawable().apply { cornerRadius = minDim; setColor(Color.WHITE) }
         barBg.addView(bar, LayoutParams(0, -1))
-        info.addView(barBg, LinearLayout.LayoutParams(-1, (minDim * 0.012f).toInt().coerceAtLeast(4)).apply { topMargin = (minDim * 0.05f).toInt() })
+        info.addView(barBg, LinearLayout.LayoutParams(-1, (minDim * 0.014f).toInt().coerceAtLeast(4)).apply { topMargin = (minDim * 0.04f).toInt() })
         info.addView(LinearLayout(a).apply {
             addView(tPos, LinearLayout.LayoutParams(0, -2, 1f)); addView(tDur); tDur.gravity = Gravity.END
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (minDim * 0.01f).toInt() })
         info.addView(LinearLayout(a).apply {
             gravity = Gravity.CENTER_VERTICAL or (if (land) Gravity.START else Gravity.CENTER_HORIZONTAL)
-            for ((b, _) in buttons) addView(b, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = (minDim * 0.04f).toInt() })
-        }, lp(minDim * 0.03f))
+            buttons.forEachIndexed { i, (b, _) ->
+                addView(b, LinearLayout.LayoutParams(-2, -2).apply { if (i > 0) marginStart = (minDim * 0.08f).toInt() }) }
+        }, (if (land) LinearLayout.LayoutParams(-2, -2) else LinearLayout.LayoutParams(-1, -2)).apply { topMargin = (minDim * 0.02f).toInt() })
         val box = LinearLayout(a).apply {
             orientation = if (land) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(pad, pad, pad, pad)
+            // oben Platz für Uhr/Wetter
+            setPadding(pad, pad + (minDim * 0.1f).toInt(), pad, pad)
             addView(cover, LinearLayout.LayoutParams(coverSize, coverSize))
             addView(info, if (land) LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = pad }
                 else LinearLayout.LayoutParams(-1, -2).apply { topMargin = pad })
         }
         addView(box, LayoutParams(-1, -1))
-        addView(clock, LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(pad / 2, pad / 2, pad / 2, pad / 2) })
+        clock.maxLines = 1; clock.ellipsize = android.text.TextUtils.TruncateAt.END
+        addView(clock, LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { setMargins(pad / 2, pad / 2, pad / 2, pad / 2) })
         isClickable = true
     }
 
@@ -87,7 +97,18 @@ class SaverMusic(private val a: MainActivity, minDim: Float, land: Boolean) : Fr
         text = Mdi.glyph(icon) ?: ""; includeFontPadding = false; gravity = Gravity.CENTER
     }
 
-    /** Uhr/Wetter oben rechts (fertiger Text vom Schoner). */
+    /**
+     * Hintergrund: [mode] "cover" = Farbverlauf aus dem Cover, "photo" = Foto/Wetteranimation des Schoners scheint durch,
+     * [glassPct] 0–90 = Abdunkelung der Glasscheibe darüber.
+     */
+    fun background(mode: String, glassPct: Int) {
+        val photo = mode == "photo"
+        bg.visibility = if (photo) GONE else VISIBLE
+        glass.visibility = if (photo) VISIBLE else GONE
+        glass.alpha = glassPct.coerceIn(0, 90) / 100f
+    }
+
+    /** Uhr/Wetter oben (fertiger Text vom Schoner). */
     fun header(s: CharSequence) { clock.text = s }
 
     /**
@@ -113,14 +134,21 @@ class SaverMusic(private val a: MainActivity, minDim: Float, land: Boolean) : Fr
         cover.visibility = if (p != null) VISIBLE else GONE
         if (p != pic) {
             pic = p
-            if (p == null) { cover.setImageDrawable(null); bg.setImageDrawable(null) }
-            else {
-                Images.load(p, cover, cover.layoutParams.width.coerceAtLeast(128))
-                // winziges Bild, groß gezogen = weicher Hintergrund (ohne RenderEffect, auch auf Android 8)
-                Images.load(p, bg, 24)
-            }
+            if (p == null) { cover.setImageDrawable(null); bg.background = null; bg.setBackgroundColor(BG) }
+            else Images.load(p, cover, cover.layoutParams.width.coerceAtLeast(128)) { ok -> if (ok && pic == p) tint() }
         }
         tick()
+    }
+
+    /** Hintergrund: ruhiger Verlauf aus der mittleren Cover-Farbe (abgedunkelt) nach fast Schwarz. */
+    private fun tint() {
+        val bmp = (cover.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap ?: return
+        val c = try { android.graphics.Bitmap.createScaledBitmap(bmp, 1, 1, true).getPixel(0, 0) } catch (e: Exception) { return }
+        val hsv = FloatArray(3); Color.colorToHSV(c, hsv)
+        hsv[1] = (hsv[1] * 1.1f).coerceAtMost(0.8f); hsv[2] = hsv[2].coerceIn(0.25f, 0.42f)
+        val top = Color.HSVToColor(hsv)
+        hsv[2] = 0.08f
+        bg.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(top, Color.HSVToColor(hsv)))
     }
 
     /** Fortschritt je Sekunde (vom Schoner-Takt). */
@@ -146,6 +174,7 @@ class SaverMusic(private val a: MainActivity, minDim: Float, land: Boolean) : Fr
     }
 
     companion object {
+        private const val BG = 0xFF181818.toInt()
         fun service(key: String) = when (key) { "previous" -> "media_player.media_previous_track"; "next" -> "media_player.media_next_track"; else -> "media_player.media_play_pause" }
     }
 }

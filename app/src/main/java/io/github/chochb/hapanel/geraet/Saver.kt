@@ -520,7 +520,7 @@ object Saver {
         val id = ids.firstOrNull { a.panel.state(it)?.state == "playing" }
             ?: cur?.takeIf { it in ids && a.panel.state(it)?.state == "paused" }
         if (id == null) {
-            music?.let { r.removeView(it); music = null; content?.visibility = View.VISIBLE }
+            music?.let { r.removeView(it); music = null; content?.visibility = View.VISIBLE; scrim?.visibility = View.VISIBLE }
             return
         }
         val st = a.panel.state(id) ?: return
@@ -532,10 +532,13 @@ object Saver {
                 r.addView(it, at, FrameLayout.LayoutParams(-1, -1))
                 music = it
                 content?.visibility = View.INVISIBLE
+                // ab 3.3.7b2: Kachel-Hinterlegung der verdeckten Felder würde beim Foto-Hintergrund durchscheinen
+                scrim?.visibility = View.INVISIBLE
             }
         }
         // ab 3.3.6rc4: Inhalt (Titel/Künstler/Album/App) und Cover wie in der Schoner-Karte „Wiedergabe“
         val mc = cfg.optJSONArray("media_content")?.let { j -> (0 until j.length()).map { j.optString(it) } }?.toSet() ?: setOf("title", "artist")
+        m.background(cfg.optString("music_bg", "cover"), cfg.optInt("music_glass", 40))
         m.bind(id, st, mc, cfg.optBoolean("media_cover", true)) { eid, key -> a.panel.call(SaverMusic.service(key), JSONObject().put("entity_id", eid)) }
         // ab 3.3.6rc4: eigene Uhrzeit für jede Uhr-Art (analog/gezeichnet hatten keinen Text → Kopf ohne Uhr)
         val tz = android.icu.util.TimeZone.getTimeZone(HaTime.zone().id)

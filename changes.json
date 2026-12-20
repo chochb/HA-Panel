@@ -1,6 +1,8 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "3.3.7b2", "date": "2026-12-20", "kind": "app", "type": "screensaver-music", "text": "Now playing view: clock/weather, cover, texts and buttons larger; background is a calm gradient from the cover colour instead of the enlarged (sharp) cover"},
+    {"version": "3.3.7b2", "date": "2026-12-20", "kind": "app", "type": "screensaver-music", "text": "Now playing background music_bg: cover (gradient) or photo (screensaver photo and weather animation show through), music_glass 0-90 % darkens the glass above"},
     {"version": "3.3.7b1", "date": "2026-12-20", "kind": "card", "type": "custom:m3-group-card", "text": "columns (m3-cards 2.20, #173): cards side by side, 1-6 to a row, equal widths"},
     {"version": "3.3.7b1", "date": "2026-12-20", "kind": "card", "type": "custom:m3-cover-card", "text": "set_on_release (m3-cards 2.20, #169): while dragging only handle, chip and window preview follow; the position is sent once on release (also m3-cover-card-mini)"},
     {"version": "3.3.7b1", "date": "2026-12-20", "kind": "card", "type": "custom:m3-appliance-card", "text": "show_status_line / status_line and show_status_chip / status_chip (m3-cards 2.20, #183/#184): line under the name and pill on the right can be left out or get own text, templates rendered by HA"},
