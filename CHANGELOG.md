@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.9b2
+
+Beta. Works with integration 3.1.2 and later; fast voice answers need integration 3.1.8b1.
+
+- **Voice assistant**: streamed answers start right away (Int#62). If the assistant streams its answer (LLM conversation agent with a streaming TTS engine), the display starts speaking after the first sentence instead of waiting for the whole answer. Follow-up questions (continue conversation) still open the microphone after the answer. Other assistants work as before.
+
 ## 3.3.9b1
 
 Beta. Works with integration 3.1.2 and later.

@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "3.3.9b2", "date": "2026-12-21", "kind": "app", "type": "voice", "text": "Voice assistant: streamed TTS answers play from intent-progress (tts_start_streaming, integration 3.1.8b1) instead of after tts-end; continue_conversation after playback; falls back to the tts-end URL if the stream cannot be played (Int#62)"},
     {"version": "3.3.9b1", "date": "2026-12-21", "kind": "card", "type": "picture-elements", "text": "picture-elements: image elements now load reliably (Int#61) – the element position no longer overwrites the view tag the image loader checks, so images that were not cached yet stayed empty"},
     {"version": "3.3.9b1", "date": "2026-12-21", "kind": "card", "type": "custom:atomic-calendar-revive", "text": "showTodayTomorrow (atomic-calendar-revive 10.4): the day column shows \"Today\"/\"Tomorrow\" instead of weekday/month for those two days"},
     {"version": "3.3.8", "date": "2026-12-20", "kind": "app", "type": "release", "text": "Stable release of 3.3.8b1-3.3.8b5"},
