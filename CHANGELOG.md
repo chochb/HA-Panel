@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.9b1
+
+Beta. Works with integration 3.1.2 and later.
+
+- **Atomic Calendar Revive** `showTodayTomorrow` (card 10.4 and later): for today and tomorrow the day column shows “Today” / “Tomorrow” instead of the weekday and month.
+
 ## 3.3.8
 
 Stable release of 3.3.8b1–3.3.8b5. Works with integration 3.1.2 and later; the settings for the new features are in integration 3.1.7.

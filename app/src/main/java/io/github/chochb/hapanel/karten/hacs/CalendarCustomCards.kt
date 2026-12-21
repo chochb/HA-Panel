@@ -108,7 +108,7 @@ object AtomicCalendarCard : CardType {
               "keys": ["entities", "name", "maxDaysToShow", "maxEventCount", "startDaysAhead", "showLocation",
                        "showDescription", "showNoEventsForToday", "noEventsForTodayText", "noEventText",
                        "hideFinishedEvents", "dimFinishedEvents", "showWeekDay", "showMonth", "hoursFormat",
-                       "showMultiDayEventParts", "defaultMode", "showDate", "titleLength", "descLength"],
+                       "showMultiDayEventParts", "defaultMode", "showDate", "titleLength", "descLength", "showTodayTomorrow"],
               "values": {"defaultMode": {"allowed": ["Event", "Calendar"]}},
               "partial": {
                 "defaultMode": {"en": "Calendar mode is shown as the event list", "de": "Kalendermodus wird als Terminliste gezeigt"},
@@ -146,6 +146,8 @@ object AtomicCalendarCard : CardType {
         private val dimDone = card.optBoolean("dimFinishedEvents", true)
         private val showWd = card.optBoolean("showWeekDay", false)
         private val showMonth = card.optBoolean("showMonth", false)
+        // ab 3.3.9b1 (atomic-calendar-revive 10.4): heute/morgen statt Wochentag/Monat unter der Tageszahl
+        private val todayTomorrow = card.optBoolean("showTodayTomorrow", false)
         private val tf = CalSource.timeFmt(ctx, card.optString("hoursFormat"))
         private val body = LinearLayout(ctx).apply { orientation = VERTICAL }
 
@@ -188,7 +190,12 @@ object AtomicCalendarCard : CardType {
             val row = LinearLayout(ctx).apply { orientation = HORIZONTAL; setPadding(0, ctx.dpi(8), 0, ctx.dpi(8)) }
             val date = LinearLayout(ctx).apply { orientation = VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
             date.addView(StdUtil.text(ctx, 20f, C.TEXT, 500).apply { text = SimpleDateFormat("d", I18n.locale).format(d0); gravity = Gravity.CENTER })
-            val sub = listOfNotNull(if (showWd || !showMonth) SimpleDateFormat("EEE", I18n.locale).format(d0) else null,
+            val rel = if (!todayTomorrow) null else when (CalSource.dayKey(d0)) {
+                CalSource.dayKey(now) -> I18n.s(R.string.txt_today_2)
+                CalSource.dayKey(CalSource.dayStart(1)) -> I18n.s(R.string.txt_tomorrow)
+                else -> null
+            }
+            val sub = rel ?: listOfNotNull(if (showWd || !showMonth) SimpleDateFormat("EEE", I18n.locale).format(d0) else null,
                 if (showMonth) SimpleDateFormat("MMM", I18n.locale).format(d0) else null).joinToString(" ")
             date.addView(StdUtil.text(ctx, 12f, C.DIM).apply { text = sub; gravity = Gravity.CENTER })
             row.addView(date, LayoutParams(ctx.dpi(52), WRAP))
