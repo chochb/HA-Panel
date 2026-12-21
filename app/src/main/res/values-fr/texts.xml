@@ -210,4 +210,8 @@
     <string name="pf_energy_dashboard" formatted="false">"Aller au tableau de bord énergie"</string>
     <string name="pf_power_outage" formatted="false">"Panne de\ncourant"</string>
     <string name="pf_low_carbon" formatted="false">"Bas carbone"</string>
+    <!-- ab 3.4b1: Sprach-Timer -->
+    <string name="timer_default" formatted="false">"Minuteur"</string>
+    <string name="timer_done" formatted="false">"%1$s terminé"</string>
+    <string name="timer_tap_close" formatted="false">"Touchez pour fermer"</string>
 </resources>

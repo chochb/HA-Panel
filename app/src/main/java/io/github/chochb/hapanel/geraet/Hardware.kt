@@ -51,7 +51,8 @@ object Hardware : SensorEventListener {
                      val vendor: String = "Shelly", val title: String = "",
                      val relayFiles: List<List<String>>? = null, val reflectance: Boolean = false,
                      val touchNode: String? = null, val relayExternal: Boolean = false,
-                     val learnFar: Boolean = false, val proximity: Boolean = true)
+                     val learnFar: Boolean = false, val proximity: Boolean = true,
+                     val ledFiles: List<String> = emptyList())
 
     private val MODELS = listOf(
         // ab 3.3.2b8 (Int#46): X1 has no proximity sensor (ShellyElevate lists the Stargate as the only model without one);
@@ -59,7 +60,11 @@ object Hardware : SensorEventListener {
         Model("Stargate", "SAWD-0A1XX10EU1", -2.7, 7.0, 0, 1, 1, proximity = false),
         Model("Atlantis", "SAWD-1A1XX10EU1", -1.1, 3.0, 0, 1, 1),
         Model("Pegasus", "SAWD-2A1XX10EU1", -2.6, 8.0, 0, 1, 2),
-        Model("Blake", "SAWD-3A1XE10EU2", -1.2, 7.0, 4, 1, 2, invertRelay = true, power = true),
+        // ab 3.4b1: button LEDs top to bottom = gpio147…150, active-high. The stock boot script (rootcmd.sh, "#add led")
+        // exports them as outputs and makes value 0666, so the app writes them without root. Facts from the public
+        // hardware research of the Glassworks project (frames/shelly-wall-display-xl, verified live there).
+        Model("Blake", "SAWD-3A1XE10EU2", -1.2, 7.0, 4, 1, 2, invertRelay = true, power = true,
+            ledFiles = (147..150).map { "/sys/class/gpio/gpio$it/value" }),
         Model("Maverick", "SAWD-4A1XE10US0", 0.0, 0.0, 0, 1, 1, power = true),
         Model("Jenna", "SAWD-5A1XX10EU0", 0.0, 0.0, 0, 1, 2, invertProximity = true),  // X2i ohne Ein/Aus-Taste (HP-082)
         // X1i: touch only, no buttons and no power button (datasheet, device report #16). Relay 2 only with the optional
@@ -467,6 +472,29 @@ object Hardware : SensorEventListener {
     /** Relais fürs Thermostat (ab 1.93, HP-083): ohne Prüfung auf Abwahl/Besitz; nur bei Änderung schreiben. */
     fun setRelayInternal(i: Int, on: Boolean): Boolean = if (relay(i) == on) true else writeRelay(i, on)
 
+    // --- Tasten-LEDs (ab 3.4b1, XL) ---
+
+    private fun ledFile(i: Int): File? {
+        val files = model?.ledFiles ?: return null
+        if (i < 0 || i >= files.size) return null
+        val f = File(if (HwSim.active) HwSim.ledPath(i) ?: return null else files[i])
+        return f.takeIf { it.exists() }
+    }
+
+    /** Number of button LEDs the app can switch (writable node), 0 without. */
+    fun ledCount(): Int = (0 until (model?.ledFiles?.size ?: 0)).count { ledFile(it)?.canWrite() == true }
+
+    fun led(i: Int): Boolean? = ledFile(i)?.let { f -> try { f.readText().trim() == "1" } catch (_: Exception) { null } }
+
+    fun setLed(i: Int, on: Boolean): Boolean {
+        val f = ledFile(i) ?: return false
+        return try {
+            f.writeText(if (on) "1" else "0")
+            AppLog.add("Tasten-LED ${i + 1} ${if (on) "ein" else "aus"}")
+            changed(); true
+        } catch (e: Exception) { AppLog.add("Tasten-LED ${i + 1}: ${e.message}"); false }
+    }
+
     /** Temperatur/Feuchte des eingebauten Sensors (X2), null ohne Sensor. */
     fun displayTemperature(): Double? = temperature
     fun displayHumidity(): Double? = humidity
@@ -657,6 +685,7 @@ object Hardware : SensorEventListener {
 
     /** Ausstattung für die Integration (Anzahl Relais, Tasten/Eingänge als Ereignisquellen). */
     fun info(): JSONObject = JSONObject().put("model", model?.name ?: "").put("relays", relayCount())
+        .put("leds", ledCount())   // ab 3.4b1: button LEDs (XL)
         .put("buttons", JSONArray(if (keyNodes > 0) buttonIds else emptyList<String>()))
         .put("vendor", model?.vendor ?: "").put("title", model?.title ?: "")
         .put("camera", MotionCam.hasCamera)
@@ -673,6 +702,8 @@ object Hardware : SensorEventListener {
         if ("humidity" !in off) humidity?.let { o.put("humidity", it) }
         val n = relayCount()
         if (n > 0) o.put("relays", JSONArray((0 until n).map { if ("relay_${it + 1}" in off) JSONObject.NULL else relay(it) ?: JSONObject.NULL }))
+        val nl = ledCount()
+        if (nl > 0) o.put("leds", JSONArray((0 until nl).map { led(it) ?: JSONObject.NULL }))
         if ((model?.inputs ?: 0) > 0) o.put("inputs", JSONArray(listOf(if ("input_1" in off) JSONObject.NULL else inputLevel ?: JSONObject.NULL)))
         LocalThermostat.state()?.let { o.put("thermo", it) }
         batteryLevel?.let { o.put("battery", it); o.put("charging", charging == true) }

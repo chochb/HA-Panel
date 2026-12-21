@@ -229,6 +229,8 @@ class MainActivity : Activity(), HaClient.Listener {
         intent.getStringExtra("voice_visual")?.let { VoiceOverlay.mode = it }
         // ab 3.2b5: Aktivwort-Erkennung nachstellen (--es voice_wake alexa) – startet eine echte Sitzung in HA
         intent.getStringExtra("voice_wake")?.let { Voice.onWake?.invoke(it); return }
+        // ab 3.4b1: Sprach-Timer ohne HA prüfen (--es voice_timer 90:Nudeln | done:Nudeln | clear)
+        intent.getStringExtra("voice_timer")?.let { VoiceTimers.test(this, it); return }
         intent.getStringExtra("voice_overlay")?.let { k ->
             if (k == "hide") VoiceOverlay.hide() else runCatching { VoiceOverlay.Phase.valueOf(k.uppercase()) }.getOrNull()?.let { ph ->
                 VoiceOverlay.show(this, ph, if (ph == VoiceOverlay.Phase.LISTEN) I18n.s(R.string.voice_listening) else null,

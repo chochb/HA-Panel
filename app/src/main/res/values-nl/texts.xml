@@ -210,4 +210,8 @@
     <string name="pf_energy_dashboard" formatted="false">"Naar het energiedashboard"</string>
     <string name="pf_power_outage" formatted="false">"Stroom-\nstoring"</string>
     <string name="pf_low_carbon" formatted="false">"Koolstofarm"</string>
+    <!-- ab 3.4b1: Sprach-Timer -->
+    <string name="timer_default" formatted="false">"Timer"</string>
+    <string name="timer_done" formatted="false">"%1$s is afgelopen"</string>
+    <string name="timer_tap_close" formatted="false">"Tik om te sluiten"</string>
 </resources>

@@ -51,6 +51,14 @@ object HwSim {
         return f.path
     }
 
+    /** ab 3.4b1: simulated button LED node (XL profile). */
+    fun ledPath(i: Int): String? {
+        val dir = File(app?.filesDir ?: return null, "hwsim").apply { mkdirs() }
+        val f = File(dir, "led${i + 1}")
+        if (!f.exists()) f.writeText("0")
+        return f.path
+    }
+
     /** "temperature:humidity" as set by hwsim_climate (default 21 °C / 45 %). */
     fun climate(): Pair<Double, Double>? {
         val s = prefs()?.getString("climate", null) ?: "21.0:45"   // start value, so HA creates the sensors

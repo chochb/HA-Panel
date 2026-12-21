@@ -49,7 +49,40 @@ object Stats {
             val rt = Runtime.getRuntime()
             o.put("app_ram", dm.totalPss / 1024).put("app_heap_mb", (rt.totalMemory() - rt.freeMemory()) / 1048576)
         }
+        // ab 3.4b1: free storage (app data partition) and CPU temperature + Android thermal status
+        runCatching {
+            val st = android.os.StatFs(android.os.Environment.getDataDirectory().path)
+            o.put("storage_free", r1(st.availableBytes / 1073741824.0)).put("storage_total_gb", r1(st.totalBytes / 1073741824.0))
+        }
+        cpuTemp()?.let { o.put("cpu_temp", it) }
+        if (android.os.Build.VERSION.SDK_INT >= 29) runCatching {
+            val pm = ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+            // number, not text: the integration's stats schema only takes numbers (older ones would drop the whole message)
+            o.put("thermal_status", pm.currentThermalStatus)
+        }
         return o
+    }
+
+    private var thermalZone: File? = null
+    private var thermalSearched = false
+
+    /**
+     * CPU/SoC temperature in °C from the first readable thermal zone whose type names the CPU/SoC (soc-thermal,
+     * cpu-thermal, cpu0 …), else the first readable zone with a plausible value. Null if none is readable.
+     */
+    private fun cpuTemp(): Double? {
+        if (!thermalSearched) {
+            thermalSearched = true
+            val zones = (File("/sys/class/thermal").listFiles() ?: emptyArray()).filter { it.name.startsWith("thermal_zone") }.sortedBy { it.name }
+            fun ok(z: File) = runCatching { File(z, "temp").readText().trim().toDouble() }.getOrNull()?.let { it > 0 } == true
+            thermalZone = zones.firstOrNull { z ->
+                val t = runCatching { File(z, "type").readText().trim().lowercase() }.getOrDefault("")
+                (t.contains("cpu") || t.contains("soc")) && ok(z)
+            } ?: zones.firstOrNull { ok(it) }
+        }
+        val raw = runCatching { File(thermalZone ?: return null, "temp").readText().trim().toDouble() }.getOrNull() ?: return null
+        val c = if (raw > 1000) raw / 1000.0 else raw   // millidegrees on most kernels
+        return if (c in 1.0..150.0) r1(c) else null
     }
 
     /** IP und MAC der aktiven Schnittstelle (für adb und die Zuordnung zum Kandidaten in der Integration). */
@@ -78,6 +111,7 @@ object Stats {
         val hw = Hardware.info()
         return org.json.JSONObject().put("provides", org.json.JSONArray(provides))
             .put("model", hw.optString("model")).put("relays", hw.optInt("relays")).put("buttons", hw.optJSONArray("buttons"))
+            .put("leds", hw.optInt("leds"))   // ab 3.4b1: button LEDs (XL)
             .put("vendor", hw.optString("vendor")).put("title", hw.optString("title"))   // ab 2.32: device profile
             .put("gestures", org.json.JSONArray(Gestures.haNames()))
             .put("gesture_combos", Gestures.json())  // ab 2.29 (HP-108): Gesten-Builder übernimmt sie beim ersten Kontakt

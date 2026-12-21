@@ -210,4 +210,8 @@
     <string name="pf_energy_dashboard" formatted="false">"Prejsť na energetický panel"</string>
     <string name="pf_power_outage" formatted="false">"Výpadok\nprúdu"</string>
     <string name="pf_low_carbon" formatted="false">"Nízkouhlíkové"</string>
+    <!-- ab 3.4b1: Sprach-Timer -->
+    <string name="timer_default" formatted="false">"Časovač"</string>
+    <string name="timer_done" formatted="false">"%1$s skončil"</string>
+    <string name="timer_tap_close" formatted="false">"Ťuknutím zavrieš"</string>
 </resources>

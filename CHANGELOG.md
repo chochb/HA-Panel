@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4b1
+
+Beta. Works with integration 3.1.2 and later; timers, button LEDs and the new diagnostic values need integration 3.2.0b1.
+
+- **Voice timers**: “Set a timer for 10 minutes” now works on the display. Running timers show as pills at the top right (also over the screensaver) with name, time left and a bar; when one ends, the screen wakes, a chime plays three times and a message stays until tapped (or one minute).
+- **Button LEDs** (Wall Display XL): the four button LEDs can be switched from Home Assistant (gpio147–150, top to bottom).
+- **Diagnostics**: free storage and CPU temperature with Android's thermal status are reported every minute.
+
 ## 3.3.9
 
 Stable release of 3.3.9b1–3.3.9b6. Works with integration 3.1.2 and later; streamed answers and the custom wake word need integration 3.1.8.

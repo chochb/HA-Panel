@@ -1,6 +1,9 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "3.4b1", "date": "2026-12-21", "kind": "app", "type": "voice", "text": "Voice timers on the display: pills top right with name, time left and bar; at the end screen on, chime three times, message until tapped (integration 3.2.0b1)"},
+    {"version": "3.4b1", "date": "2026-12-21", "kind": "app", "type": "hardware", "text": "Wall Display XL button LEDs switchable from HA (gpio147-150, active-high, top to bottom; integration 3.2.0b1)"},
+    {"version": "3.4b1", "date": "2026-12-21", "kind": "app", "type": "hardware", "text": "Diagnostics: free storage (GB) and CPU temperature with Android thermal status in the minute stats"},
     {"version": "3.3.9b6", "date": "2026-12-22", "kind": "app", "type": "fix", "text": "Less redrawing when idle: animated weather icons, M3 slider waves, clock and screensaver weather share one beat (20 frames/s, Android 7/8: 10); animations under the screensaver pause"},
     {"version": "3.3.9b5", "date": "2026-12-21", "kind": "app", "type": "fix", "text": "No crash on Android 7/8: screensaver info lines with icon, Grafit keys and charge control used Android 9/8-only calls"},
     {"version": "3.3.9b4", "date": "2026-12-21", "kind": "app", "type": "hardware", "text": "Relays (Int#60): after switching, the app reads the relay node back and logs a mismatch (written on, read off) with the node; the hardware report lists the relay nodes the app actually uses (X2: leds/red_enable, green_enable) with read/write and value"},

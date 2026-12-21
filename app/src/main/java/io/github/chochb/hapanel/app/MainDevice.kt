@@ -130,6 +130,11 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
                 val ok = Hardware.setRelay(ev.optInt("relay", -1), ev.optBoolean("on"))
                 ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", ok)) { _, _ -> } }
             }
+            // ab 3.4b1: Tasten-LED schalten (led ab 0), danach Zustand melden (Integration ab 3.2.0b1)
+            "set_led" -> {
+                val ok = Hardware.setLed(ev.optInt("led", -1), ev.optBoolean("on"))
+                ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", ok)) { _, _ -> } }
+            }
             // ab 1.93 (HP-083): Thermostat auf dem Display (Integration ab 0.45.0)
             "set_thermostat_config" -> runOnUiThread { ev.optJSONObject("config")?.let { LocalThermostat.setConfig(it) }; thermoWatchSensor() }
             "set_thermostat" -> runOnUiThread {
@@ -183,6 +188,8 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
             // ab 2.29 (HP-106): Spracheingabe für Textfelder (Integration ab 0.61.0)
             "dictate_event" -> runOnUiThread { Dictate.onEvent(ev) }
             "voice_announce" -> runOnUiThread { onVoiceAnnounce(ev) }
+            // ab 3.4b1: Sprach-Timer (Integration ab 3.2.0b1)
+            "voice_timer" -> runOnUiThread { VoiceTimers.onEvent(this, ev) }
             // ab 1.93 (HP-086): in HA abgewählte Funktionen (Integration ab 0.45.0)
             // ab 2.32: threshold of a reflectance proximity sensor (NSPanel Pro; Integration ab 1.1.0)
             "set_proximity" -> {

@@ -210,4 +210,8 @@
     <string name="pf_energy_dashboard" formatted="false">"Ir al panel de energía"</string>
     <string name="pf_power_outage" formatted="false">"Corte de\nluz"</string>
     <string name="pf_low_carbon" formatted="false">"Bajo en carbono"</string>
+    <!-- ab 3.4b1: Sprach-Timer -->
+    <string name="timer_default" formatted="false">"Temporizador"</string>
+    <string name="timer_done" formatted="false">"%1$s ha terminado"</string>
+    <string name="timer_tap_close" formatted="false">"Toca para cerrar"</string>
 </resources>

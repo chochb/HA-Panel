@@ -210,4 +210,8 @@
     <string name="pf_energy_dashboard" formatted="false">"Go to the energy dashboard"</string>
     <string name="pf_power_outage" formatted="false">"Power\nOutage"</string>
     <string name="pf_low_carbon" formatted="false">"Low-carbon"</string>
+    <!-- ab 3.4b1: Sprach-Timer -->
+    <string name="timer_default" formatted="false">"Timer"</string>
+    <string name="timer_done" formatted="false">"%1$s is done"</string>
+    <string name="timer_tap_close" formatted="false">"Tap to close"</string>
 </resources>
