@@ -7,12 +7,18 @@ import org.json.JSONObject
 import java.util.UUID
 
 // Sprachassistent (ab 1.94, HP-085): Anbindung von voice/Voice.kt an HA (Integration ab 0.46.0, „hapanel/device/voice“)
-// und Wiedergabe der Antworten (TTS-Adresse aus „voice_event“ tts-end) und Ansagen („voice_announce“).
+// und Wiedergabe der Antworten (TTS-Adresse aus „voice_event“ tts-end, ab 3.3.9b2 bei Streaming schon aus intent-progress) und Ansagen („voice_announce“).
 
 private var session = ""
 private var player: MediaPlayer? = null
 private var keepTalking = false
 private var answered = false
+/** ab 3.3.9b2 (Int#62): Antwort läuft schon als Stream (intent-progress), tts-end wird übersprungen. */
+private var streaming = false
+private var intentDone = false
+private var streamDone = false
+private var endUrl: String? = null
+private var runEnded = false
 /** ab 3.2b5: Aktivwort der laufenden Unterhaltung (Rückfragen bleiben beim selben Assistenten, Ton und Farbe). */
 private var sessionWake: String? = null
 
@@ -48,6 +54,7 @@ private fun MainActivity.voiceStart(wakeWord: String?, followUp: Boolean = false
     session = UUID.randomUUID().toString()
     keepTalking = false
     answered = false
+    streaming = false; intentDone = false; streamDone = false; endUrl = null; runEnded = false
     Screen.setOn(true, "voice")
     Voice.beep(sessionWake)
     if (!sendVoice("start", JSONObject().apply { sessionWake?.let { put("wake_word", it) } })) { Voice.idle(); return }
@@ -69,16 +76,35 @@ internal fun MainActivity.onVoiceEvent(ev: JSONObject) {
             VoiceOverlay.show(this, VoiceOverlay.Phase.THINK, null, text?.let { "„$it“" })
             if (!VoiceOverlay.bubbleOn) text?.let { notify("„$it“", 10_000, false) }
         }
+        // ab 3.3.9b2 (Int#62): Streaming-TTS – die Antwort spielt, während der Assistent noch schreibt
+        "intent-progress" -> data.optString("url").takeIf { it.isNotEmpty() && it != "null" && !streaming }?.let { url ->
+            streaming = true; answered = true
+            VoiceOverlay.show(this, VoiceOverlay.Phase.ANSWER)
+            play(listOf(url), failed = {
+                // Stream nicht abspielbar (z. B. altes Android): auf die fertige Adresse aus tts-end warten
+                AppLog.add("Sprachassistent: Stream nicht abspielbar, warte auf tts-end")
+                streaming = false; answered = false
+                val u = endUrl
+                if (u != null) { answered = true; play(listOf(u)) { voiceAfter() } } else if (runEnded) voiceAfter()
+            }) {
+                streamDone = true
+                if (intentDone) voiceAfter()
+            }
+        }
         "intent-end" -> {
             keepTalking = data.optBoolean("continue")
+            intentDone = true
             VoiceOverlay.show(this, VoiceOverlay.Phase.ANSWER, null, text)
             if (!VoiceOverlay.bubbleOn) text?.let { notify(it, 15_000, false) }
+            if (streaming && streamDone) voiceAfter()
         }
         "tts-end" -> data.optString("url").takeIf { it.isNotEmpty() && it != "null" }?.let { url ->
+            endUrl = url
+            if (streaming) return@let  // läuft schon als Stream
             answered = true
             play(listOf(url)) { voiceAfter() }
         }
-        "run-end" -> if (!answered) voiceAfter()
+        "run-end" -> { runEnded = true; if (!answered) voiceAfter() }
         "error" -> {
             AppLog.add("Sprachassistent: ${data.optString("code")} ${data.optString("message")}")
             val msg = I18n.s(R.string.voice_error, data.optString("message").ifEmpty { I18n.s(R.string.err_generic) })
@@ -110,7 +136,8 @@ internal fun MainActivity.onVoiceAnnounce(ev: JSONObject) {
 
 private fun absolute(url: String): String = if (url.startsWith("http")) url else Images.baseUrl.trimEnd('/') + "/" + url.trimStart('/')
 
-private fun MainActivity.play(urls: List<String>, done: () -> Unit) {
+/** failed (ab 3.3.9b2): bei Fehler statt done aufrufen (nur eine Adresse, Streaming-Rückfall). */
+private fun MainActivity.play(urls: List<String>, failed: (() -> Unit)? = null, done: () -> Unit) {
     stopPlayer()
     if (urls.isEmpty()) { done(); return }
     Voice.hold()
@@ -121,7 +148,7 @@ private fun MainActivity.play(urls: List<String>, done: () -> Unit) {
         if (!finished) {
             finished = true
             if (player === mp) { player = null; runCatching { mp.release() } }
-            handler.post { play(urls.drop(1), done) }
+            handler.post { play(urls.drop(1), done = done) }
         }
     }
     try {
@@ -130,11 +157,16 @@ private fun MainActivity.play(urls: List<String>, done: () -> Unit) {
         mp.setDataSource(absolute(urls[0]))
         mp.setOnPreparedListener { it.start() }
         mp.setOnCompletionListener { next() }
-        mp.setOnErrorListener { _, what, extra -> AppLog.add("Sprachassistent: Wiedergabe $what/$extra"); next(); true }
+        mp.setOnErrorListener { _, what, extra ->
+            AppLog.add("Sprachassistent: Wiedergabe $what/$extra")
+            if (failed != null && !finished) { finished = true; if (player === mp) { player = null; runCatching { mp.release() } }; handler.post { failed() } }
+            else next()
+            true
+        }
         mp.prepareAsync()
     } catch (e: Exception) {
         AppLog.add("Sprachassistent: Wiedergabe ${e.message}")
-        next()
+        if (failed != null) { finished = true; handler.post { failed() } } else next()
     }
 }
 
