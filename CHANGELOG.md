@@ -7,6 +7,7 @@ Per-card details: [changes.json](changes.json). Integration changes:
 
 Beta. Works with integration 3.1.2 and later.
 
+- **Picture Elements**: image elements now load reliably (Int#61). Before, an image that was not cached yet often stayed empty – it only appeared after it had been loaded elsewhere.
 - **Atomic Calendar Revive** `showTodayTomorrow` (card 10.4 and later): for today and tomorrow the day column shows “Today” / “Tomorrow” instead of the weekday and month.
 
 ## 3.3.8

@@ -3,7 +3,6 @@ package io.github.chochb.hapanel
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -28,6 +27,9 @@ object PictureElementsCardType : CardType {
 
     /** Behälter, der Kinder nach Prozent-Position (Mittelpunkt bzw. transform) legt; Höhe aus dem Bild. */
     private class Stage(ctx: android.content.Context, val ratio: () -> Float) : FrameLayout(ctx) {
+        /** Position je Element. Ab 3.3.9b1 nicht mehr in View.tag: Images.load merkt sich dort den Bild-Schlüssel,
+         *  ein überschriebenes Tag ließ den Download ins Leere laufen (image-Elemente nur aus dem Cache, Int#61). */
+        val positions = java.util.WeakHashMap<View, Pos>()
         override fun onMeasure(w: Int, h: Int) {
             val width = MeasureSpec.getSize(w)
             val hh = if (MeasureSpec.getMode(h) == MeasureSpec.EXACTLY) MeasureSpec.getSize(h) else (width * ratio()).roundToInt()
@@ -37,7 +39,7 @@ object PictureElementsCardType : CardType {
             val w = r - l; val h = b - t
             for (i in 0 until childCount) {
                 val c = getChildAt(i)
-                val pos = c.tag as? Pos
+                val pos = positions[c]
                 if (pos == null) { c.layout(0, 0, w, h); continue }
                 val cw = c.measuredWidth; val ch = c.measuredHeight
                 val x = (pos.left * w - pos.tx * cw).roundToInt(); val y = (pos.top * h - pos.ty * ch).roundToInt()
@@ -114,7 +116,7 @@ object PictureElementsCardType : CardType {
         return root
     }
 
-    private fun addElements(els: JSONArray, stage: ViewGroup, p: Panel) {
+    private fun addElements(els: JSONArray, stage: Stage, p: Panel) {
         val ctx = p.act
         for (i in 0 until els.length()) {
             val e = els.optJSONObject(i) ?: continue
@@ -213,7 +215,7 @@ object PictureElementsCardType : CardType {
             }
             if (v != null) {
                 applyStyle(v, style)
-                v.tag = pos(style)
+                stage.positions[v] = pos(style)
                 stage.addView(v)
                 p.visibility(v, e.optJSONArray("visibility"), id)
             }
