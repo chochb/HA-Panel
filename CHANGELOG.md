@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.9b3
+
+Beta. The custom wake word needs integration 3.1.8b2.
+
+- **Voice assistant**: custom wake word (Int#59). The integration sends the address of a microWakeWord v2 manifest (.json with the .tflite model next to it, the same format as ESPHome); the display downloads it once, checks the model (streaming input [1, n, 40] int8, 10 ms feature step, test run) and keeps it, then listens for it as wake word 1 or 2. If it does not load, the display listens for the built-in word instead and reports the reason to Home Assistant (repair).
+
 ## 3.3.9b2
 
 Beta. Works with integration 3.1.2 and later; fast voice answers need integration 3.1.8b1.
