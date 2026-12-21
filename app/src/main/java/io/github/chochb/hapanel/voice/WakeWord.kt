@@ -4,7 +4,9 @@ import android.content.Context
 import org.json.JSONObject
 import org.tensorflow.lite.DataType
 import org.tensorflow.lite.Interpreter
+import java.io.File
 import java.io.FileInputStream
+import java.nio.MappedByteBuffer
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.channels.FileChannel
@@ -12,8 +14,9 @@ import java.nio.channels.FileChannel
 // Aktivwort (ab 1.94, HP-085): microWakeWord-Modelle (ESPHome v2, assets/wakewords, Apache-2.0) über LiteRT.
 // Die Modelle sind „streaming“: Eingabe [1, n, 40] int8 mit n neuen Zeilen je Aufruf (Schritt), Zustand im Modell.
 // Erkannt, wenn der Mittelwert der letzten sliding_window_size Ausgaben über probability_cutoff liegt (wie ESPHome).
+// ab 3.3.9b3 (Int#59): auch ein eigenes Modell aus files/wakewords (CustomWakeWord, id „custom“).
 class WakeWord private constructor(private val ctx: Context, val id: String, private val model: String,
-                                   val cutoff: Float, private val window: Int) : AutoCloseable {
+                                   val cutoff: Float, private val window: Int, private val file: File? = null) : AutoCloseable {
     private var interp: Interpreter? = null
     private var frames = 0
     private lateinit var input: ByteBuffer
@@ -33,15 +36,12 @@ class WakeWord private constructor(private val ctx: Context, val id: String, pri
     private var runCount = 0
 
     private fun open() {
-        // nur CPU-Kernel ohne XNNPACK: auf 32-Bit-Displays stürzt XNNPACK mit int8 ab (Befund ShellyElevate)
-        val opts = Interpreter.Options().setNumThreads(1).setUseXNNPACK(false)
-        val fd = ctx.assets.openFd("wakewords/$model")
-        val buf = FileInputStream(fd.fileDescriptor).channel.use { it.map(FileChannel.MapMode.READ_ONLY, fd.startOffset, fd.declaredLength) }
-        val i = Interpreter(buf, opts)
+        val i = Interpreter(file?.let { map(it) } ?: ctx.assets.openFd("wakewords/$model").let { fd ->
+            FileInputStream(fd.fileDescriptor).channel.use { it.map(FileChannel.MapMode.READ_ONLY, fd.startOffset, fd.declaredLength) }
+        }, options())
+        try { checkTensors(i) } catch (e: Exception) { i.close(); throw e }
         val tin = i.getInputTensor(0)
         val tout = i.getOutputTensor(0)
-        require(tin.shape().size >= 3 && tin.shape()[2] == MelFrontend.CHANNELS) { "Eingabe ${tin.shape().contentToString()}" }
-        require(tin.dataType() == DataType.INT8) { "Eingabetyp ${tin.dataType()}" }
         frames = tin.shape()[1]
         inZero = tin.quantizationParams().zeroPoint
         outUnsigned = tout.dataType() == DataType.UINT8
@@ -100,7 +100,45 @@ class WakeWord private constructor(private val ctx: Context, val id: String, pri
             return if (s <= 50) base + (0.99f - base) * (50 - s) / 50f else base - (base - 0.5f) * (s - 50) / 50f
         }
 
+        // nur CPU-Kernel ohne XNNPACK: auf 32-Bit-Displays stürzt XNNPACK mit int8 ab (Befund ShellyElevate)
+        private fun options() = Interpreter.Options().setNumThreads(1).setUseXNNPACK(false)
+
+        private fun map(f: File): MappedByteBuffer = FileInputStream(f).channel.use { it.map(FileChannel.MapMode.READ_ONLY, 0, it.size()) }
+
+        /** Streaming-Modell wie microWakeWord v2: Eingabe [1, n, 40] int8, Ausgabe uint8/int8. */
+        private fun checkTensors(i: Interpreter) {
+            val tin = i.getInputTensor(0)
+            val tout = i.getOutputTensor(0)
+            require(tin.shape().size >= 3 && tin.shape()[1] >= 1 && tin.shape()[2] == MelFrontend.CHANNELS) { "input ${tin.shape().contentToString()}, expected [1, n, 40]" }
+            require(tin.dataType() == DataType.INT8) { "input type ${tin.dataType()}, expected INT8" }
+            require(tout.dataType() == DataType.UINT8 || tout.dataType() == DataType.INT8) { "output type ${tout.dataType()}" }
+        }
+
+        /** ab 3.3.9b3: heruntergeladenes Modell prüfen (öffnen, Tensoren, ein Probelauf mit Stille). */
+        fun check(f: File) {
+            Interpreter(map(f), options()).use { i ->
+                checkTensors(i)
+                val tin = i.getInputTensor(0)
+                val inp = ByteBuffer.allocateDirect(tin.numBytes()).order(ByteOrder.nativeOrder())
+                val out = ByteBuffer.allocateDirect(i.getOutputTensor(0).numBytes()).order(ByteOrder.nativeOrder())
+                i.run(inp, out)
+            }
+        }
+
         fun load(ctx: Context, id: String, sensitivity: Int): WakeWord {
+            // eigenes Wort nur, wenn geladen und geprüft; sonst (und bei Fehler beim Öffnen) das eingebaute
+            if (id == CustomWakeWord.ID) {
+                val j = CustomWakeWord.manifest(ctx, Voice.customUrl)
+                if (j != null) {
+                    val w = runCatching {
+                        val m = j.getJSONObject("micro")
+                        WakeWord(ctx, id, "custom.tflite", cutoff(m.optDouble("probability_cutoff", 0.97).toFloat(), sensitivity),
+                            m.optInt("sliding_window_size", 5).coerceAtLeast(1), CustomWakeWord.modelFile(ctx)).also { it.open() }
+                    }
+                    w.exceptionOrNull()?.let { AppLog.add("Eigenes Aktivwort lässt sich nicht öffnen: ${it.message}") }
+                    w.getOrNull()?.let { return it }
+                }
+            }
             val name = if (id in IDS) id else IDS[0]
             val j = JSONObject(ctx.assets.open("wakewords/$name.json").bufferedReader().use { it.readText() })
             val m = j.getJSONObject("micro")

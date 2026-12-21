@@ -35,6 +35,8 @@ object Voice {
     var toneVolume2 = 100; private set
     var color2 = 0xFFA46BFF.toInt(); private set
     var sensitivity = 50; private set
+    /** ab 3.3.9b3 (Int#59): Manifest-URL des eigenen Aktivworts („custom“), leer = keins. */
+    @Volatile var customUrl = ""; private set
     var sound = true; private set
     /** ab 3.2b1 (HA-Panel#48): Ton beim Aktivwort (ToneSynth.IDS) und seine Lautstärke 0–100. */
     var tone = "blip"; private set
@@ -81,8 +83,17 @@ object Voice {
             toneVolume2 = p.getInt("tone_volume_2", toneVolume2)
             color2 = VoiceOverlay.parseColor(p.getString("color_2", "#a46bff"))
             VoiceOverlay.color = VoiceOverlay.parseColor(p.getString("color", "#4fa3ff"))
+            customUrl = p.getString("custom_url", "") ?: ""
         }
+        CustomWakeWord.init(ctx.applicationContext)
+        ensureCustom()
         apply()
+    }
+
+    /** ab 3.3.9b3: eigenes Modell laden, falls gewählt und noch nicht da; danach Detektoren neu aufbauen. */
+    private fun ensureCustom() {
+        val ctx = app ?: return
+        if (customUrl.isNotEmpty()) CustomWakeWord.ensure(ctx, customUrl) { reload = true }
     }
 
     /** Auftrag voice_config der Integration. */
@@ -98,7 +109,11 @@ object Voice {
         VoiceOverlay.color = VoiceOverlay.parseColor(c.optString("color", "#4fa3ff"))
         prefs()?.edit()?.putString("visual", VoiceOverlay.mode)?.putString("color", c.optString("color", "#4fa3ff"))?.apply()
         // ab 3.2b5: zweites Aktivwort (ältere Integration schickt nichts → bleibt aus)
-        wakeWord2 = c.optString("wake_word_2", "off").takeIf { it in WakeWord.IDS && it != wakeWordId } ?: "off"
+        wakeWord2 = c.optString("wake_word_2", "off").takeIf { (it in WakeWord.IDS || it == CustomWakeWord.ID) && it != wakeWordId } ?: "off"
+        // ab 3.3.9b3 (Int#59): eigenes Aktivwort (ältere Integration schickt keine URL → „custom“ fällt auf eingebaut zurück)
+        customUrl = c.optString("custom_url", "").trim().takeIf { it != "null" } ?: ""
+        prefs()?.edit()?.putString("custom_url", customUrl)?.apply()
+        ensureCustom()
         sensitivity2 = c.optInt("sensitivity_2", 50).coerceIn(0, 100)
         tone2 = c.optString("tone_2", tone2).takeIf { it in ToneSynth.IDS } ?: "chime"
         toneVolume2 = c.optInt("tone_volume_2", toneVolume2).coerceIn(0, 100)
@@ -218,7 +233,8 @@ object Voice {
 
     /** ab 3.2b5: Detektor des zweiten Aktivworts (null = aus). */
     private fun loadSecond(ctx: Context, main: String): WakeWord? =
-        wakeWord2.takeIf { it in WakeWord.IDS && it != main }?.let { WakeWord.load(ctx, it, sensitivity2) }
+        wakeWord2.takeIf { it != main && (it in WakeWord.IDS || (it == CustomWakeWord.ID && CustomWakeWord.ready(ctx, customUrl))) }
+            ?.let { WakeWord.load(ctx, it, sensitivity2) }?.let { w -> if (w.id == main) { w.close(); null } else w }
 
     @SuppressLint("MissingPermission")
     private fun loop() {

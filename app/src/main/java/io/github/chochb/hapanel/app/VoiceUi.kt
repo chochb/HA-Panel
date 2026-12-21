@@ -26,6 +26,8 @@ internal fun MainActivity.setupVoice() {
     Voice.onWake = { ww -> voiceStart(ww) }
     Voice.onAudio = { b -> sendVoice("audio", JSONObject().put("data", Base64.encodeToString(b, Base64.NO_WRAP))) }
     Voice.onStreamTimeout = { sendVoice("end") }
+    // ab 3.3.9b3 (Int#59): Ladestand des eigenen Aktivworts an die Integration (Name in der Auswahl, Reparatur)
+    CustomWakeWord.onStatus = { st -> reportVoiceCustom(st) }
     Voice.start(applicationContext)
     // ab 2.29 (HP-106): Spracheingabe für Textfelder
     Dictate.send = { m ->
@@ -35,6 +37,14 @@ internal fun MainActivity.setupVoice() {
     }
     Dictate.notify = { notify(it, 5000) }
     VoiceIme.enable(applicationContext)  // ab 2.29b9: Mikro-Taste der Tastatur
+}
+
+/** Eigene Meldung: ältere Integration (vor 3.1.8b2) lehnt „voice_custom“ ab, ohne andere Werte zu verlieren. */
+private fun MainActivity.reportVoiceCustom(st: CustomWakeWord.Status) {
+    val c = client ?: return
+    if (!connected || deviceId.isEmpty()) return
+    c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("voice_custom",
+        JSONObject().put("url", st.url).put("ok", st.ok).put("name", st.name).put("error", st.error))) { _, _ -> }
 }
 
 private fun MainActivity.sendVoice(op: String, extra: JSONObject = JSONObject()): Boolean {
