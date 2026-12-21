@@ -760,7 +760,7 @@ class GrafitView(private val p: Panel, private val card: JSONObject, private var
             spans(k, ks, sb)
             if (ks.color != s.color && sb.length > start) sb.setSpan(ForegroundColorSpan(ks.color), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             if (ks.weight >= 600 && s.weight < 600 && sb.length > start && android.os.Build.VERSION.SDK_INT >= 28)
-                sb.setSpan(android.text.style.TypefaceSpan(Theme.typeface(ks.weight)), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                sb.setSpan(TypefaceSpanCompat(Theme.typeface(ks.weight)), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
     }
 

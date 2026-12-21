@@ -71,6 +71,8 @@ object ChargeCtl {
     private fun su(cmd: String): String = try {
         val p = ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start()
         val out = p.inputStream.bufferedReader().readText()
-        if (!p.waitFor(5, TimeUnit.SECONDS)) { p.destroy(); "" } else out
+        // waitFor(timeout) erst ab API 26 – auf Android 7 NoSuchMethodError (Lint NewApi)
+        val done = if (android.os.Build.VERSION.SDK_INT >= 26) p.waitFor(5, TimeUnit.SECONDS) else { p.waitFor(); true }
+        if (!done) { p.destroy(); "" } else out
     } catch (_: Exception) { "" }
 }

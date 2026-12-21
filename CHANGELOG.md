@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.9b5
+
+Beta. Bug fix.
+
+- **No crash on Android 7/8** (Shelly X2/X2i, NSPanel, older tablets): screensaver info lines *with icon* and Grafit keys used a text style that only exists from Android 9 and made the app restart; the charge control (root) used a call that only exists from Android 8. Found in an Int#60 diagnostic; checked with Android lint (NewApi) for the whole app.
+
 ## 3.3.9b4
 
 Beta. Works with integration 3.1.2 and later; the custom wake word needs integration 3.1.8b2.

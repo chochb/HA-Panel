@@ -616,7 +616,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         if (!has("entity_content", "icon", def)) return txt
         val g = Mdi.glyph(Ha.icon(id, st)) ?: return txt
         return android.text.SpannableStringBuilder().apply {
-            append(g, android.text.style.TypefaceSpan(Mdi.typeface), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            append(g, TypefaceSpanCompat(Mdi.typeface), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             append("  "); append(txt)
         }
     }
