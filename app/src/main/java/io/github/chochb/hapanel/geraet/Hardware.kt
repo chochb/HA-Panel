@@ -440,6 +440,20 @@ object Hardware : SensorEventListener {
         relayFile(it)?.let { f -> f.canWrite() || (model?.relayExternal == true && !HwSim.active && f.canRead()) } == true
     }
 
+    /** ab 3.3.9b2 (Int#60): candidate relay nodes of this model for the hardware report – exists, r/w and raw value. */
+    fun relayNodes(): org.json.JSONArray = org.json.JSONArray(relayFiles.mapIndexed { i, paths ->
+        org.json.JSONObject().put("relay", i + 1).put("nodes", org.json.JSONArray(paths.map { p ->
+            val f = File(p)
+            val v = if (f.exists() && f.canRead()) runCatching { f.readText().trim().take(32) }.getOrNull() else null
+            org.json.JSONObject().put("node", shortNode(p)).put("exists", f.exists()).put("r", f.canRead()).put("w", f.canWrite())
+                .put("v", v ?: org.json.JSONObject.NULL)
+        }))
+    })
+
+    /** Last two path parts (leds/red_enable, strelay/relay1): full sysfs paths are long enough to be taken for a key
+     *  and redacted in the integration's diagnostics. */
+    private fun shortNode(path: String): String = path.split('/').filter { it.isNotEmpty() }.takeLast(2).joinToString("/")
+
     fun relay(i: Int): Boolean? = relayFile(i)?.let { f ->
         try { f.readText().contains("1") xor (model?.invertRelay == true && !HwSim.active) } catch (_: Exception) { null }
     }
@@ -463,6 +477,10 @@ object Hardware : SensorEventListener {
         return try {
             f.writeText(if (on xor (model?.invertRelay == true && !HwSim.active)) "1" else "0")
             AppLog.add("Relais ${i + 1} ${if (on) "ein" else "aus"}")
+            // ab 3.3.9b2 (Int#60): read back – on some firmware (X2 2.8.7?) the node accepts the write but the relay
+            // does not follow; without this the log only showed "Relais 1 ein" while the state stayed off.
+            val now = relay(i)
+            if (now != on) AppLog.add("Relais ${i + 1}: geschrieben ${if (on) "ein" else "aus"}, gelesen ${when (now) { true -> "ein"; false -> "aus"; else -> "unlesbar" }} (${shortNode(f.path)})")
             changed(); true
         } catch (e: Exception) { AppLog.add("Relais ${i + 1}: ${e.message}"); false }
     }

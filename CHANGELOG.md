@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.9b4
+
+Beta. Works with integration 3.1.2 and later; the custom wake word needs integration 3.1.8b2.
+
+- **Relays** (Int#60): after switching a relay the app reads it back; if the relay did not follow, the app log shows what was written, what was read and which node. The hardware report (diagnostics) now lists the relay nodes the app actually switches, with read/write access and current value.
+
 ## 3.3.9b3
 
 Beta. The custom wake word needs integration 3.1.8b2.

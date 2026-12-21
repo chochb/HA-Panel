@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "3.3.9b4", "date": "2026-12-21", "kind": "app", "type": "hardware", "text": "Relays (Int#60): after switching, the app reads the relay node back and logs a mismatch (written on, read off) with the node; the hardware report lists the relay nodes the app actually uses (X2: leds/red_enable, green_enable) with read/write and value"},
     {"version": "3.3.9b3", "date": "2026-12-21", "kind": "app", "type": "voice", "text": "Custom wake word from a microWakeWord v2 manifest URL (Int#59): downloaded and checked once, wake word 1 or 2, fallback to the built-in word"},
     {"version": "3.3.9b2", "date": "2026-12-21", "kind": "app", "type": "voice", "text": "Voice assistant: streamed TTS answers play from intent-progress (tts_start_streaming, integration 3.1.8b1) instead of after tts-end; continue_conversation after playback; falls back to the tts-end URL if the stream cannot be played (Int#62)"},
     {"version": "3.3.9b1", "date": "2026-12-21", "kind": "card", "type": "picture-elements", "text": "picture-elements: image elements now load reliably (Int#61) – the element position no longer overwrites the view tag the image loader checks, so images that were not cached yet stayed empty"},

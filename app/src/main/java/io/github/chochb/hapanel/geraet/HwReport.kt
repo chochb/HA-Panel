@@ -38,6 +38,8 @@ object HwReport {
             .put("leds", nodes("/sys/class/leds", listOf("brightness")))
             .put("gpio", nodes("/sys/class/gpio", listOf("direction", "value")))
             .put("relay_nodes", nodes("/sys/class/strelay", emptyList()))
+            // ab 3.3.9b2 (Int#60): the nodes the app actually switches (X2: leds/red_enable|green_enable), not only strelay
+            .put("relay_files", Hardware.relayNodes())
             .put("climate_node", File("/sys/devices/platform/sht3x-user/sht3x_access").exists())
             .put("input", inputs())
             .put("home_apps", homeApps(ctx))
