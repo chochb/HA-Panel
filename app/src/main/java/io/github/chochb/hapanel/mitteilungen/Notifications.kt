@@ -401,6 +401,8 @@ object Notifications {
         }
         decor.addView(l, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         layer = l
+        glow?.let { Probe.mark(it, "notify.glow") }; bannerBox?.let { Probe.mark(it, "notify.banner") }
+        liveBox?.let { Probe.mark(it, "notify.live") }; dynBox?.let { Probe.mark(it, "notify.dyn") }
         bannerTag = null
         applyLayout()
         refresh()
