@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4b4
+
+Beta. Bug fix.
+
+- **Bubble Card pop-up: slide down to close from anywhere** (HA-Panel#78): with `slide_to_close` at its default, sliding down only closed the pop-up when the swipe started on the header, and with `show_header: false` not at all. Now, as in the browser, sliding down anywhere on the pop-up closes it (on scrollable content once it is scrolled to the top); `slide_to_close: header` limits it to the header, `false` turns it off. Sliders and swipeable cards inside the pop-up keep their own gestures.
+
 ## 3.4b3
 
 Beta. Performance and bug fixes.

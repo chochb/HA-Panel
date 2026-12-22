@@ -534,7 +534,7 @@ object Bubble {
     /** Inhalt eines Pop-ups (Kopf, Karten); auch fuer das Echtbild im Builder. */
     fun popupView(card: JSONObject, p: Panel, own: MutableList<() -> Unit>, onClose: () -> Unit): LinearLayout {
         val ctx = p.act
-        val col = LinearLayout(ctx).apply {
+        val col = SlideCol(ctx).apply {
             orientation = LinearLayout.VERTICAL
             background = popupSurface(card, FloatArray(8) { ctx.dpf(Theme.px("bubble-pop-up-border-radius") ?: 20f) })
             setPadding(ctx.dpi(14), ctx.dpi(14), ctx.dpi(14), ctx.dpi(18))
@@ -740,22 +740,41 @@ object Bubble {
         // shadow_opacity (0–100, Standard 0; Stil home-assistant 100): Schatten 0 0 50 rgba(0,0,0,o) – als Höhe angenähert
         val shOp = card.optDouble("shadow_opacity", if (card.optString("popup_style") == "home-assistant") 100.0 else 0.0).coerceIn(0.0, 100.0)
         if (shOp > 0) col.elevation = ctx.dpf((24 * shOp / 100).toFloat())
-        // slide_to_close (Standard an, „header“ nur am Kopf, false aus): nach unten ziehen schließt (hier am Kopf)
-        if (card.opt("slide_to_close") != false && card.optBoolean("show_header", true) && col.childCount > 1) {
-            val head = col.getChildAt(0)
-            var y0 = 0f; var dragging = false
-            head.setOnTouchListener { _, e ->
+        // slide_to_close (bubble-card slide-to-close.js): true/fehlend = überall auf dem Pop-up nach unten ziehen,
+        // „header“ nur am Kopf, false aus (HA-Panel#78: bis 3.4b3 nur am Kopf und nur mit show_header).
+        // Abgefangen in der Spalte (SlideCol): Kinder (Schieber, Wischkarten) behalten ihre Gesten per
+        // requestDisallowInterceptTouchEvent, im Inhalt erst ab Scroll-Anfang, sonst scrollt die ScrollView.
+        val slide = card.opt("slide_to_close")
+        val headerOnly = slide == "header"
+        val head = if (card.optBoolean("show_header", true) && col.childCount > 1) (0 until col.childCount).map { col.getChildAt(it) }.firstOrNull { it is LinearLayout } else null
+        if (slide != false && slide != "false" && (!headerOnly || head != null) && col is SlideCol) {
+            val scroll = (0 until col.childCount).map { col.getChildAt(it) }.filterIsInstance<ScrollView>().lastOrNull()
+            val slop = android.view.ViewConfiguration.get(ctx).scaledTouchSlop
+            var x0 = 0f; var y0 = 0f; var dragging = false; var allowed = false
+            fun start(e: android.view.MotionEvent) {
+                x0 = e.rawX; y0 = e.rawY; dragging = false
+                allowed = if (headerOnly) head != null && e.y < head.bottom else true
+                // Im Inhalt nur, wenn er ganz oben steht (sonst scrollt der Zug den Inhalt zurück)
+                if (allowed && !headerOnly && scroll != null && e.y >= scroll.top && scroll.canScrollVertically(-1)) allowed = false
+            }
+            fun move(e: android.view.MotionEvent) {
+                val dy = e.rawY - y0
+                if (!dragging && allowed && dy > slop && dy > kotlin.math.abs(e.rawX - x0)) dragging = true
+                if (dragging && !top && !dialog) col.translationY = (e.rawY - y0).coerceAtLeast(0f)
+            }
+            fun end(e: android.view.MotionEvent) {
+                val dy = e.rawY - y0
+                if (dragging && e.actionMasked == android.view.MotionEvent.ACTION_UP && dy > ctx.dpf(80f)) d.dismiss()
+                else if (col.translationY != 0f) col.animate().translationY(0f).setDuration(150).start()
+                dragging = false
+            }
+            col.drag = { e, intercept ->
                 when (e.actionMasked) {
-                    android.view.MotionEvent.ACTION_DOWN -> { y0 = e.rawY; dragging = false }
-                    android.view.MotionEvent.ACTION_MOVE -> { val dy = e.rawY - y0
-                        if (dy > ctx.dpf(8f)) dragging = true
-                        if (dragging && !top && !dialog) col.translationY = dy.coerceAtLeast(0f) }
-                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
-                        val dy = e.rawY - y0
-                        if (dragging && dy > ctx.dpf(80f)) d.dismiss() else col.animate().translationY(0f).setDuration(150).start()
-                    }
+                    android.view.MotionEvent.ACTION_DOWN -> { start(e); !intercept && allowed }
+                    android.view.MotionEvent.ACTION_MOVE -> { move(e); dragging || (!intercept && allowed) }
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> { val was = dragging; end(e); was }
+                    else -> dragging
                 }
-                dragging
             }
         }
         // Abdunklung wie .bubble-backdrop: Farbe --bubble-backdrop-background-color, Filter --bubble-backdrop-filter
@@ -869,4 +888,15 @@ object Bubble {
             }
         }
     }
+}
+
+/**
+ * Spalte des Bubble-Pop-ups mit Zieh-zum-Schließen (slide_to_close): [drag] bekommt Ereignisse beim Abfangen
+ * (intercept = true; true übernimmt die Geste, Kinder bekommen CANCEL) und als eigenes Touch-Ereignis.
+ */
+class SlideCol(ctx: android.content.Context) : LinearLayout(ctx) {
+    var drag: ((android.view.MotionEvent, Boolean) -> Boolean)? = null
+    override fun onInterceptTouchEvent(ev: android.view.MotionEvent): Boolean = drag?.invoke(ev, true) ?: false
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(ev: android.view.MotionEvent): Boolean = drag?.invoke(ev, false) ?: super.onTouchEvent(ev)
 }
