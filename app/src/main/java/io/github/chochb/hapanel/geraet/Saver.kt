@@ -1323,7 +1323,9 @@ class SlotGrid(ctx: Context, cells: Map<String, View>) : LinearLayout(ctx) {
             val c = getChildAt(0) ?: return
             val wd = r - l; val ht = b - t
             val cw = c.measuredWidth; val ch = c.measuredHeight
-            if (cw <= 0 || ch <= 0) return
+            // ab 3.4.1b5: auch leeren Inhalt (alle Zeilen GONE) auslegen – sonst bleibt sein Layout-Wunsch hängen und spätere
+            // Änderungen (Wiedergabe startet, Titel wechselt) kommen nie an: Zeile fehlte oder behielt die alte Größe
+            if (cw <= 0 || ch <= 0) { c.layout(0, 0, cw.coerceAtLeast(0), ch.coerceAtLeast(0)); return }
             val avail = (ht - inset).coerceAtLeast(1)
             val k = minOf(1f, wd.toFloat() / cw, avail.toFloat() / ch)
             val x = when (g and Gravity.HORIZONTAL_GRAVITY_MASK) { Gravity.START, Gravity.LEFT -> 0; Gravity.END, Gravity.RIGHT -> wd - cw; else -> (wd - cw) / 2 }

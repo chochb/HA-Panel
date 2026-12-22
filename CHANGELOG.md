@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.1b5
+
+Beta. Bug fix.
+
+- **Screensaver playback row shows title and cover again**: when all playback rows were hidden at screensaver start, their field was never laid out and later changes did not arrive, so a starting player stayed invisible or the row kept its old size (only the first word, no cover). The field is now always laid out.
+
 ## 3.4.1b4
 
 Beta. Bug fix.
