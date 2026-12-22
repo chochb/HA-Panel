@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4b3
+
+Beta. Performance and bug fixes.
+
+- **Smooth scrolling on long pages** (measured on the Wall Display XL, long view with 58 cards): from about 9 to about 37 frames per second, the slowest frames from 465 ms to 56 ms. With a glass theme (`ha-card-backdrop-filter`) every glass card on the page was redrawn in every scroll frame, including the ones far off screen, and its inset shadow was rebuilt each time; now only the glass cards on screen are redrawn and the inset shadow is built once per card size. Cards more than one screen away from the visible part are left out of the drawing until they come close.
+- **M3 cards with automatic sensor search after switching dashboards**: after opening another dashboard and coming back, cards such as M3 Openings showed every sensor as unavailable with its raw entity ID (e.g. "0 of 6 closed · 6 unavailable"). The subscriptions these cards make themselves are now renewed when the card is shown again (openings, presence, climate and lights overview, leak, heating, router, NAS, updates, to-do, multi graph, check-in, pet).
+- **Voice timers**: on the screensaver the countdown moves to a free spot instead of covering clock, weather, badges or the music view.
+
 ## 3.4b2
 
 Beta. Bug fix.
