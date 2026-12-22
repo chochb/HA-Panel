@@ -1127,7 +1127,6 @@ object Notifications {
         private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
         private var colors = intArrayOf(C.PRIMARY)
         private var style = "pulse"
-        private var anim: android.animation.ValueAnimator? = null
         private var level = 1f
         private var y0 = 0f; private var fired = false
         /** Balken am unteren Rand (Wegschieben nach unten): gespiegelt, Öffnen durch Wischen nach oben. */
@@ -1137,22 +1136,32 @@ object Notifications {
 
         fun show(cols: List<Int>, st: String) {
             colors = (if (cols.isEmpty()) listOf(C.PRIMARY) else cols).toIntArray()
-            if (st != style || (st == "pulse" && anim == null)) {
-                style = st; stop()
-                if (st == "pulse") anim = android.animation.ValueAnimator.ofFloat(0.25f, 1f).apply {
-                    duration = 1400; repeatMode = android.animation.ValueAnimator.REVERSE; repeatCount = android.animation.ValueAnimator.INFINITE
-                    addUpdateListener { level = it.animatedValue as Float; invalidate() }; start()
-                } else level = 1f
-            }
+            if (st != style) { style = st; level = 1f }
             invalidate()
         }
 
-        fun stop() { anim?.cancel(); anim = null; level = 1f }
+        fun stop() { level = 1f; removeCallbacks(pulseTick) }
+
+        override fun onDetachedFromWindow() { removeCallbacks(pulseTick); super.onDetachedFromWindow() }
+
+        // ab 3.4.1b2: Pulsieren aus der Zeit (0,25 ↔ 1 in 1,4 s, weich) mit 10 Bildern/s auf dem Raster von IdleAnim, unter
+        // dem Schoner jede Sekunde. Vorher ein ValueAnimator in jedem Bild (60/s): solange eine Mitteilung offen war,
+        // zeichnete das Display im Leerlauf dauernd neu (XL ~40 Bilder/s, ~110 % CPU).
+        private val pulseTick = Runnable { invalidate() }
+
+        private fun pulse() {
+            val t = (android.os.SystemClock.uptimeMillis() % 2800L) / 1400f
+            val k = if (t <= 1f) t else 2f - t
+            level = 0.25f + 0.75f * (0.5f - 0.5f * kotlin.math.cos(Math.PI.toFloat() * k))
+            removeCallbacks(pulseTick)
+            if (isShown) postDelayed(pulseTick, if (IdleAnim.covered(this)) 1000L else IdleAnim.delayToGrid(100.0))
+        }
 
         private fun withAlpha(c: Int, a: Float) = (c and 0x00FFFFFF) or ((a.coerceIn(0f, 1f) * 255).toInt() shl 24)
 
         override fun onDraw(c: android.graphics.Canvas) {
             if (style == "off") return
+            if (style == "pulse") pulse() else level = 1f
             if (atBottom) { c.save(); c.scale(1f, -1f, width / 2f, height / 2f); draw0(c); c.restore() } else draw0(c)
         }
 

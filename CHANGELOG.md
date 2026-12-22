@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.1b2
+
+Beta. Bug fix.
+
+- **Less redrawing while a notification is open**: the glow bar at the top edge (style "pulse") pulsed with an animation that drew every frame, so as long as a notification stayed open (e.g. vacuum or music) the display redrew about 40 times per second and kept more than one CPU core busy (Shelly XL). The pulse now runs at 10 frames/s on the shared idle beat and pauses under the screensaver.
+
 ## 3.4.1b1
 
 Beta. Bug fix.

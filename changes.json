@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "3.4.1b2", "date": "2026-12-22", "kind": "app", "type": "fix", "text": "Less redrawing while a notification is open: the pulsing glow bar now runs at 10 frames/s on the shared idle beat and pauses under the screensaver"},
     {"version": "3.4.1b1", "date": "2026-12-22", "kind": "app", "type": "hardware", "text": "Wall Display X2 with Shelly firmware 2.8.7: the SW input arrives as KEY_BOOKMARKS (156) on sprd-gpio-keys and is now read as input 1 (pressed = closed). HA-Panel-Integration#60."},
     {"version": "3.4", "date": "2026-12-22", "kind": "app", "type": "release", "text": "Stable release of 3.4b1-3.4b4"},
     {"version": "3.4b4", "date": "2026-12-22", "kind": "card", "type": "custom:bubble-card/pop-up", "text": "slide_to_close: default (true) slides down to close from anywhere on the pop-up (scrollable content once at the top), also with show_header: false; header limits it to the header, false turns it off (before: header only, never without header). HA-Panel#78."},
