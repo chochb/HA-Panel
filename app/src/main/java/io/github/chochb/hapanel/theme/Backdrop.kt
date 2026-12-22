@@ -71,7 +71,21 @@ object Backdrop {
     fun install(decor: View) {
         if (installed) return
         installed = true
-        decor.viewTreeObserver.addOnScrollChangedListener { for (v in glassViews.keys.toList()) v.invalidate() }
+        // ab 3.4b3: nur Glasflächen, die jetzt (teilweise) auf dem Schirm liegen – vorher alle (lange Seiten, vorgeladene
+        // Ansichten); jede wurde je Scrollbild neu aufgezeichnet (XL: ~180 ms je Bild). Eine Fläche, die erst später
+        // hereinscrollt, liegt in jenem Bild auf dem Schirm und wird dann neu gezeichnet.
+        val vis = android.graphics.Rect()
+        decor.viewTreeObserver.addOnScrollChangedListener {
+            android.os.Trace.beginSection("hp:glassScroll")
+            try {
+                val it = glassViews.keys.iterator()
+                while (it.hasNext()) {
+                    val v = it.next() ?: continue
+                    if (!v.isAttachedToWindow) { it.remove(); continue }
+                    if (v.isShown && v.getGlobalVisibleRect(vis)) v.invalidate()
+                }
+            } finally { android.os.Trace.endSection() }
+        }
     }
 
     // ---------------------------------------------------------------- Auswertung

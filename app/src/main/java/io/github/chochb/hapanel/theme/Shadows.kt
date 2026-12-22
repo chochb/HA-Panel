@@ -78,7 +78,7 @@ object Shadows {
     }
 
     /** ab 2.06 (HP-049): bei Speichermangel leeren. */
-    fun trim() = bitmaps.evictAll()
+    fun trim() { bitmaps.evictAll(); insetRings.evictAll() }
     private val bmpPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private const val SCALE = 0.5f
 
@@ -155,34 +155,52 @@ object Shadows {
         return bmp
     }
 
-    /** Innenschatten in rect (Radius r), innerhalb der Fläche. */
-    fun drawInset(c: Canvas, rect: RectF, r: Float, list: List<Shadow>, density: Float, paint: Paint, shape: Path) {
-        val inner = list.filter { it.inset }
-        if (inner.isEmpty()) return
-        c.save()
-        c.clipPath(shape)
+    /**
+     * Fertige Ringe der Innenschatten je Kartengröße (Koordinaten ab 0,0), ab 3.4b3: vorher Path.op je Ring in jedem
+     * Bild – beim Scrollen mit Glas (jede Glaskarte wird je Bild neu aufgezeichnet) am XL ~180 ms je Bild. Gleiche
+     * Path-Objekte lassen außerdem den Pfad-Cache der GPU greifen (vorher ~20 neue Texturen je Bild).
+     */
+    private class InsetRing(val path: Path, val color: Int)
+    private val insetRings = android.util.LruCache<String, List<InsetRing>>(96)
+
+    private fun insetRings(w: Float, h: Float, r: Float, inner: List<Shadow>, density: Float): List<InsetRing> {
+        val key = "${w}x${h}r$r|" + inner.joinToString(";") { "${it.x},${it.y},${it.blur},${it.spread},${it.color}" }
+        insetRings.get(key)?.let { return it }
+        val rect = RectF(0f, 0f, w, h)
         val tmp = RectF()
-        val hole = Path()
-        val ring = Path()
-        paint.style = Paint.Style.FILL
+        val out = ArrayList<InsetRing>()
         for (s in inner) {
             val b = s.blur * density
             val n = layers(b)
-            paint.color = alphaOf(s.color, 1f / n)
+            val color = alphaOf(s.color, 1f / n)
             for (i in 0 until n) {
                 // Loch = Fläche verschoben und um spread verkleinert (negativ: vergrößert), Kante weich über ±b/2.
                 // Vorzeichen war bis 0.33 vertauscht: negative spread ergaben breite helle Ringe (doppelter Rahmen).
                 val e = s.spread * density - b / 2f + b * i / n
-                tmp.set(rect.left + s.x * density + e, rect.top + s.y * density + e, rect.right + s.x * density - e, rect.bottom + s.y * density - e)
-                ring.reset(); ring.addRoundRect(rect, r, r, Path.Direction.CW)
+                tmp.set(s.x * density + e, s.y * density + e, w + s.x * density - e, h + s.y * density - e)
+                val ring = Path(); ring.addRoundRect(rect, r, r, Path.Direction.CW)
                 if (tmp.width() > 0 && tmp.height() > 0) {
                     val rr = (r - e).coerceAtLeast(0f)
-                    hole.reset(); hole.addRoundRect(tmp, rr, rr, Path.Direction.CW)
+                    val hole = Path(); hole.addRoundRect(tmp, rr, rr, Path.Direction.CW)
                     ring.op(hole, Path.Op.DIFFERENCE)
                 }
-                c.drawPath(ring, paint)
+                out += InsetRing(ring, color)
             }
         }
+        insetRings.put(key, out)
+        return out
+    }
+
+    /** Innenschatten in rect (Radius r), innerhalb der Fläche (Ringe = Fläche minus Loch, daher ohne clipPath). */
+    @Suppress("UNUSED_PARAMETER")
+    fun drawInset(c: Canvas, rect: RectF, r: Float, list: List<Shadow>, density: Float, paint: Paint, shape: Path) {
+        val inner = list.filter { it.inset }
+        if (inner.isEmpty() || rect.width() <= 0f || rect.height() <= 0f) return
+        val rings = insetRings(rect.width(), rect.height(), r, inner, density)
+        c.save()
+        c.translate(rect.left, rect.top)
+        paint.style = Paint.Style.FILL
+        for (ring in rings) { paint.color = ring.color; c.drawPath(ring.path, paint) }
         c.restore()
     }
 
@@ -218,6 +236,11 @@ class CardSurface(
     private var unclipped = false
 
     override fun draw(c: Canvas) {
+        android.os.Trace.beginSection("hp:cardSurface")
+        try { drawSurface(c) } finally { android.os.Trace.endSection() }
+    }
+
+    private fun drawSurface(c: Canvas) {
         rect.set(bounds)
         path.reset(); path.addRoundRect(rect, radius, radius, Path.Direction.CW)
         val v = Backdrop.viewOf(this)
