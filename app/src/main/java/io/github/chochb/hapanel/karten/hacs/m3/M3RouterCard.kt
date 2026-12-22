@@ -187,14 +187,14 @@ object M3RouterCard : CardType {
             }
         }
 
-        val tokens = HashMap<String, Int>()
+        val tokens = M3Watch(p)
         f.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) {}
-            override fun onViewDetachedFromWindow(v: View) { tokens.values.forEach { p.client?.unsubscribe(it) }; tokens.clear() } })
+            override fun onViewAttachedToWindow(v: View) { tokens.renew() }
+            override fun onViewDetachedFromWindow(v: View) { tokens.release() } })
         val bound = HashSet<String>()
         fun bindAll() { for (slot in overrides.keys) { val id = e(slot) ?: continue
             if (bound.add(id)) p.bind(id) { sample(); render() }
-            if (id !in tokens && p.state(id) == null) p.client?.watch(id) { f.post { sample(); render() } }?.takeIf { it >= 0 }?.let { tokens[id] = it } } }
+            if (id !in tokens) tokens.watch(id) { f.post { sample(); render() } } } }
         bindAll(); sample(); render()
         if (M3.bool(card, "auto_discover", true)) M3Router.ids(p) { ids ->
             if (prefix == null) prefix = M3Router.guessPrefix(ids)

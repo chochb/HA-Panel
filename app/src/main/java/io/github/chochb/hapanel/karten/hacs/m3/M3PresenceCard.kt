@@ -140,16 +140,16 @@ object M3PresenceCard : CardType {
         val bound = HashSet<String>()
         fun bindAll() { for (id in ids()) if (bound.add(id)) p.bind(id) { render() } }
         if (auto) {
-            val tokens = HashMap<String, Int>()
+            val tokens = M3Watch(p)
             f.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-                override fun onViewAttachedToWindow(v: View) {}
-                override fun onViewDetachedFromWindow(v: View) { tokens.values.forEach { p.client?.unsubscribe(it) }; tokens.clear() } })
+                override fun onViewAttachedToWindow(v: View) { tokens.renew() }
+                override fun onViewDetachedFromWindow(v: View) { tokens.release() } })
             M3.templateList(p, "{{ states.person | map(attribute='entity_id') | list | tojson }}") { a -> f.post {
                 val exc = card.optJSONArray("exclude_entities")?.let { x -> (0 until x.length()).map { x.optString(it) } }?.toSet() ?: emptySet()
                 val af = M3AreaFloor.of(card)
                 val lab = M3.labelFilter(card)
                 discovered = (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() && it !in exc && !Registry.isHidden(it) && af.passes(Registry.areaIdOf(it)) && lab(it) }
-                for (id in discovered) if (id !in tokens && p.state(id) == null) p.client?.watch(id) { f.post { render() } }?.takeIf { it >= 0 }?.let { tokens[id] = it }
+                for (id in discovered) if (id !in tokens) tokens.watch(id) { f.post { render() } }
                 bindAll(); render() } }
         }
         bindAll(); render()

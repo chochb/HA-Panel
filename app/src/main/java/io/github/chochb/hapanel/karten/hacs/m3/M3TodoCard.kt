@@ -215,14 +215,14 @@ object M3TodoCard : CardType {
             }
         }
 
-        val tokens = HashMap<String, Int>()
+        val tokens = M3Watch(p)
         f.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) {}
-            override fun onViewDetachedFromWindow(v: View) { tokens.values.forEach { p.client?.unsubscribe(it) }; tokens.clear() } })
+            override fun onViewAttachedToWindow(v: View) { tokens.renew() }
+            override fun onViewDetachedFromWindow(v: View) { tokens.release() } })
         val bound = HashSet<String>()
         fun bindAll() { for (id in lists()) {
             if (bound.add(id)) p.bind(id) { render(); maybeFetch() }
-            if (id !in tokens && p.state(id) == null) p.client?.watch(id) { f.post { render(); maybeFetch() } }?.takeIf { it >= 0 }?.let { tokens[id] = it } } }
+            if (id !in tokens) tokens.watch(id) { f.post { render(); maybeFetch() } } } }
         // gespeicherte Listenwahl (frontend user data, wie das Original)
         if (lists().size > 1 && selected == null) p.client?.request(JSONObject().put("type", "frontend/get_user_data").put("key", CHOICE_KEY)) { ok, msg ->
             f.post { val pick = if (ok) msg.optJSONObject("result")?.optJSONObject("value")?.optString(choiceId)?.takeIf { it.isNotEmpty() } else null

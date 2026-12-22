@@ -212,14 +212,14 @@ object M3OpeningsCard : CardType {
         }
         // Gefundene Entitäten sind nicht im Abo der Ansicht: nachträglich beobachten (wie Präsenz/Klima-Übersicht),
         // sonst fehlt ihr Zustand („nicht erreichbar“) und der Verlauf für „offen seit“ wird nie geholt.
-        val bound = HashSet<String>(); val tokens = HashMap<String, Int>()
+        val bound = HashSet<String>(); val tokens = M3Watch(p)
         f.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) {}
-            override fun onViewDetachedFromWindow(v: View) { tokens.values.forEach { p.client?.unsubscribe(it) }; tokens.clear() } })
+            override fun onViewAttachedToWindow(v: View) { tokens.renew() }
+            override fun onViewDetachedFromWindow(v: View) { tokens.release() } })
         fun bindAll() {
             for (e in entries()) { val id = e.optString("entity")
                 if (bound.add(id)) p.bind(id) { render(); fetchHistory() }
-                if (id !in tokens && p.state(id) == null) p.client?.watch(id) { f.post { render(); fetchHistory() } }?.takeIf { it >= 0 }?.let { tokens[id] = it } }
+                if (id !in tokens) tokens.watch(id) { f.post { render(); fetchHistory() } } }
         }
         M3.str(card, "outdoor_temperature")?.let { p.bind(it) { render() } }
         if (auto) M3.discoverByClass(p, f, setOf("binary_sensor"), setOf("door", "window", "opening", "garage_door")) { ids ->

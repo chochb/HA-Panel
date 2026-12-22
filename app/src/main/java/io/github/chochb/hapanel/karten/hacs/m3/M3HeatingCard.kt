@@ -281,13 +281,13 @@ object M3HeatingCard : CardType {
             for (h in hums) if (bound.add(h)) p.bind(h) { render() }
         }
         if (auto) {
-            val tokens = HashMap<String, Int>()
+            val tokens = M3Watch(p)
             f.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-                override fun onViewAttachedToWindow(v: View) {}
-                override fun onViewDetachedFromWindow(v: View) { tokens.values.forEach { p.client?.unsubscribe(it) }; tokens.clear() } })
+                override fun onViewAttachedToWindow(v: View) { tokens.renew() }
+                override fun onViewDetachedFromWindow(v: View) { tokens.release() } })
             M3.templateList(p, "{{ states.climate | map(attribute='entity_id') | list | tojson }}") { a -> f.post {
                 discovered = (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() }.sorted()
-                for (id in discovered) if (id !in tokens && p.state(id) == null) p.client?.watch(id) { f.post { render() } }?.takeIf { it >= 0 }?.let { tokens[id] = it }
+                for (id in discovered) if (id !in tokens) tokens.watch(id) { f.post { render() } }
                 bindAll(); render() } }
         }
         bindAll(); render()

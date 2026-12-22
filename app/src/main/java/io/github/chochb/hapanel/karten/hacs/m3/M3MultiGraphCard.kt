@@ -501,10 +501,10 @@ object M3MultiGraphCard : CardType {
     private fun discover(p: Panel, view: View, cls: String, card: JSONObject, onList: (List<Pair<String, String>>) -> Unit) {
         fun strs(k: String) = card.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
         val af = M3AreaFloor.of(card); val incE = strs("include_entities").toSet(); val excE = strs("exclude_entities").toSet()
-        val tokens = HashMap<String, Int>()
+        val tokens = M3Watch(p)
         view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) {}
-            override fun onViewDetachedFromWindow(v: View) { tokens.values.forEach { p.client?.unsubscribe(it) }; tokens.clear() } })
+            override fun onViewAttachedToWindow(v: View) { tokens.renew() }
+            override fun onViewDetachedFromWindow(v: View) { tokens.release() } })
         lateinit var go: () -> Unit
         go = { allStates(p) { arr ->
             if (arr == null) { view.postDelayed({ if (view.isAttachedToWindow || view.parent == null) go() }, 3000); return@allStates }
@@ -548,7 +548,7 @@ object M3MultiGraphCard : CardType {
             }
             val list = byKey.values.filter { it.first.isNotEmpty() }
             view.post {
-                for ((id, _) in list) if (id !in tokens && p.state(id) == null) p.client?.watch(id) { view.post { onList(list) } }?.takeIf { it >= 0 }?.let { tokens[id] = it }
+                for ((id, _) in list) if (id !in tokens) tokens.watch(id) { view.post { onList(list) } }
                 onList(list)
             }
         } }

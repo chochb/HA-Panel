@@ -175,14 +175,14 @@ object M3 {
     fun discoverByClass(p: Panel, view: View, domains: Set<String>, classes: Set<String>, onIds: (List<String>) -> kotlin.Unit) {
         val doms = domains.joinToString(" + ") { "states.$it|list" }
         val cls = classes.joinToString(",") { "'$it'" }
-        val tokens = HashMap<String, Int>()
+        val tokens = M3Watch(p)
         val tpl = "{{ ($doms) | selectattr('attributes.device_class','defined') | selectattr('attributes.device_class','in',[$cls]) | map(attribute='entity_id') | list | tojson }}"
         view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) {}
-            override fun onViewDetachedFromWindow(v: View) { tokens.values.forEach { p.client?.unsubscribe(it) }; tokens.clear() } })
+            override fun onViewAttachedToWindow(v: View) { tokens.renew() }
+            override fun onViewDetachedFromWindow(v: View) { tokens.release() } })
         templateList(p, tpl) { a ->
             val ids = (0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() }.sorted()
-            for (id in ids) if (id !in tokens && p.state(id) == null) p.client?.watch(id) { view.post { onIds(ids) } }?.takeIf { it >= 0 }?.let { tokens[id] = it }
+            for (id in ids) if (id !in tokens) tokens.watch(id) { view.post { onIds(ids) } }
             onIds(ids)
         }
     }

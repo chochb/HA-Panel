@@ -177,10 +177,10 @@ object M3NasCard : CardType {
             }
         }
 
-        val tokens = HashMap<String, Int>()
+        val tokens = M3Watch(p)
         f.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) {}
-            override fun onViewDetachedFromWindow(v: View) { tokens.values.forEach { p.client?.unsubscribe(it) }; tokens.clear() } })
+            override fun onViewAttachedToWindow(v: View) { tokens.renew() }
+            override fun onViewDetachedFromWindow(v: View) { tokens.release() } })
         val map = KEYS[source] ?: KEYS.getValue("glances"); val entry = M3.str(card, "config_entry_id")
         registry(p) { reg ->
             if (reg != null) for (i in 0 until reg.length()) { val e = reg.optJSONObject(i) ?: continue
@@ -199,7 +199,7 @@ object M3NasCard : CardType {
                 byKey.getOrPut(metric) { ArrayList() } += HE(eid, label)
             }
             val all = byKey.values.flatten().map { it.id } + strs("sync_entities").ifEmpty { syncAuto }
-            for (id in all.toSet()) { p.bind(id) { render() }; if (p.state(id) == null) p.client?.watch(id) { f.post { render() } }?.takeIf { it >= 0 }?.let { tokens[id] = it } }
+            for (id in all.toSet()) { p.bind(id) { render() }; tokens.watch(id) { f.post { render() } } }
             render()
         }
         render()

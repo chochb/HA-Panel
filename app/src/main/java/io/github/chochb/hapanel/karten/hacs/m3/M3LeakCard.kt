@@ -168,16 +168,16 @@ object M3LeakCard : CardType {
             val tpl = "{% set ns=namespace(o=[]) %}{% for s in states.binary_sensor | selectattr('attributes.device_class','defined') | selectattr('attributes.device_class','eq','moisture') %}" +
                 "{% set d = device_id(s.entity_id) %}{% set b = (device_entities(d) | select('match','sensor[.]') | select('is_state_attr','device_class','battery') | list | first) if d else none %}" +
                 "{% set ns.o = ns.o + [[s.entity_id, s.name, area_name(s.entity_id) or '', area_id(s.entity_id) or '', b or '']] %}{% endfor %}{{ ns.o | tojson }}"
-            val tokens = HashMap<String, Int>()
+            val tokens = M3Watch(p)
             f.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-                override fun onViewAttachedToWindow(v: View) {}
-                override fun onViewDetachedFromWindow(v: View) { tokens.values.forEach { p.client?.unsubscribe(it) }; tokens.clear() } })
+                override fun onViewAttachedToWindow(v: View) { tokens.renew() }
+                override fun onViewDetachedFromWindow(v: View) { tokens.release() } })
             M3.templateList(p, tpl) { a -> f.post {
                 val lab = M3.labelFilter(card)
                 discovered = (0 until a.length()).mapNotNull { a.optJSONArray(it) }.filter { it.optString(0) !in exc && !Registry.isHidden(it.optString(0)) && af.passes(it.optString(3).ifEmpty { null }) && lab(it.optString(0)) }.map {
                     val area = it.optString(2); val nm = stripName(it.optString(1))
                     Sensor(it.optString(0), if (area.isNotEmpty()) "$area · $nm" else nm, null, it.optString(4).ifEmpty { null }) }
-                for (s in discovered) for (id in listOfNotNull(s.id, s.battery)) if (id !in tokens && p.state(id) == null) p.client?.watch(id) { f.post { render() } }?.takeIf { it >= 0 }?.let { tokens[id] = it }
+                for (s in discovered) for (id in listOfNotNull(s.id, s.battery)) if (id !in tokens) tokens.watch(id) { f.post { render() } }
                 bindAll(); render() } }
         }
         bindAll(); render()

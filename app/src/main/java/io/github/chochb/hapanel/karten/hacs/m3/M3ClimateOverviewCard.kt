@@ -95,10 +95,10 @@ object M3ClimateOverviewCard : CardType {
         val incL = strs("include_labels"); val excL = strs("exclude_labels")
         val strip = card.optJSONArray("name_strip")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: STRIP
         fun stripName(n: String): String { var o = n; for (pt in strip) o = try { o.replace(Regex(pt, RegexOption.IGNORE_CASE), "") } catch (_: Exception) { o }; return o.trim().ifEmpty { n } }
-        val tokens = HashMap<String, Int>()
+        val tokens = M3Watch(p)
         view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) {}
-            override fun onViewDetachedFromWindow(v: View) { tokens.values.forEach { p.client?.unsubscribe(it) }; tokens.clear() } })
+            override fun onViewAttachedToWindow(v: View) { tokens.renew() }
+            override fun onViewDetachedFromWindow(v: View) { tokens.release() } })
         lateinit var go: () -> Unit
         go = { M3MultiGraphCard.allStates(p) { arr ->
             if (arr == null) { view.postDelayed({ go() }, 3000); return@allStates }
@@ -137,7 +137,7 @@ object M3ClimateOverviewCard : CardType {
             }
             view.post {
                 val ids = rooms.flatMap { listOfNotNull(it.temp, it.hum, it.climate) }
-                for (id in ids) if (id !in tokens && p.state(id) == null) p.client?.watch(id) { view.post { onRooms(rooms) } }?.takeIf { it >= 0 }?.let { tokens[id] = it }
+                for (id in ids) if (id !in tokens) tokens.watch(id) { view.post { onRooms(rooms) } }
                 onRooms(rooms)
             }
         } }

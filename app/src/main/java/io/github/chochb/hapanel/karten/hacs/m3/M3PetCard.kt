@@ -679,16 +679,16 @@ object M3PetCard : CardType {
         for (task in tasks()) { task.entity?.let { ids += it }; task.slots.forEach { s -> s.entity?.let { ids += it } } }
         listOfNotNull(M3.str(card, "feeding_entity"), M3.str(card, "feedings_entity"), food?.let { M3.str(it, "entity") }, food?.let { M3.str(it, "unit_entity") },
             (food?.opt("portion") as? String)).forEach { ids += it }
-        val tokens = HashMap<String, Int>()
+        val tokens = M3Watch(p)
         var bound = false
-        for (id in ids) { p.bind(id) { if (bound) render() }; if (p.state(id) == null) p.client?.watch(id) { f.post { render() } }?.takeIf { it >= 0 }?.let { tokens[id] = it } }
+        for (id in ids) { p.bind(id) { if (bound) render() }; tokens.watch(id) { f.post { render() } } }
         bound = true
         watchDevices()
         // Minutentakt (VisibleTicker „minute“)
         val tick = object : Runnable { override fun run() { if (f.isAttachedToWindow) { render(); f.postDelayed(this, 60_000L - System.currentTimeMillis() % 60_000L) } } }
         f.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) { f.removeCallbacks(tick); f.postDelayed(tick, 60_000L - System.currentTimeMillis() % 60_000L); watchDevices() }
-            override fun onViewDetachedFromWindow(v: View) { f.removeCallbacks(tick); tokens.values.forEach { p.client?.unsubscribe(it) }; tokens.clear(); devTokens.forEach { p.client?.unsubscribe(it) }; devTokens.clear(); devWatched.clear() } })
+            override fun onViewAttachedToWindow(v: View) { tokens.renew(); f.removeCallbacks(tick); f.postDelayed(tick, 60_000L - System.currentTimeMillis() % 60_000L); watchDevices() }
+            override fun onViewDetachedFromWindow(v: View) { f.removeCallbacks(tick); tokens.release(); devTokens.forEach { p.client?.unsubscribe(it) }; devTokens.clear(); devWatched.clear() } })
         render()
         return f
     }

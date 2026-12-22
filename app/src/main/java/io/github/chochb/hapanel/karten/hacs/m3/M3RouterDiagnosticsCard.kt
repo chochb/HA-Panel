@@ -155,16 +155,16 @@ object M3RouterDiagnosticsCard : CardType {
             }
         }
 
-        val tokens = HashMap<String, Int>()
+        val tokens = M3Watch(p)
         f.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) {}
-            override fun onViewDetachedFromWindow(v: View) { tokens.values.forEach { p.client?.unsubscribe(it) }; tokens.clear() } })
+            override fun onViewAttachedToWindow(v: View) { tokens.renew() }
+            override fun onViewDetachedFromWindow(v: View) { tokens.release() } })
         val bound = HashSet<String>()
         fun bindAll() { val ids = temps().map { it.optString("entity") } + throttles() + infos().map { it.optString("entity") } + objs("check_entities").map { it.optString("entity") } +
             listOfNotNull(slot("connection", "entity"), slot("uptime", "uptime_entity"), slot("firmware", "firmware_entity"), slot("connected_devices", "connected_devices_entity"))
             for (id in ids.toSet()) { if (bound.add(id)) p.bind(id) { if (phase == "running") { val c = slot("connection", "entity")
                     if (c != null && M3Router.linkState(p.state(c)?.state, p.state(c)?.attrs?.optString("device_class")) == "online") phase = "idle" }; render() }
-                if (id !in tokens && p.state(id) == null) p.client?.watch(id) { f.post { render() } }?.takeIf { it >= 0 }?.let { tokens[id] = it } } }
+                if (id !in tokens) tokens.watch(id) { f.post { render() } } } }
         bindAll(); render()
         M3Router.ids(p) { ids -> if (M3.bool(card, "auto_discover", true)) allIds = ids
             if (M3.bool(card, "auto_discover", true)) { if (prefix == null) prefix = M3Router.guessPrefix(ids); found = M3Router.discover(ids, prefix) }

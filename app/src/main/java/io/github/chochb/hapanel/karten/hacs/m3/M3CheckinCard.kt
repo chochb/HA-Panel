@@ -280,11 +280,11 @@ object M3CheckinCard : CardType {
             }
         }
         val ids = listOfNotNull(M3.str(card, "entity"), M3.str(card, "since_entity")) + (map?.keys()?.asSequence()?.map { map.optString(it) }?.toList() ?: emptyList())
-        val tokens = HashMap<String, Int>()
+        val tokens = M3Watch(p)
         f.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) {}
-            override fun onViewDetachedFromWindow(v: View) { tokens.values.forEach { p.client?.unsubscribe(it) }; tokens.clear(); pulses.forEach { it.cancel() } } })
-        for (id in ids.toSet()) { p.bind(id) { render() }; if (p.state(id) == null) p.client?.watch(id) { f.post { render() } }?.takeIf { it >= 0 }?.let { tokens[id] = it } }
+            override fun onViewAttachedToWindow(v: View) { tokens.renew() }
+            override fun onViewDetachedFromWindow(v: View) { tokens.release(); pulses.forEach { it.cancel() } } })
+        for (id in ids.toSet()) { p.bind(id) { render() }; tokens.watch(id) { f.post { render() } } }
         if (showPeople) for (pid in Registry.idsIn(setOf("person"))) p.bind(pid) { render() }
         val tick = object : Runnable { override fun run() { if (f.isAttachedToWindow && holding == null) render(); f.postDelayed(this, if (style == "status") 10_000L else 60_000L) } }
         f.postDelayed(tick, if (style == "status") 10_000L else 60_000L)

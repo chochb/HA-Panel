@@ -227,14 +227,14 @@ object M3UpdatesCard : CardType {
                 if (expandedOff) f.add(compact(off, true))
             }
         }
-        val tokens = HashMap<String, Int>()
+        val tokens = M3Watch(p)
         f.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) {}
-            override fun onViewDetachedFromWindow(v: View) { tokens.values.forEach { p.client?.unsubscribe(it) }; tokens.clear() } })
+            override fun onViewAttachedToWindow(v: View) { tokens.renew() }
+            override fun onViewDetachedFromWindow(v: View) { tokens.release() } })
         val bound = HashSet<String>()
         fun bindAll() { for (id in ids() + listOfNotNull(M3.str(card, "backup_entity"))) {
             if (bound.add(id)) p.bind(id) { render() }
-            if (id !in tokens && p.state(id) == null) p.client?.watch(id) { f.post { render() } }?.takeIf { it >= 0 }?.let { tokens[id] = it } } }
+            if (id !in tokens) tokens.watch(id) { f.post { render() } } } }
         bindAll(); render()
         if (auto) f.postDelayed({ if (f.isAttachedToWindow) { bindAll(); render() } }, 4000)
         return f
