@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.1b4
+
+Beta. Bug fix.
+
+- **Music screensaver redraws less**: it set all its texts again on every player update and the time and progress bar every second, even when nothing had changed, and each time Android laid the screen out again (about 7 times per second). Texts and the progress bar now change only when their value changes.
+
 ## 3.4.1b3
 
 Beta. Bug fix.

@@ -237,8 +237,8 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
 
     /** Uhrzeit und Wetterzeile (fertige Texte vom Schoner); leeres Wetter blendet die Zeile aus. */
     fun header(time: CharSequence, weatherLine: CharSequence?) {
-        clock.text = time
-        weather.text = weatherLine ?: ""
+        clock.put(time)
+        weather.put(weatherLine ?: "")
         weather.visibility = if (weatherLine.isNullOrEmpty()) GONE else VISIBLE
     }
 
@@ -250,13 +250,13 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
         if (id != entity) { entity = id; pic = null; for ((b, k) in buttons) b.setOnClickListener { onAction(id, k) } }
         val at = st.attrs
         fun attr(k: String) = at.optString(k).takeIf { it != "null" } ?: ""
-        title.text = if ("title" in content) attr("media_title").ifEmpty { at.optString("friendly_name", id) } else ""
-        artist.text = if ("artist" in content) attr("media_artist") else ""
-        album.text = if ("album" in content) attr("media_album_name") else ""
-        app.text = if ("app" in content) attr("app_name").ifEmpty { attr("source") } else ""
+        title.put(if ("title" in content) attr("media_title").ifEmpty { at.optString("friendly_name", id) } else "")
+        artist.put(if ("artist" in content) attr("media_artist") else "")
+        album.put(if ("album" in content) attr("media_album_name") else "")
+        app.put(if ("app" in content) attr("app_name").ifEmpty { attr("source") } else "")
         for (t in listOf(title, artist, album, app)) t.visibility = if (t.text.isNullOrEmpty()) GONE else VISIBLE
         playing = st.state == "playing"
-        play.text = Mdi.glyph(if (playing) "mdi:pause-circle" else "mdi:play-circle") ?: ""
+        play.put(Mdi.glyph(if (playing) "mdi:pause-circle" else "mdi:play-circle") ?: "")
         dur = at.optDouble("media_duration", 0.0).takeIf { !it.isNaN() } ?: 0.0
         pos = at.optDouble("media_position", 0.0).takeIf { !it.isNaN() } ?: 0.0
         posAt = WeatherMoreInfo.parseIso(at.optString("media_position_updated_at"))?.time ?: 0L
@@ -312,12 +312,22 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
     fun tick() {
         val now = System.currentTimeMillis()
         val cur = HomeiiFlow.position(pos, posAt, playing, now, dur)
-        tPos.text = if (dur > 0 || cur > 0) HomeiiFlow.time(cur) else ""
-        tDur.text = if (dur > 0) HomeiiFlow.time(dur) else ""
+        tPos.put(if (dur > 0 || cur > 0) HomeiiFlow.time(cur) else "")
+        tDur.put(if (dur > 0) HomeiiFlow.time(dur) else "")
         barBg.visibility = if (dur > 0) VISIBLE else INVISIBLE
         val w = barBg.width
-        if (w > 0) bar.layoutParams = (bar.layoutParams as LayoutParams).apply { width = if (dur > 0) (w * (cur / dur)).toInt().coerceIn(0, w) else 0 }
+        if (w > 0) {
+            val bw = if (dur > 0) (w * (cur / dur)).toInt().coerceIn(0, w) else 0
+            val lp = bar.layoutParams as LayoutParams
+            if (lp.width != bw) { lp.width = bw; bar.layoutParams = lp }
+        }
     }
+
+    /**
+     * ab 3.4.1b4: Text nur bei Änderung setzen. setText löst auch bei gleichem Text ein neues Layout aus; bind() kommt bei
+     * jedem Zustands-Update (z. B. media_position) und tick() jede Sekunde – der Musik-Schoner baute so laufend neu.
+     */
+    private fun TextView.put(v: CharSequence) { if (text.toString() != v.toString()) text = v }
 
     /**
      * ab 3.3.8b3: Tippen auf Cover oder Titel/Künstler/Album/App öffnet wie die Medienzeile des Schoners das Pop-up
