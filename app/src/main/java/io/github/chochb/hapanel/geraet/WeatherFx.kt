@@ -134,6 +134,8 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val tick = Runnable { invalidate() }
+    /** ab 3.4.1b6: true = eine deckende Ebene liegt darüber, die Animation ist nicht zu sehen. */
+    var hiddenBy: (() -> Boolean)? = null
     /** ab 2.51b2: Verläufe mit voller Deckkraft zeichnen – die Farbe des letzten Sterns/Tropfens dimmte sonst die Tönung (Flackern) */
     private fun opaque(): Paint = paint.apply { color = Color.BLACK }
     private val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -488,7 +490,8 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
         // ab 2.51b2: genau eine Bildschleife (jedes invalidate() der Setter startete sonst eine weitere → immer mehr Bilder/s)
         removeCallbacks(tick)
         // ab 3.3.9b6: auf das gemeinsame Raster (IdleAnim), damit Uhr und Wetter ins selbe Bild fallen (30 Bilder/s = 100/3 ms)
-        if (isShown) postDelayed(tick, IdleAnim.delayToGrid(if (weak) frameMs.toDouble() else 100.0 / 3))
+        // ab 3.4.1b6: ganz verdeckt (z. B. Musik-Schoner mit deckendem Hintergrund) nur noch 1 Bild/s statt 30
+        if (isShown) postDelayed(tick, if (hiddenBy?.invoke() == true) 1000L else IdleAnim.delayToGrid(if (weak) frameMs.toDouble() else 100.0 / 3))
     }
 
     private fun soft(cv: Canvas, x: Float, y: Float, rr: Float, col: Int, a: Float, mode: PorterDuffXfermode? = null) {

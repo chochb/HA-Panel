@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.1b6
+
+Beta. Bug fix.
+
+- **Music screensaver with cover background uses less power**: the moving weather of the screensaver kept running underneath at 30 frames per second, although the cover background hides it completely. It now pauses (1 frame per second) while it is fully covered.
+
 ## 3.4.1b5
 
 Beta. Bug fix.

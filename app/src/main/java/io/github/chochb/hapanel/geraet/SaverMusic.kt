@@ -138,6 +138,8 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
     private var bgMode = "cover"; private var bgFallback = false; private var coverOk = false
     // ab 3.3.8b3: beim Foto-Hintergrund zusätzlich der Cover-Farbverlauf darüber, Deckkraft 0–100 % (music_photo_tint)
     private var bgTint = 0
+    /** ab 3.4.1b6: Hintergrund deckt alles darunter ab (Wetteranimation des Schoners muss dann nicht laufen). */
+    val opaque: Boolean get() = isShown && bg.visibility == VISIBLE && bg.alpha >= 0.99f
     private fun applyBg() {
         val photo = bgMode == "photo" || (bgFallback && !coverOk)
         val tinted = photo && coverOk && bgTint > 0

@@ -270,6 +270,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
             if (source() == "weather") fx = WeatherFx(a, weatherFx()).also {
                 // ab 2.51b1: Foto je Wetter einfärben (Regen entsättigt/dunkler, Sonne kräftiger), gilt für beide Bildebenen
                 it.onFilter = { f -> photo?.colorFilter = f; photoNext?.colorFilter = f }
+                it.hiddenBy = { music?.opaque == true }
                 r.addView(it, FrameLayout.LayoutParams(-1, -1))
             }
         }
