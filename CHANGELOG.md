@@ -3,6 +3,29 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.9
+
+Stable release of 3.3.9b1–3.3.9b6. Works with integration 3.1.2 and later; streamed answers and the custom wake word need integration 3.1.8.
+
+### New features
+
+- **Voice assistant – custom wake word** (Int#59): the integration sends the address of a microWakeWord v2 model (manifest .json + .tflite, the same files ESPHome uses); the display downloads and checks it once and listens for it as wake word 1 or 2. If it does not load, the display falls back to the built-in word and Home Assistant shows a repair with the reason.
+- **Voice assistant – streamed answers** (Int#62): with an LLM agent and a streaming TTS engine the display starts speaking after the first sentence instead of waiting for the whole answer (about 1–1.5 s earlier). Follow-up questions still open the microphone afterwards.
+
+### Improvements
+
+- **Atomic Calendar Revive** `showTodayTomorrow` (card 10.4 and later): “Today” / “Tomorrow” instead of weekday and month.
+- **Relays** (Int#60): the app reads a relay back after switching and logs a mismatch; the diagnostics list the relay nodes with access and value.
+
+### Optimisations
+
+- **Less redrawing when idle**: animated weather icons, M3 slider waves, the analog clock and the screensaver weather share one beat (20 frames/s, Android 7/8: 10) instead of each redrawing on their own; dashboard animations pause under the screensaver. X2: 51 → 10 frames/s on an idle dashboard.
+
+### Bug fixes
+
+- **No crash on Android 7/8** (Shelly X2/X2i, NSPanel, older tablets): screensaver info lines with icon, Grafit keys and the charge control used calls that only exist on newer Android.
+- **Picture Elements** (Int#61): image elements load reliably (before, not yet cached images often stayed empty).
+
 ## 3.3.9b6
 
 Beta. Bug fix.
