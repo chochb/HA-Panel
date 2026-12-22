@@ -2,6 +2,7 @@ package io.github.chochb.hapanel
 
 import android.app.Activity
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
@@ -16,7 +17,7 @@ import org.json.JSONObject
 
 // ab 3.4b1: voice timers on the display ("set a timer for 10 minutes"). The integration (3.2.0b1+) registers the
 // display as a timer device in HA and forwards every change as "voice_timer" {event: started|updated|cancelled|finished,
-// timer: {id, name, total, left, active}}. Shown as pills top right below the header, over everything (also a screen saver that starts later);
+// timer: {id, name, total, left, active}}. Shown as pills top right below the header, over everything (also a screen saver that starts later, there in a free spot);
 // at the end the screen wakes, a chime plays three times and a caption stays until tapped (or 60 s).
 object VoiceTimers {
     private class T(val id: String, var name: String, var total: Int, var left: Int, var active: Boolean, var at: Long)
@@ -101,7 +102,7 @@ object VoiceTimers {
             l.addView(pill, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = (6 * d).toInt() })
         }
         if (timers.size > 3) l.addView(TextView(a).apply { text = "+${timers.size - 3}"; setTextColor(0xCCFFFFFF.toInt()); textSize = 13f })
-        update()
+        update(); place()
         if (timers.isNotEmpty() && !ticking) { ticking = true; r.postDelayed(::tick, 1000) }
     }
 
@@ -116,10 +117,57 @@ object VoiceTimers {
         }
     }
 
+    /** ab 3.4b3: on the dashboard top right below the header; on a screen saver the first free spot (right edge from the top
+     *  down, then left, then centre) so clock, weather and badges stay readable. A spot is kept while it stays free. */
+    fun place() {
+        val r = root ?: return
+        val l = list ?: return
+        if (l.childCount == 0) { spot = null; return }
+        val d = r.resources.displayMetrics.density
+        val side = (16 * d).toInt(); val top = (68 * d).toInt(); val home = (Gravity.TOP or Gravity.END) to top
+        val busy = Saver.occupied()
+        if (busy == null || r.width == 0) { spot = null; move(l, home, side); return }
+        val all = done?.takeIf { it.visibility == View.VISIBLE && it.width > 0 }?.let { t -> busy + Rect(t.left, t.top, t.right, t.bottom) } ?: busy
+        l.measure(View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        val w = l.measuredWidth; val h = l.measuredHeight
+        fun overlap(s: Pair<Int, Int>): Long {
+            val x = when (s.first) { RIGHT -> r.width - side - w; LEFT -> side; else -> (r.width - w) / 2 }
+            val me = Rect(x, s.second, x + w, s.second + h)
+            return all.sumOf { q -> Rect(me).let { if (it.intersect(q)) it.width().toLong() * it.height() else 0L } }
+        }
+        spot?.let { if (it.second + h <= r.height && overlap(it) == 0L) { move(l, it, side); return } }
+        var best = home; var least = Long.MAX_VALUE
+        search@ for (g in listOf(RIGHT, LEFT, CENTER)) {
+            var y = side
+            while (y + h <= r.height - side) {
+                val o = overlap(g to y)
+                if (o < least) { least = o; best = g to y }
+                if (o == 0L) break@search
+                y += (8 * d).toInt().coerceAtLeast(1)
+            }
+        }
+        spot = best
+        move(l, best, side)
+    }
+
+    private const val RIGHT = Gravity.TOP or Gravity.END
+    private const val LEFT = Gravity.TOP or Gravity.START
+    private const val CENTER = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+    private var spot: Pair<Int, Int>? = null
+
+    private fun move(l: LinearLayout, s: Pair<Int, Int>, side: Int) {
+        val p = l.layoutParams as FrameLayout.LayoutParams
+        if (p.gravity == s.first && p.topMargin == s.second) return
+        p.gravity = s.first; p.topMargin = s.second; p.leftMargin = side; p.rightMargin = side
+        if (s.first == CENTER) { p.leftMargin = 0; p.rightMargin = 0 }
+        l.gravity = s.first and Gravity.RELATIVE_HORIZONTAL_GRAVITY_MASK
+        l.layoutParams = p
+    }
+
     private fun tick() {
         val r = root ?: run { ticking = false; return }
         if (timers.isEmpty()) { ticking = false; return }
-        update()
+        update(); place()
         r.postDelayed(::tick, 1000)
     }
 

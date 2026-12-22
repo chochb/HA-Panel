@@ -429,6 +429,31 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         // shownUrl setzen, dann hielt showPhoto das (nie geladene) Bild für sichtbar und der Schoner blieb bis zu 15 min schwarz
         shownUrl = null; lastChange = 0L; lastKey = ""; lastCond = null
         if (photosMode) startPhotos(a, maxOf(dm.widthPixels, dm.heightPixels))
+        r.post { VoiceTimers.place() }
+    }
+
+    /** ab 3.4b3: Flächen, die der Schoner gerade belegt (Uhr, Wetter, Badges, Musik …) samt Rand der Hinterlegung;
+     *  null = kein eigener Schoner sichtbar. Fotos, Effekte und Hinterlegung (bildschirmfüllend) zählen nicht. */
+    fun occupied(): List<android.graphics.Rect>? {
+        val r = root?.takeIf { it.isAttachedToWindow && it.isShown && it.width > 0 } ?: return null
+        val m = (minOf(r.width, r.height) * 0.03f).toInt()
+        val limit = r.width.toLong() * r.height / 2
+        val out = ArrayList<android.graphics.Rect>()
+        fun add(v: View) {
+            val q = android.graphics.Rect()
+            if (v.width > 0 && v.height > 0 && v.getGlobalVisibleRect(q) && q.width().toLong() * q.height() < limit) { q.inset(-m, -m); out += q }
+        }
+        fun walk(v: View) {
+            if (v.visibility != View.VISIBLE || v.alpha < 0.05f) return
+            when {
+                v in cellViews -> add(v)
+                v is ViewGroup -> for (i in 0 until v.childCount) walk(v.getChildAt(i))
+                v is TextView && v.text.isNullOrBlank() -> {}
+                else -> add(v)
+            }
+        }
+        walk(r)
+        return out
     }
 
     private fun lp(top: Float) = LinearLayout.LayoutParams(-2, -2).apply { topMargin = top.toInt() }
@@ -468,6 +493,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         root = null; content = null; clockText = null; clockView = null; dateText = null; clockDateText = null; weatherText = null; weatherIcon = null; photo = null; photoNext = null; caption = null; scrim = null; fx = null; cellViews = emptyList()
         infoRows.clear(); mediaRows.clear(); targets.clear(); kenBurns?.cancel(); kenBurns = null; shownUrl = null
         gridViews.clear(); entItem = null; paused = false; pauseMark = null; history.clear(); pinUrl = null
+        if (had) VoiceTimers.place()
         if (had && !isPreview) Notifications.detachSaver()
     }
 
