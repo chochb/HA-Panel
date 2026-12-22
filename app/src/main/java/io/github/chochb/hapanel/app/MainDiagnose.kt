@@ -134,3 +134,22 @@ internal fun MainActivity.redrawProbe(seconds: Int) {
         for ((k, n) in layout.entries.sortedByDescending { it.value }.take(20)) Log.i("HaPanelRedraw", "layout $n $k")
     }, seconds * 1000L)
 }
+
+/**
+ * ab 3.4.1b7: Zusammenspiel-Diagnose (adb shell am start ... --ei probe 10): zählt `seconds` lang Bilder und
+ * Layout-Durchläufe des Fensters und meldet am Ende die Flächen benannter Teile (Probe), Schoner-Zustand und rohe
+ * Entitäts-IDs im Bild als JSON (Tag HaPanelProbe). seconds = 0: nur Momentaufnahme.
+ */
+internal fun MainActivity.probe(seconds: Int) {
+    val root = window.decorView
+    var frames = 0; var layouts = 0
+    val pre = android.view.ViewTreeObserver.OnPreDrawListener { frames++; true }
+    val gl = android.view.ViewTreeObserver.OnGlobalLayoutListener { layouts++ }
+    if (seconds > 0) { root.viewTreeObserver.addOnPreDrawListener(pre); root.viewTreeObserver.addOnGlobalLayoutListener(gl) }
+    handler.postDelayed({
+        root.viewTreeObserver.takeIf { it.isAlive }?.let { it.removeOnPreDrawListener(pre); it.removeOnGlobalLayoutListener(gl) }
+        val o = Probe.snapshot(root).put("secs", seconds).put("frames", frames).put("layouts", layouts)
+            .put("saver_covering", Saver.covering).put("t", System.currentTimeMillis())
+        Probe.log(o)
+    }, seconds * 1000L)
+}

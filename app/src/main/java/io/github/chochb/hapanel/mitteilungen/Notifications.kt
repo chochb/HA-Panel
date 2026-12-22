@@ -121,6 +121,7 @@ object Notifications {
         root.addView(row, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP)
             .apply { setMargins(a.dpi(16), a.dpi(16), a.dpi(16), 0) })
         saverRow = java.lang.ref.WeakReference(row)
+        Probe.rect("saver.badges") { saverRow?.get()?.takeIf { it.isAttachedToWindow }?.let { badgeRect(it) } }
         // ab 2.54b8: Felder des Schoners weichen den Badges aus, nur wenn sie verdeckt würden
         row.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> v.post { Saver.avoid(badgeRect(row)) } }
         refresh()

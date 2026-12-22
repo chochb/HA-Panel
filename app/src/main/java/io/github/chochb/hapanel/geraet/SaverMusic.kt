@@ -76,6 +76,8 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
         coverBox.addView(coverOld, LayoutParams(-1, -1)); coverBox.addView(cover, LayoutParams(-1, -1))
         info = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = if (land) Gravity.START else Gravity.CENTER_HORIZONTAL }
         for (t in listOf(title, artist, album, app)) { t.maxLines = 2; t.ellipsize = android.text.TextUtils.TruncateAt.END; if (!land) t.gravity = Gravity.CENTER }
+        Probe.mark(this, "music"); Probe.mark(title, "music.title"); Probe.mark(coverBox, "music.cover")
+        Probe.mark(clock, "music.clock"); Probe.mark(weather, "music.weather")
         info.addView(title); info.addView(artist, lp(minDim * 0.01f)); info.addView(album, lp(minDim * 0.005f)); info.addView(app, lp(minDim * 0.005f))
         barBg.background = GradientDrawable().apply { cornerRadius = minDim; setColor(0x40FFFFFF) }
         bar.background = GradientDrawable().apply { cornerRadius = minDim; setColor(Color.WHITE) }

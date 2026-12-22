@@ -217,6 +217,8 @@ class MainActivity : Activity(), HaClient.Listener {
         if (HwSim.handle(intent)) return
         if (toOriginalHome(intent)) { moveTaskToBack(true); return }   // ab 2.48b2 (#15)
         if (intent.getBooleanExtra("dump", false)) { window.decorView.post { dump(window.decorView, 0) }; return }
+        // ab 3.4.1b7: Zusammenspiel-Diagnose (--ei probe 10): Bilder, Layouts, Flächen benannter Teile, rohe IDs
+        if (intent.hasExtra("probe")) { probe(intent.getIntExtra("probe", 10).coerceIn(0, 60)); return }
         if (intent.hasExtra("redraw_probe")) { redrawProbe(intent.getIntExtra("redraw_probe", 5).coerceIn(1, 60)); return }
         intent.getStringExtra("lang")?.let { I18n.force(it.trim()); client?.let { c -> Registry.load(c) { runOnUiThread { if (config != null) render(true) } } }; return }
         if (intent.getBooleanExtra("log", false)) { showLog(); return }

@@ -294,6 +294,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         }
         fun add(e: String, v: View, top: Float, w: Int = -2, h: Int = -2) {
             val c = cell(e)
+            if (!isPreview) Probe.mark(v, "saver.$e")
             c.addView(v, LinearLayout.LayoutParams(w, h).apply { if (c.childCount > 0) topMargin = top.toInt(); gravity = hg(slot(e)) })
         }
         val big = minDim * (if (photosMode) 0.16f else 0.26f)
@@ -389,6 +390,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
             row.addView(t)
             add("media", row, small * 0.6f)
             mediaRows += MediaRow(id, row, cv, t)
+            if (!isPreview) { Probe.mark(t, "saver.media.text"); cv?.let { Probe.mark(it, "saver.media.cover") } }
             targets += row to id
         }
         // ab 2.30b5: die Uhr steht frei auf dem Foto (Schatten); Hinterlegung nur mit „Hintergrund“ der Uhr (clock_backdrop)

@@ -72,6 +72,7 @@ object VoiceTimers {
         r.addView(t, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         (a.window.decorView as ViewGroup).addView(r, FrameLayout.LayoutParams(-1, -1))
         root = r; list = l; done = t
+        Probe.mark(l, "timer.list"); Probe.mark(t, "timer.done")
         return r
     }
 
