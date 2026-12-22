@@ -157,6 +157,12 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         lastBadges = badges
         music?.avoid(badges, gap)
         val loc = IntArray(2)
+        // ab 3.4.1b7: Einbrennschutz verschiebt den Inhalt jede Minute um bis zu ±shift, ohne neu auszuweichen –
+        // Lage ohne Verschiebung rechnen und den größten Weg nach oben mit freihalten (Badge lag sonst teils über der Uhr)
+        val shift = burnShift(a)
+        val sx = content?.translationX?.toInt() ?: 0
+        val sy = content?.translationY?.toInt() ?: 0
+        val gapY = gap + shift.toInt()
         for (v in cellViews) {
             if (v.width == 0 || !v.isShown) continue
             // ab 3.3.6rc3: im Raster rückt das Feld nicht mehr aus seinem Platz (wurde unten abgeschnitten, z. B. große
@@ -164,23 +170,26 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
             val fit = v.parent as? SlotGrid.Fit
             if (fit != null) {
                 fit.getLocationOnScreen(loc)
-                val top0 = loc[1] + fit.top0()
-                val x = loc[0] + v.left
-                val hit = badges != null && x < badges.right && x + v.width > badges.left && top0 < badges.bottom + gap && loc[1] + fit.height > badges.top
-                val dy = if (hit) (badges!!.bottom + gap - loc[1]).coerceIn(0, fit.height / 2) else 0
+                val fy = loc[1] - sy
+                val top0 = fy + fit.top0()
+                val x = loc[0] - sx + v.left
+                val hit = badges != null && x - shift < badges.right && x + v.width + shift > badges.left && top0 < badges.bottom + gapY && fy + fit.height > badges.top
+                val dy = if (hit) (badges!!.bottom + gapY - fy).coerceIn(0, fit.height / 2) else 0
                 if (fit.inset != dy) { fit.inset = dy; fit.requestLayout(); scrim?.invalidate() }
                 continue
             }
             v.getLocationOnScreen(loc)
-            val top = loc[1] - v.translationY.toInt()
-            val x = loc[0] - v.translationX.toInt()
-            val hit = badges != null && x < badges.right && x + v.width > badges.left && top < badges.bottom + gap && top + v.height > badges.top
-            val dy = if (hit) (badges!!.bottom + gap - top).toFloat().coerceAtLeast(0f) else 0f
+            val top = loc[1] - v.translationY.toInt() - sy
+            val x = loc[0] - v.translationX.toInt() - sx
+            val hit = badges != null && x - shift < badges.right && x + v.width + shift > badges.left && top < badges.bottom + gapY && top + v.height > badges.top
+            val dy = if (hit) (badges!!.bottom + gapY - top).toFloat().coerceAtLeast(0f) else 0f
             if (Math.abs(v.translationY - dy) < 1f) continue
             v.animate().translationY(dy).setDuration(260).setInterpolator(android.view.animation.DecelerateInterpolator())
                 .setUpdateListener { scrim?.invalidate() }.start()
         }
     }
+    /** größte Verschiebung des Einbrennschutzes je Richtung (Inhalt wandert in ±shift/2-Schritten bis ±shift) */
+    private fun burnShift(a: android.content.Context): Float = a.resources.displayMetrics.density * 12
     private var photos: MutableList<String> = mutableListOf()
     private var photoIdx = 0
     private var prevView: Int? = null
@@ -566,7 +575,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         val minute = System.currentTimeMillis() / 60_000L
         if (minute != lastShift) {
             lastShift = minute
-            val d = a.resources.displayMetrics.density * 12
+            val d = burnShift(a)
             content?.translationX = ((minute * 7) % 5 - 2) * d / 2
             content?.translationY = ((minute * 3) % 5 - 2) * d / 2
         }

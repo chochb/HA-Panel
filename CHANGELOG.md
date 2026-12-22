@@ -3,6 +3,13 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.1b7
+
+Beta. Bug fix and diagnostics.
+
+- **Live badges no longer touch the screensaver clock**: the burn-in protection moves the screensaver content by a few pixels every minute, but the fields only made room below the live badges for the position at the moment the badge appeared. A minute later the clock could slide up under the badge (seen with clock and weather at the top centre in portrait). The room below the badges now includes the largest shift.
+- **Diagnostics**: new probe intent (`--ei probe <seconds>`) reports frames, layout passes and the areas of screensaver and notification parts, used by the automated interplay check.
+
 ## 3.4.1b6
 
 Beta. Bug fix.
