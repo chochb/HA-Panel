@@ -31,6 +31,8 @@ import java.nio.ByteOrder
  *   Die Init-Skripte (`ctl.start`) brauchen Systemrechte; ShellyElevate fällt dort selbst auf sysfs zurück.
  * - Tasten und Eingang direkt aus `/dev/input/eventN` (für alle lesbar, Befund 22.11.2026): F1–F4 = Tasten 1–4,
  *   F10 = Ein/Aus-Taste, F11/F12 = Eingang schließt/öffnet (Flanke), KEY_1 = Eingang geschlossen (Pegel).
+ *   Ab 22.12. (Int#60): X2 mit Shelly-FW 2.8.7 meldet den Eingang als KEY_BOOKMARKS (156) auf sprd-gpio-keys,
+ *   gedrückt = geschlossen, losgelassen = offen (Pegel wie KEY_1).
  *   Druckarten wie ShellyElevate: lang ab 1 s, sonst einfach/doppelt/dreifach nach 400 ms Pause.
  * Zustand an die Integration per device/state „hw“, Druck per device/event (MainActivity).
  *
@@ -124,7 +126,7 @@ object Hardware : SensorEventListener {
     )
 
     // Linux-Tastencodes (input-event-codes.h), wie ShellyElevate
-    private const val KEY_1 = 2; private const val KEY_F1 = 59; private const val KEY_F5 = 63; private const val KEY_F6 = 64
+    private const val KEY_1 = 2; private const val KEY_BOOKMARKS = 156; private const val KEY_F1 = 59; private const val KEY_F5 = 63; private const val KEY_F6 = 64
     private const val KEY_F10 = 68; private const val KEY_F11 = 87; private const val KEY_F12 = 88
     private const val LONG_MS = 1000L; private const val MULTI_MS = 400L
     private const val FIRST_MS = 2000L; private const val FALLBACK_MS = 6000L
@@ -614,6 +616,7 @@ object Hardware : SensorEventListener {
             code == KEY_F11 && value == 1 -> setInput(true)
             code == KEY_F12 && value == 1 -> setInput(false)
             code == KEY_1 && value != 2 -> setInput(value == 1)
+            code == KEY_BOOKMARKS && value != 2 -> if ((m?.inputs ?: 0) > 0) setInput(value == 1)
             code == KEY_F5 && value == 1 -> if (m?.proximity != false) gpioNear(true)
             code == KEY_F6 && value == 1 -> if (m?.proximity != false) gpioNear(false)
         }
