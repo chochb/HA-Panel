@@ -3,6 +3,31 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4
+
+Stable release of 3.4b1–3.4b4. Works with integration 3.1.2 and later; voice timers, button LEDs and the new diagnostic values need integration 3.2.0.
+
+### New features
+
+- **Voice timers**: “Set a timer for 10 minutes” now works on the display. Running timers show as pills at the top right with name, time left and a bar; on the screensaver the countdown moves to a free spot instead of covering clock, weather, badges or the music view. When a timer ends, the screen wakes, a chime plays three times and a message stays until tapped (or one minute).
+- **Button LEDs** (Wall Display XL): the four button LEDs can be switched from Home Assistant (top to bottom).
+- **Diagnostics**: free storage and CPU temperature with Android's thermal status are reported every minute.
+
+### Improvements
+
+- **M3 Power List** `source: energy`: also counts the power sensors from the energy dashboard that do not appear anywhere else on the dashboard.
+
+### Optimisations
+
+- **Smooth scrolling on long pages** (Wall Display XL, view with 58 cards): from about 9 to about 37 frames per second, slowest frames from 465 ms to 56 ms. With a glass theme only the glass cards on screen are redrawn per scroll frame, inset shadows are built once per card size, and cards more than one screen away are left out of the drawing until they come close.
+
+### Bug fixes
+
+- **Values missing after a reconnect**: entities a card finds on its own (M3 cards with automatic sensor search, the M3 Power List with `source: energy`, the screensaver) lost their subscription when the connection to Home Assistant was re-established, e.g. after an HA restart; rows stayed empty or at 0. They now survive the reconnect (#79).
+- **M3 cards after switching dashboards**: cards with their own sensor search (openings, presence, climate and lights overview, leak, heating, router, NAS, updates, to-do, multi graph, check-in, pet) showed every sensor as unavailable with its raw entity ID after opening another dashboard and coming back.
+- **X2: only one relay** (Int#60): the Wall Display X2 has a single relay, but the app reported two; relay 2 switched the same relay and left the state of relay 1 stale. Home Assistant removes the relay 2 entity.
+- **Bubble Card pop-up: slide down to close from anywhere** (#78): with `slide_to_close` at its default, sliding down only closed the pop-up when the swipe started on the header, and with `show_header: false` not at all. Now, as in the browser, sliding down anywhere on the pop-up closes it (on scrollable content once it is scrolled to the top); `slide_to_close: header` limits it to the header, `false` turns it off. Sliders and swipeable cards inside the pop-up keep their own gestures.
+
 ## 3.4b4
 
 Beta. Bug fix.
