@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.1b1
+
+Beta. Bug fix.
+
+- **Wall Display X2: input 1 with Shelly firmware 2.8.7** (HA-Panel-Integration#60): firmware 2.8.7 reports the SW input as a different key, so HA Panel never saw it. Input 1, “Input 1 press” and input gestures work again on the X2 with 2.8.7; older firmware is unchanged.
+
 ## 3.4
 
 Stable release of 3.4b1–3.4b4. Works with integration 3.1.2 and later; voice timers, button LEDs and the new diagnostic values need integration 3.2.0.
