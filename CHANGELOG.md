@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.1b3
+
+Beta. Bug fix.
+
+- **"Music playing" screensaver no longer hides under the live badges**: with live badges shown in the screensaver, the music view kept its layout, so the badges covered the clock/weather at the top and the cover. Like the regular screensaver fields, the covered clock/weather now slides below the badges and the content moves down (the cover gets smaller if needed); without badges everything moves back.
+
 ## 3.4.1b2
 
 Beta. Bug fix.

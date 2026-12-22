@@ -142,6 +142,8 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
     /** ab 2.29b3: Abdunklung hinter den Inhalten, Stärke nach Bildhelligkeit */
     private var scrim: Scrim? = null
     private var cellViews: List<View> = emptyList()
+    /** ab 3.4.1b3: zuletzt gemeldete Badge-Fläche – für „Musik läuft“, das erst nach den Badges erscheint */
+    private var lastBadges: android.graphics.Rect? = null
 
     /**
      * ab 2.54b8: Live-Badges oben im Schoner – Felder, die sie verdecken würden, gleiten kurz darunter;
@@ -151,6 +153,9 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         val a = act ?: return
         if (root == null) return
         val gap = a.dpi(8)
+        // ab 3.4.1b3: „Musik läuft“ weicht genauso aus (Uhr/Wetter oben + Cover lagen unter den Badges)
+        lastBadges = badges
+        music?.avoid(badges, gap)
         val loc = IntArray(2)
         for (v in cellViews) {
             if (v.width == 0 || !v.isShown) continue
@@ -489,7 +494,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         watches.forEach { c?.unsubscribe(it) }; watches.clear()
         val had = root != null
         root?.let { (it.parent as? ViewGroup)?.removeView(it) }
-        music = null
+        music = null; lastBadges = null
         root = null; content = null; clockText = null; clockView = null; dateText = null; clockDateText = null; weatherText = null; weatherIcon = null; photo = null; photoNext = null; caption = null; scrim = null; fx = null; cellViews = emptyList()
         infoRows.clear(); mediaRows.clear(); targets.clear(); kenBurns?.cancel(); kenBurns = null; shownUrl = null
         gridViews.clear(); entItem = null; paused = false; pauseMark = null; history.clear(); pinUrl = null
@@ -586,6 +591,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
                 val at = (r.indexOfChild(content) + 1).coerceIn(0, r.childCount)
                 r.addView(it, at, FrameLayout.LayoutParams(-1, -1))
                 music = it
+                it.avoid(lastBadges, a.dpi(8))
                 content?.visibility = View.INVISIBLE
                 // ab 3.3.7b2: Kachel-Hinterlegung der verdeckten Felder würde beim Foto-Hintergrund durchscheinen
                 scrim?.visibility = View.INVISIBLE

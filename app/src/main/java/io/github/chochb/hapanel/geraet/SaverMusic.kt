@@ -44,6 +44,14 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
     private var placed = ""
     private val pad = (minDim * 0.06f).toInt()
     private lateinit var box: LinearLayout
+    private val land = land
+    private val coverSize: Int
+    // ab 3.4.1b3: Live-Badges oben im Schoner – Uhr/Wetter oben und der Inhalt weichen aus wie die Felder im normalen Schoner
+    private var badges: android.graphics.Rect? = null
+    private var gap = 0
+    private var padTop = 0
+    private var inset = 0
+    private val avoidNow = Runnable { applyAvoid() }
     private val bar = View(a)
     private val barBg = FrameLayout(a)
     private val tPos = text(minDim * 0.04f, 0xB3FFFFFF.toInt())
@@ -59,7 +67,7 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
         // hochkant: Cover so groß, dass Text (bis 2 Zeilen Titel + Album/App) und Tasten darunter noch passen
         val dm = a.resources.displayMetrics
         val ratio = maxOf(dm.widthPixels, dm.heightPixels) / minDim
-        val coverSize = (minDim * (if (land) 0.68f else (ratio - 1.02f).coerceIn(0.45f, 0.78f))).toInt()
+        coverSize = (minDim * (if (land) 0.68f else (ratio - 1.02f).coerceIn(0.45f, 0.78f))).toInt()
         coverBox.clipToOutline = true
         coverBox.outlineProvider = object : android.view.ViewOutlineProvider() {
             override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, minDim * 0.03f) }
@@ -155,7 +163,76 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
         val bottom = c.startsWith("bottom") || w.startsWith("bottom")
         val same = c == w
         val room = (minDim * (if (same) 0.15f else 0.1f)).toInt()
-        box.setPadding(pad, pad + (if (top) room else 0), pad, pad + (if (bottom) room else 0))
+        padTop = pad + (if (top) room else 0)
+        box.setPadding(pad, maxOf(padTop, inset), pad, pad + (if (bottom) room else 0))
+    }
+
+    /**
+     * ab 3.4.1b3: Live-Badges (Bildschirmfläche, null = keine) verdecken Uhr/Wetter oder Cover nicht mehr: verdeckte Felder
+     * oben gleiten unter die Badges, der Inhalt bekommt oben Abstand und das Cover wird bei Bedarf kleiner (wie im Schoner).
+     */
+    fun avoid(b: android.graphics.Rect?, gapPx: Int) {
+        badges = b; gap = gapPx
+        removeCallbacks(avoidNow); post(avoidNow)
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        if (changed && (badges != null || inset != 0)) { removeCallbacks(avoidNow); post(avoidNow) }
+    }
+
+    private fun applyAvoid() {
+        if (!isAttachedToWindow || width == 0) return
+        val b = badges
+        val loc = IntArray(2)
+        getLocationOnScreen(loc)
+        val myTop = loc[1]
+        var limit = b?.bottom ?: Int.MIN_VALUE
+        for ((k, slot) in slots) {
+            if (!k.startsWith("top")) continue
+            var dy = 0f
+            if (b != null && slot.childCount > 0 && slot.width > 0) {
+                slot.getLocationOnScreen(loc)
+                val top = loc[1] - slot.translationY.toInt()
+                val x = loc[0] - slot.translationX.toInt()
+                if (x < b.right && x + slot.width > b.left && top < b.bottom + gap && top + slot.height > b.top) {
+                    dy = (b.bottom + gap - top).toFloat().coerceAtLeast(0f)
+                    limit = maxOf(limit, top + slot.height + dy.toInt())
+                }
+            }
+            if (Math.abs(slot.translationY - dy) >= 1f)
+                slot.animate().translationY(dy).setDuration(260).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+        }
+        // Inhalt (Cover + Text/Tasten): nur ausweichen, wenn er verdeckt würde; einmal verschoben bleibt er bis die Badges weg sind
+        var want = 0
+        if (b != null) {
+            val c = android.graphics.Rect(); val q = android.graphics.Rect()
+            for (v in listOf(coverBox, info)) if (v.visibility == VISIBLE && v.width > 0) {
+                v.getLocationOnScreen(loc); q.set(loc[0], loc[1], loc[0] + v.width, loc[1] + v.height); c.union(q)
+            }
+            val need = limit + gap - myTop
+            val hit = !c.isEmpty && c.left < b.right && c.right > b.left && c.top < limit + gap
+            if (need > padTop && (hit || inset > 0)) want = need
+        }
+        if (want != inset) {
+            inset = want
+            box.setPadding(pad, maxOf(padTop, inset), pad, box.paddingBottom)
+        }
+    }
+
+    /** ab 3.4.1b3: rückt der Inhalt unter die Badges und passt nicht mehr, wird das Cover kleiner statt unten abgeschnitten. */
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val lp = coverBox.layoutParams
+        if (lp.width != coverSize) { lp.width = coverSize; lp.height = coverSize }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        if (inset <= 0 || coverBox.visibility == GONE) return
+        val used = if (land) maxOf(coverBox.measuredHeight, info.measuredHeight)
+            else coverBox.measuredHeight + info.measuredHeight + (info.layoutParams as LinearLayout.LayoutParams).topMargin
+        val over = used + box.paddingTop + box.paddingBottom - box.measuredHeight
+        if (over <= 0) return
+        val s = (coverSize - over).coerceAtLeast(coverSize / 2)
+        lp.width = s; lp.height = s
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
     /** Uhrzeit und Wetterzeile (fertige Texte vom Schoner); leeres Wetter blendet die Zeile aus. */
@@ -207,6 +284,8 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
             }
         }
         tick()
+        // ab 3.4.1b3: Cover/Text können sich geändert haben – Ausweichen neu prüfen
+        if (badges != null || inset != 0) { removeCallbacks(avoidNow); post(avoidNow) }
     }
 
     /** Hintergrund: ruhiger Verlauf aus der mittleren Cover-Farbe (abgedunkelt) nach fast Schwarz. */
