@@ -268,9 +268,10 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
             repeat((140 * q).toInt()) { beads += bead(r() * W, r() * H, 1f) }
         }
         if (fog) {
-            fogLayers = fogLayers ?: listOf(fogBitmap(11, 256, 192, 3, 4, 0.30f, 0.85f), fogBitmap(23, 256, 192, 2, 3, 0.05f, 1.0f))
+            fogLayers = fogLayers ?: listOf(fogBitmap(11, 256, 192, 3, 4, 0.15f, 0.9f), fogBitmap(23, 256, 192, 2, 3, 0f, 1f))
             seedFog()
-            repeat(3) { drops += newDrop(r() * H * 0.5f) }
+            // ab 3.4.1b8: nur zwei Tropfen, deren Spur wieder beschlägt (vorher drei mit Dauerspuren → Gitter am XL)
+            repeat(2) { drops += newDrop(r() * H * 0.5f) }
         }
         // ab 2.51b3: Staub auf dem Glas bei jedem Wetter ohne Niederschlag (auch teilweise bewölkt und windig)
         val dust = sunny || stars || c == "cloudy" || windy
@@ -310,23 +311,18 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
         }
     }
 
-    /** Beschlagene Scheibe: Foto unscharf (über starke Verkleinerung), aufgehellt, mit feinsten Tröpfchen. */
+    /** Beschlagene Scheibe: Foto unscharf (über starke Verkleinerung), milchig aufgehellt. Ab 3.4.1b8 ohne Körnung (900 Pünktchen wirkten wie Rauschen). */
     private fun seedFog() {
         val w2 = max(1, (W / 2).toInt()); val h2 = max(1, (H / 2).toInt())
         val fr = Bitmap.createBitmap(w2, h2, Bitmap.Config.ARGB_8888)
         val cv = Canvas(fr)
         val sb = small
+        val dark = night || phase == "night"
         if (sb != null) {
             val tiny = Bitmap.createScaledBitmap(sb, max(1, sb.width / 4), max(1, sb.height / 4), true)
             cv.drawBitmap(tiny, null, RectF(0f, 0f, w2.toFloat(), h2.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG))
-            cv.drawColor(Color.argb(36, 235, 240, 245))
-        } else cv.drawColor(Color.argb(150, 200, 205, 210))
-        val dark = night || phase == "night"
-        repeat((900 * q).toInt()) {
-            val x = r() * w2; val y = r() * h2; val rr = (0.5f + r() * r() * 1.6f) * dens / 2
-            paint.color = Color.argb(if (dark) 50 else 90, 255, 255, 255); cv.drawCircle(x, y + rr * 0.3f, rr * 0.8f, paint)
-            paint.color = Color.argb(46, 60, 70, 80); cv.drawCircle(x, y - rr * 0.3f, rr * 0.8f, paint)
-        }
+            cv.drawColor(if (dark) Color.argb(64, 150, 158, 170) else Color.argb(64, 225, 228, 232))
+        } else cv.drawColor(if (dark) Color.argb(150, 90, 96, 108) else Color.argb(150, 200, 205, 210))
         frosted = fr
         val cb = Bitmap.createBitmap(w2, h2, Bitmap.Config.ARGB_8888)
         condCv = Canvas(cb).also { it.drawBitmap(fr, 0f, 0f, null) }
@@ -402,9 +398,12 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
             wisps?.let { ws -> for (i in 0..1) { val kk = W * 1.4f / ws[i].width; windX[i] = (windX[i] + (if (i == 1) 1.6f else 1f) * k * 60 * dens * dt) % (ws[i].width * kk) } }
         }
         for (s in shadows) { s.x += s.v * dt; if (s.x - s.w > W) s.x = -s.w * 1.2f }
-        for (b in beads) b.a = min(1f, b.a + dt * 8)
+        // ab 3.4.1b8: bei Nebel verblassen die Perlen der Tropfenspur, während die Scheibe wieder beschlägt – vorher blieben sie
+        // für immer liegen (senkrechte Perlenketten, die Liste wuchs stundenlang und mit ihr die CPU-Last)
+        for (b in beads) if (fog && b.trail) { b.a -= dt / 6f; if (b.a <= 0f) b.dead = true } else b.a = min(1f, b.a + dt * 8)
         beads.removeAll { it.dead }
         if (rk > 0f && !snow) trim((460 * rk * q).toInt())
+        if (fog) trim((80 * q).toInt())
         for (d in drops) slide(d, dt)
         if (fog) wipeFog()
     }
@@ -447,10 +446,10 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
     private fun wipeFog() {
         val cv = condCv ?: return; val fr = frosted ?: return
         frame++
-        if (frame % 8 == 0) { refog.alpha = 12; cv.drawBitmap(fr, 0f, 0f, refog) }
+        if (frame % 4 == 0) { refog.alpha = 20; cv.drawBitmap(fr, 0f, 0f, refog) }
         for (d in drops) if (d.slide && d.pn > 1) {
             val a = ((d.ph - 2 + PATH) % PATH) * 3; val b = ((d.ph - 1 + PATH) % PATH) * 3
-            wipe.strokeWidth = d.r / 2
+            wipe.strokeWidth = d.r * 0.4f
             cv.drawLine(d.path[a] / 2, d.path[a + 1] / 2, d.path[b] / 2, d.path[b + 1] / 2, wipe)
         }
     }
@@ -772,12 +771,13 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
 
     private val fogPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val fogM = Matrix()
+    private val fogNight = PorterDuffColorFilter(Color.rgb(140, 148, 162), PorterDuff.Mode.MULTIPLY)
 
     private fun drawFog(cv: Canvas, w: Float, h: Float, t: Double) {
         val layers = fogLayers ?: return
         val dark = night || phase == "night"
-        val speeds = floatArrayOf(0.006f, 0.014f)   // Bildbreiten pro Sekunde
-        val alphas = intArrayOf(if (dark) 34 else 41, if (dark) 41 else 51)
+        val speeds = floatArrayOf(0.010f, 0.019f)   // Bildbreiten pro Sekunde; ab 3.4.1b8 etwas schneller und dichter (Schwaden hinter dem Beschlag)
+        val alphas = intArrayOf(if (dark) 70 else 85, if (dark) 60 else 75)
         for ((i, bm) in layers.withIndex()) {
             val k = maxOf(w, h) * 1.6f / bm.width
             val dx = ((t * speeds[i] * w * (if (i == 0) 1 else -1)) % (bm.width * k)).toFloat()
@@ -787,7 +787,7 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
             sh.setLocalMatrix(fogM)
             fogPaint.shader = sh
             fogPaint.alpha = alphas[i]
-            fogPaint.colorFilter = if (dark) PorterDuffColorFilter(Color.rgb(64, 70, 86), PorterDuff.Mode.MULTIPLY) else null
+            fogPaint.colorFilter = if (dark) fogNight else null
             cv.drawRect(0f, 0f, w, h, fogPaint)
         }
         fogPaint.shader = null
