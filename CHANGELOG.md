@@ -8,6 +8,7 @@ Per-card details: [changes.json](changes.json). Integration changes:
 Beta. Bug fix.
 
 - **Values missing after a reconnect or from the energy dashboard**: entities a card finds on its own (M3 cards with automatic sensor search, the M3 Power List with `source: energy`, the screensaver) were subscribed separately and lost that subscription whenever the connection to Home Assistant was re-established – after a cold start or an HA restart rows stayed empty or at 0 until the view was rebuilt. These subscriptions now survive the reconnect. The Power List also subscribes the power sensors from the energy dashboard that do not appear anywhere else on the dashboard (before: only the ones that did were counted).
+- **X2: only one relay** (Int#60): the Wall Display X2 has a single relay, but the app reported two. Relay 2 switched the same relay, turned relay 1 on in Home Assistant and left its state stale when switched off. The X2 now reports one relay; Home Assistant removes the relay 2 entity.
 
 ## 3.4b1
 

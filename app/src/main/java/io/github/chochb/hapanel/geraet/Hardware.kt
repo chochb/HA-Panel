@@ -59,7 +59,9 @@ object Hardware : SensorEventListener {
         // the Android sensor it still announces only flickers, so it is neither registered nor reported to HA.
         Model("Stargate", "SAWD-0A1XX10EU1", -2.7, 7.0, 0, 1, 1, proximity = false),
         Model("Atlantis", "SAWD-1A1XX10EU1", -1.1, 3.0, 0, 1, 1),
-        Model("Pegasus", "SAWD-2A1XX10EU1", -2.6, 8.0, 0, 1, 2),
+        // ab 3.4b2 (Int#60): the X2 has a single relay; the second node (green_enable) switched the same relay, so HA
+        // showed a relay 2 that turned relay 1 on and left its state stale
+        Model("Pegasus", "SAWD-2A1XX10EU1", -2.6, 8.0, 0, 1, 1),
         // ab 3.4b1: button LEDs top to bottom = gpio147…150, active-high. The stock boot script (rootcmd.sh, "#add led")
         // exports them as outputs and makes value 0666, so the app writes them without root. Facts from the public
         // hardware research of the Glassworks project (frames/shelly-wall-display-xl, verified live there).
