@@ -487,7 +487,8 @@ class WeatherFx(ctx: Context, private val effects: Boolean = true) : View(ctx) {
         drawGlass(cv)
         // ab 2.51b2: genau eine Bildschleife (jedes invalidate() der Setter startete sonst eine weitere → immer mehr Bilder/s)
         removeCallbacks(tick)
-        if (isShown) postDelayed(tick, frameMs)
+        // ab 3.3.9b6: auf das gemeinsame Raster (IdleAnim), damit Uhr und Wetter ins selbe Bild fallen (30 Bilder/s = 100/3 ms)
+        if (isShown) postDelayed(tick, IdleAnim.delayToGrid(if (weak) frameMs.toDouble() else 100.0 / 3))
     }
 
     private fun soft(cv: Canvas, x: Float, y: Float, rr: Float, col: Int, a: Float, mode: PorterDuffXfermode? = null) {

@@ -97,7 +97,7 @@ internal object CwAnim {
     fun draw(v: View, c: Canvas, path: String, bmp: android.graphics.Bitmap, x: Float, y: Float): Boolean {
         if (!v.isShown) return false
         val file = path.substringAfterLast('/')
-        val t = (android.os.SystemClock.uptimeMillis() % 60_000L) / 1000.0
+        val t = (IdleAnim.now() % 60_000L) / 1000.0
         val w = bmp.width.toFloat(); val h = bmp.height.toFloat()
         val cx = x + w / 2; val cy = y + h / 2
         val phase = (2 * Math.PI * t / 4.0)
@@ -120,7 +120,7 @@ internal object CwAnim {
         }
         c.drawBitmap(bmp, x, y, paint)
         c.restore()
-        v.postInvalidateDelayed(50)
+        IdleAnim.schedule(v)
         return true
     }
 }

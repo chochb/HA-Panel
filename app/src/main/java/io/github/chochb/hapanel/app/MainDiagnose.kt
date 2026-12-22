@@ -85,3 +85,52 @@ internal fun MainActivity.showLog() {
     d.show()
     (d.content.parent as? ScrollView)?.post { (d.content.parent as ScrollView).fullScroll(View.FOCUS_DOWN) }
 }
+
+/**
+ * Diagnose Neuzeichnen (adb shell am start ... --ei redraw_probe 5): zählt `seconds` lang je Bild die tiefsten
+ * Views, die neu gezeichnet werden müssen (isDirty) oder ein Layout angefordert haben, und schreibt die häufigsten
+ * ins Log (Tag HaPanelRedraw). Findet Dauer-Neuzeichnen im Leerlauf.
+ */
+internal fun MainActivity.redrawProbe(seconds: Int) {
+    val root = window.decorView
+    val dirty = HashMap<String, Int>(); val layout = HashMap<String, Int>()
+    var frames = 0
+    fun name(v: View): String {
+        val sb = StringBuilder(); var cur: View? = v; var n = 0
+        while (cur != null && n < 5) {
+            val id = if (cur.id != View.NO_ID) try { "#" + cur.resources.getResourceEntryName(cur.id) } catch (e: Exception) { "" } else ""
+            val t = (cur as? TextView)?.text?.toString()?.take(16)?.let { "'$it'" } ?: ""
+            sb.append(if (n == 0) "" else " < ").append(cur.javaClass.name.substringAfterLast('.')).append(id).append(t)
+            cur = cur.parent as? View; n++
+        }
+        return sb.toString()
+    }
+    fun walk(v: View) {
+        if (v.visibility != View.VISIBLE) return
+        var childDirty = false; var childLayout = false
+        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) {
+            val c = v.getChildAt(i)
+            if (c.visibility != View.VISIBLE) continue
+            walk(c)
+            if (c.isDirty) childDirty = true
+            if (c.isLayoutRequested) childLayout = true
+        }
+        if (v.isDirty && !childDirty) {
+            var k = name(v)
+            if (v is android.view.ViewGroup && v.childCount > 0) k += " {" + (0 until minOf(4, v.childCount)).joinToString(",") { i ->
+                val c = v.getChildAt(i); c.javaClass.name.substringAfterLast('.') + (if (c.visibility != View.VISIBLE) "/v${c.visibility}" else "") + (if (c.isDirty) "*" else "") } + "}"
+            dirty[k] = (dirty[k] ?: 0) + 1
+        }
+        if (v.isLayoutRequested && !childLayout) { val k = name(v); layout[k] = (layout[k] ?: 0) + 1 }
+        if (v.animation != null) { val k = "anim " + name(v); dirty[k] = (dirty[k] ?: 0) + 1 }
+    }
+    val l = android.view.ViewTreeObserver.OnPreDrawListener { frames++; walk(root); true }
+    root.viewTreeObserver.addOnPreDrawListener(l)
+    root.invalidate()
+    handler.postDelayed({
+        root.viewTreeObserver.takeIf { it.isAlive }?.removeOnPreDrawListener(l)
+        Log.i("HaPanelRedraw", "frames=$frames in ${seconds}s")
+        for ((k, n) in dirty.entries.sortedByDescending { it.value }.take(20)) Log.i("HaPanelRedraw", "dirty $n $k")
+        for ((k, n) in layout.entries.sortedByDescending { it.value }.take(20)) Log.i("HaPanelRedraw", "layout $n $k")
+    }, seconds * 1000L)
+}

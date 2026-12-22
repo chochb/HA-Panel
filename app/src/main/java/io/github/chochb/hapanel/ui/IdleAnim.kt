@@ -1,0 +1,64 @@
+package io.github.chochb.hapanel
+
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.View
+import kotlin.math.ceil
+import kotlin.math.floor
+
+/**
+ * ab 3.3.9b6: gemeinsamer Takt für Dauer-Animationen im Leerlauf (animierte Wettersymbole von clock-weather-card,
+ * Welle der M3-Regler). Vorher plante jede Ansicht ihr Neuzeichnen selbst (alle 50 ms bzw. in jedem Bild); zueinander
+ * versetzt ergab das am XL ~50 Bilder/s Dauer-Neuzeichnen und über einen CPU-Kern, auch unter dem Schoner.
+ * Jetzt zeichnen alle im selben Bild, 20 Bilder/s (Android 7/8: 10), und ruhen, solange der Schoner sie ganz verdeckt.
+ * Ansichten melden sich in onDraw mit [schedule] für den nächsten Takt an und rechnen ihre Lage aus [now].
+ * Andere Bildschleifen (Uhr, Schoner-Wetter) rastern mit [delayToGrid] auf dieselben Zeitpunkte.
+ */
+object IdleAnim {
+    /** Takt: 50 ms, auf schwachen Geräten (Android 7/8: X2, NSPanel) 100 ms – dort kostet jedes Bild ~15 ms Renderzeit. */
+    val PERIOD_MS = if (android.os.Build.VERSION.SDK_INT < 28) 100L else 50L
+    private const val COVERED_CHECK_MS = 1000L
+    private val handler = Handler(Looper.getMainLooper())
+    private val views: MutableSet<View> = java.util.Collections.newSetFromMap(java.util.WeakHashMap())
+    private val paused: MutableSet<View> = java.util.Collections.newSetFromMap(java.util.WeakHashMap())
+    private var posted = false
+    private var pausedPosted = false
+
+    /** true, wenn v gerade ganz verdeckt ist (Schoner über dem Dashboard); dann ruht seine Animation. */
+    var covered: (View) -> Boolean = { false }
+
+    private val tick = Runnable {
+        posted = false
+        val list = views.toList()
+        views.clear()
+        for (v in list) {
+            if (!v.isAttachedToWindow) continue
+            if (covered(v)) paused.add(v) else v.invalidate()
+        }
+        if (paused.isNotEmpty() && !pausedPosted) { pausedPosted = true; handler.postDelayed(recheck, COVERED_CHECK_MS) }
+    }
+
+    private val recheck = Runnable {
+        pausedPosted = false
+        val list = paused.toList()
+        paused.clear()
+        for (v in list) if (v.isAttachedToWindow) schedule(v)
+    }
+
+    /** v im nächsten gemeinsamen Takt neu zeichnen (aus onDraw aufrufen, solange animiert wird). */
+    fun schedule(v: View) {
+        views.add(v)
+        if (!posted) { posted = true; handler.postDelayed(tick, delayToGrid(PERIOD_MS.toDouble())) }
+    }
+
+    /** Zeit auf den Takt gerundet (ms): alle Ansichten eines Bildes rechnen mit derselben Zeit. */
+    fun now(): Long = SystemClock.uptimeMillis() / PERIOD_MS * PERIOD_MS
+
+    /** Wartezeit bis zum nächsten Vielfachen von stepMs (uptime) – Schleifen mit Vielfachen desselben Rasters fallen ins selbe Bild. */
+    fun delayToGrid(stepMs: Double): Long {
+        val now = SystemClock.uptimeMillis().toDouble()
+        val next = (floor(now / stepMs) + 1) * stepMs
+        return ceil(next - now).toLong().coerceAtLeast(1)
+    }
+}

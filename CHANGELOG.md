@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.3.9b6
+
+Beta. Bug fix.
+
+- **Less redrawing when idle**: animated weather icons (clock-weather-card) and the moving wave of active M3 sliders each scheduled their own redraws; out of step with each other the display redrew about 50 times per second without any change and kept more than one CPU core busy (Shelly XL). They now share one beat (20 frames/s, Android 7/8: 10), the analog clock and the screensaver weather land on the same frames, and animations under the screensaver pause. X2: 51 → 10 frames/s on an idle dashboard.
+
 ## 3.3.9b5
 
 Beta. Bug fix.

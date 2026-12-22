@@ -595,11 +595,13 @@ class M3Wave(ctx: Context, private val onCommit: (Float) -> Unit) : View(ctx) {
             rect.set(hx - hw / 2, mid - handleH / 2 * d, hx + hw / 2, mid + handleH / 2 * d)
             c.drawRoundRect(rect, 3 * d, 3 * d, fill)
         }
-        // Amplitude gleitet (lerp 0,12), Phase läuft, solange aktiv
-        var again = false
-        if (abs(amp - targetAmp) > 0.01f) { amp += (targetAmp - amp) * 0.12f; again = true } else amp = targetAmp
-        if (animate && targetAmp > 0f && isShown) { phase += 0.09f; again = true }
-        if (again) postInvalidateOnAnimation()
+        // Amplitude gleitet (lerp 0,12) in jedem Bild; Phase läuft, solange aktiv – ab 3.3.9b6 aus der Zeit
+        // (0,09 je Bild bei 60 Bildern/s = 5,4 je s) im gemeinsamen Leerlauf-Takt statt in jedem Bild
+        if (abs(amp - targetAmp) > 0.01f) { amp += (targetAmp - amp) * 0.12f; postInvalidateOnAnimation() } else amp = targetAmp
+        if (animate && targetAmp > 0f && isShown) {
+            phase = ((IdleAnim.now() * 0.0054) % (2 * Math.PI)).toFloat()
+            IdleAnim.schedule(this)
+        }
     }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {

@@ -105,11 +105,13 @@ class AnalogClock(ctx: Context, card: JSONObject, private val tz: String?, priva
 
         // Nächstes Bild: fließend 10 Bilder/s, sonst zur nächsten vollen Sekunde. Auf feste Zeitpunkte
         // gerastert, damit mehrere Uhren in dasselbe Bild fallen; außerhalb des Bildschirms nur jede Sekunde prüfen.
+        // ab 3.3.9b6: fließend auf das Raster von IdleAnim (fällt mit Wettersymbolen/Wellen/Schoner-Wetter ins selbe
+        // Bild), unter dem Schoner nur jede Sekunde
         if (isAttachedToWindow) {
             val now = System.currentTimeMillis()
-            val visible = getGlobalVisibleRect(android.graphics.Rect())
-            val step = if (seconds && !tick && visible) 100L else 1000L
-            postInvalidateDelayed((step - now % step).coerceAtLeast(16))
+            val visible = getGlobalVisibleRect(android.graphics.Rect()) && !IdleAnim.covered(this)
+            if (seconds && !tick && visible) postInvalidateDelayed(IdleAnim.delayToGrid(100.0))
+            else postInvalidateDelayed((1000L - now % 1000L).coerceAtLeast(16))
         }
     }
 

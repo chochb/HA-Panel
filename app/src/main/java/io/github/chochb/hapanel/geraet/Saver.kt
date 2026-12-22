@@ -434,6 +434,20 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
     private fun lp(top: Float) = LinearLayout.LayoutParams(-2, -2).apply { topMargin = top.toInt() }
 
     /** Schoner beenden; restore: bei „dashboard“ zur vorigen Seite zurück. */
+    /** ab 3.3.9b6: Schoner deckt das Dashboard ganz ab (deckend, sichtbar) – Leerlauf-Animationen darunter ruhen. */
+    val covering: Boolean
+        get() = root?.let { it.isAttachedToWindow && it.visibility == View.VISIBLE && it.alpha >= 0.99f &&
+            ((it.background as? android.graphics.drawable.ColorDrawable)?.alpha ?: 0) == 255 } ?: false
+
+    /** ab 3.3.9b6: v liegt unter dem deckenden Schoner (gehört nicht zu ihm) und ist damit unsichtbar. */
+    fun covers(v: View): Boolean {
+        val r = root ?: return false
+        if (!covering) return false
+        var p: Any? = v
+        while (p is View) { if (p === r) return false; p = p.parent }
+        return true
+    }
+
     fun hide(a: MainActivity, restore: Boolean = true) {
         if (previewRestore != null) { finishPreview("cancelled"); return }
         removeView()

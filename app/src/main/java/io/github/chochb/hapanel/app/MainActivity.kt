@@ -67,6 +67,7 @@ class MainActivity : Activity(), HaClient.Listener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        IdleAnim.covered = { Saver.covers(it) }  // ab 3.3.9b6: Leerlauf-Animationen unter dem Schoner anhalten
         HwSim.init(this)  // ab 2.38: hardware simulation in the emulator (before Hardware.model is read)
         // ab 2.48b2 (#15): started as home screen while the original interface (eWeLink, tablet launcher) is active →
         // hand over to it instead of taking the screen back
@@ -216,6 +217,7 @@ class MainActivity : Activity(), HaClient.Listener {
         if (HwSim.handle(intent)) return
         if (toOriginalHome(intent)) { moveTaskToBack(true); return }   // ab 2.48b2 (#15)
         if (intent.getBooleanExtra("dump", false)) { window.decorView.post { dump(window.decorView, 0) }; return }
+        if (intent.hasExtra("redraw_probe")) { redrawProbe(intent.getIntExtra("redraw_probe", 5).coerceIn(1, 60)); return }
         intent.getStringExtra("lang")?.let { I18n.force(it.trim()); client?.let { c -> Registry.load(c) { runOnUiThread { if (config != null) render(true) } } }; return }
         if (intent.getBooleanExtra("log", false)) { showLog(); return }
         // Debug „Vorladen“ schalten (adb … --ez debug true|false)
