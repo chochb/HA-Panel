@@ -29,8 +29,11 @@ class SectionGrid(ctx: Context, private val columns: Int = 12) : ViewGroup(ctx) 
 
     override fun onViewRemoved(child: View?) { super.onViewRemoved(child); broken.remove(child) }
 
+    private val cull = ScrollCull(this)
+    override fun dispatchDraw(canvas: android.graphics.Canvas) { cull.beforeDraw(canvas); super.dispatchDraw(canvas) }
+
     override fun drawChild(canvas: android.graphics.Canvas, child: View, drawingTime: Long): Boolean {
-        if (child in broken) return false
+        if (child in broken || cull.skip(canvas, child)) return false
         return try { super.drawChild(canvas, child, drawingTime) } catch (e: Exception) { fail(child, "draw", e); false }
     }
 
@@ -45,8 +48,8 @@ class SectionGrid(ctx: Context, private val columns: Int = 12) : ViewGroup(ctx) 
 
     // Sichtbarkeit der Karten ändert sich über Bedingungen: nach jedem Layout-Durchlauf prüfen (auch wenn der Abschnitt selbst ausgeblendet ist)
     private val emptyCheck = android.view.ViewTreeObserver.OnGlobalLayoutListener { checkEmpty() }
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); if (hideWhenEmpty) viewTreeObserver.addOnGlobalLayoutListener(emptyCheck); checkEmpty() }
-    override fun onDetachedFromWindow() { viewTreeObserver.removeOnGlobalLayoutListener(emptyCheck); super.onDetachedFromWindow() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); if (hideWhenEmpty) viewTreeObserver.addOnGlobalLayoutListener(emptyCheck); checkEmpty(); cull.attached() }
+    override fun onDetachedFromWindow() { viewTreeObserver.removeOnGlobalLayoutListener(emptyCheck); cull.detached(); super.onDetachedFromWindow() }
 
     private fun checkEmpty() {
         if (!hideWhenEmpty) return
@@ -148,10 +151,14 @@ class MasonryLayout(ctx: Context, private val widthDp: Int) : ViewGroup(ctx) {
     }
 
     override fun onViewRemoved(child: View?) { super.onViewRemoved(child); broken.remove(child) }
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); if (attachedAt == 0L) attachedAt = android.os.SystemClock.uptimeMillis() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); if (attachedAt == 0L) attachedAt = android.os.SystemClock.uptimeMillis(); cull.attached() }
+    override fun onDetachedFromWindow() { cull.detached(); super.onDetachedFromWindow() }
+
+    private val cull = ScrollCull(this)
+    override fun dispatchDraw(canvas: android.graphics.Canvas) { cull.beforeDraw(canvas); super.dispatchDraw(canvas) }
 
     override fun drawChild(canvas: android.graphics.Canvas, child: View, drawingTime: Long): Boolean {
-        if (child in broken) return false
+        if (child in broken || cull.skip(canvas, child)) return false
         return try { super.drawChild(canvas, child, drawingTime) } catch (e: Exception) { fail(child, "draw", e); false }
     }
 
