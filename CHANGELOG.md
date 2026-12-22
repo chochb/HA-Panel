@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4b2
+
+Beta. Bug fix.
+
+- **Values missing after a reconnect or from the energy dashboard**: entities a card finds on its own (M3 cards with automatic sensor search, the M3 Power List with `source: energy`, the screensaver) were subscribed separately and lost that subscription whenever the connection to Home Assistant was re-established – after a cold start or an HA restart rows stayed empty or at 0 until the view was rebuilt. These subscriptions now survive the reconnect. The Power List also subscribes the power sensors from the energy dashboard that do not appear anywhere else on the dashboard (before: only the ones that did were counted).
+
 ## 3.4b1
 
 Beta. Works with integration 3.1.2 and later; timers, button LEDs and the new diagnostic values need integration 3.2.0b1.

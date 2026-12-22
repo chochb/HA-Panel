@@ -212,8 +212,12 @@ class HaClient(
                 // (sonst warteten z. B. M3-Karten mit eigener Sensorsuche bis zum Neustart der App)
                 failPending(callbacks, "connection_lost")
                 eventHandlers.clear(); layoutReqs.clear(); resolveReqs.clear(); resolveStored.clear(); viaHubMsgs.clear(); viaHub = null
-                // Zusatz-Abos legen die Panels nach dem Verbinden neu an (resubscribe), alte Marken gelten nicht mehr
-                extraSubId = -1; extra.clear(); watchTokens.clear(); firstWaiters.clear(); main.removeCallbacks(syncExtras)
+                // ab 3.3.9b7: Zusatz-Abos (watch) überstehen den Reconnect – Marken bleiben gültig, das gemeinsame Abo wird
+                // neu angelegt. Vorher gingen sie verloren: Karten, die watch() direkt nutzen (M3-Sensorsuche, Power List aus dem
+                // Energie-Dashboard, Bildschirmschoner), zeigten danach fehlende Werte bis zum Neuaufbau. Panels geben ihre
+                // eigenen Marken in resubscribe() frei, bevor sie sie neu anlegen.
+                extraSubId = -1; main.removeCallbacks(syncExtras)
+                if (extra.size > 0) scheduleExtras()
                 listener.onConnection(I18n.s(R.string.conn_ok), true)
                 lovelaceSubId = nextId++
                 socket.send(

@@ -96,6 +96,9 @@ class Panel(val act: MainActivity) : StateSource {
 
     fun resubscribe() {
         val c = client ?: return
+        // ab 3.3.9b7: watch-Marken bleiben über einen Reconnect gültig – erst freigeben, sonst zählten sie doppelt
+        // (Abos der alten Verbindung kennt der Client nicht mehr, unsubscribe sendet dafür nichts)
+        subIds.forEach { c.unsubscribe(it) }
         subIds.clear(); subOrigin.clear()
         for (m in subMakers) start(c, m, 0)
     }

@@ -128,7 +128,12 @@ object M3PowerListCard : CardType {
         }
         toggle.setOnClickListener { expanded = !expanded; render() }
         val bound = HashSet<String>()
-        fun bindAll() { for (id in ids + children.values.flatten()) if (bound.add(id)) p.bind(id) { render() } }
+        // ab 3.3.9b7: Sensoren aus dem Energie-Dashboard (und auto_discover) stehen meist nicht in der Dashboard-Konfiguration
+        // und kamen nie im Abo an (Zeile fehlte bzw. 0 W) – zusätzlich abonnieren, über p.subscription auch nach einem Reconnect
+        fun bindAll() { for (id in ids + children.values.flatten()) if (bound.add(id)) {
+            p.bind(id) { render() }
+            if (p.state(id) == null) p.subscription { c -> c.watch(id) { f.post { lastKey = ""; render() } } }
+        } }
         render(); bindAll()
         if (fromEnergy) Energy.prefs(p) { prefs ->
             val excl = M3.list(card.optJSONArray("exclude_entities")).map { it.toString() }.toSet()
