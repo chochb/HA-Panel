@@ -33,6 +33,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /**
  * Mini Graph Card (custom:mini-graph-card, kalkih/mini-graph-card, ab 3.2b6 (#50)). Port von src/main.js, graph.js,
@@ -45,6 +46,14 @@ import kotlin.math.roundToInt
  * live dazu (p.bind), sonst wird im Intervall neu geladen. Gezeichnet wird alles in einer View (keine View je Punkt),
  * Punkte nur bei Datenänderung neu berechnet, keine Animation.
  *
+ * Ab 3.4.1b9 Stand v0.14.0: Raster mit hours × pph + 1 Punkten (linker Rand aus dem Wert vor dem Fenster, sum/delta/diff
+ * ab 0), Lücken bei unavailable/nicht numerisch, `smoothing` true/`cubic` = monotone kubische Bézierkurve mit `tension`
+ * (Vorgabe 0,9), `quadratic` = bisherige Mittelpunkt-Kurve, Vorgabe aus isNumericEntity; `y_axis.primary/secondary`
+ * (lower_bound, upper_bound, min_bound_range, decimals) mit Übernahme der alten Schlüssel, `state_map` als Objekt
+ * (`map`, `keep_values` mit value/tolerance/min/max), `baseline` (Fläche und Balken), `bar_spacing_group`,
+ * `line_style` (stroke-dasharray), `group_by` week/12h/30min/15min, Farbverlauf mit Rändern wie computeGradient.
+ * Nicht umgesetzt: statische Linien (`static_value`/`static`), `y_axis.zero_position`/`invert`, `datetime_format`,
+ * `time_zone`, `state_map` je Entität/Achse.
  * Teilweise: `show.points`/`show.labels` = `hover` gelten als aus (kein Hover am Display); kein Tooltip beim Antippen;
  * `tap_action` url/fire-dom-event ohne Wirkung; Balken (`show.graph: bar`) wie graph.js getBars, ohne Hover-Wert.
  * Bewusst abweichend: `median` sortiert die Werte (upstream sortiert wegen eines Fehlers nicht), die Interpolation
@@ -61,10 +70,13 @@ object MiniGraphCard : CardType {
                        "line_width", "line_color", "color_thresholds", "color_thresholds_transition", "decimals", "hour24",
                        "font_size", "font_size_header", "align_header", "align_icon", "align_state", "lower_bound",
                        "upper_bound", "min_bound_range", "lower_bound_secondary", "upper_bound_secondary",
-                       "min_bound_range_secondary", "smoothing", "state_map", "value_factor", "logarithmic", "show"],
+                       "min_bound_range_secondary", "smoothing", "state_map", "value_factor", "logarithmic", "show",
+                       "y_axis", "tension", "baseline", "bar_spacing_group", "line_style", "decimals_primary_labels",
+                       "decimals_secondary_labels"],
               "values": {
                 "aggregate_func": {"allowed": ["avg", "median", "min", "max", "first", "last", "sum", "delta", "diff"]},
-                "group_by": {"allowed": ["interval", "date", "hour"]},
+                "group_by": {"allowed": ["interval", "date", "hour", "week", "12h", "30min", "15min"]},
+                "smoothing": {"allowed": [true, false, "cubic", "quadratic"]},
                 "color_thresholds_transition": {"allowed": ["smooth", "hard"]},
                 "align_header": {"allowed": ["default", "left", "right", "center"]},
                 "align_icon": {"allowed": ["left", "right", "center", "state"]},
@@ -105,6 +117,8 @@ object MiniGraphCard : CardType {
         val adaptive = o.optBoolean("state_adaptive_color", false)
         val secondary = o.optString("y_axis") == "secondary"
         val fixed = o.optBoolean("fixed_value", false)
+        val lineStyle: String? = o.optString("line_style").ifEmpty { null }
+        val baseline: Double? = MiniGraphMath.num(o.opt("baseline"))
     }
 
     internal fun entities(card: JSONObject): List<Ent> {
@@ -152,12 +166,21 @@ object MiniGraphCard : CardType {
         private val show = Show(card.optJSONObject("show"))
         private val M = MiniGraphMath
         private val hours = card.optDouble("hours_to_show", 24.0).takeIf { it > 0 } ?: 24.0
-        private val groupBy = card.optString("group_by", "interval")
+        private val groupBy = M.checkGroupBy(card.optString("group_by", "interval"), hours)
         private val pph = M.pointsPerHour(card.optDouble("points_per_hour", 0.5), groupBy, show.graph == "bar", hours, ents.size)
         private val aggregate = card.optString("aggregate_func", "avg")
         private val height = card.optDouble("height", 100.0).coerceAtLeast(0.0)
         private val lineWidth = card.optDouble("line_width", 5.0).coerceAtLeast(0.0)
-        private val barSpacing = card.optDouble("bar_spacing", 4.0)
+        private val barSpacing = card.optDouble("bar_spacing", 4.0).let { if (it < 0) -1.0 else it }
+        private val barSpacingGroup = M.num(card.opt("bar_spacing_group"))?.takeIf { it >= 0 } ?: if (barSpacing < 0) 4.0 else barSpacing
+        private val tension = M.num(card.opt("tension"))?.takeIf { it in 0.1..1.2 } ?: 0.9
+        private val baseline = M.num(card.opt("baseline"))
+        private val yAxis = card.optJSONObject("y_axis")
+        /** migrateYaxisConfig: neuer Schlüssel in y_axis.<achse> vor dem alten. */
+        private fun axisOpt(axis: String, key: String, legacy: String): Any? =
+            yAxis?.optJSONObject(axis)?.opt(key)?.takeIf { it != JSONObject.NULL } ?: card.opt(legacy)?.takeIf { it != JSONObject.NULL }
+        private val labelDecimals: Int? = M.num(axisOpt("primary", "decimals", "decimals_primary_labels"))?.toInt()
+        private val labelDecimals2: Int? = M.num(axisOpt("secondary", "decimals", "decimals_secondary_labels"))?.toInt()
         private val logarithmic = card.optBoolean("logarithmic", false)
         private val decimals: Int? = card.opt("decimals").let { (it as? Number)?.toInt() ?: (it as? String)?.toIntOrNull() }
         private val valueFactor = card.optInt("value_factor", 0)
@@ -170,21 +193,30 @@ object MiniGraphCard : CardType {
         private val updateInterval = card.optDouble("update_interval", 0.0)
         private val tap = card.optJSONObject("tap_action")
         private val group = card.optBoolean("group", false)
-        private val stateMap: List<Pair<String, String>> = card.optJSONArray("state_map")?.let { a ->
+        private val stateMapObj = card.optJSONObject("state_map")
+        /** migrateStateMapConfig: Liste (kurz) oder Objekt mit `map`. */
+        private val stateMapArr: JSONArray? = stateMapObj?.optJSONArray("map") ?: card.optJSONArray("state_map")
+        /** keep_values: Werte bleiben, nur Beschriftungen für passende Zahlen. */
+        private val keepValues = stateMapObj?.optBoolean("keep_values", false) == true
+        private val stateMap: List<Pair<String, String>> = if (keepValues) emptyList() else stateMapArr?.let { a ->
             (0 until a.length()).mapNotNull { i -> when (val s = a.opt(i)) {
                 is String -> s to s
                 is JSONObject -> s.optString("value").let { v -> v to s.optString("label").ifEmpty { v } }
                 else -> null } } } ?: emptyList()
+        private val relaxedMap: List<JSONObject> = if (!keepValues) emptyList() else stateMapArr?.let { a ->
+            (0 until a.length()).mapNotNull { a.optJSONObject(it) } } ?: emptyList()
         private val lineColors: List<String> = when (val lc = card.opt("line_color")) {
             is String -> listOf(lc) + M.DEFAULT_COLORS
             is JSONArray -> (0 until lc.length()).map { lc.optString(it) }.ifEmpty { M.DEFAULT_COLORS }
             else -> M.DEFAULT_COLORS
         }
         private val thresholds: List<MiniGraphMath.Stop> = parseThresholds()
-        private val lower = M.parseBound(card.opt("lower_bound")); private val upper = M.parseBound(card.opt("upper_bound"))
-        private val lower2 = M.parseBound(card.opt("lower_bound_secondary")); private val upper2 = M.parseBound(card.opt("upper_bound_secondary"))
-        private val minRange = card.optDouble("min_bound_range", Double.NaN).takeIf { !it.isNaN() }
-        private val minRange2 = card.optDouble("min_bound_range_secondary", Double.NaN).takeIf { !it.isNaN() }
+        private val lower = M.parseBound(axisOpt("primary", "lower_bound", "lower_bound"))
+        private val upper = M.parseBound(axisOpt("primary", "upper_bound", "upper_bound"))
+        private val lower2 = M.parseBound(axisOpt("secondary", "lower_bound", "lower_bound_secondary"))
+        private val upper2 = M.parseBound(axisOpt("secondary", "upper_bound", "upper_bound_secondary"))
+        private val minRange = M.num(axisOpt("primary", "min_bound_range", "min_bound_range"))
+        private val minRange2 = M.num(axisOpt("secondary", "min_bound_range", "min_bound_range_secondary"))
 
         /** Verlauf je Entität (null = noch nicht geladen). */
         private val hist = arrayOfNulls<MutableList<MiniGraphMath.Pt>>(ents.size)
@@ -319,6 +351,7 @@ object MiniGraphCard : CardType {
 
         private fun stateText(v: String?): String {
             if (v == null) return "–"
+            if (relaxedMap.isNotEmpty()) M.parseJsFloat(v.replace(',', '.'))?.let { n -> M.relaxedLabel(relaxedMap, n)?.let { return it } }
             if (stateMap.isNotEmpty()) {
                 val idx = v.toDoubleOrNull()?.takeIf { it == floor(it) }?.toInt()
                 (if (idx != null) stateMap.getOrNull(idx)?.second else stateMap.firstOrNull { it.first == v }?.second)?.let { return it }
@@ -343,8 +376,8 @@ object MiniGraphCard : CardType {
                 if (e.id != id || !e.showGraph) return@forEachIndexed
                 val h = hist[i] ?: return@forEachIndexed
                 val st = p.state(id) ?: return@forEachIndexed
-                val v = M.parseJsFloat(mapState(e.attribute?.let { attr(st.attrs, it)?.toString() } ?: st.state)) ?: return@forEachIndexed
-                if (h.lastOrNull()?.v == v) return@forEachIndexed
+                val v = M.parseJsFloat(mapState(e.attribute?.let { attr(st.attrs, it)?.toString() } ?: st.state)) ?: Double.NaN
+                h.lastOrNull()?.v?.let { last -> if (last == v || (last.isNaN() && v.isNaN())) return@forEachIndexed }
                 if (updateInterval > 0) { changed = true; return@forEachIndexed }
                 h.add(MiniGraphMath.Pt(now, v))
                 M.trim(h, M.endTime(now, groupBy, TimeZone.getDefault()) - (hours * ONE_HOUR).toLong())
@@ -398,14 +431,14 @@ object MiniGraphCard : CardType {
             }
         }
 
-        /** Verlauf (komprimiertes Format: s, a, lu, lc) → Zahlenpunkte; nicht numerische Zustände entfallen wie upstream. */
+        /** Verlauf (komprimiertes Format: s, a, lu, lc) → Zahlenpunkte; nicht numerisch/unavailable/fehlendes Attribut = NaN (Lücke, v0.14). */
         private fun parse(a: JSONArray?, attribute: String?): MutableList<MiniGraphMath.Pt> {
             val out = ArrayList<MiniGraphMath.Pt>()
             if (a == null) return out
             for (j in 0 until a.length()) {
                 val o = a.optJSONObject(j) ?: continue
-                val s = if (attribute != null) attr(o.optJSONObject("a"), attribute)?.toString() ?: continue else o.optString("s")
-                val v = M.parseJsFloat(mapState(s)) ?: continue
+                val s = if (attribute != null) attr(o.optJSONObject("a"), attribute)?.toString() else o.optString("s")
+                val v = s?.let { M.parseJsFloat(mapState(it)) } ?: Double.NaN
                 val t = if (attribute == null && o.has("lc")) o.optDouble("lc") else o.optDouble("lu", o.optDouble("lc", 0.0))
                 out += MiniGraphMath.Pt((t * 1000).toLong(), v)
             }
@@ -421,63 +454,85 @@ object MiniGraphCard : CardType {
                 val h = hist[i]
                 values[i] = if (h.isNullOrEmpty() || !ents[i].showGraph) null else {
                     val func = ents[i].o.optString("aggregate_func").ifEmpty { aggregate }
-                    M.calcValues(M.group(h, end, hours, pph), func).takeIf { it.isNotEmpty() }
+                    M.calcValues(M.group(h, end, hours, pph), func).let { v -> if (show.graph == "bar") v.copyOfRange(1, v.size) else v }
+                        .takeIf { v -> v.any { !it.isNaN() } }
                 }
             }
             fun series(sec: Boolean) = ents.indices.filter { ents[it].showGraph && ents[it].secondary == sec }.mapNotNull { values[it] }
             val prim = series(false); val secd = series(true)
-            bound = M.boundaries(prim.map { it.min() }, prim.map { it.max() }, lower, upper, bound, minRange)
-            bound2 = M.boundaries(secd.map { it.min() }, secd.map { it.max() }, lower2, upper2, bound2, minRange2)
+            bound = M.boundaries(prim.map { M.nanMin(it) }, prim.map { M.nanMax(it) }, lower, upper, bound, minRange)
+            bound2 = M.boundaries(secd.map { M.nanMin(it) }, secd.map { M.nanMax(it) }, lower2, upper2, bound2, minRange2)
             if (graphOn) {
                 buildGraph()
-                fun lbl(b: DoubleArray) = stateText(M.jsNumber(b[1])) to stateText(M.jsNumber(b[0]))
-                graph.labels = if (show.labels && prim.isNotEmpty()) lbl(bound) else null
-                graph.labels2 = if (show.labelsSecondary && secd.isNotEmpty()) lbl(bound2) else null
+                fun lbl(b: DoubleArray, d: Int?) = if (d != null && d >= 0) M.formatState(b[1], d, valueFactor, I18n.locale) to M.formatState(b[0], d, valueFactor, I18n.locale)
+                    else stateText(M.jsNumber(b[1])) to stateText(M.jsNumber(b[0]))
+                graph.labels = if (show.labels && prim.isNotEmpty()) lbl(bound, labelDecimals) else null
+                graph.labels2 = if (show.labelsSecondary && secd.isNotEmpty()) lbl(bound2, labelDecimals2) else null
                 graph.invalidate()
             }
             renderTexts()
         }
 
+        /** _getDefaultSmoothing: isNumericEntity (counter/input_number/number; sensor mit Einheit oder state_class). */
+        private fun numericEntity(id: String): Boolean = when (id.substringBefore('.')) {
+            "counter", "input_number", "number" -> true
+            "sensor" -> p.state(id)?.attrs?.let { a -> a.optString("unit_of_measurement").isNotBlank() || a.optString("state_class").isNotBlank() } ?: true
+            else -> false
+        }
+
+        /** 0 = gerade, 1 = quadratic, 2 = cubic (true). */
+        private fun smoothingOf(e: Ent): Int {
+            val v = e.o.opt("smoothing")?.takeIf { it != JSONObject.NULL } ?: card.opt("smoothing")?.takeIf { it != JSONObject.NULL } ?: numericEntity(e.id)
+            return when (v) { true, "true", "cubic" -> 2; "quadratic" -> 1; else -> 0 }
+        }
+
+        private fun dash(s: String?): FloatArray? = s?.split(',', ' ')?.mapNotNull { it.trim().toFloatOrNull() }?.filter { it >= 0 }
+            ?.let { l -> if (l.isEmpty() || l.all { it == 0f }) null else (if (l.size % 2 == 1) l + l else l).toFloatArray() }
+
         private fun buildGraph() {
-            val mX = if (show.fill != 0) 0.0 else lineWidth
-            val mY = lineWidth
+            val allBars = show.graph == "bar"
+            val mX = if (allBars) 5.0 else if (show.fill != 0) 0.0 else lineWidth
+            val mY = if (allBars) 5.0 else lineWidth
             val gw = 500 - mX * 2
             val gh = height - mY * 4
-            val n = hours * pph
+            val buckets = ceil(hours * pph).coerceAtLeast(1.0)
             val lines = ArrayList<GraphView.Line>(); val bars = ArrayList<GraphView.Bar>()
             val visible = ents.count { it.showGraph }
             var graphPos = 0
             ents.forEachIndexed { i, e ->
                 val v0 = values[i] ?: return@forEachIndexed
                 val b = if (e.secondary) bound2 else bound
-                val smoothing = when { e.o.has("smoothing") -> e.o.optBoolean("smoothing", true); card.has("smoothing") -> card.optBoolean("smoothing", true)
-                    else -> !e.id.startsWith("binary_sensor.") }
-                var xs = M.xCoords(v0.size, gw, mX, n)
-                var vs = v0
-                if (vs.size == 1) { xs = doubleArrayOf(xs[0], gw + mX); vs = doubleArrayOf(vs[0], vs[0]) }
-                val ys = M.yCoords(vs, b[0], b[1], gh, mY, logarithmic)
+                val baseY = M.baselineY(e.baseline ?: baseline, b[0], b[1], gh, mY, logarithmic)
                 val stateColor = colorOf(p.state(e.id)?.state, i)
-                if (show.graph == "bar") {
-                    for (bar in M.bars(M.yCoords(v0, b[0], b[1], gh, mY, logarithmic), v0, graphPos, visible, barSpacing, gw, gh, mY, n))
+                if (allBars) {
+                    for (bar in M.bars(M.yCoords(v0, b[0], b[1], gh, mY, logarithmic), v0, graphPos, visible, barSpacing, barSpacingGroup, gw, mX, baseY))
                         bars += GraphView.Bar(bar[0].toFloat(), bar[1].toFloat(), bar[2].toFloat(), bar[3].toFloat(), colorOf(bar[4], i))
                     graphPos++
                     return@forEachIndexed
                 }
-                val seg = M.pathSegments(xs, ys, smoothing)
-                val path = Path().apply {
-                    moveTo(seg[0].toFloat(), seg[1].toFloat())
-                    var k = 2
-                    while (k + 3 < seg.size) { quadTo(seg[k].toFloat(), seg[k + 1].toFloat(), seg[k + 2].toFloat(), seg[k + 3].toFloat()); k += 4 }
+                val mode = smoothingOf(e)
+                val xs = M.xCoords(v0.size, gw, mX, buckets)
+                val ys = M.yCoords(v0, b[0], b[1], gh, mY, logarithmic)
+                val segs = M.lineSegments(xs, ys, mode, tension)
+                fun toPath(fill: Boolean) = Path().apply {
+                    for (sg in segs) {
+                        for (cmd in sg.cmds) when (cmd.size) {
+                            3 -> if (cmd[0] == 0.0) moveTo(cmd[1].toFloat(), cmd[2].toFloat()) else lineTo(cmd[1].toFloat(), cmd[2].toFloat())
+                            5 -> quadTo(cmd[1].toFloat(), cmd[2].toFloat(), cmd[3].toFloat(), cmd[4].toFloat())
+                            7 -> cubicTo(cmd[1].toFloat(), cmd[2].toFloat(), cmd[3].toFloat(), cmd[4].toFloat(), cmd[5].toFloat(), cmd[6].toFloat())
+                        }
+                        if (fill) { lineTo(sg.lastX.toFloat(), baseY.toFloat()); lineTo(sg.firstX.toFloat(), baseY.toFloat()); close() }
+                    }
                 }
-                val fill = if (show.fill != 0 && e.showFill) Path(path).apply {
-                    val full = (gh + mY * 4).toFloat()
-                    lineTo((gw - mX * 2).toFloat(), full); lineTo(xs[0].toFloat(), full); close()
-                } else null
+                if (segs.isEmpty()) return@forEachIndexed
+                val path = toPath(false)
+                val fill = if (show.fill != 0 && e.showFill) toPath(true) else null
                 val grad = if (thresholds.isNotEmpty() && e.color == null)
-                    M.gradient(thresholds, b[0], b[1], logarithmic).let { g -> g.map { it.first }.toIntArray() to M.clampOffsets(g.map { it.second }) } else null
-                val pts = if (show.points && e.showPoints) M.points(xs, ys, vs, smoothing) else null
+                    M.gradient(thresholds, b[0], b[1], logarithmic, gh, mY).let { g -> g.map { it.first }.toIntArray() to M.clampOffsets(g.map { it.second }) } else null
+                val pts = if (show.points && e.showPoints) M.points(xs, ys, v0, mode == 1) else null
                 val ptColors = pts?.let { list -> IntArray(list.size / 3) { k -> if (grad != null) colorOf(list[k * 3 + 2], i) else stateColor } }
-                lines += GraphView.Line(if (e.showLine) path else null, fill, stateColor, grad, pts?.let { l -> FloatArray(l.size) { l[it].toFloat() } }, ptColors)
+                lines += GraphView.Line(if (e.showLine) path else null, fill, stateColor, grad, pts?.let { l -> FloatArray(l.size) { l[it].toFloat() } }, ptColors,
+                    dash(e.lineStyle ?: card.optString("line_style").ifEmpty { null }))
             }
             graph.fillMode = show.fill
             graph.set(lines, bars)
@@ -562,7 +617,7 @@ object MiniGraphCard : CardType {
             if ((!show.extrema && !show.average) || h.isNullOrEmpty() || !ents[0].showGraph) { info.visibility = GONE; return }
             info.visibility = VISIBLE
             info.removeAllViews()
-            val ex = M.extrema(h)
+            val ex = M.extrema(h) ?: run { info.visibility = GONE; return }
             val entries = ArrayList<Triple<String, Double, Long?>>()
             if (show.extrema) entries += Triple("Min", ex.min.v, ex.min.t)
             if (show.average) entries += Triple("Avg", ex.avg, null)
@@ -593,7 +648,8 @@ object MiniGraphCard : CardType {
     /** Zeichenfläche im SVG-Maßstab 500 × height (Breite skaliert), Beschriftungen in dp darüber. */
     @SuppressLint("ViewConstructor")
     private class GraphView(ctx: Context, private val vbH: Float) : View(ctx) {
-        class Line(val path: Path?, val fill: Path?, val color: Int, val grad: Pair<IntArray, FloatArray>?, val pts: FloatArray?, val ptColors: IntArray?)
+        class Line(val path: Path?, val fill: Path?, val color: Int, val grad: Pair<IntArray, FloatArray>?, val pts: FloatArray?, val ptColors: IntArray?,
+                   val dash: FloatArray? = null)
         class Bar(val x: Float, val y: Float, val w: Float, val h: Float, val color: Int)
 
         var lineWidth = 5f
@@ -658,8 +714,9 @@ object MiniGraphCard : CardType {
                 stroke.shader = l.grad?.let { gradShader(it) }
                 stroke.color = l.color
                 if (l.grad != null) stroke.alpha = 255
+                stroke.pathEffect = l.dash?.let { android.graphics.DashPathEffect(it, 0f) }
                 c.drawPath(path, stroke)
-                stroke.shader = null
+                stroke.shader = null; stroke.pathEffect = null
             }
             // Balken
             for (b in bars) { if (b.w <= 0f) continue; paint.color = b.color; c.drawRect(b.x, b.y, b.x + b.w, b.y + b.h, paint) }
@@ -723,19 +780,37 @@ internal object MiniGraphMath {
         else -> null
     }
 
-    /** buildConfig: group_by date/hour legt points_per_hour fest; Balken höchstens MAX_BARS. */
+    /** Zahl oder Zahl als Text (checkNumericOption allowString), sonst null. */
+    fun num(o: Any?): Double? = when (o) { is Number -> o.toDouble().takeIf { it.isFinite() }; is String -> o.trim().toDoubleOrNull()?.takeIf { it.isFinite() }; else -> null }
+
+    /** GROUP_BY_RULES: Stunden je Gruppe; null = interval. */
+    fun groupHours(groupBy: String): Double? = when (groupBy) { "week" -> 168.0; "date" -> 24.0; "12h" -> 12.0; "hour" -> 1.0; "30min" -> 0.5; "15min" -> 0.25; else -> null }
+
+    /** checkGroupBy: unbekannt oder hours_to_show kein Vielfaches der Gruppe → interval. */
+    fun checkGroupBy(groupBy: String, hours: Double): String {
+        val h = groupHours(groupBy) ?: return "interval"
+        return if (hours < h || hours % h != 0.0) "interval" else groupBy
+    }
+
+    /** buildConfig: group_by legt points_per_hour fest (checkPointsPerHour); Balken höchstens MAX_BARS. */
     fun pointsPerHour(configured: Double, groupBy: String, bar: Boolean, hours: Double, entities: Int): Double {
-        var pph = when (groupBy) { "date" -> 1.0 / 24; "hour" -> 1.0; else -> configured.takeIf { it > 0 } ?: 0.5 }
+        var pph = groupHours(groupBy)?.let { 1.0 / it } ?: (configured.takeIf { it > 0 } ?: 0.5)
         if (bar && hours * pph * entities > MAX_BARS) pph = MAX_BARS / (hours * entities)
         return pph
     }
 
-    /** getEndDate: interval = jetzt, hour = nächste volle Stunde, date = nächste Mitternacht (Ortszeit). */
+    /** getIntervalEndDate: interval = jetzt, sonst Ende der laufenden Gruppe (Ortszeit), week = nächster Montag 0 Uhr. */
     fun endTime(now: Long, groupBy: String, tz: TimeZone): Long {
         val cal = Calendar.getInstance(tz).apply { timeInMillis = now }
         when (groupBy) {
             "date" -> { cal.add(Calendar.DAY_OF_MONTH, 1); cal.set(Calendar.HOUR_OF_DAY, 0); cal.set(Calendar.MINUTE, 0); cal.set(Calendar.SECOND, 0); cal.set(Calendar.MILLISECOND, 0) }
             "hour" -> { cal.add(Calendar.HOUR_OF_DAY, 1); cal.set(Calendar.MINUTE, 0); cal.set(Calendar.SECOND, 0); cal.set(Calendar.MILLISECOND, 0) }
+            "week" -> { val d = cal.get(Calendar.DAY_OF_WEEK) - 1; cal.add(Calendar.DAY_OF_MONTH, if (d == 0) 1 else 8 - d)
+                cal.set(Calendar.HOUR_OF_DAY, 0); cal.set(Calendar.MINUTE, 0); cal.set(Calendar.SECOND, 0); cal.set(Calendar.MILLISECOND, 0) }
+            "12h" -> { if (cal.get(Calendar.HOUR_OF_DAY) < 12) cal.set(Calendar.HOUR_OF_DAY, 12) else { cal.add(Calendar.DAY_OF_MONTH, 1); cal.set(Calendar.HOUR_OF_DAY, 0) }
+                cal.set(Calendar.MINUTE, 0); cal.set(Calendar.SECOND, 0); cal.set(Calendar.MILLISECOND, 0) }
+            "30min", "15min" -> { val step = if (groupBy == "30min") 30 else 15; val m = cal.get(Calendar.MINUTE)
+                cal.set(Calendar.MINUTE, 0); cal.add(Calendar.MINUTE, ceil((m + 1) / step.toDouble()).toInt() * step); cal.set(Calendar.SECOND, 0); cal.set(Calendar.MILLISECOND, 0) }
         }
         return cal.timeInMillis
     }
@@ -751,25 +826,42 @@ internal object MiniGraphMath {
     /** Zahl als Text wie JavaScript String(n) (ganze Zahlen ohne „.0“). */
     fun jsNumber(v: Double): String = if (v == floor(v) && abs(v) < 1e15) v.toLong().toString() else v.toString()
 
-    /** Aggregatfunktionen aus graph.js. */
+    /** aggregate.js (v0.14): NaN-Einträge zählen nicht; first/last nehmen den Eintrag wie er ist; ohne Zahl NaN. */
     fun aggregate(func: String, items: List<Double>): Double {
         if (items.isEmpty()) return Double.NaN
+        val nums = items.filter { !it.isNaN() }
         return when (func) {
-            "median" -> items.sorted().let { s -> val mid = (s.size - 1) / 2; if (s.size % 2 == 1) s[mid] else (s[mid] + s[mid + 1]) / 2 }
-            "max" -> items.max()
-            "min" -> items.min()
             "first" -> items.first()
             "last" -> items.last()
-            "sum" -> items.sum()
-            "delta" -> items.max() - items.min()
             "diff" -> items.last() - items.first()
-            else -> items.sum() / items.size
+            else -> if (nums.isEmpty()) Double.NaN else when (func) {
+                "median" -> nums.sorted().let { s -> val mid = s.size / 2; if (s.size % 2 == 1) s[mid] else (s[mid - 1] + s[mid]) / 2 }
+                "max" -> nums.max()
+                "min" -> nums.min()
+                "sum" -> nums.sum()
+                "delta" -> nums.max() - nums.min()
+                else -> nums.sum() / nums.size
+            }
         }
+    }
+
+    fun nanMin(a: DoubleArray): Double = a.filter { !it.isNaN() }.minOrNull() ?: Double.NaN
+    fun nanMax(a: DoubleArray): Double = a.filter { !it.isNaN() }.maxOrNull() ?: Double.NaN
+
+    /** state_map keep_values: Beschriftung zur Zahl (value ± tolerance oder [min, max)), sonst null. */
+    fun relaxedLabel(map: List<JSONObject>, v: Double): String? {
+        for (m in map) {
+            val lo = num(m.opt("min")); val hi = num(m.opt("max")); val value = num(m.opt("value"))
+            val hit = if (lo != null || hi != null) (lo == null || v >= lo) && (hi == null || v < hi)
+                else value != null && abs(v - value) <= (num(m.opt("tolerance")) ?: 0.0)
+            if (hit) return m.optString("label").ifEmpty { null } ?: value?.let { jsNumber(it) }
+        }
+        return null
     }
 
     /**
      * Graph._reducer: Eintrag in seinen Abschnitt (0 = ältester); Einträge vor dem Fenster ersetzen Abschnitt 0,
-     * Abschnitte ab ceil(hours × pph) entfallen (histGroups.length = …).
+     * Schlüssel höchstens ceil(hours × pph) − 1 (v0.14: Einträge am Ende landen im letzten Abschnitt).
      */
     fun group(hist: List<Pt>, end: Long, hours: Double, pph: Double): List<List<Double>?> {
         val n = ceil(hours * pph).toInt().coerceAtLeast(1)
@@ -779,27 +871,39 @@ internal object MiniGraphMath {
             val interval = age / ONE_HOUR * pph - hours * pph
             if (interval < 0) {
                 val key = floor(abs(interval)).toInt()
-                if (key < n) (res[key] ?: ArrayList<Double>().also { res[key] = it }).add(p.v)
+                val k = min(key, n - 1)
+                (res[k] ?: ArrayList<Double>().also { res[k] = it }).add(p.v)
             } else res[0] = arrayListOf(p.v)
         }
         return res.toList()
     }
 
-    /** Graph._calcPoints (nur Werte): leere Abschnitte übernehmen den letzten Wert (delta/diff: 0). */
+    /**
+     * Graph._calcPoints (v0.14, nur Werte): groups.size + 1 Punkte; Punkt 0 = erster Eintrag von Abschnitt 0 (sum/delta/diff: 0),
+     * danach je Abschnitt der Aggregatwert, leere Abschnitte übernehmen den letzten Wert; ohne Wert NaN (Lücke).
+     */
     fun calcValues(groups: List<List<Double>?>, func: String): DoubleArray {
-        var last: List<Double> = groups.firstOrNull { !it.isNullOrEmpty() } ?: return DoubleArray(0)
-        val noCarry = func == "delta" || func == "diff"
-        return DoubleArray(groups.size) { i ->
-            val g = groups[i]
-            if (!g.isNullOrEmpty()) { last = g; aggregate(func, g) }
-            else if (noCarry) 0.0 else last.last().takeIf { !it.isNaN() } ?: 0.0
+        val zeroStart = func == "sum" || func == "delta" || func == "diff"
+        var last = Double.NaN
+        return DoubleArray(groups.size + 1) { i ->
+            if (i == 0) groups.firstOrNull()?.firstOrNull()?.let { f -> last = if (f.isNaN()) Double.NaN else if (zeroStart) 0.0 else f }
+            else groups[i - 1]?.takeIf { it.isNotEmpty() }?.let { last = aggregate(func, it) }
+            last
         }
     }
 
-    /** x je Punkt: xRatio = Breite / (hours × pph − 1), nicht endlich → Breite. */
-    fun xCoords(count: Int, width: Double, marginX: Double, n: Double): DoubleArray {
-        val r = (width / (n - 1)).let { if (it.isFinite()) it else width }
+    /** x je Punkt: xRatio = Breite / Anzahl Abschnitte, nicht endlich → Breite. */
+    fun xCoords(count: Int, width: Double, marginX: Double, buckets: Double): DoubleArray {
+        val r = (width / buckets).let { if (it.isFinite()) it else width }
         return DoubleArray(count) { r * it + marginX }
+    }
+
+    /** baselineY: ohne baseline unten; sonst y des Werts, in den Randbereichen an die Kante geschoben. */
+    fun baselineY(baseline: Double?, min: Double, max: Double, height: Double, marginY: Double, log: Boolean): Double {
+        val bottom = height + marginY * 4
+        if (baseline == null || min.isNaN() || max.isNaN()) return bottom
+        val y = yCoords(doubleArrayOf(baseline), min, max, height, marginY, log)[0]
+        return when { y.isNaN() -> bottom; y <= marginY * 2 -> 0.0; y >= height + marginY * 2 -> bottom; else -> y }
     }
 
     /** Graph._calcY (optional logarithmisch). */
@@ -810,10 +914,62 @@ internal object MiniGraphMath {
         return DoubleArray(values.size) { height - (t(values[it]) - lo) / ratio + marginY * 2 }
     }
 
+    /** Ein zusammenhängender Abschnitt: Befehle [0|1, x, y] moveTo/lineTo, [2, cx, cy, x, y] quadTo, [3, …6] cubicTo. */
+    class Seg(val cmds: List<DoubleArray>, val firstX: Double, val lastX: Double)
+
+    /** getMonotoneTangent: harmonische Tangente, 0 bei Spitze/flach/Rand. */
+    fun monotoneTangent(ax: Double, ay: Double, bx: Double, by: Double, cx: Double, cy: Double): Double {
+        val dx1 = bx - ax; val dx2 = cx - bx
+        val d1 = if (dx1 > 0) (by - ay) / dx1 else 0.0
+        val d2 = if (dx2 > 0) (cy - by) / dx2 else 0.0
+        if (d1 * d2 <= 0) return 0.0
+        val w1 = 2 * dx2 + dx1; val w2 = dx2 + 2 * dx1
+        return (w1 + w2) / (w1 / d1 + w2 / d2)
+    }
+
     /**
-     * Graph.getPath als Segmente: [x0, y0, (cx, cy, x, y)…] für moveTo + quadTo. Geglättet endet jedes Segment auf dem
-     * Mittelpunkt zum nächsten Punkt (Kontrollpunkt = Datenpunkt), zum Schluss bis zum letzten Punkt.
+     * Graph.getLineAndFill (v0.14): NaN trennt Abschnitte; mode 0 gerade, 1 quadratic (Mittelpunkte, Kontrollpunkt =
+     * Datenpunkt), 2 cubic (monotone Bézierkurve mit tension und Fritsch-Carlson-Begrenzung). Einzelpunkt: moveTo + lineTo.
      */
+    fun lineSegments(xs: DoubleArray, ys: DoubleArray, mode: Int, tension: Double): List<Seg> {
+        val out = ArrayList<Seg>()
+        val n = xs.size
+        var i = 0
+        while (i < n) {
+            if (ys[i].isNaN()) { i++; continue }
+            var j = i
+            while (j + 1 < n && !ys[j + 1].isNaN()) j++
+            val cmds = ArrayList<DoubleArray>()
+            cmds += doubleArrayOf(0.0, xs[i], ys[i])
+            if (j == i) cmds += doubleArrayOf(1.0, xs[i], ys[i])
+            else if (mode == 2) for (k in i + 1..j) {
+                val p0 = if (k - 2 >= i) k - 2 else k - 1
+                val p1 = k - 1; val p3 = if (k + 1 <= j) k + 1 else k
+                val dx = xs[k] - xs[p1]
+                val d = if (dx > 0) (ys[k] - ys[p1]) / dx else 0.0
+                var m1 = monotoneTangent(xs[p0], ys[p0], xs[p1], ys[p1], xs[k], ys[k]) * tension
+                var m2 = monotoneTangent(xs[p1], ys[p1], xs[k], ys[k], xs[p3], ys[p3]) * tension
+                if (d != 0.0) {
+                    val a = m1 / d; val b = m2 / d; val sq = a * a + b * b
+                    if (sq > 9) { val tau = 3 / sqrt(sq); m1 *= tau; m2 *= tau }
+                }
+                cmds += doubleArrayOf(3.0, xs[p1] + dx / 3, ys[p1] + m1 * dx / 3, xs[k] - dx / 3, ys[k] - m2 * dx / 3, xs[k], ys[k])
+            } else {
+                // SVG: "M p0 Z1 Q p1 Z2 Q p2 … pn" → lineTo Z1, quadTo(p_k, Z_{k+1}), quadTo(pn, pn)
+                fun z(k: Int) = if (mode == 1) doubleArrayOf((xs[k - 1] + xs[k]) / 2, (ys[k - 1] + ys[k]) / 2) else doubleArrayOf(xs[k], ys[k])
+                val z1 = z(i + 1); cmds += doubleArrayOf(1.0, z1[0], z1[1])
+                for (k in i + 1..j) {
+                    val e = if (k < j) z(k + 1) else doubleArrayOf(xs[k], ys[k])
+                    cmds += doubleArrayOf(2.0, xs[k], ys[k], e[0], e[1])
+                }
+            }
+            out += Seg(cmds, xs[i], xs[j])
+            i = j + 1
+        }
+        return out
+    }
+
+    /** Alte Pfadsegmente (bis v0.13, nur Tests/Vergleich). */
     fun pathSegments(xs: DoubleArray, ys: DoubleArray, smoothing: Boolean): DoubleArray {
         val n = xs.size
         if (n == 0) return DoubleArray(0)
@@ -827,23 +983,40 @@ internal object MiniGraphMath {
         return out.toDoubleArray()
     }
 
-    /** Graph.getPoints: [x, y, wert]…; geglättet die Mittelpunkte (Wert = Mittel der Nachbarn). */
-    fun points(xs: DoubleArray, ys: DoubleArray, vs: DoubleArray, smoothing: Boolean): DoubleArray {
+    /** Graph.getPoints (v0.14): [x, y, wert]… ohne Lücken; quadratic: Mittelpunkte zum gültigen Vorgänger, Einzelpunkt selbst. */
+    fun points(xs: DoubleArray, ys: DoubleArray, vs: DoubleArray, quadratic: Boolean): DoubleArray {
         val out = ArrayList<Double>()
-        if (smoothing) for (i in 1 until xs.size) {
-            out += (xs[i - 1] - xs[i]) / 2 + xs[i]; out += (ys[i - 1] - ys[i]) / 2 + ys[i]; out += (vs[i - 1] + vs[i]) / 2
-        } else for (i in xs.indices) { out += xs[i]; out += ys[i]; out += vs[i] }
+        for (i in xs.indices) {
+            if (ys[i].isNaN()) continue
+            if (!quadratic) { out += xs[i]; out += ys[i]; out += vs[i]; continue }
+            val prev = i > 0 && !ys[i - 1].isNaN(); val next = i < xs.size - 1 && !ys[i + 1].isNaN()
+            if (prev) { out += (xs[i - 1] + xs[i]) / 2; out += (ys[i - 1] + ys[i]) / 2; out += (vs[i - 1] + vs[i]) / 2 }
+            else if (!next) { out += xs[i]; out += ys[i]; out += vs[i] }
+        }
         return out.toDoubleArray()
     }
 
-    /** Graph.getBars: je Wert [x, y, breite, höhe, wert]. */
-    fun bars(ys: DoubleArray, vs: DoubleArray, position: Int, total: Int, spacing: Double, width: Double, height: Double, marginY: Double, n: Double): List<DoubleArray> {
-        val xRatio = ((width - spacing) / ceil(n)) / total.coerceAtLeast(1)
-        return ys.indices.map { i -> doubleArrayOf(xRatio * i * total + xRatio * position + spacing, ys[i], xRatio - spacing, height - ys[i] + marginY * 4, vs[i]) }
+    /**
+     * Graph.getBars (v0.14): je Wert [x, y, breite, höhe, wert]; Gruppenbreite aus bar_spacing_group, Balken ab baselineY,
+     * bar_spacing −1 = übereinander.
+     */
+    fun bars(ys: DoubleArray, vs: DoubleArray, position: Int, total: Int, spacing: Double, spacingGroup: Double, width: Double, marginX: Double, baselineY: Double): List<DoubleArray> {
+        val groups = ys.size
+        if (groups == 0) return emptyList()
+        val tot = total.coerceAtLeast(1)
+        val gw = (width - spacingGroup * (groups - 1)) / groups
+        val bw = if (spacing == -1.0) gw else ((gw - spacing * (tot - 1)) / tot).let { if (it <= 0) 1.0 else it }
+        return ys.indices.map { i ->
+            val y = ys[i]
+            val top = if (y.isNaN()) baselineY else min(y, baselineY)
+            val h = if (y.isNaN()) 0.0 else abs(baselineY - y)
+            doubleArrayOf(marginX + (gw + spacingGroup) * i + (if (spacing == -1.0) 0.0 else (bw + spacing) * position), top, bw, h, vs[i])
+        }
     }
 
     /** getBoundary: ohne Vorgabe aus den Daten (leer → bisherige Grenze), fest, oder weich (`~`) mit den Daten. */
-    fun boundary(isMin: Boolean, data: List<Double>, cfg: Bound?, fallback: Double): Double {
+    fun boundary(isMin: Boolean, data0: List<Double>, cfg: Bound?, fallback: Double): Double {
+        val data = data0.filter { !it.isNaN() }
         val ext = if (data.isEmpty()) null else if (isMin) data.min() else data.max()
         if (cfg == null) return ext?.takeIf { !it.isNaN() } ?: fallback
         if (!cfg.soft) return cfg.v
@@ -874,8 +1047,9 @@ internal object MiniGraphMath {
 
     class Extrema(val min: Pt, val max: Pt, val avg: Double)
 
-    /** updateExtrema: erster kleinster/größter Eintrag, einfacher Mittelwert. */
-    fun extrema(h: List<Pt>): Extrema {
+    /** updateExtrema: erster kleinster/größter Eintrag, einfacher Mittelwert; Lücken (NaN) zählen nicht, ohne Zahl null. */
+    fun extrema(h0: List<Pt>): Extrema? {
+        val h = h0.filter { !it.v.isNaN() }.ifEmpty { return null }
         var lo = h[0]; var hi = h[0]
         for (p in h) { if (p.v < lo.v) lo = p; if (p.v > hi.v) hi = p }
         return Extrema(lo, hi, h.sumOf { it.v } / h.size)
@@ -923,8 +1097,8 @@ internal object MiniGraphMath {
         }
     }
 
-    /** computeGradient: (Farbe, Versatz in %) je Schwelle für die Grenzen min/max des Graphen. */
-    fun gradient(th: List<Stop>, min: Double, max: Double, log: Boolean): List<Pair<Int, Double>> {
+    /** computeGradient (v0.14): (Farbe, Versatz in %) je Schwelle; Versatz = y des (auf min/max begrenzten) Werts / Gesamthöhe. */
+    fun gradient(th: List<Stop>, min: Double, max: Double, log: Boolean, height: Double, marginY: Double): List<Pair<Int, Double>> {
         fun l(v: Double) = log10(max(1.0, v))
         val scale = if (log) l(max) - l(min) else max - min
         return th.mapIndexed { i, st ->
@@ -932,7 +1106,8 @@ internal object MiniGraphMath {
             val next = th.getOrNull(i + 1); val prev = th.getOrNull(i - 1)
             if (st.value > max && next != null) color = lerpColor(next.color, st.color, (max - next.value) / (st.value - next.value))
             else if (st.value < min && prev != null) color = lerpColor(prev.color, st.color, (prev.value - min) / (prev.value - st.value))
-            val offset = if (scale <= 0) 0.0 else if (log) (l(max) - l(st.value)) * (100 / scale) else (max - st.value) * (100 / scale)
+            val offset = if (scale.isNaN() || scale <= 0) 0.0
+                else yCoords(doubleArrayOf(st.value.coerceIn(min, max)), min, max, height, marginY, log)[0] / (height + marginY * 4) * 100
             color to offset
         }
     }

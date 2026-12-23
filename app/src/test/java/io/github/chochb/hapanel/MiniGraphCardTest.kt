@@ -44,19 +44,26 @@ class MiniGraphCardTest {
         assertEquals(listOf(30.0), g[23])
     }
 
-    @Test fun groupingDropsBucketsBeyondTheEnd() {
+    @Test fun groupingPutsEntriesAtTheEndIntoTheLastBucket() {
         val end = 1_000_000_000_000L
-        // Alter 0 → Schlüssel = hours × pph = 24, liegt hinter der letzten Gruppe (length = 24) und entfällt
+        // v0.14: Alter 0 → Schlüssel 24 wird auf maxKey 23 begrenzt statt zu entfallen
         val g = M.group(listOf(pt(24.0, 1.0, end), pt(0.0, 9.0, end)), end, 24.0, 1.0)
         assertEquals(listOf(1.0), g[0])
-        assertTrue(g.drop(1).all { it == null })
+        assertEquals(listOf(9.0), g[23])
     }
 
-    @Test fun calcValuesFillsGapsWithLastValueOrZeroForDelta() {
-        val groups = listOf(null, listOf(2.0, 4.0), null, listOf(10.0), null)
-        assertArrayEquals(doubleArrayOf(4.0, 3.0, 4.0, 10.0, 10.0), M.calcValues(groups, "avg"), eps)
-        assertArrayEquals(doubleArrayOf(0.0, 2.0, 0.0, 0.0, 0.0), M.calcValues(groups, "delta"), eps)
-        assertEquals(0, M.calcValues(listOf(null, null), "avg").size)
+    @Test fun calcValuesHasLeftBorderPointCarriesValuesAndKeepsGaps() {
+        val groups = listOf(listOf(5.0), listOf(2.0, 4.0), null, listOf(10.0), null)
+        // Punkt 0 = erster Eintrag von Abschnitt 0, danach je Abschnitt; leer → letzter Wert
+        assertArrayEquals(doubleArrayOf(5.0, 5.0, 3.0, 3.0, 10.0, 10.0), M.calcValues(groups, "avg"), eps)
+        // sum/delta/diff beginnen bei 0 und übernehmen bei leeren Abschnitten den letzten Wert
+        assertArrayEquals(doubleArrayOf(0.0, 0.0, 2.0, 2.0, 0.0, 0.0), M.calcValues(groups, "delta"), eps)
+        // ohne Daten am Anfang: Lücke (NaN) bis zum ersten Wert
+        val v = M.calcValues(listOf(null, listOf(1.0)), "avg")
+        assertTrue(v[0].isNaN() && v[1].isNaN()); assertEquals(1.0, v[2], eps)
+        // unavailable (NaN) im Abschnitt zählt nicht; nur NaN → Lücke
+        assertEquals(4.0, M.aggregate("avg", listOf(Double.NaN, 4.0)), eps)
+        assertTrue(M.aggregate("max", listOf(Double.NaN)).isNaN())
     }
 
     @Test fun pointsPerHourFollowsGroupByAndBarLimit() {
@@ -65,6 +72,11 @@ class MiniGraphCardTest {
         assertEquals(0.5, M.pointsPerHour(0.0, "interval", false, 24.0, 1), eps)
         // 36 h × 1 × 5 = 180 Balken > 96 → 96 / (36 × 5)
         assertEquals(96.0 / 180, M.pointsPerHour(1.0, "interval", true, 36.0, 5), eps)
+        assertEquals(4.0, M.pointsPerHour(1.0, "15min", false, 24.0, 1), eps)
+        assertEquals(1.0 / 168, M.pointsPerHour(1.0, "week", false, 336.0, 1), eps)
+        assertEquals("interval", M.checkGroupBy("week", 100.0))
+        assertEquals("12h", M.checkGroupBy("12h", 36.0))
+        assertEquals("interval", M.checkGroupBy("month", 24.0))
     }
 
     @Test fun endTimeRoundsUpForHourAndDate() {
@@ -73,6 +85,10 @@ class MiniGraphCardTest {
         assertEquals(now, M.endTime(now, "interval", tz))
         assertEquals(1_700_002_800_000L, M.endTime(now, "hour", tz))   // 23:00
         assertEquals(1_700_006_400_000L, M.endTime(now, "date", tz))   // 2023-11-15T00:00Z
+        assertEquals(1_700_006_400_000L, M.endTime(now, "12h", tz))    // nach 12 Uhr → Mitternacht
+        assertEquals(1_700_001_000_000L, M.endTime(now, "30min", tz))  // 22:30
+        assertEquals(1_700_001_000_000L, M.endTime(now, "15min", tz))  // 22:15:23 → ceil((15+1)/15)·15 = 22:30
+        assertEquals(1_700_438_400_000L, M.endTime(now, "week", tz))   // Dienstag → Montag 2023-11-20T00:00Z
     }
 
     @Test fun boundsAutoFixedSoftAndMinRange() {
@@ -100,9 +116,44 @@ class MiniGraphCardTest {
     }
 
     @Test fun xCoordinatesSpreadOverWidth() {
-        assertArrayEquals(doubleArrayOf(0.0, 250.0, 500.0), M.xCoords(3, 500.0, 0.0, 3.0), eps)
-        // hours × pph = 1 → Division durch 0 → Breite
-        assertArrayEquals(doubleArrayOf(5.0), M.xCoords(1, 490.0, 5.0, 1.0), eps)
+        // v0.14: Breite / Anzahl Abschnitte, ein Punkt mehr als Abschnitte
+        assertArrayEquals(doubleArrayOf(0.0, 250.0, 500.0), M.xCoords(3, 500.0, 0.0, 2.0), eps)
+        assertArrayEquals(doubleArrayOf(5.0, 495.0), M.xCoords(2, 490.0, 5.0, 1.0), eps)
+    }
+
+    @Test fun lineSegmentsSplitAtGapsAndSmoothCubic() {
+        val xs = doubleArrayOf(0.0, 10.0, 20.0, 30.0, 40.0); val ys = doubleArrayOf(0.0, 10.0, Double.NaN, 5.0, 5.0)
+        val segs = M.lineSegments(xs, ys, 2, 0.9)
+        assertEquals(2, segs.size)
+        assertEquals(0.0, segs[0].firstX, eps); assertEquals(10.0, segs[0].lastX, eps)
+        // Rand: Tangenten 0 → Kontrollpunkte waagerecht auf Drittel
+        assertArrayEquals(doubleArrayOf(3.0, 10.0 / 3, 0.0, 20.0 / 3, 10.0, 10.0, 10.0), segs[0].cmds[1], eps)
+        // Einzelpunkt-Abschnitt: moveTo + lineTo
+        val single = M.lineSegments(doubleArrayOf(0.0, 10.0, 20.0), doubleArrayOf(Double.NaN, 4.0, Double.NaN), 2, 0.9)
+        assertEquals(1, single.size); assertEquals(1.0, single[0].cmds[1][0], eps)
+        // monoton steigend: harmonische Tangente, mit tension skaliert
+        val m = M.monotoneTangent(0.0, 0.0, 10.0, 10.0, 20.0, 30.0)
+        assertTrue(m > 1.0 && m < 2.0)
+        // quadratic: M p0, L Mitte, Q(p1 → Mitte), Q(p2 → p2)
+        val q = M.lineSegments(doubleArrayOf(0.0, 10.0, 20.0), doubleArrayOf(0.0, 10.0, 0.0), 1, 0.9)[0].cmds
+        assertArrayEquals(doubleArrayOf(1.0, 5.0, 5.0), q[1], eps)
+        assertArrayEquals(doubleArrayOf(2.0, 10.0, 10.0, 15.0, 5.0), q[2], eps)
+        assertArrayEquals(doubleArrayOf(2.0, 20.0, 0.0, 20.0, 0.0), q[3], eps)
+    }
+
+    @Test fun baselineMovesToEdgesInsideMargins() {
+        assertEquals(100.0, M.baselineY(null, 0.0, 10.0, 80.0, 5.0, false), eps)
+        assertEquals(50.0, M.baselineY(5.0, 0.0, 10.0, 80.0, 5.0, false), eps)
+        assertEquals(0.0, M.baselineY(20.0, 0.0, 10.0, 80.0, 5.0, false), eps)
+        assertEquals(100.0, M.baselineY(-5.0, 0.0, 10.0, 80.0, 5.0, false), eps)
+    }
+
+    @Test fun relaxedStateMapLabels() {
+        val map = listOf(JSONObject().put("value", 1000).put("label", "Danger").put("tolerance", 5),
+            JSONObject().put("min", 0).put("max", 10).put("label", "Low"))
+        assertEquals("Danger", M.relaxedLabel(map, 1003.0))
+        assertEquals("Low", M.relaxedLabel(map, 9.9))
+        assertNull(M.relaxedLabel(map, 10.0))
     }
 
     @Test fun smoothingUsesMidpointsAsSegmentEnds() {
@@ -116,13 +167,17 @@ class MiniGraphCardTest {
         assertArrayEquals(doubleArrayOf(5.0, 5.0, 2.0, 15.0, 5.0, 4.0), pts, eps)
     }
 
-    @Test fun barsSplitSlotsPerEntity() {
-        val b = M.bars(doubleArrayOf(10.0, 20.0), doubleArrayOf(1.0, 2.0), 1, 2, 4.0, 500.0, 80.0, 5.0, 2.0)
-        val xr = (496.0 / 2) / 2
-        assertEquals(xr * 0 * 2 + xr * 1 + 4.0, b[0][0], eps)
-        assertEquals(xr - 4.0, b[0][2], eps)
-        assertEquals(80.0 - 10.0 + 20.0, b[0][3], eps)
-        assertEquals(xr * 1 * 2 + xr + 4.0, b[1][0], eps)
+    @Test fun barsSplitGroupsPerEntity() {
+        // 2 Gruppen, 2 Entitäten, bar_spacing 4, bar_spacing_group 4, Breite 490, Rand 5, Grundlinie unten (100)
+        val b = M.bars(doubleArrayOf(10.0, 20.0), doubleArrayOf(1.0, 2.0), 1, 2, 4.0, 4.0, 490.0, 5.0, 100.0)
+        val gw = (490.0 - 4.0) / 2; val bw = (gw - 4.0) / 2
+        assertEquals(5.0 + bw + 4.0, b[0][0], eps)
+        assertEquals(bw, b[0][2], eps)
+        assertEquals(10.0, b[0][1], eps); assertEquals(90.0, b[0][3], eps)
+        assertEquals(5.0 + gw + 4.0 + bw + 4.0, b[1][0], eps)
+        // Grundlinie in der Mitte: Wert darunter wächst nach unten
+        val d = M.bars(doubleArrayOf(70.0), doubleArrayOf(-1.0), 0, 1, -1.0, 4.0, 490.0, 5.0, 50.0)
+        assertEquals(50.0, d[0][1], eps); assertEquals(20.0, d[0][3], eps); assertEquals(490.0, d[0][2], eps)
     }
 
     @Test fun thresholdInterpolationAndColors() {
@@ -150,8 +205,9 @@ class MiniGraphCardTest {
     @Test fun gradientOffsetsFollowBounds() {
         val red = 0xFFFF0000.toInt(); val blue = 0xFF0000FF.toInt()
         val th = M.computeThresholds(listOf(MiniGraphMath.Stop(0.0, blue), MiniGraphMath.Stop(10.0, red)), false)
-        val g = M.gradient(th, 0.0, 10.0, false)
-        assertEquals(0.0, g[0].second, eps); assertEquals(100.0, g[1].second, eps)
+        // v0.14: y des Werts / Gesamthöhe (Höhe 80 + 4 × Rand 5)
+        val g = M.gradient(th, 0.0, 10.0, false, 80.0, 5.0)
+        assertEquals(10.0, g[0].second, eps); assertEquals(90.0, g[1].second, eps)
         assertArrayEquals(floatArrayOf(0f, 0.5f, 1f), M.clampOffsets(listOf(-20.0, 50.0, 140.0)), 1e-6f)
     }
 
@@ -169,7 +225,8 @@ class MiniGraphCardTest {
         val h = mutableListOf(MiniGraphMath.Pt(1, 1.0), MiniGraphMath.Pt(2, 2.0), MiniGraphMath.Pt(5, 3.0))
         M.trim(h, 3)
         assertEquals(listOf(2L, 5L), h.map { it.t })
-        val ex = M.extrema(h)
+        val ex = M.extrema(h)!!
+        assertNull(M.extrema(listOf(MiniGraphMath.Pt(1, Double.NaN))))
         assertEquals(2.0, ex.min.v, eps); assertEquals(3.0, ex.max.v, eps); assertEquals(2.5, ex.avg, eps)
     }
 

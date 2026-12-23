@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.1b9
+
+Beta. Card compatibility.
+
+- **Mini Graph Card follows mini-graph-card v0.14.0**: lines with smoothing (default for numeric sensors) are now drawn as the monotone cubic curve of v0.14 with `tension` (default 0.9) instead of the older quadratic curve; `smoothing: quadratic` keeps the old look. The graph uses one point more than before (left border point from the value before the time window), and `unavailable` or non-numeric values leave a gap instead of being skipped.
+- **New options**: `y_axis` (`primary`/`secondary` with `lower_bound`, `upper_bound`, `min_bound_range`, `decimals`; the old `lower_bound`, `upper_bound_secondary` … keys still work), `state_map` as an object (`map`, `keep_values` with `value`/`tolerance`/`min`/`max`), `baseline`, `bar_spacing_group`, `line_style` (dash pattern), `group_by` `week`/`12h`/`30min`/`15min`. Color thresholds sit where v0.14 puts them (graph margins included).
+- Not yet supported: static value lines, `y_axis.zero_position`/`invert`, `datetime_format`, `time_zone`, per-entity or per-axis `state_map`.
+
 ## 3.4.1b7
 
 Beta. Bug fix and diagnostics.
