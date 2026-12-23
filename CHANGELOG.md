@@ -3,6 +3,32 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.1
+
+Stable release of 3.4.1b1–3.4.1b9. Works with integration 3.1.2 and later; integration 3.2.1 is recommended (voice timers, button LEDs and the diagnostic values of 3.4 need 3.2.0).
+
+### New features
+
+- **Mini Graph Card follows mini-graph-card v0.14.0** (#81): smoothed lines are drawn as the monotone cubic curve of v0.14 with `tension` (default 0.9); `smoothing: quadratic` keeps the old look. The graph has a left border point (value before the time window), and `unavailable` or non-numeric values leave a gap instead of being skipped. New options: `y_axis` (`primary`/`secondary` with `lower_bound`, `upper_bound`, `min_bound_range`, `decimals`; the old keys still work), `state_map` as an object (`map`, `keep_values` with `value`/`tolerance`/`min`/`max`), `baseline`, `bar_spacing_group`, `line_style` (dash pattern) and `group_by` `week`/`12h`/`30min`/`15min`. Color thresholds sit where v0.14 puts them. Not yet supported: static value lines, `y_axis.zero_position`/`invert`, `datetime_format`, `time_zone`, per-entity or per-axis `state_map`.
+- **Diagnostics**: new probe intent (`--ei probe <seconds>`) reports frames, layout passes and the areas of screensaver and notification parts; it is used by the automated interplay check.
+
+### Improvements
+
+- **"Music playing" screensaver and live badges**: with live badges shown in the screensaver, the music view now moves its clock/weather and content below the badges (the cover gets smaller if needed) instead of lying under them, like the regular screensaver fields.
+- **Screensaver fields and burn-in protection**: the room below the live badges now includes the burn-in shift, so the clock no longer slides under a badge a minute later.
+- **Fogged glass calmer**: no grain and only two drops; their trails (wiped path and droplet beads) fog up again within seconds instead of piling up for hours, which looked like a grid on the Wall Display XL and raised the CPU load. The drifting veils behind are denser.
+
+### Optimisations
+
+- **Less redrawing while a notification is open**: the pulsing glow bar at the top edge drew every frame, so an open notification kept the display at about 40 frames per second and more than one CPU core busy (Wall Display XL). It now runs at 10 frames per second on the shared idle beat and pauses under the screensaver.
+- **Music screensaver redraws less**: texts, time and progress bar change only when their value changes (before, every player update and every second caused a new layout, about 7 times per second).
+- **Music screensaver with cover background**: the moving weather underneath pauses (1 frame per second instead of 30) while the cover background hides it completely.
+
+### Bug fixes
+
+- **Wall Display X2: input 1 with Shelly firmware 2.8.7** (HA-Panel-Integration#60): firmware 2.8.7 reports the SW input as a different key, so HA Panel never saw it. Input 1, "Input 1 press" and input gestures work again; older firmware is unchanged.
+- **Screensaver playback row shows title and cover again**: when all playback rows were hidden at screensaver start, a starting player stayed invisible or the row kept its old size (only the first word, no cover).
+
 ## 3.4.1b9
 
 Beta. Card compatibility.
