@@ -284,7 +284,11 @@ class MainActivity : Activity(), HaClient.Listener {
     }
 
     private val screenOn = object : android.content.BroadcastReceiver() {
-        override fun onReceive(c: android.content.Context?, i: Intent?) { Screen.screenTurnedOn(); handler.postDelayed({ warmUp() }, 800) }
+        override fun onReceive(c: android.content.Context?, i: Intent?) {
+            Screen.screenTurnedOn()
+            client?.probe()  // ab 3.4.2b2: halb offene Verbindung nach dem Schlaf sofort erkennen
+            handler.postDelayed({ warmUp() }, 800)
+        }
     }
 
     /** ab 2.48b2: onCreate handed over to the original home and finished before anything was set up. */

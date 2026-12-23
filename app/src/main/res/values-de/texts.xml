@@ -169,6 +169,7 @@
     <string name="approve_wait" formatted="false">"Wartet auf Freigabe in Home Assistant (Einstellungen → Reparaturen)"</string>
     <string name="conn_lost" formatted="false">"Verbindung zu HA getrennt"</string>
     <string name="conn_silent" formatted="false">"keine Daten seit %1$d s"</string>
+    <string name="conn_probe" formatted="false">"keine Antwort %1$d s nach dem Aufwecken"</string>
     <string name="conn_no_token" formatted="false">"kein gültiger Zugang"</string>
     <string name="conn_error" formatted="false">"Fehler: %1$s"</string>
     <string name="conn_retry" formatted="false">"%1$s – neu in %2$d s"</string>

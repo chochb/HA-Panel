@@ -169,6 +169,7 @@
     <string name="approve_wait" formatted="false">"Wachten op goedkeuring in Home Assistant (Instellingen → Reparaties)"</string>
     <string name="conn_lost" formatted="false">"Verbinding met HA verbroken"</string>
     <string name="conn_silent" formatted="false">"geen gegevens sinds %1$d s"</string>
+    <string name="conn_probe" formatted="false">"geen antwoord %1$d s na het wekken"</string>
     <string name="conn_no_token" formatted="false">"geen geldige toegang"</string>
     <string name="conn_error" formatted="false">"Fout: %1$s"</string>
     <string name="conn_retry" formatted="false">"%1$s – nieuwe poging over %2$d s"</string>

@@ -169,6 +169,7 @@
     <string name="approve_wait" formatted="false">"Oczekiwanie na zatwierdzenie w Home Assistant (Ustawienia → Naprawy)"</string>
     <string name="conn_lost" formatted="false">"Utracono połączenie z HA"</string>
     <string name="conn_silent" formatted="false">"brak danych od %1$d s"</string>
+    <string name="conn_probe" formatted="false">"brak odpowiedzi %1$d s po wybudzeniu"</string>
     <string name="conn_no_token" formatted="false">"brak ważnego dostępu"</string>
     <string name="conn_error" formatted="false">"Błąd: %1$s"</string>
     <string name="conn_retry" formatted="false">"%1$s – ponowna próba za %2$d s"</string>

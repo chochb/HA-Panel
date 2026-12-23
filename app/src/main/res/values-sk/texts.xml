@@ -169,6 +169,7 @@
     <string name="approve_wait" formatted="false">"Čaká sa na schválenie v Home Assistant (Nastavenia → Opravy)"</string>
     <string name="conn_lost" formatted="false">"Spojenie s HA sa prerušilo"</string>
     <string name="conn_silent" formatted="false">"žiadne údaje %1$d s"</string>
+    <string name="conn_probe" formatted="false">"žiadna odpoveď %1$d s po prebudení"</string>
     <string name="conn_no_token" formatted="false">"žiadny platný prístup"</string>
     <string name="conn_error" formatted="false">"Chyba: %1$s"</string>
     <string name="conn_retry" formatted="false">"%1$s – nový pokus o %2$d s"</string>

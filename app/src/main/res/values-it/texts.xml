@@ -169,6 +169,7 @@
     <string name="approve_wait" formatted="false">"In attesa di approvazione in Home Assistant (Impostazioni → Riparazioni)"</string>
     <string name="conn_lost" formatted="false">"Connessione a HA persa"</string>
     <string name="conn_silent" formatted="false">"nessun dato da %1$d s"</string>
+    <string name="conn_probe" formatted="false">"nessuna risposta %1$d s dopo il risveglio"</string>
     <string name="conn_no_token" formatted="false">"nessun accesso valido"</string>
     <string name="conn_error" formatted="false">"Errore: %1$s"</string>
     <string name="conn_retry" formatted="false">"%1$s – nuovo tentativo tra %2$d s"</string>

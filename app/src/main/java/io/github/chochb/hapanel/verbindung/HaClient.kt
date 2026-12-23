@@ -48,6 +48,12 @@ class HaClient(
         // der Leitung wartet; nach dem Neuaufbau wurde alles erneut geladen → Schleife über 2–3 min. Jetzt [watchdog]:
         // tot erst, wenn [SILENT_MS] lang gar nichts ankommt (jede Nachricht zählt).
         .connectTimeout(10, TimeUnit.SECONDS)
+        // ab 3.4.2b2: Zeitlimits statt OkHttp-Standard 10 s. Die gelten auch nach dem Upgrade auf WebSocket: für jedes
+        // Schreiben und für den Rumpf eines Frames (nur das Warten auf den nächsten Frame ist frei). Am X2i hängt das WLAN
+        // nach dem Aufwecken oft 10–20 s; die 10 s brachen die Verbindung dann ab („Fehler: timeout“, 98× in einer Woche am
+        // Bad) und alles wurde neu geladen. Echte tote Verbindungen erkennen [watchdog] (75 s Stille) und [probe] (6 s).
+        .writeTimeout(IO_TIMEOUT_S, TimeUnit.SECONDS)
+        .readTimeout(IO_TIMEOUT_S, TimeUnit.SECONDS)
         .build()
     private var ws: WebSocket? = null
     /** Letzte empfangene Nachricht (Empfangs-Thread), für [watchdog]. */
@@ -67,6 +73,31 @@ class HaClient(
         }
     }
     private var nextId = 1
+
+    /** ab 3.4.2b2: Stand von [lastRx] beim Start von [probe]; -1 = keine Prüfung offen. */
+    private var probeRx = -1L
+    private val probeCheck = Runnable {
+        val s = ws
+        val since = probeRx
+        probeRx = -1L
+        if (s == null || since < 0 || lastRx != since) return@Runnable
+        // nichts angekommen, auch kein pong: Verbindung ist tot (halb offen nach dem Schlaf) → sofort neu statt nach 75 s
+        ws = null; s.cancel()
+        backoffMs = 1000L
+        dropped(I18n.s(R.string.conn_probe, PROBE_MS / 1000))
+    }
+
+    /**
+     * ab 3.4.2b2: Verbindung beim Einschalten des Bildschirms prüfen. Ein ping geht raus; kommt binnen [PROBE_MS]
+     * gar nichts zurück, wird gleich neu verbunden. Bis dahin bleiben die alten Werte stehen.
+     */
+    fun probe() {
+        val s = ws ?: return
+        if (!authOk || probeRx >= 0) return
+        probeRx = lastRx
+        s.send(JSONObject().put("id", nextId++).put("type", "ping").toString())
+        main.removeCallbacks(probeCheck); main.postDelayed(probeCheck, PROBE_MS)
+    }
 
     /** ab 3.0rc1: Dienstaufrufe über die Integration („hapanel/device/call_service“), damit HA im Logbuch und unter
      *  „Was ist passiert“ das Display nennt; null = noch unbekannt, false = Integration zu alt (dann direkt call_service). */
@@ -180,6 +211,7 @@ class HaClient(
     private fun dropped(why: String) {
         ws = null
         main.removeCallbacks(watchdog)
+        main.removeCallbacks(probeCheck); probeRx = -1L
         failPending(callbacks, "connection_lost")  // ab HA-Panel#70
         if (stopped) return
         listener.onConnection(I18n.s(R.string.conn_retry, why, backoffMs / 1000), false)
@@ -252,6 +284,10 @@ class HaClient(
                         // ab 3.3.6b5 (HA-Panel#69): erste Meldung des Abos enthält alle vorhandenen Entitäten – fehlende sind HA unbekannt
                         if (!entitiesComplete) {
                             entitiesComplete = true
+                            // ab 3.4.2b2: stehen gelassene Werte von Entitäten, die HA nicht mehr kennt, entfernen
+                            val first = EntityEvent.parse(ev).adds.keys
+                            val stale = subscribedIds.filterTo(HashSet()) { it !in first && states.remove(it) != null }
+                            if (stale.isNotEmpty()) listener.onChanged(stale)
                             val gone = subscribedIds.filterTo(HashSet()) { states[it] == null && real[it] == null }
                             if (gone.isNotEmpty()) listener.onChanged(gone)
                         }
@@ -383,7 +419,11 @@ class HaClient(
             s.send(JSONObject().put("id", nextId++).put("type", "unsubscribe_events")
                 .put("subscription", entitySubId).toString())
         }
-        states.clear(); real.clear(); preds.clear(); predCalls.clear()
+        // ab 3.4.2b2: letzte Werte stehen lassen, bis die erste Meldung des neuen Abos sie ersetzt. Bisher wurde hier
+        // geleert – nach dem Aufwecken (Abo ruhte im Schlaf) zeigten Kacheln dann keine Werte, solange das WLAN hing.
+        // Vorwegnahmen enden: ihr echter Zustand wird wieder der angezeigte.
+        for ((id, r) in real) states[id] = r
+        real.clear(); preds.clear(); predCalls.clear()
         subscribedIds = EntityIds.filter(ids).toHashSet(); entitiesComplete = false
         entitySubId = nextId++
         s.send(JSONObject().put("id", entitySubId).put("type", "subscribe_entities")
@@ -557,5 +597,7 @@ class HaClient(
         /** HA-Ping alle 20 s; als getrennt gilt die Verbindung erst nach 75 s ohne jede Nachricht. */
         const val PING_MS = 20_000L
         const val SILENT_MS = 75_000L
+        const val PROBE_MS = 6_000L
+        const val IO_TIMEOUT_S = 60L
     }
 }

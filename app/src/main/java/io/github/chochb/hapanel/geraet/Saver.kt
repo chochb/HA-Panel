@@ -1121,8 +1121,15 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
     private var shownUrl: String? = null
     private var kenBurns: android.animation.Animator? = null
 
+    /** ab 3.4.2b2: Fehlversuche des aktuellen Bildes in Folge; die ersten [PHOTO_RETRIES] werden nach 5 s wiederholt. */
+    private var photoFails = 0
+    private val PHOTO_RETRIES = 3
+    /** ab 3.4.2b2: nächster Aufruf soll nach Ladefehler sofort ein Bild laden (nicht auf Auslöser warten). */
+    private var photoRetry = false
+
     private fun showPhoto() {
         handler.removeCallbacks(nextPhoto)
+        val retry = photoRetry; photoRetry = false
         val a = act ?: return
         val iv = photo ?: return
         if (photos.isEmpty()) return
@@ -1134,7 +1141,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         val timer = ents || changeTimer()
         val watch = !ents && (changePhase() || changeWeather())
         val key = if (watch) triggerKey(a) else ""
-        if (!ents && shownUrl != null && !forceNew) {
+        if (!ents && shownUrl != null && !forceNew && !retry) {
             val due = timer && now - lastChange >= every - 500
             val fired = watch && key != lastKey
             if (!due && !fired) {
@@ -1166,7 +1173,16 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
             Images.load(u, next, size, useCache = false) { ok ->
                 // ab 2.48b1: Schoner inzwischen geschlossen/neu aufgebaut – Ergebnis gehört zu alten Bildebenen, verwerfen
                 if (next !== photo && next !== photoNext) return@load
-                if (!ok) { AppLog.add("Bildschirmschoner: Bild nicht ladbar"); if (mode == "off") handler.postDelayed(nextPhoto, 30_000L); return@load }
+                // ab 3.4.2b2: nach dem Aufwecken hängt das WLAN am X2i oft 10–60 s – bisher blieb der Schoner dann ohne Bild,
+                // bis der nächste Auslöser kam (bei Wechsel nach Zeit/Tageszeit/Wetter gar kein neuer Versuch). Jetzt erneut versuchen.
+                if (!ok) {
+                    photoFails++
+                    AppLog.add("Bildschirmschoner: Bild nicht ladbar (Versuch $photoFails)")
+                    photoRetry = true
+                    handler.postDelayed(nextPhoto, if (photoFails <= PHOTO_RETRIES) 5_000L else 30_000L)
+                    return@load
+                }
+                photoFails = 0
                 shownUrl = url
                 if (history.lastOrNull() != url) { history.add(url); if (history.size > 20) history.removeAt(0) }
                 scrim?.measure(next)
