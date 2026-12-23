@@ -20,6 +20,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.Executors
@@ -261,8 +262,10 @@ object BtProxy {
         executor.execute {
             var ss: ServerSocket? = null
             try {
-                ss = ServerSocket(PORT, 1, InetAddress.getByName("0.0.0.0")).apply { reuseAddress = true }
+                // reuseAddress vor bind (sonst wirkungslos: Port nach Neustart der App noch in TIME_WAIT)
+                ss = ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(InetAddress.getByName("0.0.0.0"), PORT), 1) }
                 server = ss
+                bindFails = 0
                 if (enabled) status = "wartet"
                 registerNsd()
                 while (running && !ss.isClosed) {
@@ -281,6 +284,21 @@ object BtProxy {
                 if (server === ss) { server = null; unregisterNsd() }
                 runCatching { ss?.close() }
             }
+            // Port belegt (z. B. von einer anderen App) oder Server abgebrochen: später erneut, solange gewünscht
+            if (running) retryServer()
+        }
+    }
+
+    @Volatile private var bindFails = 0
+
+    /** Server erneut starten (10 s, dann bis 60 s Abstand), solange er gewünscht ist und keiner läuft. */
+    private fun retryServer() {
+        val delay = minOf(60L, 10L * (1 shl minOf(bindFails, 3)))
+        bindFails++
+        runCatching {
+            scheduler.schedule({
+                synchronized(this) { if (running && server == null) startServer() }
+            }, delay, TimeUnit.SECONDS)
         }
     }
 
