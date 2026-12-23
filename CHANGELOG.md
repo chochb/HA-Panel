@@ -3,6 +3,18 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.2b4
+
+Use with integration 3.2.2b3.
+
+### Improvements
+
+- **Pop-ups close by themselves**: pop-ups of HA Panel (tap in the screensaver, live badges, HOMEii Music Flow, card of a notification) now close after 60 s without touch by default, so they no longer stay on top of the screensaver. More-info opened from the screensaver closes the same way; more-info opened in the dashboard stays open as in Home Assistant. *Dashboard › Pop-ups › Close automatically* = 0 keeps them open.
+
+### Bugfixes
+
+- **ESPHome device missing after start**: when another app still held port 6053 as HA Panel started, the ESPHome server (voice and Bluetooth proxy) stayed off until the app was restarted. It now tries again after 10 s, then up to every 60 s.
+
 ## 3.4.2b3
 
 Voice over ESPHome needs integration 3.2.2b1; with older integrations voice works as before.
