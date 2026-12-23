@@ -57,6 +57,8 @@ object CardRegistry {
         GrafitCardType, GrafitColumnsType,
         // ab 3.2b6 (#49): Alarmo (nielsfaber/alarmo-card)
         AlarmoCard,
+        // ab 3.4.2b5: eigene Karte „Termine & To-dos“ (Web-Teil in der Integration)
+        AgendaCard,
     ) + M3Cards.ALL // ab 2.41: M3 Cards (j0sp0r/m3-cards)
 
     private val byType: Map<String, CardType> = buildMap {

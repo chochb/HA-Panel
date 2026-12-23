@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.2b5
+
+Use with integration 3.2.2b4.
+
+### New features
+
+- **Events & to-dos card** (`custom:hapanel-agenda-card`): drawn natively. Events and to-dos appear from a set time before their start or due time and disappear a set time after the end; a line like `[show -1d +2h]` in the description overrides that per entry. Tap the box to tick off a to-do. The card only redraws when the next entry appears or disappears, and hides itself when nothing is due.
+
 ## 3.4.2b4
 
 Use with integration 3.2.2b3.
