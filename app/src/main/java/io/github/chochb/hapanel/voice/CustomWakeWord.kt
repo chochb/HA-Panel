@@ -78,7 +78,7 @@ object CustomWakeWord {
         loading = url
         Thread({
             val st = try {
-                Status(url, true, download(ctx, url), "")
+                Status(url, true, download(ctx, url, "custom"), "")
             } catch (e: Exception) {
                 Status(url, false, "", (e.message ?: e.javaClass.simpleName).take(300))
             }
@@ -118,8 +118,8 @@ object CustomWakeWord {
         return out.toByteArray()
     }
 
-    /** Manifest + Modell holen, prüfen, ablegen; liefert den Namen des Worts. */
-    private fun download(ctx: Context, url: String): String {
+    /** Manifest + Modell holen, prüfen, als [name].json/.tflite ablegen; liefert den Namen des Worts. [sha256]: Prüfsumme des Modells (ESPHome). */
+    private fun download(ctx: Context, url: String, name: String, sha256: String = ""): String {
         val full = if (url.startsWith("http")) url else {
             if (Images.baseUrl.isEmpty()) throw IllegalStateException("not connected to Home Assistant")
             Images.baseUrl.trimEnd('/') + "/" + url.trimStart('/')
@@ -132,8 +132,9 @@ object CustomWakeWord {
         val modelName = j.optString("model")
         val modelUrl = base.resolve(modelName)?.toString() ?: throw IllegalArgumentException("invalid model address \"$modelName\"")
         val bytes = get(modelUrl, MAX_MODEL)
+        if (sha256.isNotEmpty() && sha256(bytes) != sha256) throw IllegalArgumentException("model checksum does not match")
         val d = dir(ctx)
-        val tmpModel = File(d, "custom.tflite.part")
+        val tmpModel = File(d, "$name.tflite.part")
         tmpModel.writeBytes(bytes)
         try {
             WakeWord.check(tmpModel)
@@ -141,14 +142,55 @@ object CustomWakeWord {
             tmpModel.delete()
             throw IllegalArgumentException("model not usable: ${e.message ?: e.javaClass.simpleName}")
         }
-        j.put("model", "custom.tflite")
+        j.put("model", "$name.tflite")
         j.put("micro", m)
-        val tmpJson = File(d, "custom.json.part")
+        if (sha256.isNotEmpty()) j.put("sha256", sha256)
+        val tmpJson = File(d, "$name.json.part")
         tmpJson.writeText(j.toString())
-        if (!tmpModel.renameTo(modelFile(ctx)) || !tmpJson.renameTo(manifestFile(ctx))) throw IllegalStateException("cannot save model")
-        urlFile(ctx).writeText(url)
+        if (!tmpModel.renameTo(File(d, "$name.tflite")) || !tmpJson.renameTo(File(d, "$name.json"))) throw IllegalStateException("cannot save model")
+        if (name == "custom") urlFile(ctx).writeText(url)
         return j.optString("wake_word").trim().ifEmpty { "Custom" }.take(60)
     }
+
+    // ---- ab 3.4.2b2: eigene Wörter aus HA über ESPHome (/config/custom_wake_words), je Kennung eigene Dateien ----
+
+    private val extLoading = java.util.Collections.synchronizedSet(HashSet<String>())
+    private val extFailed = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    private fun extName(id: String) = "x_" + id.removePrefix(EspVoice.EXT).replace(Regex("[^A-Za-z0-9_-]"), "_").take(60)
+    fun extModel(ctx: Context, id: String) = File(dir(ctx), extName(id) + ".tflite")
+
+    /** Manifest eines eigenen ESPHome-Worts, nur wenn geladen und (falls HA sie kennt) mit passender Prüfsumme. */
+    fun extManifest(ctx: Context, id: String): JSONObject? {
+        val j = runCatching { JSONObject(File(dir(ctx), extName(id) + ".json").readText()) }.getOrNull() ?: return null
+        if (!extModel(ctx, id).exists()) return null
+        val want = EspVoice.externals[id.removePrefix(EspVoice.EXT)]?.hash ?: ""
+        return j.takeIf { want.isEmpty() || it.optString("sha256") == want }
+    }
+
+    fun extReady(ctx: Context, id: String) = extManifest(ctx, id) != null
+
+    /** Eigenes Wort aus HA laden (Hintergrund), falls noch nicht da oder geändert; danach [loaded] (Hintergrundthread). */
+    fun ensureExternal(ctx: Context, e: EspVoice.External, loaded: () -> Unit) {
+        val id = EspVoice.EXT + e.id
+        if (extReady(ctx, id) || e.url.isEmpty() || !extLoading.add(id)) return
+        val failed = extFailed[id]
+        if (failed != null && SystemClock.elapsedRealtime() - failed < RETRY_MS) { extLoading.remove(id); return }
+        Thread({
+            try {
+                val name = download(ctx, e.url, extName(id), e.hash)
+                extFailed.remove(id)
+                AppLog.add("Aktivwort aus HA: $name geladen")
+                loaded()
+            } catch (x: Exception) {
+                extFailed[id] = SystemClock.elapsedRealtime()
+                AppLog.add("Aktivwort aus HA: ${e.name} lädt nicht – ${x.message ?: x.javaClass.simpleName}")
+            } finally { extLoading.remove(id) }
+        }, "hapanel-wakeword").also { it.isDaemon = true }.start()
+    }
+
+    internal fun sha256(b: ByteArray): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
 
     /** Manifest wie ESPHome micro_wake_word v2 prüfen; liefert den Abschnitt „micro“. */
     internal fun checkManifest(j: JSONObject): JSONObject {

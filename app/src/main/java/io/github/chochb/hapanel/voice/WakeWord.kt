@@ -139,6 +139,18 @@ class WakeWord private constructor(private val ctx: Context, val id: String, pri
                     w.getOrNull()?.let { return it }
                 }
             }
+            // ab 3.4.2b2: eigenes Wort aus HA (ESPHome), Kennung „x:…“
+            if (id.startsWith(EspVoice.EXT)) {
+                CustomWakeWord.extManifest(ctx, id)?.let { j ->
+                    val w = runCatching {
+                        val m = j.getJSONObject("micro")
+                        WakeWord(ctx, id, j.optString("model"), cutoff(m.optDouble("probability_cutoff", 0.97).toFloat(), sensitivity),
+                            m.optInt("sliding_window_size", 5).coerceAtLeast(1), CustomWakeWord.extModel(ctx, id)).also { it.open() }
+                    }
+                    w.exceptionOrNull()?.let { AppLog.add("Aktivwort aus HA lässt sich nicht öffnen: ${it.message}") }
+                    w.getOrNull()?.let { return it }
+                }
+            }
             val name = if (id in IDS) id else IDS[0]
             val j = JSONObject(ctx.assets.open("wakewords/$name.json").bufferedReader().use { it.readText() })
             val m = j.getJSONObject("micro")

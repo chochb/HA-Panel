@@ -21,11 +21,24 @@ private var endUrl: String? = null
 private var runEnded = false
 /** ab 3.2b5: Aktivwort der laufenden Unterhaltung (Rückfragen bleiben beim selben Assistenten, Ton und Farbe). */
 private var sessionWake: String? = null
+/** ab 3.4.2b2: laufende Sitzung geht über die ESPHome-API (HA-Satellit des ESPHome-Geräts) statt über die Integration. */
+private var viaEsp = false
 
 internal fun MainActivity.setupVoice() {
     Voice.onWake = { ww -> voiceStart(ww) }
-    Voice.onAudio = { b -> sendVoice("audio", JSONObject().put("data", Base64.encodeToString(b, Base64.NO_WRAP))) }
+    Voice.onAudio = { b -> if (viaEsp) EspVoice.audio(b) else sendVoice("audio", JSONObject().put("data", Base64.encodeToString(b, Base64.NO_WRAP))) }
     Voice.onStreamTimeout = { sendVoice("end") }
+    // ab 3.4.2b2: Sprache über die ESPHome-API (Ereignisse im selben Format wie voice_event/voice_announce/voice_timer)
+    EspVoice.onEvent = { name, data ->
+        if (viaEsp && session.isNotEmpty()) {
+            if (name == "disconnected") onVoiceEvent(JSONObject().put("session", session).put("event", "error")
+                .put("data", JSONObject().put("code", "disconnected").put("message", "Home Assistant disconnected")))
+            else onVoiceEvent(JSONObject().put("session", session).put("event", name).put("data", data))
+        }
+    }
+    EspVoice.onAnnounce = { ev -> onVoiceAnnounce(ev) }
+    EspVoice.onTimer = { ev -> VoiceTimers.onEvent(this, ev) }
+    EspVoice.onChange = { reportBtProxy() }
     // ab 3.3.9b3 (Int#59): Ladestand des eigenen Aktivworts an die Integration (Name in der Auswahl, Reparatur)
     CustomWakeWord.onStatus = { st -> reportVoiceCustom(st) }
     Voice.start(applicationContext)
@@ -48,6 +61,12 @@ private fun MainActivity.reportVoiceCustom(st: CustomWakeWord.Status) {
 }
 
 private fun MainActivity.sendVoice(op: String, extra: JSONObject = JSONObject()): Boolean {
+    if (viaEsp) return when (op) {
+        "start" -> EspVoice.start(sessionWake, extra.optBoolean("follow_up"), Voice.espAudio)
+        "end" -> { EspVoice.end(); true }
+        "done" -> { EspVoice.finished(); true }
+        else -> false
+    }
     val c = client ?: return false
     if (!connected || deviceId.isEmpty()) return false
     extra.put("type", "hapanel/device/voice").put("device_id", deviceId).put("op", op)
@@ -60,14 +79,15 @@ private fun MainActivity.sendVoice(op: String, extra: JSONObject = JSONObject())
 private fun MainActivity.voiceStart(wakeWord: String?, followUp: Boolean = false) {
     stopPlayer()
     sessionWake = if (followUp) sessionWake else wakeWord
-    if (!connected) { notify(I18n.s(R.string.voice_no_connection), 4000); Voice.idle(); VoiceOverlay.hide(); return }
+    viaEsp = EspVoice.active
+    if (!connected && !viaEsp) { notify(I18n.s(R.string.voice_no_connection), 4000); Voice.idle(); VoiceOverlay.hide(); return }
     session = UUID.randomUUID().toString()
     keepTalking = false
     answered = false
     streaming = false; intentDone = false; streamDone = false; endUrl = null; runEnded = false
     Screen.setOn(true, "voice")
     Voice.beep(sessionWake)
-    if (!sendVoice("start", JSONObject().apply { sessionWake?.let { put("wake_word", it) } })) { Voice.idle(); return }
+    if (!sendVoice("start", JSONObject().apply { sessionWake?.let { put("wake_word", it) }; if (followUp) put("follow_up", true) })) { Voice.idle(); return }
     Voice.beginStream()
     // ab 3.2b3 (HA-Panel#48): optischer Hinweis (Leuchtrand/Blase), die Blase ersetzt die Hinweiszeile
     VoiceOverlay.show(this, VoiceOverlay.Phase.LISTEN, I18n.s(R.string.voice_listening), color = Voice.colorFor(sessionWake))
@@ -128,6 +148,8 @@ internal fun MainActivity.onVoiceEvent(ev: JSONObject) {
 }
 
 private fun MainActivity.voiceAfter() {
+    // ESPHome: Antwort fertig gespielt (HA: tts_response_finished, wie Voice PE nach der Wiedergabe)
+    if (viaEsp && answered) EspVoice.finished()
     if (keepTalking) { keepTalking = false; voiceStart(null, followUp = true) } else { session = ""; Voice.idle(); VoiceOverlay.hide(1200) }
 }
 
@@ -139,7 +161,7 @@ internal fun MainActivity.onVoiceAnnounce(ev: JSONObject) {
     Screen.setOn(true, "voice")
     ev.optString("text").takeIf { it.isNotEmpty() && it != "null" }?.let { notify(it, 15_000, false) }
     play(urls) {
-        sendVoice("done")
+        if (ev.optBoolean("esphome")) EspVoice.finished() else sendVoice("done")
         if (listen) voiceStart(null) else Voice.idle()
     }
 }

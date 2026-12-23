@@ -35,6 +35,8 @@ object Voice {
     var toneVolume2 = 100; private set
     var color2 = 0xFFA46BFF.toInt(); private set
     var sensitivity = 50; private set
+    /** ab 3.4.2b2: Mikrofon-Aufbereitung aus voice_config für VoiceAssistantRequest.audio_settings. */
+    @Volatile var espAudio = EspVoice.Audio(0, 0, 1f); private set
     /** ab 3.3.9b3 (Int#59): Manifest-URL des eigenen Aktivworts („custom“), leer = keins. */
     @Volatile var customUrl = ""; private set
     var sound = true; private set
@@ -109,7 +111,8 @@ object Voice {
         VoiceOverlay.color = VoiceOverlay.parseColor(c.optString("color", "#4fa3ff"))
         prefs()?.edit()?.putString("visual", VoiceOverlay.mode)?.putString("color", c.optString("color", "#4fa3ff"))?.apply()
         // ab 3.2b5: zweites Aktivwort (ältere Integration schickt nichts → bleibt aus)
-        wakeWord2 = c.optString("wake_word_2", "off").takeIf { (it in WakeWord.IDS || it == CustomWakeWord.ID) && it != wakeWordId } ?: "off"
+        // ab 3.4.2b2: im ESPHome-Modus schickt die Integration keine Wörter (Auswahl am ESPHome-Gerät) → bleiben
+        if (c.has("wake_word_2")) wakeWord2 = c.optString("wake_word_2", "off").takeIf { (it in WakeWord.IDS || it == CustomWakeWord.ID) && it != wakeWordId } ?: "off"
         // ab 3.3.9b3 (Int#59): eigenes Aktivwort (ältere Integration schickt keine URL → „custom“ fällt auf eingebaut zurück)
         customUrl = c.optString("custom_url", "").trim().takeIf { it != "null" } ?: ""
         prefs()?.edit()?.putString("custom_url", customUrl)?.apply()
@@ -122,8 +125,34 @@ object Voice {
             ?.putInt("tone_volume_2", toneVolume2)?.putString("color_2", c.optString("color_2", "#a46bff"))?.apply()
         prefs()?.edit()?.putBoolean("enabled", enabled)?.putString("wake_word", wakeWordId)?.putInt("sensitivity", sensitivity)
             ?.putBoolean("sound", sound)?.putString("tone", tone)?.putInt("tone_volume", toneVolume)?.apply()
+        // ab 3.4.2b2: Mikrofon-Aufbereitung für die ESPHome-Sitzung (HA wendet sie an, wie bei Voice PE)
+        espAudio = EspVoice.Audio(listOf("off", "low", "medium", "high", "max").indexOf(c.optString("noise_suppression", "off")).coerceAtLeast(0),
+            c.optInt("auto_gain", 0).coerceIn(0, 31), c.optInt("mic_volume", 100).coerceIn(100, 1000) / 100f)
         reload = true
         apply()
+    }
+
+    /** ab 3.4.2b2: Aktivwörter aus HA (Auswahl „Aktivierungswort“ am ESPHome-Gerät). Bisherige Plätze bleiben, wenn möglich. */
+    fun setActive(w1: String, w2: String) {
+        var a = w1; var b = w2
+        if (b == wakeWordId || a == wakeWord2 && a != "off") { a = w2; b = w1 }  // nur Reihenfolge getauscht → Plätze (Ton, Farbe) halten
+        if (a == "off") { a = b; b = "off" }
+        if (a == "off" || (a == wakeWordId && b == wakeWord2)) return
+        wakeWordId = a; wakeWord2 = if (b == a) "off" else b
+        prefs()?.edit()?.putString("wake_word", wakeWordId)?.putString("wake_word_2", wakeWord2)?.apply()
+        externalsChanged()
+        reload = true
+        main.post { onChange?.invoke() }
+    }
+
+    /** ab 3.4.2b2: HA hat eigene Wörter angeboten – gewählte laden (Hintergrund), danach Detektoren neu aufbauen. */
+    fun externalsChanged() {
+        val ctx = app ?: return
+        for (id in listOf(wakeWordId, wakeWord2)) {
+            if (!id.startsWith(EspVoice.EXT)) continue
+            val e = EspVoice.externals[id.removePrefix(EspVoice.EXT)] ?: continue
+            CustomWakeWord.ensureExternal(ctx, e) { reload = true }
+        }
     }
 
     fun permitted(): Boolean = app?.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -134,6 +163,8 @@ object Voice {
     fun pause(on: Boolean) { if (paused != on) { paused = on; apply() } }
 
     fun apply() {
+        // ab 3.4.2b2: Sprache über die ESPHome-API – Server des Displays läuft, solange der Sprachassistent an ist
+        app?.let { BtProxy.setVoice(it, enabled) }
         val want = enabled && !paused && MelFrontend.loaded && permitted()
         problem = when {
             !enabled -> null
@@ -233,7 +264,8 @@ object Voice {
 
     /** ab 3.2b5: Detektor des zweiten Aktivworts (null = aus). */
     private fun loadSecond(ctx: Context, main: String): WakeWord? =
-        wakeWord2.takeIf { it != main && (it in WakeWord.IDS || (it == CustomWakeWord.ID && CustomWakeWord.ready(ctx, customUrl))) }
+        wakeWord2.takeIf { it != main && (it in WakeWord.IDS || (it == CustomWakeWord.ID && CustomWakeWord.ready(ctx, customUrl)) ||
+            (it.startsWith(EspVoice.EXT) && CustomWakeWord.extReady(ctx, it))) }
             ?.let { WakeWord.load(ctx, it, sensitivity2) }?.let { w -> if (w.id == main) { w.close(); null } else w }
 
     @SuppressLint("MissingPermission")

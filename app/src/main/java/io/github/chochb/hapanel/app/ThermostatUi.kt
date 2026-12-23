@@ -20,6 +20,8 @@ internal fun MainActivity.setupThermostat() {
     LocalThermostat.start(applicationContext)
     // ab 2.13 (HP-095): Bluetooth-Proxy mit gespeicherter Einstellung starten; Zustandswechsel an die Integration
     BtProxy.onStatus = { handler.post { reportBtProxy() } }
+    // ab 3.4.2b2: Schalter „Bluetooth proxy“ am ESPHome-Gerät → Integration übernimmt ihn als Einstellung
+    BtProxy.onSwitch = { on -> handler.post { reportBtProxy(want = on) } }
     BtProxy.start(applicationContext)
     LocalThermostat.haTemp = { haValue(LocalThermostat.sensorEntity) }
     LocalThermostat.haHumidity = { haHumidity() }

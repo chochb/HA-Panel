@@ -67,6 +67,17 @@ object BtProxy {
     private const val MSG_BT_CONNECTIONS_FREE_RESPONSE = 81
     private const val MSG_UNSUBSCRIBE_BLE = 87
     private const val MSG_BLE_RAW_AD_RESPONSE = 93
+    // ab 3.4.2b1: Entitäten (Schalter Bluetooth-Proxy), Fähigkeiten, Einrichtungs-Assistent, Sprache
+    private const val MSG_LIST_SWITCH = 17
+    private const val MSG_SUBSCRIBE_STATES = 20
+    private const val MSG_SWITCH_STATE = 26
+    private const val MSG_SWITCH_COMMAND = 33
+    private const val MSG_CAPABILITIES_REQUEST = 149
+    private const val MSG_CAPABILITIES_RESPONSE = 150
+    private const val MSG_WIZARD_REQUEST = 156
+    private const val MSG_WIZARD_RESPONSE = 157
+    /** Schlüssel des Schalters „Bluetooth proxy“ (fixed32, beliebig aber fest). */
+    internal const val KEY_BT_SWITCH = 0x48504254  // "HPBT"
 
     /** BluetoothProxyFeature: PASSIVE_SCAN (1) | RAW_ADVERTISEMENTS (32). */
     private const val FEATURES = 1 or 32
@@ -74,6 +85,7 @@ object BtProxy {
     /** ältere HA lesen statt der Merkmale nur diese Version (1 = passiv) */
     private const val LEGACY_VERSION = 1
     private const val ESPHOME_VERSION = "2026.5.1"
+    private const val API_MINOR = 15
 
     private const val WATCHDOG_MS = 15_000L
     private const val SILENT_RESTART_MS = 45_000L
@@ -88,7 +100,14 @@ object BtProxy {
     private const val MAX_FRAME = 256 * 1024
     private val SENTINEL = ByteArray(0)
 
+    /** Bluetooth-Proxy gewünscht (Einstellung der Integration bzw. Schalter am ESPHome-Gerät). */
     @Volatile var enabled = false; private set
+    /** ab 3.4.2b1: Sprache über die ESPHome-API (Sprachassistent an) – der Server läuft dann auch ohne Bluetooth-Proxy. */
+    @Volatile var voice = false; private set
+    @Volatile private var running = false
+    private val serverWanted get() = enabled || voice
+    /** ab 3.4.2b1: Schalter am ESPHome-Gerät umgelegt (beliebiger Thread) – App meldet den Wunsch an die Integration. */
+    @Volatile var onSwitch: ((Boolean) -> Unit)? = null
     @Volatile var name = "hapanel"; private set
     @Volatile private var friendly = "HA Panel"
     @Volatile private var mac = ""
@@ -136,6 +155,30 @@ object BtProxy {
 
     fun state(): JSONObject = JSONObject().put("enabled", enabled).put("status", status).put("port", PORT)
         .put("ads", adCount.get()).put("client", clientAddr ?: JSONObject.NULL).put("name", name)
+        .put("server", running).put("voice", voice).put("voice_client", EspVoice.subscribed)
+
+    /** ab 3.4.2b1: Sprachassistent an/aus – ESPHome-Server danach starten bzw. (ohne Bluetooth-Proxy) beenden. */
+    fun setVoice(ctx: Context, on: Boolean) {
+        if (app == null) app = ctx.applicationContext
+        if (voice == on) return
+        voice = on
+        synchronized(this) { reconcile(false) }
+        // HA liest die Sprachfunktionen beim Verbinden: neu verbinden lassen
+        session.get()?.close("Sprache ${if (on) "an" else "aus"}")
+    }
+
+    /** Schalter „Bluetooth proxy“ am ESPHome-Gerät (HA): lokal sofort, Integration übernimmt es als Einstellung. */
+    private fun switchFromHa(on: Boolean) {
+        synchronized(this) {
+            if (enabled == on) return@synchronized
+            val p = prefs()?.getString("config", null)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: JSONObject()
+            p.put("enabled", on)
+            prefs()?.edit()?.putString("config", p.toString())?.apply()
+            setBt(on)
+        }
+        AppLog.add("BT-Proxy: Schalter in HA ${if (on) "an" else "aus"}")
+        onSwitch?.invoke(on)
+    }
 
     @Synchronized private fun apply(c: JSONObject, save: Boolean) {
         val want = c.optBoolean("enabled")
@@ -145,30 +188,48 @@ object BtProxy {
         if (save) prefs()?.edit()?.putString("config", c.toString())?.apply()
         val renamed = newName != name || newFriendly != friendly || newMac != mac
         name = newName; friendly = newFriendly; mac = newMac
-        if (want && enabled && renamed) { AppLog.add("BT-Proxy: neuer Name $name"); stopAll(); enabled = false }
+        if (renamed && running) AppLog.add("ESPHome: neuer Name $name")
+        setBt(want, restart = renamed)
+    }
+
+    /** Bluetooth-Proxy an/aus; Server nach Bedarf (Bluetooth-Proxy oder Sprache). Aufruf mit Sperre. */
+    private fun setBt(want: Boolean, restart: Boolean = false) {
         if (want && !enabled) {
             enabled = true
             AppLog.add("BT-Proxy: ein ($name, Port $PORT)")
             registerBtReceiver()
-            startServer()
             if (watchdog == null) watchdog = scheduler.scheduleWithFixedDelay({ runWatchdog() }, WATCHDOG_MS, WATCHDOG_MS, TimeUnit.MILLISECONDS)
+            // HA hatte die Werbepakete schon abonniert (Schalter am ESPHome-Gerät): gleich suchen
+            session.get()?.takeIf { it.bleWanted }?.let { startScan(it) }
+            status = if (session.get() != null) "verbunden" else "wartet"
         } else if (!want && enabled) {
             enabled = false
             AppLog.add("BT-Proxy: aus")
-            stopAll()
+            watchdog?.cancel(false); watchdog = null
+            idleStop?.cancel(false); idleStop = null
+            stopScan()
+            btReceiver?.let { r -> runCatching { app?.unregisterReceiver(r) } }; btReceiver = null
+            status = "aus"
         }
+        reconcile(restart)
+        // Schalterstand an HA (ESPHome-Gerät)
+        session.get()?.sendSwitchState()
     }
 
-    private fun stopAll() {
-        watchdog?.cancel(false); watchdog = null
-        synchronized(this) { idleStop?.cancel(false); idleStop = null }
-        stopScan()
+    /** Server starten/beenden je nach Bedarf. Aufruf mit Sperre. */
+    private fun reconcile(restart: Boolean) {
+        if (running && (restart || !serverWanted)) stopServer()
+        if (serverWanted && !running) { running = true; startServer() }
+    }
+
+    private fun stopServer() {
+        running = false
         session.getAndSet(null)?.close("aus")
         try { server?.close() } catch (_: IOException) {}
         server = null
         unregisterNsd()
-        btReceiver?.let { r -> runCatching { app?.unregisterReceiver(r) } }; btReceiver = null
-        status = "aus"; clientAddr = null
+        clientAddr = null
+        if (!enabled) status = "aus"
     }
 
     /** ESPHome-Gerätename: Kleinbuchstaben, Ziffern, Bindestrich (wie hostname), höchstens 31 Zeichen. */
@@ -201,10 +262,10 @@ object BtProxy {
             try {
                 ss = ServerSocket(PORT, 1, InetAddress.getByName("0.0.0.0")).apply { reuseAddress = true }
                 server = ss
-                status = "wartet"
+                if (enabled) status = "wartet"
                 registerNsd()
-                while (enabled && !ss.isClosed) {
-                    val client = try { ss.accept() } catch (e: IOException) { if (!enabled || ss.isClosed) break; continue }
+                while (running && !ss.isClosed) {
+                    val client = try { ss.accept() } catch (e: IOException) { if (!running || ss.isClosed) break; continue }
                     runCatching { client.keepAlive = true; client.tcpNoDelay = true }
                     Log.i(TAG, "HA verbunden von ${client.inetAddress}")
                     session.getAndSet(null)?.close("neue Verbindung")
@@ -214,7 +275,7 @@ object BtProxy {
                     executor.execute { s.run() }
                 }
             } catch (e: IOException) {
-                if (enabled) { status = "Port $PORT belegt (${e.message})"; AppLog.add("BT-Proxy: Server-Fehler ${e.message}") }
+                if (running) { if (enabled) status = "Port $PORT belegt (${e.message})"; AppLog.add("ESPHome: Server-Fehler ${e.message}") }
             } finally {
                 if (server === ss) { server = null; unregisterNsd() }
                 runCatching { ss?.close() }
@@ -231,7 +292,7 @@ object BtProxy {
                 setAttribute("friendly_name", friendly)
                 setAttribute("platform", "Android")
                 setAttribute("board", "hapanel")
-                setAttribute("project_name", "HA Panel.Bluetooth-Proxy")
+                setAttribute("project_name", "HA Panel.Display")
                 setAttribute("network", "wifi")
                 macPlain()?.let { setAttribute("mac", it) }
             }
@@ -333,10 +394,13 @@ object BtProxy {
 
     // ---------------------------------------------------------------- Sitzung
 
-    private class Session(val socket: Socket) {
+    internal class Session(val socket: Socket) {
         val out = LinkedBlockingQueue<ByteArray>(2000)
         val closed = AtomicBoolean(false)
         @Volatile var raw = false
+        /** HA hat Werbepakete abonniert (auch bei ausgeschaltetem Bluetooth-Proxy, dann ohne Suche). */
+        @Volatile var bleWanted = false
+        @Volatile var statesWanted = false
         @Volatile var lastActivity = System.currentTimeMillis()
         @Volatile var pingSent = 0L
         private var pingTask: ScheduledFuture<*>? = null
@@ -350,10 +414,10 @@ object BtProxy {
             pingTask = scheduler.scheduleWithFixedDelay({ ping() }, 30, 30, TimeUnit.SECONDS)
             if (closed.get()) pingTask?.cancel(false)
             clientAddr = socket.inetAddress?.hostAddress
-            status = "verbunden"
+            if (enabled) status = "verbunden"
             try {
                 val inp = socket.getInputStream()
-                while (!closed.get() && enabled) {
+                while (!closed.get() && running) {
                     val (type, payload) = readFrame(inp) ?: break
                     lastActivity = System.currentTimeMillis(); pingSent = 0
                     handle(type, payload)
@@ -362,8 +426,10 @@ object BtProxy {
                 if (!closed.get()) Log.i(TAG, "HA getrennt: ${e.message}")
             } finally {
                 close("Ende")
+                EspVoice.disconnected(this)
                 if (session.compareAndSet(this, null)) {
-                    if (enabled) { status = "wartet"; clientAddr = null }
+                    clientAddr = null
+                    if (enabled) status = "wartet"
                     // Suche läuft für das nächste Verbinden weiter, endet aber ohne HA nach 2 min
                     scanTarget.compareAndSet(this, null)
                     synchronized(BtProxy) {
@@ -396,13 +462,21 @@ object BtProxy {
             when (type) {
                 MSG_HELLO_REQUEST -> send(MSG_HELLO_RESPONSE, hello())
                 MSG_CONNECT_REQUEST -> send(MSG_CONNECT_RESPONSE, ByteArray(0))
-                MSG_LIST_ENTITIES_REQUEST -> send(MSG_LIST_ENTITIES_DONE, ByteArray(0))
+                MSG_LIST_ENTITIES_REQUEST -> { send(MSG_LIST_SWITCH, btSwitchInfo()); send(MSG_LIST_ENTITIES_DONE, ByteArray(0)) }
                 MSG_DEVICE_INFO_REQUEST -> send(MSG_DEVICE_INFO_RESPONSE, deviceInfo())
+                MSG_CAPABILITIES_REQUEST -> send(MSG_CAPABILITIES_RESPONSE, capabilities())
+                MSG_WIZARD_REQUEST -> send(MSG_WIZARD_RESPONSE, ByteArrayOutputStream().also { o -> Proto.bytes(o, 1, Proto.zstdRaw(wizardJson())) }.toByteArray())
+                MSG_SUBSCRIBE_STATES -> { statesWanted = true; sendSwitchState() }
+                MSG_SWITCH_COMMAND -> {
+                    val f = Proto.fields(payload)
+                    if (f.firstOrNull { it.field == 1 }?.num?.toInt() == KEY_BT_SWITCH) switchFromHa(f.firstOrNull { it.field == 2 }?.bool ?: false)
+                }
                 MSG_SUBSCRIBE_BLE -> {
                     if (Proto.varintField(payload, 1) and SUBSCRIPTION_RAW.toLong() != 0L) enableRaw()
-                    startScan(this)
+                    bleWanted = true
+                    if (enabled) startScan(this)
                 }
-                MSG_UNSUBSCRIBE_BLE -> stopScan()
+                MSG_UNSUBSCRIBE_BLE -> { bleWanted = false; stopScan() }
                 MSG_PING_REQUEST -> send(MSG_PING_RESPONSE, ByteArray(0))
                 MSG_PING_RESPONSE -> pingSent = 0
                 MSG_DISCONNECT_REQUEST -> { send(MSG_DISCONNECT_RESPONSE, ByteArray(0)); close("HA trennt") }
@@ -414,8 +488,13 @@ object BtProxy {
                 }
                 MSG_SUBSCRIBE_BT_CONNECTIONS_FREE -> send(MSG_BT_CONNECTIONS_FREE_RESPONSE,
                     ByteArrayOutputStream().also { o -> Proto.varint(o, 1, 0); Proto.varint(o, 2, 0) }.toByteArray())
-                else -> {}  // Zustände, Zeit u. a.: ohne Entitäten nichts zu tun
+                else -> if (!EspVoice.handle(this, type, payload)) {}  // Zeit u. a.: nichts zu tun
             }
+        }
+
+        fun sendSwitchState() {
+            if (!statesWanted) return
+            send(MSG_SWITCH_STATE, ByteArrayOutputStream().also { o -> Proto.fixed32(o, 1, KEY_BT_SWITCH); Proto.bool(o, 2, enabled) }.toByteArray())
         }
 
         private fun enableRaw() {
@@ -459,15 +538,16 @@ object BtProxy {
         }
     }
 
-    private fun hello(): ByteArray = ByteArrayOutputStream().also { o ->
-        Proto.varint(o, 1, 1); Proto.varint(o, 2, 10)
+    // ab 3.4.2b1 API 1.15: HA fragt die Fähigkeiten (DeviceCapabilitiesRequest) und den Einrichtungs-Assistenten ab
+    internal fun hello(): ByteArray = ByteArrayOutputStream().also { o ->
+        Proto.varint(o, 1, 1); Proto.varint(o, 2, API_MINOR)
         Proto.string(o, 3, "HA Panel ${BuildConfigLite.VERSION}")
         Proto.string(o, 4, name)
     }.toByteArray()
 
     /** DeviceInfoResponse (api.proto): name 2, mac 3, esphome_version 4, model 6, legacy_bluetooth_proxy_version 11,
      *  manufacturer 12, friendly_name 13, bluetooth_proxy_feature_flags 15, bluetooth_mac_address 18. */
-    private fun deviceInfo(): ByteArray = ByteArrayOutputStream().also { o ->
+    internal fun deviceInfo(): ByteArray = ByteArrayOutputStream().also { o ->
         val m = macColon()
         Proto.string(o, 2, name)
         if (m.isNotEmpty()) Proto.string(o, 3, m)
@@ -478,8 +558,48 @@ object BtProxy {
         Proto.string(o, 12, "HA Panel")
         Proto.string(o, 13, friendly)
         Proto.varint(o, 15, FEATURES.toLong())
+        // ab 3.4.2b1: Sprachfunktionen (voice_assistant_feature_flags 17), nur mit eingeschaltetem Sprachassistenten
+        if (voice) Proto.varint(o, 17, EspVoice.FEATURES.toLong())
         if (m.isNotEmpty()) Proto.string(o, 18, m)
     }.toByteArray()
+
+    /** DeviceCapabilitiesResponse: bluetooth_proxy 1 {feature_flags 1, mac_address 2}, voice_assistant 2 {feature_flags 1},
+     *  wizard 5 {configured 1}. Bluetooth-Proxy immer als vorhanden (der Schalter in der Karte „Einrichten“ schaltet ihn). */
+    internal fun capabilities(): ByteArray = ByteArrayOutputStream().also { o ->
+        Proto.message(o, 1) { b -> Proto.varint(b, 1, FEATURES.toLong()); Proto.string(b, 2, macColon()) }
+        if (voice) Proto.message(o, 2) { b -> Proto.varint(b, 1, EspVoice.FEATURES.toLong()) }
+        Proto.message(o, 5) { b -> Proto.bool(b, 1, true) }
+    }.toByteArray()
+
+    /** ListEntitiesSwitchResponse: object_id 1, key 2, name 3, icon 5, entity_category 8 (1 = Konfiguration). */
+    internal fun btSwitchInfo(): ByteArray = ByteArrayOutputStream().also { o ->
+        Proto.string(o, 1, "bluetooth_proxy")
+        Proto.fixed32(o, 2, KEY_BT_SWITCH)
+        Proto.string(o, 3, "Bluetooth proxy")
+        Proto.string(o, 5, "mdi:bluetooth")
+        Proto.varint(o, 8, 1)
+    }.toByteArray()
+
+    /** Einrichtungs-Assistent (Version 1): eine Seite mit dem Schalter in der Rolle „ble.enabled“ – damit zeigt HA am
+     *  ESPHome-Gerät die Karte „Einrichten“ mit dem Bluetooth-Proxy. */
+    internal fun wizardJson(): ByteArray = JSONObject()
+        .put("version", 1)
+        .put("pages", org.json.JSONArray().put(JSONObject()
+            .put("title", "Bluetooth proxy")
+            .put("description", "Forward Bluetooth advertisements around the display to Home Assistant.")
+            .put("entities", org.json.JSONArray().put(JSONObject()
+                .put("key", KEY_BT_SWITCH.toLong() and 0xFFFFFFFFL)
+                .put("platform", "switch")
+                .put("description", "Bluetooth proxy")
+                .put("role", "ble.enabled")))))
+        .toString().toByteArray(Charsets.UTF_8)
+
+    /** Nachricht an den verbundenen HA (Sprache); false = keine Verbindung. */
+    internal fun sendToHa(type: Int, payload: ByteArray): Boolean {
+        val s = session.get() ?: return false
+        if (s.closed.get()) return false
+        s.send(type, payload); return true
+    }
 
     /** BluetoothLEAdvertisementResponse: address 1, name 2, rssi 3 (sint32), service_uuids 4, service_data 5, manufacturer_data 6, address_type 7. */
     private fun ad(r: ScanResult): ByteArray? = try {
@@ -539,6 +659,62 @@ internal object Proto {
     fun zigzag(o: ByteArrayOutputStream, field: Int, value: Int) = varint(o, field, ((value shl 1) xor (value shr 31)).toLong() and 0xFFFFFFFFL)
     fun bytes(o: ByteArrayOutputStream, field: Int, data: ByteArray) { raw(o, ((field shl 3) or 2).toLong()); raw(o, data.size.toLong()); o.write(data, 0, data.size) }
     fun string(o: ByteArrayOutputStream, field: Int, s: String) = bytes(o, field, s.toByteArray(Charsets.UTF_8))
+
+    /** fixed32 (Schlüssel der Entitäten, ab 3.4.2b1). */
+    fun fixed32(o: ByteArrayOutputStream, field: Int, value: Int) {
+        raw(o, ((field shl 3) or 5).toLong())
+        for (i in 0 until 4) o.write((value ushr (8 * i)) and 0xFF)
+    }
+    fun float32(o: ByteArrayOutputStream, field: Int, value: Float) = fixed32(o, field, java.lang.Float.floatToIntBits(value))
+    fun bool(o: ByteArrayOutputStream, field: Int, value: Boolean) { if (value) varint(o, field, 1L) }
+    fun message(o: ByteArrayOutputStream, field: Int, build: (ByteArrayOutputStream) -> Unit) =
+        bytes(o, field, ByteArrayOutputStream().also(build).toByteArray())
+
+    /** Ein Feld einer Protobuf-Nachricht: Varint/fixed in [num], Länge-begrenzt in [data]. */
+    class Field(val field: Int, val wire: Int, val num: Long, val data: ByteArray?) {
+        val str: String get() = data?.toString(Charsets.UTF_8) ?: ""
+        val bool: Boolean get() = num != 0L
+        val float: Float get() = java.lang.Float.intBitsToFloat(num.toInt())
+    }
+
+    /** Alle Felder einer Nachricht in Reihenfolge (ab 3.4.2b1, Sprache über ESPHome). Kaputte Nachricht: bis dahin gelesene. */
+    fun fields(p: ByteArray): List<Field> {
+        val out = ArrayList<Field>()
+        var pos = 0
+        fun rv(): Long { var r = 0L; var sh = 0
+            while (true) { if (pos >= p.size) throw IOException("eof"); val b = p[pos++].toInt() and 0xFF
+                r = r or ((b and 0x7F).toLong() shl sh); if (b and 0x80 == 0) return r; sh += 7; if (sh >= 64) throw IOException("overflow") } }
+        fun fixed(n: Int): Long { if (pos + n > p.size) throw IOException("eof"); var r = 0L
+            for (i in 0 until n) r = r or ((p[pos + i].toLong() and 0xFF) shl (8 * i)); pos += n; return r }
+        try {
+            while (pos < p.size) {
+                val tag = rv()
+                val f = (tag ushr 3).toInt(); val w = (tag and 7).toInt()
+                when (w) {
+                    0 -> out += Field(f, w, rv(), null)
+                    1 -> out += Field(f, w, fixed(8), null)
+                    5 -> out += Field(f, w, fixed(4), null)
+                    2 -> { val n = rv().toInt(); if (n < 0 || pos + n > p.size) throw IOException("eof")
+                        out += Field(f, w, 0, p.copyOfRange(pos, pos + n)); pos += n }
+                    else -> return out
+                }
+            }
+        } catch (_: IOException) {}
+        return out
+    }
+
+    /**
+     * zstd-Rahmen mit einem unkomprimierten Block (RFC 8878, Raw_Block): genügt für den Einrichtungs-Assistenten
+     * (DeviceWizardResponse), der „zstd-komprimiertes JSON“ verlangt – ohne zstd-Bibliothek in der App.
+     */
+    fun zstdRaw(data: ByteArray): ByteArray = ByteArrayOutputStream(data.size + 16).also { o ->
+        o.write(byteArrayOf(0x28, 0xB5.toByte(), 0x2F, 0xFD.toByte()))
+        o.write(0xA0)  // Frame_Content_Size 4 Byte, Single_Segment, ohne Prüfsumme/Wörterbuch
+        for (i in 0 until 4) o.write((data.size ushr (8 * i)) and 0xFF)
+        val header = (data.size shl 3) or 1  // Raw_Block (Typ 0), letzter Block
+        for (i in 0 until 3) o.write((header ushr (8 * i)) and 0xFF)
+        o.write(data, 0, data.size)
+    }.toByteArray()
 
     /** BluetoothServiceData: uuid 1, data 3. */
     fun serviceData(uuid: String, data: ByteArray?): ByteArray = ByteArrayOutputStream().also { o ->

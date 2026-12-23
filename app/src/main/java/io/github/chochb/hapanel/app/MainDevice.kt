@@ -278,10 +278,12 @@ internal fun MainActivity.sendHwEvent(source: String, press: String) {
 }
 
 /** Zustand des Bluetooth-Proxys an die Integration (eigene Meldung wie adb; ältere Integration lehnt sie ab). */
-internal fun MainActivity.reportBtProxy() {
+internal fun MainActivity.reportBtProxy(want: Boolean? = null) {
     val c = client ?: return
     if (deviceId.isEmpty() || !registered) return
-    c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("bt_proxy", BtProxy.state())) { _, _ -> }
+    val st = BtProxy.state().put("esphome_voice", EspVoice.state())
+    want?.let { st.put("want", it) }
+    c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("bt_proxy", st)) { _, _ -> }
 }
 
 /** adb-Zustand an die Integration (eigene Meldung: ältere Integration lehnt „adb“ ab, ohne andere Werte zu verlieren). */
