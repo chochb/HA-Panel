@@ -423,11 +423,12 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
                 val lead = text(small * 1.1f * ka, if (it.kind == "event") it.color else fg, "agenda").apply {
                     typeface = Mdi.typeface; setPadding(0, 0, (small * 0.35f * ka).toInt(), 0)
                     text = Mdi.glyph(if (it.kind == "todo") "checkbox-blank-outline" else "circle-medium") ?: "" }
-                val col = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = hg(slot("agenda")) }
-                col.addView(text(small * ka, fg, "agenda").apply { text = it.title; maxLines = 1
+                // Liste immer linksbündig (Symbole untereinander), der Block selbst folgt der Position
+                val col = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.START }
+                col.addView(text(small * ka, fg, "agenda").apply { gravity = Gravity.START; text = it.title; maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END; maxWidth = (minDim * 0.8f).toInt() })
                 AgendaCard.secondary(it, now, HaTime.zone()).ifEmpty { null }?.let { sec ->
-                    col.addView(text(small * 0.75f * ka, if (it.overdue) C.WARNING else dim, "agenda").apply { text = sec; maxLines = 1 })
+                    col.addView(text(small * 0.75f * ka, if (it.overdue) C.WARNING else dim, "agenda").apply { gravity = Gravity.START; text = sec; maxLines = 1 })
                 }
                 row.addView(lead); row.addView(col)
                 row
@@ -607,7 +608,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         box.removeAllViews()
         val make = agendaRow ?: return
         val gap = (minOf(box.resources.displayMetrics.widthPixels, box.resources.displayMetrics.heightPixels) * 0.012f).toInt()
-        for (it in shown) box.addView(make(it, now), LinearLayout.LayoutParams(-2, -2).apply { if (box.childCount > 0) topMargin = gap })
+        for (it in shown) box.addView(make(it, now), LinearLayout.LayoutParams(-1, -2).apply { if (box.childCount > 0) topMargin = gap })
         box.visibility = if (shown.isEmpty()) View.GONE else View.VISIBLE
         content?.post { scrim?.invalidate() }
     }
