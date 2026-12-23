@@ -61,6 +61,14 @@ object MoreInfo {
     private val watching = HashMap<String, Int>()
     private var currentId: String? = null
 
+    /**
+     * ab 3.4.2b4: Mehr-Infos, die ein Tippen im Schoner öffnet (Wetter, Live-Badge, Rückfall von HOMEii), schließen nach
+     * so vielen Sekunden ohne Berührung wie die Pop-ups (Dashboard › Pop-ups › Automatisch schließen, Standard 60 s) –
+     * sonst blieben sie über dem wieder startenden Schoner stehen. Im Dashboard geöffnete Mehr-Infos bleiben wie in HA offen.
+     */
+    private var fromSaverUntil = 0L
+    fun armFromSaver() { fromSaverUntil = android.os.SystemClock.uptimeMillis() + 6000 }
+
     /** ab 2.27 (HP-103): Kameras öffnen das Vollbild (dort „Details“ für diesen Dialog). */
     fun show(p: Panel, id: String) {
         // ab 3.3.6b9 (HP-151): immer der Inhalt von HA (kein Kartenstil „M3“ des Displays mehr)
@@ -82,7 +90,15 @@ object MoreInfo {
             p.client?.watch(id) { if (currentId == id && current != null) showDetails(p, id) }?.takeIf { it >= 0 }?.let { watching[id] = it }
         }
         val own = ArrayList<() -> Unit>()
-        val d = Dialog(ctx)
+        val autoMs = if (android.os.SystemClock.uptimeMillis() < fromSaverUntil) PopupStyle.parse(Screen.popup).autoClose * 1000L else 0L
+        fromSaverUntil = 0L
+        var touched: () -> Unit = {}
+        val d = object : Dialog(ctx) {
+            override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+                if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) touched()
+                return super.dispatchTouchEvent(ev)
+            }
+        }
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val bg = Theme.color(arrayOf("ha-bottom-sheet-surface-background", "ha-dialog-surface-background", "card-background-color", "ha-color-surface-default"), C.DIALOG)
         val dm = ctx.resources.displayMetrics
@@ -164,7 +180,10 @@ object MoreInfo {
             p.act.window?.decorView?.systemUiVisibility?.let { decorView.systemUiVisibility = it }
         }
         d.setCanceledOnTouchOutside(true)
+        val autoClose = Runnable { if (d.isShowing) d.dismiss() }
+        if (autoMs > 0) { touched = { sheet.removeCallbacks(autoClose); sheet.postDelayed(autoClose, autoMs) }; sheet.postDelayed(autoClose, autoMs) }
         d.setOnDismissListener {
+            sheet.removeCallbacks(autoClose)
             own.forEach { it() }; own.clear()
             if (current === d) { current = null; currentId = null }
             // Zusatz-Abo beenden, wenn kein Dialog mehr diese Entität zeigt

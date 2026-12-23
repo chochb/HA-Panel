@@ -9,6 +9,8 @@ class PopupStyleTest {
     @Test fun defaults() {
         val s = PopupStyle.parse(null)
         assertEquals("center", s.position); assertEquals("card", s.color); assertEquals(50, s.dim); assertEquals(true, s.closeOutside)
+        assertEquals(60, s.autoClose)  // ab 3.4.2b4: schließt standardmäßig nach 60 s
+        assertEquals(0, PopupStyle.parse(JSONObject("""{"auto_close": 0}""")).autoClose)  // 0 = nie bleibt möglich
     }
 
     @Test fun clampsAndIgnoresUnknown() {

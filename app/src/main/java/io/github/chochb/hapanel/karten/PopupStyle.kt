@@ -20,7 +20,7 @@ data class PopupStyle(
     val opacity: Int = 100,             // Deckkraft des Pop-ups in %
     val color: String = "card",         // card | theme | #rrggbb
     val closeOutside: Boolean = true,
-    val autoClose: Int = 0,             // s, 0 = aus
+    val autoClose: Int = 60,            // s, 0 = aus (ab 3.4.2b4 Standard 60 s, sonst blieben Pop-ups über dem Schoner offen)
 ) {
     /** Fläche des Pop-ups für die Karte [card] (entity, color). */
     fun fill(p: Panel, card: JSONObject?): Int {
