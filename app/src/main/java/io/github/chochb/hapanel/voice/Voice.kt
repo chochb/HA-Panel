@@ -69,6 +69,9 @@ object Voice {
 
     private fun prefs() = app?.getSharedPreferences("voice", Context.MODE_PRIVATE)
 
+    /** Einstellungen geladen (vorher stehen die Aktivwörter auf dem Standard). */
+    val started: Boolean get() = app != null
+
     fun start(ctx: Context) {
         app = ctx.applicationContext
         prefs()?.let { p ->

@@ -260,6 +260,7 @@ object EspVoice {
 
     /** Stand für die Integration (Konfigseite): verbunden, aktive Wörter, angebotene Wörter. */
     fun state(): JSONObject = JSONObject().put("connected", active)
-        .put("active", JSONArray(activeIds()))
+        // erst nach dem Laden der Einstellungen – sonst hielte die Integration den Standard für das gehörte Wort
+        .put("active", JSONArray(if (Voice.started) activeIds() else emptyList()))
         .put("words", JSONObject().also { w -> NAMES.forEach { (k, v) -> w.put(k, v) }; externals.values.forEach { w.put(it.id, it.name) } })
 }

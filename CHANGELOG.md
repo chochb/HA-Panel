@@ -3,6 +3,15 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.2b3
+
+Voice over ESPHome needs integration 3.2.2b1; with older integrations voice works as before.
+
+### New features
+
+- **Voice assistant via ESPHome**: with the voice assistant on, HA Panel is an ESPHome voice satellite on the display's ESPHome device (the one the Bluetooth proxy uses). Once Home Assistant has added it, wake words, assistants, finished-speaking detection, timers and announcements run the standard ESPHome way, like on Voice PE. Custom wake words from `/config/custom_wake_words/` are downloaded, checked (SHA-256) and used like the built-in ones. Wake word detection, sound, display hint and playback stay on the display; without the ESPHome connection the voice assistant keeps using the integration.
+- **Bluetooth proxy switch and Set up card**: the ESPHome device shows a *Bluetooth proxy* switch and Home Assistant's *Set up* card. The ESPHome server runs while the voice assistant or the Bluetooth proxy is on.
+
 ## 3.4.2b1
 
 Beta. Optimisation.
