@@ -733,7 +733,7 @@ class PowerFlowView(ctx: Context, private val p: Panel, private val card: JSONOb
         }
         for (n in nodes) drawNode(c, n)
         c.restore()
-        if (moving && isShown && windowVisibility == VISIBLE) postInvalidateDelayed(33)
+        if (moving && isShown && windowVisibility == VISIBLE) IdleAnim.redraw(this, 33)
     }
 
     private fun drawNode(c: Canvas, n: Node) {

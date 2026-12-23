@@ -190,7 +190,7 @@ class DistView(ctx: Context) : FrameLayout(ctx) {
         super.dispatchDraw(c)
         if (d != null) drawHomeArcs(c, d)
         // ca. 30 Bilder/s, nur solange sichtbar
-        if (animating && isShown && windowVisibility == VISIBLE) postInvalidateDelayed(33)
+        if (animating && isShown && windowVisibility == VISIBLE) IdleAnim.redraw(this, 33)
     }
 
     /** .lines: unten 0 (mit Batterie 100), Höhe 146 (156), Innenabstand 0 16 16; .flow Breite 100 % − 160 (≤ 340), SVG slice. */

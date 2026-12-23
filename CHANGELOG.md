@@ -3,6 +3,12 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.2b1
+
+Beta. Optimisation.
+
+- **Dashboard rests under the screensaver**: animations that plan their own frames kept drawing while the screensaver covered the dashboard completely, e.g. the wave bar of the M3 Media Card, energy and power flow lines, animated clock-weather icons, the vacuum, nav, alarm, progress and humidifier cards. With the music screensaver on a Wall Display X2 the window was redrawn 42–46 times per second. Covered animations now check only once per second whether they are visible again, like the shared idle beat and the screensaver weather (3.4.1b6).
+
 ## 3.4.1
 
 Stable release of 3.4.1b1–3.4.1b9. Works with integration 3.1.2 and later; integration 3.2.1 is recommended (voice timers, button LEDs and the diagnostic values of 3.4 need 3.2.0).

@@ -60,7 +60,7 @@ object M3EnergyFlowCard : CardType {
                 p.alpha = 255
             }
             c.restore()
-            if (animate && lines.isNotEmpty() && isAttachedToWindow) postInvalidateDelayed(33)
+            if (animate && lines.isNotEmpty() && isAttachedToWindow) IdleAnim.redraw(this, 33)
         }
     }
 

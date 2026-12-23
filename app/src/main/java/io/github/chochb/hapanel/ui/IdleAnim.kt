@@ -52,6 +52,20 @@ object IdleAnim {
         if (!posted) { posted = true; handler.postDelayed(tick, delayToGrid(PERIOD_MS.toDouble())) }
     }
 
+    /**
+     * ab 3.4.2b1: nächstes Bild einer Dauer-Animation, die ihr Neuzeichnen selbst plant (eigene Bildrate). Liegt v ganz
+     * unter dem Schoner (auch dem deckenden Musik-Schoner), nur einmal je Sekunde nachsehen statt weiterzuzeichnen –
+     * vorher zeichneten z. B. die Wellenleiste der M3-Medienkarte oder Energiefluss-Linien darunter mit bis zu 60 Bildern/s.
+     * delayMs 0 = nächstes Bild (postInvalidateOnAnimation).
+     */
+    fun redraw(v: View, delayMs: Long = 0L) {
+        when {
+            covered(v) -> v.postInvalidateDelayed(COVERED_CHECK_MS)
+            delayMs <= 0L -> v.postInvalidateOnAnimation()
+            else -> v.postInvalidateDelayed(delayMs)
+        }
+    }
+
     /** Zeit auf den Takt gerundet (ms): alle Ansichten eines Bildes rechnen mit derselben Zeit. */
     fun now(): Long = SystemClock.uptimeMillis() / PERIOD_MS * PERIOD_MS
 

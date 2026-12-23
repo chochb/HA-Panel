@@ -72,7 +72,7 @@ object M3HumidifierCard : CardType {
             var again = false
             if (abs(amp - targetAmp) > 0.01f) { amp += (targetAmp - amp) * 0.12f; again = true } else amp = targetAmp
             if (targetAmp > 0f && isShown) { phase -= 0.1f; again = true }
-            if (again) postInvalidateOnAnimation()
+            if (again) IdleAnim.redraw(this)
         }
         private fun move(x: Float) { frac = (x / max(1, width)).coerceIn(0f, 1f); onValue(frac, false); invalidate() }
         @SuppressLint("ClickableViewAccessibility")

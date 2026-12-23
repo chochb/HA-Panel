@@ -577,7 +577,8 @@ object M3MediaCard : CardType {
             var again = false
             if (abs(amp - targetAmp) > 0.01f) { amp += (targetAmp - amp) * 0.1f; again = true } else amp = targetAmp
             if (targetAmp > 0f && isShown) { phase -= 0.06f * 2; again = true }
-            if (again) postInvalidateOnAnimation()
+            // ab 3.4.2b1: unter dem deckenden Schoner nur 1 Bild/s (Welle lief dort mit bis zu 60 Bildern/s weiter)
+            if (again) IdleAnim.redraw(this)
         }
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouchEvent(e: MotionEvent): Boolean {

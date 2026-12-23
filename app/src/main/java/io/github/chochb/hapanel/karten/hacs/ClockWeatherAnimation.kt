@@ -236,7 +236,7 @@ internal class CwWeatherScene(private val view: View) {
         }
         if (flash > 0) { fill.alpha = (0.18f * flash * 255).toInt(); c.drawRect(0f, 0f, w, h, fill) }
         c.restore()
-        if (view.isShown) view.postInvalidateDelayed(33)
+        if (view.isShown) IdleAnim.redraw(view, 33)
     }
 
     private val PUFFS = arrayOf(floatArrayOf(-1.3f, 0.25f, 0.65f), floatArrayOf(-0.5f, -0.15f, 0.85f), floatArrayOf(0.4f, -0.3f, 1f), floatArrayOf(1.3f, 0.2f, 0.7f), floatArrayOf(0f, 0.35f, 0.8f))

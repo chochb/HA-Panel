@@ -338,6 +338,6 @@ class M3Bar(ctx: Context) : View(ctx) {
         pnt.color = fill
         val f = frac
         if (f != null) c.drawRoundRect(0f, 0f, width * f, h, r, r, pnt)
-        else { phase = (phase + 0.012f) % 1.3f; val x = (phase - 0.3f) * width; c.drawRoundRect(x, 0f, x + width * 0.3f, h, r, r, pnt); if (isShown) postInvalidateDelayed(16) }
+        else { phase = (phase + 0.012f) % 1.3f; val x = (phase - 0.3f) * width; c.drawRoundRect(x, 0f, x + width * 0.3f, h, r, r, pnt); if (isShown) IdleAnim.redraw(this, 16) }
     }
 }

@@ -547,7 +547,7 @@ private class M3NavMiniTrack(ctx: Context) : View(ctx) {
             var x = d; path.moveTo(x, mid + a * kotlin.math.sin(x * k + phase))
             while (x < px - d) { x = kotlin.math.min(px - d, x + 2f); path.lineTo(x, mid + a * kotlin.math.sin(x * k + phase)) }
             c.drawPath(path, pt)
-            if (moving && isShown) { phase -= (2 * Math.PI / 72).toFloat(); postInvalidateOnAnimation() }
+            if (moving && isShown) { phase -= (2 * Math.PI / 72).toFloat(); IdleAnim.redraw(this) }
         } else { bar.color = fill; c.drawRoundRect(0f, mid - 1.5f * d, px, mid + 1.5f * d, 2 * d, 2 * d, bar) }
     }
 }

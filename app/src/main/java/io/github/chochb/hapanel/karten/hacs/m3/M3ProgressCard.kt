@@ -156,7 +156,7 @@ object M3ProgressCard : CardType {
             var again = indet && animate
             if (abs(amp - targetAmp) > 0.01f) { amp += (targetAmp - amp) * 0.12f; again = true } else amp = targetAmp
             if (animate && wavy) { phase -= 0.09f; again = true }
-            if (again && isShown) postInvalidateOnAnimation()
+            if (again && isShown) IdleAnim.redraw(this)
         }
     }
 }
