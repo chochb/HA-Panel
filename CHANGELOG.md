@@ -9,7 +9,11 @@ Use with integration 3.2.2b5.
 
 ### New features
 
-- **Events & to-dos on the screensaver**: calendar events and to-dos as their own screensaver content, with symbol, title and time. Same display rules as the card: from *Show before* the start or due time until *Show after* the end, `[show …]` per entry, overdue first. The block hides itself when nothing is due and only redraws when an entry appears or disappears (plus midnight).
+- **Events & to-dos on the screensaver**: calendar events and to-dos as their own screensaver content, with symbol, title and time. Each entry shows from *Show before* the start or due time until *Show after* the end, `[show …]` per entry, overdue first. The block hides itself when nothing is due and only redraws when an entry appears or disappears (plus midnight).
+
+### Changes
+
+- The dashboard card *Events & to-dos* (`custom:hapanel-agenda-card`) from 3.4.2b5 is removed again: events and to-dos belong on the screensaver.
 
 ## 3.4.2b5
 

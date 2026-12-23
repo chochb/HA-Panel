@@ -100,12 +100,12 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         return null
     }
     private val watches = mutableListOf<Int>()
-    // ab 3.4.2b6: Termine & To-dos im Schoner (agenda_*), Regeln und Daten wie die Karte (AgendaCard)
+    // ab 3.4.2b6: Termine & To-dos im Schoner (agenda_*), Regeln und Daten wie die Karte (Agenda)
     private var agendaBox: LinearLayout? = null
-    private var agendaC: AgendaCard.Cfg? = null
-    private var agendaRow: ((AgendaCard.Item, Long) -> View)? = null
-    private val agendaEvents = HashMap<String, List<AgendaCard.Item>>()
-    private val agendaTodos = HashMap<String, List<AgendaCard.Item>>()
+    private var agendaC: Agenda.Cfg? = null
+    private var agendaRow: ((Agenda.Item, Long) -> View)? = null
+    private val agendaEvents = HashMap<String, List<Agenda.Item>>()
+    private val agendaTodos = HashMap<String, List<Agenda.Item>>()
     private val agendaSubs = mutableListOf<Int>()
     private var agendaSig: String? = null
     private var agendaDay = 0L
@@ -427,7 +427,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
                 val col = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.START }
                 col.addView(text(small * ka, fg, "agenda").apply { gravity = Gravity.START; text = it.title; maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END; maxWidth = (minDim * 0.8f).toInt() })
-                AgendaCard.secondary(it, now, HaTime.zone()).ifEmpty { null }?.let { sec ->
+                Agenda.secondary(it, now, HaTime.zone()).ifEmpty { null }?.let { sec ->
                     col.addView(text(small * 0.75f * ka, if (it.overdue) C.WARNING else dim, "agenda").apply { gravity = Gravity.START; text = sec; maxLines = 1 })
                 }
                 row.addView(lead); row.addView(col)
@@ -553,11 +553,11 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
     }
 
     /** Schoner-Einstellungen agenda_* im Format der Karte. null = keine Kalender/To-do-Listen gewählt. */
-    private fun agendaCfg(): AgendaCard.Cfg? {
+    private fun agendaCfg(): Agenda.Cfg? {
         val cal = cfg.optJSONArray("agenda_calendars") ?: JSONArray()
         val td = cfg.optJSONArray("agenda_todos") ?: JSONArray()
         if (cal.length() + td.length() == 0) return null
-        return AgendaCard.cfg(JSONObject().put("calendars", cal).put("todos", td)
+        return Agenda.cfg(JSONObject().put("calendars", cal).put("todos", td)
             .put("show_before", cfg.opt("agenda_before") ?: 60).put("show_after", cfg.opt("agenda_after") ?: 0)
             .put("until", cfg.optString("agenda_until", "end")).put("todo_without_due", cfg.optString("agenda_todo_without_due", "hide"))
             .put("keep_overdue", cfg.optBoolean("agenda_keep_overdue", true)).put("max_items", cfg.optInt("agenda_max", 5))
@@ -570,14 +570,14 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         agendaSubs.forEach { cl.unsubscribe(it) }; agendaSubs.clear()
         val zone = HaTime.zone()
         c.calendars.forEachIndexed { i, (ent, colName) ->
-            val col = AgendaCard.calendarColor(i, colName)
-            cl.subscribe(AgendaCard.calendarPayload(ent, c, zone)) { ev ->
-                val l = AgendaCard.parseEvents(ev, ent, col, zone)
+            val col = Agenda.calendarColor(i, colName)
+            cl.subscribe(Agenda.calendarPayload(ent, c, zone)) { ev ->
+                val l = Agenda.parseEvents(ev, ent, col, zone)
                 handler.post { if (agendaC != null) { agendaEvents[ent] = l; renderAgenda() } }
             }.takeIf { it >= 0 }?.let { agendaSubs += it }
         }
-        for (ent in c.todos) cl.subscribe(AgendaCard.todoPayload(ent)) { ev ->
-            val l = AgendaCard.parseTodos(ev, ent, zone)
+        for (ent in c.todos) cl.subscribe(Agenda.todoPayload(ent)) { ev ->
+            val l = Agenda.parseTodos(ev, ent, zone)
             handler.post { if (agendaC != null) { agendaTodos[ent] = l; renderAgenda() } }
         }.takeIf { it >= 0 }?.let { agendaSubs += it }
     }
@@ -594,15 +594,15 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         val c = agendaC ?: return
         val zone = HaTime.zone()
         val now = System.currentTimeMillis()
-        val day = AgendaCard.dayStart(now, zone)
+        val day = Agenda.dayStart(now, zone)
         if (agendaDay != 0L && day != agendaDay) subscribeAgenda()
         agendaDay = day
         val evs = agendaEvents.values.flatten(); val tds = agendaTodos.values.flatten()
-        val shown = AgendaCard.visible(evs, tds, c, now)
+        val shown = Agenda.visible(evs, tds, c, now)
         handler.removeCallbacks(agendaTick)
-        val next = minOf(AgendaCard.nextChange(evs + tds, c, now), day + AgendaCard.DAY)
+        val next = minOf(Agenda.nextChange(evs + tds, c, now), day + Agenda.DAY)
         handler.postDelayed(agendaTick, (next - now + 500).coerceIn(1000, 6 * 3_600_000L))
-        val sig = shown.joinToString("|") { "${it.uid}:${it.title}:${it.overdue}:${AgendaCard.secondary(it, now, zone)}" }
+        val sig = shown.joinToString("|") { "${it.uid}:${it.title}:${it.overdue}:${Agenda.secondary(it, now, zone)}" }
         if (sig == agendaSig) return
         agendaSig = sig
         box.removeAllViews()

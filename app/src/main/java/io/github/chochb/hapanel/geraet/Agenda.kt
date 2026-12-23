@@ -1,10 +1,5 @@
 package io.github.chochb.hapanel
 
-import android.graphics.drawable.GradientDrawable
-import android.view.Gravity
-import android.view.View
-import android.widget.FrameLayout
-import android.widget.LinearLayout
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -14,29 +9,18 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Eigene Karte „Termine & To-dos“ (custom:hapanel-agenda-card, ab App 3.4.2b5 / Integration 3.2.2b4).
- * Web-Gegenstück: Integration frontend/hapanel-agenda-card.js – Regeln (Dauer, [anzeige …], Fenster, Sortierung) gleich halten.
+ * Termine & To-dos im Bildschirmschoner (ab App 3.4.2b6 / Integration 3.2.2b5, Einstellungen agenda_*).
  *
  * Ein Eintrag erscheint ab show_before vor Beginn (Termin) bzw. Fälligkeit (To-do) und verschwindet show_after nach
  * dem Ende (until: start = nach dem Beginn). Je Eintrag überschreibt eine Zeile `[anzeige -1d +2h]` / `[show …]` in
  * der Beschreibung die Zeiten, `[anzeige immer]` zeigt ihn immer. To-do nur mit Datum = ganzer Tag.
  * Neu gezeichnet wird nur bei neuen Daten und zum nächsten Wechselzeitpunkt (kein Minutentakt).
  */
-object AgendaCard : CardType {
-    const val TYPE = "custom:hapanel-agenda-card"
-    override val types = setOf(TYPE)
-    override val specs = mapOf(TYPE to """
-        {"keys": ["title", "calendars", "todos", "show_before", "show_after", "until", "todo_without_due",
-                  "keep_overdue", "show_description", "hide_when_empty", "max_items", "days_ahead"],
-         "values": {"until": {"allowed": ["end", "start"]}, "todo_without_due": {"allowed": ["hide", "show"]}}}
-    """.trimIndent())
-    override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
-    override fun minSize(card: JSONObject) = SectionGrid.LP(4, 0)
-
+object Agenda {
     private const val MIN = 60_000L
     const val DAY = 86_400_000L
 
-    // --- Regeln (wie hapanel-agenda-card.js), ohne Android-Abhängigkeit testbar ---
+    // --- Regeln, ohne Android-Abhängigkeit testbar ---
 
     /** Dauer in Minuten: Zahl, {days, hours, minutes, seconds}, "HH:MM[:SS]" oder "1d 2h 30m" (d/t, h/std, m/min). */
     fun duration(v: Any?): Double? {
@@ -182,7 +166,7 @@ object AgendaCard : CardType {
         return dayLabel(s, zone) + ", " + HaTime.time(s, zone) + " – " + HaTime.time(e, zone)
     }
 
-    // --- Daten (auch für den Bildschirmschoner, ab App 3.4.2b6) ---
+    // --- Daten ---
 
     fun calendarColor(i: Int, name: String?): Int = name?.let { StateColor.named(it) ?: Theme.parse(it) } ?: StatsUtil.color(i)
 
@@ -220,88 +204,5 @@ object AgendaCard : CardType {
             Item("todo", ent, TodoListCard.str(o, "uid"), TodoListCard.str(o, "summary"), TodoListCard.str(o, "description"),
                 d?.first, d?.let { if (it.second) it.first + DAY else it.first }, d?.second == true, status = TodoListCard.str(o, "status"))
         } }
-    }
-
-    // --- Karte ---
-
-    override fun create(card: JSONObject, p: Panel): View? {
-        val ctx = p.act
-        val c = cfg(card)
-        val zone = HaTime.zone()
-        val frame = FrameLayout(ctx)
-        val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; background = cardBg(ctx); setPadding(0, ctx.dpi(4), 0, ctx.dpi(8)) }
-        frame.addView(root, FrameLayout.LayoutParams(MATCH, WRAP))
-        card.optString("title").ifEmpty { null }?.let { root.addView(cardHeader(ctx, it)) }
-        val list = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(list, LinearLayout.LayoutParams(MATCH, WRAP))
-        val events = HashMap<String, List<Item>>()
-        val todos = HashMap<String, List<Item>>()
-        var sig: String? = null
-        lateinit var render: () -> Unit
-        val timer = Runnable { render() }
-
-        render = {
-            val now = System.currentTimeMillis()
-            val evs = events.values.flatten(); val tds = todos.values.flatten()
-            val shown = visible(evs, tds, c, now)
-            val noSource = c.calendars.isEmpty() && c.todos.isEmpty()
-            frame.visibility = if (!noSource && shown.isEmpty() && c.hideWhenEmpty) View.GONE else View.VISIBLE
-            // nächster Wechsel (spätestens Mitternacht für „Heute/Morgen“)
-            frame.removeCallbacks(timer)
-            val next = minOf(nextChange(evs + tds, c, now), dayStart(now, zone) + DAY)
-            frame.postDelayed(timer, (next - now + 500).coerceIn(1000, 6 * 3_600_000L))
-            val newSig = shown.joinToString("|") { "${it.uid}:${it.title}:${it.overdue}:${secondary(it, now, zone)}:${it.shownDesc}" } + noSource
-            if (newSig != sig) {
-                sig = newSig
-                list.removeAllViews()
-                if (noSource || shown.isEmpty()) list.addView(StdUtil.text(ctx, 14f, C.DIM).apply {
-                    text = if (noSource) "calendars / todos?" else t(7); setPadding(ctx.dpi(16), ctx.dpi(12), ctx.dpi(16), ctx.dpi(4)) })
-                for (it in shown) {
-                    val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                        minimumHeight = ctx.dpi(40); setPadding(ctx.dpi(16), ctx.dpi(8), ctx.dpi(16), ctx.dpi(8)) }
-                    val lead = FrameLayout(ctx)
-                    if (it.kind == "todo") {
-                        val box = View(ctx).apply { background = GradientDrawable().apply { cornerRadius = ctx.dpf(4f); setStroke(ctx.dpi(2), C.PRIMARY) } }
-                        lead.addView(box, FrameLayout.LayoutParams(ctx.dpi(18), ctx.dpi(18), Gravity.CENTER))
-                        val item = it
-                        lead.setOnClickListener {
-                            box.background = GradientDrawable().apply { cornerRadius = ctx.dpf(4f); setColor(C.PRIMARY) }
-                            p.call("todo.update_item", JSONObject().put("entity_id", item.entity), JSONObject().put("item", item.uid).put("status", "completed"))
-                        }
-                    } else {
-                        lead.addView(View(ctx).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(it.color) } },
-                            FrameLayout.LayoutParams(ctx.dpi(10), ctx.dpi(10), Gravity.CENTER))
-                    }
-                    row.addView(lead, LinearLayout.LayoutParams(ctx.dpi(24), ctx.dpi(40)).apply { rightMargin = ctx.dpi(12) })
-                    val main = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-                    main.addView(StdUtil.text(ctx, 16f, C.TEXT).apply { text = it.title; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
-                    secondary(it, now, zone).ifEmpty { null }?.let { s ->
-                        main.addView(StdUtil.text(ctx, 13f, if (it.overdue) C.WARNING else C.DIM).apply { text = s })
-                    }
-                    if (c.showDescription && it.shownDesc.isNotEmpty()) main.addView(StdUtil.text(ctx, 13f, C.DIM).apply {
-                        text = it.shownDesc; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
-                    row.addView(main, LinearLayout.LayoutParams(0, WRAP, 1f))
-                    val ent = it.entity
-                    row.setOnClickListener { MoreInfo.show(p, ent) }
-                    list.addView(row, LinearLayout.LayoutParams(MATCH, WRAP))
-                }
-            }
-        }
-
-        c.calendars.forEachIndexed { i, (ent, colName) ->
-            val col = calendarColor(i, colName)
-            p.subscription { cl ->
-                // Bereich beim (Neu-)Anlegen: gestern bis heute + days_ahead + Vorlauf (Bildschirm aus/an legt neu an)
-                cl.subscribe(calendarPayload(ent, c, zone)) { ev -> val l = parseEvents(ev, ent, col, zone); frame.post { events[ent] = l; render() } }
-            }
-        }
-        for (ent in c.todos) p.subscription { cl ->
-            cl.subscribe(todoPayload(ent)) { ev -> val l = parseTodos(ev, ent, zone); frame.post { todos[ent] = l; render() } }
-        }
-        frame.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: View) { render() }
-            override fun onViewDetachedFromWindow(v: View) { frame.removeCallbacks(timer) }
-        })
-        return frame
     }
 }
