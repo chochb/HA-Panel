@@ -22,7 +22,8 @@ object EspVoice {
     /** VoiceAssistantFeature: VOICE_ASSISTANT 1 | API_AUDIO 4 | TIMERS 8 | ANNOUNCE 16 | START_CONVERSATION 32. */
     const val FEATURES = 1 or 4 or 8 or 16 or 32
     const val MAX_ACTIVE = 2
-    private const val SUBSCRIBE_API_AUDIO = 1L
+    /** VoiceAssistantSubscribeFlag.API_AUDIO (HA abonniert mit flags 4, Test 23.12.). */
+    private const val SUBSCRIBE_API_AUDIO = 4L
 
     private const val MSG_SUBSCRIBE = 89
     private const val MSG_REQUEST = 90

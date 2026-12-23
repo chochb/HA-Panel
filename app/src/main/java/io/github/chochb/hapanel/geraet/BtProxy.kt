@@ -105,7 +105,8 @@ object BtProxy {
     /** ab 3.4.2b1: Sprache über die ESPHome-API (Sprachassistent an) – der Server läuft dann auch ohne Bluetooth-Proxy. */
     @Volatile var voice = false; private set
     @Volatile private var running = false
-    private val serverWanted get() = enabled || voice
+    // erst mit Name und MAC von der Integration: sonst meldet sich das Gerät als „hapanel“ ohne MAC und HA lehnt es ab
+    private val serverWanted get() = enabled || (voice && mac.isNotEmpty())
     /** ab 3.4.2b1: Schalter am ESPHome-Gerät umgelegt (beliebiger Thread) – App meldet den Wunsch an die Integration. */
     @Volatile var onSwitch: ((Boolean) -> Unit)? = null
     @Volatile var name = "hapanel"; private set
@@ -159,7 +160,7 @@ object BtProxy {
 
     /** ab 3.4.2b1: Sprachassistent an/aus – ESPHome-Server danach starten bzw. (ohne Bluetooth-Proxy) beenden. */
     fun setVoice(ctx: Context, on: Boolean) {
-        if (app == null) app = ctx.applicationContext
+        start(ctx)  // gespeicherten Namen/MAC zuerst laden (Voice startet vor dem Thermostat-Teil)
         if (voice == on) return
         voice = on
         synchronized(this) { reconcile(false) }
