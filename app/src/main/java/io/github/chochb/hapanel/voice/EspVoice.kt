@@ -194,7 +194,10 @@ object EspVoice {
     fun toEsp(id: String): String? = when {
         id in NAMES -> id
         id.startsWith(EXT) -> id.removePrefix(EXT)
-        else -> null  // „custom“ (URL-Wort von früher) gibt es über ESPHome nicht
+        // URL-Wort von früher: dasselbe Wort aus /config/custom_wake_words (die Integration kopiert es dorthin)
+        id == CustomWakeWord.ID -> CustomWakeWord.status?.takeIf { it.ok }?.name?.let { n ->
+            externals.values.firstOrNull { it.name.equals(n, ignoreCase = true) }?.id }
+        else -> null
     }
 
     fun fromEsp(id: String): String? = when {
