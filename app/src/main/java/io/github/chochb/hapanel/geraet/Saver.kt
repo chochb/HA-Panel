@@ -14,6 +14,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Date
 
@@ -99,6 +100,16 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         return null
     }
     private val watches = mutableListOf<Int>()
+    // ab 3.4.2b6: Termine & To-dos im Schoner (agenda_*), Regeln und Daten wie die Karte (AgendaCard)
+    private var agendaBox: LinearLayout? = null
+    private var agendaC: AgendaCard.Cfg? = null
+    private var agendaRow: ((AgendaCard.Item, Long) -> View)? = null
+    private val agendaEvents = HashMap<String, List<AgendaCard.Item>>()
+    private val agendaTodos = HashMap<String, List<AgendaCard.Item>>()
+    private val agendaSubs = mutableListOf<Int>()
+    private var agendaSig: String? = null
+    private var agendaDay = 0L
+    private val agendaTick = Runnable { renderAgenda() }
     /** ab 3.3.6b9 (HP-149): Ansicht „Musik läuft“ über dem Schoner (cfg music_view), null = nicht gezeigt */
     private var music: SaverMusic? = null
     /** Tasten der Ansicht „Musik läuft“ bedienen sich selbst, statt den Schoner zu beenden. */
@@ -245,6 +256,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
             "weather" -> cfg.optString("weather").isNotEmpty()
             "entities" -> (cfg.optJSONArray("entities")?.length() ?: 0) > 0
             "media" -> (cfg.optJSONArray("media")?.length() ?: 0) > 0
+            "agenda" -> agendaCfg() != null
             else -> true
         }
         val dm = a.resources.displayMetrics
@@ -402,10 +414,32 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
             if (!isPreview) { Probe.mark(t, "saver.media.text"); cv?.let { Probe.mark(it, "saver.media.cover") } }
             targets += row to id
         }
+        // ab 3.4.2b6: Termine & To-dos – je Eintrag Symbol, Titel und Zeit; leer = ausgeblendet
+        agendaCfg()?.let { ac ->
+            val ka = k("agenda")
+            val box = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; gravity = hg(slot("agenda")) }
+            agendaRow = { it, now ->
+                val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                val lead = text(small * 1.1f * ka, if (it.kind == "event") it.color else fg, "agenda").apply {
+                    typeface = Mdi.typeface; setPadding(0, 0, (small * 0.35f * ka).toInt(), 0)
+                    text = Mdi.glyph(if (it.kind == "todo") "checkbox-blank-outline" else "circle-medium") ?: "" }
+                val col = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = hg(slot("agenda")) }
+                col.addView(text(small * ka, fg, "agenda").apply { text = it.title; maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END; maxWidth = (minDim * 0.8f).toInt() })
+                AgendaCard.secondary(it, now, HaTime.zone()).ifEmpty { null }?.let { sec ->
+                    col.addView(text(small * 0.75f * ka, if (it.overdue) C.WARNING else dim, "agenda").apply { text = sec; maxLines = 1 })
+                }
+                row.addView(lead); row.addView(col)
+                row
+            }
+            add("agenda", box, small * 0.9f)
+            agendaBox = box; agendaC = ac; agendaSig = null; agendaDay = 0L
+            if (!isPreview) Probe.mark(box, "saver.agenda")
+        }
         // ab 2.30b5: die Uhr steht frei auf dem Foto (Schatten); Hinterlegung nur mit „Hintergrund“ der Uhr (clock_backdrop)
         val clockCell = cells[slot("clock")]
         // Feld der Uhr ohne Hinterlegung, solange dort nur Uhr und Datum stehen
-        val onlyClock = clockCell != null && listOf("weather", "entities", "media").none { slot(it) == slot("clock") && hasElement(it) }
+        val onlyClock = clockCell != null && listOf("weather", "entities", "media", "agenda").none { slot(it) == slot("clock") && hasElement(it) }
         // ab 2.54 (HP-119/120): immer messen (auch ohne Hinterlegung), Schrift/Schatten/Uhr folgen der Helligkeit
         if (photosMode) scrim = Scrim(a, backdrop, small * 0.6f, opacity).also {
             // ab 2.33b3: Analoguhr mit Hintergrund bekommt nur die runde Scheibe, keine Kachel;
@@ -442,6 +476,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         for (id in ids) a.client?.watch(id) { handler.post { update() } }?.takeIf { it >= 0 }?.let { watches += it }
         lastShift = -1L
         tick.run()
+        if (agendaC != null) { subscribeAgenda(); renderAgenda() }
         // ab 2.48b1: neue Sitzung zeigt immer sofort ein Bild – ein verspäteter Ladevorgang der vorigen Sitzung konnte
         // shownUrl setzen, dann hielt showPhoto das (nie geladene) Bild für sichtbar und der Schoner blieb bis zu 15 min schwarz
         shownUrl = null; lastChange = 0L; lastKey = ""; lastCond = null
@@ -504,6 +539,8 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         handler.removeCallbacks(tick); handler.removeCallbacks(nextPhoto); handler.removeCallbacks(gridTick)
         val c = act?.client
         watches.forEach { c?.unsubscribe(it) }; watches.clear()
+        handler.removeCallbacks(agendaTick); agendaSubs.forEach { c?.unsubscribe(it) }; agendaSubs.clear()
+        agendaBox = null; agendaC = null; agendaRow = null; agendaEvents.clear(); agendaTodos.clear()
         val had = root != null
         root?.let { (it.parent as? ViewGroup)?.removeView(it) }
         music = null; lastBadges = null
@@ -512,6 +549,67 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         gridViews.clear(); entItem = null; paused = false; pauseMark = null; history.clear(); pinUrl = null
         if (had) VoiceTimers.place()
         if (had && !isPreview) Notifications.detachSaver()
+    }
+
+    /** Schoner-Einstellungen agenda_* im Format der Karte. null = keine Kalender/To-do-Listen gewählt. */
+    private fun agendaCfg(): AgendaCard.Cfg? {
+        val cal = cfg.optJSONArray("agenda_calendars") ?: JSONArray()
+        val td = cfg.optJSONArray("agenda_todos") ?: JSONArray()
+        if (cal.length() + td.length() == 0) return null
+        return AgendaCard.cfg(JSONObject().put("calendars", cal).put("todos", td)
+            .put("show_before", cfg.opt("agenda_before") ?: 60).put("show_after", cfg.opt("agenda_after") ?: 0)
+            .put("until", cfg.optString("agenda_until", "end")).put("todo_without_due", cfg.optString("agenda_todo_without_due", "hide"))
+            .put("keep_overdue", cfg.optBoolean("agenda_keep_overdue", true)).put("max_items", cfg.optInt("agenda_max", 5))
+            .put("days_ahead", cfg.optInt("agenda_days_ahead", 7)))
+    }
+
+    private fun subscribeAgenda() {
+        val c = agendaC ?: return
+        val cl = act?.client ?: return
+        agendaSubs.forEach { cl.unsubscribe(it) }; agendaSubs.clear()
+        val zone = HaTime.zone()
+        c.calendars.forEachIndexed { i, (ent, colName) ->
+            val col = AgendaCard.calendarColor(i, colName)
+            cl.subscribe(AgendaCard.calendarPayload(ent, c, zone)) { ev ->
+                val l = AgendaCard.parseEvents(ev, ent, col, zone)
+                handler.post { if (agendaC != null) { agendaEvents[ent] = l; renderAgenda() } }
+            }.takeIf { it >= 0 }?.let { agendaSubs += it }
+        }
+        for (ent in c.todos) cl.subscribe(AgendaCard.todoPayload(ent)) { ev ->
+            val l = AgendaCard.parseTodos(ev, ent, zone)
+            handler.post { if (agendaC != null) { agendaTodos[ent] = l; renderAgenda() } }
+        }.takeIf { it >= 0 }?.let { agendaSubs += it }
+    }
+
+    /** Nach Neuverbinden: Abos der alten Verbindung sind weg (HaClient leert die Handler). */
+    fun reconnected() {
+        if (agendaC == null) return
+        agendaSubs.clear(); subscribeAgenda()
+    }
+
+    /** Neu zeichnen nur bei neuen Daten und zum nächsten Wechselzeitpunkt (kein Minutentakt), Tageswechsel holt neu. */
+    private fun renderAgenda() {
+        val box = agendaBox ?: return
+        val c = agendaC ?: return
+        val zone = HaTime.zone()
+        val now = System.currentTimeMillis()
+        val day = AgendaCard.dayStart(now, zone)
+        if (agendaDay != 0L && day != agendaDay) subscribeAgenda()
+        agendaDay = day
+        val evs = agendaEvents.values.flatten(); val tds = agendaTodos.values.flatten()
+        val shown = AgendaCard.visible(evs, tds, c, now)
+        handler.removeCallbacks(agendaTick)
+        val next = minOf(AgendaCard.nextChange(evs + tds, c, now), day + AgendaCard.DAY)
+        handler.postDelayed(agendaTick, (next - now + 500).coerceIn(1000, 6 * 3_600_000L))
+        val sig = shown.joinToString("|") { "${it.uid}:${it.title}:${it.overdue}:${AgendaCard.secondary(it, now, zone)}" }
+        if (sig == agendaSig) return
+        agendaSig = sig
+        box.removeAllViews()
+        val make = agendaRow ?: return
+        val gap = (minOf(box.resources.displayMetrics.widthPixels, box.resources.displayMetrics.heightPixels) * 0.012f).toInt()
+        for (it in shown) box.addView(make(it, now), LinearLayout.LayoutParams(-2, -2).apply { if (box.childCount > 0) topMargin = gap })
+        box.visibility = if (shown.isEmpty()) View.GONE else View.VISIBLE
+        content?.post { scrim?.invalidate() }
     }
 
     private fun update() {

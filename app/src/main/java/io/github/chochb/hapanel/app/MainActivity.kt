@@ -1011,6 +1011,7 @@ class MainActivity : Activity(), HaClient.Listener {
             if (config != null) subscribeEntities()
             c.fetchLayout(dashboard)
             panels().forEach { it.resubscribe() }
+            Saver.reconnected()
         }
         Prefetch.reset()
         warmedAfterConnect = false

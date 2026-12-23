@@ -34,7 +34,7 @@ object AgendaCard : CardType {
     override fun minSize(card: JSONObject) = SectionGrid.LP(4, 0)
 
     private const val MIN = 60_000L
-    private const val DAY = 86_400_000L
+    const val DAY = 86_400_000L
 
     // --- Regeln (wie hapanel-agenda-card.js), ohne Android-Abhängigkeit testbar ---
 
@@ -160,9 +160,9 @@ object AgendaCard : CardType {
         "pl" to listOf("Dziś", "Jutro", "Wczoraj", "Cały dzień", "do", "Zaległe", "Termin", "Nic zaplanowanego"),
         "sk" to listOf("Dnes", "Zajtra", "Včera", "Celý deň", "do", "Po termíne", "Termín", "Nič naplánované"),
     )
-    private fun t(i: Int) = (TEXT[I18n.locale.language] ?: TEXT.getValue("en"))[i]
+    fun t(i: Int) = (TEXT[I18n.locale.language] ?: TEXT.getValue("en"))[i]
 
-    private fun dayStart(ms: Long, zone: ZoneId) =
+    fun dayStart(ms: Long, zone: ZoneId) =
         java.time.Instant.ofEpochMilli(ms).atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
 
     private fun dayLabel(ms: Long, zone: ZoneId): String {
@@ -173,13 +173,53 @@ object AgendaCard : CardType {
         }
     }
 
-    private fun secondary(it: Item, now: Long, zone: ZoneId): String {
+    fun secondary(it: Item, now: Long, zone: ZoneId): String {
         val s = it.start ?: return ""
         if (it.kind == "todo") return (if (it.overdue) t(5) else t(6)) + " · " + dayLabel(s, zone) + if (it.allDay) "" else ", " + HaTime.time(s, zone)
         val e = it.end!!
         if (it.allDay) { val last = e - DAY; return if (last > s) dayLabel(s, zone) + " – " + dayLabel(last, zone) else dayLabel(s, zone) + " · " + t(3) }
         if (now in s until e) return t(4) + " " + HaTime.time(e, zone)
         return dayLabel(s, zone) + ", " + HaTime.time(s, zone) + " – " + HaTime.time(e, zone)
+    }
+
+    // --- Daten (auch für den Bildschirmschoner, ab App 3.4.2b6) ---
+
+    fun calendarColor(i: Int, name: String?): Int = name?.let { StateColor.named(it) ?: Theme.parse(it) } ?: StatsUtil.color(i)
+
+    private fun parse(s: String, zone: ZoneId): Pair<Long, Boolean>? = when {
+        s.isEmpty() -> null
+        HaTime.isDate(s) -> LocalDate.parse(s).atStartOfDay(zone).toInstant().toEpochMilli() to true
+        else -> HaTime.parseMs(s)?.let { it to false }
+    }
+
+    /** calendar/event/subscribe: gestern bis heute + days_ahead + Vorlauf. */
+    fun calendarPayload(ent: String, c: Cfg, zone: ZoneId): JSONObject {
+        val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US)
+        val today = LocalDate.now(zone).atStartOfDay(zone).toInstant().toEpochMilli()
+        val end = today + (c.daysAhead + 1) * DAY + (c.before * MIN).toLong()
+        return JSONObject().put("type", "calendar/event/subscribe").put("entity_id", ent)
+            .put("start", iso.format(Date(today - DAY))).put("end", iso.format(Date(end)))
+    }
+
+    fun todoPayload(ent: String): JSONObject = JSONObject().put("type", "todo/item/subscribe").put("entity_id", ent)
+
+    fun parseEvents(ev: JSONObject, ent: String, col: Int, zone: ZoneId): List<Item> {
+        val a = ev.optJSONArray("events") ?: JSONArray()
+        return (0 until a.length()).mapNotNull { j -> a.optJSONObject(j)?.let { o ->
+            val st = parse(o.optString("start"), zone) ?: return@let null
+            val en = parse(o.optString("end"), zone)?.first ?: (st.first + 3_600_000)
+            Item("event", ent, o.optString("uid") + "@" + st.first, o.optString("summary"),
+                if (o.isNull("description")) "" else o.optString("description"), st.first, en, st.second, col)
+        } }
+    }
+
+    fun parseTodos(ev: JSONObject, ent: String, zone: ZoneId): List<Item> {
+        val a = ev.optJSONArray("items") ?: JSONArray()
+        return (0 until a.length()).mapNotNull { j -> a.optJSONObject(j)?.let { o ->
+            val d = parse(TodoListCard.str(o, "due"), zone)
+            Item("todo", ent, TodoListCard.str(o, "uid"), TodoListCard.str(o, "summary"), TodoListCard.str(o, "description"),
+                d?.first, d?.let { if (it.second) it.first + DAY else it.first }, d?.second == true, status = TodoListCard.str(o, "status"))
+        } }
     }
 
     // --- Karte ---
@@ -248,43 +288,15 @@ object AgendaCard : CardType {
             }
         }
 
-        val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US)
-        fun parse(s: String): Pair<Long, Boolean>? = when {
-            s.isEmpty() -> null
-            HaTime.isDate(s) -> LocalDate.parse(s).atStartOfDay(zone).toInstant().toEpochMilli() to true
-            else -> HaTime.parseMs(s)?.let { it to false }
-        }
         c.calendars.forEachIndexed { i, (ent, colName) ->
-            val col = colName?.let { StateColor.named(it) ?: Theme.parse(it) } ?: StatsUtil.color(i)
+            val col = calendarColor(i, colName)
             p.subscription { cl ->
                 // Bereich beim (Neu-)Anlegen: gestern bis heute + days_ahead + Vorlauf (Bildschirm aus/an legt neu an)
-                val today = LocalDate.now(zone).atStartOfDay(zone).toInstant().toEpochMilli()
-                val start = today - DAY
-                val end = today + (c.daysAhead + 1) * DAY + (c.before * MIN).toLong()
-                cl.subscribe(JSONObject().put("type", "calendar/event/subscribe").put("entity_id", ent)
-                    .put("start", iso.format(Date(start))).put("end", iso.format(Date(end)))) { ev ->
-                    val a = ev.optJSONArray("events") ?: JSONArray()
-                    val l = (0 until a.length()).mapNotNull { j -> a.optJSONObject(j)?.let { o ->
-                        val st = parse(o.optString("start")) ?: return@let null
-                        val en = parse(o.optString("end"))?.first ?: (st.first + 3_600_000)
-                        Item("event", ent, o.optString("uid") + "@" + st.first, o.optString("summary"),
-                            if (o.isNull("description")) "" else o.optString("description"), st.first, en, st.second, col)
-                    } }
-                    frame.post { events[ent] = l; render() }
-                }
+                cl.subscribe(calendarPayload(ent, c, zone)) { ev -> val l = parseEvents(ev, ent, col, zone); frame.post { events[ent] = l; render() } }
             }
         }
         for (ent in c.todos) p.subscription { cl ->
-            cl.subscribe(JSONObject().put("type", "todo/item/subscribe").put("entity_id", ent)) { ev ->
-                val a = ev.optJSONArray("items") ?: JSONArray()
-                val l = (0 until a.length()).mapNotNull { j -> a.optJSONObject(j)?.let { o ->
-                    val due = TodoListCard.str(o, "due")
-                    val d = parse(due)
-                    Item("todo", ent, TodoListCard.str(o, "uid"), TodoListCard.str(o, "summary"), TodoListCard.str(o, "description"),
-                        d?.first, d?.let { if (it.second) it.first + DAY else it.first }, d?.second == true, status = TodoListCard.str(o, "status"))
-                } }
-                frame.post { todos[ent] = l; render() }
-            }
+            cl.subscribe(todoPayload(ent)) { ev -> val l = parseTodos(ev, ent, zone); frame.post { todos[ent] = l; render() } }
         }
         frame.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) { render() }
