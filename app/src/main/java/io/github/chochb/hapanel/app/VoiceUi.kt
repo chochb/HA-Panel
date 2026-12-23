@@ -160,16 +160,19 @@ internal fun MainActivity.onVoiceAnnounce(ev: JSONObject) {
     Voice.hold()
     Screen.setOn(true, "voice")
     ev.optString("text").takeIf { it.isNotEmpty() && it != "null" }?.let { notify(it, 15_000, false) }
-    play(urls) {
-        if (ev.optBoolean("esphome")) EspVoice.finished() else sendVoice("done")
+    // ab 3.4.2b3: nicht erreichbare Ansage meldet ESPHome „nicht erfolgreich“ statt nach Minuten „fertig“
+    var ok = true
+    play(urls, onError = { ok = false }) {
+        if (ev.optBoolean("esphome")) EspVoice.finished(ok) else sendVoice("done")
         if (listen) voiceStart(null) else Voice.idle()
     }
 }
 
 private fun absolute(url: String): String = if (url.startsWith("http")) url else Images.baseUrl.trimEnd('/') + "/" + url.trimStart('/')
 
-/** failed (ab 3.3.9b2): bei Fehler statt done aufrufen (nur eine Adresse, Streaming-Rückfall). */
-private fun MainActivity.play(urls: List<String>, failed: (() -> Unit)? = null, done: () -> Unit) {
+/** failed (ab 3.3.9b2): bei Fehler statt done aufrufen (nur eine Adresse, Streaming-Rückfall).
+ *  onError (ab 3.4.2b3): je Adresse, die nicht spielt; Laden länger als 15 s gilt als Fehler. */
+private fun MainActivity.play(urls: List<String>, failed: (() -> Unit)? = null, onError: (() -> Unit)? = null, done: () -> Unit) {
     stopPlayer()
     if (urls.isEmpty()) { done(); return }
     Voice.hold()
@@ -180,27 +183,36 @@ private fun MainActivity.play(urls: List<String>, failed: (() -> Unit)? = null, 
         if (!finished) {
             finished = true
             if (player === mp) { player = null; runCatching { mp.release() } }
-            handler.post { play(urls.drop(1), done = done) }
+            handler.post { play(urls.drop(1), onError = onError, done = done) }
         }
+    }
+    var prepared = false
+    val fail = {
+        if (failed != null && !finished) { finished = true; if (player === mp) { player = null; runCatching { mp.release() } }; handler.post { failed() } }
+        else if (!finished) { onError?.invoke(); next() }
     }
     try {
         mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
         mp.setDataSource(absolute(urls[0]))
-        mp.setOnPreparedListener { it.start() }
+        mp.setOnPreparedListener { prepared = true; it.start() }
         mp.setOnCompletionListener { next() }
         mp.setOnErrorListener { _, what, extra ->
             AppLog.add("Sprachassistent: Wiedergabe $what/$extra")
-            if (failed != null && !finished) { finished = true; if (player === mp) { player = null; runCatching { mp.release() } }; handler.post { failed() } }
-            else next()
+            fail()
             true
         }
         mp.prepareAsync()
+        handler.postDelayed({
+            if (!prepared && !finished && player === mp) { AppLog.add("Sprachassistent: Wiedergabe lädt nicht (15 s)"); fail() }
+        }, PREPARE_TIMEOUT_MS)
     } catch (e: Exception) {
         AppLog.add("Sprachassistent: Wiedergabe ${e.message}")
-        if (failed != null) { finished = true; handler.post { failed() } } else next()
+        if (failed != null) { finished = true; handler.post { failed() } } else { onError?.invoke(); next() }
     }
 }
+
+private const val PREPARE_TIMEOUT_MS = 15_000L
 
 private fun stopPlayer() {
     player?.let { runCatching { it.stop() }; runCatching { it.release() } }
