@@ -227,7 +227,7 @@ class WeatherCard(private val p: Panel, private val card: JSONObject, private va
     private fun num(v: Double, maxDec: Int = 1): String {
         if (round) return Math.round(v).toString()
         val s = String.format(I18n.locale, "%.${maxDec}f", v)
-        return if (s.contains(',')) s.trimEnd('0').trimEnd(',') else s
+        return Ha.noNegZero(if (s.contains(',')) s.trimEnd('0').trimEnd(',') else s)
     }
 
     private fun unit() = p.state(id)?.attrs?.optString("temperature_unit")?.ifEmpty { null } ?: "°C"

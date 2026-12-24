@@ -71,13 +71,13 @@ object AreaCard : CardType {
         if (type != "compact") {
             val media = FrameLayout(ctx)
             val img = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+            val cam = if (type == "camera") areaEntities(p, area, exclude).firstOrNull { Ha.domain(it) == "camera" } else null
             when (type) {
                 "icon" -> media.addView(IconView(ctx, 64, false).apply {
                     set(entry?.optString("icon")?.takeIf { it.isNotEmpty() && it != "null" } ?: "mdi:texture-box", C.DIM, false); gravity = Gravity.CENTER
                 }, FrameLayout.LayoutParams(MATCH, MATCH))
                 "camera" -> {
                     media.addView(img, FrameLayout.LayoutParams(MATCH, MATCH))
-                    val cam = areaEntities(p, area, exclude).firstOrNull { Ha.domain(it) == "camera" }
                     p.bind(cam) { cam?.let { p.state(it)?.attrs?.optString("entity_picture") }?.takeIf { it.isNotEmpty() }?.let { Images.load(it, img, ctx.dpi(400)) } }
                 }
                 else -> {
@@ -90,8 +90,12 @@ object AreaCard : CardType {
             }
             media.addView(alertsTop, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START))
             root.addView(media, LinearLayout.LayoutParams(MATCH, 0, 1f))
-            val imgAct = card.optJSONObject("image_tap_action")
-            if (imgAct != null || card.has("tap_action") || card.has("navigation_path")) attachActions(media, p, if (imgAct != null) JSONObject().put("tap_action", imgAct) else actions(card), null, "none")
+            // ab 3.4.2b6 (HA frontend #57117): image_tap_action mit Kamera-Entität (display_type camera); more-info ohne Entität und
+            // ohne Kamera fällt auf die Kartenaktion zurück statt nichts zu tun
+            val imgAct = card.optJSONObject("image_tap_action")?.takeIf { it.optString("action", "none") != "none" }
+                ?.takeIf { it.optString("action") != "more-info" || it.optString("entity").isNotEmpty() || cam != null }
+            if (imgAct != null || card.has("tap_action") || card.has("navigation_path")) attachActions(media, p,
+                if (imgAct != null) JSONObject().put("tap_action", imgAct).apply { cam?.let { put("entity", it) } } else actions(card), if (imgAct != null) cam else null, "none", defHold = "none")
         }
         // Kachelzeile
         val vert = vertical(card)

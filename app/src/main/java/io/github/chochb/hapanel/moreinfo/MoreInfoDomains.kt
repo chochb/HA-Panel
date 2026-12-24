@@ -273,7 +273,14 @@ object MoreInfoDomains {
                     "date" -> if (dStr != null) p.callEntity("date.set_value", id, JSONObject().put("date", dStr))
                     "time" -> if (tStr != null) p.callEntity("time.set_value", id, JSONObject().put("time", tStr))
                     else -> {
-                        val z = java.time.ZonedDateTime.of(nd ?: java.time.LocalDate.now(zone), nt ?: java.time.LocalTime.MIDNIGHT, zone)
+                        // ab 3.4.2b6 (HA frontend #57163): datetime ohne Wert – erst senden, wenn Datum und Uhrzeit gewählt sind
+                        if (nd == null || nt == null) {
+                            ld = nd; lt = nt
+                            nd?.let { date.text = HaTime.format(it.atStartOfDay(zone).toInstant().toEpochMilli(), "yMd", zone) }
+                            nt?.let { time.text = HaTime.time(it.atDate(java.time.LocalDate.now(zone)).atZone(zone).toInstant().toEpochMilli(), zone) }
+                            return
+                        }
+                        val z = java.time.ZonedDateTime.of(nd, nt, zone)
                         p.callEntity("datetime.set_value", id, JSONObject().put("datetime", z.toOffsetDateTime().toString()))
                     }
                 }

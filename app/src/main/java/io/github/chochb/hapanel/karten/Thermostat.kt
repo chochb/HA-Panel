@@ -344,7 +344,7 @@ class ThermostatGauge(ctx: Context, private val onSet: (Double) -> Unit) : View(
         if (showBig) {
             y += gap
             val dec = if (currentPrimary) 1 else decimals()
-            val str = String.format(I18n.locale, "%.${dec}f", bigVal)
+            val str = Ha.noNegZero(String.format(I18n.locale, "%.${dec}f", bigVal))
             val intPart = str.substringBefore(',')
             val decPart = if (dec > 0) "," + str.substringAfter(',') else ""
             txt.typeface = regular; txt.color = C.TEXT
@@ -369,7 +369,7 @@ class ThermostatGauge(ctx: Context, private val onSet: (Double) -> Unit) : View(
             // Ist mit Thermometer bzw. (show_current_as_primary) Soll mit Thermostat-Symbol wie HA
             val v = if (currentPrimary) t!! else cur!!
             // humidifier: formatEntityAttributeValue ohne überflüssige Nachkommastelle (42,0 → 42 %)
-            val num = String.format(I18n.locale, "%.${if (currentPrimary) decimals() else 1}f", v)
+            val num = Ha.noNegZero(String.format(I18n.locale, "%.${if (currentPrimary) decimals() else 1}f", v))
             val curStr = (if (humidifier && !currentPrimary) Ha.fmtTrim(v) else num) + " " + unit
             txt.typeface = Mdi.typeface; txt.textSize = small
             val icon = Mdi.glyph(if (currentPrimary) "mdi:thermostat" else if (humidifier) "mdi:water-percent" else "mdi:thermometer") ?: ""

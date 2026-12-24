@@ -164,7 +164,7 @@ object Ha {
                 // input_number/number: Nachkommastellen aus step (HA getNumberFormatOptions), z. B. step 1 → „42“
                 val stepDp = if (domain(id) != "sensor") st.attrs.optString("step").takeIf { it.isNotEmpty() }?.let { stp ->
                     stp.toDoubleOrNull()?.let { if (it % 1.0 == 0.0) 0 else stp.substringAfter('.', "").trimEnd('0').length } } else null
-                val v = if (num != null && (dp ?: stepDp) != null) String.format(I18n.locale, "%.${dp ?: stepDp}f", num)
+                val v = if (num != null && (dp ?: stepDp) != null) noNegZero(String.format(I18n.locale, "%.${dp ?: stepDp}f", num))
                     else if (num != null) fmtNum(s) else Registry.translateState(id, s, dc) ?: s
                 if (unit.isNotEmpty()) "$v $unit" else v
             }
@@ -268,12 +268,15 @@ object Ha {
 
     /** Zahl wie formatEntityAttributeValue/Intl ohne Nachkommavorgabe: höchstens 3 Stellen, ohne Null am Ende (42.0 → 42, 42.5 → 42,5). */
     fun fmtTrim(d: Double): String =
-        String.format(I18n.locale, "%.3f", d).let { if (it.contains(',') || it.contains('.')) it.trimEnd('0').trimEnd(',', '.') else it }
+        noNegZero(String.format(I18n.locale, "%.3f", d).let { if (it.contains(',') || it.contains('.')) it.trimEnd('0').trimEnd(',', '.') else it })
+
+    /** ab 3.4.2b6 (HA frontend #56155, 20261223.0): kein „-0“, wenn ein negativer Wert auf 0 rundet (-0,4 ohne Nachkommastellen → „0“). */
+    fun noNegZero(s: String): String = if (s.startsWith("-") && s.none { it in '1'..'9' }) s.substring(1) else s
 
     fun fmtNum(s: String): String {
         val d = s.toDoubleOrNull() ?: return s
         val dec = s.substringAfter('.', "").length
-        return String.format(I18n.locale, "%.${dec}f", d)
+        return noNegZero(String.format(I18n.locale, "%.${dec}f", d))
     }
 
     val HVAC = mapOf("off" to "Aus", "heat" to "Heizen", "cool" to "Kühlen", "auto" to "Auto",

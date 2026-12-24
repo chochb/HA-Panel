@@ -76,7 +76,9 @@ object CoverMoreInfo {
             val attr = if (mode == "tilt") "current_tilt_position" else "current_position"
             val v = st.attrs.optDouble(attr, 0.0).let { if (it.isNaN()) 0 else it.roundToInt() }
             val base = Ha.stateText(id, st).substringBefore(" · ")
-            h.second.text = dragText ?: if (v == 0) base else "$base · ${fmt(v)}"
+            // ab 3.4.2b6 (HA frontend #57185): Lamellen können bei offenem Rollo auf 0 stehen – 0 % nur bei Position oder „geschlossen“ weglassen
+            val hide = !st.attrs.has(attr) || st.attrs.isNull(attr) || (v == 0 && (mode == "position" || st.state == "closed"))
+            h.second.text = dragText ?: if (hide) base else "$base · ${fmt(v)}"
             h.second.setTextColor(if (dragText != null) StateColor.tileColor(id, st, null) else C.TEXT)
             val r = request
             val hint = when {

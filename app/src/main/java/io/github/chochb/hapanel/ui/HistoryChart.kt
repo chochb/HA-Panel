@@ -168,7 +168,7 @@ class HistoryChart(private val p: Panel, private val id: String) : View(p.act) {
 
     private fun fmt(v: Double, step: Double): String {
         val dec = if (step >= 1) 0 else ceil(-log10(step)).toInt().coerceAtMost(3)
-        return String.format(I18n.locale, "%.${dec}f", v)
+        return Ha.noNegZero(String.format(I18n.locale, "%.${dec}f", v))
     }
 
     private fun chart(c: Canvas) {
