@@ -3,6 +3,30 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.2
+
+Stable release of 3.4.2b1–3.4.2b4. Works with integration 3.1.2 and later; integration 3.2.2 is recommended (the voice assistant via ESPHome needs 3.2.2, voice timers, button LEDs and the diagnostic values of 3.4 need 3.2.0).
+
+### New features
+
+- **Voice assistant via ESPHome**: with the voice assistant on, HA Panel is an ESPHome voice satellite on the display's ESPHome device (the one the Bluetooth proxy uses). Once Home Assistant has added it, wake words, assistants, finished-speaking detection, timers and announcements run the standard ESPHome way, like on Voice PE. Custom wake words from `/config/custom_wake_words/` are downloaded, checked (SHA-256) and used like the built-in ones. Wake word detection, sound, display hint and playback stay on the display; without the ESPHome connection the voice assistant keeps using the integration.
+- **Bluetooth proxy switch and Set up card**: the ESPHome device shows a *Bluetooth proxy* switch and Home Assistant's *Set up* card. The ESPHome server runs while the voice assistant or the Bluetooth proxy is on.
+
+### Improvements
+
+- **Pop-ups close by themselves**: pop-ups of HA Panel (tap in the screensaver, live badges, HOMEii Music Flow, card of a notification) now close after 60 s without touch by default, so they no longer stay on top of the screensaver. More-info opened from the screensaver closes the same way; more-info opened in the dashboard stays open as in Home Assistant. *Dashboard › Pop-ups › Close automatically* = 0 keeps them open.
+- **Connection after waking up**: after the screen turns on, a ping checks the connection to Home Assistant and reconnects a dead one after 6 s. The last values stay visible while the entities are subscribed again.
+
+### Optimisations
+
+- **Dashboard rests under the screensaver**: animations that plan their own frames kept drawing while the screensaver covered the dashboard completely, e.g. the wave bar of the M3 Media Card, energy and power flow lines, animated clock-weather icons, the vacuum, nav, alarm, progress and humidifier cards. With the music screensaver on a Wall Display X2 the window was redrawn 42–46 times per second. Covered animations now check only once per second whether they are visible again.
+
+### Bug fixes
+
+- **Connection lost after waking up (Wall Display X2i)**: when Wi-Fi stalled for a moment after waking, the connection to Home Assistant broke after OkHttp's default of 10 s. Reading and writing on the WebSocket now wait up to 60 s.
+- **Screensaver photo that failed to load**: the screensaver now tries again (after 5 s, up to 3 times) instead of leaving the photo out.
+- **ESPHome device missing after start**: when another app still held port 6053 as HA Panel started, the ESPHome server (voice and Bluetooth proxy) stayed off until the app was restarted. It now tries again after 10 s, then up to every 60 s.
+
 ## 3.4.2b4
 
 Use with integration 3.2.2b3.
@@ -23,6 +47,13 @@ Voice over ESPHome needs integration 3.2.2b1; with older integrations voice work
 
 - **Voice assistant via ESPHome**: with the voice assistant on, HA Panel is an ESPHome voice satellite on the display's ESPHome device (the one the Bluetooth proxy uses). Once Home Assistant has added it, wake words, assistants, finished-speaking detection, timers and announcements run the standard ESPHome way, like on Voice PE. Custom wake words from `/config/custom_wake_words/` are downloaded, checked (SHA-256) and used like the built-in ones. Wake word detection, sound, display hint and playback stay on the display; without the ESPHome connection the voice assistant keeps using the integration.
 - **Bluetooth proxy switch and Set up card**: the ESPHome device shows a *Bluetooth proxy* switch and Home Assistant's *Set up* card. The ESPHome server runs while the voice assistant or the Bluetooth proxy is on.
+
+## 3.4.2b2
+
+Beta. Bug fixes.
+
+- **Connection after waking up**: the WebSocket to Home Assistant now waits up to 60 s for reads and writes instead of OkHttp's default of 10 s (the Wall Display X2i dropped the connection when Wi-Fi stalled after waking). After the screen turns on, a ping checks the connection and reconnects a dead one after 6 s; the last values stay visible while the entities are subscribed again.
+- **Screensaver photo**: a photo that failed to load is tried again after 5 s, up to 3 times.
 
 ## 3.4.2b1
 
