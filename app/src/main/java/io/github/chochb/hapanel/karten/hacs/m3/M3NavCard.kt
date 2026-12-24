@@ -381,8 +381,10 @@ object M3NavCard : CardType {
                     if (showIcon) addView(glyphBox, LinearLayout.LayoutParams(gW, gH))
                     if (withLabel && (labelPos == "below" || (segmented && labelPos != "left") || labelPos == "right") && !(labelPos == "above" && stacked && !segmented))
                         addView(label, if (stacked && !segmented) LinearLayout.LayoutParams(-1, -2).apply { topMargin = s(2f) } else LinearLayout.LayoutParams(-2, -2).apply { if (showIcon) marginStart = s(if (segmented) 8f else 6f) })
-                    if ((!stacked || segmented) && it.active) background = M3.rounded(fill, if (segmented) 18f * scale else 11f * scale, ctx)
-                    else if ((!stacked || segmented) && plated) background = M3.rounded(M3.tint(C.TEXT, 6f), if (segmented) 18f * scale else 17f * scale, ctx)
+                    // Beschriftung daneben (label_position left/right): volle Pille wie das Original (24.12., XL Wohnzimmer
+                    // zeigte mit 11 dp bei ~46 dp Höhe ein Rechteck); GradientDrawable kappt 99 dp auf die halbe Höhe
+                    if ((!stacked || segmented) && it.active) background = M3.rounded(fill, if (segmented) 18f * scale else 99f, ctx)
+                    else if ((!stacked || segmented) && plated) background = M3.rounded(M3.tint(C.TEXT, 6f), if (segmented) 18f * scale else 99f, ctx)
                     if (!stacked || segmented) setPadding(s(if (segmented) 14f else 12f), 0, s(if (segmented) 14f else 12f), 0)
                 }
                 if (!it.disabled) {

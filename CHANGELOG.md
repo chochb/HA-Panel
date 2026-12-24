@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.3b2
+
+Use with integration 3.2.3b3. Contains 3.4.3b1.
+
+### Bug fixes
+
+- **M3 navigation bar with labels beside the icon** (`label_position: right` or `left`): the selected page was a rectangle with rounded corners instead of a pill. It is now a full pill like the original, also with `item_background`.
+
 ## 3.4.3b1
 
 Use with integration 3.2.3b1. Builds on 3.4.2 and contains the screensaver content of 3.4.2b6 and the frontend follow-ups of 3.4.2b7 (not part of 3.4.2).
