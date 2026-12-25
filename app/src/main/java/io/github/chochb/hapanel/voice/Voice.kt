@@ -40,6 +40,9 @@ object Voice {
     /** ab 3.3.9b3 (Int#59): Manifest-URL des eigenen Aktivworts („custom“), leer = keins. */
     @Volatile var customUrl = ""; private set
     var sound = true; private set
+    /** ab 3.4.4b6 („Sprache pausiert“, z. B. Modus „Nicht stören“): kein Zuhören, kein Ton, kein Leuchtrand. Anders als
+     *  enabled=false bleibt der ESPHome-Server (Satellit in HA) an – beim Fortsetzen startet keine Einrichtung. */
+    var dnd = false; private set
     /** ab 3.2b1 (HA-Panel#48): Ton beim Aktivwort (ToneSynth.IDS) und seine Lautstärke 0–100. */
     var tone = "blip"; private set
     var toneVolume = 100; private set
@@ -79,6 +82,7 @@ object Voice {
             wakeWordId = p.getString("wake_word", wakeWordId) ?: wakeWordId
             sensitivity = p.getInt("sensitivity", 50)
             sound = p.getBoolean("sound", true)
+            dnd = p.getBoolean("paused", false)
             tone = p.getString("tone", tone) ?: tone
             toneVolume = p.getInt("tone_volume", toneVolume)
             VoiceOverlay.mode = p.getString("visual", "off") ?: "off"
@@ -107,6 +111,9 @@ object Voice {
         wakeWordId = c.optString("wake_word", wakeWordId).ifEmpty { wakeWordId }
         sensitivity = c.optInt("sensitivity", 50)
         sound = c.optBoolean("sound", true)
+        val wasDnd = dnd
+        dnd = c.optBoolean("paused", false)  // ältere Integration schickt nichts → nicht pausiert
+        if (dnd != wasDnd) AppLog.add("Sprachassistent: ${if (dnd) "pausiert" else "fortgesetzt"}")
         tone = c.optString("tone", tone).takeIf { it in ToneSynth.IDS } ?: "blip"
         toneVolume = c.optInt("tone_volume", toneVolume).coerceIn(0, 100)
         // ab 3.2b3 (HA-Panel#48): optischer Hinweis off|edge|bubble|both und Farbe des Aktivworts
@@ -127,7 +134,7 @@ object Voice {
         prefs()?.edit()?.putString("wake_word_2", wakeWord2)?.putInt("sensitivity_2", sensitivity2)?.putString("tone_2", tone2)
             ?.putInt("tone_volume_2", toneVolume2)?.putString("color_2", c.optString("color_2", "#a46bff"))?.apply()
         prefs()?.edit()?.putBoolean("enabled", enabled)?.putString("wake_word", wakeWordId)?.putInt("sensitivity", sensitivity)
-            ?.putBoolean("sound", sound)?.putString("tone", tone)?.putInt("tone_volume", toneVolume)?.apply()
+            ?.putBoolean("sound", sound)?.putBoolean("paused", dnd)?.putString("tone", tone)?.putInt("tone_volume", toneVolume)?.apply()
         // ab 3.4.2b2: Mikrofon-Aufbereitung für die ESPHome-Sitzung (HA wendet sie an, wie bei Voice PE)
         espAudio = EspVoice.Audio(listOf("off", "low", "medium", "high", "max").indexOf(c.optString("noise_suppression", "off")).coerceAtLeast(0),
             c.optInt("auto_gain", 0).coerceIn(0, 31), c.optInt("mic_volume", 100).coerceIn(100, 1000) / 100f)
@@ -168,7 +175,7 @@ object Voice {
     fun apply() {
         // ab 3.4.2b2: Sprache über die ESPHome-API – Server des Displays läuft, solange der Sprachassistent an ist
         app?.let { BtProxy.setVoice(it, enabled) }
-        val want = enabled && !paused && MelFrontend.loaded && permitted()
+        val want = enabled && !paused && !dnd && MelFrontend.loaded && permitted()
         problem = when {
             !enabled -> null
             !MelFrontend.loaded -> "Mel-Bibliothek fehlt"
@@ -211,7 +218,7 @@ object Voice {
     }
 
     fun beep(wakeWord: String? = null) {
-        if (!sound) return
+        if (!sound || dnd) return
         // ab 3.1b10 Medien-Pfad (Stargate stellt den Mitteilungs-Stream bei jedem Start auf 0), ab 3.2b1 Ton + Lautstärke wählbar,
         // ab 3.2b5 je Aktivwort
         if (isSecond(wakeWord)) Tones.play(tone2, toneVolume2) else Tones.play(tone, toneVolume)
