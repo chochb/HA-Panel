@@ -17,6 +17,8 @@ object Capabilities {
         // ab 2.27 (HP-034), ab 3.0 eingebaut (HP-136): Typen aus Kartenvorlagen
         for ((type, spec) in CardTemplates.specs()) if (!cards.has(type)) cards.put(type, spec)
         caps.put("cards", cards)
+        // ab 3.4.4 (Int#67/#69): Webinhalte – WebView-Version, RAM, ob iframe/custom:-Karten gehen (Konfigseite sperrt danach)
+        runCatching { caps.put("webview", WebSupport.info(ctx)) }
         // ab 2.42: M3 Cards m3-badge als unterstützter Badge melden
         caps.optJSONObject("badges")?.put(M3Badge.TYPE, JSONObject(M3Badge.SPEC))
         val features = JSONObject()

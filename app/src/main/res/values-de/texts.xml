@@ -204,6 +204,15 @@
     <string name="tbl_grid_imported" formatted="false">"Netz bezogen"</string>
     <string name="tbl_grid_exported" formatted="false">"Netz eingespeist"</string>
     <string name="card_error" formatted="false">"Karte konnte nicht angezeigt werden: %1$s"</string>
+    <string name="card_unsupported">"Karte nicht unterstützt"</string>
+    <string name="web_iframe_title" formatted="false">"Webseite (iframe)"</string>
+    <string name="web_no_url" formatted="false">"Keine url eingetragen"</string>
+    <string name="web_no_webview" formatted="false">"Dieses Gerät hat keine nutzbare WebView"</string>
+    <string name="web_iframe_off" formatted="false">"Webseiten sind für dieses Display aus (%1$s)"</string>
+    <string name="web_iframe_blocked" formatted="false">"Adresse nicht erlaubt: %1$s – nur Home Assistant und Heimnetz; andere Adressen in den Display-Einstellungen erlauben"</string>
+    <string name="web_cards_weak" formatted="false">"braucht für die Webansicht ein stärkeres Gerät (RAM / WebView)"</string>
+    <string name="web_cards_loading" formatted="false">"Karte wird in der Webansicht geladen…"</string>
+    <string name="web_cards_limit" formatted="false">"höchstens %1$d Webkarten gleichzeitig"</string>
     <string name="safe_mode_text" formatted="false">"Sicherer Modus\n\nHA Panel ist beim Anzeigen des Dashboards „%1$s“ mehrfach abgestürzt und startet jetzt ohne Dashboard. Das Display bleibt mit Home Assistant verbunden, der Fehler steht dort unter Einstellungen › Reparaturen.\n\nDashboard in Home Assistant korrigieren oder wechseln – HA Panel lädt es dann von selbst neu."</string>
     <string name="safe_mode_retry" formatted="false">"Dashboard erneut laden"</string>
     <string name="pf_need_source" formatted="false">"Mindestens eine Entität für Akku, Netz oder Solar muss angegeben sein"</string>
