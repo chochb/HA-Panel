@@ -20,8 +20,8 @@ object PictureElementsCardType : CardType {
     override val types = setOf("picture-elements")
     override val specs = mapOf("picture-elements" to """
         {"keys": ["image", "image_entity", "camera_image", "camera_view", "elements", "title", "aspect_ratio", "theme", "state_filter", "dark_mode_image", "dark_mode_filter", "entity", "state_image"],
-         "partial": {"elements": {"en": "Supported: state-icon, state-label, state-badge, icon, service-button, image, conditional; style: left, top, transform, color, font-size",
-                                  "de": "Unterstützt: state-icon, state-label, state-badge, icon, service-button, image, conditional; style: left, top, transform, color, font-size"}}}
+         "partial": {"elements": {"en": "Supported: state-icon, state-label, state-badge, icon, service-button, image (also SVG: shapes, gradients, style classes, simple text; no SVG animations, filters or embedded images), conditional; style: left, top, right, bottom, transform translate, width, height, color, font-size, font-weight, text-align, line-height, padding, background, border, border-radius, opacity, filter, --mdc-icon-size (px, %, em, vw, vh, calc, min, max, clamp); no card_mod, no CSS animations",
+                                  "de": "Unterstützt: state-icon, state-label, state-badge, icon, service-button, image (auch SVG: Formen, Verläufe, style-Klassen, einfacher Text; keine SVG-Animationen, Filter oder eingebetteten Bilder), conditional; style: left, top, right, bottom, transform translate, width, height, color, font-size, font-weight, text-align, line-height, padding, background, border, border-radius, opacity, filter, --mdc-icon-size (px, %, em, vw, vh, calc, min, max, clamp); kein card_mod, keine CSS-Animationen"}}}
     """.trimIndent())
     override fun defaultSize(card: JSONObject) = SectionGrid.LP(12, 0)
 
@@ -30,11 +30,28 @@ object PictureElementsCardType : CardType {
         /** Position je Element. Ab 3.3.9b1 nicht mehr in View.tag: Images.load merkt sich dort den Bild-Schlüssel,
          *  ein überschriebenes Tag ließ den Download ins Leere laufen (image-Elemente nur aus dem Cache, Int#61). */
         val positions = java.util.WeakHashMap<View, Pos>()
+        private val density = ctx.resources.displayMetrics.density
         override fun onMeasure(w: Int, h: Int) {
             val width = MeasureSpec.getSize(w)
             val hh = if (MeasureSpec.getMode(h) == MeasureSpec.EXACTLY) MeasureSpec.getSize(h) else (width * ratio()).roundToInt()
             super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(hh, MeasureSpec.EXACTLY))
+            // ab 3.4.4b3 (Int#70): width/height aus style (%, px, vw, calc …) wie CSS bezogen auf die Bühne
+            for (i in 0 until childCount) {
+                val c = getChildAt(i)
+                val pos = positions[c] ?: continue
+                if (pos.w == null && pos.h == null) continue
+                val lp = c.layoutParams
+                val cw = pos.w?.let { px(it, width) }
+                val chh = pos.h?.let { px(it, hh) }
+                val ws = cw?.let { MeasureSpec.makeMeasureSpec(it.roundToInt().coerceAtLeast(0), MeasureSpec.EXACTLY) }
+                    ?: if (lp.width >= 0) MeasureSpec.makeMeasureSpec(lp.width, MeasureSpec.EXACTLY) else MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST)
+                val hs = chh?.let { MeasureSpec.makeMeasureSpec(it.roundToInt().coerceAtLeast(0), MeasureSpec.EXACTLY) }
+                    ?: if (lp.height >= 0 && cw == null) MeasureSpec.makeMeasureSpec(lp.height, MeasureSpec.EXACTLY) else MeasureSpec.makeMeasureSpec(hh.coerceAtLeast(1), MeasureSpec.AT_MOST)
+                c.measure(ws, hs)
+            }
         }
+        /** CSS-Länge in Pixeln; % bezogen auf [refPx]. */
+        fun px(v: String, refPx: Int): Float? = Theme.len(v, refPx / density)?.times(density)
         override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
             val w = r - l; val h = b - t
             for (i in 0 until childCount) {
@@ -42,33 +59,130 @@ object PictureElementsCardType : CardType {
                 val pos = positions[c]
                 if (pos == null) { c.layout(0, 0, w, h); continue }
                 val cw = c.measuredWidth; val ch = c.measuredHeight
-                val x = (pos.left * w - pos.tx * cw).roundToInt(); val y = (pos.top * h - pos.ty * ch).roundToInt()
+                // left/top wie CSS (Standard 50 %); ohne left, aber mit right: rechte Kante bei w - right (ab 3.4.4b3)
+                val x0 = pos.left?.let { px(it, w) } ?: pos.right?.let { px(it, w)?.let { r0 -> w - r0 - cw } } ?: (w * 0.5f)
+                val y0 = pos.top?.let { px(it, h) } ?: pos.bottom?.let { px(it, h)?.let { b0 -> h - b0 - ch } } ?: (h * 0.5f)
+                val x = (x0 - pos.tx * cw).roundToInt(); val y = (y0 - pos.ty * ch).roundToInt()
                 c.layout(x, y, x + cw, y + ch)
             }
         }
     }
 
-    private class Pos(val left: Float, val top: Float, val tx: Float, val ty: Float)
+    /** Lage eines Elements: CSS-Ausdrücke (left/top/right/bottom, width/height) werden erst beim Legen gegen die Bühne ausgewertet. */
+    private class Pos(val left: String?, val top: String?, val right: String?, val bottom: String?, val tx: Float, val ty: Float,
+                      val w: String?, val h: String?)
 
-    private fun pct(v: String?, def: Float): Float = v?.trim()?.removeSuffix("%")?.toFloatOrNull()?.div(100f) ?: def
+    private fun str(style: JSONObject?, k: String): String? = style?.opt(k)?.takeIf { it is String || it is Number }?.toString()?.trim()?.ifEmpty { null }
 
     private fun pos(style: JSONObject?): Pos {
-        val tr = style?.optString("transform").orEmpty()
+        val tr = str(style, "transform").orEmpty()
         // translate(-50%,-50%) Standard; translate(0,0) / none → linke obere Ecke
         val m = Regex("translate\\(\\s*(-?[\\d.]+)%?\\s*,\\s*(-?[\\d.]+)%?\\s*\\)").find(tr)
         val tx = if (tr == "none") 0f else m?.groupValues?.get(1)?.toFloatOrNull()?.let { -it / 100f } ?: 0.5f
         val ty = if (tr == "none") 0f else m?.groupValues?.get(2)?.toFloatOrNull()?.let { -it / 100f } ?: 0.5f
-        return Pos(pct(style?.optString("left")?.ifEmpty { null }, 0.5f), pct(style?.optString("top")?.ifEmpty { null }, 0.5f), tx, ty)
+        fun auto(k: String) = str(style, k)?.takeIf { it != "auto" }
+        return Pos(auto("left"), auto("top"), auto("right"), auto("bottom"), tx, ty, auto("width"), auto("height"))
     }
 
-    private fun applyStyle(v: View, style: JSONObject?) {
+    /** CSS-Länge in dp (Bezug für % = [refDp]). */
+    private fun dp(v: String?, refDp: Float = 0f, em: Float = 16f): Float? = v?.let { Theme.len(it, refDp, em) }
+
+    /**
+     * ab 3.4.4b3 (Int#70): statische Stilangaben je Element wie im Browser – Schrift (color, font-size, font-weight,
+     * text-align, line-height), Fläche (background/-color inkl. linear-gradient, border/-width/-color/-style, border-radius,
+     * opacity, filter bei Bildern), padding; bei Symbolen wächst die Box mit der Symbolgröße (--mdc-icon-size,
+     * sonst font-size; Box = Symbol + 16 px, mind. 40 px wie das 40-px-state-badge in HA).
+     */
+    internal fun applyStyle(v: View, style: JSONObject?) {
         style ?: return
+        val ctx = v.context
         val tv = v as? TextView
-        style.optString("color").ifEmpty { null }?.let { c -> (StateColor.named(c) ?: Theme.parse(c))?.let { tv?.setTextColor(it) } }
-        style.optString("font-size").ifEmpty { null }?.let { fs -> Theme.len(fs)?.let { tv?.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, it) } }
-        style.optString("opacity").toFloatOrNull()?.let { v.alpha = it }
-        (style.optString("background-color").ifEmpty { null } ?: style.optString("background").ifEmpty { null })?.let { b -> Theme.parse(b)?.let { v.setBackgroundColor(it) } }
+        str(style, "color")?.let { c -> (StateColor.named(c) ?: Theme.parse(c))?.let { tv?.setTextColor(it) } }
+        val fontDp = dp(str(style, "font-size"))
+        if (v is IconView) {
+            val icon = dp(str(style, "--mdc-icon-size")) ?: fontDp
+            if (icon != null && icon > 0f) {
+                v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, icon)
+                val box = ctx.dpi(maxOf(40f, icon + 16f).roundToInt())
+                v.layoutParams = (v.layoutParams ?: FrameLayout.LayoutParams(box, box)).apply { width = box; height = box }
+            }
+        } else if (tv != null) {
+            fontDp?.let { tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, it) }
+            str(style, "font-weight")?.let { tv.typeface = Theme.typeface(Theme.fw(it, 400)) }
+            str(style, "text-align")?.let { a ->
+                val g = when (a) { "center" -> Gravity.CENTER_HORIZONTAL; "right", "end" -> Gravity.END; "left", "start" -> Gravity.START; else -> null }
+                if (g != null) tv.gravity = g or (tv.gravity and Gravity.VERTICAL_GRAVITY_MASK)
+            }
+            str(style, "line-height")?.let { lh ->
+                val f = tv.textSize / ctx.resources.displayMetrics.density
+                Theme.lineHeight(lh, f)?.let { l ->
+                    val px = ctx.dpf(l)
+                    if (android.os.Build.VERSION.SDK_INT >= 28) tv.lineHeight = px.roundToInt().coerceAtLeast(1)
+                    else tv.setLineSpacing(px - tv.paint.getFontMetricsInt(null), 1f)
+                }
+            }
+        }
+        str(style, "padding")?.let { pd ->
+            val p = Theme.splitTop(pd, ' ').filter { it.isNotBlank() }.map { ctx.dpf(dp(it) ?: 0f).roundToInt() }
+            when (p.size) {
+                1 -> v.setPadding(p[0], p[0], p[0], p[0])
+                2 -> v.setPadding(p[1], p[0], p[1], p[0])
+                3 -> v.setPadding(p[1], p[0], p[1], p[2])
+                4 -> v.setPadding(p[3], p[0], p[1], p[2])
+            }
+        }
+        str(style, "opacity")?.let { o -> (if (o.endsWith("%")) o.dropLast(1).toFloatOrNull()?.div(100f) else o.toFloatOrNull())?.let { v.alpha = it.coerceIn(0f, 1f) } }
+        if (v is ImageView) str(style, "filter")?.let { f -> cssFilter(f)?.let { v.colorFilter = it } }
+        box(v, style)
     }
+
+    /** Fläche: Hintergrund, Rahmen, Ecken (Radius in %, auch 50 % = Kreis); Inhalt wird an den Ecken abgeschnitten. */
+    private fun box(v: View, style: JSONObject) {
+        val bgCss = str(style, "background-color") ?: str(style, "background")
+        val border = str(style, "border")
+        val radius = str(style, "border-radius")
+        val bw = str(style, "border-width"); val bc = str(style, "border-color"); val bs = str(style, "border-style")
+        if (bgCss == null && border == null && radius == null && bw == null && bc == null) return
+        val ctx = v.context
+        val gd = GradientDrawable()
+        bgCss?.let { b ->
+            val sp = Backdrop.parse(b)
+            val g = sp.grad
+            if (g != null) {
+                val a = ((g.angle % 360f) + 360f) % 360f
+                gd.orientation = when (((a + 22.5f) / 45f).toInt() % 8) {
+                    0 -> GradientDrawable.Orientation.BOTTOM_TOP; 1 -> GradientDrawable.Orientation.BL_TR
+                    2 -> GradientDrawable.Orientation.LEFT_RIGHT; 3 -> GradientDrawable.Orientation.TL_BR
+                    4 -> GradientDrawable.Orientation.TOP_BOTTOM; 5 -> GradientDrawable.Orientation.TR_BL
+                    6 -> GradientDrawable.Orientation.RIGHT_LEFT; else -> GradientDrawable.Orientation.BR_TL
+                }
+                if (android.os.Build.VERSION.SDK_INT >= 29 && g.pos != null) gd.setColors(g.colors, g.pos) else gd.colors = g.colors
+            } else (sp.color ?: StateColor.named(b))?.let { gd.setColor(it) }
+        }
+        // border: Kurzform „2px solid #fff“ (Reihenfolge egal), Einzelangaben überschreiben
+        var width: Float? = null; var color: Int? = null; var none = false
+        border?.let { Theme.splitTop(it, ' ').filter { t -> t.isNotBlank() }.forEach { t ->
+            when {
+                t == "none" || t == "hidden" -> none = true
+                t in BORDER_STYLES -> {}
+                dp(t) != null && !t.startsWith("#") -> width = dp(t)
+                else -> (StateColor.named(t) ?: Theme.parse(t))?.let { c -> color = c }
+            } } }
+        bw?.let { dp(it) }?.let { width = it }
+        bc?.let { StateColor.named(it) ?: Theme.parse(it) }?.let { color = it }
+        if (bs == "none" || bs == "hidden") none = true
+        if (!none && (width ?: 0f) > 0f) gd.setStroke(ctx.dpf(width!!).roundToInt().coerceAtLeast(1), color ?: C.TEXT,
+            if (bs == "dashed" || border?.contains("dashed") == true) ctx.dpf(6f) else 0f, if (bs == "dashed" || border?.contains("dashed") == true) ctx.dpf(4f) else 0f)
+        val r = radius?.let { Theme.splitTop(it, ' ').firstOrNull { t -> t.isNotBlank() } }
+        if (r != null && r.endsWith("%")) {
+            val f = r.removeSuffix("%").toFloatOrNull()?.div(100f) ?: 0f
+            v.addOnLayoutChangeListener { vv, l, t, rr, b, _, _, _, _ -> gd.cornerRadius = minOf(rr - l, b - t) * minOf(f, 0.5f); vv.invalidateOutline() }
+        } else r?.let { dp(it) }?.let { gd.cornerRadius = ctx.dpf(it) }
+        v.background = gd
+        if (r != null) { v.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND; v.clipToOutline = true }
+    }
+
+    private val BORDER_STYLES = setOf("solid", "dashed", "dotted", "double", "groove", "ridge", "inset", "outset")
 
     override fun create(card: JSONObject, p: Panel): View? {
         val ctx = p.act
@@ -192,10 +306,10 @@ object PictureElementsCardType : CardType {
                 }
                 "image" -> ImageView(ctx).apply {
                     scaleType = ImageView.ScaleType.FIT_CENTER; adjustViewBounds = true
+                    // ab 3.4.4b3: Breite aus style in Stage.onMeasure (% der Bühne wie CSS); SVG wird in Bildschirmbreite gerastert
                     PicUtil.load(e, e.optString("camera_image").ifEmpty { null } ?: id, p, this)
                     attachActions(this, p, e, id, if (id != null) "more-info" else "none", defHold = "none")
-                    val w = style?.optString("width")?.let { pct(it, 0f) }?.takeIf { it > 0f }
-                    layoutParams = FrameLayout.LayoutParams(if (w != null) (ctx.resources.displayMetrics.widthPixels * w).roundToInt() else WRAP, WRAP)
+                    layoutParams = FrameLayout.LayoutParams(WRAP, WRAP)
                 }
                 "conditional" -> {
                     // Unterelemente nur bei erfüllten Bedingungen (ältere Form: entity/state/state_not)

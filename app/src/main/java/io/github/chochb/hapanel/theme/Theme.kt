@@ -453,11 +453,26 @@ object Theme {
             if (vals.isEmpty()) return null
             return if (m.groupValues[1] == "min") vals.min() else vals.max()
         }
+        // ab 3.4.4b3 (Int#70): clamp(MIN, VAL, MAX) = max(MIN, min(VAL, MAX))
+        Regex("^clamp\\((.*)\\)$").find(t)?.let { m ->
+            val v = splitTop(m.groupValues[1]).map { evalLen(it.trim(), ref, em) }
+            if (v.size != 3 || v.any { it == null }) return null
+            return maxOf(v[0]!!, minOf(v[1]!!, v[2]!!))
+        }
+        // ab 3.4.4b3 (Int#70): vw/vh/vmin/vmax relativ zum Bildschirm in dp (= CSS-px des Browsers)
+        Regex("^(-?[0-9]*\\.?[0-9]+)(vw|vh|vmin|vmax)$").find(t)?.let { return it.groupValues[1].toFloat() / 100f * viewport(it.groupValues[2]) }
         Regex("^calc\\((.*)\\)$").find(t)?.let { return Calc(it.groupValues[1], ref, em).run() }
         Regex("^(-?[0-9]*\\.?[0-9]+)(px)?$").find(t)?.let { return it.groupValues[1].toFloatOrNull() }
         Regex("^(-?[0-9]*\\.?[0-9]+)%$").find(t)?.let { return it.groupValues[1].toFloat() / 100f * ref }
         Regex("^(-?[0-9]*\\.?[0-9]+)(em|rem)$").find(t)?.let { return it.groupValues[1].toFloat() * (if (it.groupValues[2] == "rem") 16f else em) }
         return null
+    }
+
+    /** Bildschirmgröße in dp für vw/vh/vmin/vmax (Tests: [viewportOverride]). */
+    internal var viewportOverride: Pair<Float, Float>? = null
+    private fun viewport(unit: String): Float {
+        val (w, h) = viewportOverride ?: android.content.res.Resources.getSystem().displayMetrics.let { it.widthPixels / it.density to it.heightPixels / it.density }
+        return when (unit) { "vw" -> w; "vh" -> h; "vmin" -> minOf(w, h); else -> maxOf(w, h) }
     }
 
     /** calc() wie CSS: + - * / und Klammern, Einheiten px, %, em, rem; min()/max() geschachtelt. */
@@ -472,13 +487,13 @@ object Theme {
         fun atom(): Float {
             ws()
             if (s[i] == '(') { i++; val v = sum(); ws(); i++; return v }
-            val fn = Regex("^(calc|min|max)\\(").find(s.substring(i))
+            val fn = Regex("^(calc|min|max|clamp)\\(").find(s.substring(i))
             if (fn != null) {
                 var lvl = 0; val st = i
                 while (i < s.length) { if (s[i] == '(') lvl++ else if (s[i] == ')') { lvl--; if (lvl == 0) { i++; break } }; i++ }
                 return Theme.evalLen(s.substring(st, i), ref, em) ?: throw IllegalArgumentException()
             }
-            val m = Regex("^-?[0-9]*\\.?[0-9]+(px|%|em|rem)?").find(s.substring(i)) ?: throw IllegalArgumentException()
+            val m = Regex("^-?[0-9]*\\.?[0-9]+(px|%|em|rem|vw|vh|vmin|vmax)?").find(s.substring(i)) ?: throw IllegalArgumentException()
             i += m.value.length
             return Theme.evalLen(m.value, ref, em) ?: m.value.toFloat()
         }
