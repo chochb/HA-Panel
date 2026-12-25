@@ -25,9 +25,15 @@ private var sessionWake: String? = null
 private var viaEsp = false
 
 internal fun MainActivity.setupVoice() {
-    Voice.onWake = { ww -> voiceStart(ww) }
+    Voice.onWake = { ww -> AppLog.add("Sprachassistent: Aktivwort $ww erkannt"); voiceStart(ww) }
     Voice.onAudio = { b -> if (viaEsp) EspVoice.audio(b) else sendVoice("audio", JSONObject().put("data", Base64.encodeToString(b, Base64.NO_WRAP))) }
-    Voice.onStreamTimeout = { sendVoice("end") }
+    Voice.onStreamTimeout = {
+        AppLog.add("Sprachassistent: 15 s ohne Sprechende von HA, beende Zuhören")
+        sendVoice("end")
+        // ab 3.4.4b9: meldet HA danach nichts mehr, Sitzung nach 10 s selbst beenden (sonst Leuchtrand bis 70 s)
+        val s = session
+        handler.postDelayed({ if (session == s && s.isNotEmpty() && !answered) voiceGiveUp("keine Antwort von HA") }, 10_000)
+    }
     // ab 3.4.2b2: Sprache über die ESPHome-API (Ereignisse im selben Format wie voice_event/voice_announce/voice_timer)
     EspVoice.onEvent = { name, data ->
         if (viaEsp && session.isNotEmpty()) {
@@ -86,12 +92,16 @@ private fun MainActivity.voiceStart(wakeWord: String?, followUp: Boolean = false
     viaEsp = EspVoice.active
     if (!connected && !viaEsp) { notify(I18n.s(R.string.voice_no_connection), 4000); Voice.idle(); VoiceOverlay.hide(); return }
     session = UUID.randomUUID().toString()
+    AppLog.add("Sprachassistent: Sitzung startet über ${if (viaEsp) "ESPHome" else "Integration"}" +
+        (if (followUp) " (Rückfrage)" else if (wakeWord == null) " (Gespräch aus HA)" else ""))
     keepTalking = false
     answered = false
     streaming = false; intentDone = false; streamDone = false; endUrl = null; runEnded = false
     Screen.setOn(true, "voice")
     Voice.beep(sessionWake)
-    if (!sendVoice("start", JSONObject().apply { sessionWake?.let { put("wake_word", it) }; if (followUp) put("follow_up", true) })) { Voice.idle(); return }
+    if (!sendVoice("start", JSONObject().apply { sessionWake?.let { put("wake_word", it) }; if (followUp) put("follow_up", true) })) {
+        AppLog.add("Sprachassistent: Sitzung konnte nicht starten"); session = ""; Voice.idle(); return
+    }
     Voice.beginStream()
     // ab 3.2b3 (HA-Panel#48): optischer Hinweis (Leuchtrand/Blase), die Blase ersetzt die Hinweiszeile
     VoiceOverlay.show(this, VoiceOverlay.Phase.LISTEN, I18n.s(R.string.voice_listening), color = Voice.colorFor(sessionWake))
@@ -154,7 +164,17 @@ internal fun MainActivity.onVoiceEvent(ev: JSONObject) {
 private fun MainActivity.voiceAfter() {
     // ESPHome: Antwort fertig gespielt (HA: tts_response_finished, wie Voice PE nach der Wiedergabe)
     if (viaEsp && answered) EspVoice.finished()
-    if (keepTalking) { keepTalking = false; voiceStart(null, followUp = true) } else { session = ""; Voice.idle(); VoiceOverlay.hide(1200) }
+    if (keepTalking) { keepTalking = false; voiceStart(null, followUp = true) } else {
+        AppLog.add("Sprachassistent: Sitzung beendet"); session = ""; Voice.idle(); VoiceOverlay.hide(1200)
+    }
+}
+
+/** ab 3.4.4b9: Sitzung ohne Antwort aufgeben – ESPHome-Lauf abbrechen, wieder auf das Aktivwort hören, Leuchtrand weg. */
+private fun MainActivity.voiceGiveUp(why: String) {
+    AppLog.add("Sprachassistent: Sitzung abgebrochen ($why)")
+    if (viaEsp) EspVoice.abort() else sendVoice("end")
+    session = ""; keepTalking = false
+    Voice.idle(); VoiceOverlay.hide()
 }
 
 /** „voice_announce“: Ansage abspielen (assist_satellite.announce / start_conversation), danach „done“. */

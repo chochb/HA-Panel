@@ -64,6 +64,12 @@ object Voice {
     private val main = Handler(Looper.getMainLooper())
     private var app: Context? = null
     private var thread: Thread? = null
+    /** ab 3.4.4b9: Generation des Mikrofon-Threads. Ein beendeter Thread räumt nur noch seine eigenen Modelle auf und
+     *  setzt den gemeinsamen Zustand nur zurück, solange kein neuer läuft (Pause → Fortsetzen auf dem X2: der alte Thread
+     *  gab das Mikrofon später frei als der neue startete und setzte dessen Zustand auf OFF – Leuchtrand ohne Reaktion). */
+    @Volatile private var gen = 0
+    /** Zuletzt gestoppter Thread: der neue wartet, bis er das Mikrofon freigegeben hat. */
+    private var stopping: Thread? = null
     @Volatile private var running = false
     @Volatile private var reload = false
     private var streamSince = 0L
@@ -184,9 +190,13 @@ object Voice {
         }
         if (want && thread == null) {
             running = true
-            thread = Thread({ loop() }, "hapanel-voice").also { it.isDaemon = true; it.start() }
+            val g = ++gen
+            val prev = stopping
+            thread = Thread({ loop(g, prev) }, "hapanel-voice").also { it.isDaemon = true; it.start() }
         } else if (!want && thread != null) {
             running = false
+            gen++
+            stopping = thread
             thread?.interrupt(); thread = null
             setState(State.OFF)
         }
@@ -279,18 +289,26 @@ object Voice {
             ?.let { WakeWord.load(ctx, it, sensitivity2) }?.let { w -> if (w.id == main) { w.close(); null } else w }
 
     @SuppressLint("MissingPermission")
-    private fun loop() {
+    private fun loop(g: Int, prev: Thread?) {
         val ctx = app ?: return
         var mel: MelFrontend? = null
         var ww: WakeWord? = null
+        var own2: WakeWord? = null
+        var ownExtra: List<WakeWord> = emptyList()
         var rec: AudioRecord? = null
         try {
+            // ab 3.4.4b9: erst wenn der vorige Thread das Mikrofon freigegeben hat (Android 8 gibt es nur einem)
+            if (prev != null && prev.isAlive) {
+                prev.join(3000)
+                if (prev.isAlive) AppLog.add("Sprachassistent: voriges Mikrofon nach 3 s noch nicht frei")
+            }
+            if (gen != g) return
             mel = MelFrontend()
             if (!mel.ok) { problem = "Mel-Frontend nicht verfügbar"; return }
             var w = WakeWord.load(ctx, wakeWordId, sensitivity)
             ww = w
-            var w2 = loadSecond(ctx, w.id); ww2 = w2
-            var extra = extras(ctx, w.id, w2)
+            var w2 = loadSecond(ctx, w.id); ww2 = w2; own2 = w2
+            var extra = extras(ctx, w.id, w2); ownExtra = extra
             val min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             rec = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT, maxOf(min, CHUNK * 4))
@@ -304,12 +322,12 @@ object Voice {
             val out = ByteArray(CHUNK * 2)
             var outPos = 0
             var lastState = State.LISTEN
-            while (running && !Thread.currentThread().isInterrupted) {
+            while (running && gen == g && !Thread.currentThread().isInterrupted) {
                 if (reload) {
                     reload = false
                     w.close(); w = WakeWord.load(ctx, wakeWordId, sensitivity); ww = w
-                    w2?.close(); w2 = loadSecond(ctx, w.id); ww2 = w2
-                    extra.forEach { it.close() }; extra = extras(ctx, w.id, w2)
+                    w2?.close(); w2 = loadSecond(ctx, w.id); ww2 = w2; own2 = w2
+                    extra.forEach { it.close() }; extra = extras(ctx, w.id, w2); ownExtra = extra
                     benchSince = 0L
                     AppLog.add("Sprachassistent: Aktivwort ${w.id} (Schwelle ${"%.2f".format(w.cutoff)})" +
                         (w2?.let { " und ${it.id} (Schwelle ${"%.2f".format(it.cutoff)})" } ?: ""))
@@ -368,7 +386,8 @@ object Voice {
                         }
                     }
                     State.WAIT -> if (now - waitSince > MAX_WAIT_MS) setState(State.LISTEN)
-                    State.OFF -> {}
+                    // ab 3.4.4b9: läuft der Thread, ist OFF falsch (z. B. von außen gesetzt) – wieder zuhören statt stumm hängen
+                    State.OFF -> if (running && gen == g) { AppLog.add("Sprachassistent: Zustand aus bei laufendem Mikrofon, höre wieder zu"); setState(State.LISTEN) }
                 }
             }
         } catch (_: InterruptedException) {
@@ -378,10 +397,14 @@ object Voice {
         } finally {
             runCatching { rec?.stop() }
             runCatching { rec?.release() }
-            ww?.close(); ww2?.close(); ww2 = null; mel?.close(); extraOpen.forEach { it.close() }; extraOpen = emptyList()
-            if (thread === Thread.currentThread()) thread = null
-            state = State.OFF
-            main.post { onChange?.invoke() }
+            // nur die eigenen Modelle schließen – ww2/extraOpen können schon dem neuen Thread gehören
+            ww?.close(); own2?.close(); mel?.close(); ownExtra.forEach { it.close() }
+            if (gen == g) {
+                ww2 = null; extraOpen = emptyList()
+                if (thread === Thread.currentThread()) thread = null
+                state = State.OFF
+                main.post { onChange?.invoke() }
+            }
         }
     }
 }
