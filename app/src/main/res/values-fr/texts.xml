@@ -213,7 +213,8 @@
     <string name="web_cards_weak" formatted="false">"nécessite un appareil plus puissant pour la vue web (RAM / WebView)"</string>
     <string name="web_cards_loading" formatted="false">"Chargement de la carte dans la vue web…"</string>
     <string name="web_cards_limit" formatted="false">"au plus %1$d cartes web à la fois"</string>
-    <string name="web_crashed">"vue web arrêtée (mémoire faible ?) – réapparaît à la reconstruction de la page"</string>
+    <string name="web_crashed">"vue web arrêtée – se recharge avec la page"</string>
+    <string name="web_cards_timeout">"non chargée (élément de carte manquant ?)"</string>
     <string name="safe_mode_text" formatted="false">"Mode sans échec\n\nHA Panel a planté plusieurs fois en affichant le tableau de bord « %1$s » et démarre maintenant sans lui. L’écran reste connecté à Home Assistant, l’erreur y figure sous Paramètres › Réparations.\n\nCorrigez ou changez le tableau de bord dans Home Assistant – HA Panel le recharge alors automatiquement."</string>
     <string name="safe_mode_retry" formatted="false">"Recharger le tableau de bord"</string>
     <string name="pf_need_source" formatted="false">"Au moins une entité pour la batterie, le réseau ou le solaire doit être définie"</string>

@@ -213,7 +213,8 @@
     <string name="web_cards_weak" formatted="false">"wymaga mocniejszego urządzenia do widoku WWW (RAM / WebView)"</string>
     <string name="web_cards_loading" formatted="false">"Ładowanie karty w widoku WWW…"</string>
     <string name="web_cards_limit" formatted="false">"najwyżej %1$d kart WWW naraz"</string>
-    <string name="web_crashed">"widok WWW zatrzymany (mało pamięci?) – wróci po przebudowie strony"</string>
+    <string name="web_crashed">"widok WWW zatrzymany – wczyta się ze stroną"</string>
+    <string name="web_cards_timeout">"nie załadowano (brak elementu karty?)"</string>
     <string name="safe_mode_text" formatted="false">"Tryb awaryjny\n\nHA Panel kilka razy uległ awarii podczas wyświetlania pulpitu „%1$s” i uruchamia się teraz bez niego. Wyświetlacz pozostaje połączony z Home Assistant, błąd widać tam w Ustawienia › Naprawy.\n\nPopraw lub zmień pulpit w Home Assistant – HA Panel wczyta go wtedy ponownie automatycznie."</string>
     <string name="safe_mode_retry" formatted="false">"Wczytaj pulpit ponownie"</string>
     <string name="pf_need_source" formatted="false">"Należy podać co najmniej jedną encję dla baterii, sieci lub fotowoltaiki"</string>

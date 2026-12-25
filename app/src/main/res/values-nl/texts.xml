@@ -213,7 +213,8 @@
     <string name="web_cards_weak" formatted="false">"heeft een sterker apparaat nodig voor de webweergave (RAM / WebView)"</string>
     <string name="web_cards_loading" formatted="false">"Kaart wordt in de webweergave geladen…"</string>
     <string name="web_cards_limit" formatted="false">"maximaal %1$d webkaarten tegelijk"</string>
-    <string name="web_crashed">"webweergave gestopt (weinig geheugen?) – verschijnt weer bij het opnieuw opbouwen van de pagina"</string>
+    <string name="web_crashed">"webweergave gestopt – laadt opnieuw met de pagina"</string>
+    <string name="web_cards_timeout">"niet geladen (kaartelement ontbreekt?)"</string>
     <string name="safe_mode_text" formatted="false">"Veilige modus\n\nHA Panel is meerdere keren gecrasht bij het tonen van het dashboard ‘%1$s’ en start nu zonder dashboard. Het scherm blijft verbonden met Home Assistant, de fout staat daar onder Instellingen › Reparaties.\n\nCorrigeer of wissel het dashboard in Home Assistant – HA Panel laadt het dan automatisch opnieuw."</string>
     <string name="safe_mode_retry" formatted="false">"Dashboard opnieuw laden"</string>
     <string name="pf_need_source" formatted="false">"Er moet minstens één entiteit voor batterij, net of zon zijn opgegeven"</string>

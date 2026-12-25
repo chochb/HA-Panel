@@ -292,6 +292,8 @@ object WebCustomCard {
         private var contentH = 0
         private val main = Handler(Looper.getMainLooper())
         private val release = Runnable { drop() }
+        // Notbremse: Karte nicht fertig (z. B. Element gibt es nicht) → nach 40 s Platzhalter statt ewig „lädt“
+        private val timeout = Runnable { if (web != null && loading.parent != null) fail(I18n.s(R.string.web_cards_timeout)) }
         private val type = card.optString("type")
         private val loading = WebSupport.note(context, "mdi:web-sync", I18n.s(R.string.web_cards_loading), type)
 
@@ -357,6 +359,7 @@ object WebCustomCard {
             w.visibility = INVISIBLE
             addView(w, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
             w.loadUrl("$base/manifest.json")
+            main.postDelayed(timeout, 40_000)
         }
 
         /** Zugang im Hintergrund holen (Netz), dann als hassTokens setzen und zur leichten HA-Seite. */
@@ -389,6 +392,7 @@ object WebCustomCard {
         private fun drop() {
             val w = web
             web = null
+            main.removeCallbacks(timeout)
             if (counted) { alive--; counted = false }
             if (w != null) { removeView(w); runCatching { w.stopLoading(); w.loadUrl("about:blank"); w.destroy() } }
         }
@@ -438,7 +442,7 @@ object WebCustomCard {
               else { const s = document.createElement('script'); if (r.type === 'module') s.type = 'module'; s.src = r.url; document.head.appendChild(s); }
             }
             const tag = cfg.type.slice(7);
-            await Promise.race([customElements.whenDefined(tag), new Promise(r => setTimeout(r, 20000))]);
+            await Promise.race([customElements.whenDefined(tag), new Promise(r => setTimeout(r, 10000))]);
             if (!customElements.get(tag)) throw new Error('element ' + tag + ' not loaded');
             const helpers = await window.loadCardHelpers();
             const box = document.createElement('div'); box.id = 'hp'; document.body.appendChild(box);

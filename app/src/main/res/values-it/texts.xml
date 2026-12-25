@@ -213,7 +213,8 @@
     <string name="web_cards_weak" formatted="false">"richiede un dispositivo più potente per la vista web (RAM / WebView)"</string>
     <string name="web_cards_loading" formatted="false">"Caricamento della scheda nella vista web…"</string>
     <string name="web_cards_limit" formatted="false">"al massimo %1$d schede web alla volta"</string>
-    <string name="web_crashed">"vista web interrotta (poca memoria?) – riappare quando la pagina viene ricostruita"</string>
+    <string name="web_crashed">"vista web interrotta – si ricarica con la pagina"</string>
+    <string name="web_cards_timeout">"non caricata (elemento della scheda mancante?)"</string>
     <string name="safe_mode_text" formatted="false">"Modalità provvisoria\n\nHA Panel si è chiuso più volte mostrando la dashboard “%1$s” e ora si avvia senza. Il display resta connesso a Home Assistant, l’errore è indicato lì in Impostazioni › Riparazioni.\n\nCorreggi o cambia la dashboard in Home Assistant: HA Panel la ricaricherà automaticamente."</string>
     <string name="safe_mode_retry" formatted="false">"Ricarica la dashboard"</string>
     <string name="pf_need_source" formatted="false">"Deve essere definita almeno un\'entità per batteria, rete o solare"</string>
