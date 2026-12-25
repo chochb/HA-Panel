@@ -3,6 +3,23 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.4b3
+
+Works with integration 3.1.2 and later.
+
+### New features
+
+- **SVG images in picture-elements** (Int#68): `.svg` files and `data:image/svg+xml` work as background `image` and as `type: image` elements (before: "invalid image address"). They are drawn sharp at the display width. Supported: shapes, paths, gradients, clip paths and masks, `<style>` rules with element, `.class` and `#id` selectors, `<use>`/`<symbol>` and simple text. Not supported: animations inside the SVG (SMIL/CSS), filters, embedded images and web fonts.
+
+### Improvements
+
+- **More element styles in picture-elements** (Int#70): `width`, `height`, `right`, `bottom`, `font-weight`, `text-align`, `line-height`, `padding`, `background` / `background-color` (colour or `linear-gradient`), `border` (plus `border-width`, `-color`, `-style`), `border-radius` (also in %), `opacity` and `filter` on images.
+- **CSS units `vw`, `vh`, `vmin`, `vmax` and `clamp()`** (Int#70) are evaluated against the display size, also inside `calc()`, `min()` and `max()` – wherever HA Panel reads CSS lengths.
+
+### Bug fixes
+
+- **Large icons in picture-elements** (Int#70): `icon` and `state-icon` elements are no longer clipped above about 34 px; the box grows with `--mdc-icon-size` or `font-size` (icon + 16 px, at least 40 px).
+
 ## 3.4.4b2
 
 Works with integration 3.1.2 and later; integration 3.2.4b2 is needed to turn web content on or off per display.
