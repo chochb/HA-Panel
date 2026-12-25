@@ -88,7 +88,8 @@ object Agenda {
 
     /** Eintrag; start/end in ms, start = null bei To-do ohne Fälligkeit. */
     class Item(val kind: String, val entity: String, val uid: String, val title: String, val description: String,
-               val start: Long?, val end: Long?, val allDay: Boolean, val color: Int = 0, val status: String = "") {
+               val start: Long?, val end: Long?, val allDay: Boolean, val color: Int = 0, val status: String = "",
+               val location: String = "") {
         var ws = Long.MIN_VALUE; var we = Long.MAX_VALUE; var always = false; var overdue = false; var shownDesc = description
     }
 
@@ -135,26 +136,54 @@ object Agenda {
     // --- Texte (Anzeige) ---
 
     private val TEXT = mapOf(
-        "en" to listOf("Today", "Tomorrow", "Yesterday", "All day", "until", "Overdue", "Due", "Nothing coming up"),
-        "de" to listOf("Heute", "Morgen", "Gestern", "Ganztägig", "bis", "Überfällig", "Fällig", "Nichts anstehend"),
-        "fr" to listOf("Aujourd'hui", "Demain", "Hier", "Toute la journée", "jusqu'à", "En retard", "Échéance", "Rien à venir"),
-        "nl" to listOf("Vandaag", "Morgen", "Gisteren", "Hele dag", "tot", "Achterstallig", "Vervalt", "Niets gepland"),
-        "es" to listOf("Hoy", "Mañana", "Ayer", "Todo el día", "hasta", "Atrasado", "Vence", "Nada próximo"),
-        "it" to listOf("Oggi", "Domani", "Ieri", "Tutto il giorno", "fino alle", "In ritardo", "Scadenza", "Niente in programma"),
-        "pl" to listOf("Dziś", "Jutro", "Wczoraj", "Cały dzień", "do", "Zaległe", "Termin", "Nic zaplanowanego"),
-        "sk" to listOf("Dnes", "Zajtra", "Včera", "Celý deň", "do", "Po termíne", "Termín", "Nič naplánované"),
+        // 8 jetzt, 9 Erledigt, 10 Schließen (ab 3.4.4b1: Darstellungen und Details beim Antippen)
+        "en" to listOf("Today", "Tomorrow", "Yesterday", "All day", "until", "Overdue", "Due", "Nothing coming up", "now", "Done", "Close"),
+        "de" to listOf("Heute", "Morgen", "Gestern", "Ganztägig", "bis", "Überfällig", "Fällig", "Nichts anstehend", "jetzt", "Erledigt", "Schließen"),
+        "fr" to listOf("Aujourd'hui", "Demain", "Hier", "Toute la journée", "jusqu'à", "En retard", "Échéance", "Rien à venir", "maintenant", "Terminé", "Fermer"),
+        "nl" to listOf("Vandaag", "Morgen", "Gisteren", "Hele dag", "tot", "Achterstallig", "Vervalt", "Niets gepland", "nu", "Klaar", "Sluiten"),
+        "es" to listOf("Hoy", "Mañana", "Ayer", "Todo el día", "hasta", "Atrasado", "Vence", "Nada próximo", "ahora", "Hecho", "Cerrar"),
+        "it" to listOf("Oggi", "Domani", "Ieri", "Tutto il giorno", "fino alle", "In ritardo", "Scadenza", "Niente in programma", "ora", "Fatto", "Chiudi"),
+        "pl" to listOf("Dziś", "Jutro", "Wczoraj", "Cały dzień", "do", "Zaległe", "Termin", "Nic zaplanowanego", "teraz", "Zrobione", "Zamknij"),
+        "sk" to listOf("Dnes", "Zajtra", "Včera", "Celý deň", "do", "Po termíne", "Termín", "Nič naplánované", "teraz", "Hotovo", "Zavrieť"),
     )
     fun t(i: Int) = (TEXT[I18n.locale.language] ?: TEXT.getValue("en"))[i]
 
     fun dayStart(ms: Long, zone: ZoneId) =
         java.time.Instant.ofEpochMilli(ms).atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
 
-    private fun dayLabel(ms: Long, zone: ZoneId): String {
+    fun dayLabel(ms: Long, zone: ZoneId): String {
         val d = java.time.Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
         return when (java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(zone), d)) {
             0L -> t(0); 1L -> t(1); -1L -> t(2)
             else -> HaTime.format(ms, "EEEdM", zone)
         }
+    }
+
+    /** Kurz für schmale Spalten: Heute/Morgen/Gestern, sonst Wochentag. */
+    fun shortDay(ms: Long, zone: ZoneId): String {
+        val d = java.time.Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
+        return when (java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(zone), d)) {
+            0L -> t(0); 1L -> t(1); -1L -> t(2)
+            else -> HaTime.format(ms, "EEE", zone)
+        }
+    }
+
+    /** Tagesüberschrift der Liste: Heute/Morgen, sonst Wochentag und Datum. */
+    fun dayHeading(day: Long, zone: ZoneId): String {
+        val d = java.time.Instant.ofEpochMilli(day).atZone(zone).toLocalDate()
+        return when (java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(zone), d)) {
+            0L -> t(0); 1L -> t(1)
+            else -> HaTime.format(day, "EEEEdMMMM", zone)
+        }
+    }
+
+    /** Vollständige Zeitangabe für die Details (ohne „bis“ beim laufenden Termin). */
+    fun fullTime(it: Item, zone: ZoneId): String {
+        val s = it.start ?: return ""
+        val e = it.end!!
+        if (it.kind == "todo") return (if (it.overdue) t(5) else t(6)) + " · " + dayLabel(s, zone) + if (it.allDay) "" else ", " + HaTime.time(s, zone)
+        if (it.allDay) { val last = e - DAY; return if (last > s) dayLabel(s, zone) + " – " + dayLabel(last, zone) else dayLabel(s, zone) + " · " + t(3) }
+        return dayLabel(s, zone) + ", " + HaTime.time(s, zone) + " – " + HaTime.time(e, zone)
     }
 
     fun secondary(it: Item, now: Long, zone: ZoneId): String {
@@ -193,7 +222,8 @@ object Agenda {
             val st = parse(o.optString("start"), zone) ?: return@let null
             val en = parse(o.optString("end"), zone)?.first ?: (st.first + 3_600_000)
             Item("event", ent, o.optString("uid") + "@" + st.first, o.optString("summary"),
-                if (o.isNull("description")) "" else o.optString("description"), st.first, en, st.second, col)
+                if (o.isNull("description")) "" else o.optString("description"), st.first, en, st.second, col,
+                location = if (o.isNull("location")) "" else o.optString("location"))
         } }
     }
 
