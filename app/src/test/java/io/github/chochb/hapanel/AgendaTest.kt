@@ -51,4 +51,18 @@ class AgendaTest {
         val v2 = Agenda.visible(emptyList(), list, Agenda.cfg(JSONObject("""{"todo_without_due":"show","keep_overdue":false}""")), now)
         assertEquals(1, v2.size); assertEquals(null, v2[0].start)
     }
+
+    /** ab 3.4.4b3: eigene Werte je Kalender/To-do-Liste, "all" = alle anstehenden. */
+    @Test fun sources() {
+        val c = Agenda.cfg(JSONObject("""{"show_before":60,"sources":{"todo.a":{"before":"all","todo_without_due":"show","keep_overdue":false},
+            "calendar.a":{"after":"1h","until":"start"}}}"""))
+        val v = Agenda.visible(emptyList(), listOf(todo(null), todo(-5.0), todo(500.0)), c, now)
+        assertEquals(listOf(now + 500 * h, null), v.map { it.start })
+        assertEquals(1, Agenda.visible(listOf(ev(-0.75, 0.25)), emptyList(), c, now).size)
+        val other = Agenda.Item("event", "calendar.b", "x", "T", "", now - 45 * 60_000L, now + 15 * 60_000L, false)
+        assertEquals(1, Agenda.visible(listOf(other), emptyList(), c, now).size)
+        assertEquals(0, Agenda.visible(listOf(Agenda.Item("event", "calendar.b", "y", "T", "", now + 3 * h, now + 4 * h, false)), emptyList(), c, now).size)
+        assertEquals(Double.POSITIVE_INFINITY, Agenda.before("alle")!!, 0.0)
+        assertEquals(7, c.daysAhead("todo.a"))
+    }
 }

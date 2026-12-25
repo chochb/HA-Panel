@@ -597,7 +597,9 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
             .put("show_before", cfg.opt("agenda_before") ?: 60).put("show_after", cfg.opt("agenda_after") ?: 0)
             .put("until", cfg.optString("agenda_until", "end")).put("todo_without_due", cfg.optString("agenda_todo_without_due", "hide"))
             .put("keep_overdue", cfg.optBoolean("agenda_keep_overdue", true)).put("max_items", cfg.optInt("agenda_max", 5))
-            .put("days_ahead", cfg.optInt("agenda_days_ahead", 7)))
+            .put("days_ahead", cfg.optInt("agenda_days_ahead", 7))
+            // ab 3.4.4b3: eigene Werte je Kalender/To-do-Liste
+            .put("sources", cfg.optJSONObject("agenda_sources") ?: JSONObject()))
     }
 
     private fun subscribeAgenda() {

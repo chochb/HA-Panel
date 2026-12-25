@@ -62,9 +62,31 @@ object Agenda {
         return Tag(before, after, always, desc.replace(TAG, "").replace(Regex("""\n{2,}"""), "\n").trim())
     }
 
+    /** Vorlauf: Minuten, "all"/"alle" = alle anstehenden (unendlich, nur durch days_ahead begrenzt). */
+    fun before(v: Any?): Double? =
+        if (v is String && v.trim().lowercase(Locale.ROOT) in setOf("all", "alle")) Double.POSITIVE_INFINITY else duration(v)
+
+    /** ab 3.4.4b3: eigene Werte je Kalender/To-do-Liste (agenda_sources); null = allgemeiner Wert. */
+    class Src(val before: Double?, val after: Double?, val untilStart: Boolean?, val withoutDue: Boolean?,
+              val keepOverdue: Boolean?, val daysAhead: Int?)
+
     class Cfg(val calendars: List<Pair<String, String?>>, val todos: List<String>, val before: Double, val after: Double,
               val untilStart: Boolean, val withoutDue: Boolean, val keepOverdue: Boolean, val showDescription: Boolean,
-              val hideWhenEmpty: Boolean, val maxItems: Int, val daysAhead: Int)
+              val hideWhenEmpty: Boolean, val maxItems: Int, val daysAhead: Int, val sources: Map<String, Src> = emptyMap()) {
+        fun before(e: String) = sources[e]?.before ?: before
+        fun after(e: String) = sources[e]?.after ?: after
+        fun untilStart(e: String) = sources[e]?.untilStart ?: untilStart
+        fun withoutDue(e: String) = sources[e]?.withoutDue ?: withoutDue
+        fun keepOverdue(e: String) = sources[e]?.keepOverdue ?: keepOverdue
+        fun daysAhead(e: String) = sources[e]?.daysAhead ?: daysAhead
+    }
+
+    private fun src(o: JSONObject): Src = Src(
+        before(o.opt("before")), duration(o.opt("after")),
+        o.optString("until").takeIf { it == "start" || it == "end" }?.let { it == "start" },
+        o.optString("todo_without_due").takeIf { it == "show" || it == "hide" }?.let { it == "show" },
+        if (o.opt("keep_overdue") is Boolean) o.optBoolean("keep_overdue") else null,
+        o.optInt("days_ahead", 0).takeIf { it > 0 }?.coerceIn(1, 60))
 
     fun cfg(card: JSONObject): Cfg {
         fun list(key: String): List<Pair<String, String?>> {
@@ -79,11 +101,13 @@ object Agenda {
             }
         }
         return Cfg(list("calendars"), list("todos").map { it.first },
-            duration(card.opt("show_before")) ?: 60.0, duration(card.opt("show_after")) ?: 0.0,
+            before(card.opt("show_before")) ?: 60.0, duration(card.opt("show_after")) ?: 0.0,
             card.optString("until") == "start", card.optString("todo_without_due") == "show",
             card.optBoolean("keep_overdue", true), card.optBoolean("show_description", false),
             card.optBoolean("hide_when_empty", true), card.optInt("max_items", 0),
-            card.optInt("days_ahead", 7).coerceIn(1, 60))
+            card.optInt("days_ahead", 7).coerceIn(1, 60),
+            card.optJSONObject("sources")?.let { o -> o.keys().asSequence().mapNotNull { k -> o.optJSONObject(k)?.let { k to src(it) } }.toMap() }
+                ?: emptyMap())
     }
 
     /** Eintrag; start/end in ms, start = null bei To-do ohne Fälligkeit. */
@@ -95,10 +119,11 @@ object Agenda {
 
     private fun window(it: Item, c: Cfg): Item {
         val t = tag(it.description)
-        val before = t.before ?: c.before
-        val after = t.after ?: c.after
-        val anchor = if (c.untilStart && it.kind == "event") it.start!! else it.end!!
-        it.ws = it.start!! - (before * MIN).toLong(); it.we = anchor + (after * MIN).toLong()
+        val before = t.before ?: c.before(it.entity)
+        val after = t.after ?: c.after(it.entity)
+        val anchor = if (c.untilStart(it.entity) && it.kind == "event") it.start!! else it.end!!
+        it.ws = if (before.isInfinite()) Long.MIN_VALUE else it.start!! - (before * MIN).toLong()
+        it.we = anchor + (after * MIN).toLong()
         it.always = t.always; it.shownDesc = t.rest
         return it
     }
@@ -111,12 +136,12 @@ object Agenda {
             if (it.start == null) {
                 val t = tag(it.description)
                 it.shownDesc = t.rest
-                if (t.always || c.withoutDue) out += it
+                if (t.always || c.withoutDue(it.entity)) out += it
                 continue
             }
             window(it, c)
             it.overdue = now >= it.end!!
-            if (it.always || (now >= it.ws && now < it.we) || (c.keepOverdue && it.overdue)) out += it
+            if (it.always || (now >= it.ws && now < it.we) || (c.keepOverdue(it.entity) && it.overdue)) out += it
         }
         out.sortWith(compareBy<Item>({ if (it.overdue) 0 else 1 }, { it.start ?: Long.MAX_VALUE }))
         return if (c.maxItems > 0) out.take(c.maxItems) else out
@@ -209,7 +234,8 @@ object Agenda {
     fun calendarPayload(ent: String, c: Cfg, zone: ZoneId): JSONObject {
         val iso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US)
         val today = LocalDate.now(zone).atStartOfDay(zone).toInstant().toEpochMilli()
-        val end = today + (c.daysAhead + 1) * DAY + (c.before * MIN).toLong()
+        val before = c.before(ent)
+        val end = today + (c.daysAhead(ent) + 1) * DAY + (if (before.isInfinite()) 0L else (before * MIN).toLong())
         return JSONObject().put("type", "calendar/event/subscribe").put("entity_id", ent)
             .put("start", iso.format(Date(today - DAY))).put("end", iso.format(Date(end)))
     }
