@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.4b6
+
+Works with integration 3.1.2 and later; integration 3.2.4b6 is needed for *Voice paused*.
+
+### New features
+
+- **Voice paused** (e.g. in the *Do not disturb* mode): the display stops listening for the wake word, plays no wake sound and shows no glow, but the voice assistant stays set up – satellite and ESPHome device remain, so resuming starts no new setup. Announcements and timers keep working.
+
 ## 3.4.4b5
 
 Works with integration 3.1.2 and later; integration 3.2.4b5 is needed to set values per calendar or list.
