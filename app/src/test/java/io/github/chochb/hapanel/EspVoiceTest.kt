@@ -1,15 +1,53 @@
 package io.github.chochb.hapanel
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 // Testdaten mit aioesphomeapi (api_pb2, SerializeToString) bzw. python-zstandard erzeugt (3.4.2b2).
+// WAKE_WORD_AUDIO: aioesphomeapi VoiceAssistantFeature (1<<7), SubscriptionFlag (1<<3), Event 10/13.
 class EspVoiceTest {
     private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
     private fun bytes(h: String) = ByteArray(h.length / 2) { h.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
+
+    @Test fun wakeWordAudioFeatureFlag() {
+        // VoiceAssistantFeature: VOICE_ASSISTANT|API_AUDIO|TIMERS|ANNOUNCE|START_CONVERSATION|WAKE_WORD_AUDIO
+        assertEquals(1 or 4 or 8 or 16 or 32 or 128, EspVoice.FEATURES)
+        assertTrue(EspVoice.FEATURES and EspVoice.FEATURE_WAKE_WORD_AUDIO != 0)
+        assertEquals(128, EspVoice.FEATURE_WAKE_WORD_AUDIO)
+        assertEquals(8L, EspVoice.SUBSCRIBE_WAKE_WORD_AUDIO)
+    }
+
+    @Test fun subscribeFlagsWakeWordAudio() {
+        assertFalse(EspVoice.subscribeWantsWakeWordAudio(false, 4 or 8))
+        assertFalse(EspVoice.subscribeWantsWakeWordAudio(true, 4))  // nur API_AUDIO
+        assertTrue(EspVoice.subscribeWantsWakeWordAudio(true, 4 or 8))
+        assertTrue(EspVoice.subscribeWantsWakeWordAudio(true, 8))  // ESPHome prüft nur Bit 8
+    }
+
+    @Test fun sitzungsStartMitPreWakeAudio() {
+        val wake = EspVoice.WakeAudio("hey_jarvis", 48_000, 0.75f, 0.5f)
+        val p = EspVoice.request("hey_jarvis", EspVoice.Audio(2, 10, 1.5f), wake)
+        val f = Proto.fields(p)
+        assertEquals(true, f.firstOrNull { it.field == 1 }?.bool)
+        assertEquals("Hey Jarvis", f.firstOrNull { it.field == 5 }?.str)
+        assertEquals("hey_jarvis", f.firstOrNull { it.field == 6 }?.str)
+        assertEquals(48_000L, f.firstOrNull { it.field == 7 }?.num)
+        assertEquals(0.75f, f.firstOrNull { it.field == 8 }?.float ?: -1f, 1e-6f)
+        assertEquals(0.5f, f.firstOrNull { it.field == 9 }?.float ?: -1f, 1e-6f)
+        // ohne WakeAudio unverändert (ältere HA / keine Verifikation)
+        assertEquals("080122090802100a1d0000c03f2a0a486579204a6172766973",
+            hex(EspVoice.request("hey_jarvis", EspVoice.Audio(2, 10, 1.5f))))
+    }
+
+    @Test fun wakeWordAcceptUndRejectEreignisse() {
+        assertEquals("wake-word-end", EspVoice.mapEvent(bytes("080a"))!!.first)
+        assertEquals("wake-word-rejected", EspVoice.mapEvent(bytes("080d"))!!.first)
+        assertNull(EspVoice.mapEvent(bytes("0809")))  // wake_word-start: weiterhin ungenutzt
+    }
 
     @Test fun eigenesWortAusHa() {
         val req = bytes("0aa4010a0a6865795f616574686572120a486579204165746865721a02656e1a02646522056d6963726f28b2de033240414241424142414241424142414241424142414241424142414241424142414241424142414241424142414241424142414241424142414241424142414241423a35687474703a2f2f68613a383132332f6170692f657370686f6d652f77616b655f776f7264732f6865795f6165746865722e6a736f6e")

@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "3.4.5b1", "date": "2026-12-25", "kind": "app", "type": "feature", "text": "Voice over ESPHome: Home Assistant 2026.12 two-stage wake word verification (VoiceAssistantFeature.WAKE_WORD_AUDIO) – 1.5 s pre-wake PCM ring, flush on wake, chime/overlay only after wake-word-end, silent return on wake-word-rejected; older HA and non-verified wakes unchanged"},
     {"version": "3.4.4", "date": "2026-12-25", "kind": "app", "type": "release", "text": "Stable release of 3.4.4b1-3.4.4b9"},
     {"version": "3.4.4b9", "date": "2026-12-25", "kind": "app", "type": "feature", "text": "Voice: microphone thread generation – new thread waits for the stopped one to release the microphone, a stopped thread only closes its own models and resets the shared state only if no new thread runs (fix: stuck after resuming from pause); session without HA answer ends 10 s after the 15 s stream limit (ESPHome: abort); log lines for wake word and session start/end"},
     {"version": "3.4.4b9", "date": "2026-12-25", "kind": "app", "type": "feature", "text": "Web cards: a card that never finishes loading shows the placeholder after 40 s; shorter note after a stopped web view"},

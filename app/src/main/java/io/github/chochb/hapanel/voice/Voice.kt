@@ -18,8 +18,13 @@ import org.json.JSONObject
 object Voice {
     enum class State { OFF, LISTEN, STREAM, WAIT }
 
+    /** Aktivwort-Treffer inkl. optionalem Pre-wake-PCM für HA-Verifikation (WAKE_WORD_AUDIO). */
+    data class WakeHit(val id: String, val score: Float = 0f, val cutoff: Float = 0f, val preWakePcm: ByteArray? = null)
+
     private const val RATE = 16000
-    private const val CHUNK = 1600            // 100 ms je Nachricht an HA
+    /** Samples je Nachricht an HA (100 ms bei 16 kHz). */
+    const val CHUNK = 1600
+    private const val CHUNK_BYTES = CHUNK * 2
     private const val MAX_STREAM_MS = 15_000L // Rückfall, falls HA das Sprechende nicht meldet
     private const val MAX_WAIT_MS = 60_000L
     private const val COOLDOWN_MS = 2_000L
@@ -53,8 +58,8 @@ object Voice {
     /** ab 3.2b3: Mikrofon-Pegel 0–1 der laufenden Sitzung (für VoiceOverlay). */
     @Volatile var level = 0f; private set
 
-    /** Hauptthread: Aktivwort erkannt (Kennung) – VoiceUi startet die Sitzung in HA. */
-    var onWake: ((String) -> Unit)? = null
+    /** Hauptthread: Aktivwort erkannt – VoiceUi startet die Sitzung in HA. */
+    var onWake: ((WakeHit) -> Unit)? = null
     /** Hauptthread: 100 ms PCM (16 Bit LE) der laufenden Sitzung. */
     var onAudio: ((ByteArray) -> Unit)? = null
     /** Hauptthread: Sitzung lokal beendet (Höchstdauer). */
@@ -319,8 +324,10 @@ object Voice {
             AppLog.add("Sprachassistent: hört auf ${w.id} (Schwelle ${"%.2f".format(w.cutoff)})" +
                 (w2?.let { " und ${it.id} (Schwelle ${"%.2f".format(it.cutoff)})" } ?: ""))
             val buf = ShortArray(160)
-            val out = ByteArray(CHUNK * 2)
+            val out = ByteArray(CHUNK_BYTES)
             var outPos = 0
+            // Pre-wake-Ring nur solange HA WAKE_WORD_AUDIO will (kein Extraaufwand sonst)
+            val preWake = PcmRing(PcmRing.PRE_WAKE_SAMPLES)
             var lastState = State.LISTEN
             while (running && gen == g && !Thread.currentThread().isInterrupted) {
                 if (reload) {
@@ -336,13 +343,17 @@ object Voice {
                 if (n <= 0) { if (n < 0) { problem = "Mikrofon liest nicht ($n)"; Thread.sleep(500) }; continue }
                 val s = state
                 if (s != lastState) {
-                    if (s == State.LISTEN) { mel.reset(); w.reset(); w2?.reset(); extra.forEach { it.reset() } }
+                    if (s == State.LISTEN) {
+                        mel.reset(); w.reset(); w2?.reset(); extra.forEach { it.reset() }
+                        preWake.clear()
+                    }
                     outPos = 0
                     lastState = s
                 }
                 val now = System.currentTimeMillis()
                 when (s) {
                     State.LISTEN -> {
+                        if (EspVoice.wakeWordAudio) preWake.write(buf, n)
                         var hit: WakeWord? = null
                         val cur = w
                         val cur2 = w2
@@ -362,8 +373,10 @@ object Voice {
                             waitSince = now
                             setState(State.WAIT)  // VoiceUi schaltet nach dem Start in HA auf STREAM
                             lastState = State.WAIT
-                            val id = got.id
-                            main.post { onWake?.invoke(id) }
+                            val pcm = if (EspVoice.wakeWordAudio && preWake.size > 0) preWake.toPcmBytes() else null
+                            preWake.clear()
+                            val hitInfo = WakeHit(got.id, got.windowAverage(), got.cutoff, pcm)
+                            main.post { onWake?.invoke(hitInfo) }
                         }
                     }
                     State.STREAM -> {

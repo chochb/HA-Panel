@@ -31,6 +31,13 @@ class WakeWord private constructor(private val ctx: Context, val id: String, pri
     private var rows = 0
     var lastScore = 0f
         private set
+    /** Mittelwert des sliding window (wie ESPHome average_probability beim Treffer). */
+    fun windowAverage(): Float {
+        if (filled == 0) return lastScore
+        var s = 0f
+        for (i in 0 until filled) s += scores[i]
+        return s / filled
+    }
     // ab 3.2b1 (HA-Panel#48, Messmodus): Rechenzeit je Aufruf in µs (Ringpuffer) für Mittel und p95
     private val runUs = IntArray(512)
     private var runCount = 0

@@ -12,18 +12,28 @@ import java.io.ByteArrayOutputStream
  * Assistent 1/2, Sprechpausen-Erkennung und Timer-Liste selbst an. Aktivworterkennung, Mikrofon, Wiedergabe und Anzeige
  * bleiben in der App (Voice, VoiceUi, VoiceTimers); nur der Weg zu HA ist ein anderer.
  *
- * Ablauf (api.proto): HA abonniert (SubscribeVoiceAssistantRequest, Ton über die API), fragt die Aktivwörter ab
- * (VoiceAssistantConfigurationRequest, mit den eigenen Wörtern aus /config/custom_wake_words), die App startet nach dem
- * Aktivwort eine Sitzung (VoiceAssistantRequest), schickt 16-kHz-PCM (VoiceAssistantAudio) und bekommt die Ereignisse der
- * Pipeline (VoiceAssistantEventResponse). Ansagen kommen als VoiceAssistantAnnounceRequest, Timer als
- * VoiceAssistantTimerEventResponse. Ohne ESPHome-Verbindung bleibt der alte Weg über die HA-Panel-Integration.
+ * Ablauf (api.proto): HA abonniert (SubscribeVoiceAssistantRequest, Ton über die API; ab HA 2026.12 optional
+ * WAKE_WORD_AUDIO), fragt die Aktivwörter ab (VoiceAssistantConfigurationRequest, mit den eigenen Wörtern aus
+ * /config/custom_wake_words), die App startet nach dem Aktivwort eine Sitzung (VoiceAssistantRequest, ggf. mit
+ * Pre-wake-PCM-Metadaten), schickt 16-kHz-PCM (VoiceAssistantAudio; zuerst den Ringpuffer) und bekommt die Ereignisse
+ * der Pipeline (VoiceAssistantEventResponse, inkl. wake-word-end / wake-word-rejected). Ansagen kommen als
+ * VoiceAssistantAnnounceRequest, Timer als VoiceAssistantTimerEventResponse. Ohne ESPHome-Verbindung bleibt der alte
+ * Weg über die HA-Panel-Integration.
  */
 object EspVoice {
-    /** VoiceAssistantFeature: VOICE_ASSISTANT 1 | API_AUDIO 4 | TIMERS 8 | ANNOUNCE 16 | START_CONVERSATION 32. */
-    const val FEATURES = 1 or 4 or 8 or 16 or 32
+    /**
+     * VoiceAssistantFeature (aioesphomeapi): VOICE_ASSISTANT 1 | API_AUDIO 4 | TIMERS 8 | ANNOUNCE 16 |
+     * START_CONVERSATION 32 | WAKE_WORD_AUDIO 128 (1<<7, HA 2026.12 Zwei-Stufen-Verifikation).
+     */
+    const val FEATURE_WAKE_WORD_AUDIO = 1 shl 7
+    const val FEATURES = 1 or 4 or 8 or 16 or 32 or FEATURE_WAKE_WORD_AUDIO
     const val MAX_ACTIVE = 2
-    /** VoiceAssistantSubscribeFlag.API_AUDIO (HA abonniert mit flags 4, Test 23.12.). */
+    /** VoiceAssistantSubscriptionFlag.API_AUDIO = 1<<2 (aioesphomeapi; Proto-Enum-Wert 1 wird so nicht genutzt). */
     private const val SUBSCRIBE_API_AUDIO = 4L
+    /** VoiceAssistantSubscriptionFlag.WAKE_WORD_AUDIO = 1<<3 (auch Proto VoiceAssistantSubscribeFlag = 8). */
+    const val SUBSCRIBE_WAKE_WORD_AUDIO = 8L
+    /** ESPHome-Vorgabe wake_word_audio.timeout, bis HA akzeptiert oder ablehnt. */
+    const val WAKE_VERIFY_TIMEOUT_MS = 2_000L
 
     private const val MSG_SUBSCRIBE = 89
     private const val MSG_REQUEST = 90
@@ -46,8 +56,13 @@ object EspVoice {
     data class External(val id: String, val name: String, val langs: List<String>, val type: String,
                         val size: Long, val hash: String, val url: String)
 
+    /** Pre-wake-Metadaten für VoiceAssistantRequest (Felder 6–9), wenn HA WAKE_WORD_AUDIO abonniert hat. */
+    data class WakeAudio(val id: String, val bytes: Int, val probability: Float, val cutoff: Float)
+
     /** HA hat die Sprache abonniert (Ton über die API) – dann läuft jede Sitzung über ESPHome. */
     @Volatile var subscribed = false; private set
+    /** HA will Pre-wake-PCM zur Verifikation (Subscribe-Flag WAKE_WORD_AUDIO). */
+    @Volatile var wakeWordAudio = false; private set
     @Volatile private var owner: BtProxy.Session? = null
     @Volatile var externals: Map<String, External> = emptyMap(); private set
     /** Unterhaltung der letzten Antwort (für Rückfragen). */
@@ -67,6 +82,10 @@ object EspVoice {
 
     val active: Boolean get() = subscribed && owner?.closed?.get() == false
 
+    /** Ob SubscribeVoiceAssistantRequest.flags die Pre-wake-Verifikation verlangt. */
+    internal fun subscribeWantsWakeWordAudio(on: Boolean, flags: Long): Boolean =
+        on && (flags and SUBSCRIBE_WAKE_WORD_AUDIO) != 0L
+
     // ---------------------------------------------------------------- von HA
 
     /** Nachricht der ESPHome-Verbindung (Lesethread); false = keine Sprachnachricht. */
@@ -78,7 +97,12 @@ object EspVoice {
                 val flags = f.firstOrNull { it.field == 2 }?.num ?: 0L
                 owner = s
                 subscribed = on && (flags and SUBSCRIBE_API_AUDIO) != 0L
-                AppLog.add("ESPHome-Sprache: ${if (subscribed) "von HA abonniert" else "abbestellt"}")
+                wakeWordAudio = subscribeWantsWakeWordAudio(on, flags)
+                AppLog.add("ESPHome-Sprache: ${when {
+                    subscribed && wakeWordAudio -> "von HA abonniert (mit Wake-Wort-Verifikation)"
+                    subscribed -> "von HA abonniert"
+                    else -> "abbestellt"
+                }}")
                 main.post { onChange?.invoke() }
             }
             MSG_RESPONSE -> if (Proto.fields(p).firstOrNull { it.field == 2 }?.bool == true)
@@ -113,6 +137,7 @@ object EspVoice {
         owner = null
         val was = subscribed
         subscribed = false
+        wakeWordAudio = false
         if (was) main.post { onEvent?.invoke("disconnected", JSONObject()); onChange?.invoke() }
     }
 
@@ -147,6 +172,9 @@ object EspVoice {
             8 -> { d["url"]?.let { out.put("url", it) }; "tts-end" }
             11 -> "stt-vad-start"
             12 -> "stt-vad-end"
+            // VoiceAssistantEvent.WAKE_WORD_END / WAKE_WORD_REJECTED (aioesphomeapi, HA 2026.12)
+            10 -> "wake-word-end"
+            13 -> "wake-word-rejected"
             // Antwort-Stream: HA meldet nur, dass er läuft; die Adresse kam mit run-start
             100 -> {
                 if (d["tts_start_streaming"] != "1") return null
@@ -225,17 +253,19 @@ object EspVoice {
     data class Audio(val noise: Int, val gain: Int, val volume: Float)
 
     /**
-     * Sitzung starten (VoiceAssistantRequest: start 1, conversation_id 2, flags 3, audio_settings 4, wake_word_phrase 5).
+     * Sitzung starten (VoiceAssistantRequest: start 1, conversation_id 2, flags 3, audio_settings 4,
+     * wake_word_phrase 5, optional wake_word_id 6 / wake_word_audio_bytes 7 / probability 8 / cutoff 9).
      * Rückfragen schicken dasselbe Wort, damit HA beim selben Assistenten bleibt.
+     * Mit [wake] sofort danach das gepufferte Pre-wake-PCM und den Live-Strom schicken (nicht auf die Antwort warten).
      */
-    fun start(wakeWord: String?, followUp: Boolean, audio: Audio): Boolean {
+    fun start(wakeWord: String?, followUp: Boolean, audio: Audio, wake: WakeAudio? = null): Boolean {
         if (!active) return false
         runStartUrl = null
         if (!followUp) conversationId = ""
-        return BtProxy.sendToHa(MSG_REQUEST, request(wakeWord, audio))
+        return BtProxy.sendToHa(MSG_REQUEST, request(wakeWord, audio, wake))
     }
 
-    internal fun request(wakeWord: String?, audio: Audio): ByteArray = ByteArrayOutputStream().also { o ->
+    internal fun request(wakeWord: String?, audio: Audio, wake: WakeAudio? = null): ByteArray = ByteArrayOutputStream().also { o ->
         Proto.bool(o, 1, true)
         if (conversationId.isNotEmpty()) Proto.string(o, 2, conversationId)
         // flags 0: Aktivwort schon erkannt, HA startet bei der Spracherkennung
@@ -245,6 +275,12 @@ object EspVoice {
             if (audio.volume != 0f) Proto.float32(b, 3, audio.volume)
         }
         wakeWord?.let { Proto.string(o, 5, nameOf(it)) }
+        if (wake != null && wake.bytes > 0) {
+            Proto.string(o, 6, wake.id)
+            Proto.varint(o, 7, wake.bytes.toLong())
+            Proto.float32(o, 8, wake.probability)
+            Proto.float32(o, 9, wake.cutoff)
+        }
     }.toByteArray()
 
     fun audio(pcm: ByteArray) { BtProxy.sendToHa(MSG_AUDIO, ByteArrayOutputStream().also { o -> Proto.bytes(o, 1, pcm) }.toByteArray()) }

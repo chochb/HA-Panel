@@ -23,9 +23,12 @@ private var runEnded = false
 private var sessionWake: String? = null
 /** ab 3.4.2b2: laufende Sitzung geht über die ESPHome-API (HA-Satellit des ESPHome-Geräts) statt über die Integration. */
 private var viaEsp = false
+/** ab 3.4.5: HA prüft das Aktivwort (WAKE_WORD_AUDIO) – Ton/Overlay erst nach wake-word-end. */
+private var verifying = false
+private var verifyGen = 0
 
 internal fun MainActivity.setupVoice() {
-    Voice.onWake = { ww -> AppLog.add("Sprachassistent: Aktivwort $ww erkannt"); voiceStart(ww) }
+    Voice.onWake = { hit -> AppLog.add("Sprachassistent: Aktivwort ${hit.id} erkannt"); voiceStart(hit) }
     Voice.onAudio = { b -> if (viaEsp) EspVoice.audio(b) else sendVoice("audio", JSONObject().put("data", Base64.encodeToString(b, Base64.NO_WRAP))) }
     Voice.onStreamTimeout = {
         AppLog.add("Sprachassistent: 15 s ohne Sprechende von HA, beende Zuhören")
@@ -66,9 +69,9 @@ private fun MainActivity.reportVoiceCustom(st: CustomWakeWord.Status) {
         JSONObject().put("url", st.url).put("ok", st.ok).put("name", st.name).put("error", st.error))) { _, _ -> }
 }
 
-private fun MainActivity.sendVoice(op: String, extra: JSONObject = JSONObject()): Boolean {
+private fun MainActivity.sendVoice(op: String, extra: JSONObject = JSONObject(), wake: EspVoice.WakeAudio? = null): Boolean {
     if (viaEsp) return when (op) {
-        "start" -> EspVoice.start(sessionWake, extra.optBoolean("follow_up"), Voice.espAudio)
+        "start" -> EspVoice.start(sessionWake, extra.optBoolean("follow_up"), Voice.espAudio, wake)
         "end" -> { EspVoice.end(); true }
         "done" -> { EspVoice.finished(); true }
         else -> false
@@ -81,31 +84,70 @@ private fun MainActivity.sendVoice(op: String, extra: JSONObject = JSONObject())
     return true
 }
 
-/** Sitzung in HA starten: nach dem Aktivwort (wakeWord) oder für eine Rückfrage/Ansage mit Antwort (null). */
-private fun MainActivity.voiceStart(wakeWord: String?, followUp: Boolean = false) {
+/** Sitzung in HA starten: nach dem Aktivwort ([hit]) oder für eine Rückfrage/Ansage mit Antwort (null). */
+private fun MainActivity.voiceStart(hit: Voice.WakeHit?, followUp: Boolean = false) {
+    val wakeWord = hit?.id
     // ab 3.4.4b7: in der Pause keine Rückfrage/kein Gespräch aus HA (start_conversation, Ansage mit Antwort, keepTalking) –
     // sonst erschiene „Ich höre zu“ und HA startete einen Lauf ohne Ton. Im ESPHome-Weg ist announce_finished schon gemeldet,
     // HA wartet danach auf keine Sitzung.
-    if (Voice.dnd) { AppLog.add("Sprachassistent: pausiert, kein Zuhören"); keepTalking = false; session = ""; Voice.idle(); VoiceOverlay.hide(); return }
+    if (Voice.dnd) { AppLog.add("Sprachassistent: pausiert, kein Zuhören"); keepTalking = false; session = ""; verifying = false; Voice.idle(); VoiceOverlay.hide(); return }
     stopPlayer()
     sessionWake = if (followUp) sessionWake else wakeWord
     viaEsp = EspVoice.active
     if (!connected && !viaEsp) { notify(I18n.s(R.string.voice_no_connection), 4000); Voice.idle(); VoiceOverlay.hide(); return }
     session = UUID.randomUUID().toString()
+    val pre = if (!followUp && viaEsp && EspVoice.wakeWordAudio) hit?.preWakePcm?.takeIf { it.isNotEmpty() } else null
+    verifying = pre != null
     AppLog.add("Sprachassistent: Sitzung startet über ${if (viaEsp) "ESPHome" else "Integration"}" +
-        (if (followUp) " (Rückfrage)" else if (wakeWord == null) " (Gespräch aus HA)" else ""))
+        (when {
+            followUp -> " (Rückfrage)"
+            wakeWord == null -> " (Gespräch aus HA)"
+            verifying -> " (Wake-Wort-Verifikation)"
+            else -> ""
+        }))
     keepTalking = false
     answered = false
     streaming = false; intentDone = false; streamDone = false; endUrl = null; runEnded = false
     Screen.setOn(true, "voice")
-    Voice.beep(sessionWake)
-    if (!sendVoice("start", JSONObject().apply { sessionWake?.let { put("wake_word", it) }; if (followUp) put("follow_up", true) })) {
-        AppLog.add("Sprachassistent: Sitzung konnte nicht starten"); session = ""; Voice.idle(); return
+    // Ton und Overlay erst nach wake-word-end, solange HA verifiziert (sonst sofort wie bisher)
+    if (!verifying) Voice.beep(sessionWake)
+    val wakeMeta = pre?.let {
+        val espId = EspVoice.toEsp(hit!!.id) ?: hit.id.removePrefix(EspVoice.EXT)
+        EspVoice.WakeAudio(espId, it.size, hit.score, hit.cutoff)
     }
+    if (!sendVoice("start", JSONObject().apply { sessionWake?.let { put("wake_word", it) }; if (followUp) put("follow_up", true) }, wakeMeta)) {
+        AppLog.add("Sprachassistent: Sitzung konnte nicht starten"); session = ""; verifying = false; Voice.idle(); return
+    }
+    // Pre-wake-PCM unmittelbar nach dem Start, dann Live-Ton (sonst überschreibt Live den Puffer auf HA-Seite)
+    if (pre != null) for (chunk in PcmRing.chunks(pre, Voice.CHUNK * 2)) EspVoice.audio(chunk)
     Voice.beginStream()
-    // ab 3.2b3 (HA-Panel#48): optischer Hinweis (Leuchtrand/Blase), die Blase ersetzt die Hinweiszeile
+    if (verifying) {
+        val s = session
+        val g = ++verifyGen
+        handler.postDelayed({
+            if (verifying && session == s && g == verifyGen) voiceRejectWake("keine Verifikation von HA")
+        }, EspVoice.WAKE_VERIFY_TIMEOUT_MS)
+    } else {
+        // ab 3.2b3 (HA-Panel#48): optischer Hinweis (Leuchtrand/Blase), die Blase ersetzt die Hinweiszeile
+        voiceShowListening()
+    }
+}
+
+/** Aktivwort akzeptiert bzw. keine Verifikation: Ton + Leuchtrand/Hinweis. */
+private fun MainActivity.voiceShowListening() {
     VoiceOverlay.show(this, VoiceOverlay.Phase.LISTEN, I18n.s(R.string.voice_listening), color = Voice.colorFor(sessionWake))
     if (!VoiceOverlay.bubbleOn) notify(I18n.s(R.string.voice_listening), 15_000, false)
+}
+
+/** HA hat das Aktivwort als Fehlalarm verworfen – still zurück zum Zuhören. */
+private fun MainActivity.voiceRejectWake(why: String) {
+    if (!verifying && session.isEmpty()) return
+    AppLog.add("Sprachassistent: Aktivwort verworfen ($why)")
+    verifying = false
+    verifyGen++
+    if (viaEsp) EspVoice.abort()
+    session = ""; keepTalking = false
+    Voice.idle(); VoiceOverlay.hide()
 }
 
 /** „voice_event“ der Integration (Ereignisse der Assist-Pipeline). */
@@ -114,6 +156,13 @@ internal fun MainActivity.onVoiceEvent(ev: JSONObject) {
     val data = ev.optJSONObject("data") ?: JSONObject()
     val text = data.optString("text").takeIf { it.isNotEmpty() && it != "null" }
     when (ev.optString("event")) {
+        // HA 2026.12: Zwei-Stufen-Verifikation – akzeptiert / Fehlalarm
+        "wake-word-end" -> if (verifying) {
+            verifying = false; verifyGen++
+            Voice.beep(sessionWake)
+            voiceShowListening()
+        }
+        "wake-word-rejected" -> voiceRejectWake("von HA abgelehnt")
         "stt-vad-end" -> { Voice.endStream(); VoiceOverlay.show(this, VoiceOverlay.Phase.THINK) }
         "stt-end" -> {
             Voice.endStream()
@@ -150,6 +199,11 @@ internal fun MainActivity.onVoiceEvent(ev: JSONObject) {
         }
         "run-end" -> { runEnded = true; if (!answered) voiceAfter() }
         "error" -> {
+            // Während der Verifikation: still verwerfen (Timeout / Duplikat), kein Fehler-Overlay
+            if (verifying) {
+                voiceRejectWake(data.optString("code").ifEmpty { data.optString("message").ifEmpty { "Fehler" } })
+                return
+            }
             AppLog.add("Sprachassistent: ${data.optString("code")} ${data.optString("message")}")
             val msg = I18n.s(R.string.voice_error, data.optString("message").ifEmpty { I18n.s(R.string.err_generic) })
             // Blase zeigt den Fehler selbst, sonst stünde er doppelt da (Emulator-Test 3.2b5)
@@ -162,6 +216,7 @@ internal fun MainActivity.onVoiceEvent(ev: JSONObject) {
 }
 
 private fun MainActivity.voiceAfter() {
+    verifying = false
     // ESPHome: Antwort fertig gespielt (HA: tts_response_finished, wie Voice PE nach der Wiedergabe)
     if (viaEsp && answered) EspVoice.finished()
     if (keepTalking) { keepTalking = false; voiceStart(null, followUp = true) } else {
@@ -172,6 +227,7 @@ private fun MainActivity.voiceAfter() {
 /** ab 3.4.4b9: Sitzung ohne Antwort aufgeben – ESPHome-Lauf abbrechen, wieder auf das Aktivwort hören, Leuchtrand weg. */
 private fun MainActivity.voiceGiveUp(why: String) {
     AppLog.add("Sprachassistent: Sitzung abgebrochen ($why)")
+    verifying = false; verifyGen++
     if (viaEsp) EspVoice.abort() else sendVoice("end")
     session = ""; keepTalking = false
     Voice.idle(); VoiceOverlay.hide()
@@ -249,6 +305,6 @@ private fun stopPlayer() {
  * der die Pipeline pipeline_id nutzt (ohne bzw. „preferred“/„last_used“: bevorzugte Pipeline von HA).
  */
 internal fun MainActivity.assistAction(pipelineId: String?, listen: Boolean) {
-    if (listen && Voice.enabled && Voice.permitted() && Voice.state == Voice.State.LISTEN) { voiceStart(null); return }
+    if (listen && Voice.enabled && Voice.permitted() && Voice.state == Voice.State.LISTEN) { voiceStart(null as Voice.WakeHit?); return }
     AssistDialog.show(this, pipelineId, if (listen) I18n.s(R.string.assist_voice_off) else null)
 }
