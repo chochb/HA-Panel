@@ -487,7 +487,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
             it.onLum = { v, l -> adapt(v, l, backdrop, clockBackdrop, it) }
             r.addView(it, FrameLayout.LayoutParams(-1, -1)) }
         cellViews = cells.values.toList()
-        val grid = SlotGrid(a, cells).apply { setPadding(pad, pad, pad, pad) }
+        val grid = SlotGrid(a, cells, slot("clock").takeIf { hasElement("clock") }).apply { setPadding(pad, pad, pad, pad) }
         content = grid
         r.addView(grid, FrameLayout.LayoutParams(-1, -1))
         if (photosMode) caption = TextView(a).apply {
@@ -1442,7 +1442,8 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
  * eigenes Feld; was nicht hineinpasst, wird verkleinert – Inhalte überlappen nie.
  */
 @android.annotation.SuppressLint("ViewConstructor")
-class SlotGrid(ctx: Context, cells: Map<String, View>) : LinearLayout(ctx) {
+/** shrink: Feld (Slot), dessen Inhalt fester Größe (Uhr) bei zu wenig Breite verkleinert statt abgeschnitten wird (ab 3.4.4b5). */
+class SlotGrid(ctx: Context, cells: Map<String, View>, shrink: String? = null) : LinearLayout(ctx) {
     init {
         orientation = VERTICAL
         val rows = listOf("t", "m", "b")
@@ -1458,7 +1459,7 @@ class SlotGrid(ctx: Context, cells: Map<String, View>) : LinearLayout(ctx) {
                 val v = cells[key(r, c)]
                 val vg = when (r) { "t" -> Gravity.TOP; "b" -> Gravity.BOTTOM; else -> Gravity.CENTER_VERTICAL }
                 val hg = when (c) { "l" -> Gravity.START; "r" -> Gravity.END; else -> Gravity.CENTER_HORIZONTAL }
-                val f = Fit(ctx, vg or hg)
+                val f = Fit(ctx, vg or hg, key(r, c) == shrink)
                 v?.let { f.addView(it) }
                 val w = if (evenCols || usedCol[ci]) 1f else 0f
                 row.addView(f, LayoutParams(0, LayoutParams.MATCH_PARENT, w))
@@ -1470,7 +1471,7 @@ class SlotGrid(ctx: Context, cells: Map<String, View>) : LinearLayout(ctx) {
     }
 
     /** Ein Feld: Inhalt in natürlicher Größe, bei Bedarf verkleinert, nach Schwerkraft ausgerichtet. */
-    class Fit(ctx: Context, private val g: Int) : FrameLayout(ctx) {
+    class Fit(ctx: Context, private val g: Int, private val shrinkWide: Boolean = false) : FrameLayout(ctx) {
         /** ab 3.3.6rc3: oben frei lassen (Live-Badges), der Inhalt passt sich in den Rest ein */
         var inset = 0
         private fun k(avail: Int): Float { val c = getChildAt(0) ?: return 1f
@@ -1480,7 +1481,12 @@ class SlotGrid(ctx: Context, cells: Map<String, View>) : LinearLayout(ctx) {
             return when (g and Gravity.VERTICAL_GRAVITY_MASK) { Gravity.TOP -> 0; Gravity.BOTTOM -> height - sh; else -> (height - sh) / 2 } }
         override fun onMeasure(w: Int, h: Int) {
             val wd = MeasureSpec.getSize(w); val ht = MeasureSpec.getSize(h)
-            getChildAt(0)?.measure(MeasureSpec.makeMeasureSpec(wd, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            val c = getChildAt(0)
+            c?.measure(MeasureSpec.makeMeasureSpec(wd, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            // ab 3.4.4b5: Uhr fester Größe breiter als ihr Feld (teilt sich die Reihe, z. B. mit Terminen) – in natürlicher
+            // Größe messen, onLayout verkleinert sie dann; vorher wurde sie an der Feldkante abgeschnitten
+            if (shrinkWide && c != null && c.measuredWidthAndState and MEASURED_STATE_TOO_SMALL != 0)
+                c.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
             setMeasuredDimension(wd, ht)
         }
 
