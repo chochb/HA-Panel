@@ -3,6 +3,15 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.4b1
+
+Works with integration 3.1.2 and later; integration 3.2.4b1 is needed to choose the look and the tap action.
+
+### New features
+
+- **Events & to-dos on the screensaver, three looks** (*Look*): **List by day** (default; day heading, time on the left, calendar colour as a bar), **Tiles** (one glass tile per entry with a coloured edge, large time, location below) or **Timeline** (line with dots in the calendar colour and a *now* marker).
+- **Tap an entry** (*On tap*): **Details** (default) opens a pop-up with time, calendar, location and description, to-dos get **Done** to tick them off right on the display. **Card** opens the calendar or to-do list card as a pop-up. **Nothing** only ends the screensaver. The pop-ups close like all pop-ups over the screensaver (default 60 s).
+
 ## 3.4.3
 
 Stable release of 3.4.3b1–3.4.3b2. Works with integration 3.1.2 and later; integration 3.2.3 is recommended (events & to-dos on the screensaver are set up there).

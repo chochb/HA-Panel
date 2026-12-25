@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "3.4.4b1", "date": "2026-12-25", "kind": "app", "type": "feature", "text": "Screensaver events & to-dos: agenda_style list (by day, time column, colour bar) | tiles (one tile per entry, coloured edge) | timeline (dots + now marker); agenda_tap details (pop-up with time, calendar, location, description, to-do Done) | card (calendar/todo-list card pop-up) | none; needs integration 3.2.4b1"},
     {"version": "3.4.3", "date": "2026-12-25", "kind": "app", "type": "release", "text": "Stable release of 3.4.3b1-3.4.3b2"},
     {"version": "3.4.3b2", "date": "2026-12-24", "kind": "card", "type": "custom:m3-nav-card", "text": "label_position left/right: the active entry (and item_background) is a full pill like the original instead of a rectangle with 11 dp corners"},
     {"version": "3.4.3b1", "date": "2026-12-24", "kind": "app", "type": "feature", "text": "Screensaver content events & to-dos (agenda): calendars and to-do lists, display window before/after per entry with [show ...] override, overdue first, redraw only on the next change and at midnight; needs integration 3.2.3b1"},

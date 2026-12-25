@@ -118,7 +118,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         agendaHit = null
         val p = a.panel
         val zone = HaTime.zone()
-        val name = Ha.friendly(p.state(it.entity), it.entity)
+        val name = p.state(it.entity)?.let { s -> Ha.friendly(s, it.entity) } ?: Registry.registryName(it.entity) ?: it.entity
         if (mode == "card") {
             val card = if (it.kind == "todo") JSONObject().put("type", "todo-list").put("entity", it.entity)
                 else JSONObject().put("type", "calendar").put("entities", JSONArray().put(it.entity)).put("initial_view", "listWeek")
