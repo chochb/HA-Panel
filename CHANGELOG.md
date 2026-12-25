@@ -3,6 +3,15 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.4b7
+
+Works with integration 3.1.2 and later; integration 3.2.4b2 or later is needed to turn web content on or off per display.
+
+### Bug fixes
+
+- **Web cards**: when the web view stops (low memory or a crash), the app no longer closes – only the affected card shows a note and loads again when the page is rebuilt.
+- **Web cards** use the app's theme and light/dark mode (before: always dark).
+
 ## 3.4.4b6
 
 Works with integration 3.1.2 and later; integration 3.2.4b6 is needed for *Voice paused*.
