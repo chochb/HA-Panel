@@ -143,7 +143,8 @@ object Agenda {
             it.overdue = now >= it.end!!
             if (it.always || (now >= it.ws && now < it.we) || (c.keepOverdue(it.entity) && it.overdue)) out += it
         }
-        out.sortWith(compareBy<Item>({ if (it.overdue) 0 else 1 }, { it.start ?: Long.MAX_VALUE }))
+        // ab 3.4.4b5: To-dos ohne Datum zählen als „jetzt“ (stehen im Heute-Block statt als zweites „Heute“ am Ende)
+        out.sortWith(compareBy<Item>({ if (it.overdue) 0 else 1 }, { it.start ?: now }))
         return if (c.maxItems > 0) out.take(c.maxItems) else out
     }
 
@@ -189,7 +190,9 @@ object Agenda {
         val d = java.time.Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
         return when (java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(zone), d)) {
             0L -> t(0); 1L -> t(1); -1L -> t(2)
-            else -> HaTime.format(ms, "EEE", zone)
+            // ab 3.4.4b5: ab 7 Tagen Abstand (oder weiter zurück als gestern) Datum statt Wochentag – „Fr“ las sich als diese Woche
+            in 2L..6L -> HaTime.format(ms, "EEE", zone)
+            else -> HaTime.format(ms, "dMMM", zone)
         }
     }
 

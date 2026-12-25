@@ -3,6 +3,18 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.4b5
+
+Works with integration 3.1.2 and later; integration 3.2.4b5 is needed to set values per calendar or list.
+
+### New features
+
+- **Events & to-dos on the screensaver, own values per calendar and to-do list**: each source uses the general display times but can set its own *Show before* (also **All upcoming**), *Show after*, *Show until* and *Days ahead* (calendars), *Keep overdue* and *To-dos without date* (to-do lists). Example: a "Routines" list showing all upcoming to-dos while the other sources show 1 h before. An entry's own `[show …]` line still wins.
+
+### Bugfixes
+
+- **Screensaver analog clock cut off**: when the clock shares a row with another content (e.g. events at the top right), it now shrinks to its field instead of being cut off at the edge.
+
 ## 3.4.4b4
 
 Works with integration 3.1.2 and later; integration 3.2.4b4 stops reporting the supported nested UIX/card_mod paths in the dashboard check.

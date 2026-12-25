@@ -57,7 +57,7 @@ class AgendaTest {
         val c = Agenda.cfg(JSONObject("""{"show_before":60,"sources":{"todo.a":{"before":"all","todo_without_due":"show","keep_overdue":false},
             "calendar.a":{"after":"1h","until":"start"}}}"""))
         val v = Agenda.visible(emptyList(), listOf(todo(null), todo(-5.0), todo(500.0)), c, now)
-        assertEquals(listOf(now + 500 * h, null), v.map { it.start })
+        assertEquals(listOf(null, now + 500 * h), v.map { it.start })
         assertEquals(1, Agenda.visible(listOf(ev(-0.75, 0.25)), emptyList(), c, now).size)
         val other = Agenda.Item("event", "calendar.b", "x", "T", "", now - 45 * 60_000L, now + 15 * 60_000L, false)
         assertEquals(1, Agenda.visible(listOf(other), emptyList(), c, now).size)
