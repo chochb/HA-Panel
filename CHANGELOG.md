@@ -3,6 +3,17 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.4b9
+
+Works with integration 3.1.2 and later; integration 3.2.4b6 is needed for *Voice paused*.
+
+### Bug fixes
+
+- **Voice**: after *Voice paused* ended (e.g. leaving *Do not disturb*), the voice assistant could stay stuck – the glow appeared but it reacted to nothing and did not time out. On slower displays the old microphone thread released the microphone after the new one had started and switched it off. The new thread now waits for the old one, and a stopped thread no longer touches the state of the running one.
+- **Voice**: when Home Assistant sends nothing after the end of speech, the session now ends by itself (via ESPHome it is cancelled) and the glow disappears after about 25 s instead of 70 s.
+- **Voice**: the app log now shows a detected wake word and the start and end of each session (path ESPHome or integration, reason).
+- **Web cards**: a card that never finishes loading shows the placeholder after 40 s; shorter note after a stopped web view.
+
 ## 3.4.4b8
 
 Works with integration 3.1.2 and later; integration 3.2.4b6 is needed for *Voice paused*. Includes 3.4.4b7.
