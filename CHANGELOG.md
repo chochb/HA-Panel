@@ -3,6 +3,27 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.3
+
+Stable release of 3.4.3b1–3.4.3b2. Works with integration 3.1.2 and later; integration 3.2.3 is recommended (events & to-dos on the screensaver are set up there).
+
+### New features
+
+- **Events & to-dos on the screensaver**: calendar events and to-dos as their own screensaver content, with symbol, title and time. Each entry shows from *Show before* the start or due time until *Show after* the end, a line like `[show -1d +2h]` or `[show always]` in the description overrides that per entry, overdue to-dos come first. The block hides itself when nothing is due and only redraws when an entry appears or disappears (plus midnight).
+
+### Improvements
+
+Follows Home Assistant frontend 20261223.0:
+
+- **Cover more-info, tilt at 0 %**: the tilt position stays visible at 0 % while the cover is open; it is still left out for the position and when the cover is closed.
+- **Area card image**: an image tap action "more-info" without an entity and without a camera now runs the card's own action instead of nothing; with the camera display it opens the camera.
+
+### Bug fixes
+
+- **No "-0"**: a negative value that rounds to zero (for example -0.4 °C shown without decimals) now shows 0 instead of -0 in entity states, statistic, gauge, history axes, thermostat, weather and number features.
+- **Datetime without a value**: a datetime entity that has no value yet is set only once both date and time are picked, instead of right away with midnight or today's date.
+- **M3 navigation bar with labels beside the icon** (`label_position: right` or `left`): the selected page is a full pill like the original again, also with `item_background`.
+
 ## 3.4.3b2
 
 Use with integration 3.2.3b3. Contains 3.4.3b1.
