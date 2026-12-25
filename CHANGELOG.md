@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.4b8
+
+Works with integration 3.1.2 and later; integration 3.2.4b6 is needed for *Voice paused*. Includes 3.4.4b7.
+
+### Bug fixes
+
+- **Voice paused**: a conversation started by Home Assistant (`assist_satellite.start_conversation`, an announcement with follow-up) no longer shows the listening glow or starts an empty run while voice is paused. The announcement itself still plays.
+
 ## 3.4.4b7
 
 Works with integration 3.1.2 and later; integration 3.2.4b2 or later is needed to turn web content on or off per display.

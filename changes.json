@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "3.4.4b8", "date": "2026-12-25", "kind": "app", "type": "feature", "text": "Voice paused: voiceStart aborts while paused – start_conversation, announcement with follow-up and keepTalking no longer show the listening overlay or start an empty pipeline run; announcement still plays"},
     {"version": "3.4.4b7", "date": "2026-12-25", "kind": "app", "type": "feature", "text": "Web cards: render process gone (crash/low memory) no longer closes the app, card shows a note; web cards use the app theme and light/dark mode (selectedTheme)"},
     {"version": "3.4.4b6", "date": "2026-12-25", "kind": "app", "type": "feature", "text": "Voice paused (voice_config paused): no wake-word listening, no wake sound, no glow; voice assistant and ESPHome server stay on, announcements and timers keep working"},
     {"version": "3.4.4b5", "date": "2026-12-25", "kind": "app", "type": "feature", "text": "Screensaver events & to-dos: own values per calendar and to-do list (agenda_sources: before incl. \"all\" = all upcoming, after, until, days ahead, keep overdue, to-dos without date); analog clock sharing a row shrinks to its field instead of being cut off; needs integration 3.2.4b5"},
