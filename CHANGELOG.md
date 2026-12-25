@@ -3,6 +3,19 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.4b2
+
+Works with integration 3.1.2 and later; integration 3.2.4b2 is needed to turn web content on or off per display.
+
+### New features
+
+- **iframe card** (Int#69): the Home Assistant `iframe` card is shown in a web view (`url`, `aspect_ratio`, `title`). By default only Home Assistant, `/local/…` and addresses in your home network; other addresses can be allowed per display (*Dashboard › Web content*). The web view only runs while the card is visible.
+- **Unsupported cards on the web** (Int#67, opt-in, off by default): cards HA Panel cannot draw natively (`custom:…`) can be shown in the real Home Assistant frontend instead of a placeholder. Only on strong displays (from 1.5 GB RAM, Android 8, WebView 100), at most 3 at a time; taps, actions and navigation open HA Panel's own dialogs. Costs a lot of performance – each card loads the whole HA frontend.
+
+### Improvements
+
+- **Placeholder for unsupported cards** is clearly visible: icon, *Card not supported* and the card type (before: only the type in small grey text, which looked like an empty space).
+
 ## 3.4.4b1
 
 Works with integration 3.1.2 and later; integration 3.2.4b1 is needed to choose the look and the tap action.
