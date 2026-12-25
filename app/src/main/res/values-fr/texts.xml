@@ -204,6 +204,17 @@
     <string name="tbl_grid_imported" formatted="false">"Réseau importé"</string>
     <string name="tbl_grid_exported" formatted="false">"Réseau exporté"</string>
     <string name="card_error" formatted="false">"Impossible d’afficher la carte : %1$s"</string>
+    <string name="card_unsupported">"Carte non prise en charge"</string>
+    <string name="web_iframe_title" formatted="false">"Page web (iframe)"</string>
+    <string name="web_no_url" formatted="false">"Aucune url définie"</string>
+    <string name="web_no_webview" formatted="false">"Cet appareil n’a pas de WebView utilisable"</string>
+    <string name="web_iframe_off" formatted="false">"Les pages web sont désactivées pour cet écran (%1$s)"</string>
+    <string name="web_iframe_blocked" formatted="false">"Adresse non autorisée : %1$s – seulement Home Assistant et le réseau local ; autorisez d’autres adresses dans les réglages de l’écran"</string>
+    <string name="web_cards_weak" formatted="false">"nécessite un appareil plus puissant pour la vue web (RAM / WebView)"</string>
+    <string name="web_cards_loading" formatted="false">"Chargement de la carte dans la vue web…"</string>
+    <string name="web_cards_limit" formatted="false">"au plus %1$d cartes web à la fois"</string>
+    <string name="web_crashed">"vue web arrêtée – se recharge avec la page"</string>
+    <string name="web_cards_timeout">"non chargée (élément de carte manquant ?)"</string>
     <string name="safe_mode_text" formatted="false">"Mode sans échec\n\nHA Panel a planté plusieurs fois en affichant le tableau de bord « %1$s » et démarre maintenant sans lui. L’écran reste connecté à Home Assistant, l’erreur y figure sous Paramètres › Réparations.\n\nCorrigez ou changez le tableau de bord dans Home Assistant – HA Panel le recharge alors automatiquement."</string>
     <string name="safe_mode_retry" formatted="false">"Recharger le tableau de bord"</string>
     <string name="pf_need_source" formatted="false">"Au moins une entité pour la batterie, le réseau ou le solaire doit être définie"</string>

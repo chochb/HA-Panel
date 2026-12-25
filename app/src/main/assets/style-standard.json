@@ -41,6 +41,18 @@
       ".badge": "Badge"
     }
   },
+  "nested": {
+    "note": "Shadow-DOM-Pfade in card_mod/uix (style als Objekt), Glieder mit / getrennt, ohne Leerzeichen vor $; <feature> = Element einer Kachelfunktion (hui-<typ>-card-feature, Fremdfunktionen <name>-feature). Inhalt dieser Teile prueft die Integration nicht.",
+    "card_mod": {
+      "ha-tile-info$": "Beschriftung der Kachel (.primary/.secondary: color, font-size, font-weight)",
+      "ha-tile-icon$": "Symbolkreis der Kachel",
+      "ha-state-icon$": "Symbol",
+      "mushroom-shape-icon$": "Symbolform der Mushroom-Karten",
+      "hui-card-features$/hui-card-feature$/<feature>$": "Kachelfunktion: ha-control-button, ha-control-select, Spook-Tasten (Variablen, background, color, :disabled)",
+      "hui-card-features$/hui-card-feature$/<feature>$/ha-control-button$": "Taste einer Kachelfunktion (.button, .button:disabled)",
+      "hui-card-features$/hui-card-feature$/<feature>$/ha-control-select$": "Auswahl einer Kachelfunktion"
+    }
+  },
   "templates": {
     "jinja": "von HA ausgewertet (render_template)",
     "js-einfach": "${...} in Bubble-styles: Vergleich mit ?: (state, hass.states['x'].state), keine JS-Engine"

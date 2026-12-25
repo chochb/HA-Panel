@@ -46,7 +46,7 @@ object CardRegistry {
         MushroomEntityCard, MushroomPersonCard, MushroomLightCard, MushroomFanCard, MushroomCoverCard, MushroomClimateCard, MushroomMediaPlayerCard,
         MushroomLockCard, MushroomAlarmCard, MushroomSelectCard, MushroomNumberCard, MushroomHumidifierCard, MushroomVacuumCard, MushroomUpdateCard,
         MushroomTitleCard, MushroomLegacyTemplateCard, BubbleCard, PictureCard,
-        EntitiesCard, ConditionalCard, TodoListCard, TimerListCardType, BerlinTransportCard, HourlyWeatherCard, WeatherForecastHacsCard, AtomicCalendarCard, WeekPlannerCard, TrashCard, PowerFlowCardPlus, HomeiiFlowCard, SearchCard, AdvancedCameraCard, VacuumCard, MiniGraphCard, ClockWeatherCard, ButtonCustomCard, StatisticsGraphCard, HistoryGraphCard, StatisticCard, AreaCard,
+        EntitiesCard, ConditionalCard, UixForgeCard, TodoListCard, TimerListCardType, BerlinTransportCard, HourlyWeatherCard, WeatherForecastHacsCard, AtomicCalendarCard, WeekPlannerCard, TrashCard, PowerFlowCardPlus, HomeiiFlowCard, SearchCard, AdvancedCameraCard, VacuumCard, MiniGraphCard, ClockWeatherCard, ButtonCustomCard, StatisticsGraphCard, HistoryGraphCard, StatisticCard, AreaCard,
         EntityCardType, SensorCardType, GlanceCardType, GaugeCardType, LightCardType, PictureEntityCardType, DistributionCardType, ShortcutCardType, MapCardType, EnergyGaugeCardType, HomeSummaryCardType, EnergyUsageGraphCardType, DiscoveredDevicesCardType, EmptyStateCardType, EnergyDistributionCardType, EnergyDevicesGraphCardType, EnergySolarGraphCardType, EnergySourcesTableCardType, EnergyGridBalanceCardType, EnergyDateSelectionCardType, EnergyCarbonGaugeCardType, EnergyFlowGraphCardType, PowerSourcesGraphCardType, EnergyCompareCardType, EnergyDevicesDetailGraphCardType, EnergySankeyCardType, PowerSankeyCardType, WaterSankeyCardType,
         PictureGlanceCardType, AlarmPanelCardType, EntityFilterCardType, MediaControlCardType, ToggleGroupCardType,
         UpdatesCardType, RepairsCardType, DateCardType, AlertCardType, PlantStatusCardType, LogbookCardType, CalendarCardType,
@@ -57,6 +57,8 @@ object CardRegistry {
         GrafitCardType, GrafitColumnsType,
         // ab 3.2b6 (#49): Alarmo (nielsfaber/alarmo-card)
         AlarmoCard,
+        // ab 3.4.4 (Int#69): iframe-Karte in einer WebView (Adressen nach Screen.webIframe)
+        IframeCardType,
     ) + M3Cards.ALL // ab 2.41: M3 Cards (j0sp0r/m3-cards)
 
     private val byType: Map<String, CardType> = buildMap {

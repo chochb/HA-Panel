@@ -118,9 +118,18 @@ object Screen : SensorEventListener {
     var homeView = ""; private set
     /** ab 2.35b7: sub pages built ahead while idle; -1 = automatic (by device memory). */
     var prebuildPages = -1; private set
+    /**
+     * ab 3.4.4 (Int#67/#69): Webinhalte. iframe-Karte: "off" | "local" (HA, /local, LAN) | "all";
+     * webCards: unbekannte custom:-Karten im HA-Frontend (WebView) zeigen – nur auf starker Hardware ([WebSupport]).
+     */
+    var webIframe = "local"; private set
+    var webCards = false; private set
+    /** Webinhalte umgestellt: Seiten neu bauen. */
+    var onWeb: (() -> Unit)? = null
     /** Seite für [homeOnWake] setzen: ab 2.04 schon nach [HOME_AFTER_MS] aus, damit sie beim Einschalten bereits steht. */
     var onWake: (() -> Unit)? = null
     private const val HOME_AFTER_MS = 10_000L
+    val WEB_IFRAME = setOf("off", "local", "all")
     private val homeLater = Runnable { if (!on && homeOnWake) onWake?.invoke() }
     /** ab 2.30b5: auch hinter dem Schoner zur Startseite – seit dem Schoner geht der Bildschirm oft gar nicht mehr aus
      *  (Automatisch ausschalten aus), dann kam die Startseite nie */
@@ -259,7 +268,7 @@ object Screen : SensorEventListener {
         proximityAction = p.getString("prox_action", null) ?: if (wakeProximity) "saver" else "none"
         proximityTarget = p.getString("prox_target", null)?.takeIf { it in TARGETS } ?: oldToTarget(proximityAction)
         notifTarget = p.getString("notif_target", null)?.takeIf { it in TARGETS } ?: "on"
-        keepAwake = p.getInt("keep_awake", 10); homeOnWake = p.getBoolean("home_on_wake", false); touchSound = p.getBoolean("touch_sound", false); animations = p.getBoolean("animations", true); subBack = p.getBoolean("sub_back", true); subBackViews = runCatching { JSONObject(p.getString("sub_back_views", null) ?: "{}") }.getOrDefault(JSONObject()); touchVolume = p.getInt("touch_volume", 80); homeView = p.getString("home_view", "") ?: ""; popup = runCatching { JSONObject(p.getString("popup", null) ?: "{}") }.getOrDefault(JSONObject()); prebuildPages = p.getInt("prebuild_pages", -1)
+        keepAwake = p.getInt("keep_awake", 10); homeOnWake = p.getBoolean("home_on_wake", false); touchSound = p.getBoolean("touch_sound", false); animations = p.getBoolean("animations", true); subBack = p.getBoolean("sub_back", true); subBackViews = runCatching { JSONObject(p.getString("sub_back_views", null) ?: "{}") }.getOrDefault(JSONObject()); touchVolume = p.getInt("touch_volume", 80); homeView = p.getString("home_view", "") ?: ""; popup = runCatching { JSONObject(p.getString("popup", null) ?: "{}") }.getOrDefault(JSONObject()); prebuildPages = p.getInt("prebuild_pages", -1); webIframe = p.getString("web_iframe", "local") ?: "local"; webCards = p.getBoolean("web_cards", false)
         autoBrightness = p.getBoolean("auto_brightness", false); minBrightness = p.getInt("min_brightness", 48)
         luxDark = p.getFloat("lux_dark", 1f); luxBright = p.getFloat("lux_bright", 15f)
         density = p.getInt("density", 0)
@@ -441,7 +450,7 @@ object Screen : SensorEventListener {
     private fun save() {
         act?.getSharedPreferences("screen", Context.MODE_PRIVATE)?.edit()
             ?.putBoolean("enabled", enabled)?.putInt("delay", delay)?.putBoolean("wake_proximity", wakeProximity)
-            ?.putString("prox_action", proximityAction)?.putString("prox_target", proximityTarget)?.putString("notif_target", notifTarget)?.putBoolean("wake_touch", wakeTouch)?.putInt("keep_awake", keepAwake)?.putBoolean("home_on_wake", homeOnWake)?.putBoolean("touch_sound", touchSound)?.putBoolean("animations", animations)?.putBoolean("sub_back", subBack)?.putString("sub_back_views", subBackViews.toString())?.putInt("touch_volume", touchVolume)?.putString("home_view", homeView)?.putString("popup", popup.toString())?.putInt("prebuild_pages", prebuildPages)?.putInt("brightness", brightness)
+            ?.putString("prox_action", proximityAction)?.putString("prox_target", proximityTarget)?.putString("notif_target", notifTarget)?.putBoolean("wake_touch", wakeTouch)?.putInt("keep_awake", keepAwake)?.putBoolean("home_on_wake", homeOnWake)?.putBoolean("touch_sound", touchSound)?.putBoolean("animations", animations)?.putBoolean("sub_back", subBack)?.putString("sub_back_views", subBackViews.toString())?.putInt("touch_volume", touchVolume)?.putString("home_view", homeView)?.putString("popup", popup.toString())?.putInt("prebuild_pages", prebuildPages)?.putString("web_iframe", webIframe)?.putBoolean("web_cards", webCards)?.putInt("brightness", brightness)
             ?.putBoolean("auto_brightness", autoBrightness)?.putInt("min_brightness", minBrightness)
             ?.putFloat("lux_dark", luxDark)?.putFloat("lux_bright", luxBright)?.putInt("density", density)?.apply()
     }
@@ -471,6 +480,8 @@ object Screen : SensorEventListener {
         if (c.has("home_view")) homeView = c.optString("home_view")
         c.optJSONObject("popup")?.let { popup = it }
         if (c.has("prebuild_pages")) c.optInt("prebuild_pages", -1).coerceIn(-1, PREBUILD_MAX).let { if (it != prebuildPages) { prebuildPages = it; onPrebuild?.invoke() } }
+        c.optString("web_iframe", "").takeIf { it in WEB_IFRAME && it != webIframe }?.let { webIframe = it; onWeb?.invoke() }
+        if (c.has("web_cards")) c.optBoolean("web_cards", false).let { if (it != webCards) { webCards = it; onWeb?.invoke() } }
         if (c.has("brightness")) brightness = c.optInt("brightness").coerceIn(1, 255)
         if (c.has("auto_brightness")) autoBrightness = c.optBoolean("auto_brightness")
         if (c.has("min_brightness")) minBrightness = c.optInt("min_brightness").coerceIn(1, 255)
@@ -791,6 +802,7 @@ object Screen : SensorEventListener {
         .put("lux", if (lux >= 0) Math.round(lux * 10) / 10.0 else JSONObject.NULL)
         .put("delay", delay).put("wake_proximity", wakeProximity).put("proximity_action", proximityAction).put("wake_touch", wakeTouch).put("keep_awake", keepAwake)
         .put("home_on_wake", homeOnWake).put("touch_sound", touchSound).put("animations", animations).put("sub_back", subBack).put("sub_back_views", subBackViews).put("touch_volume", touchVolume).put("home_view", homeView).put("popup", popup).put("prebuild_pages", prebuildPages)
+        .put("web_iframe", webIframe).put("web_cards", webCards)
         .put("saver", saverShown).put("saver_enabled", saverEnabled).put("saver_after", saverAfter)
         .put("proximity_target", proximityTarget).put("notif_target", notifTarget).put("saver_hold", saverHold).put("cause", cause)
 }

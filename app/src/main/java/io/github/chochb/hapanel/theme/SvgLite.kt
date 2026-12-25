@@ -24,11 +24,14 @@ import org.xmlpull.v1.XmlPullParser
  * Kleiner SVG-Zeichner für statische Symbole (z. B. Meteocons der clock-weather-card): svg/g/path/circle/ellipse/rect/
  * line/polyline/polygon, transform, fill/stroke (inkl. currentColor, Deckkraft, linecap/-join, dasharray, fill-rule),
  * linearGradient/radialGradient (userSpaceOnUse und objectBoundingBox, gradientTransform), clipPath, mask
- * (mask-type alpha und luminance), Gruppen-Deckkraft. Ohne Filter (feDropShadow u. ä. werden ausgelassen), ohne Text,
- * ohne Animation (SMIL/CSS). Ergebnis als Bitmap mit Zwischenspeicher.
+ * (mask-type alpha und luminance), Gruppen-Deckkraft. Ohne Filter (feDropShadow u. ä. werden ausgelassen), ohne Animation
+ * (SMIL/CSS). Ergebnis als Bitmap mit Zwischenspeicher.
+ * ab 3.4.4b3 (Int#68): ganze SVG-Bilder (picture-elements) in beliebiger Größe ([raster]), `<style>` mit einfachen
+ * Selektoren (Element, .Klasse, #id, Listen), `<use>`/`<symbol>`, einfacher Text (`<text>`/`<tspan>`: x/y, dx/dy,
+ * font-size/-weight/-family, text-anchor, dominant-baseline). Ohne Schriftdateien, Textpfade, `<image>`, foreignObject.
  */
 object SvgLite {
-    class Node(val tag: String, val a: Map<String, String>, val kids: List<Node>)
+    class Node(val tag: String, val a: Map<String, String>, val kids: List<Node>, val text: String = "")
     class Doc(val root: Node, val ids: Map<String, Node>, val vb: RectF)
 
     private val docs = HashMap<String, Doc?>()
@@ -78,12 +81,105 @@ object SvgLite {
         return bmp
     }
 
+    /** ab 3.4.4b3 (Int#68): Ist das ein SVG-Dokument (Textanfang „<?xml“/„<svg“/„<!DOCTYPE svg“ mit <svg im Kopf)? */
+    fun isSvg(b: ByteArray): Boolean {
+        var i = 0
+        if (b.size >= 3 && b[0] == 0xEF.toByte() && b[1] == 0xBB.toByte() && b[2] == 0xBF.toByte()) i = 3
+        while (i < b.size && b[i].toInt().toChar().isWhitespace()) i++
+        if (i >= b.size || b[i] != '<'.code.toByte()) return false
+        val head = String(b, i, minOf(b.size - i, 2048), Charsets.UTF_8)
+        return head.contains("<svg")
+    }
+
+    /** Größe laut width/height (px, ohne %), sonst viewBox. */
+    fun intrinsic(d: Doc): Pair<Float, Float> {
+        fun abs(v: String?): Float? = v?.trim()?.takeIf { !it.endsWith("%") }?.removeSuffix("px")?.toFloatOrNull()?.takeIf { it > 0f }
+        val w = abs(d.root.a["width"]); val h = abs(d.root.a["height"])
+        val vw = d.vb.width().takeIf { it > 0f } ?: 24f; val vh = d.vb.height().takeIf { it > 0f } ?: 24f
+        return when {
+            w != null && h != null -> w to h
+            w != null -> w to w * vh / vw
+            h != null -> h * vw / vh to h
+            else -> vw to vh
+        }
+    }
+
+    /**
+     * ab 3.4.4b3 (Int#68): ganzes SVG-Bild rastern, [widthPx] breit (höchstens [maxPixels] Bildpunkte), Seitenverhältnis
+     * wie das Dokument, viewBox nach preserveAspectRatio (meet/slice/none, Ausrichtung xMid/YMid …). Die Bitmap-Dichte ist
+     * so gesetzt, dass sie als Drawable ihre SVG-Größe in dp meldet (wie CSS-px im Browser). Hintergrundthread; null bei Fehler.
+     */
+    fun raster(src: String, widthPx: Int, maxPixels: Int = 4_000_000): Bitmap? {
+        if (widthPx <= 0) return null
+        val d = try { parse(src) } catch (e: Exception) { android.util.Log.w(HaClient.TAG, "SVG: ${e.message}"); return null }
+        val (iw, ih) = intrinsic(d)
+        var s = widthPx / iw
+        if (iw * s * ih * s > maxPixels) s = Math.sqrt(maxPixels / (iw * ih).toDouble()).toFloat()
+        val w = (iw * s).toInt().coerceAtLeast(1); val h = (ih * s).toInt().coerceAtLeast(1)
+        val bmp = try { Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888) } catch (e: OutOfMemoryError) { return null }
+        val c = Canvas(bmp)
+        c.concat(viewBoxMatrix(d.vb, w.toFloat(), h.toFloat(), d.root.a["preserveAspectRatio"]))
+        try { R(d, Color.BLACK).node(c, d.root, Style()) } catch (e: Exception) { android.util.Log.w(HaClient.TAG, "SVG: ${e.message}") }
+        bmp.density = (w * android.util.DisplayMetrics.DENSITY_DEFAULT / iw).toInt().coerceAtLeast(1)
+        return bmp
+    }
+
+    /** viewBox → Zielfläche w×h nach preserveAspectRatio (Standard xMidYMid meet). */
+    internal fun viewBoxMatrix(vb: RectF, w: Float, h: Float, par: String?): Matrix {
+        val m = Matrix()
+        if (vb.width() <= 0f || vb.height() <= 0f) return m
+        val p = (par ?: "xMidYMid meet").trim().split(Regex("\\s+"))
+        val sx = w / vb.width(); val sy = h / vb.height()
+        if (p[0] == "none") { m.setScale(sx, sy); m.preTranslate(-vb.left, -vb.top); return m }
+        val sc = if (p.getOrNull(1) == "slice") maxOf(sx, sy) else minOf(sx, sy)
+        val al = p[0]
+        val fx = when { al.startsWith("xMin") -> 0f; al.startsWith("xMax") -> 1f; else -> 0.5f }
+        val fy = when { al.endsWith("YMin") -> 0f; al.endsWith("YMax") -> 1f; else -> 0.5f }
+        m.setTranslate((w - vb.width() * sc) * fx, (h - vb.height() * sc) * fy)
+        m.preScale(sc, sc); m.preTranslate(-vb.left, -vb.top)
+        return m
+    }
+
+    /** Einfache CSS-Regeln aus `<style>`: Selektor (tag, .klasse, #id, tag.klasse) → Eigenschaften. */
+    internal fun cssRules(src: String): List<Pair<String, Map<String, String>>> {
+        val out = ArrayList<Pair<String, Map<String, String>>>()
+        for (st in Regex("<style[^>]*>([\\s\\S]*?)</style>").findAll(src)) {
+            val css = st.groupValues[1].replace("<![CDATA[", "").replace("]]>", "").replace(Regex("/\\*[\\s\\S]*?\\*/"), "")
+            for (r in Regex("([^{}@]+)\\{([^{}]*)\\}").findAll(css)) {
+                val props = LinkedHashMap<String, String>()
+                r.groupValues[2].split(';').forEach { d ->
+                    val k = d.substringBefore(':').trim(); val v = d.substringAfter(':', "").trim().removeSuffix("!important").trim()
+                    if (k.isNotEmpty() && v.isNotEmpty()) props[k] = v
+                }
+                r.groupValues[1].split(',').map { it.trim() }.filter { it.isNotEmpty() }.forEach { out += it to props }
+            }
+        }
+        return out
+    }
+
+    /** Passt ein einfacher Selektor (ohne Kombinatoren) auf das Element? Spezifität: id 100, Klasse 10, Element 1; -1 = nein. */
+    internal fun matches(sel: String, tag: String, id: String?, classes: Set<String>): Int {
+        if (sel == "*") return 0
+        if (!Regex("^[A-Za-z0-9_-]*([.#][A-Za-z0-9_-]+)*$").matches(sel)) return -1
+        var spec = 0
+        val t = sel.takeWhile { it != '.' && it != '#' }
+        if (t.isNotEmpty()) { if (t != tag) return -1; spec += 1 }
+        for (m in Regex("([.#])([A-Za-z0-9_-]+)").findAll(sel)) {
+            if (m.groupValues[1] == "#") { if (m.groupValues[2] != id) return -1; spec += 100 }
+            else { if (m.groupValues[2] !in classes) return -1; spec += 10 }
+        }
+        return spec
+    }
+
     fun parse(src: String): Doc {
+        val rules = if (src.contains("<style")) cssRules(src) else emptyList()
         val xp = Xml.newPullParser()
         xp.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
+        try { xp.setFeature("http://xmlpull.org/v1/doc/features.html#process-docdecl", false) } catch (_: Exception) { }
         xp.setInput(src.reader())
         val stack = ArrayList<Pair<String, MutableMap<String, String>>>()
         val kids = ArrayList<MutableList<Node>>()
+        val texts = ArrayList<StringBuilder>()
         var root: Node? = null
         val ids = HashMap<String, Node>()
         while (true) {
@@ -91,15 +187,27 @@ object SvgLite {
                 XmlPullParser.START_TAG -> {
                     val m = LinkedHashMap<String, String>()
                     for (i in 0 until xp.attributeCount) m[xp.getAttributeName(i)] = xp.getAttributeValue(i)
+                    // <style>-Regeln vor dem style-Attribut, nach Spezifität (gleich: Reihenfolge im Dokument)
+                    if (rules.isNotEmpty()) {
+                        val cls = m["class"]?.split(Regex("\\s+"))?.filter { it.isNotEmpty() }?.toSet() ?: emptySet()
+                        rules.mapIndexedNotNull { i, (sel, props) -> matches(sel, xp.name, m["id"], cls).takeIf { it >= 0 }?.let { Triple(it, i, props) } }
+                            .sortedWith(compareBy({ it.first }, { it.second })).forEach { m.putAll(it.third) }
+                    }
                     m.remove("style")?.split(';')?.forEach { d ->
                         val k = d.substringBefore(':').trim(); val v = d.substringAfter(':', "").trim()
                         if (k.isNotEmpty() && v.isNotEmpty()) m[k] = v
                     }
-                    stack.add(xp.name to m); kids.add(ArrayList())
+                    stack.add(xp.name to m); kids.add(ArrayList()); texts.add(StringBuilder())
+                }
+                XmlPullParser.TEXT -> if (texts.isNotEmpty() && (stack.last().first == "text" || stack.last().first == "tspan")) {
+                    // Textstück zwischen Kindern als eigenes tspan, damit die Reihenfolge erhalten bleibt
+                    val t = xp.text
+                    if (stack.last().first == "text" && kids.last().isNotEmpty()) kids.last() += Node("tspan", emptyMap(), emptyList(), t)
+                    else texts.last().append(t)
                 }
                 XmlPullParser.END_TAG -> {
                     val (tag, m) = stack.removeAt(stack.size - 1)
-                    val n = Node(tag, m, kids.removeAt(kids.size - 1))
+                    val n = Node(tag, m, kids.removeAt(kids.size - 1), texts.removeAt(texts.size - 1).toString())
                     m["id"]?.let { ids[it] = n }
                     if (kids.isEmpty()) root = n else kids.last() += n
                 }
@@ -120,6 +228,8 @@ object SvgLite {
         val fill: String = "#000", val stroke: String = "none", val sw: Float = 1f,
         val fillOp: Float = 1f, val strokeOp: Float = 1f, val cap: String = "butt", val join: String = "miter",
         val miter: Float = 4f, val rule: String = "nonzero", val dash: String = "none", val color: String? = null,
+        val fontSize: Float = 16f, val weight: String = "normal", val family: String? = null, val anchor: String = "start",
+        val baseline: String = "auto",
     )
 
     private fun color(v: String, current: Int): Int? {
@@ -168,10 +278,72 @@ object SvgLite {
                 fillOp = f("fill-opacity", s.fillOp), strokeOp = f("stroke-opacity", s.strokeOp),
                 cap = a["stroke-linecap"] ?: s.cap, join = a["stroke-linejoin"] ?: s.join, miter = f("stroke-miterlimit", s.miter),
                 rule = a["fill-rule"] ?: s.rule, dash = a["stroke-dasharray"] ?: s.dash, color = a["color"] ?: s.color,
+                fontSize = a["font-size"]?.let { fontPx(it, s.fontSize) } ?: s.fontSize, weight = a["font-weight"] ?: s.weight,
+                family = a["font-family"] ?: s.family, anchor = a["text-anchor"] ?: s.anchor,
+                baseline = a["dominant-baseline"] ?: a["alignment-baseline"] ?: s.baseline,
             )
         }
 
         fun cur(s: Style) = s.color?.let { color(it, current) } ?: current
+
+        fun fontPx(v: String, parent: Float): Float? {
+            val t = v.trim()
+            return when {
+                t.endsWith("em") && !t.endsWith("rem") -> t.removeSuffix("em").toFloatOrNull()?.times(parent)
+                t.endsWith("%") -> t.removeSuffix("%").toFloatOrNull()?.times(parent / 100f)
+                t.endsWith("pt") -> t.removeSuffix("pt").toFloatOrNull()?.times(4f / 3f)
+                else -> num(t, -1f).takeIf { it > 0f }
+            }
+        }
+
+        /** Stift für Text: aktuelle Position (x/y ohne Angabe setzen dort fort). */
+        var penX = 0f
+        var penY = 0f
+
+        fun firstNum(v: String?): Float? = v?.trim()?.split(Regex("[\\s,]+"))?.firstOrNull()?.let { num(it, Float.NaN) }?.takeIf { !it.isNaN() }
+
+        fun text(c: Canvas, n: Node, s: Style, top: Boolean) {
+            firstNum(n.a["x"])?.let { penX = it } ?: run { if (top) penX = 0f }
+            firstNum(n.a["y"])?.let { penY = it } ?: run { if (top) penY = 0f }
+            firstNum(n.a["dx"])?.let { penX += it }
+            firstNum(n.a["dy"])?.let { penY += it }
+            val own = n.text.replace(Regex("\\s+"), " ").let { if (top && n.kids.isEmpty()) it.trim() else it }
+            if (own.isNotBlank()) drawRun(c, own, s)
+            for (k in n.kids) if (k.tag == "tspan") {
+                if (k.a["display"] == "none") continue
+                text(c, k, style(k, s), false)
+            }
+        }
+
+        fun drawRun(c: Canvas, t: String, s: Style) {
+            val fillCol = if (s.fill == "none" || ref(s.fill) != null) null else (if (s.fill == "currentColor") cur(s) else color(s.fill, cur(s)))
+            paint.reset(); paint.isAntiAlias = true; paint.textSize = s.fontSize
+            val bold = s.weight == "bold" || s.weight == "bolder" || (s.weight.toIntOrNull() ?: 400) >= 600
+            val fam = s.family?.let { Theme.family(it) } ?: "sans-serif"
+            paint.typeface = android.graphics.Typeface.create(fam, if (bold) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+            val w = paint.measureText(t)
+            val x = when (s.anchor) { "middle" -> penX - w / 2f; "end" -> penX - w; else -> penX }
+            val fm = paint.fontMetrics
+            val y = when (s.baseline) {
+                "middle", "central" -> penY - (fm.ascent + fm.descent) / 2f
+                "hanging", "text-before-edge", "text-top" -> penY - fm.ascent
+                "text-after-edge", "text-bottom", "ideographic" -> penY - fm.descent
+                else -> penY
+            }
+            if (fillCol != null) {
+                paint.style = Paint.Style.FILL
+                paint.color = Color.argb((Color.alpha(fillCol) * s.fillOp).toInt(), Color.red(fillCol), Color.green(fillCol), Color.blue(fillCol))
+                c.drawText(t, x, y, paint)
+            }
+            if (s.stroke != "none" && s.sw > 0f && ref(s.stroke) == null) {
+                color(s.stroke, cur(s))?.let { sc ->
+                    paint.style = Paint.Style.STROKE; paint.strokeWidth = s.sw
+                    paint.color = Color.argb((Color.alpha(sc) * s.strokeOp).toInt(), Color.red(sc), Color.green(sc), Color.blue(sc))
+                    c.drawText(t, x, y, paint)
+                }
+            }
+            penX = x + w  // Fortsetzung hinter dem gezeichneten Lauf
+        }
 
         fun group(c: Canvas, n: Node, s0: Style) {
             for (k in n.kids) node(c, k, s0)
@@ -190,7 +362,12 @@ object SvgLite {
             val mask = ref(n.a["mask"])?.let { d.ids[it] }
             val layered = op < 1f || mask != null
             if (layered) c.saveLayerAlpha(null, (op * 255).toInt().coerceIn(0, 255))
-            if (n.tag == "g" || n.tag == "svg" || n.tag == "a") group(c, n, s) else shape(c, n, s)
+            when (n.tag) {
+                "g", "svg", "a", "switch" -> group(c, n, s)
+                "text" -> text(c, n, s, true)
+                "use" -> useRef(c, n, s)
+                else -> shape(c, n, s)
+            }
             if (mask != null) {
                 val mp = Paint().apply {
                     xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
@@ -205,6 +382,24 @@ object SvgLite {
             }
             if (layered) c.restore()
             c.restoreToCount(save)
+        }
+
+        /** `<use href="#id" x y>`; `<symbol>` mit viewBox in width/height eingepasst. Schutz gegen Endlosschleifen. */
+        var useDepth = 0
+        fun useRef(c: Canvas, n: Node, s: Style) {
+            val id = (n.a["href"] ?: n.a["xlink:href"])?.removePrefix("#") ?: return
+            val target = d.ids[id] ?: return
+            if (useDepth > 8) return
+            useDepth++
+            try {
+                c.translate(num(n.a["x"]), num(n.a["y"]))
+                if (target.tag == "symbol") {
+                    val vb = target.a["viewBox"]?.trim()?.split(Regex("[\\s,]+"))?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 4 }
+                    val w = n.a["width"]?.let { num(it) } ?: vb?.get(2); val h = n.a["height"]?.let { num(it) } ?: vb?.get(3)
+                    if (vb != null && w != null && h != null) c.concat(viewBoxMatrix(RectF(vb[0], vb[1], vb[0] + vb[2], vb[1] + vb[3]), w, h, target.a["preserveAspectRatio"]))
+                    group(c, target, style(target, s))
+                } else node(c, target, s)
+            } finally { useDepth-- }
         }
 
         fun clip(id: String): Path? {

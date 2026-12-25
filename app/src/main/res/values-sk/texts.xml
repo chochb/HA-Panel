@@ -204,6 +204,17 @@
     <string name="tbl_grid_imported" formatted="false">"Import zo siete"</string>
     <string name="tbl_grid_exported" formatted="false">"Export do siete"</string>
     <string name="card_error" formatted="false">"Kartu nebolo možné zobraziť: %1$s"</string>
+    <string name="card_unsupported">"Karta nie je podporovaná"</string>
+    <string name="web_iframe_title" formatted="false">"Webová stránka (iframe)"</string>
+    <string name="web_no_url" formatted="false">"Nie je zadaná url"</string>
+    <string name="web_no_webview" formatted="false">"Toto zariadenie nemá použiteľný WebView"</string>
+    <string name="web_iframe_off" formatted="false">"Webové stránky sú pre tento displej vypnuté (%1$s)"</string>
+    <string name="web_iframe_blocked" formatted="false">"Adresa nie je povolená: %1$s – len Home Assistant a domáca sieť; iné adresy povoľte v nastaveniach displeja"</string>
+    <string name="web_cards_weak" formatted="false">"potrebuje výkonnejšie zariadenie pre webové zobrazenie (RAM / WebView)"</string>
+    <string name="web_cards_loading" formatted="false">"Karta sa načítava vo webovom zobrazení…"</string>
+    <string name="web_cards_limit" formatted="false">"najviac %1$d webových kariet naraz"</string>
+    <string name="web_crashed">"webové zobrazenie zastavené – načíta sa so stránkou"</string>
+    <string name="web_cards_timeout">"nenačítané (chýba prvok karty?)"</string>
     <string name="safe_mode_text" formatted="false">"Núdzový režim\n\nHA Panel pri zobrazení dashboardu „%1$s“ viackrát spadol a teraz sa spúšťa bez neho. Displej zostáva pripojený k Home Assistant, chyba je tam v Nastavenia › Opravy.\n\nOpravte alebo zmeňte dashboard v Home Assistant – HA Panel ho potom znova načíta automaticky."</string>
     <string name="safe_mode_retry" formatted="false">"Znova načítať dashboard"</string>
     <string name="pf_need_source" formatted="false">"Musí byť zadaná aspoň jedna entita pre batériu, sieť alebo solár"</string>

@@ -303,13 +303,14 @@ class M3SheetDialog(private val p: Panel, private val opener: JSONObject, privat
         }, LinearLayout.LayoutParams(-2, ctx.dpi(40)).apply { if (footer.childCount > 0) marginStart = ctx.dpi(8) })
     }
 
-    fun show() {
+    /** [style]: ab 3.4.4b1 Pop-up-Einstellungen von HA Panel (z. B. Schließen nach auto_close), null = M3-Blatt wie bisher. */
+    fun show(style: PopupStyle? = null) {
         val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         col.addView(M3Sheet.header(p, title, icon, accent) { dismiss() })
         col.addView(content, LinearLayout.LayoutParams(-1, -2))
         if (footer.childCount > 0) col.addView(android.widget.HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; isFillViewport = true; addView(footer, FrameLayout.LayoutParams(-1, -2)) },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dpi(16) })
-        handle = M3Sheet.present(p, opener, col, ArrayList())
+        handle = M3Sheet.present(p, opener, col, ArrayList(), style = style)
     }
 
     fun dismiss() { handle?.close?.invoke(null) }

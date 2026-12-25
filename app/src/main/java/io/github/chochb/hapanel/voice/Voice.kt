@@ -40,6 +40,9 @@ object Voice {
     /** ab 3.3.9b3 (Int#59): Manifest-URL des eigenen Aktivworts („custom“), leer = keins. */
     @Volatile var customUrl = ""; private set
     var sound = true; private set
+    /** ab 3.4.4b6 („Sprache pausiert“, z. B. Modus „Nicht stören“): kein Zuhören, kein Ton, kein Leuchtrand. Anders als
+     *  enabled=false bleibt der ESPHome-Server (Satellit in HA) an – beim Fortsetzen startet keine Einrichtung. */
+    var dnd = false; private set
     /** ab 3.2b1 (HA-Panel#48): Ton beim Aktivwort (ToneSynth.IDS) und seine Lautstärke 0–100. */
     var tone = "blip"; private set
     var toneVolume = 100; private set
@@ -61,6 +64,12 @@ object Voice {
     private val main = Handler(Looper.getMainLooper())
     private var app: Context? = null
     private var thread: Thread? = null
+    /** ab 3.4.4b9: Generation des Mikrofon-Threads. Ein beendeter Thread räumt nur noch seine eigenen Modelle auf und
+     *  setzt den gemeinsamen Zustand nur zurück, solange kein neuer läuft (Pause → Fortsetzen auf dem X2: der alte Thread
+     *  gab das Mikrofon später frei als der neue startete und setzte dessen Zustand auf OFF – Leuchtrand ohne Reaktion). */
+    @Volatile private var gen = 0
+    /** Zuletzt gestoppter Thread: der neue wartet, bis er das Mikrofon freigegeben hat. */
+    private var stopping: Thread? = null
     @Volatile private var running = false
     @Volatile private var reload = false
     private var streamSince = 0L
@@ -79,6 +88,7 @@ object Voice {
             wakeWordId = p.getString("wake_word", wakeWordId) ?: wakeWordId
             sensitivity = p.getInt("sensitivity", 50)
             sound = p.getBoolean("sound", true)
+            dnd = p.getBoolean("paused", false)
             tone = p.getString("tone", tone) ?: tone
             toneVolume = p.getInt("tone_volume", toneVolume)
             VoiceOverlay.mode = p.getString("visual", "off") ?: "off"
@@ -107,6 +117,9 @@ object Voice {
         wakeWordId = c.optString("wake_word", wakeWordId).ifEmpty { wakeWordId }
         sensitivity = c.optInt("sensitivity", 50)
         sound = c.optBoolean("sound", true)
+        val wasDnd = dnd
+        dnd = c.optBoolean("paused", false)  // ältere Integration schickt nichts → nicht pausiert
+        if (dnd != wasDnd) AppLog.add("Sprachassistent: ${if (dnd) "pausiert" else "fortgesetzt"}")
         tone = c.optString("tone", tone).takeIf { it in ToneSynth.IDS } ?: "blip"
         toneVolume = c.optInt("tone_volume", toneVolume).coerceIn(0, 100)
         // ab 3.2b3 (HA-Panel#48): optischer Hinweis off|edge|bubble|both und Farbe des Aktivworts
@@ -127,7 +140,7 @@ object Voice {
         prefs()?.edit()?.putString("wake_word_2", wakeWord2)?.putInt("sensitivity_2", sensitivity2)?.putString("tone_2", tone2)
             ?.putInt("tone_volume_2", toneVolume2)?.putString("color_2", c.optString("color_2", "#a46bff"))?.apply()
         prefs()?.edit()?.putBoolean("enabled", enabled)?.putString("wake_word", wakeWordId)?.putInt("sensitivity", sensitivity)
-            ?.putBoolean("sound", sound)?.putString("tone", tone)?.putInt("tone_volume", toneVolume)?.apply()
+            ?.putBoolean("sound", sound)?.putBoolean("paused", dnd)?.putString("tone", tone)?.putInt("tone_volume", toneVolume)?.apply()
         // ab 3.4.2b2: Mikrofon-Aufbereitung für die ESPHome-Sitzung (HA wendet sie an, wie bei Voice PE)
         espAudio = EspVoice.Audio(listOf("off", "low", "medium", "high", "max").indexOf(c.optString("noise_suppression", "off")).coerceAtLeast(0),
             c.optInt("auto_gain", 0).coerceIn(0, 31), c.optInt("mic_volume", 100).coerceIn(100, 1000) / 100f)
@@ -168,7 +181,7 @@ object Voice {
     fun apply() {
         // ab 3.4.2b2: Sprache über die ESPHome-API – Server des Displays läuft, solange der Sprachassistent an ist
         app?.let { BtProxy.setVoice(it, enabled) }
-        val want = enabled && !paused && MelFrontend.loaded && permitted()
+        val want = enabled && !paused && !dnd && MelFrontend.loaded && permitted()
         problem = when {
             !enabled -> null
             !MelFrontend.loaded -> "Mel-Bibliothek fehlt"
@@ -177,9 +190,13 @@ object Voice {
         }
         if (want && thread == null) {
             running = true
-            thread = Thread({ loop() }, "hapanel-voice").also { it.isDaemon = true; it.start() }
+            val g = ++gen
+            val prev = stopping
+            thread = Thread({ loop(g, prev) }, "hapanel-voice").also { it.isDaemon = true; it.start() }
         } else if (!want && thread != null) {
             running = false
+            gen++
+            stopping = thread
             thread?.interrupt(); thread = null
             setState(State.OFF)
         }
@@ -211,7 +228,7 @@ object Voice {
     }
 
     fun beep(wakeWord: String? = null) {
-        if (!sound) return
+        if (!sound || dnd) return
         // ab 3.1b10 Medien-Pfad (Stargate stellt den Mitteilungs-Stream bei jedem Start auf 0), ab 3.2b1 Ton + Lautstärke wählbar,
         // ab 3.2b5 je Aktivwort
         if (isSecond(wakeWord)) Tones.play(tone2, toneVolume2) else Tones.play(tone, toneVolume)
@@ -272,18 +289,26 @@ object Voice {
             ?.let { WakeWord.load(ctx, it, sensitivity2) }?.let { w -> if (w.id == main) { w.close(); null } else w }
 
     @SuppressLint("MissingPermission")
-    private fun loop() {
+    private fun loop(g: Int, prev: Thread?) {
         val ctx = app ?: return
         var mel: MelFrontend? = null
         var ww: WakeWord? = null
+        var own2: WakeWord? = null
+        var ownExtra: List<WakeWord> = emptyList()
         var rec: AudioRecord? = null
         try {
+            // ab 3.4.4b9: erst wenn der vorige Thread das Mikrofon freigegeben hat (Android 8 gibt es nur einem)
+            if (prev != null && prev.isAlive) {
+                prev.join(3000)
+                if (prev.isAlive) AppLog.add("Sprachassistent: voriges Mikrofon nach 3 s noch nicht frei")
+            }
+            if (gen != g) return
             mel = MelFrontend()
             if (!mel.ok) { problem = "Mel-Frontend nicht verfügbar"; return }
             var w = WakeWord.load(ctx, wakeWordId, sensitivity)
             ww = w
-            var w2 = loadSecond(ctx, w.id); ww2 = w2
-            var extra = extras(ctx, w.id, w2)
+            var w2 = loadSecond(ctx, w.id); ww2 = w2; own2 = w2
+            var extra = extras(ctx, w.id, w2); ownExtra = extra
             val min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             rec = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT, maxOf(min, CHUNK * 4))
@@ -297,12 +322,12 @@ object Voice {
             val out = ByteArray(CHUNK * 2)
             var outPos = 0
             var lastState = State.LISTEN
-            while (running && !Thread.currentThread().isInterrupted) {
+            while (running && gen == g && !Thread.currentThread().isInterrupted) {
                 if (reload) {
                     reload = false
                     w.close(); w = WakeWord.load(ctx, wakeWordId, sensitivity); ww = w
-                    w2?.close(); w2 = loadSecond(ctx, w.id); ww2 = w2
-                    extra.forEach { it.close() }; extra = extras(ctx, w.id, w2)
+                    w2?.close(); w2 = loadSecond(ctx, w.id); ww2 = w2; own2 = w2
+                    extra.forEach { it.close() }; extra = extras(ctx, w.id, w2); ownExtra = extra
                     benchSince = 0L
                     AppLog.add("Sprachassistent: Aktivwort ${w.id} (Schwelle ${"%.2f".format(w.cutoff)})" +
                         (w2?.let { " und ${it.id} (Schwelle ${"%.2f".format(it.cutoff)})" } ?: ""))
@@ -361,7 +386,8 @@ object Voice {
                         }
                     }
                     State.WAIT -> if (now - waitSince > MAX_WAIT_MS) setState(State.LISTEN)
-                    State.OFF -> {}
+                    // ab 3.4.4b9: läuft der Thread, ist OFF falsch (z. B. von außen gesetzt) – wieder zuhören statt stumm hängen
+                    State.OFF -> if (running && gen == g) { AppLog.add("Sprachassistent: Zustand aus bei laufendem Mikrofon, höre wieder zu"); setState(State.LISTEN) }
                 }
             }
         } catch (_: InterruptedException) {
@@ -371,10 +397,14 @@ object Voice {
         } finally {
             runCatching { rec?.stop() }
             runCatching { rec?.release() }
-            ww?.close(); ww2?.close(); ww2 = null; mel?.close(); extraOpen.forEach { it.close() }; extraOpen = emptyList()
-            if (thread === Thread.currentThread()) thread = null
-            state = State.OFF
-            main.post { onChange?.invoke() }
+            // nur die eigenen Modelle schließen – ww2/extraOpen können schon dem neuen Thread gehören
+            ww?.close(); own2?.close(); mel?.close(); ownExtra.forEach { it.close() }
+            if (gen == g) {
+                ww2 = null; extraOpen = emptyList()
+                if (thread === Thread.currentThread()) thread = null
+                state = State.OFF
+                main.post { onChange?.invoke() }
+            }
         }
     }
 }

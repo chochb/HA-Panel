@@ -97,13 +97,59 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
             v.getLocationOnScreen(loc)
             if (x >= loc[0] && x <= loc[0] + v.width && y >= loc[1] && y <= loc[1] + v.height) return id
         }
+        if (agendaTap() != "none") agendaTargets.forEachIndexed { i, (v, _) ->
+            if (!v.isShown) return@forEachIndexed
+            v.getLocationOnScreen(loc)
+            // Eintrag gleich merken: der Schoner (und damit die Liste) ist beim Öffnen schon weg
+            if (x >= loc[0] && x <= loc[0] + v.width && y >= loc[1] && y <= loc[1] + v.height) { agendaHit = agendaTargets[i].second to agendaTap(); return "agenda:$i" }
+        }
         return null
+    }
+
+    private var agendaHit: Pair<Agenda.Item, String>? = null
+    private fun agendaTap() = cfg.optString("agenda_tap", "details").takeIf { it in listOf("details", "card", "none") } ?: "details"
+
+    /**
+     * ab 3.4.4b1: Antippen eines Eintrags (Ziel „agenda:<n>“): details = eigenes Pop-up (Zeit, Kalender, Ort, Beschreibung,
+     * bei To-dos „Erledigt“), card = Kalender- bzw. To-do-Listen-Karte als Pop-up. Schließt wie andere Pop-ups (auto_close).
+     */
+    fun agendaTap(a: MainActivity, id: String): Boolean {
+        val (it, mode) = agendaHit ?: return false
+        agendaHit = null
+        val p = a.panel
+        val zone = HaTime.zone()
+        val name = p.state(it.entity)?.let { s -> Ha.friendly(s, it.entity) } ?: Registry.registryName(it.entity) ?: it.entity
+        if (mode == "card") {
+            val card = if (it.kind == "todo") JSONObject().put("type", "todo-list").put("entity", it.entity)
+                else JSONObject().put("type", "calendar").put("entities", JSONArray().put(it.entity)).put("initial_view", "listWeek")
+            runCatching { M3CardPopup.show(p, JSONObject(), name, null, card, style = PopupStyle.of(card)) }
+                .onFailure { e -> AppLog.add("Schoner-Termin: Karte nicht darstellbar (${e.message}) → Mehr-Infos"); MoreInfo.show(p, it.entity) }
+            return true
+        }
+        val d = M3SheetDialog(p, JSONObject(), it.title.ifEmpty { name },
+            if (it.kind == "todo") "checkbox-blank-outline" else "calendar", if (it.kind == "event" && it.color != 0) it.color else C.PRIMARY)
+        Agenda.fullTime(it, zone).ifEmpty { null }?.let { t -> d.content.addView(d.text(t).apply { if (it.overdue) setTextColor(C.WARNING) }) }
+        d.content.addView(d.text(name).apply { setTextColor(C.DIM) })
+        if (it.location.isNotEmpty()) d.content.addView(d.text(it.location))
+        it.shownDesc.ifEmpty { null }?.let { t -> d.content.addView(d.text(t).apply { setTextColor(C.DIM); maxLines = 12 }) }
+        if (it.kind == "todo") d.footerAction(Agenda.t(9), true) {
+            p.client?.request(JSONObject().put("type", "call_service").put("domain", "todo").put("service", "update_item")
+                .put("service_data", JSONObject().put("item", it.uid).put("status", "completed"))
+                .put("target", JSONObject().put("entity_id", it.entity))) { ok, _ -> if (!ok) AppLog.add("Schoner-To-do: Erledigt fehlgeschlagen (${it.entity})") }
+            d.dismiss()
+        }
+        d.footerAction(Agenda.t(10), it.kind != "todo") { d.dismiss() }
+        d.show(PopupStyle.of(null))
+        return true
     }
     private val watches = mutableListOf<Int>()
     // ab 3.4.2b6: Termine & To-dos im Schoner (agenda_*), Regeln und Daten wie die Karte (Agenda)
     private var agendaBox: LinearLayout? = null
     private var agendaC: Agenda.Cfg? = null
-    private var agendaRow: ((Agenda.Item, Long) -> View)? = null
+    // ab 3.4.4b1: Darstellung list|tiles|timeline (agenda_style), Antippen details|card|none (agenda_tap)
+    private var agendaLook: SaverAgenda.Look? = null
+    private var agendaStyle = "list"
+    private val agendaTargets = mutableListOf<Pair<View, Agenda.Item>>()
     private val agendaEvents = HashMap<String, List<Agenda.Item>>()
     private val agendaTodos = HashMap<String, List<Agenda.Item>>()
     private val agendaSubs = mutableListOf<Int>()
@@ -418,21 +464,8 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         agendaCfg()?.let { ac ->
             val ka = k("agenda")
             val box = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; gravity = hg(slot("agenda")) }
-            agendaRow = { it, now ->
-                val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-                val lead = text(small * 1.1f * ka, if (it.kind == "event") it.color else fg, "agenda").apply {
-                    typeface = Mdi.typeface; setPadding(0, 0, (small * 0.35f * ka).toInt(), 0)
-                    text = Mdi.glyph(if (it.kind == "todo") "checkbox-blank-outline" else "circle-medium") ?: "" }
-                // Liste immer linksbündig (Symbole untereinander), der Block selbst folgt der Position
-                val col = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.START }
-                col.addView(text(small * ka, fg, "agenda").apply { gravity = Gravity.START; text = it.title; maxLines = 1
-                    ellipsize = android.text.TextUtils.TruncateAt.END; maxWidth = (minDim * 0.8f).toInt() })
-                Agenda.secondary(it, now, HaTime.zone()).ifEmpty { null }?.let { sec ->
-                    col.addView(text(small * 0.75f * ka, if (it.overdue) C.WARNING else dim, "agenda").apply { gravity = Gravity.START; text = sec; maxLines = 1 })
-                }
-                row.addView(lead); row.addView(col)
-                row
-            }
+            agendaStyle = SaverAgenda.style(cfg.optString("agenda_style"))
+            agendaLook = SaverAgenda.Look(small, ka, fg, dim, C.WARNING, photosMode, minDim.toInt()) { size, color -> text(size, color, "agenda") }
             add("agenda", box, small * 0.9f)
             agendaBox = box; agendaC = ac; agendaSig = null; agendaDay = 0L
             if (!isPreview) Probe.mark(box, "saver.agenda")
@@ -441,17 +474,20 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         val clockCell = cells[slot("clock")]
         // Feld der Uhr ohne Hinterlegung, solange dort nur Uhr und Datum stehen
         val onlyClock = clockCell != null && listOf("weather", "entities", "media", "agenda").none { slot(it) == slot("clock") && hasElement(it) }
+        // ab 3.4.4b1: Kacheln (agenda_style tiles) bringen ihre eigene Hinterlegung mit – Feld nur mit Terminen ohne Kachel
+        val agendaCell = cells[slot("agenda")]?.takeIf { hasElement("agenda") && agendaStyle == "tiles" &&
+            listOf("clock", "weather", "entities", "media").none { e -> slot(e) == slot("agenda") && hasElement(e) } }
         // ab 2.54 (HP-119/120): immer messen (auch ohne Hinterlegung), Schrift/Schatten/Uhr folgen der Helligkeit
         if (photosMode) scrim = Scrim(a, backdrop, small * 0.6f, opacity).also {
             // ab 2.33b3: Analoguhr mit Hintergrund bekommt nur die runde Scheibe, keine Kachel;
             // ab 2.54: beim weichen Schein bekommt auch die freie Uhr einen (sonst auf hellen Fotos unlesbar)
-            it.targets = cells.values.filter { c -> !onlyClock || c !== clockCell || (clockBackdrop && !analog) ||
-                (backdrop == "scrim" && !(clockBackdrop && analog)) }
+            it.targets = cells.values.filter { c -> c !== agendaCell && (!onlyClock || c !== clockCell || (clockBackdrop && !analog) ||
+                (backdrop == "scrim" && !(clockBackdrop && analog))) }
             it.probes = cells.values.toList()
             it.onLum = { v, l -> adapt(v, l, backdrop, clockBackdrop, it) }
             r.addView(it, FrameLayout.LayoutParams(-1, -1)) }
         cellViews = cells.values.toList()
-        val grid = SlotGrid(a, cells).apply { setPadding(pad, pad, pad, pad) }
+        val grid = SlotGrid(a, cells, slot("clock").takeIf { hasElement("clock") }).apply { setPadding(pad, pad, pad, pad) }
         content = grid
         r.addView(grid, FrameLayout.LayoutParams(-1, -1))
         if (photosMode) caption = TextView(a).apply {
@@ -541,7 +577,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         val c = act?.client
         watches.forEach { c?.unsubscribe(it) }; watches.clear()
         handler.removeCallbacks(agendaTick); agendaSubs.forEach { c?.unsubscribe(it) }; agendaSubs.clear()
-        agendaBox = null; agendaC = null; agendaRow = null; agendaEvents.clear(); agendaTodos.clear()
+        agendaBox = null; agendaC = null; agendaLook = null; agendaTargets.clear(); agendaEvents.clear(); agendaTodos.clear()
         val had = root != null
         root?.let { (it.parent as? ViewGroup)?.removeView(it) }
         music = null; lastBadges = null
@@ -561,7 +597,9 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
             .put("show_before", cfg.opt("agenda_before") ?: 60).put("show_after", cfg.opt("agenda_after") ?: 0)
             .put("until", cfg.optString("agenda_until", "end")).put("todo_without_due", cfg.optString("agenda_todo_without_due", "hide"))
             .put("keep_overdue", cfg.optBoolean("agenda_keep_overdue", true)).put("max_items", cfg.optInt("agenda_max", 5))
-            .put("days_ahead", cfg.optInt("agenda_days_ahead", 7)))
+            .put("days_ahead", cfg.optInt("agenda_days_ahead", 7))
+            // ab 3.4.4b3: eigene Werte je Kalender/To-do-Liste
+            .put("sources", cfg.optJSONObject("agenda_sources") ?: JSONObject()))
     }
 
     private fun subscribeAgenda() {
@@ -602,13 +640,13 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         handler.removeCallbacks(agendaTick)
         val next = minOf(Agenda.nextChange(evs + tds, c, now), day + Agenda.DAY)
         handler.postDelayed(agendaTick, (next - now + 500).coerceIn(1000, 6 * 3_600_000L))
-        val sig = shown.joinToString("|") { "${it.uid}:${it.title}:${it.overdue}:${Agenda.secondary(it, now, zone)}" }
+        val sig = "$agendaStyle:$day:" + shown.joinToString("|") { "${it.uid}:${it.title}:${it.overdue}:${Agenda.secondary(it, now, zone)}" } +
+            if (agendaStyle == "timeline") ":" + SaverAgenda.nowIndex(shown, now) else ""
         if (sig == agendaSig) return
         agendaSig = sig
-        box.removeAllViews()
-        val make = agendaRow ?: return
-        val gap = (minOf(box.resources.displayMetrics.widthPixels, box.resources.displayMetrics.heightPixels) * 0.012f).toInt()
-        for (it in shown) box.addView(make(it, now), LinearLayout.LayoutParams(-1, -2).apply { if (box.childCount > 0) topMargin = gap })
+        val look = agendaLook ?: return
+        agendaTargets.clear()
+        agendaTargets += SaverAgenda.build(box.context, box, shown, now, zone, agendaStyle, look)
         box.visibility = if (shown.isEmpty()) View.GONE else View.VISIBLE
         content?.post { scrim?.invalidate() }
     }
@@ -1404,7 +1442,8 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
  * eigenes Feld; was nicht hineinpasst, wird verkleinert – Inhalte überlappen nie.
  */
 @android.annotation.SuppressLint("ViewConstructor")
-class SlotGrid(ctx: Context, cells: Map<String, View>) : LinearLayout(ctx) {
+/** shrink: Feld (Slot), dessen Inhalt fester Größe (Uhr) bei zu wenig Breite verkleinert statt abgeschnitten wird (ab 3.4.4b5). */
+class SlotGrid(ctx: Context, cells: Map<String, View>, shrink: String? = null) : LinearLayout(ctx) {
     init {
         orientation = VERTICAL
         val rows = listOf("t", "m", "b")
@@ -1420,7 +1459,7 @@ class SlotGrid(ctx: Context, cells: Map<String, View>) : LinearLayout(ctx) {
                 val v = cells[key(r, c)]
                 val vg = when (r) { "t" -> Gravity.TOP; "b" -> Gravity.BOTTOM; else -> Gravity.CENTER_VERTICAL }
                 val hg = when (c) { "l" -> Gravity.START; "r" -> Gravity.END; else -> Gravity.CENTER_HORIZONTAL }
-                val f = Fit(ctx, vg or hg)
+                val f = Fit(ctx, vg or hg, key(r, c) == shrink)
                 v?.let { f.addView(it) }
                 val w = if (evenCols || usedCol[ci]) 1f else 0f
                 row.addView(f, LayoutParams(0, LayoutParams.MATCH_PARENT, w))
@@ -1432,7 +1471,7 @@ class SlotGrid(ctx: Context, cells: Map<String, View>) : LinearLayout(ctx) {
     }
 
     /** Ein Feld: Inhalt in natürlicher Größe, bei Bedarf verkleinert, nach Schwerkraft ausgerichtet. */
-    class Fit(ctx: Context, private val g: Int) : FrameLayout(ctx) {
+    class Fit(ctx: Context, private val g: Int, private val shrinkWide: Boolean = false) : FrameLayout(ctx) {
         /** ab 3.3.6rc3: oben frei lassen (Live-Badges), der Inhalt passt sich in den Rest ein */
         var inset = 0
         private fun k(avail: Int): Float { val c = getChildAt(0) ?: return 1f
@@ -1442,7 +1481,12 @@ class SlotGrid(ctx: Context, cells: Map<String, View>) : LinearLayout(ctx) {
             return when (g and Gravity.VERTICAL_GRAVITY_MASK) { Gravity.TOP -> 0; Gravity.BOTTOM -> height - sh; else -> (height - sh) / 2 } }
         override fun onMeasure(w: Int, h: Int) {
             val wd = MeasureSpec.getSize(w); val ht = MeasureSpec.getSize(h)
-            getChildAt(0)?.measure(MeasureSpec.makeMeasureSpec(wd, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            val c = getChildAt(0)
+            c?.measure(MeasureSpec.makeMeasureSpec(wd, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            // ab 3.4.4b5: Uhr fester Größe breiter als ihr Feld (teilt sich die Reihe, z. B. mit Terminen) – in natürlicher
+            // Größe messen, onLayout verkleinert sie dann; vorher wurde sie an der Feldkante abgeschnitten
+            if (shrinkWide && c != null && c.measuredWidthAndState and MEASURED_STATE_TOO_SMALL != 0)
+                c.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
             setMeasuredDimension(wd, ht)
         }
 

@@ -23,6 +23,14 @@ internal fun setDisabled(b: View, disabled: Boolean) {
     b.isEnabled = !disabled; b.isClickable = !disabled
     // ha-control-button[disabled]: Fläche bleibt, nur das Symbol wird blass (--disabled-text-color)
     (b as? android.widget.TextView)?.let { tv ->
+        // ab 3.4.4b4 (#83): eigene Werte für den deaktivierten Zustand (card_mod/UIX `.button:disabled`)
+        (tv.tag as? HaUi.ButtonLook)?.let { l ->
+            val fg = if (disabled) l.disFg ?: ((l.fg and 0x00FFFFFF) or (0x61 shl 24)) else l.fg
+            tv.setTextColor(fg)
+            if (l.disBg != null || l.disBgA != null)
+                tv.background = if (disabled) HaUi.rounded(tv.context, HaUi.alpha(l.disBg ?: l.bg, l.disBgA ?: l.bgA)) else HaUi.pressable(tv.context, l.bg, l.bgA)
+            return
+        }
         val base = (tv.tag as? Int) ?: tv.currentTextColor.also { tv.tag = it }
         tv.setTextColor(if (disabled) (base and 0x00FFFFFF) or (0x61 shl 24) else base)
     }

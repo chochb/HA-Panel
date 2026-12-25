@@ -3,6 +3,135 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.4
+
+Stable release of 3.4.4b1–3.4.4b9. Works with integration 3.1.2 and later; integration 3.2.4 is recommended (*Voice paused*, web content per display and the new options for events & to-dos are set up there).
+
+### New features
+
+- **Voice paused** (e.g. in the *Do not disturb* mode): the display stops listening for the wake word, plays no wake sound and shows no glow, but the voice assistant stays set up – satellite and ESPHome device remain, so resuming starts no new setup. Announcements and timers keep working; a conversation started by Home Assistant (`assist_satellite.start_conversation`, an announcement with follow-up) shows no listening glow while paused. Resuming also works on slower displays, where the voice assistant could get stuck in the betas.
+- **iframe card** ([Int#69](https://github.com/chochb/HA-Panel-Integration/issues/69)): the Home Assistant `iframe` card is shown in a web view (`url`, `aspect_ratio`, `title`). By default only Home Assistant, `/local/…` and addresses in your home network; other addresses can be allowed per display (*Dashboard › Web content*). The web view only runs while the card is visible.
+- **Unsupported cards on the web** ([Int#67](https://github.com/chochb/HA-Panel-Integration/issues/67), opt-in, off by default): cards HA Panel cannot draw natively (`custom:…`) can be shown in the real Home Assistant frontend instead of a placeholder. Only on strong displays (from 1.5 GB RAM, Android 8, WebView 100), at most 3 at a time; taps, actions and navigation open HA Panel's own dialogs. Web cards follow the app's theme and light/dark mode; if the web view stops (low memory or a crash), only that card shows a note; a card that never finishes loading shows the placeholder after 40 s. Costs a lot of performance – each card loads the whole HA frontend.
+- **SVG images in picture-elements** ([Int#68](https://github.com/chochb/HA-Panel-Integration/issues/68)): `.svg` files and `data:image/svg+xml` work as background `image` and as `type: image` elements, drawn sharp at the display width. Supported: shapes, paths, gradients, clip paths and masks, `<style>` rules with element, `.class` and `#id` selectors, `<use>`/`<symbol>` and simple text. Not supported: animations inside the SVG, filters, embedded images and web fonts.
+- **UIX Forge cards** ([#82](https://github.com/chochb/HA-Panel/issues/82)): `custom:uix-forge` with `forge.mold: card` is drawn natively. HA Panel reads the foundry from the UIX integration (including `global`/`global_card`), merges it with the card like UIX does and draws the resulting card. Jinja in the element is rendered by Home Assistant; UIX styles work like card_mod. Not applied: sparks, macros, nested templates (`<< >>`) and molds other than `card`.
+- **Styles for tile features** ([#83](https://github.com/chochb/HA-Panel/issues/83)): UIX/card_mod paths into the features of a card (`hui-card-features $` › `hui-card-feature $` › feature `$`, inside it `ha-control-button $` or `ha-control-select $`) are applied: `--control-button-background-color`, `--control-button-background-opacity`, `--control-button-icon-color`, `.button:disabled`, `--control-select-background(-opacity)`, `color`, and `background`/`color` on Spook action buttons. Jinja conditions follow the entity live.
+- **Events & to-dos on the screensaver, three looks**: **List by day** (default), **Tiles** (one glass tile per entry with a coloured edge) or **Timeline** (line with dots in the calendar colour and a *now* marker).
+- **Events & to-dos, tap an entry**: **Details** (default) opens a pop-up with time, calendar, location and description, to-dos get **Done** to tick them off on the display; **Card** opens the calendar or to-do list card as a pop-up; **Nothing** only ends the screensaver.
+- **Events & to-dos, own values per calendar and to-do list**: each source can set its own *Show before* (also **All upcoming**), *Show after*, *Show until*, *Days ahead*, *Keep overdue* and *To-dos without date*. An entry's own `[show …]` line still wins.
+
+### Improvements
+
+- **More element styles in picture-elements** ([Int#70](https://github.com/chochb/HA-Panel-Integration/issues/70)): `width`, `height`, `right`, `bottom`, `font-weight`, `text-align`, `line-height`, `padding`, `background` / `background-color` (colour or `linear-gradient`), `border` (plus `-width`, `-color`, `-style`), `border-radius` (also in %), `opacity` and `filter` on images.
+- **CSS units `vw`, `vh`, `vmin`, `vmax` and `clamp()`** ([Int#70](https://github.com/chochb/HA-Panel-Integration/issues/70)) are evaluated against the display size, also inside `calc()`, `min()` and `max()`.
+- **Placeholder for unsupported cards** is clearly visible: icon, *Card not supported* and the card type.
+- Feature buttons use `--control-button-icon-color` from the theme for their icon, like Home Assistant.
+- **Voice**: when Home Assistant sends nothing after the end of speech, the session ends by itself (via ESPHome it is cancelled) and the glow disappears after about 25 s instead of 70 s. The app log shows a detected wake word and the start and end of each session.
+
+### Bug fixes
+
+- **Large icons in picture-elements** ([Int#70](https://github.com/chochb/HA-Panel-Integration/issues/70)): `icon` and `state-icon` elements are no longer clipped above about 34 px; the box grows with `--mdc-icon-size` or `font-size`.
+- **Screensaver analog clock cut off**: when the clock shares a row with another content, it shrinks to its field instead of being cut off at the edge.
+
+## 3.4.4b9
+
+Works with integration 3.1.2 and later; integration 3.2.4b6 is needed for *Voice paused*.
+
+### Bug fixes
+
+- **Voice**: after *Voice paused* ended (e.g. leaving *Do not disturb*), the voice assistant could stay stuck – the glow appeared but it reacted to nothing and did not time out. On slower displays the old microphone thread released the microphone after the new one had started and switched it off. The new thread now waits for the old one, and a stopped thread no longer touches the state of the running one.
+- **Voice**: when Home Assistant sends nothing after the end of speech, the session now ends by itself (via ESPHome it is cancelled) and the glow disappears after about 25 s instead of 70 s.
+- **Voice**: the app log now shows a detected wake word and the start and end of each session (path ESPHome or integration, reason).
+- **Web cards**: a card that never finishes loading shows the placeholder after 40 s; shorter note after a stopped web view.
+
+## 3.4.4b8
+
+Works with integration 3.1.2 and later; integration 3.2.4b6 is needed for *Voice paused*. Includes 3.4.4b7.
+
+### Bug fixes
+
+- **Voice paused**: a conversation started by Home Assistant (`assist_satellite.start_conversation`, an announcement with follow-up) no longer shows the listening glow or starts an empty run while voice is paused. The announcement itself still plays.
+
+## 3.4.4b7
+
+Works with integration 3.1.2 and later; integration 3.2.4b2 or later is needed to turn web content on or off per display.
+
+### Bug fixes
+
+- **Web cards**: when the web view stops (low memory or a crash), the app no longer closes – only the affected card shows a note and loads again when the page is rebuilt.
+- **Web cards** use the app's theme and light/dark mode (before: always dark).
+
+## 3.4.4b6
+
+Works with integration 3.1.2 and later; integration 3.2.4b6 is needed for *Voice paused*.
+
+### New features
+
+- **Voice paused** (e.g. in the *Do not disturb* mode): the display stops listening for the wake word, plays no wake sound and shows no glow, but the voice assistant stays set up – satellite and ESPHome device remain, so resuming starts no new setup. Announcements and timers keep working.
+
+## 3.4.4b5
+
+Works with integration 3.1.2 and later; integration 3.2.4b5 is needed to set values per calendar or list.
+
+### New features
+
+- **Events & to-dos on the screensaver, own values per calendar and to-do list**: each source uses the general display times but can set its own *Show before* (also **All upcoming**), *Show after*, *Show until* and *Days ahead* (calendars), *Keep overdue* and *To-dos without date* (to-do lists). Example: a "Routines" list showing all upcoming to-dos while the other sources show 1 h before. An entry's own `[show …]` line still wins.
+
+### Bugfixes
+
+- **Screensaver analog clock cut off**: when the clock shares a row with another content (e.g. events at the top right), it now shrinks to its field instead of being cut off at the edge.
+
+## 3.4.4b4
+
+Works with integration 3.1.2 and later; integration 3.2.4b4 stops reporting the supported nested UIX/card_mod paths in the dashboard check.
+
+### New features
+
+- **UIX Forge cards** (#82): `custom:uix-forge` with `forge.mold: card` is drawn natively. HA Panel reads the foundry from the UIX integration (*Settings › UI eXtension › Manage UI foundries*, including `global`/`global_card`), merges it with the card (`element_base`, `element`, `entity` …) like UIX does and draws the resulting card, e.g. a tile with features. Jinja in the element (`{{ config.entity }}`) is rendered by Home Assistant; UIX styles in the element work like card_mod. Not applied: sparks, macros, nested templates (`<< >>`) and molds other than `card`. Without the UIX integration the card's own element is shown.
+- **Styles for tile features** (#83): UIX/card_mod paths into the features of a card (`hui-card-features $` › `hui-card-feature $` › feature `$`, inside it `ha-control-button $` or `ha-control-select $`) are applied: `--control-button-background-color`, `--control-button-background-opacity`, `--control-button-icon-color`, `.button:disabled`, `--control-select-background(-opacity)`, `color`, and `background`/`color` on Spook action buttons. Jinja conditions in them follow the entity live. Other nested paths still get the hint in the dashboard check.
+
+### Improvements
+
+- Feature buttons use `--control-button-icon-color` from the theme for their icon, like Home Assistant.
+
+## 3.4.4b3
+
+Works with integration 3.1.2 and later.
+
+### New features
+
+- **SVG images in picture-elements** (Int#68): `.svg` files and `data:image/svg+xml` work as background `image` and as `type: image` elements (before: "invalid image address"). They are drawn sharp at the display width. Supported: shapes, paths, gradients, clip paths and masks, `<style>` rules with element, `.class` and `#id` selectors, `<use>`/`<symbol>` and simple text. Not supported: animations inside the SVG (SMIL/CSS), filters, embedded images and web fonts.
+
+### Improvements
+
+- **More element styles in picture-elements** (Int#70): `width`, `height`, `right`, `bottom`, `font-weight`, `text-align`, `line-height`, `padding`, `background` / `background-color` (colour or `linear-gradient`), `border` (plus `border-width`, `-color`, `-style`), `border-radius` (also in %), `opacity` and `filter` on images.
+- **CSS units `vw`, `vh`, `vmin`, `vmax` and `clamp()`** (Int#70) are evaluated against the display size, also inside `calc()`, `min()` and `max()` – wherever HA Panel reads CSS lengths.
+
+### Bug fixes
+
+- **Large icons in picture-elements** (Int#70): `icon` and `state-icon` elements are no longer clipped above about 34 px; the box grows with `--mdc-icon-size` or `font-size` (icon + 16 px, at least 40 px).
+
+## 3.4.4b2
+
+Works with integration 3.1.2 and later; integration 3.2.4b2 is needed to turn web content on or off per display.
+
+### New features
+
+- **iframe card** (Int#69): the Home Assistant `iframe` card is shown in a web view (`url`, `aspect_ratio`, `title`). By default only Home Assistant, `/local/…` and addresses in your home network; other addresses can be allowed per display (*Dashboard › Web content*). The web view only runs while the card is visible.
+- **Unsupported cards on the web** (Int#67, opt-in, off by default): cards HA Panel cannot draw natively (`custom:…`) can be shown in the real Home Assistant frontend instead of a placeholder. Only on strong displays (from 1.5 GB RAM, Android 8, WebView 100), at most 3 at a time; taps, actions and navigation open HA Panel's own dialogs. Costs a lot of performance – each card loads the whole HA frontend.
+
+### Improvements
+
+- **Placeholder for unsupported cards** is clearly visible: icon, *Card not supported* and the card type (before: only the type in small grey text, which looked like an empty space).
+
+## 3.4.4b1
+
+Works with integration 3.1.2 and later; integration 3.2.4b1 is needed to choose the look and the tap action.
+
+### New features
+
+- **Events & to-dos on the screensaver, three looks** (*Look*): **List by day** (default; day heading, time on the left, calendar colour as a bar), **Tiles** (one glass tile per entry with a coloured edge, large time, location below) or **Timeline** (line with dots in the calendar colour and a *now* marker).
+- **Tap an entry** (*On tap*): **Details** (default) opens a pop-up with time, calendar, location and description, to-dos get **Done** to tick them off right on the display. **Card** opens the calendar or to-do list card as a pop-up. **Nothing** only ends the screensaver. The pop-ups close like all pop-ups over the screensaver (default 60 s).
+
 ## 3.4.3
 
 Stable release of 3.4.3b1–3.4.3b2. Works with integration 3.1.2 and later; integration 3.2.3 is recommended (events & to-dos on the screensaver are set up there).

@@ -135,7 +135,7 @@ object Images {
 
     /**
      * Bild laden und anzeigen. ab 3.2b6 (Int#40): [animate] = GIF/animiertes WebP ab Android 9 als AnimatedImageDrawable
-     * abspielen (sonst erstes Bild); `data:`-Adressen (base64) werden direkt dekodiert. Animiertes SVG: nicht unterstützt.
+     * abspielen (sonst erstes Bild); `data:`-Adressen (base64) werden direkt dekodiert. Ab 3.4.4b3 (Int#68) auch SVG (statisch, SvgLite); Animationen darin nicht.
      */
     fun load(url: String?, into: ImageView, sizePx: Int, useCache: Boolean = true, animate: Boolean = false, onDone: ((Boolean) -> Unit)? = null) {
         // "null": JSONObject.optString liefert für JSON-null den Text "null" (Absturz „Invalid URL port: 8123null“, 21.11.2026)
@@ -183,7 +183,7 @@ object Images {
         val meta = url.substring(5, c)
         val body = url.substring(c + 1)
         return if (meta.endsWith(";base64")) android.util.Base64.decode(body, android.util.Base64.DEFAULT)
-        else java.net.URLDecoder.decode(body, "UTF-8").toByteArray()
+        else android.net.Uri.decode(body).toByteArray()  // ab 3.4.4b3: „+“ bleibt (SVG als data:…;utf8,<svg …>)
     }
 
     /** ab 3.2b6 (Int#40): animierte Fassung über das angezeigte erste Bild legen (ab Android 9, Rohdaten im Speicher). */
@@ -223,6 +223,8 @@ object Images {
     }
 
     private fun decode(b: ByteArray, size: Int): Bitmap? {
+        // ab 3.4.4b3 (Int#68): SVG mit dem eigenen Zeichner rastern (BitmapFactory kennt kein SVG)
+        if (SvgLite.isSvg(b)) return SvgLite.raster(String(b, Charsets.UTF_8), size)
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(b, 0, b.size, o)
         var s = 1

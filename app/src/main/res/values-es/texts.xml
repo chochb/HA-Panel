@@ -204,6 +204,17 @@
     <string name="tbl_grid_imported" formatted="false">"Red importada"</string>
     <string name="tbl_grid_exported" formatted="false">"Red exportada"</string>
     <string name="card_error" formatted="false">"No se pudo mostrar la tarjeta: %1$s"</string>
+    <string name="card_unsupported">"Tarjeta no compatible"</string>
+    <string name="web_iframe_title" formatted="false">"Página web (iframe)"</string>
+    <string name="web_no_url" formatted="false">"No hay url"</string>
+    <string name="web_no_webview" formatted="false">"Este dispositivo no tiene una WebView utilizable"</string>
+    <string name="web_iframe_off" formatted="false">"Las páginas web están desactivadas en esta pantalla (%1$s)"</string>
+    <string name="web_iframe_blocked" formatted="false">"Dirección no permitida: %1$s – solo Home Assistant y red local; permite otras direcciones en los ajustes de la pantalla"</string>
+    <string name="web_cards_weak" formatted="false">"necesita un dispositivo más potente para la vista web (RAM / WebView)"</string>
+    <string name="web_cards_loading" formatted="false">"Cargando la tarjeta en la vista web…"</string>
+    <string name="web_cards_limit" formatted="false">"como máximo %1$d tarjetas web a la vez"</string>
+    <string name="web_crashed">"vista web detenida – se recarga con la página"</string>
+    <string name="web_cards_timeout">"no se cargó (¿falta el elemento de la tarjeta?)"</string>
     <string name="safe_mode_text" formatted="false">"Modo seguro\n\nHA Panel se ha cerrado varias veces al mostrar el panel «%1$s» y ahora arranca sin él. La pantalla sigue conectada a Home Assistant; el error aparece allí en Ajustes › Reparaciones.\n\nCorrige o cambia el panel en Home Assistant y HA Panel lo volverá a cargar automáticamente."</string>
     <string name="safe_mode_retry" formatted="false">"Volver a cargar el panel"</string>
     <string name="pf_need_source" formatted="false">"Debe definirse al menos una entidad para batería, red o solar"</string>

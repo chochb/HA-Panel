@@ -53,7 +53,8 @@ object Cards {
             // Nicht unterstützt: schlichter Platzhalter an der Stelle der Karte (Layout bleibt wie in HA);
             // gemeldet wird über die Reparaturen der Integration. Sichtbarkeit wie bei echten Karten.
             Log.i(HaClient.TAG, "Karte nicht unterstuetzt: $type")
-            val v = placeholder(p.act, type)
+            // ab 3.4.4 (Int#67): auf Wunsch und starker Hardware im HA-Frontend (WebView), sonst Platzhalter
+            val v = WebCustomCard.create(card, p) ?: placeholder(p.act, type)
             p.visibility(v, card.optJSONArray("visibility"), card.optString("entity").ifEmpty { null })
             return v
         }
@@ -84,7 +85,7 @@ object Cards {
             // HP-126: eigenes card_mod (ohne Jinja) wie die Theme-Stile auf jede native Kartenfläche
             ThemeCss.build("card-mod-card", ThemeCss.cardHost(card),
                 listOf("ha-card", "ha-card::before", "bubble-container", "bubble-container::before"), cm?.css) {
-                CardMod.withIcon(cm?.css?.let { CardMod.iconStyleOf(it, ThemeCss.cardHost(card)) }) { CardAnims.building(cm?.animation != null) { t.create(card, p) } }?.also { v ->
+                CardMod.withIcon(cm?.css?.let { CardMod.iconStyleOf(it, ThemeCss.cardHost(card)) }) { CardMod.withFeatures(cm) { CardAnims.building(cm?.animation != null) { t.create(card, p) } } }?.also { v ->
                     ThemeCss.prop("ha-card", "opacity")?.let { CardMod.opacity(it) }?.let { v.alpha = it }
                 }
             }
@@ -97,25 +98,37 @@ object Cards {
         return v
     }
 
-    /** Platzhalter: Kartenfläche im Theme, dezentes Symbol und Kartentyp (keine Warnfarbe). */
+    /**
+     * Platzhalter: Kartenfläche im Theme, Symbol, „Karte nicht unterstützt“ und der Kartentyp (keine Warnfarbe).
+     * ab 3.4.4 (Int#67): vorher nur der Typ in kleiner Nebenfarbe – auf dem Wanddisplay wirkte das wie eine leere Fläche;
+     * jetzt Titel in Textfarbe, Symbol in Akzentfarbe, Inhalt mittig auch bei hohen Rasterflächen.
+     */
     private fun placeholder(ctx: android.content.Context, type: String): View =
         android.widget.LinearLayout(ctx).apply {
             orientation = android.widget.LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER
             background = cardShape(ctx)
-            minimumHeight = ctx.dpi(56)
-            setPadding(ctx.dpi(12), ctx.dpi(8), ctx.dpi(12), ctx.dpi(8))
-            Mdi.glyph("mdi:puzzle-outline")?.let { g ->
+            minimumHeight = ctx.dpi(64)
+            setPadding(ctx.dpi(14), ctx.dpi(10), ctx.dpi(14), ctx.dpi(10))
+            Mdi.glyph("mdi:puzzle-remove-outline")?.let { g ->
                 addView(TextView(ctx).apply {
-                    typeface = Mdi.typeface; text = g; textSize = 18f; setTextColor(C.DIM)
-                    setPadding(0, 0, ctx.dpi(8), 0)
+                    typeface = Mdi.typeface; text = g; textSize = 24f
+                    setTextColor(Theme.color("primary-color", C.DIM))
+                    setPadding(0, 0, ctx.dpi(10), 0)
                 })
             }
-            addView(TextView(ctx).apply {
-                text = type.ifEmpty { "?" }; textSize = 12f; setTextColor(C.DIM)
-                maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
-            })
-            contentDescription = type
+            addView(android.widget.LinearLayout(ctx).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                addView(TextView(ctx).apply {
+                    text = I18n.s(R.string.card_unsupported); textSize = 14f; setTextColor(C.TEXT)
+                    maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
+                })
+                addView(TextView(ctx).apply {
+                    text = type.ifEmpty { "?" }; textSize = 12f; setTextColor(C.DIM)
+                    maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
+                })
+            }, android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { weight = 0f })
+            contentDescription = I18n.s(R.string.card_unsupported) + ": " + type
         }
 
     fun addAll(g: SectionGrid, cards: JSONArray?, p: Panel, full: Boolean = false) {

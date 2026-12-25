@@ -82,12 +82,28 @@ object HaUi {
         if (medium) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
 
+    /**
+     * Aussehen einer ha-control-button (ab 3.4.4b4, #83): Fläche und Symbolfarbe, deaktiviert eigene Werte aus
+     * `hp-disabled-control-button-*` (card_mod/UIX `.button:disabled`), sonst blasses Symbol wie bisher.
+     */
+    class ButtonLook(val bg: Int, val bgA: Float, val fg: Int, val disBg: Int?, val disBgA: Float?, val disFg: Int?)
+
+    fun buttonLook(): ButtonLook {
+        fun num(n: String) = Theme.raw(n)?.let { Theme.expand(it, 0).trim().toFloatOrNull() }
+        val dBg = Theme.colorOrNull("hp-disabled-control-button-background-color"); val dA = num("hp-disabled-control-button-background-opacity")
+        return ButtonLook(BUTTON, BUTTON_A, Theme.color("control-button-icon-color", C.TEXT),
+            dBg, dA, Theme.colorOrNull("hp-disabled-control-button-icon-color"))
+    }
+
     /** ha-control-button: Symbol oder Text auf grauer Flaeche (20 %). */
-    fun button(ctx: Context, icon: String?, text: String? = null, onClick: () -> Unit): TextView =
-        (if (icon != null) iconText(ctx, icon) else label(ctx, text ?: "")).apply {
-            background = pressable(ctx, BUTTON, BUTTON_A); isClickable = true
+    fun button(ctx: Context, icon: String?, text: String? = null, onClick: () -> Unit): TextView {
+        val look = buttonLook()
+        return (if (icon != null) iconText(ctx, icon, 20f, look.fg) else label(ctx, text ?: "", 14f, look.fg)).apply {
+            background = pressable(ctx, look.bg, look.bgA); isClickable = true
+            tag = look
             setOnClickListener { onClick() }
         }
+    }
 
     /** ha-control-button-group: Tasten gleich breit, 12 dp Abstand. */
     fun group(ctx: Context, views: List<View>) = LinearLayout(ctx).apply {
@@ -160,13 +176,16 @@ class HaSegmented(ctx: Context) : LinearLayout(ctx) {
         background = HaUi.rounded(ctx, HaUi.alpha(HaUi.SELECT, HaUi.SELECT_A))
     }
 
+    /** Farbe nicht gewählter Segmente: `color` an ha-control-select (card_mod/UIX, ab 3.4.4b4 #83), sonst Textfarbe. */
+    private val fg = Theme.color("hp-control-select-color", C.TEXT)
+
     /** options: (Wert, Symbol, Text) */
     fun set(options: List<Triple<String, String?, String>>, selected: String?, colorOf: (String) -> Int, onPick: (String) -> Unit) {
         removeAllViews()
         for ((v, icon, text) in options) {
             val sel = v == selected
             val o = (if (icon != null) HaUi.iconText(context, icon) else HaUi.label(context, text)).apply {
-                setTextColor(if (sel) Color.WHITE else C.TEXT)
+                setTextColor(if (sel) Color.WHITE else fg)
                 background = if (sel) HaUi.rounded(context, colorOf(v)) else null
                 isClickable = true
                 setOnClickListener { if (!sel) onPick(v) }
