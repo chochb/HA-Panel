@@ -93,6 +93,8 @@ object Notifications {
     private fun entOf(d: JSONObject): String? = d.optString("entity_id").ifEmpty { d.optString("entity") }.ifEmpty { null }
     /** Entität als Pop-up (Mehr-Infos; Live-Badges/-Aktivitäten ohne TapOpen – das gilt nur für den Schoner), solange das Dashboard noch lädt über openEntity. */
     private fun entityPopup(ent: String) { val a = host ?: return; if (a.panelReady) MoreInfo.show(a.panel, ent) else a.openEntity(ent) }
+    /** Details zu einem Live-Badge: mitgegebene Karte (data.card), sonst Mehr-Infos der Entität. */
+    private fun detailPopup(n: JSONObject, ent: String) { if (!showCard(n)) entityPopup(ent) }
     /** Live-Aktivität eingeklappt (als Badge)? */
     private fun isCollapsed(tag: String) = if (asBadge(tag)) tag !in expanded else tag in collapsed
     /** ab 2.47b2: je Mitteilung überstimmt data.badge (true/false) den Modus des Displays. */
@@ -213,7 +215,7 @@ object Notifications {
         val n = items.firstOrNull { it.optString("tag") == tag } ?: return
         val d = data(n)
         val ent = entOf(d)
-        if (ent != null && badgeTap() == "entity") { entityPopup(ent); return }
+        if (ent != null && badgeTap() == "entity") { detailPopup(n, ent); return }
         if (Screen.saverShown) { peekTag = tag; handler.removeCallbacks(unpeek); handler.postDelayed(unpeek, 8000); refresh() }
         else { if (asBadge(tag)) expanded.add(tag) else collapsed.remove(tag); refresh() }
     }
@@ -717,7 +719,7 @@ object Notifications {
     /**
      * Dynamic Badge (ab 2.27, HP-079): Symbol und Titel der Live-Aktivität (mit Fortschritt in %), Fläche leicht in der
      * Mitteilungsfarbe leuchtend. Tippen: Details der Bezugs-Entität (entity_id) als Pop-up, ohne Entität die Aktivität
-     * wieder aufklappen.
+     * wieder aufklappen. data.badge_text kürzt den Text, siehe [badgeText].
      */
     private fun dynBadge(a: MainActivity, n: JSONObject, inSaver: Boolean = false): View {
         val d = data(n)
@@ -725,7 +727,7 @@ object Notifications {
         val tag = n.optString("tag")
         val pill = LinearLayout(a).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = a.dpi(36); setPadding(a.dpi(10), 0, a.dpi(12), 0)
+            minimumHeight = a.dpi(36)
             background = android.graphics.drawable.GradientDrawable().apply {
                 cornerRadius = a.dpf(18f); setColor(surface()); setStroke(a.dpi(2), HaUi.alpha(col, 0.8f))
             }
@@ -733,13 +735,25 @@ object Notifications {
             if (android.os.Build.VERSION.SDK_INT >= 28) { outlineAmbientShadowColor = col; outlineSpotShadowColor = col }
         }
         pill.addView(IconView(a, 20, false).apply { set(icon(d), col, false); gravity = Gravity.CENTER }, LinearLayout.LayoutParams(a.dpi(20), a.dpi(20)))
-        val max = d.optInt("progress_max", 0)
-        val prog = d.optInt("progress", Int.MIN_VALUE)
-        val pct = if (max > 0 && prog >= 0) " · ${prog.coerceIn(0, max) * 100 / max} %" else ""
-        val title = n.optString("title").ifEmpty { d.optString("subject").ifEmpty { n.optString("message") } }
-        pill.addView(TextView(a).apply {
-            text = title.take(40) + pct; haFont("m", 12f); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = a.dpi(8) })
+        val label = TextView(a).apply { haFont("m", 12f); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        pill.addView(label, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = a.dpi(8) })
+        fun bindText() {
+            val t = badgeText(n)
+            if (label.tag == t) return
+            label.tag = t; label.text = t
+            label.visibility = if (t.isEmpty()) View.GONE else View.VISIBLE
+            pill.setPadding(a.dpi(10), 0, a.dpi(if (t.isEmpty()) 10 else 12), 0)
+        }
+        bindText()
+        pill.contentDescription = n.optString("title").ifEmpty { n.optString("message") }
+        // Restzeit in Minuten nachführen, solange das Badge zu sehen ist
+        if (d.optString("badge_text") == "auto" && truthy(d.opt("chronometer")) && n.has("when_ms")) {
+            val step = object : Runnable { override fun run() { bindText(); pill.postDelayed(this, 10_000) } }
+            pill.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) { pill.removeCallbacks(step); pill.post(step) }
+                override fun onViewDetachedFromWindow(v: View) { pill.removeCallbacks(step) }
+            })
+        }
         // sanftes Leuchten (Rahmen pulsiert), solange die Aktivität läuft
         android.animation.ValueAnimator.ofFloat(0.35f, 1f).apply {
             duration = 1600; repeatMode = android.animation.ValueAnimator.REVERSE; repeatCount = android.animation.ValueAnimator.INFINITE
@@ -755,9 +769,34 @@ object Notifications {
         pill.isClickable = true
         fun open() { if (asBadge(tag)) expanded.add(tag) else collapsed.remove(tag); refresh() }
         val entFirst = badgeTap() == "entity"
-        pill.setOnClickListener { if (ent != null && entFirst) entityPopup(ent) else open() }
-        pill.setOnLongClickListener { if (ent != null && !entFirst) entityPopup(ent) else open(); true }
+        pill.setOnClickListener { if (ent != null && entFirst) detailPopup(n, ent) else open() }
+        pill.setOnLongClickListener { if (ent != null && !entFirst) detailPopup(n, ent) else open(); true }
         return pill
+    }
+
+    /**
+     * Text eines Live-Badges. Ohne data.badge_text: Titel und Fortschritt in %. badge_text: "auto" = nur der Wert
+     * (Restzeit des Countdowns, sonst Fortschritt in %, sonst nichts), leer = nur das Symbol, sonst dieser Text.
+     */
+    internal fun badgeText(n: JSONObject, now: Long = System.currentTimeMillis()): String {
+        val d = data(n)
+        val max = d.optInt("progress_max", 0)
+        val prog = d.optInt("progress", Int.MIN_VALUE)
+        val pct = if (max > 0 && prog >= 0) "${prog.coerceIn(0, max) * 100 / max} %" else ""
+        if (!d.has("badge_text") || d.isNull("badge_text")) {
+            val title = n.optString("title").ifEmpty { d.optString("subject").ifEmpty { n.optString("message") } }
+            return title.take(40) + if (pct.isEmpty()) "" else " · $pct"
+        }
+        val own = d.optString("badge_text")
+        if (own != "auto") return own.take(40)
+        val left = if (truthy(d.opt("chronometer")) && n.has("when_ms")) n.optLong("when_ms") - now else 0L
+        return if (left > 0) remaining(left) else if (prog > 0) pct else ""
+    }
+
+    /** Restzeit kurz, auf volle Minuten aufgerundet: „42 min“, ab einer Stunde „1:05 h“. */
+    internal fun remaining(ms: Long): String {
+        val m = (ms + 59_999) / 60_000
+        return if (m >= 60) "%d:%02d h".format(m / 60, m % 60) else "$m min"
     }
 
     private fun accent(d: JSONObject): Int =
