@@ -41,8 +41,11 @@ object Features {
 
     internal fun cap(s: String) = s.replace('_', ' ').replaceFirstChar { it.uppercase() }
 
-    fun create(f: JSONObject, id: String, p: Panel, own: MutableList<() -> Unit>? = null, cfgColor: String? = null): View? =
-        FeatureRegistry.of(f.optString("type"))?.create(FeatureCtx(f, id, p, own, cfgColor))
+    /** ab 3.4.4b4 (#83): Stile der Karte für diese Funktion (card_mod/UIX) gelten wie CSS-Variablen am Element. */
+    fun create(f: JSONObject, id: String, p: Panel, own: MutableList<() -> Unit>? = null, cfgColor: String? = null): View? {
+        val type = f.optString("type")
+        return Theme.withVars(CardMod.featureVars(type)) { FeatureRegistry.of(type)?.create(FeatureCtx(f, id, p, own, cfgColor)) }
+    }
 
     /** Favoriten aus der Entitaets-Registry (options.<domain>.<key>), eine Taste je Eintrag. */
     internal fun favorites(id: String, p: Panel, own: MutableList<() -> Unit>?, domain: String, key: String,

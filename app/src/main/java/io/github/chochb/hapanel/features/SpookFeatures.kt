@@ -57,11 +57,13 @@ object SpookActionButtonsFeature : FeatureType {
         val label = b.optString("label").trim().ifEmpty { null }
         val icon = b.optString("icon").trim().ifEmpty { null }
         val ent = b.optString("entity").trim().ifEmpty { null }
-        val iv = icon?.let { HaUi.iconText(ctx, it) }
-        val tv = label?.let { HaUi.label(ctx, it) }
+        // ab 3.4.4b4 (#83): Fläche und Farbe der Tasten aus card_mod/UIX (`.buttons button { background; color }`)
+        val look = HaUi.buttonLook()
+        val iv = icon?.let { HaUi.iconText(ctx, it, 20f, look.fg) }
+        val tv = label?.let { HaUi.label(ctx, it, 14f, look.fg) }
         val v = SpookButton(ctx, iv, tv)
         v.contentDescription = label
-        v.background = HaUi.pressable(ctx, HaUi.BUTTON, HaUi.BUTTON_A)
+        v.background = HaUi.pressable(ctx, look.bg, look.bgA)
         v.isClickable = true
         // Kartenaktion darunter nicht auslösen: der Klick bleibt an der Taste (stopPropagation)
         v.setOnClickListener { c.p.run(actionOf(b), ent ?: cardEntity, "none") }
@@ -69,8 +71,8 @@ object SpookActionButtonsFeature : FeatureType {
         if (ent != null) {
             val paint = {
                 val col = activeColor(ent, c.p.state(ent))
-                v.background = if (col != null) HaUi.pressable(ctx, col, 0.2f) else HaUi.pressable(ctx, HaUi.BUTTON, HaUi.BUTTON_A)
-                if (iv != null && icon != null) iv.set(icon, col ?: C.TEXT, false)
+                v.background = if (col != null) HaUi.pressable(ctx, col, 0.2f) else HaUi.pressable(ctx, look.bg, look.bgA)
+                if (iv != null && icon != null) iv.set(icon, col ?: look.fg, false)
             }
             AreaCard.ensure(c.p, ent) { v.post { paint() } }
             c.p.bind(ent, c.own) { paint() }

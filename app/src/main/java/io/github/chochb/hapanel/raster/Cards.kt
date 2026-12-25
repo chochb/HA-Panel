@@ -85,7 +85,7 @@ object Cards {
             // HP-126: eigenes card_mod (ohne Jinja) wie die Theme-Stile auf jede native Kartenfläche
             ThemeCss.build("card-mod-card", ThemeCss.cardHost(card),
                 listOf("ha-card", "ha-card::before", "bubble-container", "bubble-container::before"), cm?.css) {
-                CardMod.withIcon(cm?.css?.let { CardMod.iconStyleOf(it, ThemeCss.cardHost(card)) }) { CardAnims.building(cm?.animation != null) { t.create(card, p) } }?.also { v ->
+                CardMod.withIcon(cm?.css?.let { CardMod.iconStyleOf(it, ThemeCss.cardHost(card)) }) { CardMod.withFeatures(cm) { CardAnims.building(cm?.animation != null) { t.create(card, p) } } }?.also { v ->
                     ThemeCss.prop("ha-card", "opacity")?.let { CardMod.opacity(it) }?.let { v.alpha = it }
                 }
             }

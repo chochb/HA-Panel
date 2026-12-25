@@ -61,12 +61,68 @@ object CardMod {
         /** ab 3.2.1b5 (Card Style Studio): Stil eines weiteren Ziels (`ha-gauge`, `container`, …) dieser Karte. */
         fun sub(target: String, h: ThemeCss.Host = host): ThemeCss.Style = ThemeCss.styleOf(src, h, target)
 
+        /**
+         * ab 3.4.4b4 (#83): Variablen für eine Kachelfunktion dieser Karte, wie sie ha-control-button/ha-control-select lesen
+         * (--control-button-background-color …). `background`/`color` an der Taste werden zu diesen Variablen; der
+         * deaktivierte Zustand steht unter `hp-disabled-…`, `color` an ha-control-select unter `hp-control-select-color`.
+         */
+        fun feature(type: String): Map<String, String> {
+            if (!css.contains("hpfeat-")) return emptyMap()
+            val out = LinkedHashMap<String, String>()
+            fun button(st: ThemeCss.Style, pre: String) {
+                for (k in BUTTON_VARS) st.vars[k]?.let { out[pre + k] = it }
+                (st.props["background"] ?: st.props["background-color"])?.let { bg ->
+                    out[pre + "control-button-background-color"] = bg
+                    out[pre + "control-button-background-opacity"] = cssAlpha(local(bg, 0)).toString()
+                }
+                st.props["color"]?.let { out[pre + "control-button-icon-color"] = it }
+            }
+            button(sub(featTarget(type, "button")), "")
+            button(sub(featTarget(type, "button-disabled")), "hp-disabled-")
+            val sel = sub(featTarget(type, "select"))
+            for (k in SELECT_VARS) sel.vars[k]?.let { out[k] = it }
+            (sel.props["background"] ?: sel.props["background-color"])?.let { bg ->
+                out["control-select-background"] = bg
+                out["control-select-background-opacity"] = cssAlpha(local(bg, 0)).toString()
+            }
+            sel.props["color"]?.let { out["hp-control-select-color"] = it }
+            return out
+        }
+
         /** ab 3.2b6 (Int#40): `animation` an ha-card mit den `@keyframes` des Stils; null = keine (lesbare). */
         val animation: CssAnim.Program? by lazy { CssAnim.program(css, card.props) { color(it) } }
     }
 
     /** CSS-opacity (0..1, auch Prozent). */
     fun opacity(v: String): Float? = v.trim().let { if (it.endsWith("%")) it.dropLast(1).toFloatOrNull()?.div(100f) else it.toFloatOrNull() }?.coerceIn(0f, 1f)
+
+    /** Deckkraft einer CSS-Farbe (rgba/hsla, `/ a`, #rgba/#rrggbbaa, transparent); sonst 1. */
+    internal fun cssAlpha(v: String): Float {
+        val t = v.trim().lowercase()
+        if (t == "transparent") return 0f
+        if (t.startsWith("#")) {
+            val h = t.removePrefix("#")
+            return when (h.length) { 4 -> (h.substring(3).repeat(2).toIntOrNull(16) ?: 255) / 255f; 8 -> (h.substring(6).toIntOrNull(16) ?: 255) / 255f; else -> 1f }
+        }
+        val m = Regex("^(rgba?|hsla?)\\((.*)\\)$").find(t) ?: return 1f
+        val args = m.groupValues[2]
+        val a = if (args.contains('/')) args.substringAfter('/').trim() else args.split(',').map { it.trim() }.getOrNull(3) ?: return 1f
+        return (if (a.endsWith("%")) a.dropLast(1).toFloatOrNull()?.div(100f) else a.toFloatOrNull())?.coerceIn(0f, 1f) ?: 1f
+    }
+
+    private val BUTTON_VARS = listOf("control-button-background-color", "control-button-background-opacity", "control-button-icon-color")
+    private val SELECT_VARS = listOf("control-select-background", "control-select-background-opacity", "control-select-color")
+
+    private val featTl = ThreadLocal<Style?>()
+
+    /** ab 3.4.4b4 (#83): [block] mit dem card_mod-Stil dieser Karte für ihre Kachelfunktionen bauen. */
+    fun <T> withFeatures(style: Style?, block: () -> T): T {
+        val old = featTl.get(); featTl.set(style)
+        try { return block() } finally { featTl.set(old) }
+    }
+
+    /** Variablen für eine Kachelfunktion der gerade gebauten Karte (leer ohne passende Stile). */
+    fun featureVars(type: String): Map<String, String> = featTl.get()?.feature(type) ?: emptyMap()
 
     private val LOCAL_VAR = Regex("var\\(\\s*--([a-zA-Z0-9_-]+)\\s*\\)")
 
@@ -85,7 +141,9 @@ object CardMod {
                 val info = s.optString("ha-tile-info$", "").trim()
                 // ab 3.2b6 (Int#40): auch die Shadow-Teile der Symbole (Animationen wie `.shape { animation: … }`)
                 val icons = ICON_SHADOW.keys.joinToString("") { k -> s.optString(k, "").trim().let { v -> if (v.isEmpty()) "" else "\n/*icon$:$k*/\n$v" } }
-                (main + (if (info.isEmpty()) "" else "\n$TILE_INFO_MARK\n$info") + icons).trim().ifEmpty { null }
+                // ab 3.4.4b4 (#83): Shadow-Pfade der Kachelfunktionen (`hui-card-features $` → … → Funktion $)
+                val feats = StringBuilder().also { featParts(s, it) }
+                (main + (if (info.isEmpty()) "" else "\n$TILE_INFO_MARK\n$info") + icons + feats).trim().ifEmpty { null }
             }
             else -> null
         }
@@ -94,7 +152,7 @@ object CardMod {
 
     private const val TILE_INFO_MARK = "/*ha-tile-info$*/"
 
-    private val MARK = Regex("/\\*(ha-tile-info\\$|icon\\$:[a-z-]+\\$)\\*/")
+    private val MARK = Regex("/\\*(ha-tile-info\\$|icon\\$:[a-z-]+\\$|feat\\$:[a-z0-9:_-]+\\|[a-z-]*)\\*/")
 
     /**
      * Stil (gerendert) → CSS mit Selektoren; `ha-tile-info$`-Teil als Variablen an `ha-card`.
@@ -110,6 +168,7 @@ object CardMod {
             val part = css.substring(m.range.last + 1, if (n + 1 < marks.size) marks[n + 1].range.first else css.length)
             val tag = m.groupValues[1]
             if (tag == "ha-tile-info$") info = tileInfo(part)
+            else if (tag.startsWith("feat$:")) tag.removePrefix("feat$:").split('|').let { extra.append(featRules(it[0], it.getOrElse(1) { "" }, part)) }
             else ICON_SHADOW[tag.removePrefix("icon$:")]?.let { extra.append(iconShadow(it, part)) }
         }
         val (rest, kf) = if (main.contains("keyframes")) CssAnim.splitKeyframes(main) else main to ""
@@ -132,6 +191,84 @@ object CardMod {
             i = c + 1
         }
         return out.append(kf).toString()
+    }
+
+    /**
+     * ab 3.4.4b4 (#83): Stile der Kachelfunktionen in UIX/card_mod. Unterstützt wird der Weg durch das Shadow-DOM wie im
+     * Browser: `hui-card-features $` → `hui-card-feature $` → Funktion `$` (z. B. `hui-cover-open-close-card-feature $`,
+     * `spook-action-buttons-feature $`), darin Text oder `ha-control-button $`/`ha-control-select $`. Jeder Teil wird
+     * mit Marke an den Stil gehängt (Jinja darin rendert HA mit), andere Pfade bleiben unbeachtet (Hinweis der Prüfung).
+     */
+    internal fun featParts(style: JSONObject, out: StringBuilder) {
+        val l1 = shadowChild(style, "hui-card-features") ?: return
+        val l2 = shadowChild(l1, "hui-card-feature") ?: return
+        for (k in l2.keys()) {
+            val type = featureType(shadowName(k) ?: continue) ?: continue
+            when (val v = l2.opt(k)) {
+                is String -> if (v.isNotBlank()) out.append("\n/*feat$:").append(type).append("|*/\n").append(v.trim())
+                is JSONObject -> for (ik in v.keys()) {
+                    val inner = shadowName(ik) ?: continue
+                    if (inner !in FEAT_INNER) continue
+                    (v.opt(ik) as? String)?.takeIf { it.isNotBlank() }?.let { out.append("\n/*feat$:").append(type).append('|').append(inner).append("*/\n").append(it.trim()) }
+                }
+            }
+        }
+    }
+
+    /** Innere Elemente einer Funktion, deren Shadow-Teil gelesen wird. */
+    private val FEAT_INNER = setOf("ha-control-button", "ha-control-select")
+
+    /** `name $` → name (nur Shadow-Schlüssel), sonst null. */
+    private fun shadowName(k: String): String? = k.trim().takeIf { it.endsWith("$") }?.removeSuffix("$")?.trim()?.takeIf { it.isNotEmpty() }
+
+    private fun shadowChild(o: JSONObject, name: String): JSONObject? {
+        for (k in o.keys()) if (shadowName(k) == name) return o.optJSONObject(k)
+        return null
+    }
+
+    /** Element der Funktion → Lovelace-Typ: `hui-x-card-feature` → `x`, Fremdelemente `…-feature` → `custom:…`. */
+    internal fun featureType(elem: String): String? {
+        if (elem == "hui-card-feature" || elem == "hui-card-features") return null
+        Regex("^hui-([a-z0-9-]+)-card-feature$").find(elem)?.let { return it.groupValues[1] }
+        return if (elem.endsWith("-feature") && Regex("^[a-z0-9-]+$").matches(elem)) "custom:$elem" else null
+    }
+
+    /** Ziel-Präfix der Stile einer Funktion (`hpfeat-<typ>-button` …). */
+    internal fun featTarget(type: String, part: String) = "hpfeat-" + type.replace(':', '-') + "-" + part
+
+    /** Teil einer Funktion → Regeln an `hpfeat-<typ>-button`, `-button-disabled`, `-select`. */
+    internal fun featRules(type: String, inner: String, css: String): String {
+        val (rest, _) = CssAnim.splitKeyframes(css)
+        val out = StringBuilder()
+        var i = 0
+        while (i < rest.length) {
+            val o = rest.indexOf('{', i); if (o < 0) break
+            val c = rest.indexOf('}', o); if (c < 0) break
+            val head = rest.substring(i, o).trim(); val body = rest.substring(o + 1, c).trim()
+            i = c + 1
+            if (body.isEmpty() || head.startsWith("@")) continue
+            val parts = Theme.splitTop(head, ',').mapNotNull { featPart(inner, it) }.distinct()
+            for (pt in parts) out.append(featTarget(type, pt)).append(" { ").append(body).append(" }\n")
+        }
+        return out.toString()
+    }
+
+    /** Selektor im Shadow-Teil → Teil der Funktion; null = ohne Wirkung in der App (z. B. `::before`, `> *`). */
+    internal fun featPart(inner: String, sel: String): String? {
+        val s = sel.trim().replace(Regex("\\s+"), " ")
+        if (s.contains("::") || s.contains('>')) return null
+        val dis = s.contains(":disabled") || s.contains("[disabled]")
+        val base = s.replace(":disabled", "").replace("[disabled]", "").trim()
+        val kind = when (inner) {
+            "ha-control-button" -> if (base == ".button" || base == ":host" || base == "button") "button" else null
+            "ha-control-select" -> if (base == ".container" || base == ":host") "select" else null
+            else -> when (base) {
+                "ha-control-button", "ha-control-button-group ha-control-button", ".buttons button", "button", ".buttons ha-control-button" -> "button"
+                "ha-control-select" -> "select"
+                else -> null
+            }
+        } ?: return null
+        return if (dis && kind == "button") "button-disabled" else kind
     }
 
     private val INFO_RULE = Regex("\\.(primary|secondary)\\s*\\{([^}]*)\\}")

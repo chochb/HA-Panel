@@ -142,6 +142,8 @@ object ThemeCss {
         // ab 3.2.1b5 (Card Style Studio): Gauge-Element und `.container` der Überschrift
         if (t == "ha-gauge") return t to emptySet()
         if (t == ".container") return "container" to emptySet()
+        // ab 3.4.4b4 (#83): Teile der Kachelfunktionen aus card_mod/UIX (CardMod.featRules)
+        if (t.startsWith("hpfeat-") && Regex("^[a-z0-9-]+$").matches(t)) return t to emptySet()
         val before = t.endsWith("::before")
         val base = t.removeSuffix("::before")
         val m = Regex("^(ha-card|ha-badge)?((?:\\.[A-Za-z0-9_-]+)*)$").find(base) ?: return null

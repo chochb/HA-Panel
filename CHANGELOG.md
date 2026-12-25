@@ -3,6 +3,19 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.4b4
+
+Works with integration 3.1.2 and later; integration 3.2.4b4 stops reporting the supported nested UIX/card_mod paths in the dashboard check.
+
+### New features
+
+- **UIX Forge cards** (#82): `custom:uix-forge` with `forge.mold: card` is drawn natively. HA Panel reads the foundry from the UIX integration (*Settings › UI eXtension › Manage UI foundries*, including `global`/`global_card`), merges it with the card (`element_base`, `element`, `entity` …) like UIX does and draws the resulting card, e.g. a tile with features. Jinja in the element (`{{ config.entity }}`) is rendered by Home Assistant; UIX styles in the element work like card_mod. Not applied: sparks, macros, nested templates (`<< >>`) and molds other than `card`. Without the UIX integration the card's own element is shown.
+- **Styles for tile features** (#83): UIX/card_mod paths into the features of a card (`hui-card-features $` › `hui-card-feature $` › feature `$`, inside it `ha-control-button $` or `ha-control-select $`) are applied: `--control-button-background-color`, `--control-button-background-opacity`, `--control-button-icon-color`, `.button:disabled`, `--control-select-background(-opacity)`, `color`, and `background`/`color` on Spook action buttons. Jinja conditions in them follow the entity live. Other nested paths still get the hint in the dashboard check.
+
+### Improvements
+
+- Feature buttons use `--control-button-icon-color` from the theme for their icon, like Home Assistant.
+
 ## 3.4.4b3
 
 Works with integration 3.1.2 and later.
