@@ -10,7 +10,7 @@
 
 ![Slideshow: native dashboard, themes, live activities, pop-ups, screensaver, M3 Cards, settings in Home Assistant and on the display](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/gallery-en.webp)
 
-HA Panel draws your Lovelace dashboard natively in Android Views: no WebView, no browser, fast even on small, slow
+HA Panel draws your Lovelace dashboard natively in Android Views: no WebView (only for single cards if you turn it on), no browser, fast even on small, slow
 panels. The original app of the device stays installed and you can switch back at any time. The app is installed,
 configured and updated by the Home Assistant integration
 [HA-Panel-Integration](https://github.com/chochb/HA-Panel-Integration); you do not install this APK by hand.
@@ -32,10 +32,10 @@ Any device with Android 7.0 or newer, e.g. a tablet or a wall panel. Extra hardw
 - Lovelace natively: sections, masonry, tiles with features, badges, conditions, more-info dialogs, live camera,
   maps, energy and statistics; HA themes light or dark; swipe between views.
 - Automatic dashboards (Overview, Areas, simon42, Grafit) and custom cards: Mushroom, Bubble Card, button-card, all
-  65 M3 Cards, card_mod and more · [all cards](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Cards.md).
-- Screensaver with clock, photos and weather behind glass; screen states as HA entities.
+  65 M3 Cards, card_mod, UIX Forge and more; iframe cards and, as an option, unsupported cards on the web · [all cards](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Cards.md).
+- Screensaver with clock, photos, weather behind glass and events & to-dos; screen states as HA entities.
 - Notifications in Companion App format, live activities, live badges, presence.
-- Thermostat that keeps regulating without HA, voice assistant with on-device wake word, Bluetooth proxy, gestures
+- Thermostat that keeps regulating without HA, voice assistant with on-device wake word (paused in Do not disturb or Sleep), Bluetooth proxy, gestures
   and hardware buttons as events, battery automation for tablets.
 - Settings page on the display (swipe right from the first view), works without HA; 8 languages.
 
