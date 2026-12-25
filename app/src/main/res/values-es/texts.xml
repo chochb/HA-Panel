@@ -213,6 +213,7 @@
     <string name="web_cards_weak" formatted="false">"necesita un dispositivo más potente para la vista web (RAM / WebView)"</string>
     <string name="web_cards_loading" formatted="false">"Cargando la tarjeta en la vista web…"</string>
     <string name="web_cards_limit" formatted="false">"como máximo %1$d tarjetas web a la vez"</string>
+    <string name="web_crashed">"vista web detenida (¿poca memoria?) – vuelve al reconstruir la página"</string>
     <string name="safe_mode_text" formatted="false">"Modo seguro\n\nHA Panel se ha cerrado varias veces al mostrar el panel «%1$s» y ahora arranca sin él. La pantalla sigue conectada a Home Assistant; el error aparece allí en Ajustes › Reparaciones.\n\nCorrige o cambia el panel en Home Assistant y HA Panel lo volverá a cargar automáticamente."</string>
     <string name="safe_mode_retry" formatted="false">"Volver a cargar el panel"</string>
     <string name="pf_need_source" formatted="false">"Debe definirse al menos una entidad para batería, red o solar"</string>

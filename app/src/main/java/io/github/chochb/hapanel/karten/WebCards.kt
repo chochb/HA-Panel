@@ -1,6 +1,7 @@
 package io.github.chochb.hapanel
 
 import android.annotation.SuppressLint
+import android.annotation.TargetApi
 import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Color
@@ -12,6 +13,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -225,6 +227,7 @@ object IframeCardType : CardType {
         }
 
         private fun create() {
+            host.removeAllViews()
             val w = try { WebView(context) } catch (e: Exception) {
                 AppLog.add("iframe: WebView nicht verfügbar: ${e.message}")
                 host.addView(WebSupport.note(context, "mdi:web-off", I18n.s(R.string.web_iframe_title), I18n.s(R.string.web_no_webview)))
@@ -238,6 +241,14 @@ object IframeCardType : CardType {
                     val ok = WebSupport.allowed(request.url.toString(), base, mode)
                     if (!ok) AppLog.add("iframe: Ziel gesperrt ${request.url.host}")
                     return !ok
+                }
+                // Renderer weg (Speichermangel/Absturz): ohne true reißt WebView die ganze App mit
+                @TargetApi(Build.VERSION_CODES.O)
+                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                    AppLog.add("iframe: Webansicht beendet (crash=${detail.didCrash()})")
+                    if (web === view) { drop(); host.addView(WebSupport.note(context, "mdi:web-off", I18n.s(R.string.web_iframe_title), I18n.s(R.string.web_crashed))) }
+                    else runCatching { view.destroy() }
+                    return true
                 }
             }
             host.addView(w, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -336,6 +347,11 @@ object WebCustomCard {
                         url.contains("hp_card=1") -> view.evaluateJavascript(bootstrap(card, dashPath()), null)
                     }
                 }
+                @TargetApi(Build.VERSION_CODES.O)
+                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                    if (web === view) fail(I18n.s(R.string.web_crashed)) else runCatching { view.destroy() }
+                    return true
+                }
             }
             web = w
             w.visibility = INVISIBLE
@@ -359,6 +375,8 @@ object WebCustomCard {
                     if (access.isEmpty()) { fail("no access"); return@post }
                     val js = "localStorage.setItem('hassTokens', ${JSONObject.quote(t.toString())});" +
                         "localStorage.setItem('dockedSidebar', '\"always_hidden\"');" +
+                        // Theme und Hell/Dunkel wie die App, sonst nimmt das Frontend prefers-color-scheme der WebView
+                        "localStorage.setItem('selectedTheme', ${JSONObject.quote(JSONObject().put("theme", Theme.name).put("dark", Theme.dark).toString())});" +
                         "location.replace('/profile/general?hp_card=1');"
                     view.evaluateJavascript(js, null)
                 }

@@ -213,6 +213,7 @@
     <string name="web_cards_weak" formatted="false">"potrebuje výkonnejšie zariadenie pre webové zobrazenie (RAM / WebView)"</string>
     <string name="web_cards_loading" formatted="false">"Karta sa načítava vo webovom zobrazení…"</string>
     <string name="web_cards_limit" formatted="false">"najviac %1$d webových kariet naraz"</string>
+    <string name="web_crashed">"webové zobrazenie zastavené (málo pamäte?) – zobrazí sa znova po obnovení stránky"</string>
     <string name="safe_mode_text" formatted="false">"Núdzový režim\n\nHA Panel pri zobrazení dashboardu „%1$s“ viackrát spadol a teraz sa spúšťa bez neho. Displej zostáva pripojený k Home Assistant, chyba je tam v Nastavenia › Opravy.\n\nOpravte alebo zmeňte dashboard v Home Assistant – HA Panel ho potom znova načíta automaticky."</string>
     <string name="safe_mode_retry" formatted="false">"Znova načítať dashboard"</string>
     <string name="pf_need_source" formatted="false">"Musí byť zadaná aspoň jedna entita pre batériu, sieť alebo solár"</string>

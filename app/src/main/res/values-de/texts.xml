@@ -213,6 +213,7 @@
     <string name="web_cards_weak" formatted="false">"braucht für die Webansicht ein stärkeres Gerät (RAM / WebView)"</string>
     <string name="web_cards_loading" formatted="false">"Karte wird in der Webansicht geladen…"</string>
     <string name="web_cards_limit" formatted="false">"höchstens %1$d Webkarten gleichzeitig"</string>
+    <string name="web_crashed">"Webansicht beendet (Speicher knapp?) – erscheint beim Neuaufbau der Seite wieder"</string>
     <string name="safe_mode_text" formatted="false">"Sicherer Modus\n\nHA Panel ist beim Anzeigen des Dashboards „%1$s“ mehrfach abgestürzt und startet jetzt ohne Dashboard. Das Display bleibt mit Home Assistant verbunden, der Fehler steht dort unter Einstellungen › Reparaturen.\n\nDashboard in Home Assistant korrigieren oder wechseln – HA Panel lädt es dann von selbst neu."</string>
     <string name="safe_mode_retry" formatted="false">"Dashboard erneut laden"</string>
     <string name="pf_need_source" formatted="false">"Mindestens eine Entität für Akku, Netz oder Solar muss angegeben sein"</string>

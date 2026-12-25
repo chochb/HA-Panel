@@ -213,6 +213,7 @@
     <string name="web_cards_weak" formatted="false">"needs a stronger device for the web view (RAM / WebView)"</string>
     <string name="web_cards_loading" formatted="false">"Loading card in web view…"</string>
     <string name="web_cards_limit" formatted="false">"at most %1$d web view cards at a time"</string>
+    <string name="web_crashed">"web view stopped (low memory?) – shown again when the page is rebuilt"</string>
     <string name="safe_mode_text" formatted="false">"Safe mode\n\nHA Panel crashed several times while showing the dashboard “%1$s” and now starts without it. The display stays connected to Home Assistant, the error is listed under Settings › Repairs there.\n\nFix or change the dashboard in Home Assistant – HA Panel then loads it again automatically."</string>
     <string name="safe_mode_retry" formatted="false">"Load dashboard again"</string>
     <string name="pf_need_source" formatted="false">"At least one entity for battery, grid or solar must be defined"</string>
