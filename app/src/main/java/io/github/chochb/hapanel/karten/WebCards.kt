@@ -333,7 +333,7 @@ object WebCustomCard {
                     if (web !== view) return
                     when {
                         url.endsWith("/manifest.json") -> tokens(view, base)
-                        url.contains("hp_card=1") -> view.evaluateJavascript(bootstrap(card), null)
+                        url.contains("hp_card=1") -> view.evaluateJavascript(bootstrap(card, dashPath()), null)
                     }
                 }
             }
@@ -365,6 +365,9 @@ object WebCustomCard {
             }.start()
         }
 
+        /** Lovelace-Dashboard für ältere Frontends (Helfer erst mit Dashboard): das eigene, sonst „lovelace“. */
+        private fun dashPath(): String = p.act.dashboard.takeIf { it.contains('-') } ?: "lovelace"
+
         private fun drop() {
             val w = web
             web = null
@@ -395,9 +398,9 @@ object WebCustomCard {
     }
 
     /** Seiten-Skript: HA-Oberfläche weg, Ressourcen laden, Karte bauen, hass nachführen, Ereignisse an die App. */
-    fun bootstrap(card: JSONObject): String = """
+    fun bootstrap(card: JSONObject, dash: String): String = """
         (async () => {
-          const B = window.HPBridge, cfg = ${card};
+          const B = window.HPBridge, cfg = ${card}, DASH = ${JSONObject.quote(dash)};
           try {
             const st = document.createElement('style');
             st.textContent = 'html,body{background:transparent!important;margin:0;overflow:hidden}home-assistant{display:none!important}#hp{position:absolute;left:0;top:0;right:0}';
@@ -405,7 +408,12 @@ object WebCustomCard {
             const wait = (f, ms) => new Promise((res, rej) => { const t0 = Date.now(); const t = setInterval(() => {
               let v; try { v = f(); } catch (e) {}
               if (v) { clearInterval(t); res(v); } else if (Date.now() - t0 > ms) { clearInterval(t); rej(new Error('timeout')); } }, 100); });
-            const ha = await wait(() => { const e = document.querySelector('home-assistant'); return e && e.hass && e.hass.states && window.loadCardHelpers && e; }, 30000);
+            const ha = await wait(() => { const e = document.querySelector('home-assistant'); return e && e.hass && e.hass.states && e; }, 30000);
+            const go = (path) => { history.pushState(null, '', path); window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } })); };
+            // neuere Frontends (ab ~2026.12) haben loadCardHelpers auf jeder Seite; ältere erst mit einem Dashboard:
+            // kurz (unsichtbar) das Standard-Dashboard öffnen, Helfer holen, zurück zur leichten Seite
+            if (!window.loadCardHelpers) await wait(() => window.loadCardHelpers, 2000).catch(() => {});
+            if (!window.loadCardHelpers) { go('/' + DASH + '/0?hp_card=1'); await wait(() => window.loadCardHelpers, 30000); go('/profile/general?hp_card=1'); }
             const res = await ha.hass.callWS({ type: 'lovelace/resources' }).catch(() => []);
             for (const r of res) {
               if (r.type === 'css') { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = r.url; document.head.appendChild(l); }
