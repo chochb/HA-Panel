@@ -77,6 +77,10 @@ private fun MainActivity.sendVoice(op: String, extra: JSONObject = JSONObject())
 
 /** Sitzung in HA starten: nach dem Aktivwort (wakeWord) oder für eine Rückfrage/Ansage mit Antwort (null). */
 private fun MainActivity.voiceStart(wakeWord: String?, followUp: Boolean = false) {
+    // ab 3.4.4b7: in der Pause keine Rückfrage/kein Gespräch aus HA (start_conversation, Ansage mit Antwort, keepTalking) –
+    // sonst erschiene „Ich höre zu“ und HA startete einen Lauf ohne Ton. Im ESPHome-Weg ist announce_finished schon gemeldet,
+    // HA wartet danach auf keine Sitzung.
+    if (Voice.dnd) { AppLog.add("Sprachassistent: pausiert, kein Zuhören"); keepTalking = false; session = ""; Voice.idle(); VoiceOverlay.hide(); return }
     stopPlayer()
     sessionWake = if (followUp) sessionWake else wakeWord
     viaEsp = EspVoice.active
