@@ -3,6 +3,23 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.5b1
+
+Beta. Works with integration 3.1.2 and later; the new settings need integration 3.2.5b1.
+
+### New features
+
+- **Text in the live badge** (`data.badge_text`): `auto` shows only the value (time left of the countdown, else the progress), `""` only the icon, any other text as given. Without it the badge shows title and progress as before.
+- **Live badges in the screensaver in one row** (*Live badges › In the screensaver › Single row*): all badges stay in one row; if they don't fit with text, only their icons are shown.
+- **Now playing: where the live badges sit** – top edge (default), bottom edge or below clock and weather; clock, weather and cover make room.
+- **Now playing: source at the cover** (option): the radio station or playlist as a pill on the cover; tapping it opens the media browser of the player over the screensaver (like every live badge it follows *Live badges › Tap in the screensaver*).
+
+### Improvements
+
+- **Holding a live badge opens the card** from `data.card` like tapping the notification, also without `entity_id`.
+- **`data.card` takes only the card type** (e.g. `card: thermostat`); a card without `entity` gets the `entity_id` of the notification.
+- **Screensaver no longer jumps**: the burn-in protection that moved clock and info every minute is now an option (*Layout › Burn-in protection*), off by default. Useful only for OLED displays.
+
 ## 3.4.4
 
 Stable release of 3.4.4b1–3.4.4b9. Works with integration 3.1.2 and later; integration 3.2.4 is recommended (*Voice paused*, web content per display and the new options for events & to-dos are set up there).

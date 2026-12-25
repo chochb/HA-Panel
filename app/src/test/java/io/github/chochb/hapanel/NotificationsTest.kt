@@ -22,4 +22,12 @@ class NotificationsTest {
     @Test fun badgeOwnText() = assertEquals("180 °C", Notifications.badgeText(live("""{"badge_text":"180 °C","progress":42,"progress_max":100}""")))
     @Test fun remainingHours() = assertEquals("1:05 h", Notifications.remaining(65 * 60_000L))
     @Test fun remainingRoundsUp() = assertEquals("1 min", Notifications.remaining(5_000L))
+
+    @Test fun cardTypeOnlyGetsEntity() = assertEquals("""{"type":"tile","entity":"light.x"}""",
+        Notifications.cardOf(JSONObject().put("card", "tile").put("entity_id", "light.x")).toString())
+    @Test fun cardKeepsOwnEntity() = assertEquals("light.y",
+        Notifications.cardOf(JSONObject().put("card", JSONObject().put("type", "tile").put("entity", "light.y")).put("entity_id", "light.x"))!!.optString("entity"))
+    @Test fun cardWithoutTypeIsNone() = assertEquals(null, Notifications.cardOf(JSONObject().put("card", JSONObject().put("entity", "light.y"))))
+    @Test fun sourceRadio() = assertEquals("mdi:radio" to "SWR3", SaverMusic.sourceOf(JSONObject().put("media_channel", "SWR3").put("media_playlist", "x")))
+    @Test fun sourceNone() = assertEquals(null, SaverMusic.sourceOf(JSONObject().put("media_title", "Song")))
 }

@@ -90,7 +90,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
 
     /** Entität unter dem Finger (Bildschirmkoordinaten), sonst null. */
     fun targetAt(x: Float, y: Float): String? {
-        music?.takeIf { it.isShown }?.let { m -> m.buttonAt(x, y)?.let { return "music:$it" }; m.entityAt(x, y)?.let { return it } }
+        music?.takeIf { it.isShown }?.let { m -> m.buttonAt(x, y)?.let { return "music:$it" }; m.sourceAt(x, y)?.let { return "$SOURCE$it" }; m.entityAt(x, y)?.let { return it } }
         val loc = IntArray(2)
         for ((v, id) in targets) {
             if (!v.isShown) continue
@@ -245,8 +245,13 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
                 .setUpdateListener { scrim?.invalidate() }.start()
         }
     }
-    /** größte Verschiebung des Einbrennschutzes je Richtung (Inhalt wandert in ±shift/2-Schritten bis ±shift) */
-    private fun burnShift(a: android.content.Context): Float = a.resources.displayMetrics.density * 12
+    /**
+     * größte Verschiebung des Einbrennschutzes je Richtung (Inhalt wandert in ±shift/2-Schritten bis ±shift).
+     * ab 3.4.5 (HP-154): nur noch mit cfg burn_shift (Standard aus) – Uhr und Infos sprangen sonst jede Minute.
+     */
+    private fun burnShift(a: android.content.Context): Float = if (cfg.optBoolean("burn_shift", false)) a.resources.displayMetrics.density * 12 else 0f
+    /** ab 3.4.5 (HP-155): Ziel „Quelle“ (Radio/Playlist an der Musik-Ansicht) – öffnet Medien durchsuchen des Players. */
+    val SOURCE = "music-source:"
     private var photos: MutableList<String> = mutableListOf()
     private var photoIdx = 0
     private var prevView: Int? = null
@@ -715,6 +720,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
             val d = burnShift(a)
             content?.translationX = ((minute * 7) % 5 - 2) * d / 2
             content?.translationY = ((minute * 3) % 5 - 2) * d / 2
+            if (d == 0f) lastShift = Long.MAX_VALUE  // aus: einmal auf 0, dann nicht mehr anfassen
         }
     }
 
@@ -729,7 +735,8 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         val id = ids.firstOrNull { a.panel.state(it)?.let { st -> st.state == "playing" && musicApp(st) } == true }
             ?: cur?.takeIf { it in ids && a.panel.state(it)?.let { st -> st.state == "paused" && musicApp(st) } == true }
         if (id == null) {
-            music?.let { r.removeView(it); music = null; content?.visibility = View.VISIBLE; scrim?.visibility = View.VISIBLE }
+            music?.let { r.removeView(it); music = null; content?.visibility = View.VISIBLE; scrim?.visibility = View.VISIBLE
+                Notifications.placeSaverRow(false, null) }
             return
         }
         val st = a.panel.state(id) ?: return
@@ -741,6 +748,8 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
                 r.addView(it, at, FrameLayout.LayoutParams(-1, -1))
                 music = it
                 it.avoid(lastBadges, a.dpi(8))
+                // ab 3.4.5 (HP-155): Live-Badges oben (Standard), unten oder unter der Uhr-/Wetterzeile
+                it.onHeader = { hb -> musicBadges(hb) }
                 content?.visibility = View.INVISIBLE
                 // ab 3.3.7b2: Kachel-Hinterlegung der verdeckten Felder würde beim Foto-Hintergrund durchscheinen
                 scrim?.visibility = View.INVISIBLE
@@ -749,7 +758,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         // ab 3.3.6rc4: Inhalt (Titel/Künstler/Album/App) und Cover wie in der Schoner-Karte „Wiedergabe“
         val mc = cfg.optJSONArray("media_content")?.let { j -> (0 until j.length()).map { j.optString(it) } }?.toSet() ?: setOf("title", "artist")
         m.background(cfg.optString("music_bg", "cover"), cfg.optInt("music_glass", 40), cfg.optBoolean("music_no_cover_photo"), cfg.optInt("music_photo_tint", 0))
-        m.bind(id, st, mc, cfg.optBoolean("media_cover", true)) { eid, key -> a.panel.call(SaverMusic.service(key), JSONObject().put("entity_id", eid)) }
+        m.bind(id, st, mc, cfg.optBoolean("media_cover", true), cfg.optBoolean("music_source", false)) { eid, key -> a.panel.call(SaverMusic.service(key), JSONObject().put("entity_id", eid)) }
         // ab 3.3.6rc4: eigene Uhrzeit für jede Uhr-Art (analog/gezeichnet hatten keinen Text → Kopf ohne Uhr)
         val tz = android.icu.util.TimeZone.getTimeZone(HaTime.zone().id)
         val h12 = use12h()
@@ -757,6 +766,16 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         // ab 3.3.7b5: deutsch mit 24 h „11:15 Uhr“; Uhr und Wetter je an eigener Position
         m.place(cfg.optString("music_clock_pos", "top_center"), cfg.optString("music_weather_pos", "top_center"))
         m.header(if (I18n.de && !h12) "$time Uhr" else time, weatherText?.line?.ifEmpty { null })
+    }
+
+    /** ab 3.4.5 (HP-155): Lage der Live-Badges, solange „Musik läuft“ zu sehen ist ([headerBottom] = Unterkante Uhr/Wetter oben). */
+    private fun musicBadges(headerBottom: Int?) {
+        if (isPreview) return
+        when (cfg.optString("music_badges_pos", "top")) {
+            "bottom" -> Notifications.placeSaverRow(true, null)
+            "below_clock" -> Notifications.placeSaverRow(false, headerBottom?.plus(act?.dpi(8) ?: 0))
+            else -> Notifications.placeSaverRow(false, null)
+        }
     }
 
     /** Zeile einer Info-Entität: Kalender = nächster Termin, To-do = offene Einträge, Wiedergabe = Titel, sonst Zustand. */

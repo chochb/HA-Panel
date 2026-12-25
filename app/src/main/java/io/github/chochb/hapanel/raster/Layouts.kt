@@ -229,6 +229,13 @@ class FlowRow(ctx: Context) : ViewGroup(ctx) {
         set(v) { if (field != v) { field = v; requestLayout() } }
     var nowrap = false
         set(v) { if (field != v) { field = v; requestLayout() } }
+    /** ab 3.4.5 (HP-155): höchstens so viele Zeilen (0 = beliebig); was nicht passt, bleibt unsichtbar (0×0). */
+    var maxRows = 0
+        set(v) { if (field != v) { field = v; requestLayout() } }
+    /** Zeilen, die der Inhalt ohne [maxRows] bräuchte (nach dem letzten Messen). */
+    var lineCount = 0; private set
+    /** Kinder, die wegen [maxRows] nicht gezeigt werden. */
+    var hiddenCount = 0; private set
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val mode = MeasureSpec.getMode(widthMeasureSpec)
@@ -248,6 +255,9 @@ class FlowRow(ctx: Context) : ViewGroup(ctx) {
             x += c.measuredWidth + gap
         }
         if (cur.isNotEmpty()) rows += cur
+        lineCount = rows.size
+        hiddenCount = if (maxRows > 0 && rows.size > maxRows) rows.drop(maxRows).sumOf { it.size } else 0
+        if (maxRows > 0) while (rows.size > maxRows) rows.removeAt(rows.size - 1)
         val widest = rows.maxOfOrNull { r -> r.sumOf { getChildAt(it).measuredWidth } + gap * (r.size - 1) } ?: 0
         // nowrap/UNSPECIFIED: so breit wie der Inhalt, sonst die angebotene Breite (Ausrichtung je Zeile)
         val w = if (nowrap || mode == MeasureSpec.UNSPECIFIED) widest else avail
@@ -267,10 +277,13 @@ class FlowRow(ctx: Context) : ViewGroup(ctx) {
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val shown = HashSet<Int>()
         for (p in pos) {
             val c = getChildAt(p[0])
+            shown += p[0]
             c.layout(p[1], p[2], p[1] + c.measuredWidth, p[2] + c.measuredHeight)
         }
+        if (hiddenCount > 0) for (i in 0 until childCount) if (i !in shown) getChildAt(i).layout(0, 0, 0, 0)
     }
 }
 

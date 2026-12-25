@@ -59,6 +59,18 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
     private val play = button(minDim * 0.2f, "mdi:play-circle")
     val buttons = listOf(button(minDim * 0.13f, "mdi:skip-previous") to "previous", play to "play_pause", button(minDim * 0.13f, "mdi:skip-next") to "next")
     private var pic: String? = null
+    // ab 3.4.5 (HP-155): Pille „Quelle“ am Cover (Radiosender bzw. Playlist), Tippen öffnet Medien durchsuchen
+    private val source = LinearLayout(a).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; visibility = GONE
+        val p = (minDim * 0.018f).toInt()
+        setPadding(p * 2, p, p * 2, p)
+        background = GradientDrawable().apply { cornerRadius = minDim; setColor(0x99000000.toInt()) }
+    }
+    private val sourceIcon = button(minDim * 0.04f, "mdi:radio")
+    private val sourceText = text(minDim * 0.036f, Color.WHITE).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+    /** ab 3.4.5 (HP-155): Unterkante der oberen Uhr-/Wetterzeile (Bildschirm-y, ohne Ausweichen), null = keine oben. */
+    var onHeader: ((Int?) -> Unit)? = null
+    private var lastHeader: Int? = -1
     private var pos = 0.0; private var posAt = 0L; private var dur = 0.0; private var playing = false
 
     init {
@@ -74,6 +86,9 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
         }
         coverBox.elevation = minDim * 0.02f
         coverBox.addView(coverOld, LayoutParams(-1, -1)); coverBox.addView(cover, LayoutParams(-1, -1))
+        source.addView(sourceIcon); source.addView(sourceText, LinearLayout.LayoutParams(-2, -2).apply { marginStart = (minDim * 0.015f).toInt() })
+        coverBox.addView(source, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply { val m = (minDim * 0.02f).toInt(); setMargins(m, m, m, m) })
+        Probe.mark(source, "music.source")
         info = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = if (land) Gravity.START else Gravity.CENTER_HORIZONTAL }
         for (t in listOf(title, artist, album, app)) { t.maxLines = 2; t.ellipsize = android.text.TextUtils.TruncateAt.END; if (!land) t.gravity = Gravity.CENTER }
         Probe.mark(this, "music"); Probe.mark(title, "music.title"); Probe.mark(coverBox, "music.cover")
@@ -168,7 +183,8 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
         val same = c == w
         val room = (minDim * (if (same) 0.15f else 0.1f)).toInt()
         padTop = pad + (if (top) room else 0)
-        box.setPadding(pad, maxOf(padTop, inset), pad, pad + (if (bottom) room else 0))
+        padBottom = pad + (if (bottom) room else 0)
+        box.setPadding(pad, maxOf(padTop, inset), pad, maxOf(padBottom, bottomInset))
     }
 
     /**
@@ -183,6 +199,21 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
         if (changed && (badges != null || inset != 0)) { removeCallbacks(avoidNow); post(avoidNow) }
+        reportHeader()
+    }
+
+    /** Unterkante der Uhr-/Wetterzeile oben melden (nur bei Änderung), für „Badges unter der Uhr“. */
+    private fun reportHeader() {
+        val cb = onHeader ?: return
+        val loc = IntArray(2)
+        var hb: Int? = null
+        for ((k, slot) in slots) if (k.startsWith("top") && slot.childCount > 0 && slot.height > 0 && (0 until slot.childCount).any { slot.getChildAt(it).visibility == VISIBLE }) {
+            slot.getLocationOnScreen(loc)
+            hb = maxOf(hb ?: 0, loc[1] - slot.translationY.toInt() + slot.height)
+        }
+        if (hb == lastHeader) return
+        lastHeader = hb
+        post { cb(hb) }
     }
 
     private fun applyAvoid() {
@@ -191,6 +222,10 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
         val loc = IntArray(2)
         getLocationOnScreen(loc)
         val myTop = loc[1]
+        // ab 3.4.5 (HP-155): Badges am unteren Rand – untere Uhr/Wetter rücken hoch, der Inhalt bekommt unten Abstand
+        if (b != null && b.top > myTop + height / 2) { avoidBottom(b, loc[1] + height); return }
+        if (bottomInset != 0) { bottomInset = 0; box.setPadding(box.paddingLeft, box.paddingTop, pad, padBottom) }
+        for ((k, slot) in slots) if (k.startsWith("bottom") && slot.translationY != 0f) slot.animate().translationY(0f).setDuration(260).start()
         var limit = b?.bottom ?: Int.MIN_VALUE
         for ((k, slot) in slots) {
             if (!k.startsWith("top")) continue
@@ -224,12 +259,38 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
         }
     }
 
+    private var bottomInset = 0
+    private var padBottom = 0
+    private fun avoidBottom(b: android.graphics.Rect, myBottom: Int) {
+        val loc = IntArray(2)
+        var limit = b.top
+        for ((k, slot) in slots) {
+            if (k.startsWith("top")) { if (slot.translationY != 0f) slot.animate().translationY(0f).setDuration(260).start(); continue }
+            var dy = 0f
+            if (slot.childCount > 0 && slot.width > 0) {
+                slot.getLocationOnScreen(loc)
+                val top = loc[1] - slot.translationY.toInt()
+                val x = loc[0] - slot.translationX.toInt()
+                if (x < b.right && x + slot.width > b.left && top + slot.height > b.top - gap && top < b.bottom) {
+                    dy = -(top + slot.height - (b.top - gap)).toFloat().coerceAtLeast(0f)
+                    limit = minOf(limit, top + dy.toInt())
+                }
+            }
+            if (Math.abs(slot.translationY - dy) >= 1f)
+                slot.animate().translationY(dy).setDuration(260).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+        }
+        val need = myBottom - limit + gap
+        if (inset != 0) { inset = 0; box.setPadding(pad, padTop, pad, box.paddingBottom) }
+        val want = if (need > padBottom) need else 0
+        if (want != bottomInset) { bottomInset = want; box.setPadding(pad, box.paddingTop, pad, maxOf(padBottom, want)) }
+    }
+
     /** ab 3.4.1b3: rückt der Inhalt unter die Badges und passt nicht mehr, wird das Cover kleiner statt unten abgeschnitten. */
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val lp = coverBox.layoutParams
         if (lp.width != coverSize) { lp.width = coverSize; lp.height = coverSize }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-        if (inset <= 0 || coverBox.visibility == GONE) return
+        if ((inset <= 0 && bottomInset <= 0) || coverBox.visibility == GONE) return
         val used = if (land) maxOf(coverBox.measuredHeight, info.measuredHeight)
             else coverBox.measuredHeight + info.measuredHeight + (info.layoutParams as LinearLayout.LayoutParams).topMargin
         val over = used + box.paddingTop + box.paddingBottom - box.measuredHeight
@@ -250,7 +311,7 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
      * ab 3.3.6rc4: [content] wie die Schoner-Karte „Wiedergabe“ (title, artist, album, app), [showCover] = Cover anzeigen.
      * Ohne Cover bleibt der dunkle Grund, Text und Tasten stehen allein in der Mitte.
      */
-    fun bind(id: String, st: EntityState, content: Set<String>, showCover: Boolean, onAction: (String, String) -> Unit) {
+    fun bind(id: String, st: EntityState, content: Set<String>, showCover: Boolean, showSource: Boolean = false, onAction: (String, String) -> Unit) {
         if (id != entity) { entity = id; pic = null; for ((b, k) in buttons) b.setOnClickListener { onAction(id, k) } }
         val at = st.attrs
         fun attr(k: String) = at.optString(k).takeIf { it != "null" } ?: ""
@@ -259,6 +320,11 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
         album.put(if ("album" in content) attr("media_album_name") else "")
         app.put(if ("app" in content) attr("app_name").ifEmpty { attr("source") } else "")
         for (t in listOf(title, artist, album, app)) t.visibility = if (t.text.isNullOrEmpty()) GONE else VISIBLE
+        // ab 3.4.5 (HP-155): Quelle (Radiosender/Playlist) als Pille am Cover
+        val src = if (showSource) sourceOf(at) else null
+        if (src == null) source.visibility = GONE else {
+            source.visibility = VISIBLE; sourceText.put(src.second); sourceIcon.put(Mdi.glyph(src.first) ?: "")
+        }
         playing = st.state == "playing"
         play.put(Mdi.glyph(if (playing) "mdi:pause-circle" else "mdi:play-circle") ?: "")
         dur = at.optDouble("media_duration", 0.0).takeIf { !it.isNaN() } ?: 0.0
@@ -348,6 +414,14 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
         return id.takeIf { hit(coverBox) || listOf(title, artist, album, app).any { hit(it) } }
     }
 
+    /** ab 3.4.5 (HP-155): Pille „Quelle“ unter (x, y) → Wiedergabe-Entität, sonst null. */
+    fun sourceAt(x: Float, y: Float): String? {
+        if (!source.isShown || source.width == 0) return null
+        val loc = IntArray(2)
+        source.getLocationOnScreen(loc)
+        return entity.takeIf { x >= loc[0] && x <= loc[0] + source.width && y >= loc[1] && y <= loc[1] + source.height }
+    }
+
     /** Bildschirmfläche der Taste unter (x, y) oder null. */
     fun buttonAt(x: Float, y: Float): String? {
         val loc = IntArray(2)
@@ -366,6 +440,13 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
             if (want.isEmpty()) return true
             val have = listOf("app_name", "source", "app_id").map { attrs.optString(it).trim().lowercase() }.filter { it.isNotEmpty() && it != "null" }
             return have.any { it in want }
+        }
+        /** ab 3.4.5 (HP-155): Quelle der Wiedergabe – Radiosender (media_channel) oder Playlist (media_playlist), sonst null. */
+        fun sourceOf(at: JSONObject): Pair<String, String>? {
+            fun attr(k: String) = at.optString(k).trim().takeIf { it.isNotEmpty() && it != "null" }
+            attr("media_channel")?.let { return "mdi:radio" to it }
+            attr("media_playlist")?.let { return "mdi:playlist-music" to it }
+            return null
         }
         val POSITIONS = listOf("top_start", "top_center", "top_end", "bottom_start", "bottom_center", "bottom_end")
         private const val BG = 0xFF181818.toInt()

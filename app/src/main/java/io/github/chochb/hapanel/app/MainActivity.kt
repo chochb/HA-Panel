@@ -105,7 +105,8 @@ class MainActivity : Activity(), HaClient.Listener {
         // ab 2.22: Tippen im Schoner auf Wetter/Wiedergabe → Details der Entität
         // ab 2.47 (HP-116): Live-Badges im Schoner zuerst
         Screen.saverTarget = { x, y -> Notifications.saverTargetAt(x, y) ?: Saver.targetAt(x, y) }
-        Screen.saverTapKeeps = { id -> Notifications.saverTapKeeps(id) }
+        // ab 3.4.5: die Quelle-Pille folgt wie jedes Live-Badge „Tippen im Schoner“ (live_saver_tap)
+        Screen.saverTapKeeps = { id -> Notifications.saverTapKeeps(id) || (id?.startsWith(Saver.SOURCE) == true && Notifications.saverTap() == "keep") }
         Screen.onSaverSwipe = { id, dx -> Notifications.swipeFromSaver(id, dx) }
         Screen.saverPassThrough = { id -> Notifications.saverPassThrough(id) || Saver.passThrough(id) }
         Screen.onSaverPassEnd = { Notifications.saverPassEnd() }
@@ -127,7 +128,7 @@ class MainActivity : Activity(), HaClient.Listener {
         Screen.saverGesture = { kind -> Saver.gesture(kind) }
         Screen.saverGesturesOn = { Saver.gesturesOn() }
         Screen.saverDoubleOn = { Saver.doubleOn() }
-        Screen.onSaverTap = { id -> MoreInfo.armFromSaver(); handler.postDelayed({ if (Notifications.isLiveTarget(id)) Notifications.tapFromSaver(id) else if (panelReady && id.startsWith("agenda:")) Saver.agendaTap(this, id) else if (panelReady && !TapOpen.open(this, id)) MoreInfo.show(panel, id) }, 150) }
+        Screen.onSaverTap = { id -> MoreInfo.armFromSaver(); handler.postDelayed({ if (Notifications.isLiveTarget(id)) Notifications.tapFromSaver(id) else if (panelReady && id.startsWith(Saver.SOURCE)) MediaExtras.browse(panel, id.removePrefix(Saver.SOURCE)) else if (panelReady && id.startsWith("agenda:")) Saver.agendaTap(this, id) else if (panelReady && !TapOpen.open(this, id)) MoreInfo.show(panel, id) }, 150) }
         Screen.onChange = { handler.removeCallbacks(reportScreen); handler.postDelayed(reportScreen, 300); handler.post { SettingsUi.update() } }
         // ab 1.57 (HP-039/HP-040): Sensoren, Relais, Tasten/Eingang
         Hardware.onChange = { handler.removeCallbacks(reportHw); handler.postDelayed(reportHw, 300) }

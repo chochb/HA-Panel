@@ -90,11 +90,16 @@ object Notifications {
     fun setBadgeTap(v: String) { host?.prefs?.edit()?.putString("live_badge_tap", v)?.apply(); reportDyn() }
     /** ab 3.1rc2: Symbol des aktiven Modus links in der Badge-Leiste des Schoners (Option, Standard aus). */
     fun saverMode(): Boolean = host?.prefs?.getBoolean("live_saver_mode", false) ?: false
+    /** ab 3.4.5 (HP-155): Badges im Schoner „wrap“ (mehrzeilig, Standard) oder „single“ (eine Zeile; passt es nicht, nur Symbole). */
+    val SAVER_LINES = listOf("wrap", "single")
+    fun saverLine(): String = host?.prefs?.getString("live_saver_line", "wrap")?.takeIf { it in SAVER_LINES } ?: "wrap"
     private fun entOf(d: JSONObject): String? = d.optString("entity_id").ifEmpty { d.optString("entity") }.ifEmpty { null }
     /** Entität als Pop-up (Mehr-Infos; Live-Badges/-Aktivitäten ohne TapOpen – das gilt nur für den Schoner), solange das Dashboard noch lädt über openEntity. */
     private fun entityPopup(ent: String) { val a = host ?: return; if (a.panelReady) MoreInfo.show(a.panel, ent) else a.openEntity(ent) }
     /** Details zu einem Live-Badge: mitgegebene Karte (data.card), sonst Mehr-Infos der Entität. */
-    private fun detailPopup(n: JSONObject, ent: String) { if (!showCard(n)) entityPopup(ent) }
+    private fun detailPopup(n: JSONObject, ent: String?) { if (!showCard(n)) ent?.let { entityPopup(it) } }
+    /** ab 3.4.5 (#84): hat die Mitteilung etwas zum Öffnen (Karte oder Entität)? */
+    private fun hasDetail(n: JSONObject, ent: String?) = ent != null || data(n).has("card")
     /** Live-Aktivität eingeklappt (als Badge)? */
     private fun isCollapsed(tag: String) = if (asBadge(tag)) tag !in expanded else tag in collapsed
     /** ab 2.47b2: je Mitteilung überstimmt data.badge (true/false) den Modus des Displays. */
@@ -155,8 +160,41 @@ object Notifications {
         val mode = saverMode() && OpMode.known && OpMode.id != "standard"
         row.align = if (mode) -1 else 0
         if (mode) row.addView(modeBadge(a))
+        val single = saverLine() == "single"
+        row.maxRows = if (single) 1 else 0
         if (!saverLiveOn() || !liveVisible()) return
-        for (n in items.filter { isLive(it) }) row.addView(dynBadge(a, n, inSaver = true).apply { tag = LIVE_TARGET + n.optString("tag") })
+        val live = items.filter { isLive(it) }
+        fun add(compact: Boolean) { for (n in live) row.addView(dynBadge(a, n, inSaver = true, compact = compact).apply { tag = LIVE_TARGET + n.optString("tag") }) }
+        add(false)
+        // ab 3.4.5 (HP-155): einzeilig – passen die Badges mit Text nicht in eine Zeile, nur die Symbole (Rest bleibt verborgen)
+        if (single && live.size > 1) {
+            val w = ((row.parent as? View)?.width?.takeIf { it > 0 } ?: a.resources.displayMetrics.widthPixels) - row.paddingLeft - row.paddingRight -
+                ((row.layoutParams as? ViewGroup.MarginLayoutParams)?.let { it.leftMargin + it.rightMargin } ?: 0)
+            row.measure(View.MeasureSpec.makeMeasureSpec(w.coerceAtLeast(1), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            if (row.lineCount > 1) {
+                for (i in row.childCount - 1 downTo 0) if ((row.getChildAt(i).tag as? String)?.startsWith(LIVE_TARGET) == true) row.removeViewAt(i)
+                add(true)
+            }
+        }
+    }
+
+    /**
+     * ab 3.4.5 (HP-155): Lage der Badge-Reihe im Schoner – „Musik läuft“ kann sie an den unteren Rand ([bottom]) oder unter
+     * die Uhr-/Wetterzeile ([topPx] = Bildschirm-y) legen; sonst oben wie bisher.
+     */
+    fun placeSaverRow(bottom: Boolean, topPx: Int?) {
+        val a = host ?: return
+        val row = saverRow?.get() ?: return
+        val lp = row.layoutParams as? FrameLayout.LayoutParams ?: return
+        val loc = IntArray(2)
+        (row.parent as? View)?.getLocationOnScreen(loc)
+        val m = a.dpi(16)
+        val g = if (bottom) Gravity.BOTTOM else Gravity.TOP
+        val top = if (!bottom && topPx != null) (topPx - loc[1]).coerceAtLeast(m) else m
+        val bot = if (bottom) m else 0
+        if (lp.gravity == g && lp.topMargin == (if (bottom) 0 else top) && lp.bottomMargin == bot) return
+        lp.gravity = g; lp.topMargin = if (bottom) 0 else top; lp.bottomMargin = bot
+        row.layoutParams = lp
     }
 
     /** Wechsel des Modus (OpMode.apply): Badge-Leiste des Schoners neu füllen. */
@@ -184,6 +222,7 @@ object Notifications {
         val loc = IntArray(2)
         for (i in 0 until row.childCount) {
             val v = row.getChildAt(i)
+            if (v.width == 0) continue  // ab 3.4.5: in der einzeiligen Reihe nicht gezeigt
             v.getLocationOnScreen(loc)
             if (x >= loc[0] && x <= loc[0] + v.width && y >= loc[1] && y <= loc[1] + v.height) return v.tag as? String
         }
@@ -215,7 +254,7 @@ object Notifications {
         val n = items.firstOrNull { it.optString("tag") == tag } ?: return
         val d = data(n)
         val ent = entOf(d)
-        if (ent != null && badgeTap() == "entity") { detailPopup(n, ent); return }
+        if (hasDetail(n, ent) && badgeTap() == "entity") { detailPopup(n, ent); return }
         if (Screen.saverShown) { peekTag = tag; handler.removeCallbacks(unpeek); handler.postDelayed(unpeek, 8000); refresh() }
         else { if (asBadge(tag)) expanded.add(tag) else collapsed.remove(tag); refresh() }
     }
@@ -278,6 +317,7 @@ object Notifications {
     fun dynJson(): JSONObject = JSONObject().put("enabled", dynEnabled()).put("row", dynRow())
         .put("views", org.json.JSONArray(dynViews())).put("pos", dynPos())
         .put("mode", liveMode()).put("saver", saverLive()).put("saver_tap", saverTap()).put("badge_tap", badgeTap()).put("saver_mode", saverMode())
+        .put("saver_line", saverLine())
         .also { j -> host?.let { h -> for (k in TAP_KINDS) TapOpen.report(h, k).let { r -> j.put("${k}_tap", r.optString("tap")).put("${k}_card", r.optString("card")).put("${k}_path", r.optString("path")) } } }
     private fun reportDyn() { send(JSONObject().put("op", "badges").put("badges", dynJson())) }
 
@@ -295,6 +335,7 @@ object Notifications {
         b.optString("saver_tap").takeIf { it in SAVER_TAPS }?.let { e.putString("live_saver_tap", it) }
         b.optString("badge_tap").takeIf { it in BADGE_TAPS }?.let { e.putString("live_badge_tap", it) }  // ab 2.54 (HP-130)
         if (b.has("saver_mode")) e.putBoolean("live_saver_mode", b.optBoolean("saver_mode"))  // ab 3.1rc2
+        b.optString("saver_line").takeIf { it in SAVER_LINES }?.let { e.putString("live_saver_line", it) }  // ab 3.4.5 (HP-155)
         // ab 3.3.5b2: Tippen auf Musik; ab 3.3.6b1 auch Wetter und beliebige Karte (card + <art>_card)
         for (k in TAP_KINDS) {
             b.optString("${k}_tap").takeIf { it in TapOpen.MODES }?.let { e.putString("${k}_tap", it) }
@@ -620,13 +661,7 @@ object Notifications {
         val a = host ?: return false
         if (!a.panelReady) return false
         val d = data(n)
-        val content = when (val c = d.opt("card")) {
-            is JSONObject -> c
-            is org.json.JSONArray -> if (c.length() == 1 && c.opt(0) is JSONObject) c.getJSONObject(0)
-                else JSONObject().put("type", "vertical-stack").put("cards", c)
-            is String -> runCatching { JSONObject(c) }.getOrNull()
-            else -> null
-        } ?: return false
+        val content = cardOf(d) ?: return false
         val title = n.optString("title").ifEmpty { null }
         val tag = n.optString("tag")
         return runCatching {
@@ -638,6 +673,26 @@ object Notifications {
             true
         }
             .onFailure { AppLog.add("Mitteilung: Karte nicht darstellbar (${it.message})") }.getOrDefault(false)
+    }
+
+    /**
+     * Karte aus data.card: Objekt, Liste (vertical-stack) oder Text – JSON oder ab 3.4.5 (#84) nur der Kartentyp
+     * („tile“, „custom:mushroom-light-card“). Fehlt der Karte die Entität, kommt data.entity_id hinein; so reicht
+     * `card: tile` + `entity_id`, um die Entität in diesem Kartentyp zu öffnen.
+     */
+    internal fun cardOf(d: JSONObject): JSONObject? {
+        val c = when (val c = d.opt("card")) {
+            is JSONObject -> JSONObject(c.toString())
+            is org.json.JSONArray -> if (c.length() == 1 && c.opt(0) is JSONObject) JSONObject(c.getJSONObject(0).toString())
+                else return JSONObject().put("type", "vertical-stack").put("cards", c)
+            is String -> c.trim().let { t -> if (t.startsWith("{")) runCatching { JSONObject(t) }.getOrNull()
+                else t.takeIf { it.isNotEmpty() && !it.contains(' ') }?.let { JSONObject().put("type", it) } }
+            else -> null
+        } ?: return null
+        if (c.optString("type").isEmpty()) return null
+        val ent = entOf(d)
+        if (ent != null && !c.has("entity") && !c.has("entities")) c.put("entity", ent)
+        return c
     }
 
     /** clickAction/uri: Pfad im Dashboard, entityId:<id> (ab 2.05: Ansicht mit der Entität + Mehr-Infos, sonst Pop-up) oder #pop-up. */
@@ -721,7 +776,7 @@ object Notifications {
      * Mitteilungsfarbe leuchtend. Tippen: Details der Bezugs-Entität (entity_id) als Pop-up, ohne Entität die Aktivität
      * wieder aufklappen. data.badge_text kürzt den Text, siehe [badgeText].
      */
-    private fun dynBadge(a: MainActivity, n: JSONObject, inSaver: Boolean = false): View {
+    private fun dynBadge(a: MainActivity, n: JSONObject, inSaver: Boolean = false, compact: Boolean = false): View {
         val d = data(n)
         val col = accent(d)
         val tag = n.optString("tag")
@@ -738,7 +793,7 @@ object Notifications {
         val label = TextView(a).apply { haFont("m", 12f); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         pill.addView(label, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = a.dpi(8) })
         fun bindText() {
-            val t = badgeText(n)
+            val t = if (compact) "" else badgeText(n)
             if (label.tag == t) return
             label.tag = t; label.text = t
             label.visibility = if (t.isEmpty()) View.GONE else View.VISIBLE
@@ -769,8 +824,9 @@ object Notifications {
         pill.isClickable = true
         fun open() { if (asBadge(tag)) expanded.add(tag) else collapsed.remove(tag); refresh() }
         val entFirst = badgeTap() == "entity"
-        pill.setOnClickListener { if (ent != null && entFirst) detailPopup(n, ent) else open() }
-        pill.setOnLongClickListener { if (ent != null && !entFirst) detailPopup(n, ent) else open(); true }
+        val detail = hasDetail(n, ent)
+        pill.setOnClickListener { if (detail && entFirst) detailPopup(n, ent) else open() }
+        pill.setOnLongClickListener { if (detail && !entFirst) detailPopup(n, ent) else open(); true }
         return pill
     }
 
