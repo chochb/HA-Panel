@@ -758,7 +758,10 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         // ab 3.3.6rc4: Inhalt (Titel/Künstler/Album/App) und Cover wie in der Schoner-Karte „Wiedergabe“
         val mc = cfg.optJSONArray("media_content")?.let { j -> (0 until j.length()).map { j.optString(it) } }?.toSet() ?: setOf("title", "artist")
         m.background(cfg.optString("music_bg", "cover"), cfg.optInt("music_glass", 40), cfg.optBoolean("music_no_cover_photo"), cfg.optInt("music_photo_tint", 0))
+        m.sourceStyle(cfg.optString("music_source_pos", "bottom_start"), cfg.optBoolean("music_source_edge", false), cfg.optString("music_source_style", "badge"))
         m.bind(id, st, mc, cfg.optBoolean("media_cover", true), cfg.optBoolean("music_source", false)) { eid, key -> a.panel.call(SaverMusic.service(key), JSONObject().put("entity_id", eid)) }
+        // ab 3.4.5b7: Album oder Playlist? Einmal je Titel die Warteschlange fragen, danach Pille neu
+        if (cfg.optBoolean("music_source", false)) SaverMusic.checkQueue(a.panel.client, id, st.attrs) { root?.post { if (music === m) updateMusic(a) } }
         // ab 3.3.6rc4: eigene Uhrzeit für jede Uhr-Art (analog/gezeichnet hatten keinen Text → Kopf ohne Uhr)
         val tz = android.icu.util.TimeZone.getTimeZone(HaTime.zone().id)
         val h12 = use12h()

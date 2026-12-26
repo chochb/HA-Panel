@@ -128,7 +128,7 @@ class MainActivity : Activity(), HaClient.Listener {
         Screen.saverGesture = { kind -> Saver.gesture(kind) }
         Screen.saverGesturesOn = { Saver.gesturesOn() }
         Screen.saverDoubleOn = { Saver.doubleOn() }
-        Screen.onSaverTap = { id -> MoreInfo.armFromSaver(); handler.postDelayed({ if (Notifications.isLiveTarget(id)) Notifications.tapFromSaver(id) else if (panelReady && id.startsWith(Saver.SOURCE)) id.removePrefix(Saver.SOURCE).let { eid -> MediaExtras.browse(panel, eid, SaverMusic.browseStart(panel.state(eid)?.attrs)) } else if (panelReady && id.startsWith("agenda:")) Saver.agendaTap(this, id) else if (panelReady && !TapOpen.open(this, id)) MoreInfo.show(panel, id) }, 150) }
+        Screen.onSaverTap = { id -> MoreInfo.armFromSaver(); handler.postDelayed({ if (Notifications.isLiveTarget(id)) Notifications.tapFromSaver(id) else if (panelReady && id.startsWith(Saver.SOURCE)) id.removePrefix(Saver.SOURCE).let { eid -> MediaExtras.browse(panel, eid, panel.state(eid)?.attrs.let { at -> SaverMusic.browseStart(at, SaverMusic.queueInfo(eid, at), SaverMusic.playlistOf(eid, at)) }) } else if (panelReady && id.startsWith("agenda:")) Saver.agendaTap(this, id) else if (panelReady && !TapOpen.open(this, id)) MoreInfo.show(panel, id) }, 150) }
         Screen.onChange = { handler.removeCallbacks(reportScreen); handler.postDelayed(reportScreen, 300); handler.post { SettingsUi.update() } }
         // ab 1.57 (HP-039/HP-040): Sensoren, Relais, Tasten/Eingang
         Hardware.onChange = { handler.removeCallbacks(reportHw); handler.postDelayed(reportHw, 300) }

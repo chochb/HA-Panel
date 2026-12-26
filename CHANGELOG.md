@@ -3,6 +3,15 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.5b7
+
+Beta. Works with integration 3.1.2 and later; the new settings need integration 3.2.5b2.
+
+### Improvements
+
+- **Radio, playlist, album at the cover** (Now playing screensaver): a tap opens exactly what is playing – radio stations, the **playing playlist with its tracks** or the **album** with its tracks. Albums open directly by their ID (before, the app loaded all albums and searched by name, which was slow and often ended in the full list). Music Assistant does not pass the playlist of a track to Home Assistant; the app reads it from the queue via the **HOMEii Flow Engine** (if installed) and then shows the playlist's name. Without the engine a tap opens the list of all playlists.
+- **Show as badge or mini cover**: the source can be a badge (icon and name) or a mini cover with the picture of the station, playlist or album. **Position** at the cover: top or bottom, left, center or right; optionally **on the edge** (centered on the cover's top or bottom edge).
+
 ## 3.4.5b6
 
 Beta. Works with integration 3.1.2 and later; the new settings need integration 3.2.5b1.

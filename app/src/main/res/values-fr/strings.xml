@@ -113,6 +113,8 @@
     <string name="mi_vac_locate">Localiser</string>
     <string name="mi_vac_spot">Nettoyer une zone</string>
     <string name="browse_media">Parcourir les médias</string>
+    <string name="source_playlists">Playlists</string>
+    <string name="browse_finding_playlist">Recherche de la playlist en cours…</string>
     <string name="join_media">Enceintes</string>
     <string name="join_title">Grouper les enceintes</string>
     <string name="browse_empty">Aucun élément</string>

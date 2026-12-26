@@ -129,6 +129,8 @@
     <string name="mi_vac_locate">Nájsť</string>
     <string name="mi_vac_spot">Čistiť miesto</string>
     <string name="browse_media">Prehľadávať médiá</string>
+    <string name="source_playlists">Playlisty</string>
+    <string name="browse_finding_playlist">Hľadá sa prehrávaný playlist…</string>
     <string name="join_media">Reproduktory</string>
     <string name="join_title">Zoskupiť reproduktory</string>
     <string name="browse_empty">Žiadne položky</string>

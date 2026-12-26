@@ -70,6 +70,7 @@ object MediaExtras {
         val ctx = p.act
         val stack = ArrayList<Pair<String?, String?>>()     // (media_content_id, media_content_type)
         var openTitle = start?.open                          // ab 3.4.5b5: diesen Eintrag der Startebene gleich öffnen
+        var findTrack = start?.find                          // ab 3.4.5b7: laufende Playlist über die Herkunft öffnen
         // wie dialog-media-player-browse: ha-dialog, Titel = aktuelle Ebene, Zurück-Pfeil statt Schließen in Unterebenen
         val d = HaDialog(ctx, I18n.s(R.string.browse_media), heightFraction = 0.8f)
         val title = d.titleView
@@ -90,6 +91,19 @@ object MediaExtras {
                     list.removeAllViews()
                     title.text = r?.optString("title").orEmpty().ifEmpty { I18n.s(R.string.browse_media) }
                     val ch = r?.optJSONArray("children") ?: JSONArray()
+                    findTrack?.let { _ ->
+                        findTrack = null
+                        val pls = (0 until ch.length()).mapNotNull { ch.optJSONObject(it) }.filter { it.optBoolean("can_expand") }
+                        if (ok && pls.isNotEmpty()) {
+                            list.removeAllViews()
+                            list.addView(TextView(ctx).apply { text = I18n.s(R.string.browse_finding_playlist); setTextColor(C.DIM); setPadding(ctx.dpi(24), ctx.dpi(16), 0, ctx.dpi(16)) })
+                            // Herkunft von Music Assistant (nur über die HOMEii Flow Engine); ohne sie bleibt der Ordner Playlists
+                            SaverMusic.fetchOrigin(p.client, id, p.state(id)?.attrs) { origin ->
+                                list.post { if (origin != null) { stack += origin.id to origin.type; load() } else show(ok, msg) }
+                            }
+                            return@post
+                        }
+                    }
                     openTitle?.let { want ->
                         openTitle = null
                         // Music Assistant nennt Alben „Künstler - Album“: genauer Treffer zuerst, sonst Endung

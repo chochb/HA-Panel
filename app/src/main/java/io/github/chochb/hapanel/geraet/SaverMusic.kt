@@ -68,6 +68,20 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
     }
     private val sourceIcon = button(minDim * 0.04f, "mdi:radio")
     private val sourceText = text(minDim * 0.036f, Color.WHITE).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+    // ab 3.4.5b7: Mini-Cover statt Pille (Bild des Senders/Albums), Position frei, optional auf dem Rand des Covers
+    private val sourceImg = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; visibility = GONE; clipToOutline = true
+        outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, minDim * 0.015f) } } }
+    private var sourceImgUrl: String? = null
+    private var sourcePos = "bottom_start"
+    private var sourceEdge = false
+    private var sourceCover = false
+    /** ab 3.4.5b7: Lage und Art der Quelle am Cover (music_source_pos / music_source_edge / music_source_style). */
+    fun sourceStyle(pos: String, edge: Boolean, style: String) {
+        val p = pos.takeIf { it in POSITIONS } ?: "bottom_start"
+        val c = style == "cover"
+        if (p == sourcePos && edge == sourceEdge && c == sourceCover) return
+        sourcePos = p; sourceEdge = edge; sourceCover = c; requestLayout()
+    }
     /** ab 3.4.5 (HP-155): Unterkante der oberen Uhr-/Wetterzeile (Bildschirm-y, ohne Ausweichen), null = keine oben. */
     var onHeader: ((Int?) -> Unit)? = null
     private var lastHeader: Int? = -1
@@ -86,8 +100,8 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
         }
         coverBox.elevation = minDim * 0.02f
         coverBox.addView(coverOld, LayoutParams(-1, -1)); coverBox.addView(cover, LayoutParams(-1, -1))
+        source.addView(sourceImg, LinearLayout.LayoutParams((minDim * 0.13f).toInt(), (minDim * 0.13f).toInt()))
         source.addView(sourceIcon); source.addView(sourceText, LinearLayout.LayoutParams(-2, -2).apply { marginStart = (minDim * 0.015f).toInt() })
-        coverBox.addView(source, LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply { val m = (minDim * 0.02f).toInt(); setMargins(m, m, m, m) })
         Probe.mark(source, "music.source")
         info = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = if (land) Gravity.START else Gravity.CENTER_HORIZONTAL }
         for (t in listOf(title, artist, album, app)) { t.maxLines = 2; t.ellipsize = android.text.TextUtils.TruncateAt.END; if (!land) t.gravity = Gravity.CENTER }
@@ -116,6 +130,9 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
                 else LinearLayout.LayoutParams(-1, -2).apply { topMargin = pad })
         }
         addView(box, LayoutParams(-1, -1))
+        // ab 3.4.5b7: Quelle liegt über dem Cover (nicht darin), damit sie auch halb auf dem Rand stehen kann; Lage in onLayout
+        source.elevation = minDim * 0.03f
+        addView(source, LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
         for (t in listOf(clock, weather)) { t.maxLines = 1; t.ellipsize = android.text.TextUtils.TruncateAt.END }
         for (k in POSITIONS) {
             val v = k.startsWith("top"); val h = k.substringAfter('_')
@@ -198,8 +215,24 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
+        placeSource()
         if (changed && (badges != null || inset != 0)) { removeCallbacks(avoidNow); post(avoidNow) }
         reportHeader()
+    }
+
+    /** ab 3.4.5b7: Quelle an [sourcePos] des Covers – innen mit Abstand oder mittig auf dem oberen/unteren Rand. */
+    private fun placeSource() {
+        if (source.visibility != VISIBLE) return
+        if (coverBox.visibility != VISIBLE || coverBox.width == 0) { source.alpha = 0f; return }
+        source.alpha = 1f
+        val m = minDim * 0.02f
+        val cl = box.left + coverBox.left + coverBox.translationX; val ct = box.top + coverBox.top + coverBox.translationY
+        val cw = coverBox.width.toFloat(); val ch = coverBox.height.toFloat()
+        val sw = source.width.toFloat(); val sh = source.height.toFloat()
+        val x = when { sourcePos.endsWith("start") -> cl + m; sourcePos.endsWith("end") -> cl + cw - sw - m; else -> cl + (cw - sw) / 2 }
+        val top = sourcePos.startsWith("top")
+        val y = if (sourceEdge) (if (top) ct - sh / 2 else ct + ch - sh / 2) else (if (top) ct + m else ct + ch - sh - m)
+        source.translationX = x; source.translationY = y
     }
 
     /** Unterkante der Uhr-/Wetterzeile oben melden (nur bei Änderung), für „Badges unter der Uhr“. */
@@ -321,9 +354,21 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
         app.put(if ("app" in content) attr("app_name").ifEmpty { attr("source") } else "")
         for (t in listOf(title, artist, album, app)) t.visibility = if (t.text.isNullOrEmpty()) GONE else VISIBLE
         // ab 3.4.5 (HP-155): Quelle (Radiosender/Playlist) als Pille am Cover
-        val src = if (showSource) sourceOf(at) else null
+        val pl = if (showSource) playlistOf(id, at) else null
+        val src = if (showSource) sourceOf(at, albumKnown(id, at), pl?.title?.takeIf { it.isNotEmpty() }, pl?.type == "album") else null
+        val img = if (sourceCover && src != null) queueImage(id, at) ?: at.optString("entity_picture_local").ifEmpty { at.optString("entity_picture") }.takeIf { it.isNotEmpty() && it != "null" && sourceOfPlaylist(at) } else null
         if (src == null) source.visibility = GONE else {
+            val was = source.visibility == VISIBLE
             source.visibility = VISIBLE; sourceText.put(src.second); sourceIcon.put(Mdi.glyph(src.first) ?: "")
+            // Mini-Cover: nur Bild, ohne Bild bleibt die Pille
+            val asImg = img != null
+            sourceImg.visibility = if (asImg) VISIBLE else GONE
+            sourceIcon.visibility = if (asImg) GONE else VISIBLE; sourceText.visibility = if (asImg) GONE else VISIBLE
+            val p = (minDim * 0.018f).toInt()
+            if (asImg) source.setPadding(p / 2, p / 2, p / 2, p / 2) else source.setPadding(p * 2, p, p * 2, p)
+            (source.background as? GradientDrawable)?.cornerRadius = if (asImg) minDim * 0.022f else minDim
+            if (asImg && img != sourceImgUrl) { sourceImgUrl = img; Images.load(img, sourceImg, (minDim * 0.13f).toInt()) }
+            if (!was) post { placeSource() }
         }
         playing = st.state == "playing"
         play.put(Mdi.glyph(if (playing) "mdi:pause-circle" else "mdi:play-circle") ?: "")
@@ -434,7 +479,11 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
     }
 
     /** Wohin „Medien durchsuchen“ beim Tippen auf die Pille springt: Ebene (media_content_id, -type) und optional ein Eintrag darin (Titel), der gleich geöffnet wird. */
-    data class BrowseStart(val id: String, val type: String, val open: String? = null, val artist: String? = null)
+    /** ab 3.4.5b7: Warteschlange des laufenden Titels/Senders (music_assistant.get_queue). */
+    data class QueueInfo(val album: Boolean, val albumUri: String?, val image: String?, val current: String?, val next: String?, val queueId: String? = null, val items: Int = 0)
+    /** ab 3.4.5b7: Herkunft der Warteschlange (Playlist oder Album aus Music Assistant). */
+    data class PlaylistHit(val id: String, val type: String, val title: String, val thumb: String?, val tracks: List<String>)
+    data class BrowseStart(val id: String, val type: String, val open: String? = null, val artist: String? = null, val find: String? = null, val next: String? = null)
 
     companion object {
         /** ab 3.3.8b2: läuft eine der [apps] (Groß-/Kleinschreibung egal) laut app_name, source oder app_id? Leer = ja. */
@@ -445,15 +494,21 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
             return have.any { it in want }
         }
         /** ab 3.4.5 (HP-155): Quelle der Wiedergabe – Radiosender (media_channel) oder Playlist (media_playlist), sonst null. */
-        fun sourceOf(at: JSONObject): Pair<String, String>? {
+        fun sourceOf(at: JSONObject, album: Boolean? = null, playlist: String? = null, playlistIsAlbum: Boolean = false): Pair<String, String>? {
             fun attr(k: String) = at.optString(k).trim().takeIf { it.isNotEmpty() && it != "null" }
             attr("media_channel")?.let { return "mdi:radio" to it }
             attr("media_playlist")?.let { return "mdi:playlist-music" to it }
             // ab 3.4.5b2: Music Assistant setzt kein media_channel – Radiosender stehen als library://radio/… bzw. …://radio/…, der Sendername in media_album_name
             val cid = attr("media_content_id").orEmpty()
             if (Regex("^[a-z_]+://radio/").containsMatchIn(cid)) (attr("media_album_name") ?: attr("media_artist"))?.let { return "mdi:radio" to it }
-            // ab 3.4.5b5: Music-Assistant-Titel aus einem Album – das Album als Pille (Tippen öffnet das Album)
-            if (Regex("^[a-z_]+://track/").containsMatchIn(cid)) attr("media_album_name")?.let { return "mdi:album" to it }
+            // ab 3.4.5b5: Music-Assistant-Titel – ab b7 entscheidet die Warteschlange ([album]): Album → Album-Pille, erkannte
+            // Playlist ([playlist]) → ihr Name, sonst (Playlist noch nicht gesucht, Mix) „Playlists“. Solange unbekannt (null) keine Pille.
+            if (Regex("^[a-z_]+://track/").containsMatchIn(cid)) return when {
+                playlist != null -> (if (playlistIsAlbum) "mdi:album" else "mdi:playlist-music") to playlist
+                album == null -> null
+                album -> attr("media_album_name")?.let { "mdi:album" to it } ?: ("mdi:playlist-music" to I18n.s(R.string.source_playlists))
+                else -> "mdi:playlist-music" to I18n.s(R.string.source_playlists)
+            }
             return null
         }
 
@@ -463,17 +518,120 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
             return t.equals(album, true) || (artist != null && t.equals("$artist - $album", true)) || t.endsWith(" - $album", true)
         }
 
-        /** ab 3.4.5b5: Music Assistant – Radio → Radiosender, Playlist → Playlists, Album → das Album; sonst null (Wurzel). */
-        fun browseStart(at: JSONObject?): BrowseStart? {
+        /** Titel wie Music Assistant ihn in Listen und der Warteschlange nennt: „Künstler - Titel“. */
+        fun trackName(at: JSONObject?): String? {
+            at ?: return null
+            fun attr(k: String) = at.optString(k).trim().takeIf { it.isNotEmpty() && it != "null" }
+            val t = attr("media_title") ?: return null
+            return attr("media_artist")?.let { "$it - $t" } ?: t
+        }
+
+        /** ab 3.4.5b5: Music Assistant – Radio → Radiosender, Playlist → die Playlist bzw. Playlists, Album → das Album; sonst null (Wurzel). */
+        fun browseStart(at: JSONObject?, q: QueueInfo? = null, pl: PlaylistHit? = null): BrowseStart? {
             at ?: return null
             fun attr(k: String) = at.optString(k).trim().takeIf { it.isNotEmpty() && it != "null" }
             val cid = attr("media_content_id").orEmpty()
             if (!Regex("^[a-z_]+://").containsMatchIn(cid) && attr("app_id") != "music_assistant") return null
+            val track = Regex("^[a-z_]+://track/").containsMatchIn(cid)
             return when {
                 Regex("^[a-z_]+://radio/").containsMatchIn(cid) -> BrowseStart("radio", "music_assistant")
                 Regex("^[a-z_]+://playlist/").containsMatchIn(cid) || attr("media_playlist") != null -> BrowseStart("playlists", "playlist")
-                Regex("^[a-z_]+://track/").containsMatchIn(cid) && attr("media_album_name") != null -> BrowseStart("albums", "album", attr("media_album_name"), attr("media_artist"))
+                // ab 3.4.5b7: Album direkt über seine ID aus der Warteschlange (vorher Suche nach Namen in allen Alben)
+                track && pl != null -> BrowseStart(pl.id, pl.type)   // Herkunft von Music Assistant
+                track && q?.album == true && q.albumUri != null -> BrowseStart(q.albumUri, "album")
+                track && q?.album == true && attr("media_album_name") != null -> BrowseStart("albums", "album", attr("media_album_name"), attr("media_artist"))
+                // Titel aus einer Playlist (HA meldet sie nicht): Playlists öffnen, die laufende über die Herkunft (HOMEii Flow Engine) suchen
+                track -> BrowseStart("playlists", "playlist", find = q?.current ?: trackName(at), next = q?.next)
                 else -> null
+            }
+        }
+
+
+        /** Läuft ein ganzes Album? Nächster Titel aus demselben Album → Album, sonst Playlist/nicht erkennbar. */
+        fun isAlbumQueue(q: JSONObject?): Boolean {
+            fun albumUri(k: String) = q?.optJSONObject(k)?.optJSONObject("media_item")?.optJSONObject("album")?.optString("uri").orEmpty()
+            val cur = albumUri("current_item")
+            return cur.isNotEmpty() && cur == albumUri("next_item")
+        }
+        /** Bild für das Mini-Cover aus der Warteschlange: Radiosender selbst, bei Album-Titeln das Album. */
+        fun queueImageOf(q: JSONObject?): String? {
+            val mi = q?.optJSONObject("current_item")?.optJSONObject("media_item") ?: return null
+            fun img(o: JSONObject?) = o?.optString("image")?.takeIf { it.isNotEmpty() && it != "null" }
+            return if (mi.optString("media_type") == "radio") img(mi) else img(mi.optJSONObject("album"))
+        }
+        fun queueInfoOf(q: JSONObject?): QueueInfo {
+            fun name(k: String) = q?.optJSONObject(k)?.optString("name")?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
+            val uri = q?.optJSONObject("current_item")?.optJSONObject("media_item")?.optJSONObject("album")?.optString("uri")?.takeIf { it.isNotEmpty() && it != "null" }
+            return QueueInfo(isAlbumQueue(q), uri, queueImageOf(q), name("current_item"), name("next_item"), q?.optString("queue_id")?.takeIf { it.isNotEmpty() }, q?.optInt("items", 0) ?: 0)
+        }
+        private val queues = java.util.concurrent.ConcurrentHashMap<String, QueueInfo>()        // "Player|ID" → Warteschlange
+        private val queuePending = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+        /** Titel oder Radiosender von Music Assistant – dafür lohnt die Warteschlange. */
+        private fun queueKey(eid: String, at: JSONObject?): String? {
+            val cid = at?.optString("media_content_id").orEmpty()
+            return if (Regex("^[a-z_]+://(track|radio)/").containsMatchIn(cid)) "$eid|$cid" else null
+        }
+        fun queueInfo(eid: String, at: JSONObject?): QueueInfo? = queueKey(eid, at)?.let { queues[it] }
+        /** Bekanntes Ergebnis der Warteschlange für den laufenden Titel (Album ja/nein), sonst null. */
+        fun albumKnown(eid: String, at: JSONObject?): Boolean? =
+            if (Regex("^[a-z_]+://track/").containsMatchIn(at?.optString("media_content_id").orEmpty())) queueInfo(eid, at)?.album else null
+        /**
+         * ab 3.4.5b7: Herkunft der Warteschlange (Playlist/Album, aus dem sie gestartet wurde). Music Assistant kennt sie
+         * (QueueItem.origin.container), HA gibt sie nicht weiter – die HOMEii Flow Engine schon (homeii_flow/queue/get).
+         * Gilt, solange Warteschlange und Anzahl der Titel gleich bleiben.
+         */
+        private data class Origin(val queueId: String?, val items: Int, val hit: PlaylistHit)
+        private val origins = java.util.concurrent.ConcurrentHashMap<String, Origin>()
+        @Volatile private var engineMissing = false
+        /** Herkunft aus der Antwort von homeii_flow/queue/get (current_item.origin.container), nur Playlist/Album. */
+        fun originOf(r: JSONObject?): PlaylistHit? {
+            val q = r?.optJSONObject("normalized") ?: r
+            val c = q?.optJSONObject("current_item")?.optJSONObject("origin")?.optJSONObject("container") ?: return null
+            val type = c.optString("media_type")
+            val uri = c.optString("uri").takeIf { it.isNotEmpty() && it != "null" } ?: return null
+            if (type != "playlist" && type != "album") return null
+            val img = c.optString("homeii_artwork_url").ifEmpty { c.optJSONObject("image")?.optString("homeii_artwork_url").orEmpty() }.takeIf { it.isNotEmpty() && it != "null" }
+            return PlaylistHit(uri, type, c.optString("name").trim(), img, emptyList())
+        }
+        /** Bekannte Herkunft für den laufenden Titel (gleiche Warteschlange), sonst null. */
+        fun originKnown(eid: String, at: JSONObject?): PlaylistHit? {
+            val o = origins[eid] ?: return null
+            val q = queueInfo(eid, at) ?: return null
+            return o.hit.takeIf { o.queueId == q.queueId && o.items == q.items }
+        }
+        /** Fragt die HOMEii Flow Engine nach der Herkunft; ohne Engine einmal merken und nicht wieder fragen. */
+        fun fetchOrigin(c: HaClient?, eid: String, at: JSONObject?, done: (PlaylistHit?) -> Unit) {
+            if (c == null || !c.ready || engineMissing) { done(null); return }
+            val q = queueInfo(eid, at)
+            c.request(JSONObject().put("type", "homeii_flow/queue/get").put("entity_id", eid)) { ok, msg ->
+                if (!ok) { if (msg.optJSONObject("error")?.optString("code") == "unknown_command") engineMissing = true; done(null); return@request }
+                val hit = originOf(msg.optJSONObject("result"))
+                if (hit != null) origins[eid] = Origin(q?.queueId, q?.items ?: 0, hit)
+                done(hit)
+            }
+        }
+        /** Herkunft (Playlist/Album) des laufenden Titels, wenn bekannt. */
+        fun playlistOf(eid: String, at: JSONObject?): PlaylistHit? = originKnown(eid, at)
+        /** Läuft eine Playlist, die der Player selbst meldet? Dann zeigt das Mini-Cover das Bild des Players. */
+        fun sourceOfPlaylist(at: JSONObject): Boolean = at.optString("media_playlist").let { it.isNotEmpty() && it != "null" } ||
+            Regex("^[a-z_]+://playlist/").containsMatchIn(at.optString("media_content_id"))
+        /** Bild für das Mini-Cover: gefundene Playlist, sonst Sender/Album aus der Warteschlange. */
+        fun queueImage(eid: String, at: JSONObject?): String? = playlistOf(eid, at)?.thumb ?: queueInfo(eid, at)?.image
+        /** Fragt die Warteschlange einmal je Titel/Sender ab; [done] läuft nach der Antwort (Pille neu zeichnen). */
+        fun checkQueue(c: HaClient?, eid: String, at: JSONObject?, done: () -> Unit) {
+            val key = queueKey(eid, at) ?: return
+            if (c == null || !c.ready || queues.containsKey(key) || !queuePending.add(key)) return
+            c.request(JSONObject().put("type", "call_service").put("domain", "music_assistant").put("service", "get_queue")
+                .put("service_data", JSONObject()).put("target", JSONObject().put("entity_id", eid)).put("return_response", true)) { ok, msg ->
+                queuePending.remove(key)
+                if (queues.size > 64) queues.clear()
+                val info = if (ok) queueInfoOf(msg.optJSONObject("result")?.optJSONObject("response")?.optJSONObject(eid)) else QueueInfo(false, null, null, null, null)
+                queues[key] = info
+                // Herkunft (Playlist/Album) von der HOMEii Flow Engine – sie liefert alle Titel mit, daher nur bei kleinen Warteschlangen
+                // vorab; größere erst beim Tippen. Neue Warteschlange oder andere Anzahl → neu fragen.
+                val o = origins[eid]
+                if (Regex("^[a-z_]+://track/").containsMatchIn(at?.optString("media_content_id").orEmpty()) && info.items in 1..100 &&
+                    (o == null || o.queueId != info.queueId || o.items != info.items)) fetchOrigin(c, eid, at) { done() } else done()
             }
         }
         val POSITIONS = listOf("top_start", "top_center", "top_end", "bottom_start", "bottom_center", "bottom_end")

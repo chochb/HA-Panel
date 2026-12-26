@@ -117,6 +117,8 @@
     <string name="mi_vac_locate">"Localizza"</string>
     <string name="mi_vac_spot">"Pulisci zona"</string>
     <string name="browse_media">"Sfoglia contenuti multimediali"</string>
+    <string name="source_playlists">Playlist</string>
+    <string name="browse_finding_playlist">"Ricerca della playlist in riproduzione…"</string>
     <string name="join_media">"Altoparlanti"</string>
     <string name="join_title">"Raggruppa altoparlanti"</string>
     <string name="browse_empty">"Nessun elemento"</string>

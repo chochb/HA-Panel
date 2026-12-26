@@ -117,6 +117,8 @@
     <string name="mi_vac_locate">"Lokaliseren"</string>
     <string name="mi_vac_spot">"Plek reinigen"</string>
     <string name="browse_media">"Media bladeren"</string>
+    <string name="source_playlists">"Afspeellijsten"</string>
+    <string name="browse_finding_playlist">"Afspeellijst wordt gezocht…"</string>
     <string name="join_media">"Speakers"</string>
     <string name="join_title">"Speakers groeperen"</string>
     <string name="browse_empty">"Geen items"</string>

@@ -116,6 +116,8 @@
     <string name="mi_vac_locate">Lokalisieren</string>
     <string name="mi_vac_spot">Fleck reinigen</string>
     <string name="browse_media">Medien durchsuchen</string>
+    <string name="source_playlists">Playlists</string>
+    <string name="browse_finding_playlist">Laufende Playlist wird gesucht…</string>
     <string name="join_media">Lautsprecher</string>
     <string name="join_title">Lautsprecher gruppieren</string>
     <string name="browse_empty">Keine Einträge</string>
