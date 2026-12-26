@@ -10,7 +10,7 @@
 
 ![Diashow: natives Dashboard, Themes, Live-Aktivitäten, Pop-ups, Bildschirmschoner, M3 Cards, Einstellungen in Home Assistant und am Display](https://raw.githubusercontent.com/chochb/HA-Panel-Integration/main/docs/images/gallery-de.webp)
 
-HA Panel zeichnet dein Lovelace-Dashboard nativ in Android-Views: kein WebView, kein Browser, schnell auch auf
+HA Panel zeichnet dein Lovelace-Dashboard nativ in Android-Views: kein WebView (nur für einzelne Karten, wenn du es einschaltest), kein Browser, schnell auch auf
 kleinen, langsamen Panels. Die Original-App des Geräts bleibt installiert, du kannst jederzeit zurückwechseln. Die
 App wird von der Home-Assistant-Integration [HA-Panel-Integration](https://github.com/chochb/HA-Panel-Integration)
 installiert, eingerichtet und aktualisiert; diese APK installierst du nicht von Hand.
@@ -32,10 +32,10 @@ Shelly Wall Display (X1, X1i, X2, X2i, XL) und Sonoff NSPanel Pro (Gen1 und Gen2
 - Lovelace nativ: Abschnitte, Masonry, Kacheln mit Features, Badges, Bedingungen, Detaildialoge, Live-Kamera,
   Karten, Energie und Statistik; HA-Themes hell oder dunkel; Wischen zwischen Ansichten.
 - Automatische Dashboards (Übersicht, Bereiche, simon42, Grafit) und Custom Cards: Mushroom, Bubble Card,
-  button-card, alle 65 M3 Cards, card_mod und mehr · [alle Karten](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Cards.de.md).
-- Bildschirmschoner mit Uhr, Fotos und Wetter hinter Glas; Bildschirmzustände als HA-Entitäten.
+  button-card, alle 65 M3 Cards, card_mod, UIX Forge und mehr; iframe-Karten und optional nicht unterstützte Karten im Web · [alle Karten](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Cards.de.md).
+- Bildschirmschoner mit Uhr, Fotos, Wetter hinter Glas und Terminen & To-dos; Bildschirmzustände als HA-Entitäten.
 - Mitteilungen im Companion-App-Format, Live-Aktivitäten, Live-Badges, Anwesenheit.
-- Thermostat, das auch ohne HA weiterregelt, Sprachassistent mit Aktivwort am Gerät, Bluetooth-Proxy, Gesten und
+- Thermostat, das auch ohne HA weiterregelt, Sprachassistent mit Aktivwort am Gerät (pausiert in Nicht stören oder Schlafen), Bluetooth-Proxy, Gesten und
   Hardware-Tasten als Ereignisse, Akkuautomatik für Tablets.
 - Einstellungsseite am Display (vom ersten Tab nach rechts wischen), funktioniert ohne HA; 8 Sprachen.
 
