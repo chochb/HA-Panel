@@ -910,9 +910,8 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         if (gridViews.isNotEmpty()) { gridTick.run(); return }
         if (photos.isNotEmpty()) { showPhoto(); return }
         when (source()) {
-            // genau zwei Wetterfotos im Wechsel: jetzt und Tagesvorhersage (ab 18 Uhr: morgen); „bei Wetteränderung“ nur jetzt
-            // ab 2.33b3: Vorhersage-Bild nur mit Schalter forecast_photo (vorher immer mit „Nach Zeit“)
-            "weather" -> { photos += "wx:now"; if (changeTimer() && cfg.optBoolean("forecast_photo", false)) photos += "wx:day"; showPhoto(); return }
+            // ab 3.4.6b3 (HP-156): nur noch das Wetterfoto zum jetzigen Wetter, das Vorhersage-Bild (forecast_photo) ist entfallen
+            "weather" -> { photos += "wx:now"; showPhoto(); return }
             "motif" -> { photos += "mo:"; showPhoto(); return }
             "entities" -> { photos.addAll(photoEntities().map { "ent:$it" }); showPhoto(); return }
         }
@@ -1226,38 +1225,8 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
 
     private fun testPhaseNow(): String? = testPhase?.takeIf { System.currentTimeMillis() < testPhaseUntil }
 
-    /** gewähltes Foto je Platz (now/day) und Suchbegriff: bleibt, bis sich das Wetter ändert */
+    /** gewähltes Foto je Platz und Suchbegriff: bleibt, bis sich das Wetter ändert */
     private val wxChosen = HashMap<String, Pair<String, String>>()
-    private var forecast: Pair<Long, List<JSONObject>>? = null
-
-    /** Tagesvorhersage (weather.get_forecasts, daily), 30 min zwischengespeichert. */
-    private fun daily(a: MainActivity, id: String, cb: (List<JSONObject>) -> Unit) {
-        forecast?.let { if (System.currentTimeMillis() - it.first < 30 * 60_000L) { cb(it.second); return } }
-        val c = a.client ?: run { cb(emptyList()); return }
-        val req = JSONObject().put("type", "call_service").put("domain", "weather").put("service", "get_forecasts")
-            .put("service_data", JSONObject().put("type", "daily")).put("target", JSONObject().put("entity_id", id)).put("return_response", true)
-        if (c.request(req) { ok, msg ->
-                val arr = if (ok) msg.optJSONObject("result")?.optJSONObject("response")?.optJSONObject(id)?.optJSONArray("forecast") else null
-                val list = (0 until (arr?.length() ?: 0)).mapNotNull { arr!!.optJSONObject(it) }
-                if (!ok) AppLog.add("Wettervorhersage: ${msg.optJSONObject("error")?.optString("message")}")
-                handler.post { if (list.isNotEmpty()) forecast = System.currentTimeMillis() to list; cb(list) }
-            } < 0) cb(emptyList())
-    }
-
-    /** Vorhersage für heute bzw. ab 18 Uhr für morgen: (Zustand, „Heute“/„Morgen“). */
-    private fun dayTarget(list: List<JSONObject>): Pair<String?, String> {
-        val cal = java.util.Calendar.getInstance()
-        val evening = cal.get(java.util.Calendar.HOUR_OF_DAY) >= 18
-        if (evening) cal.add(java.util.Calendar.DAY_OF_MONTH, 1)
-        val want = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(cal.time)
-        val hit = list.firstOrNull { f ->
-            HaTime.parse(f.optString("datetime"))?.atZone(java.time.ZoneId.systemDefault())?.toLocalDate()?.toString() == want
-                || f.optString("datetime").startsWith(want)
-        } ?: list.getOrNull(if (evening) 1 else 0)
-        val label = I18n.s(if (evening) R.string.txt_tomorrow else R.string.txt_today_2)
-        return hit?.optString("condition")?.ifEmpty { null } to label
-    }
-
     private fun condName(c: String?) = if (c == null) "" else if (I18n.de) Ha.COND[c] ?: c else c
 
     /** Bilder eines Medienordners (eine Unterordner-Ebene). */
@@ -1425,14 +1394,12 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
             return
         }
         if (item.startsWith("wx:")) {
-            val wid = cfg.optString("weather").ifEmpty { null }
             fun pick(slot: String, real: String?, label: String) {
                 val cond = testNow() ?: real
                 val query = cond ?: "any"
-                // Vorhersage-Tage immer Tag
-                val fine = if (slot != "now") "day" else phaseNow(a, cond)
+                val fine = phaseNow(a, cond)
                 val phase = PhotoPhase.coarse(fine)
-                val night = phase == "night" || (slot == "now" && cond == "clear-night")
+                val night = phase == "night" || cond == "clear-night"
                 // ab 2.32b4: Pixabay und Bildwahl nach feiner Stufe, HA-Panel-Fotos und Animation grob
                 val fp = if (night) "night" else fine
                 caption?.text = listOf(label, condName(cond)).filter { it.isNotEmpty() }.joinToString(" · ")
@@ -1469,10 +1436,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
                     load(url)
                 }
             }
-            if (item == "wx:now") {
-                pick("now", condNow(a), I18n.s(R.string.txt_now))
-            } else if (wid != null) daily(a, wid) { list -> val (cond, label) = dayTarget(list); pick("day", cond, label) }
-            else handler.postDelayed(nextPhoto, 1000)
+            pick("now", condNow(a), I18n.s(R.string.txt_now))
             return
         }
         caption?.visibility = View.GONE
