@@ -247,7 +247,9 @@ object Ha {
 
     /** formatEntityAttributeValue für Zahlen: Zahl im Gebietsschema, Einheit der Wetter-/Klima-Attribute (HA computeAttributeValueDisplay). */
     private fun attrNumber(id: String, st: EntityState, k: String, v: String): String? {
-        v.toDoubleOrNull() ?: return null
+        val num = v.toDoubleOrNull() ?: return null
+        // ab 3.4.5b9 (#86): computeAttributeValueDisplay – media_player volume_level als gerundete Prozent (0.37 → „37 %“)
+        if (k == "volume_level" && domain(id) == "media_player") return "${Math.round(num * 100)} %"
         val unit = when (domain(id)) {
             "weather" -> when (k) {
                 "temperature", "apparent_temperature", "dew_point" -> st.attrs.optString("temperature_unit")
