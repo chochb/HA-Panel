@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.6b1
+
+Beta. Works with integration 3.1.2 and later.
+
+### Improvements
+
+- **Button card** sized like Home Assistant: padding of 4 % of the card width, icon 40 % of the card width (`icon_height` sets the height, at most 40 % of the width), in fixed grid rows at most 80 % of the inner height; name and state in Home Assistant's font sizes. Default grid size like Home Assistant: 6×2 with name or state, 3×1 icon only. Buttons in stacks and wide columns were much flatter before. Layouts with buttons can get taller.
+
 ## 3.4.5
 
 Stable release of 3.4.5b1–3.4.5b9. Works with integration 3.1.2 and later; integration 3.2.5 is recommended (the new screensaver and live badge options are set up there).

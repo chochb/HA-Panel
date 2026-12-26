@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "3.4.6b1", "date": "2026-12-26", "kind": "card", "type": "button", "text": "Button card sized like HA hui-button-card: padding 4 % of width, icon 40 % of width (icon_height = height, max 40 % width), max 80 % of fixed inner height, overflowing text clipped; name --ha-font-size-l, state 0.9rem secondary; grid options 6x2 (min 2x2) with name/state, else 3x1 (min 2x1)."},
     {"version": "3.4.5", "date": "2026-12-26", "kind": "app", "type": "release", "text": "Stable release of 3.4.5b1-3.4.5b9"},
     {"version": "3.4.5b9", "date": "2026-12-26", "kind": "app", "type": "feature", "text": "Now playing screensaver, mini cover: queue image only for radio items (no album image for tracks); playlist image only from the HOMEii origin. Without known playlist -> badge."},
     {"version": "3.4.5b8", "date": "2026-12-26", "kind": "app", "type": "feature", "text": "Now playing screensaver, source at the cover (music_source_style cover): mini cover only for radio/playlist and only when its image differs from the track cover (same Music Assistant imageproxy key or same URL without query = same image); albums always as badge. Player entity_picture is no longer used as mini cover."},
