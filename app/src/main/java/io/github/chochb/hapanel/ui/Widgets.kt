@@ -289,10 +289,15 @@ private val BORDER_STYLES = setOf("solid", "dashed", "dotted", "double", "groove
 fun cardShape(ctx: Context, fill0: Int = C.TILE, border0: Boolean = true, radiusDp: Float? = null): android.graphics.drawable.Drawable {
     val cm = cardMod("ha-card", fill0, border0, Shadows.card())
     // border-radius aus den card-mod-Stilen des Themes (ha-card), wenn der Aufrufer keinen eigenen Radius vorgibt
-    @Suppress("NAME_SHADOWING") val radiusDp = radiusDp ?: ThemeCss.prop("ha-card", "border-radius")?.trim()?.split(Regex("\\s+"))?.firstOrNull()?.let { Theme.len(it) }
-    val fill = cm.fill; val border = cm.border
-    val glass = cm.glass
-    val shadows = cm.shadows
+    // ab 3.4.5b4 (#86): in custom:stack-in-card ohne Hintergrund, Schatten und Radius (Rahmen bleibt wie im Original)
+    val bare = StackInCard.current
+    val dropBg = StackInCard.dropBackground()
+    @Suppress("NAME_SHADOWING") val radiusDp = if (bare?.radius == true) 0f
+        else radiusDp ?: ThemeCss.prop("ha-card", "border-radius")?.trim()?.split(Regex("\\s+"))?.firstOrNull()?.let { Theme.len(it) }
+    val fill = if (dropBg) Color.TRANSPARENT else cm.fill
+    val border = cm.border
+    val glass = cm.glass && !dropBg
+    val shadows = if (bare?.shadow == true) emptyList() else cm.shadows
     val bw = if (border) cm.borderWidth ?: Theme.cardBorderWidth() else 0f
     val bc = cm.borderColor ?: Theme.cardBorderColor()
     // ab 3.2b6 (Int#40): mit card_mod-Animation an ha-card immer CardSurface (Schatten/Rahmen/Fläche animierbar)

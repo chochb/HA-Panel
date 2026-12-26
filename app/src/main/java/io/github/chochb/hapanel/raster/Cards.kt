@@ -64,8 +64,10 @@ object Cards {
         if (CardMod.hasTemplate(card)) {
             val box = android.widget.FrameLayout(p.act)
             var last: String? = null
+            // ab 3.4.5b4 (#86): Neuaufbau später im Rückruf – Regeln einer umgebenden stack-in-card mitnehmen
+            val bare = StackInCard.current
             fun show(c2: JSONObject) {
-                val v = create(c2, p) ?: return
+                val v = StackInCard.with(bare) { create(c2, p) } ?: return
                 box.removeAllViews()
                 box.addView(v, android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT))
             }
