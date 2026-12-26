@@ -3,6 +3,15 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.5b9
+
+Beta. Works with integration 3.1.2 and later.
+
+### Bugfixes
+
+- **Mini cover without a known playlist**: for a Music Assistant track whose playlist is not known (no HOMEii Flow Engine), the mini cover could show the album picture under "Playlists". It now shows the badge; the mini cover takes the picture of the radio station or the playlist only.
+- **Volume in tiles** (`state_content: volume_level`): shown as a rounded percentage like in Home Assistant ("37 %" instead of "0.3675…") (#86).
+
 ## 3.4.5b8
 
 Beta. Works with integration 3.1.2 and later; the hint at the option needs integration 3.2.5b3.

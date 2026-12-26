@@ -554,11 +554,13 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
             val cur = albumUri("current_item")
             return cur.isNotEmpty() && cur == albumUri("next_item")
         }
-        /** Bild für das Mini-Cover aus der Warteschlange: Radiosender selbst, bei Album-Titeln das Album. */
+        /**
+         * Bild für das Mini-Cover aus der Warteschlange: nur der Radiosender selbst. ab 3.4.5b9 kein Albumbild mehr für Titel –
+         * das wäre unter „Playlists“ das falsche Bild; Playlist-Bilder kommen aus der Herkunft (HOMEii Flow Engine).
+         */
         fun queueImageOf(q: JSONObject?): String? {
             val mi = q?.optJSONObject("current_item")?.optJSONObject("media_item") ?: return null
-            fun img(o: JSONObject?) = o?.optString("image")?.takeIf { it.isNotEmpty() && it != "null" }
-            return if (mi.optString("media_type") == "radio") img(mi) else img(mi.optJSONObject("album"))
+            return if (mi.optString("media_type") == "radio") mi.optString("image").takeIf { it.isNotEmpty() && it != "null" } else null
         }
         fun queueInfoOf(q: JSONObject?): QueueInfo {
             fun name(k: String) = q?.optJSONObject(k)?.optString("name")?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
