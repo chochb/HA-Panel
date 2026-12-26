@@ -3,6 +3,22 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.6b3
+
+Beta. Works with integration 3.1.2 and later (setting „Larger touch area“ from integration 3.2.6b1).
+
+### New features
+
+- **Larger touch area around small controls** (HP-157): a tap just next to a small element (chip, badge, button in a tile, navigation bar) now counts as a tap on that element instead of the card behind it. *Normal* (default): at least 48 dp, up to 12 dp around the element; *Large*: at least 64 dp, up to 20 dp; *Off*. A separate button next to it keeps its own tap, swiping and scrolling are unchanged. Per display in the integration (Dashboard › Controls) or on the display's settings page. Diagnosis: `--ez tap_debug true` shows small controls (red) and their touch areas (green).
+
+### Improvements
+
+- **Screensaver weather photos** (HP-156): the forecast photo (today/tomorrow) is gone – weather photos always show the current weather.
+
+### Bugfixes
+
+- **ESPHome voice**: changing a wake word in Home Assistant no longer resets the second wake word to "No wake word"; wake word verification follows the change right away.
+
 ## 3.4.6b2
 
 Beta. Works with integration 3.1.2 and later.
