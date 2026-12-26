@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.5b6
+
+Beta. Works with integration 3.1.2 and later; the new settings need integration 3.2.5b1.
+
+### Improvements
+
+- **Memory report** (#88): if the app's memory keeps growing (memory after cleanup three times the value after start and at least 48 MB more), the display counts on the device which kinds of objects fill it and writes the result to the HA Panel log and to the diagnostics download on the display's device page in Home Assistant. Only class names with counts and sizes are kept – no texts, entities or dashboard content. One comparison report is taken 15 minutes after start. Taking a report pauses the app for 1–3 seconds, only while nobody touches the display, at most every 6 hours.
+
 ## 3.4.5b5
 
 Beta. Works with integration 3.1.2 and later; the new settings need integration 3.2.5b1.

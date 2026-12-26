@@ -53,6 +53,8 @@ object MemCare {
                 val t0 = SystemClock.uptimeMillis()
                 // ab 2.12: Runtime.gc() – System.gc() sammelt unter Android nur nach runFinalization (Befund XL: ms=0, PSS 370 MB)
                 Runtime.getRuntime().gc()
+                // ab 3.4.5b6 (HA-Panel#88): belegter Heap nach der Bereinigung – wächst er stark, Speicherbericht
+                MemReport.afterGc(Runtime.getRuntime().let { it.totalMemory() - it.freeMemory() })
                 // alle 10 Läufe PSS ins Log (Debug.getPss liest smaps, ~50 ms)
                 if (count++ % 10 == 0) Perf.log("mem", "gc=$why ms=${SystemClock.uptimeMillis() - t0} pss=${Debug.getPss() / 1024}MB")
             } catch (_: Throwable) {

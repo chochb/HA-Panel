@@ -499,6 +499,10 @@ class HaClient(
         return id
     }
 
+    /** ab 3.4.5b6 (HA-Panel#88): Größe der Rückruf-Tabellen für den Speicherbericht (Hauptthread). */
+    fun memCounts(): JSONObject = JSONObject().put("callbacks", callbacks.size).put("event_handlers", eventHandlers.size)
+        .put("watch_tokens", watchTokens.size).put("first_waiters", firstWaiters.values.sumOf { it.size }).put("states", states.size)
+
     fun unsubscribe(subId: Int) {
         watchTokens.remove(subId)?.let { id ->
             if (extra.release(id)) { firstWaiters.remove(id); scheduleExtras() }

@@ -24,6 +24,7 @@ object DiagReport {
             .put("crashes", safe { CrashStore.list(ctx) })
             .put("sensors", safe { SensorRing.json() })  // ab 3.1b7
             .put("health", safe { SafeMode.health(ctx) })  // ab 3.3.4b7 (Int#56): sicherer Modus, Kartenfehler
+            .put("memory_reports", safe { MemReport.json(ctx) })  // ab 3.4.5b6 (HA-Panel#88)
             .put("verbose", AppLog.verbose)
             .put("log", org.json.JSONArray(Redact.text(AppLog.tail(LOG_LINES)).split("\n")))
     }

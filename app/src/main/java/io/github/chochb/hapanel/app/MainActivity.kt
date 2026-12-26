@@ -224,6 +224,8 @@ class MainActivity : Activity(), HaClient.Listener {
         if (intent.hasExtra("redraw_probe")) { redrawProbe(intent.getIntExtra("redraw_probe", 5).coerceIn(1, 60)); return }
         intent.getStringExtra("lang")?.let { I18n.force(it.trim()); client?.let { c -> Registry.load(c) { runOnUiThread { if (config != null) render(true) } } }; return }
         if (intent.getBooleanExtra("log", false)) { showLog(); return }
+        // ab 3.4.5b6 (HA-Panel#88): Speicherbericht sofort (adb … --ez mem_report true)
+        if (intent.getBooleanExtra("mem_report", false)) { Thread({ MemReport.take("manuell") }, "MemReport").start(); return }
         // Debug „Vorladen“ schalten (adb … --ez debug true|false)
         if (intent.hasExtra("debug")) { setDebug(intent.getBooleanExtra("debug", false)); return }
         // ab 3.2b1 (HA-Panel#48): Messmodus Aktivwort (--ei voice_bench 1..4, 0 = aus) und Ton vorhören (--es voice_tone chime)
@@ -326,6 +328,15 @@ class MainActivity : Activity(), HaClient.Listener {
         startClient()
         handler.post(ticker)
         MemCare.start()
+        // ab 3.4.5b6 (HA-Panel#88): Speicherbericht – Zähler der Oberfläche
+        MemReport.init(this)
+        MemReport.counters = {
+            val ps = panels()
+            (client?.memCounts() ?: JSONObject())
+                .put("panels", ps.size).put("pages", pages.size)
+                .put("binders", ps.sumOf { it.binderCount }).put("visibility", ps.sumOf { it.visibilityCount }).put("sub_makers", ps.sumOf { it.subMakerCount })
+                .put("popups", Bubble.popups.size)
+        }
         CardAnims.foreground = true  // ab 3.2b6 (Int#40)
     }
 

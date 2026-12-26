@@ -40,6 +40,9 @@ class Panel(val act: MainActivity) : StateSource {
 
     /** Diagnose (HP-059): angemeldete Rückrufe; wächst die Zahl bei gleicher Ansicht, wird nicht abgemeldet. */
     val binderCount: Int get() = binders.values.sumOf { it.size }
+    /** ab 3.4.5b6 (HA-Panel#88): Sichtbarkeitsregeln und Abo-Erzeuger für den Speicherbericht. */
+    val visibilityCount: Int get() = visibles.values.sumOf { it.size }
+    val subMakerCount: Int get() = subMakers.size
 
     /** Bindet f an die Entitaet (sofort + bei jeder Aenderung). own sammelt Abmeldungen (Dialoge). */
     fun bind(id: String?, own: MutableList<() -> Unit>? = null, f: () -> Unit) {
