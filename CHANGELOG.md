@@ -3,6 +3,43 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.5
+
+Stable release of 3.4.5b1–3.4.5b9. Works with integration 3.1.2 and later; integration 3.2.5 is recommended (the new screensaver and live badge options are set up there).
+
+### New features
+
+- **Now playing: radio, playlist, album at the cover** (Music Assistant): the radio station, playlist or album of the playing track is shown at the cover, as a **badge** (icon and name) or a **mini cover** (picture of the station or playlist, only when it differs from the track cover; albums always as badge), at six positions, optionally on the cover's edge. A tap opens exactly what is playing: the radio stations, the **playing playlist with its tracks** or the **album**. Music Assistant does not pass the playlist of a track to Home Assistant; the app reads it from the queue via the **HOMEii Flow Engine** (if installed), otherwise a tap opens the list of all playlists. Like every live badge it follows *Live badges › Tap in the screensaver* (the screensaver stays by default).
+- **Text in the live badge** (`data.badge_text`, [#84](https://github.com/chochb/HA-Panel/pull/84)): `auto` shows only the value (time left of the countdown, else the progress), `""` only the icon, any other text as given. Without it the badge shows title and progress as before.
+- **stack-in-card** (`custom:stack-in-card`, [#86](https://github.com/chochb/HA-Panel/issues/86)): cards are drawn on one card surface, inner cards without their own background, shadow and radius. Supports `title`, `mode` (vertical/horizontal), the `keep` options and `--keep-background`.
+- **Wake word verification** (Home Assistant 2026.12+, voice over ESPHome, [#85](https://github.com/chochb/HA-Panel/pull/85)): when Home Assistant verifies the wake word, the display sends the last 1.5 s of audio with the start request; the chime and the glow wait for the verdict (usually about 0.4 s), a rejected wake word silently returns to listening. Home Assistant only verifies when every selected wake word has a verifier (currently *Okay Nabu*, *Hey Jarvis*, *Hey Mycroft*); otherwise nothing changes. Thanks to @slawekwawrzyniak-glitch.
+- **Memory report** ([#88](https://github.com/chochb/HA-Panel/issues/88)): if the app's memory keeps growing (after cleanup three times the value after start and at least 48 MB more), the display counts on the device which kinds of objects fill it and writes the result to the HA Panel log and the diagnostics download of the display. Only class names with counts and sizes are kept – no texts, entities or dashboard content. Taking a report pauses the app for 1–3 seconds, only while nobody touches the display, at most every 6 hours. **This is a tool to find the cause of #88, not a fix** – the memory growth reported there is not solved yet.
+
+### Improvements
+
+- **Holding a live badge opens the card** from `data.card` like tapping the notification, also without `entity_id` ([#84](https://github.com/chochb/HA-Panel/pull/84)).
+- **`data.card` takes only the card type** (e.g. `card: thermostat`); a card without `entity` gets the `entity_id` of the notification.
+- **Live badges in the screensaver in one row** (*Live badges › In the screensaver › Single row*): all badges stay in one row; if they don't fit with text, only their icons are shown.
+- **Now playing: where the live badges sit** – top edge (default), bottom edge or below clock and weather; clock, weather and cover make room.
+- **Screensaver no longer jumps**: the burn-in protection that moved clock and info every minute is now an option (*Layout › Burn-in protection*), off by default. Useful only for OLED displays.
+
+### Optimizations
+
+- **Albums open directly** by their ID instead of loading all albums and searching by name, which was slow and often ended in the full list.
+- The playing playlist is read from the queue in the background only for queues of up to 100 tracks; longer queues are read only when you tap.
+
+### Bug fixes
+
+- **Sections view**: no extra gap above the first row when the sections in that row are all hidden, e.g. every card hidden by visibility conditions ([#87](https://github.com/chochb/HA-Panel/issues/87)).
+- **Volume in tiles** (`state_content: volume_level`): shown as a rounded percentage like in Home Assistant ("37 %" instead of "0.3675…").
+- **Entity names like Home Assistant**: where the entity registry marks the device name as part of the name (`next_name_part: device`), the device name now comes first, as in Home Assistant ([#89](https://github.com/chochb/HA-Panel/issues/89)).
+- **Radio stations from Music Assistant** are recognised (Music Assistant sends the station as album name, not as channel).
+
+### Known issues
+
+- **Memory growth on the XL** ([#88](https://github.com/chochb/HA-Panel/issues/88)) is still open; the memory report above helps to find it.
+- **Wake word verification**: after changing a wake word, Home Assistant only asks again whether to verify on the next connection – restart the display afterwards. Reloading the ESPHome entry in Home Assistant by hand resets wake word 2 to "no wake word".
+
 ## 3.4.5b9
 
 Beta. Works with integration 3.1.2 and later.
