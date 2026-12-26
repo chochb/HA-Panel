@@ -446,6 +446,9 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
             fun attr(k: String) = at.optString(k).trim().takeIf { it.isNotEmpty() && it != "null" }
             attr("media_channel")?.let { return "mdi:radio" to it }
             attr("media_playlist")?.let { return "mdi:playlist-music" to it }
+            // ab 3.4.5b2: Music Assistant setzt kein media_channel – Radiosender stehen als library://radio/… bzw. …://radio/…, der Sendername in media_album_name
+            val cid = attr("media_content_id").orEmpty()
+            if (Regex("^[a-z_]+://radio/").containsMatchIn(cid)) (attr("media_album_name") ?: attr("media_artist"))?.let { return "mdi:radio" to it }
             return null
         }
         val POSITIONS = listOf("top_start", "top_center", "top_end", "bottom_start", "bottom_center", "bottom_end")

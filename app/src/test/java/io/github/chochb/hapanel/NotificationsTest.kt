@@ -29,5 +29,7 @@ class NotificationsTest {
         Notifications.cardOf(JSONObject().put("card", JSONObject().put("type", "tile").put("entity", "light.y")).put("entity_id", "light.x"))!!.optString("entity"))
     @Test fun cardWithoutTypeIsNone() = assertEquals(null, Notifications.cardOf(JSONObject().put("card", JSONObject().put("entity", "light.y"))))
     @Test fun sourceRadio() = assertEquals("mdi:radio" to "SWR3", SaverMusic.sourceOf(JSONObject().put("media_channel", "SWR3").put("media_playlist", "x")))
+    @Test fun sourceMusicAssistantRadio() = assertEquals("mdi:radio" to "FluxFM", SaverMusic.sourceOf(JSONObject().put("media_content_id", "library://radio/7").put("media_album_name", "FluxFM").put("media_title", "Christmas Holiday")))
+    @Test fun sourceMusicAssistantTrackIsNone() = assertEquals(null, SaverMusic.sourceOf(JSONObject().put("media_content_id", "library://track/12").put("media_album_name", "Album")))
     @Test fun sourceNone() = assertEquals(null, SaverMusic.sourceOf(JSONObject().put("media_title", "Song")))
 }

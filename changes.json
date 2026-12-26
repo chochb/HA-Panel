@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "3.4.5b3", "date": "2026-12-26", "kind": "app", "type": "feature", "text": "Now playing screensaver, source at the cover: Music Assistant radio (media_content_id library://radio/…) shows the station from media_album_name; before only media_channel/media_playlist counted."},
     {"version": "3.4.5b2", "date": "2026-12-26", "kind": "app", "type": "feature", "text": "Default entity name like HA computeEntityNameDisplay: with next_name_part \"device\" in the entity registry the device name is put in front of the entity name, also where friendly_name lacks it (e.g. a template entity assigned to a device); otherwise friendly_name as before"},
     {"version": "3.4.5b1", "date": "2026-12-25", "kind": "app", "type": "feature", "text": "Notifications: data.card also takes only the card type (e.g. \"thermostat\", \"tile\", \"custom:mushroom-climate-card\"); a card without entity gets data.entity_id. Holding a live badge opens the card also without entity_id"},
     {"version": "3.4.5b1", "date": "2026-12-25", "kind": "app", "type": "feature", "text": "Live badges in the screensaver: option single row (live_saver_line single) – all badges in one row, icons only if they don't fit with text"},

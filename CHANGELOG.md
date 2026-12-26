@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.5b3
+
+Beta. Works with integration 3.1.2 and later; the new settings need integration 3.2.5b1.
+
+### Bug fixes
+
+- **Now playing › Source at the cover**: radio stations from Music Assistant now show up (Music Assistant sends the station as album name, not as channel).
+
 ## 3.4.5b1
 
 Beta. Works with integration 3.1.2 and later; the new settings need integration 3.2.5b1.
