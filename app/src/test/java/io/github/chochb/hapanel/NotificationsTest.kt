@@ -30,6 +30,12 @@ class NotificationsTest {
     @Test fun cardWithoutTypeIsNone() = assertEquals(null, Notifications.cardOf(JSONObject().put("card", JSONObject().put("entity", "light.y"))))
     @Test fun sourceRadio() = assertEquals("mdi:radio" to "SWR3", SaverMusic.sourceOf(JSONObject().put("media_channel", "SWR3").put("media_playlist", "x")))
     @Test fun sourceMusicAssistantRadio() = assertEquals("mdi:radio" to "FluxFM", SaverMusic.sourceOf(JSONObject().put("media_content_id", "library://radio/7").put("media_album_name", "FluxFM").put("media_title", "Christmas Holiday")))
-    @Test fun sourceMusicAssistantTrackIsNone() = assertEquals(null, SaverMusic.sourceOf(JSONObject().put("media_content_id", "library://track/12").put("media_album_name", "Album")))
+    @Test fun sourceMusicAssistantAlbum() = assertEquals("mdi:album" to "Album", SaverMusic.sourceOf(JSONObject().put("media_content_id", "library://track/12").put("media_album_name", "Album")))
+    @Test fun browseRadio() = assertEquals(SaverMusic.BrowseStart("radio", "music_assistant"), SaverMusic.browseStart(JSONObject().put("media_content_id", "library://radio/7").put("app_id", "music_assistant")))
+    @Test fun browsePlaylist() = assertEquals(SaverMusic.BrowseStart("playlists", "playlist"), SaverMusic.browseStart(JSONObject().put("media_content_id", "spotify://playlist/abc")))
+    @Test fun browseAlbum() = assertEquals(SaverMusic.BrowseStart("albums", "album", "Abbey Road", "The Beatles"), SaverMusic.browseStart(JSONObject().put("media_content_id", "library://track/3").put("media_album_name", "Abbey Road").put("media_artist", "The Beatles")))
+    @Test fun albumTitleMusicAssistant() = assertEquals(true, SaverMusic.matchesAlbum("The Beatles - Abbey Road", "Abbey Road", "The Beatles"))
+    @Test fun albumTitleOther() = assertEquals(false, SaverMusic.matchesAlbum("Ed Sheeran - +", "Abbey Road", null))
+    @Test fun browseOtherPlayerRoot() = assertEquals(null, SaverMusic.browseStart(JSONObject().put("media_content_id", "x-sonos-http:abc").put("media_channel", "SWR3")))
     @Test fun sourceNone() = assertEquals(null, SaverMusic.sourceOf(JSONObject().put("media_title", "Song")))
 }

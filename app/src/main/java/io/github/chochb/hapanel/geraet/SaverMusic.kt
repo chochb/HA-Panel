@@ -433,6 +433,9 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
         return null
     }
 
+    /** Wohin „Medien durchsuchen“ beim Tippen auf die Pille springt: Ebene (media_content_id, -type) und optional ein Eintrag darin (Titel), der gleich geöffnet wird. */
+    data class BrowseStart(val id: String, val type: String, val open: String? = null, val artist: String? = null)
+
     companion object {
         /** ab 3.3.8b2: läuft eine der [apps] (Groß-/Kleinschreibung egal) laut app_name, source oder app_id? Leer = ja. */
         fun appMatches(apps: List<String>, attrs: JSONObject): Boolean {
@@ -449,7 +452,29 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
             // ab 3.4.5b2: Music Assistant setzt kein media_channel – Radiosender stehen als library://radio/… bzw. …://radio/…, der Sendername in media_album_name
             val cid = attr("media_content_id").orEmpty()
             if (Regex("^[a-z_]+://radio/").containsMatchIn(cid)) (attr("media_album_name") ?: attr("media_artist"))?.let { return "mdi:radio" to it }
+            // ab 3.4.5b5: Music-Assistant-Titel aus einem Album – das Album als Pille (Tippen öffnet das Album)
+            if (Regex("^[a-z_]+://track/").containsMatchIn(cid)) attr("media_album_name")?.let { return "mdi:album" to it }
             return null
+        }
+
+        /** Passt ein Eintrag der Albenliste (Music Assistant: „Künstler - Album“) zum gesuchten Album? */
+        fun matchesAlbum(title: String, album: String, artist: String?): Boolean {
+            val t = title.trim()
+            return t.equals(album, true) || (artist != null && t.equals("$artist - $album", true)) || t.endsWith(" - $album", true)
+        }
+
+        /** ab 3.4.5b5: Music Assistant – Radio → Radiosender, Playlist → Playlists, Album → das Album; sonst null (Wurzel). */
+        fun browseStart(at: JSONObject?): BrowseStart? {
+            at ?: return null
+            fun attr(k: String) = at.optString(k).trim().takeIf { it.isNotEmpty() && it != "null" }
+            val cid = attr("media_content_id").orEmpty()
+            if (!Regex("^[a-z_]+://").containsMatchIn(cid) && attr("app_id") != "music_assistant") return null
+            return when {
+                Regex("^[a-z_]+://radio/").containsMatchIn(cid) -> BrowseStart("radio", "music_assistant")
+                Regex("^[a-z_]+://playlist/").containsMatchIn(cid) || attr("media_playlist") != null -> BrowseStart("playlists", "playlist")
+                Regex("^[a-z_]+://track/").containsMatchIn(cid) && attr("media_album_name") != null -> BrowseStart("albums", "album", attr("media_album_name"), attr("media_artist"))
+                else -> null
+            }
         }
         val POSITIONS = listOf("top_start", "top_center", "top_end", "bottom_start", "bottom_center", "bottom_end")
         private const val BG = 0xFF181818.toInt()

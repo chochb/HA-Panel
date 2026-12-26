@@ -66,9 +66,10 @@ object MediaExtras {
         "tv_show" to "mdi:television-classic", "url" to "mdi:web", "video" to "mdi:video")
 
     /** Medienbrowser als Dialog: Ebenen mit Zurück, Einträge mit Bild bzw. Symbol; Ordner öffnen, Abspielbares abspielen. */
-    fun browse(p: Panel, id: String) {
+    fun browse(p: Panel, id: String, start: SaverMusic.BrowseStart? = null) {
         val ctx = p.act
         val stack = ArrayList<Pair<String?, String?>>()     // (media_content_id, media_content_type)
+        var openTitle = start?.open                          // ab 3.4.5b5: diesen Eintrag der Startebene gleich öffnen
         // wie dialog-media-player-browse: ha-dialog, Titel = aktuelle Ebene, Zurück-Pfeil statt Schließen in Unterebenen
         val d = HaDialog(ctx, I18n.s(R.string.browse_media), heightFraction = 0.8f)
         val title = d.titleView
@@ -89,6 +90,14 @@ object MediaExtras {
                     list.removeAllViews()
                     title.text = r?.optString("title").orEmpty().ifEmpty { I18n.s(R.string.browse_media) }
                     val ch = r?.optJSONArray("children") ?: JSONArray()
+                    openTitle?.let { want ->
+                        openTitle = null
+                        // Music Assistant nennt Alben „Künstler - Album“: genauer Treffer zuerst, sonst Endung
+                        val items = (0 until ch.length()).mapNotNull { ch.optJSONObject(it) }.filter { it.optBoolean("can_expand") }
+                        val hit = items.firstOrNull { it.optString("title").trim().equals("${start?.artist} - $want", true) }
+                            ?: items.firstOrNull { SaverMusic.matchesAlbum(it.optString("title"), want, start?.artist) }
+                        if (hit != null) { stack += hit.optString("media_content_id") to hit.optString("media_content_type"); load(); return@post }
+                    }
                     if (!ok || ch.length() == 0) {
                         list.addView(TextView(ctx).apply { text = if (!ok) msg.optJSONObject("error")?.optString("message").orEmpty().ifEmpty { I18n.s(R.string.history_error) } else I18n.s(R.string.browse_empty)
                             setTextColor(C.DIM); setPadding(ctx.dpi(24), ctx.dpi(16), ctx.dpi(24), ctx.dpi(16)) })
@@ -128,6 +137,7 @@ object MediaExtras {
             if (cached != null) show(true, JSONObject().put("result", cached)) else p.client?.request(req) { ok, msg -> show(ok, msg) }
         }
         stack += null to null
+        if (start != null) stack += start.id to start.type   // Zurück führt zur Wurzel
         load()
         d.show()
     }

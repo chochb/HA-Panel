@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.5b5
+
+Beta. Works with integration 3.1.2 and later; the new settings need integration 3.2.5b1.
+
+### Improvements
+
+- **Now playing › Source at the cover** (Music Assistant): tapping the pill opens the matching place in *Browse media*: radio → radio stations, playlist → playlists, album → that album. Tracks from an album show the album as pill. Other players open the media browser at the top as before.
+
 ## 3.4.5b4
 
 Beta. Works with integration 3.1.2 and later; the new settings need integration 3.2.5b1.
