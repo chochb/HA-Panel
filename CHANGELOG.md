@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.6b2
+
+Beta. Works with integration 3.1.2 and later.
+
+### Bugfixes
+
+- **Screensaver events & to-dos stayed empty after a Home Assistant restart**: right after a restart Home Assistant rejects calendar and to-do subscriptions while the calendar integration (e.g. CalDAV/iCloud) is still loading ("entity not found"). The app did not try again, so the list stayed empty until the screensaver was rebuilt. Rejected sources are now retried after 10 s, then less often (up to every 5 minutes) as long as the screensaver shows them.
+
 ## 3.4.6b1
 
 Beta. Works with integration 3.1.2 and later.

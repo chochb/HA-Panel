@@ -153,6 +153,9 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
     private val agendaEvents = HashMap<String, List<Agenda.Item>>()
     private val agendaTodos = HashMap<String, List<Agenda.Item>>()
     private val agendaSubs = mutableListOf<Int>()
+    /** Abo-ID → (Entität, Versuch), für neue Versuche nach Ablehnung (ab 3.4.6b2) */
+    private val agendaTry = HashMap<Int, Pair<String, Int>>()
+    private val AGENDA_RETRY_MS = longArrayOf(10_000, 10_000, 20_000, 30_000, 60_000, 120_000, 300_000)
     private var agendaSig: String? = null
     private var agendaDay = 0L
     private val agendaTick = Runnable { renderAgenda() }
@@ -581,7 +584,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         handler.removeCallbacks(tick); handler.removeCallbacks(nextPhoto); handler.removeCallbacks(gridTick)
         val c = act?.client
         watches.forEach { c?.unsubscribe(it) }; watches.clear()
-        handler.removeCallbacks(agendaTick); agendaSubs.forEach { c?.unsubscribe(it) }; agendaSubs.clear()
+        handler.removeCallbacks(agendaTick); agendaSubs.forEach { c?.unsubscribe(it) }; agendaSubs.clear(); agendaTry.clear()
         agendaBox = null; agendaC = null; agendaLook = null; agendaTargets.clear(); agendaEvents.clear(); agendaTodos.clear()
         val had = root != null
         root?.let { (it.parent as? ViewGroup)?.removeView(it) }
@@ -610,25 +613,57 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
     private fun subscribeAgenda() {
         val c = agendaC ?: return
         val cl = act?.client ?: return
-        agendaSubs.forEach { cl.unsubscribe(it) }; agendaSubs.clear()
+        agendaSubs.forEach { cl.unsubscribe(it) }; agendaSubs.clear(); agendaTry.clear()
+        c.calendars.forEach { (ent, _) -> subscribeAgendaSource(ent, 0) }
+        for (ent in c.todos) subscribeAgendaSource(ent, 0)
+    }
+
+    /** Ein Kalender- oder To-do-Abo anlegen; [attempt] zählt die Wiederholungen nach Ablehnung. */
+    private fun subscribeAgendaSource(ent: String, attempt: Int) {
+        val c = agendaC ?: return
+        val cl = act?.client ?: return
         val zone = HaTime.zone()
-        c.calendars.forEachIndexed { i, (ent, colName) ->
-            val col = Agenda.calendarColor(i, colName)
+        val ci = c.calendars.indexOfFirst { it.first == ent }
+        val id = if (ci >= 0) {
+            val col = Agenda.calendarColor(ci, c.calendars[ci].second)
             cl.subscribe(Agenda.calendarPayload(ent, c, zone)) { ev ->
                 val l = Agenda.parseEvents(ev, ent, col, zone)
                 handler.post { if (agendaC != null) { agendaEvents[ent] = l; renderAgenda() } }
-            }.takeIf { it >= 0 }?.let { agendaSubs += it }
-        }
-        for (ent in c.todos) cl.subscribe(Agenda.todoPayload(ent)) { ev ->
+            }
+        } else cl.subscribe(Agenda.todoPayload(ent)) { ev ->
             val l = Agenda.parseTodos(ev, ent, zone)
             handler.post { if (agendaC != null) { agendaTodos[ent] = l; renderAgenda() } }
-        }.takeIf { it >= 0 }?.let { agendaSubs += it }
+        }
+        if (id >= 0) { agendaSubs += id; agendaTry[id] = ent to attempt }
+    }
+
+    /**
+     * ab 3.4.6b2: HA hat ein Kalender-/To-do-Abo abgelehnt. Typisch direkt nach einem HA-Neustart, solange
+     * die Kalender-Integration (z. B. CalDAV/iCloud) noch lädt („entity not found“). Bis 3.4.6b1 blieb die
+     * Liste dann leer, bis der Schoner neu aufgebaut wurde. Jetzt: neuer Versuch nach 10 s, dann länger
+     * werdend bis 5 min, solange der Schoner diese Quelle zeigt. false = kein Agenda-Abo.
+     */
+    fun agendaSubscriptionFailed(id: Int, error: JSONObject): Boolean {
+        val (ent, attempt) = agendaTry.remove(id) ?: return false
+        agendaSubs.remove(id)
+        val text = error.optString("message").ifEmpty { error.optString("code", "?") }
+        if (error.optString("code") == "unauthorized") { AppLog.add("Termine: Abo ohne Berechtigung ($ent): $text"); return true }
+        val delay = AGENDA_RETRY_MS.getOrElse(attempt) { AGENDA_RETRY_MS.last() }
+        AppLog.add("Termine: Abo abgelehnt ($ent), neuer Versuch in ${delay / 1000} s: $text")
+        val cfgNow = agendaC
+        val cl = act?.client
+        handler.postDelayed({
+            val c = agendaC
+            if (c === cfgNow && c != null && act?.client === cl && (c.todos.contains(ent) || c.calendars.any { it.first == ent }))
+                subscribeAgendaSource(ent, attempt + 1)
+        }, delay)
+        return true
     }
 
     /** Nach Neuverbinden: Abos der alten Verbindung sind weg (HaClient leert die Handler). */
     fun reconnected() {
         if (agendaC == null) return
-        agendaSubs.clear(); subscribeAgenda()
+        agendaSubs.clear(); agendaTry.clear(); subscribeAgenda()
     }
 
     /** Neu zeichnen nur bei neuen Daten und zum nächsten Wechselzeitpunkt (kein Minutentakt), Tageswechsel holt neu. */

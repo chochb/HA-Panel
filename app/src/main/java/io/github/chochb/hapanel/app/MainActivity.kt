@@ -1126,6 +1126,7 @@ class MainActivity : Activity(), HaClient.Listener {
     }
 
     override fun onSubscriptionFailed(subId: Int, error: JSONObject) {
+        if (Saver.agendaSubscriptionFailed(subId, error)) return
         if (panels().none { it.subscriptionFailed(subId, error) }) AppLog.add("Abo abgelehnt: " + error.optString("message").ifEmpty { error.optString("code", "?") })
     }
 
