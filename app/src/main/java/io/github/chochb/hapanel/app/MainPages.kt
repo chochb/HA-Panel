@@ -85,20 +85,24 @@ internal fun MainActivity.buildPageInner(view: JSONObject, p: Panel): LinearLayo
     val colPx = (innerPx - (colCount - 1) * gapPx) / colCount.toFloat()
     // Inhalt und Seitenleiste nebeneinander: linke Spalte(n) für die Abschnitte, rechts die Seitenleiste
     var body: LinearLayout = col
-    var bodyFirst = false
     var sideCol: LinearLayout? = null
     if (sidebar != null && colCount > 1) {
-        val wrap = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
-        val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val wrap = SectionRow(this)
+        // ab 3.4.5b3 (HA-Panel#87): Abstand zwischen den Abschnitten als Trenner (LinearLayout lässt ihn bei GONE-Kindern
+        // weg), sonst bekäme der erste sichtbare Abschnitt unter einem ausgeblendeten einen doppelten row-gap
+        fun gapCol() = SectionRow(this, vertical = true).apply {
+            dividerDrawable = android.graphics.drawable.GradientDrawable().apply { setColor(Color.TRANSPARENT); setSize(1, dpi(rowGap)) }
+            showDividers = LinearLayout.SHOW_DIVIDER_MIDDLE
+        }
+        val left = gapCol()
+        val right = gapCol()
         wrap.addView(left, LinearLayout.LayoutParams((colPx * contentCols + gapPx * (contentCols - 1)).toInt(), WRAP))
         wrap.addView(right, LinearLayout.LayoutParams(colPx.toInt(), WRAP).apply { marginStart = gapPx })
         add(wrap, rowGap)
-        body = left; bodyFirst = true; sideCol = right
+        body = left; sideCol = right
     }
     fun addBody(v: View, top: Int) {
-        if (body === col) add(v, top)
-        else { body.addView(v, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = if (bodyFirst) 0 else dpi(top) }); bodyFirst = false }
+        if (body === col) add(v, top) else body.addView(v, LinearLayout.LayoutParams(MATCH, WRAP))
     }
     fun section(s: JSONObject, gridCols: Int): SectionGrid {
         val g = Theme.withVars(Theme.themeVars(s.optString("theme"))) { SectionGrid(this, gridCols).also { Cards.addAll(it, s.optJSONArray("cards"), p) } }
@@ -125,7 +129,7 @@ internal fun MainActivity.buildPageInner(view: JSONObject, p: Panel): LinearLayo
             val span = s.optInt("column_span", 1).coerceIn(1, contentCols)
             var r = row
             if (r == null || used + span > contentCols) {
-                r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
+                r = SectionRow(this)
                 addBody(r, rowGap); row = r; used = 0
             }
             val wPx = (colPx * span + gapPx * (span - 1)).toInt()
@@ -135,12 +139,11 @@ internal fun MainActivity.buildPageInner(view: JSONObject, p: Panel): LinearLayo
     }
     // Seitenleiste (hui-view-sidebar): Abschnitte untereinander, je 12 Spalten, Abstand row-gap
     sidebar?.optJSONArray("sections")?.let { a ->
-        var first = true
         for (i in 0 until a.length()) {
             val s = a.optJSONObject(i) ?: continue
             val g = section(s, 12).apply { hideWhenEmpty = true }
             val host = sideCol
-            if (host != null) { host.addView(g, LinearLayout.LayoutParams(MATCH, WRAP).apply { if (!first) topMargin = dpi(rowGap) }); first = false }
+            if (host != null) host.addView(g, LinearLayout.LayoutParams(MATCH, WRAP))
             else add(g, rowGap)
         }
     }

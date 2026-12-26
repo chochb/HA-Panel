@@ -5,6 +5,25 @@ import android.view.View
 import android.view.ViewGroup
 
 /**
+ * ab 3.4.5b3 (HA-Panel#87): Zeile/Spalte mit Abschnitten der Sections-Ansicht. In HA ist ein ausgeblendeter Abschnitt
+ * (alle Karten hidden) nicht im Raster, sein row-gap entfällt. Hier liegen Abschnitte in eigenen Zeilen-Layouts mit
+ * Abstand oben: sind alle Abschnitte darin ausgeblendet, blendet sich die Zeile mit aus, sonst bliebe ihr Rand als Lücke.
+ */
+class SectionRow(ctx: Context, vertical: Boolean = false) : android.widget.LinearLayout(ctx) {
+    private var selfHidden = false
+    private val emptyCheck = android.view.ViewTreeObserver.OnGlobalLayoutListener { checkEmpty() }
+    init { orientation = if (vertical) VERTICAL else HORIZONTAL; isBaselineAligned = false }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); viewTreeObserver.addOnGlobalLayoutListener(emptyCheck); checkEmpty() }
+    override fun onDetachedFromWindow() { viewTreeObserver.removeOnGlobalLayoutListener(emptyCheck); super.onDetachedFromWindow() }
+    private fun checkEmpty() {
+        if (childCount == 0) return
+        val empty = (0 until childCount).all { getChildAt(it).visibility == View.GONE }
+        if (empty && visibility == View.VISIBLE) { selfHidden = true; visibility = View.GONE }
+        else if (!empty && selfHidden) { selfHidden = false; visibility = View.VISIBLE }
+    }
+}
+
+/**
  * 12-Spalten-Raster wie hui-section: Zeile --ha-section-grid-row-height (56), Abstände --ha-section-grid-column-gap
  * und --ha-section-grid-row-gap (je 8). Ausgeblendete Karten ruecken nach.
  */
