@@ -108,4 +108,19 @@ class EspVoiceTest {
         assertNull(EspVoice.toEsp("custom"))
         assertEquals("Okay Nabu", EspVoice.nameOf("okay_nabu"))
     }
+
+    /** Auswahl in HA → sofort übernommen, die direkt folgende Konfigurationsabfrage meldet schon die neuen Wörter. */
+    @Test fun setConfigAntwortetSofortMitNeuenWoertern() {
+        val before = EspVoice.activeIds()
+        fun set(vararg ids: String) = EspVoice.setConfig(java.io.ByteArrayOutputStream().also { o -> ids.forEach { Proto.string(o, 1, it) } }.toByteArray())
+        fun active() = Proto.fields(EspVoice.configResponse()).filter { it.field == 2 }.map { it.str }
+        try {
+            set("hey_jarvis", "okay_nabu")
+            assertEquals(setOf("hey_jarvis", "okay_nabu"), active().toSet())
+            set("hey_jarvis")
+            assertEquals(listOf("hey_jarvis"), active())
+        } finally {
+            set(*before.toTypedArray())
+        }
+    }
 }

@@ -32,9 +32,9 @@ object Voice {
     @Volatile var state = State.OFF
         private set
     var enabled = false; private set
-    var wakeWordId = WakeWord.IDS[0]; private set
+    @Volatile var wakeWordId = WakeWord.IDS[0]; private set
     /** ab 3.2b5 (HA-Panel#48): zweites Aktivwort („off“ = keines) mit eigener Empfindlichkeit, Ton und Farbe. */
-    var wakeWord2 = "off"; private set
+    @Volatile var wakeWord2 = "off"; private set
     var sensitivity2 = 50; private set
     var tone2 = "chime"; private set
     var toneVolume2 = 100; private set
@@ -153,8 +153,9 @@ object Voice {
         apply()
     }
 
-    /** ab 3.4.2b2: Aktivwörter aus HA (Auswahl „Aktivierungswort“ am ESPHome-Gerät). Bisherige Plätze bleiben, wenn möglich. */
-    fun setActive(w1: String, w2: String) {
+    /** ab 3.4.2b2: Aktivwörter aus HA (Auswahl „Aktivierungswort“ am ESPHome-Gerät). Bisherige Plätze bleiben, wenn möglich.
+     *  Ab 3.4.6b3 aus dem ESPHome-Lesethread aufgerufen (vor der nächsten Konfigurationsabfrage). */
+    @Synchronized fun setActive(w1: String, w2: String) {
         var a = w1; var b = w2
         if (b == wakeWordId || a == wakeWord2 && a != "off") { a = w2; b = w1 }  // nur Reihenfolge getauscht → Plätze (Ton, Farbe) halten
         if (a == "off") { a = b; b = "off" }

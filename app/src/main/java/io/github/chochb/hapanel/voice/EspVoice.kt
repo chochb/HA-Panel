@@ -125,10 +125,7 @@ object EspVoice {
                 s.send(MSG_CONFIG_RESPONSE, configResponse())
                 main.post { Voice.externalsChanged(); onChange?.invoke() }
             }
-            MSG_SET_CONFIG -> {
-                val ids = Proto.fields(p).filter { it.field == 1 }.map { it.str }
-                main.post { setActive(ids) }
-            }
+            MSG_SET_CONFIG -> setConfig(p)
             MSG_AUDIO -> {}  // Antwort als Ton nur mit SPEAKER (nicht gemeldet): Wiedergabe per Adresse
             else -> return false
         }
@@ -241,13 +238,19 @@ object EspVoice {
     /** Name eines Worts (für die Auswahl in HA bzw. die Konfigseite). */
     fun nameOf(id: String): String = NAMES[id] ?: externals[id.removePrefix(EXT)]?.name ?: id
 
-    /** Auswahl „Aktivierungswort 1/2“ in HA geändert (VoiceAssistantSetConfiguration). */
-    private fun setActive(ids: List<String>) {
+    /**
+     * Auswahl „Aktivierungswort 1/2“ in HA geändert (VoiceAssistantSetConfiguration, active_wake_words 1).
+     * Sofort im Lesethread übernehmen: HA fragt gleich danach die Konfiguration ab und setzt jede Auswahl,
+     * deren Wort nicht unter active_wake_words steht, auf „kein Aktivwort“. Über main.post kam die Antwort
+     * mit den alten Wörtern zuvor (Wort 2 sprang auf „kein Aktivwort“, die Verifikation blieb beim alten Abo).
+     */
+    internal fun setConfig(p: ByteArray) {
+        val ids = Proto.fields(p).filter { it.field == 1 }.map { it.str }
         val words = ids.mapNotNull { fromEsp(it) }.distinct().take(MAX_ACTIVE)
         if (words.isEmpty()) { AppLog.add("ESPHome-Sprache: keine gültigen Aktivwörter in $ids"); return }
         Voice.setActive(words[0], words.getOrNull(1) ?: "off")
         AppLog.add("ESPHome-Sprache: Aktivwörter ${words.joinToString { nameOf(it) }}")
-        onChange?.invoke()
+        main.post { onChange?.invoke() }
     }
 
     // ---------------------------------------------------------------- an HA
