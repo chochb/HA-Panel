@@ -11,8 +11,11 @@ object Ha {
     /** Text eines Attributs; JSON-null und fehlend → "" (optString liefert für null den Text "null"). */
     fun str(o: org.json.JSONObject, k: String): String = if (o.isNull(k)) "" else o.optString(k)
 
-    fun friendly(st: EntityState?, id: String): String =
-        st?.attrs?.optString("friendly_name")?.takeIf { it.isNotEmpty() } ?: id
+    /** Anzeigename ohne name in der Karte: friendly_name, mit Gerätename davor wo HA ihn nach next_name_part ergänzt. */
+    fun friendly(st: EntityState?, id: String): String {
+        val f = st?.attrs?.optString("friendly_name")?.takeIf { it.isNotEmpty() }
+        return Registry.defaultName(id, f) ?: f ?: id
+    }
 
     /** Name aus Kartenkonfiguration: String direkt, sonst (Objekt/Liste/fehlend) friendly_name. */
     fun cardName(card: JSONObject, key: String, st: EntityState?, id: String?): String? {

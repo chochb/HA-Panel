@@ -9,6 +9,7 @@ import org.json.JSONObject
 object Registry {
     private val entityName = HashMap<String, String?>()   // entity_id -> Entitaetsname (null = Hauptentitaet)
     private val entityDevice = HashMap<String, String>()
+    private val nextPart = HashMap<String, String>()      // entity_id -> next_name_part (np: device …), HA 2026.10+
     private val entityArea = HashMap<String, String>()
     private val deviceName = HashMap<String, String>()
     private val deviceArea = HashMap<String, String>()
@@ -171,7 +172,7 @@ object Registry {
     @Synchronized
     private fun apply(snap: JSONObject, withLanguage: Boolean = true) {
         if (withLanguage) applyLanguage(snap)
-        entityName.clear(); entityDevice.clear(); entityArea.clear(); platform.clear(); transKey.clear()
+        entityName.clear(); entityDevice.clear(); nextPart.clear(); entityArea.clear(); platform.clear(); transKey.clear()
         precision.clear(); hidden.clear(); category.clear(); deviceName.clear(); deviceArea.clear(); serviceDevices.clear()
         areaName.clear(); areaInfo.clear(); floorInfo.clear(); tr.clear(); entityLabels.clear(); deviceLabels.clear()
         snap.optJSONArray("entities")?.let { a ->
@@ -180,6 +181,7 @@ object Registry {
                 val id = e.optString("ei")
                 entityName[id] = if (e.has("en")) e.optString("en") else null
                 e.optString("di").takeIf { it.isNotEmpty() }?.let { entityDevice[id] = it }
+                e.optString("np").takeIf { it.isNotEmpty() }?.let { nextPart[id] = it }
                 e.optString("ai").takeIf { it.isNotEmpty() }?.let { entityArea[id] = it }
                 e.optString("pl").takeIf { it.isNotEmpty() }?.let { platform[id] = it }
                 e.optString("tk").takeIf { it.isNotEmpty() }?.let { transKey[id] = it }
@@ -285,6 +287,22 @@ object Registry {
         if (!entityName.containsKey(id)) return null
         val dev = device(id); val en = entityName[id]
         return listOfNotNull(dev, en?.takeIf { dev == null || !it.startsWith(dev) }).joinToString(" ").ifEmpty { null }
+    }
+    /**
+     * Standardname ohne name in der Karte wie HA computeEntityNameDisplay (Frontend ab 2026.10): führt das Register
+     * next_name_part "device", steht der Gerätename vor dem Entitätsnamen, auch wenn friendly_name ihn nicht enthält
+     * (z. B. Template-Entität einem Gerät zugeordnet). null = friendly_name bleibt.
+     */
+    @Synchronized fun defaultName(id: String, friendly: String?): String? =
+        if (!loaded) null else composeDefault(nextPart[id], device(id), entityName[id], friendly)
+
+    /** Reine Regel zu defaultName (testbar): nur ergänzen, wo HA anders zeigt als friendly_name. */
+    internal fun composeDefault(np: String?, dev: String?, en: String?, friendly: String?): String? {
+        if (np != "device") return null
+        val d = dev?.trim()?.ifEmpty { null } ?: return null
+        val e = en?.trim()?.ifEmpty { null } ?: return null
+        if (e.startsWith(d) || friendly?.startsWith(d) == true) return null
+        return "$d $e"
     }
     /** HA computeEntityNameParts (ohne Elterngerät): eigener Entitätsname ohne Gerätepräfix, Gerät, Bereich. */
     @Synchronized fun nameParts(id: String): Triple<String?, String?, String?> {
