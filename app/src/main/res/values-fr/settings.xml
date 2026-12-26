@@ -10,6 +10,10 @@
     <string name="settings_proximity" formatted="false">À l’approche</string>
     <string name="settings_touch_wake" formatted="false">Réveiller au toucher</string>
     <string name="settings_touch_sound" formatted="false">"Son des touches"</string>
+    <string name="settings_tap_assist" formatted="false">"Zone tactile agrandie"</string>
+    <string name="settings_tap_assist_off" formatted="false">"Désactivée"</string>
+    <string name="settings_tap_assist_normal" formatted="false">"Normale"</string>
+    <string name="settings_tap_assist_large" formatted="false">"Grande"</string>
     <string name="settings_animations" formatted="false">"Animations"</string>
     <string name="settings_sub_back" formatted="false">"Bouton retour sur les sous-vues"</string>
     <string name="settings_touch_volume" formatted="false">"Volume du son des touches"</string>

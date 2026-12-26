@@ -10,6 +10,10 @@
     <string name="settings_proximity" formatted="false">"All'avvicinamento"</string>
     <string name="settings_touch_wake" formatted="false">"Riattiva al tocco"</string>
     <string name="settings_touch_sound" formatted="false">"Suono al tocco"</string>
+    <string name="settings_tap_assist" formatted="false">"Area di tocco più ampia"</string>
+    <string name="settings_tap_assist_off" formatted="false">"Disattivata"</string>
+    <string name="settings_tap_assist_normal" formatted="false">"Normale"</string>
+    <string name="settings_tap_assist_large" formatted="false">"Grande"</string>
     <string name="settings_animations" formatted="false">"Animazioni"</string>
     <string name="settings_sub_back" formatted="false">"Pulsante indietro nelle sottoviste"</string>
     <string name="settings_touch_volume" formatted="false">"Volume suono al tocco"</string>

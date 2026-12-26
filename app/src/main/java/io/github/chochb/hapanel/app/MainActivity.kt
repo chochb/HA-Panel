@@ -197,8 +197,10 @@ class MainActivity : Activity(), HaClient.Listener {
                 super.dispatchTouchEvent(c); c.recycle(); return true
             }
         }
-        TouchSound.onTouch(window.decorView, ev)  // ab 2.54b10: Tippton
-        return super.dispatchTouchEvent(ev)
+        // ab 3.4.6b3 (HP-157): knapp neben kleine Elemente getippt → Berührung dorthin verschieben
+        val e = TapAssist.adjust(findViewById(android.R.id.content), ev)
+        TouchSound.onTouch(window.decorView, e)  // ab 2.54b10: Tippton
+        return try { super.dispatchTouchEvent(e) } finally { if (e !== ev) e.recycle() }
     }
 
     /** ab 2.48b2 (#15): in original-interface mode a HOME start goes to the stored original home. True if handed over. */
@@ -218,6 +220,8 @@ class MainActivity : Activity(), HaClient.Listener {
         setIntent(intent)
         if (HwSim.handle(intent)) return
         if (toOriginalHome(intent)) { moveTaskToBack(true); return }   // ab 2.48b2 (#15)
+        // ab 3.4.6b3 (HP-157): Tippflächen sichtbar machen (adb … --ez tap_debug true|false)
+        if (intent.hasExtra("tap_debug")) { TapAssist.debug(findViewById(android.R.id.content), intent.getBooleanExtra("tap_debug", false)); return }
         if (intent.getBooleanExtra("dump", false)) { window.decorView.post { dump(window.decorView, 0) }; return }
         // ab 3.4.1b7: Zusammenspiel-Diagnose (--ei probe 10): Bilder, Layouts, Flächen benannter Teile, rohe IDs
         if (intent.hasExtra("probe")) { probe(intent.getIntExtra("probe", 10).coerceIn(0, 60)); return }

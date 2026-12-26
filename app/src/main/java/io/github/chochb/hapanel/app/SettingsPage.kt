@@ -198,6 +198,10 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     switchRow(sBox, "mdi:gesture-tap", I18n.s(R.string.settings_touch_wake), { Screen.wakeTouch }) { localScreen("wake_touch", it) }
     // ab 2.54b10: Tippton statt Haptik (kein Vibrationsmotor)
     switchRow(sBox, "mdi:volume-high", I18n.s(R.string.settings_touch_sound), { Screen.touchSound }) { localScreen("touch_sound", it) }
+    // ab 3.4.6b3 (HP-157): größere Tippfläche um kleine Elemente
+    selectRow(sBox, "mdi:gesture-tap-button", I18n.s(R.string.settings_tap_assist), { TapAssist.LEVELS },
+        { when (it) { "off" -> I18n.s(R.string.settings_tap_assist_off); "large" -> I18n.s(R.string.settings_tap_assist_large); else -> I18n.s(R.string.settings_tap_assist_normal) } },
+        { Screen.tapAssist }) { localScreen("tap_assist", it) }
     // ab 3.2b6 (Int#40): card_mod-Animationen und animierte Bilder
     switchRow(sBox, "mdi:animation-play", I18n.s(R.string.settings_animations), { Screen.animations }) { localScreen("animations", it) }
     // ab 3.3.6b6 (HP-150): runder Zurück-Knopf auf Unterseiten ohne Kopfzeile

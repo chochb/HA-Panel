@@ -10,6 +10,10 @@
     <string name="settings_proximity" formatted="false">On approach</string>
     <string name="settings_touch_wake" formatted="false">Wake on touch</string>
     <string name="settings_touch_sound" formatted="false">"Touch sound"</string>
+    <string name="settings_tap_assist" formatted="false">"Larger touch area"</string>
+    <string name="settings_tap_assist_off" formatted="false">"Off"</string>
+    <string name="settings_tap_assist_normal" formatted="false">"Normal"</string>
+    <string name="settings_tap_assist_large" formatted="false">"Large"</string>
     <string name="settings_animations" formatted="false">"Animations"</string>
     <string name="settings_sub_back" formatted="false">"Back button on subviews"</string>
     <string name="settings_touch_volume" formatted="false">"Touch sound volume"</string>
