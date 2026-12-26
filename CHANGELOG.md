@@ -3,6 +3,19 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.5b4
+
+Beta. Works with integration 3.1.2 and later; the new settings need integration 3.2.5b1.
+
+### New features
+
+- **stack-in-card** (`custom:stack-in-card`, #86): cards are drawn on one card surface, inner cards without their own background, shadow and radius. Supports `title`, `mode` (vertical/horizontal), the `keep` options and `--keep-background`.
+- **Wake word verification (Home Assistant 2026.12+, voice over ESPHome)**: when Home Assistant verifies the wake word, the display sends the last 1.5 s of audio with the start request; the chime and listening overlay wait for the verdict, and a rejected wake word returns silently to listening. Older Home Assistant versions and wake words without a verifier behave as before. Thanks to @slawekwawrzyniak-glitch (#85).
+
+### Bug fixes
+
+- **Sections view**: no extra gap above the first row when the sections in that row are all hidden (e.g. every card hidden by visibility conditions) (#87).
+
 ## 3.4.5b3
 
 Beta. Works with integration 3.1.2 and later; the new settings need integration 3.2.5b1.
