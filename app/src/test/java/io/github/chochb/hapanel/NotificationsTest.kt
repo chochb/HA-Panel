@@ -49,4 +49,10 @@ class NotificationsTest {
     @Test fun albumTitleOther() = assertEquals(false, SaverMusic.matchesAlbum("Ed Sheeran - +", "Abbey Road", null))
     @Test fun browseOtherPlayerRoot() = assertEquals(null, SaverMusic.browseStart(JSONObject().put("media_content_id", "x-sonos-http:abc").put("media_channel", "SWR3")))
     @Test fun sourceNone() = assertEquals(null, SaverMusic.sourceOf(JSONObject().put("media_title", "Song")))
+    @Test fun miniCoverAlbumNever() = assertEquals(null, SaverMusic.miniCover("mdi:album", "http://ma/imageproxy/aaa?size=256", "http://ma/imageproxy/bbb?size=512"))
+    @Test fun miniCoverSameImageBadge() = assertEquals(null, SaverMusic.miniCover("mdi:radio", "http://ma:8095/imageproxy/abc?size=256&fmt=png", "http://10.0.2.13:8095/imageproxy/abc?size=512&fmt=jpg"))
+    @Test fun miniCoverOtherImage() = assertEquals("http://ma/imageproxy/pl1", SaverMusic.miniCover("mdi:playlist-music", "http://ma/imageproxy/pl1", "http://ma/imageproxy/track9?size=512"))
+    @Test fun miniCoverUnknownCover() = assertEquals("http://x/r.png", SaverMusic.miniCover("mdi:radio", "http://x/r.png", "/api/media_player_proxy/media_player.az?token=t&cache=1"))
+    @Test fun miniCoverNoImage() = assertEquals(null, SaverMusic.miniCover("mdi:radio", null, "http://x/r.png"))
+    @Test fun sameImagePathOnly() = assertEquals(true, SaverMusic.sameImage("https://a.b/logo.png?w=100", "https://a.b/logo.png"))
 }

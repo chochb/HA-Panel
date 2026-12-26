@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.5b8
+
+Beta. Works with integration 3.1.2 and later; the hint at the option needs integration 3.2.5b3.
+
+### Improvements
+
+- **Mini cover only when it adds something** (Now playing screensaver, radio, playlist, album at the cover): the mini cover now appears only for radio stations and playlists, and only when its picture differs from the cover of the playing track. Albums, and a station or playlist showing the same picture as the track, get the badge.
+
 ## 3.4.5b7
 
 Beta. Works with integration 3.1.2 and later; the new settings need integration 3.2.5b2.

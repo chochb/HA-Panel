@@ -356,7 +356,8 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
         // ab 3.4.5 (HP-155): Quelle (Radiosender/Playlist) als Pille am Cover
         val pl = if (showSource) playlistOf(id, at) else null
         val src = if (showSource) sourceOf(at, albumKnown(id, at), pl?.title?.takeIf { it.isNotEmpty() }, pl?.type == "album") else null
-        val img = if (sourceCover && src != null) queueImage(id, at) ?: at.optString("entity_picture_local").ifEmpty { at.optString("entity_picture") }.takeIf { it.isNotEmpty() && it != "null" && sourceOfPlaylist(at) } else null
+        // ab 3.4.5b8: Mini-Cover nur bei Radio/Playlist und nur, wenn sein Bild ein anderes ist als das Titelbild – sonst Badge
+        val img = if (sourceCover && src != null) miniCover(src.first, queueImage(id, at), at.optString("entity_picture")) else null
         if (src == null) source.visibility = GONE else {
             val was = source.visibility == VISIBLE
             source.visibility = VISIBLE; sourceText.put(src.second); sourceIcon.put(Mdi.glyph(src.first) ?: "")
@@ -612,9 +613,22 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
         }
         /** Herkunft (Playlist/Album) des laufenden Titels, wenn bekannt. */
         fun playlistOf(eid: String, at: JSONObject?): PlaylistHit? = originKnown(eid, at)
-        /** Läuft eine Playlist, die der Player selbst meldet? Dann zeigt das Mini-Cover das Bild des Players. */
-        fun sourceOfPlaylist(at: JSONObject): Boolean = at.optString("media_playlist").let { it.isNotEmpty() && it != "null" } ||
-            Regex("^[a-z_]+://playlist/").containsMatchIn(at.optString("media_content_id"))
+        /**
+         * ab 3.4.5b8: Bild für das Mini-Cover oder null (dann Badge). Alben nie – ihr Bild ist fast immer das Titelbild.
+         * Radio/Playlist nur, wenn [img] nicht dasselbe Bild ist wie das Titelbild [cover].
+         */
+        fun miniCover(icon: String, img: String?, cover: String?): String? =
+            img?.takeIf { it.isNotEmpty() && it != "null" && icon != "mdi:album" && !sameImage(it, cover) }
+        /** Gleiches Bild? Adresse ohne Abfrageteil (Größe/Format), bei Music Assistant der Schlüssel im imageproxy. */
+        fun sameImage(a: String?, b: String?): Boolean {
+            fun key(u: String?): String? {
+                val s = u?.trim()?.takeIf { it.isNotEmpty() && it != "null" } ?: return null
+                Regex("/imageproxy/([^/?#]+)").find(s)?.let { return "mass:" + it.groupValues[1] }
+                return s.substringBefore('#').substringBefore('?').substringAfter("://").substringAfter('/', s)
+            }
+            val ka = key(a) ?: return false
+            return ka == key(b)
+        }
         /** Bild für das Mini-Cover: gefundene Playlist, sonst Sender/Album aus der Warteschlange. */
         fun queueImage(eid: String, at: JSONObject?): String? = playlistOf(eid, at)?.thumb ?: queueInfo(eid, at)?.image
         /** Fragt die Warteschlange einmal je Titel/Sender ab; [done] läuft nach der Antwort (Pille neu zeichnen). */
