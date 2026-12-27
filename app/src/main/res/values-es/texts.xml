@@ -234,4 +234,7 @@
     <string name="timer_tap_close" formatted="false">"Toca para cerrar"</string>
     <string name="timer_voice" formatted="false">"Temporizador por voz"</string>
     <string name="timer_paused" formatted="false">"En pausa"</string>
+    <!-- ab 3.4.7: Anlass-Animationen im Schoner -->
+    <string name="fx_birthday" formatted="true">¡Feliz cumpleaños, %1$s!</string>
+    <string name="fx_birthday_anon">¡Feliz cumpleaños!</string>
 </resources>

@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.chochb.hapanel"
         minSdk = 24
         targetSdk = 36
-        versionCode = 552
-        versionName = "3.4.7b3"
+        versionCode = 553
+        versionName = "3.4.7b4"
         // ab 1.94 (HP-085): Mel-Frontend fürs Aktivwort als native Bibliothek; X2/XL 32 Bit, X2i 64 Bit
         // ab 2.25: Architekturen über splits (unten); cmake baut nur diese beiden
         externalNativeBuild { cmake { cppFlags("-std=c++17"); abiFilters(*abis.toTypedArray()) } }
@@ -102,6 +102,8 @@ dependencies {
     // Architektur) statt des Mini-Auswerters – Benutzer schreiben dort beliebiges JS (const, map/filter, `${…}`, Intl)
     implementation(libs.quickjs)
     implementation(libs.media3hls)
+    // ab 3.4.7: Anlass-Animationen im Schoner (Lottie-JSON aus der Integration)
+    implementation(libs.lottie)
     testImplementation(libs.junit)
     // Android liefert org.json nur als Attrappe ohne Funktion; für Tests die echte Bibliothek
     testImplementation(libs.orgjson)

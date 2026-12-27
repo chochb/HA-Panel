@@ -234,4 +234,7 @@
     <string name="timer_tap_close" formatted="false">"Ťuknutím zavrieš"</string>
     <string name="timer_voice" formatted="false">"Hlasový časovač"</string>
     <string name="timer_paused" formatted="false">"Pozastavený"</string>
+    <!-- ab 3.4.7: Anlass-Animationen im Schoner -->
+    <string name="fx_birthday" formatted="true">Všetko najlepšie k narodeninám, %1$s!</string>
+    <string name="fx_birthday_anon">Všetko najlepšie k narodeninám!</string>
 </resources>

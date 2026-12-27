@@ -203,6 +203,8 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
     private var photo: ImageView? = null
     /** ab 3.4.6 (HP-153): Video-Ebene der Quelle „Ambient“ (über den Bildebenen, unter Wetter und Inhalten) */
     private var video: AmbientVideo? = null
+    /** ab 3.4.7: Anlass-Animationen über Uhr/Fotos (Integration ab 3.2.8) */
+    private var fxAnim: SaverFx? = null
     /** ab 2.20: zweite Ebene zum Überblenden; die Bilder wechseln zwischen [photo] (sichtbar) und [photoNext] */
     private var photoNext: ImageView? = null
     private var caption: TextView? = null
@@ -278,13 +280,16 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         val s = a.getSharedPreferences("screen", Context.MODE_PRIVATE).getString("saver", null)
         cfg = s?.let { runCatching { JSONObject(it) }.getOrNull() } ?: JSONObject()
         Screen.configureSaver(cfg)
+        SaverFx.configureDash(a, cfg)
         handler.removeCallbacks(auto); handler.postDelayed(auto, 3000L)
     }
 
-    fun detach() { removeView(); handler.removeCallbacks(auto); autoWatched.clear(); autoClient = null; act = null }
+    fun detach() { act?.let { SaverFx.configureDash(it, JSONObject()) }; removeView(); handler.removeCallbacks(auto); autoWatched.clear(); autoClient = null; act = null }
 
     fun configure(a: MainActivity, c: JSONObject) {
+        SaverFx.invalidate()
         act = a
+        SaverFx.configureDash(a, c)
         finishPreview("cancelled")
         cfg = c
         a.getSharedPreferences("screen", Context.MODE_PRIVATE).edit().putString("saver", c.toString()).apply()
@@ -521,13 +526,16 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         }
         (a.window.decorView as? ViewGroup)?.addView(r, ViewGroup.LayoutParams(-1, -1)) ?: return
         root = r
+        // ab 3.4.7: Anlass-Animationen in eine freie Ecke (unten bevorzugt), nicht über Uhr und Infos
+        if (!isPreview) SaverFx.hideDash()
+        if (!isPreview && cfg.optBoolean("fx")) fxAnim = SaverFx(a, r, cfg, listOf("br", "bl", "tr", "tl").filter { it !in cells.keys }, { phaseNow(a, null) == "night" }, { music != null }, { fx != null && weatherFx() }).also { it.start() }
         // ab 2.47 (HP-116): Live-Badges oben im Schoner (Einstellung „Im Bildschirmschoner“)
         if (!isPreview) Notifications.attachSaver(r)
         // Entitäten außerhalb des Dashboards beobachten (gemeinsames Zusatz-Abo)
         // ab 2.33b2: sun.sun für die Tageszeit mit beobachten – ohne Sonnen-Entität im Dashboard war die Phase immer „Tag“
         val ids = infoRows.map { it.first } + mediaRows.map { it.id } + listOfNotNull(cfg.optString("weather").ifEmpty { null }) +
             (if (cfg.optString("weather").isNotEmpty()) STATION_KEYS.mapNotNull { station(it) } else emptyList()) +
-            listOfNotNull(if (photosMode) "sun.sun" else null)
+            listOfNotNull(if (photosMode || cfg.optBoolean("fx")) "sun.sun" else null)
         for (id in ids) a.client?.watch(id) { handler.post { update() } }?.takeIf { it >= 0 }?.let { watches += it }
         lastShift = -1L
         tick.run()
@@ -577,6 +585,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         music = null; lastBadges = null
         root = null; content = null; clockText = null; clockView = null; dateText = null; clockDateText = null; weatherText = null; weatherIcon = null; photo = null; photoNext = null; caption = null; scrim = null; fx = null; cellViews = emptyList()
         video?.release(); video = null
+        fxAnim?.release(); fxAnim = null
         infoRows.clear(); mediaRows.clear(); targets.clear(); kenBurns?.cancel(); kenBurns = null; shownUrl = null
         gridViews.clear(); entItem = null; paused = false; pauseMark = null; history.clear(); pinUrl = null
         if (had && !isPreview) Notifications.detachSaver()
@@ -1239,6 +1248,14 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         }
     }
 
+    /** ab 3.4.7: Anlass-Animation ausprobieren (Konfigseite, Integration ab 3.2.8); nur bei laufendem Schoner (Uhr/Fotos) */
+    fun testFx(occ: JSONObject) {
+        val a = act ?: return
+        // ab 3.4.7b4: ohne Schoner über dem Dashboard testen
+        val r = root ?: run { SaverFx.testDash(a, cfg, occ); return }
+        (fxAnim ?: SaverFx(a, r, cfg, listOf("br", "bl", "tr", "tl"), { false }, { music != null }, { fx != null && weatherFx() }).also { fxAnim = it }).test(occ)
+    }
+
     /** ab 2.30b6: Wetter testen (Konfigseite): Zustand für 2 Minuten statt des echten Wetters, leer = Ende */
     private var testCond: String? = null
     private var testUntil = 0L
@@ -1326,7 +1343,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
      * ab 2.27b3: Tageszeit aus der Sonnenhöhe; ab 2.32b4 in 6 Stufen ([PhotoPhase.fromSun]):
      * twilight_am | sunrise | day | sunset | twilight_pm | night. Grob (Wetterfotos/-animation) über [PhotoPhase.coarse].
      */
-    private fun phaseNow(a: MainActivity, cond: String?): String {
+    internal fun phaseNow(a: MainActivity, cond: String?): String {
         testPhaseNow()?.let { return it }
         val sun = if (a.panelReady) a.panel.state("sun.sun") else null
         val elev = sun?.attrs?.optDouble("elevation", Double.NaN)?.takeUnless { it.isNaN() }

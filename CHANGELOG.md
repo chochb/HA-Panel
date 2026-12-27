@@ -3,6 +3,15 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.7b4
+
+Beta. Works with integration 3.1.2 and later; *Occasion animations* need integration 3.2.8b2. Contains 3.4.7b3.
+
+### New features
+
+- **Occasion animations in the screensaver:** now and then a short, funny animation over the clock or photos – a snowman in winter, fireworks on New Year's Eve, the Easter bunny, pumpkins and bats for Halloween, Santa Claus in Advent and at Christmas, confetti at carnival, cake and confetti on birthdays with “Happy birthday, Anna!” (names from the birthday calendars chosen in the integration). The first one comes shortly after the screensaver starts, then every few minutes (*Interval*); not at night (except the New Year's Eve fireworks) and not in *Do not disturb* or *Sleep*. The animations sit in a free corner, never over the clock, take no touch and are removed completely after playing. Settings and *Test animation* in the integration under Screensaver › Occasion animations.
+- **Occasion animations over the dashboard:** with *Also over the dashboard* (integration) they also play over the dashboard page while the screensaver is off, on their own interval (default 60 min): only characters in a corner or across the screen, no full-screen effects, taps go through to the dashboard. Never two at once; with the music screensaver they sit small at the top right; while a weather animation runs, full-screen effects are skipped. If animations are turned off in Android, they are skipped (note in the app log).
+
 ## 3.4.7b3
 
 Beta. Works with integration 3.1.2 and later. Contains 3.4.7b2.

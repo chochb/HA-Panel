@@ -234,4 +234,7 @@
     <string name="timer_tap_close" formatted="false">"Tik om te sluiten"</string>
     <string name="timer_voice" formatted="false">"Spraaktimer"</string>
     <string name="timer_paused" formatted="false">"Gepauzeerd"</string>
+    <!-- ab 3.4.7: Anlass-Animationen im Schoner -->
+    <string name="fx_birthday" formatted="true">Gefeliciteerd, %1$s!</string>
+    <string name="fx_birthday_anon">Gefeliciteerd!</string>
 </resources>
