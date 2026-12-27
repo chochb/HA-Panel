@@ -565,7 +565,15 @@ object Notifications {
 
     private fun allMuted(): Boolean = mutedUntil().let { it == -1L || it > System.currentTimeMillis() }
 
-    fun muted(tag: String): Boolean = tag in mutedTags || allMuted()
+    fun muted(tag: String): Boolean = tag in mutedTags || (allMuted() && !ringsThroughMute(tag))
+
+    /**
+     * ab 3.4.7b2: Ein abgelaufener Timer klingelt wie ein Wecker auch, wenn alle Mitteilungen stumm sind (Nicht stören,
+     * Schlafen) – aber nur mit Ton. Still je Modus = „Ton bei Timer-Ende“ im Modus auf Aus (Integration ab 3.2.8b1);
+     * ohne Ton gilt das Stummschalten wie bisher. Einzeln stummgeschaltete Mitteilungen (mutedTags) bleiben still.
+     */
+    private fun ringsThroughMute(tag: String): Boolean =
+        items.any { it.optString("tag") == tag && data(it).let { d -> truthy(d.opt("voice_timer")) && wantsSound(d) } }
 
     /** Stumm für alle setzen (ms, -1, 0 = aus); vom HA-Schalter (report=false) oder am Display (an HA melden). */
     fun setMute(until: Long, report: Boolean = true, refreshNow: Boolean = true) {
