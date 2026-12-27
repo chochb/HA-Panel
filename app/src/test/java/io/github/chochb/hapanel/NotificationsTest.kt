@@ -44,8 +44,23 @@ class NotificationsTest {
     @Test fun sourceMusicAssistantRadio() = assertEquals("mdi:radio" to "FluxFM", SaverMusic.sourceOf(JSONObject().put("media_content_id", "library://radio/7").put("media_album_name", "FluxFM").put("media_title", "Christmas Holiday")))
     @Test fun sourceMusicAssistantAlbum() = assertEquals("mdi:album" to "Album", SaverMusic.sourceOf(JSONObject().put("media_content_id", "library://track/12").put("media_album_name", "Album"), true))
     @Test fun sourceTrackUnknownHidden() = assertEquals(null, SaverMusic.sourceOf(JSONObject().put("media_content_id", "library://track/12").put("media_album_name", "Album")))
+    // Music Assistant provider instance IDs in the URI scheme (hyphens, digits, uppercase) – must still resolve source / browse / queue
+    @Test fun sourceProviderInstanceTrack() = assertEquals("mdi:album" to "Merry Christmas",
+        SaverMusic.sourceOf(JSONObject().put("media_content_id", "spotify--Y8WNHzSC://track/0bYg9bo50gSsH3LtXe2SQn")
+            .put("media_album_name", "Merry Christmas").put("media_title", "All I Want for Christmas Is You").put("media_artist", "Mariah Carey"), true))
+    @Test fun sourceProviderInstanceRadio() = assertEquals("mdi:radio" to "FluxFM",
+        SaverMusic.sourceOf(JSONObject().put("media_content_id", "radiobrowser--1234://radio/abc").put("media_album_name", "FluxFM")))
+    @Test fun sourceProviderInstanceTrackUnknownHidden() = assertEquals(null,
+        SaverMusic.sourceOf(JSONObject().put("media_content_id", "spotify--Y8WNHzSC://track/0bYg9bo50gSsH3LtXe2SQn").put("media_album_name", "Merry Christmas")))
+    @Test fun sourcePlainSpotifyRadio() = assertEquals("mdi:radio" to "Station",
+        SaverMusic.sourceOf(JSONObject().put("media_content_id", "spotify://radio/xyz").put("media_album_name", "Station")))
     @Test fun browseRadio() = assertEquals(SaverMusic.BrowseStart("radio", "music_assistant"), SaverMusic.browseStart(JSONObject().put("media_content_id", "library://radio/7").put("app_id", "music_assistant")))
     @Test fun browsePlaylist() = assertEquals(SaverMusic.BrowseStart("playlists", "playlist"), SaverMusic.browseStart(JSONObject().put("media_content_id", "spotify://playlist/abc")))
+    @Test fun browseProviderInstanceTrack() = assertEquals(SaverMusic.BrowseStart("playlists", "playlist", find = "Mariah Carey - All I Want for Christmas Is You", next = null),
+        SaverMusic.browseStart(JSONObject().put("media_content_id", "spotify--Y8WNHzSC://track/0bYg9bo50gSsH3LtXe2SQn")
+            .put("media_title", "All I Want for Christmas Is You").put("media_artist", "Mariah Carey")))
+    @Test fun browseProviderInstanceRadio() = assertEquals(SaverMusic.BrowseStart("radio", "music_assistant"),
+        SaverMusic.browseStart(JSONObject().put("media_content_id", "radiobrowser--1234://radio/abc")))
     @Test fun browseAlbumById() = assertEquals(SaverMusic.BrowseStart("library://album/5", "album"), SaverMusic.browseStart(JSONObject().put("media_content_id", "library://track/3").put("media_album_name", "Abbey Road"), SaverMusic.QueueInfo(true, "library://album/5", null, "A - x", "A - y")))
     @Test fun browseAlbumByName() = assertEquals(SaverMusic.BrowseStart("albums", "album", "Abbey Road", "The Beatles"), SaverMusic.browseStart(JSONObject().put("media_content_id", "library://track/3").put("media_album_name", "Abbey Road").put("media_artist", "The Beatles"), SaverMusic.QueueInfo(true, null, null, null, null)))
     @Test fun browseTrackFindPlaylist() = assertEquals(SaverMusic.BrowseStart("playlists", "playlist", find = "Izzy Bizu - Diamond", next = "Izzy Bizu - Skinny"), SaverMusic.browseStart(JSONObject().put("media_content_id", "library://track/3").put("media_title", "Diamond").put("media_artist", "Izzy Bizu"), SaverMusic.QueueInfo(false, "library://album/5", null, null, "Izzy Bizu - Skinny")))

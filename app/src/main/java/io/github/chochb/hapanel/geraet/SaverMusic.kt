@@ -494,6 +494,13 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
             val have = listOf("app_name", "source", "app_id").map { attrs.optString(it).trim().lowercase() }.filter { it.isNotEmpty() && it != "null" }
             return have.any { it in want }
         }
+        /**
+         * Music Assistant media_content_id: Schema vor :// (library, spotify, spotify--InstanzId, …).
+         * Provider-Instanz-IDs enthalten Bindestriche, Ziffern und Großbuchstaben – früher nur [a-z_]+.
+         */
+        private fun massUri(cid: String, path: String = "") =
+            Regex("^[A-Za-z0-9_-]+://" + path).containsMatchIn(cid)
+
         /** ab 3.4.5 (HP-155): Quelle der Wiedergabe – Radiosender (media_channel) oder Playlist (media_playlist), sonst null. */
         fun sourceOf(at: JSONObject, album: Boolean? = null, playlist: String? = null, playlistIsAlbum: Boolean = false): Pair<String, String>? {
             fun attr(k: String) = at.optString(k).trim().takeIf { it.isNotEmpty() && it != "null" }
@@ -501,10 +508,10 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
             attr("media_playlist")?.let { return "mdi:playlist-music" to it }
             // ab 3.4.5b2: Music Assistant setzt kein media_channel – Radiosender stehen als library://radio/… bzw. …://radio/…, der Sendername in media_album_name
             val cid = attr("media_content_id").orEmpty()
-            if (Regex("^[a-z_]+://radio/").containsMatchIn(cid)) (attr("media_album_name") ?: attr("media_artist"))?.let { return "mdi:radio" to it }
+            if (massUri(cid, "radio/")) (attr("media_album_name") ?: attr("media_artist"))?.let { return "mdi:radio" to it }
             // ab 3.4.5b5: Music-Assistant-Titel – ab b7 entscheidet die Warteschlange ([album]): Album → Album-Pille, erkannte
             // Playlist ([playlist]) → ihr Name, sonst (Playlist noch nicht gesucht, Mix) „Playlists“. Solange unbekannt (null) keine Pille.
-            if (Regex("^[a-z_]+://track/").containsMatchIn(cid)) return when {
+            if (massUri(cid, "track/")) return when {
                 playlist != null -> (if (playlistIsAlbum) "mdi:album" else "mdi:playlist-music") to playlist
                 album == null -> null
                 album -> attr("media_album_name")?.let { "mdi:album" to it } ?: ("mdi:playlist-music" to I18n.s(R.string.source_playlists))
@@ -532,11 +539,11 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
             at ?: return null
             fun attr(k: String) = at.optString(k).trim().takeIf { it.isNotEmpty() && it != "null" }
             val cid = attr("media_content_id").orEmpty()
-            if (!Regex("^[a-z_]+://").containsMatchIn(cid) && attr("app_id") != "music_assistant") return null
-            val track = Regex("^[a-z_]+://track/").containsMatchIn(cid)
+            if (!massUri(cid) && attr("app_id") != "music_assistant") return null
+            val track = massUri(cid, "track/")
             return when {
-                Regex("^[a-z_]+://radio/").containsMatchIn(cid) -> BrowseStart("radio", "music_assistant")
-                Regex("^[a-z_]+://playlist/").containsMatchIn(cid) || attr("media_playlist") != null -> BrowseStart("playlists", "playlist")
+                massUri(cid, "radio/") -> BrowseStart("radio", "music_assistant")
+                massUri(cid, "playlist/") || attr("media_playlist") != null -> BrowseStart("playlists", "playlist")
                 // ab 3.4.5b7: Album direkt über seine ID aus der Warteschlange (vorher Suche nach Namen in allen Alben)
                 track && pl != null -> BrowseStart(pl.id, pl.type)   // Herkunft von Music Assistant
                 track && q?.album == true && q.albumUri != null -> BrowseStart(q.albumUri, "album")
@@ -572,12 +579,12 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
         /** Titel oder Radiosender von Music Assistant – dafür lohnt die Warteschlange. */
         private fun queueKey(eid: String, at: JSONObject?): String? {
             val cid = at?.optString("media_content_id").orEmpty()
-            return if (Regex("^[a-z_]+://(track|radio)/").containsMatchIn(cid)) "$eid|$cid" else null
+            return if (massUri(cid, "(track|radio)/")) "$eid|$cid" else null
         }
         fun queueInfo(eid: String, at: JSONObject?): QueueInfo? = queueKey(eid, at)?.let { queues[it] }
         /** Bekanntes Ergebnis der Warteschlange für den laufenden Titel (Album ja/nein), sonst null. */
         fun albumKnown(eid: String, at: JSONObject?): Boolean? =
-            if (Regex("^[a-z_]+://track/").containsMatchIn(at?.optString("media_content_id").orEmpty())) queueInfo(eid, at)?.album else null
+            if (massUri(at?.optString("media_content_id").orEmpty(), "track/")) queueInfo(eid, at)?.album else null
         /**
          * ab 3.4.5b7: Herkunft der Warteschlange (Playlist/Album, aus dem sie gestartet wurde). Music Assistant kennt sie
          * (QueueItem.origin.container), HA gibt sie nicht weiter – die HOMEii Flow Engine schon (homeii_flow/queue/get).
@@ -646,7 +653,7 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
                 // Herkunft (Playlist/Album) von der HOMEii Flow Engine – sie liefert alle Titel mit, daher nur bei kleinen Warteschlangen
                 // vorab; größere erst beim Tippen. Neue Warteschlange oder andere Anzahl → neu fragen.
                 val o = origins[eid]
-                if (Regex("^[a-z_]+://track/").containsMatchIn(at?.optString("media_content_id").orEmpty()) && info.items in 1..100 &&
+                if (massUri(at?.optString("media_content_id").orEmpty(), "track/") && info.items in 1..100 &&
                     (o == null || o.queueId != info.queueId || o.items != info.items)) fetchOrigin(c, eid, at) { done() } else done()
             }
         }
