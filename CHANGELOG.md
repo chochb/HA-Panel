@@ -3,6 +3,15 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.7b5
+
+Beta. Works with integration 3.1.2 and later; starting timers through the timer list and *Tap on the timer* need integration 3.2.8b3 (and Home Assistant 2026.12 for displays without ESPHome mode). Contains 3.4.7b4.
+
+### New features
+
+- **Timers through the display's timer list:** *Start timer* (gesture, key, settings page) now creates the timer in the display's timer list in Home Assistant, the one central place for all timers. It comes back like a voice timer (live activity, end notification, sound, other displays) and is visible everywhere the timer list is shown, e.g. in timer cards and on phones. Without a connection, without a timer list, or if Home Assistant does not answer within 5 seconds, the timer runs locally in the app as before.
+- **Tap on the timer:** follows the display's setting (integration › *Timers & live activities › Timer*): *Show buttons* (default, as before), *Card as pop-up* (`timer-list`, `custom:m3-timer-card`, … with the timer list, settings from the first card of this type in the dashboard), *Open page* or *More info*. Local timers always show the buttons.
+- **Timers stay in step with the timer list:** after reconnecting, timers that ended or were stopped in the meantime (or are gone after a Home Assistant restart) disappear from the display instead of hanging at 0:00 (integration 3.2.8b3). Timers from the timer list show their duration instead of „Voice timer“.
 ## 3.4.7b4
 
 Beta. Works with integration 3.1.2 and later; *Occasion animations* need integration 3.2.8b2. Contains 3.4.7b3.

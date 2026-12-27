@@ -18,9 +18,14 @@ import org.json.JSONObject
 // HA (buttons act locally, survive an app restart). At the end the app shows the end notification itself with the
 // display's timer settings (notification, sound, ringing, glowing edge) and reports it to the integration if reachable
 // (event hapanel_timer_finished).
+// ab 3.4.7b5 the display's timer list in HA is the one central place for timers (integration 3.2.8b3+): "Start timer"
+// (gesture, key, settings page) creates the timer there (ws hapanel/device/timer op create), it comes back like a voice
+// timer and is visible everywhere (timer cards, phone). Only without a connection or without a timer list (HA before
+// 2026.12) the timer runs locally as before. Tapping a timer with a list opens what the display is set to
+// (Tap on the timer: buttons, card, page, more info – TapOpen kind "timer").
 object VoiceTimers {
     private class T(val id: String, var name: String, var total: Int, var left: Int, var active: Boolean, var at: Long,
-                    val local: Boolean = false, var origin: String = "")
+                    val local: Boolean = false, var origin: String = "", var entity: String = "")
 
     private val timers = LinkedHashMap<String, T>()
     private val handler = Handler(Looper.getMainLooper())
@@ -39,13 +44,19 @@ object VoiceTimers {
     private fun report(op: String, t: T) { runCatching { onReport?.invoke(op, t.id, t.name, t.total, (leftMs(t) / 1000).toInt().coerceAtLeast(0)) } }
     /** Zuletzt gewählte Dauer (s) für „Timer starten“. */
     private var lastDuration = 300
+    /** ab 3.4.7b5: Timer in der Timer-Liste des Displays anlegen (Dauer, Name, Antwort ok). null = keine Verbindung. */
+    var onCreate: ((Int, String, (Boolean) -> Unit) -> Unit)? = null
+    internal const val CREATE_TIMEOUT_MS = 5_000L
 
     fun onEvent(a: Activity, ev: JSONObject) {
+        if (ev.optString("event") == "sync") { sync(ev); return }
         val t = ev.optJSONObject("timer") ?: return
         val id = t.optString("id").ifEmpty { return }
         val name = t.optString("name")
         // ab 3.4.6rc4: Timer eines anderen Displays (Integration spiegelt ihn, origin = dessen Name)
         val origin = ev.optString("origin")
+        // ab 3.4.7b5: Timer-Liste, in der der Timer liegt (Integration 3.2.8b3+); eigene ESPHome-Timer: die des Displays
+        val entity = ev.optString("entity").ifEmpty { if (origin.isEmpty()) Voice.timerEntity else "" }
         if (timers[id]?.local == true) return  // eigener lokaler Timer kommt nie gespiegelt zurück
         when (ev.optString("event")) {
             "cancelled" -> { timers.remove(id); Notifications.clear(TAG + id) }
@@ -53,11 +64,22 @@ object VoiceTimers {
             else -> {
                 val x = timers.getOrPut(id) { T(id, name, 0, 0, true, 0) }
                 x.name = name; x.total = t.optInt("total"); x.left = t.optInt("left"); x.active = t.optBoolean("active", true)
-                x.at = SystemClock.elapsedRealtime(); x.origin = origin
+                x.at = SystemClock.elapsedRealtime(); x.origin = origin; x.entity = entity
                 publish(x)
             }
         }
         AppLog.add("Timer ${ev.optString("event")}: ${name.ifEmpty { id.take(6) }} (${t.optInt("left")} s)")
+        schedule()
+    }
+
+    /** ab 3.4.7b5: Abgleich nach dem Verbinden (Integration 3.2.8b3+): Timer der Liste [entity], die es dort nicht mehr
+     *  gibt (abgelaufen oder gestoppt, während das Display getrennt war, HA neu gestartet), verschwinden. */
+    internal fun sync(ev: JSONObject) {
+        val entity = ev.optString("entity").ifEmpty { return }
+        val ids = ev.optJSONArray("ids")?.let { arr -> (0 until arr.length()).map { arr.optString(it) }.toSet() } ?: return
+        val gone = timers.values.filter { !it.local && it.entity == entity && it.id !in ids }.map { it.id }
+        gone.forEach { timers.remove(it); Notifications.clear(TAG + it) }
+        if (gone.isNotEmpty()) AppLog.add("Timer abgeglichen: ${gone.size} nicht mehr in $entity")
         schedule()
     }
 
@@ -73,7 +95,7 @@ object VoiceTimers {
 
     /** Timer as live activity in the format of the notify service (live_update, chronometer + when_ms, progress). */
     internal fun liveItem(id: String, name: String, total: Int, left: Int, active: Boolean, now: Long = System.currentTimeMillis(),
-                          local: Boolean = id.startsWith(LOCAL), origin: String = ""): JSONObject {
+                          local: Boolean = id.startsWith(LOCAL), origin: String = "", entity: String = ""): JSONObject {
         val d = JSONObject().put("live_update", true).put("importance", "low")
             .put("notification_icon", if (active) "mdi:timer-outline" else "mdi:timer-pause-outline")
         if (total > 0) d.put("progress", (left.coerceIn(0, total) * 100L / total).toInt()).put("progress_max", 100)
@@ -83,14 +105,17 @@ object VoiceTimers {
             .put(JSONObject().put("action", ACT_ADD).put("title", I18n.s(R.string.timer_plus5)).put("duration", 300))
             .put(JSONObject().put("action", ACT_SET).put("title", I18n.s(R.string.timer_remaining) + " …").put("behavior", "duration").put("duration", left.coerceAtLeast(60)))
             .put(JSONObject().put("action", ACT_CANCEL).put("title", I18n.s(R.string.timer_stop))))
+        // ab 3.4.7b5: Timer-Liste für „Tippen auf den Timer“ (Karte/Seite/Mehr-Infos); lokale Timer haben keine
+        if (entity.isNotEmpty() && !local) d.put("timer_entity", entity)
         val n = JSONObject().put("tag", TAG + id).put("title", label(name)).put("data", d)
         if (active) { d.put("chronometer", true).put("badge_text", "auto"); n.put("when_ms", now + left * 1000L) }
         else d.put("badge_text", fmt(left))
-        val running = if (origin.isNotEmpty()) origin else if (local) Notifications.durationLabel(total) else I18n.s(R.string.timer_voice)
+        // ab 3.4.7b5: Timer aus der Timer-Liste (Geste, Automation, …) zeigen die Dauer statt „Sprach-Timer“
+        val running = if (origin.isNotEmpty()) origin else if (local || entity.isNotEmpty()) Notifications.durationLabel(total) else I18n.s(R.string.timer_voice)
         return n.put("message", if (active) running else I18n.s(R.string.timer_paused) + " · " + fmt(left))
     }
 
-    private fun publish(t: T) = Notifications.putLocal(liveItem(t.id, t.name, t.total, left(t), t.active, origin = t.origin))
+    private fun publish(t: T) = Notifications.putLocal(liveItem(t.id, t.name, t.total, left(t), t.active, origin = t.origin, entity = t.entity))
 
     private fun leftMs(t: T): Long = t.left * 1000L - (SystemClock.elapsedRealtime() - t.at)
 
@@ -157,9 +182,30 @@ object VoiceTimers {
         return id
     }
 
-    /** „Timer starten“: Dauer per Schieberegler wählen (wie die Timer-Tasten), dann lokal starten. */
+    /** „Timer starten“: Dauer per Schieberegler wählen (wie die Timer-Tasten), dann starten. */
     fun pickLocal() {
-        Notifications.durationDialog(I18n.s(R.string.timer_start_title), "", lastDuration, R.string.timer_start) { s -> startLocal(s) }
+        Notifications.durationDialog(I18n.s(R.string.timer_start_title), "", lastDuration, R.string.timer_start) { s -> start(s) }
+    }
+
+    /** ab 3.4.7b5: Timer starten – in der Timer-Liste des Displays in HA (zentrale Stelle); ohne Verbindung, ohne
+     *  Timer-Liste, bei Fehler oder ohne Antwort binnen [CREATE_TIMEOUT_MS] lokal. */
+    fun start(seconds: Int, name: String = "") {
+        val s = seconds.coerceIn(1, 24 * 3600)
+        lastDuration = s
+        save()
+        val create = onCreate ?: run { startLocal(s, name); return }
+        var done = false
+        val fallback = Runnable { if (!done) { done = true; AppLog.add("Timer: keine Antwort von HA → lokal"); startLocal(s, name) } }
+        handler.postDelayed(fallback, CREATE_TIMEOUT_MS)
+        create(s, name) { ok ->
+            handler.post {
+                if (done) return@post
+                done = true
+                handler.removeCallbacks(fallback)
+                if (ok) AppLog.add("Timer in HA angelegt: ${label(name)} (${Notifications.durationLabel(s)})")
+                else { AppLog.add("Timer: keine Timer-Liste in HA → lokal"); startLocal(s, name) }
+            }
+        }
     }
 
     /** Taste an der Live-Aktivität eines lokalen Timers (true = erledigt, nichts an HA). */

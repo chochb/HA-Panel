@@ -54,6 +54,15 @@ class VoiceTimersTest {
         assertEquals("Küche", n.getString("message"))
     }
 
+    @Test fun timerListGoesIntoLiveItem() {
+        // ab 3.4.7b5: Timer-Liste für „Tippen auf den Timer“; lokale Timer haben keine
+        assertEquals("timer_list.az_timer", VoiceTimers.liveItem("t6", "Tee", total = 300, left = 200, active = true,
+            entity = "timer_list.az_timer").getJSONObject("data").optString("timer_entity"))
+        assertFalse(VoiceTimers.liveItem("local-x", "", total = 300, left = 200, active = true,
+            entity = "timer_list.az_timer").getJSONObject("data").has("timer_entity"))
+        assertFalse(VoiceTimers.liveItem("t7", "", total = 300, left = 200, active = true).getJSONObject("data").has("timer_entity"))
+    }
+
     @Test fun localTimerShowsDuration() =
         assertEquals("5 min", VoiceTimers.liveItem("local-abc", "", total = 300, left = 120, active = true).getString("message"))
 

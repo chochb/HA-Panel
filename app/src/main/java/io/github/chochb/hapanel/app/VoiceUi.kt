@@ -58,6 +58,15 @@ internal fun MainActivity.setupVoice() {
             c.request(JSONObject().put("type", "hapanel/device/timer").put("device_id", deviceId).put("op", op).put("timer_id", id)
                 .put("name", name).put("duration", total).put("left", left)) { ok, _ -> if (!ok && op == "finished") AppLog.add("Timer-Ablauf nicht gemeldet (Integration zu alt?)") }
     }
+    // ab 3.4.7b5: „Timer starten“ legt den Timer in der Timer-Liste des Displays an (Integration 3.2.8b3+);
+    // ohne Verbindung oder bei Fehler (keine Liste, ältere Integration) startet VoiceTimers ihn lokal
+    VoiceTimers.onCreate = { seconds, name, done ->
+        val c = client
+        if (c != null && connected && deviceId.isNotEmpty())
+            c.request(JSONObject().put("type", "hapanel/device/timer").put("device_id", deviceId).put("op", "create")
+                .put("duration", seconds).put("name", name)) { ok, _ -> done(ok) }
+        else done(false)
+    }
     // Wiederherstellen erst nach dem ersten Aufbau (Symbolschrift, Mitteilungsfläche), sonst Absturz beim Start
     handler.post { VoiceTimers.restore(applicationContext) }
     // ab 2.29 (HP-106): Spracheingabe für Textfelder

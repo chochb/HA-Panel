@@ -93,7 +93,7 @@ object Notifications {
     /** ab 2.54 (HP-130): Tippen auf ein Live-Badge – „live“ (Standard) klappt die Aktivität auf, Halten bzw. Tippen auf
      *  die Aktivität zeigt die Entität; „entity“ = Verhalten bis 2.53 (Tippen = Entität, Halten = Aktivität). */
     val BADGE_TAPS = listOf("live", "entity")
-    val TAP_KINDS = listOf("music", "weather")  // ab 3.3.6b1: Tippen auf Musik/Wetter im Schoner (TapOpen), nur Sync
+    val TAP_KINDS = listOf("music", "weather", "timer")  // ab 3.3.6b1: Tippen auf Musik/Wetter im Schoner (TapOpen), nur Sync; ab 3.4.7b5 Timer
     fun badgeTap(): String = host?.prefs?.getString("live_badge_tap", "live")?.takeIf { it in BADGE_TAPS } ?: "live"
     fun setBadgeTap(v: String) { host?.prefs?.edit()?.putString("live_badge_tap", v)?.apply(); reportDyn() }
     /** ab 3.1rc2: Symbol des aktiven Modus links in der Badge-Leiste des Schoners (Option, Standard aus). */
@@ -103,6 +103,9 @@ object Notifications {
     fun saverLine(): String = host?.prefs?.getString("live_saver_line", "wrap")?.takeIf { it in SAVER_LINES } ?: "wrap"
     private fun entOf(d: JSONObject): String? = d.optString("entity_id").ifEmpty { d.optString("entity") }.ifEmpty { null }
     /** Entität als Pop-up (Mehr-Infos; Live-Badges/-Aktivitäten ohne TapOpen – das gilt nur für den Schoner), solange das Dashboard noch lädt über openEntity. */
+    /** ab 3.4.7b5: Timer mit Timer-Liste – „Tippen auf den Timer“ (Karte/Seite/Mehr-Infos); false = Tasten (Standard). */
+    private fun timerTap(d: JSONObject): Boolean =
+        d.optString("timer_entity").let { e -> e.isNotEmpty() && host?.let { TapOpen.openTimer(it, e) } == true }
     private fun entityPopup(ent: String) { val a = host ?: return; if (a.panelReady) MoreInfo.show(a.panel, ent) else a.openEntity(ent) }
     /** Details zu einem Live-Badge: mitgegebene Karte (data.card), sonst Mehr-Infos der Entität. */
     private fun detailPopup(n: JSONObject, ent: String?) { if (!showCard(n)) ent?.let { entityPopup(it) } }
@@ -255,7 +258,7 @@ object Notifications {
         if (id.startsWith(LIVE_CARD)) {
             val n = items.firstOrNull { it.optString("tag") == id.removePrefix(LIVE_CARD) } ?: return
             if (Screen.saverShown) { handler.removeCallbacks(unpeek); handler.postDelayed(unpeek, 8000) }
-            if (!runAction(n, false, popup = true)) entOf(data(n))?.let { entityPopup(it) }
+            if (!runAction(n, false, popup = true) && !timerTap(data(n))) entOf(data(n))?.let { entityPopup(it) }
                 ?: run { if (truthy(data(n).opt("voice_timer")) && (!n.optBoolean("local") || n.optBoolean("local_alert"))) dismiss(n.optString("tag")) }
             return
         }
@@ -264,6 +267,7 @@ object Notifications {
         val d = data(n)
         val ent = entOf(d)
         if (hasDetail(n, ent) && badgeTap() == "entity") { detailPopup(n, ent); return }
+        if (timerTap(d)) return  // ab 3.4.7b5: Timer-Pille im Schoner öffnet gleich Karte/Seite/Mehr-Infos
         if (Screen.saverShown) { peekTag = tag; handler.removeCallbacks(unpeek); handler.postDelayed(unpeek, peekMs(d)); refresh() }
         else { if (asBadge(tag)) expanded.add(tag) else collapsed.remove(tag); refresh() }
     }
@@ -940,7 +944,7 @@ object Notifications {
         fun open() { if (asBadge(tag)) expanded.add(tag) else collapsed.remove(tag); refresh() }
         val entFirst = badgeTap() == "entity"
         val detail = hasDetail(n, ent)
-        pill.setOnClickListener { if (detail && entFirst) detailPopup(n, ent) else open() }
+        pill.setOnClickListener { if (detail && entFirst) detailPopup(n, ent) else if (!timerTap(d)) open() }
         pill.setOnLongClickListener { if (detail && !entFirst) detailPopup(n, ent) else open(); true }
         return pill
     }
@@ -1178,7 +1182,9 @@ object Notifications {
                 if (Screen.saverShown && peekTag == tag && saverTap() != "keep") Screen.hideSaver("Berührung")
                 // ab 3.4.6rc3: ohne Aktion und Entität blendet Tippen die Tasten ein/aus (z. B. laufender Timer)
                 // ab 3.4.6rc3: Ablaufmeldung eines Sprach-Timers (ohne Tasten) – Antippen = bestätigen, verschwindet überall
+                // ab 3.4.7b5: Timer mit Timer-Liste – „Tippen auf den Timer“ (Karte/Seite/Mehr-Infos), Standard Tasten
                 if (!runAction(n, false, popup = true)) entOf(d)?.let { entityPopup(it) }
+                    ?: d.optString("timer_entity").takeIf { timerTap(d) }
                     ?: actRow?.let { r -> toggleActs(r, tag) }
                     ?: run { if (truthy(d.opt("voice_timer")) && (!n.optBoolean("local") || n.optBoolean("local_alert"))) dismiss(tag) }
             }
