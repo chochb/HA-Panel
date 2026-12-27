@@ -101,6 +101,7 @@ object EspVoice {
                 owner = s
                 subscribed = on && (flags and SUBSCRIBE_API_AUDIO) != 0L
                 wakeWordAudio = subscribeWantsWakeWordAudio(on, flags)
+                if (subscribed) BtProxy.voiceSubscribed()
                 AppLog.add("ESPHome-Sprache: ${when {
                     subscribed && wakeWordAudio -> "von HA abonniert (mit Wake-Wort-Verifikation)"
                     subscribed -> "von HA abonniert"

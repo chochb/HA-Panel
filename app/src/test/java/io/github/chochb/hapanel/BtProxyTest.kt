@@ -42,4 +42,19 @@ class BtProxyTest {
         assertEquals("kueche-shelly", BtProxy.slug("Küche · Shelly"))
         assertEquals(31, BtProxy.slug("a".repeat(40)).length)
     }
+
+    @Test fun sprachAboWartezeitWaechst() {
+        // ab 3.4.7b3: 30 s, dann verdoppelt bis höchstens 8 min
+        assertEquals(30_000L, BtProxy.voiceSubTimeout(0))
+        assertEquals(60_000L, BtProxy.voiceSubTimeout(1))
+        assertEquals(480_000L, BtProxy.voiceSubTimeout(4))
+        assertEquals(480_000L, BtProxy.voiceSubTimeout(9))
+    }
+
+    @Test fun ohneVerbindungFehltNichts() {
+        // ohne ESPHome-Verbindung bleibt der Weg über die Integration erlaubt (kein „nicht bereit“)
+        assertEquals(false, BtProxy.espReady())
+        assertEquals(false, BtProxy.voiceMissing())
+        assertEquals(false, BtProxy.kickVoice("Test"))
+    }
 }

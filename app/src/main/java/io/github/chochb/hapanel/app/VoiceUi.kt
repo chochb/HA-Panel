@@ -103,6 +103,16 @@ private fun MainActivity.voiceStart(hit: Voice.WakeHit?, followUp: Boolean = fal
     stopPlayer()
     sessionWake = if (followUp) sessionWake else wakeWord
     viaEsp = EspVoice.active
+    // ab 3.4.7b3: HA ist über ESPHome eingerichtet, hat die Sprache aber nicht abonniert (Satellit fehlt) – kein stiller
+    // Rückfall auf die Integration (dort antwortet für dieses Display niemand, 27.12. X2 AZ). Hinweis statt Ton, neu verbinden.
+    if (!viaEsp && BtProxy.voiceMissing()) {
+        AppLog.add("Sprachassistent: Sprache nicht bereit (HA hat ESPHome-Sprache nicht abonniert)")
+        BtProxy.kickVoice("Aktivwort")
+        notify(I18n.s(R.string.voice_not_ready), 6000)
+        keepTalking = false; session = ""; verifying = false
+        Voice.idle(); VoiceOverlay.hide()
+        return
+    }
     if (!connected && !viaEsp) { notify(I18n.s(R.string.voice_no_connection), 4000); Voice.idle(); VoiceOverlay.hide(); return }
     session = UUID.randomUUID().toString()
     val pre = if (!followUp && viaEsp && EspVoice.wakeWordAudio) hit?.preWakePcm?.takeIf { it.isNotEmpty() } else null

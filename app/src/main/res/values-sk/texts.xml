@@ -163,6 +163,7 @@
     <string name="ntf_lift" formatted="false">"Zrušiť"</string>
     <string name="err_generic" formatted="false">"Chyba"</string>
     <string name="voice_no_connection" formatted="false">"Hlasový asistent: žiadne spojenie s HA"</string>
+    <string name="voice_not_ready" formatted="false">"Hlasový asistent nie je pripravený, znova sa pripája k HA. Skúste to o chvíľu znova."</string>
     <string name="voice_listening" formatted="false">"Počúvam …"</string>
     <string name="voice_error" formatted="false">"Hlasový asistent: %1$s"</string>
     <string name="approve_key" formatted="false">"Prihlásené bez platného kľúča – schváľte ho v Home Assistant v časti Nastavenia → Opravy"</string>

@@ -163,6 +163,7 @@
     <string name="ntf_lift" formatted="false">"Lift"</string>
     <string name="err_generic" formatted="false">"Error"</string>
     <string name="voice_no_connection" formatted="false">"Voice assistant: no connection to HA"</string>
+    <string name="voice_not_ready" formatted="false">"Voice assistant not ready, reconnecting to HA. Please try again in a moment."</string>
     <string name="voice_listening" formatted="false">"Listening …"</string>
     <string name="voice_error" formatted="false">"Voice assistant: %1$s"</string>
     <string name="approve_key" formatted="false">"Signed in without a valid key – approve it in Home Assistant under Settings → Repairs"</string>

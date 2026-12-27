@@ -163,6 +163,7 @@
     <string name="ntf_lift" formatted="false">"Aufheben"</string>
     <string name="err_generic" formatted="false">"Fehler"</string>
     <string name="voice_no_connection" formatted="false">"Sprachassistent: keine Verbindung zu HA"</string>
+    <string name="voice_not_ready" formatted="false">"Sprachassistent nicht bereit, verbinde neu mit HA. Bitte gleich noch einmal versuchen."</string>
     <string name="voice_listening" formatted="false">"Ich höre …"</string>
     <string name="voice_error" formatted="false">"Sprachassistent: %1$s"</string>
     <string name="approve_key" formatted="false">"Anmeldung ohne gültigen Schlüssel – in Home Assistant unter Einstellungen → Reparaturen freigeben"</string>

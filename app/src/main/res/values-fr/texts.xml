@@ -163,6 +163,7 @@
     <string name="ntf_lift" formatted="false">"Annuler"</string>
     <string name="err_generic" formatted="false">"Erreur"</string>
     <string name="voice_no_connection" formatted="false">"Assistant vocal : pas de connexion à HA"</string>
+    <string name="voice_not_ready" formatted="false">"Assistant vocal pas prêt, reconnexion à HA. Réessayez dans un instant."</string>
     <string name="voice_listening" formatted="false">"J’écoute …"</string>
     <string name="voice_error" formatted="false">"Assistant vocal : %1$s"</string>
     <string name="approve_key" formatted="false">"Connexion sans clé valide – à approuver dans Home Assistant sous Paramètres → Réparations"</string>

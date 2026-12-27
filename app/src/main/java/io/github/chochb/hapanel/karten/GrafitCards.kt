@@ -40,6 +40,8 @@ object Grafit {
 
     /** Zeitpunkt des letzten Tastendrucks (Messung Tipp → Live-Antwort im Perf-Log). */
     @Volatile var lastTap = 0L
+    private var idleRuns = 0
+    private var idleLogged = 0L
 
     fun register(dashboard: String, key: String, v: GrafitView) { live["$dashboard|$key"] = WeakReference(v) }
 
@@ -52,7 +54,16 @@ object Grafit {
             val v = live["$dashboard|$k"]?.get() ?: continue
             cards.optJSONObject(k)?.let { v.bind(it); n++ }
         }
-        Perf.log("grafit", "live cards=$n ms=${android.os.SystemClock.uptimeMillis() - t0}" + (tap?.takeIf { it < 30_000 }?.let { " seitTipp=$it" } ?: ""))
+        // ab 3.4.7b3: leere Läufe (keine Grafit-Karte sichtbar) nur gesammelt einmal je Minute – sonst flutet die Zeile
+        // logcat (~1/s) und ältere Einträge (Sprache, Verbindung) sind nach wenigen Minuten weg
+        val ms = android.os.SystemClock.uptimeMillis() - t0
+        val sinceTap = tap?.takeIf { it < 30_000 }
+        if (n > 0 || sinceTap != null || ms >= 16) {
+            Perf.log("grafit", "live cards=$n ms=$ms" + (sinceTap?.let { " seitTipp=$it" } ?: ""))
+        } else {
+            idleRuns++
+            if (t0 - idleLogged >= 60_000) { Perf.log("grafit", "live leer ×$idleRuns (1 min)"); idleRuns = 0; idleLogged = t0 }
+        }
         live.entries.removeAll { it.value.get() == null }
     }
 

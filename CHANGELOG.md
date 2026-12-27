@@ -3,6 +3,18 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.7b3
+
+Beta. Works with integration 3.1.2 and later. Contains 3.4.7b2.
+
+### Bug fixes
+
+- **Voice over ESPHome after an app restart:** shortly after a Home Assistant restart, HA could reconnect to the display without subscribing to voice again (HA log: „esphome.assist_satellite has already been setup“). The wake word still reacted, but the command silently went the old way through the integration, and nothing answered. The app now notices the missing subscription and lets HA reconnect (after 30 s, then with growing gaps up to 8 min). A wake word in that state shows „Voice assistant not ready, reconnecting“ instead of a listening tone, and starts the reconnect right away.
+
+### Optimizations
+
+- **Shorter log noise:** the performance line for live Grafit cards is only written when a card is visible (otherwise once a minute in summary), so the Android log keeps more than a few minutes of history for diagnosis.
+
 ## 3.4.7b2
 
 Beta. Works with integration 3.1.2 and later; *Timer end sound* per mode needs integration 3.2.8b1. Contains 3.4.7b1.

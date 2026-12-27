@@ -163,6 +163,7 @@
     <string name="ntf_lift" formatted="false">"Znieś"</string>
     <string name="err_generic" formatted="false">"Błąd"</string>
     <string name="voice_no_connection" formatted="false">"Asystent głosowy: brak połączenia z HA"</string>
+    <string name="voice_not_ready" formatted="false">"Asystent głosowy nie jest gotowy, ponowne łączenie z HA. Spróbuj ponownie za chwilę."</string>
     <string name="voice_listening" formatted="false">"Słucham…"</string>
     <string name="voice_error" formatted="false">"Asystent głosowy: %1$s"</string>
     <string name="approve_key" formatted="false">"Zalogowano bez ważnego klucza – zatwierdź go w Home Assistant w Ustawienia → Naprawy"</string>

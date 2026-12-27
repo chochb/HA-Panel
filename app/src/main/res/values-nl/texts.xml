@@ -163,6 +163,7 @@
     <string name="ntf_lift" formatted="false">"Opheffen"</string>
     <string name="err_generic" formatted="false">"Fout"</string>
     <string name="voice_no_connection" formatted="false">"Spraakassistent: geen verbinding met HA"</string>
+    <string name="voice_not_ready" formatted="false">"Spraakassistent niet gereed, opnieuw verbinden met HA. Probeer het zo meteen opnieuw."</string>
     <string name="voice_listening" formatted="false">"Luisteren …"</string>
     <string name="voice_error" formatted="false">"Spraakassistent: %1$s"</string>
     <string name="approve_key" formatted="false">"Aangemeld zonder geldige sleutel – keur deze goed in Home Assistant onder Instellingen → Reparaties"</string>

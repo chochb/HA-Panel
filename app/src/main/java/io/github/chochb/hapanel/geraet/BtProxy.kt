@@ -97,6 +97,11 @@ object BtProxy {
      *  (z. B. Rennen beim HA-Start: Plattform-Weiterleitung schlägt fehl, Verbindung bleibt halb offen,
      *  Timer-Liste/Satellit nicht verfügbar). Dann schließen, HA verbindet sich selbst neu. */
     internal const val SETUP_TIMEOUT_MS = 120_000L
+    /** ab 3.4.7b3: HA abonniert die Sprache sonst gleich beim Verbinden (< 1 s). Bleibt das nach der Einrichtung aus
+     *  (HA-Rennen „esphome.assist_satellite has already been setup“ kurz nach einem HA-Start, 27.12. X2 AZ), legt HA den
+     *  Satelliten nicht an und hört nie zu. Dann neu verbinden lassen, mit wachsendem Abstand (30 s … 8 min). */
+    internal const val VOICE_SUB_TIMEOUT_MS = 30_000L
+    internal const val VOICE_SUB_MAX_STEP = 4
     private const val SCAN_BUDGET = 4
     private const val SCAN_WINDOW_MS = 30_000L
     private const val IDLE_STOP_MS = 120_000L
@@ -157,6 +162,37 @@ object BtProxy {
     fun configure(ctx: Context, c: JSONObject) {
         if (app == null) app = ctx.applicationContext
         apply(c, save = true)
+    }
+
+    /** Aufeinanderfolgende Neuverbindungen, weil HA die Sprache nicht abonniert hat (0 nach erfolgreichem Abo). */
+    @Volatile internal var voiceKicks = 0
+    @Volatile private var lastKick = 0L
+
+    /** Wartezeit auf das Sprach-Abo nach der Einrichtung, je Fehlversuch verdoppelt. */
+    internal fun voiceSubTimeout(kicks: Int): Long = VOICE_SUB_TIMEOUT_MS shl minOf(kicks, VOICE_SUB_MAX_STEP)
+
+    /** HA ist über ESPHome verbunden und eingerichtet (Zustände abonniert) – dann gehört die Sprache auf diesen Weg. */
+    fun espReady(): Boolean = session.get()?.let { !it.closed.get() && it.statesWanted } == true
+
+    /** Sprache gewünscht, HA über ESPHome eingerichtet, aber kein Sprach-Abo: HA-Satellit fehlt. */
+    fun voiceMissing(): Boolean = voice && espReady() && !EspVoice.active
+
+    /** ab 3.4.7b3: HA hat die Sprache abonniert – Zähler zurücksetzen (EspVoice, Lesethread). */
+    internal fun voiceSubscribed() { voiceKicks = 0 }
+
+    /**
+     * ab 3.4.7b3: Verbindung schließen, damit HA neu verbindet und den Satelliten neu anlegt (Aktivwort ohne Abo oder
+     * Wächter). Höchstens alle 20 s; [why] fürs Protokoll.
+     */
+    fun kickVoice(why: String): Boolean {
+        val s = session.get() ?: return false
+        val now = System.currentTimeMillis()
+        if (!voiceMissing() || now - lastKick < 20_000) return false
+        lastKick = now
+        voiceKicks++
+        AppLog.add("ESPHome: HA hat die Sprache nicht abonniert ($why), Verbindung neu (Versuch $voiceKicks)")
+        s.close("Sprache nicht abonniert")
+        return true
     }
 
     fun state(): JSONObject = JSONObject().put("enabled", enabled).put("status", status).put("port", PORT)
@@ -429,6 +465,7 @@ object BtProxy {
         private var pingTask: ScheduledFuture<*>? = null
         private var flushTask: ScheduledFuture<*>? = null
         private var setupTask: ScheduledFuture<*>? = null
+        private var voiceTask: ScheduledFuture<*>? = null
         private val batch = ArrayList<ByteArray>()
         private var dropped = 0L
         private var lastDropLog = 0L
@@ -472,6 +509,12 @@ object BtProxy {
             close("Einrichtung unvollständig")
         }
 
+        /** Wächter: nach der Einrichtung kein Sprach-Abo von HA – neu verbinden lassen. */
+        internal fun checkVoice(waited: Long) {
+            if (closed.get() || session.get() !== this) return
+            kickVoice("nach ${waited / 1000} s")
+        }
+
         private fun ping() {
             if (closed.get()) return
             val idle = System.currentTimeMillis() - lastActivity
@@ -498,7 +541,14 @@ object BtProxy {
                 MSG_DEVICE_INFO_REQUEST -> send(MSG_DEVICE_INFO_RESPONSE, deviceInfo())
                 MSG_CAPABILITIES_REQUEST -> send(MSG_CAPABILITIES_RESPONSE, capabilities())
                 MSG_WIZARD_REQUEST -> send(MSG_WIZARD_RESPONSE, ByteArrayOutputStream().also { o -> Proto.bytes(o, 1, Proto.zstdRaw(wizardJson())) }.toByteArray())
-                MSG_SUBSCRIBE_STATES -> { statesWanted = true; setupTask?.cancel(false); sendSwitchState() }
+                MSG_SUBSCRIBE_STATES -> {
+                    statesWanted = true; setupTask?.cancel(false); sendSwitchState()
+                    // ab 3.4.7b3: Sprach-Abo prüfen (HA abonniert sonst sofort beim Verbinden)
+                    if (voice && voiceTask == null) {
+                        val wait = voiceSubTimeout(voiceKicks)
+                        voiceTask = scheduler.schedule({ checkVoice(wait) }, wait, TimeUnit.MILLISECONDS)
+                    }
+                }
                 MSG_SWITCH_COMMAND -> {
                     val f = Proto.fields(payload)
                     if (f.firstOrNull { it.field == 1 }?.num?.toInt() == KEY_BT_SWITCH) switchFromHa(f.firstOrNull { it.field == 2 }?.bool ?: false)
@@ -565,7 +615,7 @@ object BtProxy {
             if (closed.getAndSet(true)) return
             out.offer(SENTINEL)
             runCatching { socket.close() }
-            pingTask?.cancel(false); flushTask?.cancel(false); setupTask?.cancel(false)
+            pingTask?.cancel(false); flushTask?.cancel(false); setupTask?.cancel(false); voiceTask?.cancel(false)
             Log.i(TAG, "Sitzung zu: $why")
         }
     }

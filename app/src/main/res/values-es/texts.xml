@@ -163,6 +163,7 @@
     <string name="ntf_lift" formatted="false">"Reactivar"</string>
     <string name="err_generic" formatted="false">"Error"</string>
     <string name="voice_no_connection" formatted="false">"Asistente de voz: sin conexión con HA"</string>
+    <string name="voice_not_ready" formatted="false">"Asistente de voz no listo, reconectando con HA. Inténtalo de nuevo en un momento."</string>
     <string name="voice_listening" formatted="false">"Escuchando…"</string>
     <string name="voice_error" formatted="false">"Asistente de voz: %1$s"</string>
     <string name="approve_key" formatted="false">"Sesión iniciada sin una clave válida: apruébala en Home Assistant en Ajustes → Reparaciones"</string>
