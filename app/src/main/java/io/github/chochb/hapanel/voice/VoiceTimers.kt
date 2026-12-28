@@ -131,7 +131,8 @@ object VoiceTimers {
         // ab 3.4.7b5: Timer-Liste für „Tippen auf den Timer“ (Karte/Seite/Mehr-Infos); lokale Timer haben keine
         if (entity.isNotEmpty() && !local) d.put("timer_entity", entity)
         val n = JSONObject().put("tag", TAG + id).put("title", label(name)).put("data", d)
-        if (active) { d.put("chronometer", true).put("badge_text", "auto"); n.put("when_ms", now + left * 1000L) }
+        // ab 3.4.7b8: Badge mit Sekunden auch im Lauf (wie angehalten)
+        if (active) { d.put("chronometer", true).put("badge_text", "auto").put("badge_seconds", true); n.put("when_ms", now + left * 1000L) }
         else d.put("badge_text", fmt(left))
         // ab 3.4.7b5: Timer aus der Timer-Liste (Geste, Automation, …) zeigen die Dauer statt „Sprach-Timer“
         val running = if (origin.isNotEmpty()) origin else if (local || entity.isNotEmpty()) Notifications.durationLabel(total) else I18n.s(R.string.timer_voice)

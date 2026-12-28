@@ -911,18 +911,31 @@ object Notifications {
         pill.addView(IconView(a, 20, false).apply { set(icon(d), col, false); gravity = Gravity.CENTER }, LinearLayout.LayoutParams(a.dpi(20), a.dpi(20)))
         val label = TextView(a).apply { haFont("m", 12f); setTextColor(C.TEXT); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         pill.addView(label, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = a.dpi(8) })
+        // ab 3.4.7b8: Sekunden-Countdown (Timer) mit Ziffern gleicher Breite und fester Feldbreite je Stellenzahl –
+        // das sekündliche setText zeichnet dann nur das Feld neu statt die Badge-Reihe neu zu layouten
+        val secs = truthy(d.opt("badge_seconds"))
+        if (secs) label.fontFeatureSettings = "tnum"
         fun bindText() {
             val t = if (compact) "" else badgeText(n)
             if (label.tag == t) return
-            label.tag = t; label.text = t
+            label.tag = t
+            if (secs && t.isNotEmpty()) {
+                val w = kotlin.math.ceil(label.paint.measureText(t.replace(Regex("[0-9]"), "0"))).toInt() + 1
+                if (label.layoutParams.width != w) label.layoutParams = label.layoutParams.apply { width = w }
+            }
+            label.text = t
             label.visibility = if (t.isEmpty()) View.GONE else View.VISIBLE
             pill.setPadding(a.dpi(10), 0, a.dpi(if (t.isEmpty()) 10 else 12), 0)
         }
         bindText()
         pill.contentDescription = n.optString("title").ifEmpty { n.optString("message") }
-        // Restzeit in Minuten nachführen, solange das Badge zu sehen ist
+        // Restzeit nachführen, solange das Badge zu sehen ist: Minuten alle 10 s, Sekunden-Countdown auf die volle Sekunde
         if (d.optString("badge_text") == "auto" && truthy(d.opt("chronometer")) && n.has("when_ms")) {
-            val step = object : Runnable { override fun run() { bindText(); pill.postDelayed(this, 10_000) } }
+            val step = object : Runnable { override fun run() {
+                bindText()
+                val left = n.optLong("when_ms") - System.currentTimeMillis()
+                if (!secs) pill.postDelayed(this, 10_000) else if (left > 0) pill.postDelayed(this, (left % 1000).let { if (it < 20) it + 1000 else it } + 5)
+            } }
             pill.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
                 override fun onViewAttachedToWindow(v: View) { pill.removeCallbacks(step); pill.post(step) }
                 override fun onViewDetachedFromWindow(v: View) { pill.removeCallbacks(step) }
@@ -952,6 +965,7 @@ object Notifications {
     /**
      * Text eines Live-Badges. Ohne data.badge_text: Titel und Fortschritt in %. badge_text: "auto" = nur der Wert
      * (Restzeit des Countdowns, sonst Fortschritt in %, sonst nichts), leer = nur das Symbol, sonst dieser Text.
+     * data.badge_seconds (ab 3.4.7b8, Timer): Restzeit des Countdowns als m:ss bzw. h:mm:ss statt „42 min“.
      */
     internal fun badgeText(n: JSONObject, now: Long = System.currentTimeMillis()): String {
         val d = data(n)
@@ -965,7 +979,14 @@ object Notifications {
         val own = d.optString("badge_text")
         if (own != "auto") return own.take(40)
         val left = if (truthy(d.opt("chronometer")) && n.has("when_ms")) n.optLong("when_ms") - now else 0L
+        if (left > 0 && truthy(d.opt("badge_seconds"))) return clock(left)
         return if (left > 0) remaining(left) else if (prog > 0) pct else ""
+    }
+
+    /** ab 3.4.7b8: Restzeit mit Sekunden wie bei angehaltenen Timern, auf volle Sekunden aufgerundet: „4:05“, „1:02:03“. */
+    internal fun clock(ms: Long): String {
+        val s = (ms + 999) / 1000; val h = s / 3600; val m = s % 3600 / 60; val sec = s % 60
+        return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
     }
 
     /** Restzeit kurz, auf volle Minuten aufgerundet: „42 min“, ab einer Stunde „1:05 h“. */

@@ -29,6 +29,11 @@ class NotificationsTest {
         assertEquals("42 min", Notifications.badgeText(live("""{"badge_text":"auto","chronometer":true,"progress":42,"progress_max":100}""", 2_500_000L), 0L))
     @Test fun badgeAutoPercentAfterCountdown() =
         assertEquals("100 %", Notifications.badgeText(live("""{"badge_text":"auto","chronometer":true,"progress":100,"progress_max":100}""", 0L), 1_000L))
+    @Test fun badgeSecondsShowsClock() {
+        assertEquals("4:05", Notifications.badgeText(live("""{"badge_text":"auto","chronometer":true,"badge_seconds":true}""", 244_100L), 0L))
+        assertEquals("1:02:03", Notifications.badgeText(live("""{"badge_text":"auto","chronometer":true,"badge_seconds":true}""", 3_723_000L), 0L))
+        assertEquals("0:01", Notifications.badgeText(live("""{"badge_text":"auto","chronometer":true,"badge_seconds":true}""", 400L), 0L))
+    }
     @Test fun badgeAutoWithoutValueIsIconOnly() = assertEquals("", Notifications.badgeText(live("""{"badge_text":"auto","progress":0,"progress_max":100}""")))
     @Test fun badgeEmptyIsIconOnly() = assertEquals("", Notifications.badgeText(live("""{"badge_text":"","progress":42,"progress_max":100}""")))
     @Test fun badgeOwnText() = assertEquals("180 °C", Notifications.badgeText(live("""{"badge_text":"180 °C","progress":42,"progress_max":100}""")))

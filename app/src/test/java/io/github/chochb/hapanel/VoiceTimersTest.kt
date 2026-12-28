@@ -15,7 +15,7 @@ class VoiceTimersTest {
         assertEquals(1_293_000L, n.getLong("when_ms"))
         assertEquals(48, d.getInt("progress"))
         assertEquals("low", d.getString("importance"))
-        assertEquals("5 min", Notifications.badgeText(n, 1_000_000L))
+        assertEquals("4:53", Notifications.badgeText(n, 1_000_000L))
     }
 
     @Test fun pausedTimerShowsFrozenTime() {

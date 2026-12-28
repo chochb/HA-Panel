@@ -7,6 +7,10 @@ Per-card details: [changes.json](changes.json). Integration changes:
 
 Beta. Works with integration 3.1.2 and later. Contains 3.4.7b7; *Pause*/*Resume* on timers from Home Assistant needs integration 3.2.8b5.
 
+### Changes
+
+- **Timer badge with seconds:** a running timer's badge now counts down with seconds (e.g. *4:05*, from one hour *1:02:03*), like a paused one, instead of whole minutes.
+
 ### Bug fixes
 
 - **Clock-weather card: night icons without `sun_entity`:** the card falls back to `sun.sun` like the original, but the panel did not follow it, so day icons could stay at night. ([#95](https://github.com/chochb/HA-Panel/pull/95), thanks @RReverser)
