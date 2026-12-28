@@ -52,6 +52,10 @@ object VoiceTimers {
     var onCreate: ((Int, String, (Boolean) -> Unit) -> Unit)? = null
     internal const val CREATE_TIMEOUT_MS = 5_000L
 
+    /** ab 3.4.7b8: true = der Lautsprecher übernimmt das Klingeln (Timer-Ende „Lautsprecher“, mit HA verbunden).
+     *  Spielt er nicht, schickt die Integration die Ablaufmeldung mit Ton. */
+    var speakerRings: () -> Boolean = { false }
+
     fun onEvent(a: Activity, ev: JSONObject) {
         if (ev.optString("event") == "sync") { sync(ev); return }
         val t = ev.optJSONObject("timer") ?: return
@@ -271,7 +275,7 @@ object VoiceTimers {
         Notifications.clear(TAG + t.id)
         save()
         AppLog.add("Timer lokal abgelaufen: ${label(t.name)}")
-        endItem(t.id, t.name, t.total)?.let { n ->
+        endItem(t.id, t.name, t.total, sound = if (speakerRings()) "off" else Voice.timerSound)?.let { n ->
             Notifications.addLocalAlert(n)
             val tag = n.optString("tag")
             handler.postDelayed({ Notifications.clear(tag) }, 600_000)  // wie die Integration: nach 10 min weg

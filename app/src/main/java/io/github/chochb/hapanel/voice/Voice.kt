@@ -51,6 +51,10 @@ object Voice {
     var timerEdge = false; private set
     /** ab 3.4.7b5: Timer-Liste des Displays in HA (Integration 3.2.8b3+, voice_config timer_entity); leer = keine. */
     var timerEntity = ""; private set
+    /** ab 3.4.7b8: Lautsprecher des Displays (Integration 3.2.8b8+, voice_config speaker*): Antworten/Ansagen und
+     *  Timer-Ende auf display|speaker|both. Ohne Lautsprecher immer „display“. */
+    @Volatile var speakerVoice = "display"; private set
+    @Volatile var speakerTimer = "display"; private set
     var sound = true; private set
     /** ab 3.4.4b6 („Sprache pausiert“, z. B. Modus „Nicht stören“): kein Zuhören, kein Ton, kein Leuchtrand. Anders als
      *  enabled=false bleibt der ESPHome-Server (Satellit in HA) an – beim Fortsetzen startet keine Einrichtung. */
@@ -155,6 +159,10 @@ object Voice {
         color2 = VoiceOverlay.parseColor(c.optString("color_2", "#a46bff"))
         prefs()?.edit()?.putString("wake_word_2", wakeWord2)?.putInt("sensitivity_2", sensitivity2)?.putString("tone_2", tone2)
             ?.putInt("tone_volume_2", toneVolume2)?.putString("color_2", c.optString("color_2", "#a46bff"))?.apply()
+        val targets = listOf("display", "speaker", "both")
+        val hasSpeaker = c.optString("speaker").startsWith("media_player.")
+        speakerVoice = c.optString("speaker_voice", "display").takeIf { hasSpeaker && it in targets } ?: "display"
+        speakerTimer = c.optString("speaker_timer", "display").takeIf { hasSpeaker && it in targets } ?: "display"
         if (c.has("timer_entity")) timerEntity = c.optString("timer_entity").takeIf { it.startsWith("timer_list.") }.orEmpty()
         if (c.has("timer_end")) {
             timerEnd = c.optBoolean("timer_end", true); timerSound = c.optString("timer_sound", "default").ifEmpty { "default" }

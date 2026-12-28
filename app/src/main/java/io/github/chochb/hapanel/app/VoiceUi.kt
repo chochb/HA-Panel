@@ -3,6 +3,7 @@ package io.github.chochb.hapanel
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.util.Base64
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
@@ -19,6 +20,10 @@ private var intentDone = false
 private var streamDone = false
 private var endUrl: String? = null
 private var runEnded = false
+/** ab 3.4.7b8: Text der Antwort (für die Wartezeit des Lautsprechers). */
+private var answerText: String? = null
+/** ab 3.4.7b8: zählt Wiedergaben hoch – eine spätere Antwort des Lautsprechers zu einer abgelösten Wiedergabe zählt nicht. */
+private var speakGen = 0
 /** ab 3.2b5: Aktivwort der laufenden Unterhaltung (Rückfragen bleiben beim selben Assistenten, Ton und Farbe). */
 private var sessionWake: String? = null
 /** ab 3.4.2b2: laufende Sitzung geht über die ESPHome-API (HA-Satellit des ESPHome-Geräts) statt über die Integration. */
@@ -60,6 +65,8 @@ internal fun MainActivity.setupVoice() {
                 // ab 3.4.7b7: angehalten (Integration ab 3.2.8b5; nur dann mitschicken, ältere lehnen das Feld ab)
                 .apply { if (!active) put("active", false) }) { ok, _ -> if (!ok && op == "finished") AppLog.add("Timer-Ablauf nicht gemeldet (Integration zu alt?)") }
     }
+    // ab 3.4.7b8: Timer-Ende auf dem Lautsprecher (Integration 3.2.8b8+) – dann klingelt ein lokaler Timer nicht selbst
+    VoiceTimers.speakerRings = { Voice.speakerTimer == "speaker" && client != null && connected && deviceId.isNotEmpty() }
     // ab 3.4.7b5: „Timer starten“ legt den Timer in der Timer-Liste des Displays an (Integration 3.2.8b3+);
     // ohne Verbindung oder bei Fehler (keine Liste, ältere Integration) startet VoiceTimers ihn lokal
     VoiceTimers.onCreate = { seconds, name, done ->
@@ -137,7 +144,7 @@ private fun MainActivity.voiceStart(hit: Voice.WakeHit?, followUp: Boolean = fal
         }))
     keepTalking = false
     answered = false
-    streaming = false; intentDone = false; streamDone = false; endUrl = null; runEnded = false
+    streaming = false; intentDone = false; streamDone = false; endUrl = null; runEnded = false; answerText = null
     Screen.setOn(true, "voice")
     // Ton und Overlay erst nach wake-word-end, solange HA verifiziert (sonst sofort wie bisher)
     if (!verifying) Voice.beep(sessionWake)
@@ -203,12 +210,12 @@ internal fun MainActivity.onVoiceEvent(ev: JSONObject) {
         "intent-progress" -> data.optString("url").takeIf { it.isNotEmpty() && it != "null" && !streaming }?.let { url ->
             streaming = true; answered = true
             VoiceOverlay.show(this, VoiceOverlay.Phase.ANSWER)
-            play(listOf(url), failed = {
+            speak(listOf(url), answerText, failed = {
                 // Stream nicht abspielbar (z. B. altes Android): auf die fertige Adresse aus tts-end warten
                 AppLog.add("Sprachassistent: Stream nicht abspielbar, warte auf tts-end")
                 streaming = false; answered = false
                 val u = endUrl
-                if (u != null) { answered = true; play(listOf(u)) { voiceAfter() } } else if (runEnded) voiceAfter()
+                if (u != null) { answered = true; speak(listOf(u), answerText) { voiceAfter() } } else if (runEnded) voiceAfter()
             }) {
                 streamDone = true
                 if (intentDone) voiceAfter()
@@ -217,6 +224,7 @@ internal fun MainActivity.onVoiceEvent(ev: JSONObject) {
         "intent-end" -> {
             keepTalking = data.optBoolean("continue")
             intentDone = true
+            answerText = text
             VoiceOverlay.show(this, VoiceOverlay.Phase.ANSWER, null, text)
             if (!VoiceOverlay.bubbleOn) text?.let { notify(it, 15_000, false) }
             if (streaming && streamDone) voiceAfter()
@@ -225,7 +233,7 @@ internal fun MainActivity.onVoiceEvent(ev: JSONObject) {
             endUrl = url
             if (streaming) return@let  // läuft schon als Stream
             answered = true
-            play(listOf(url)) { voiceAfter() }
+            speak(listOf(url), answerText) { voiceAfter() }
         }
         "run-end" -> { runEnded = true; if (!answered) voiceAfter() }
         "error" -> {
@@ -272,7 +280,7 @@ internal fun MainActivity.onVoiceAnnounce(ev: JSONObject) {
     ev.optString("text").takeIf { it.isNotEmpty() && it != "null" }?.let { notify(it, 15_000, false) }
     // ab 3.4.2b3: nicht erreichbare Ansage meldet ESPHome „nicht erfolgreich“ statt nach Minuten „fertig“
     var ok = true
-    play(urls, onError = { ok = false }) {
+    speak(urls, ev.optString("text").takeIf { it.isNotEmpty() && it != "null" }, onError = { ok = false }) {
         if (ev.optBoolean("esphome")) EspVoice.finished(ok) else sendVoice("done")
         if (listen) voiceStart(null) else Voice.idle()
     }
@@ -323,8 +331,37 @@ private fun MainActivity.play(urls: List<String>, failed: (() -> Unit)? = null, 
 }
 
 private const val PREPARE_TIMEOUT_MS = 15_000L
+/** Länger als die Integration auf den Lautsprecher wartet (300 s + Puffer): danach gilt die Wiedergabe als fertig. */
+private const val SPEAKER_TIMEOUT_MS = 330_000L
+
+/**
+ * ab 3.4.7b8: Antwort oder Ansage nach Einstellung „Sprachantworten und Ansagen“ (Integration 3.2.8b8+): auf dem Display
+ * ([play]), auf dem Lautsprecher (hapanel/device/speaker, die Antwort kommt erst nach der Wiedergabe – danach geht es
+ * mit Rückfrage/„fertig“ weiter) oder auf beiden. Lehnt die Integration ab (kein/nicht erreichbarer Lautsprecher, ältere
+ * Integration), spielt das Display selbst.
+ */
+private fun MainActivity.speak(urls: List<String>, text: String?, failed: (() -> Unit)? = null, onError: (() -> Unit)? = null,
+                               done: () -> Unit) {
+    val target = Voice.speakerVoice
+    val c = client
+    if (target == "display" || urls.isEmpty() || c == null || !connected || deviceId.isEmpty()) { play(urls, failed, onError, done); return }
+    val both = target == "both"
+    if (both) play(urls, failed, onError, done) else { stopPlayer(); Voice.hold() }
+    val gen = ++speakGen
+    var settled = false
+    val finish = { ok: Boolean ->
+        if (!settled && gen == speakGen && !both) {
+            settled = true
+            if (ok) done() else { AppLog.add("Sprachassistent: Lautsprecher spielt nicht, Display spielt selbst"); play(urls, failed, onError, done) }
+        }
+    }
+    c.request(JSONObject().put("type", "hapanel/device/speaker").put("device_id", deviceId).put("urls", JSONArray(urls))
+        .put("text", text.orEmpty())) { ok, _ -> handler.post { if (both && !ok) AppLog.add("Sprachassistent: Lautsprecher spielt nicht"); finish(ok) } }
+    if (!both) handler.postDelayed({ if (!settled && gen == speakGen) { AppLog.add("Sprachassistent: Lautsprecher meldet kein Ende"); settled = true; done() } }, SPEAKER_TIMEOUT_MS)
+}
 
 private fun stopPlayer() {
+    speakGen++
     player?.let { runCatching { it.stop() }; runCatching { it.release() } }
     player = null
 }

@@ -9,6 +9,7 @@ Beta. Works with integration 3.1.2 and later. Contains 3.4.7b7; *Pause*/*Resume*
 
 ### Changes
 
+- **Voice replies, announcements and timer ends on a speaker:** with a speaker chosen for the display (integration 3.2.8b8, *Voice assistant › Output* and card *Timer*), answers and announcements play there instead of, or together with, the display; follow-up questions start once the speaker has finished (also with voice via ESPHome). With *Timer end on: Speaker* a local timer does not ring on the display, the speaker does. If the speaker cannot play, the display plays and rings itself.
 - **Timer badge with seconds:** a running timer's badge now counts down with seconds (e.g. *4:05*, from one hour *1:02:03*), like a paused one, instead of whole minutes.
 
 ### Bug fixes
