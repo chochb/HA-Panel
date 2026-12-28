@@ -50,6 +50,15 @@ class VoiceTimersTest {
     }
 
     // ab 3.4.7b7: angehaltener Timer bietet „Fortsetzen“ statt „Pause“
+    @Test fun sourceControlsLimitButtons() {
+        // ab 3.4.7rc3: Timer anderer Dienste (Integration 3.2.8rc4) bringen ihre Tasten mit
+        val g = VoiceTimers.liveItem("ext-1", "Tee", total = 300, left = 200, active = true, controls = setOf("cancel"))
+            .getJSONObject("data").getJSONArray("actions")
+        assertEquals(1, g.length()); assertEquals(VoiceTimers.ACT_CANCEL, g.getJSONObject(0).getString("action"))
+        assertFalse(VoiceTimers.liveItem("ext-2", "Spüler", total = 300, left = 200, active = true, controls = emptySet())
+            .getJSONObject("data").has("actions"))
+    }
+
     @Test fun pausedTimerOffersResume() {
         val n = VoiceTimers.liveItem("t8", "Tee", total = 300, left = 200, active = false)
         val a = n.getJSONObject("data").getJSONArray("actions")

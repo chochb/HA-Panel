@@ -10,6 +10,7 @@ Beta. Contains 3.4.7rc2. Needs integration 3.2.8rc4 for the setting below.
 ### New
 
 - **Tone after speaking:** optional short tone on the display as soon as Home Assistant has detected the end of your sentence, so the wait until the answer is filled – it always plays on the display, also when answers come from a speaker. Played only after the microphone has stopped sending, never while voice is paused. Two new tones for it: *Got it* and *Soft*.
+- **Timers of other services** (integration 3.2.8rc4): timers from timer helpers, other timer lists, Google Home, Alexa, end-time sensors and the like appear as live activity, badge and end message like own timers. The live activity shows only the buttons the source supports (e.g. none for a dishwasher end time, only *Stop* for Google timers).
 
 ## 3.4.7rc2
 

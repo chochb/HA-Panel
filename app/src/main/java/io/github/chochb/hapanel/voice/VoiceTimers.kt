@@ -27,7 +27,8 @@ import org.json.JSONObject
 // local timers pause in the app and are reported as paused to the mirroring displays).
 object VoiceTimers {
     private class T(val id: String, var name: String, var total: Int, var left: Int, var active: Boolean, var at: Long,
-                    val local: Boolean = false, var origin: String = "", var entity: String = "")
+                    val local: Boolean = false, var origin: String = "", var entity: String = "",
+                    var controls: Set<String>? = null)
 
     private val timers = LinkedHashMap<String, T>()
     private val handler = Handler(Looper.getMainLooper())
@@ -74,6 +75,9 @@ object VoiceTimers {
                 val x = timers.getOrPut(id) { T(id, name, 0, 0, true, 0) }
                 x.name = name; x.total = t.optInt("total"); x.left = t.optInt("left"); x.active = t.optBoolean("active", true)
                 x.at = SystemClock.elapsedRealtime(); x.origin = origin; x.entity = entity
+                // ab 3.4.7rc3: Timer anderer Dienste (Integration 3.2.8rc4) nennen, was die Quelle kann
+                // (add/set/pause/cancel); ohne Feld alle Tasten wie bisher
+                x.controls = t.optJSONArray("controls")?.let { arr -> (0 until arr.length()).map { arr.optString(it) }.toSet() }
                 publish(x)
             }
         }
@@ -120,19 +124,23 @@ object VoiceTimers {
 
     /** Timer as live activity in the format of the notify service (live_update, chronometer + when_ms, progress). */
     internal fun liveItem(id: String, name: String, total: Int, left: Int, active: Boolean, now: Long = System.currentTimeMillis(),
-                          local: Boolean = id.startsWith(LOCAL), origin: String = "", entity: String = ""): JSONObject {
+                          local: Boolean = id.startsWith(LOCAL), origin: String = "", entity: String = "",
+                          controls: Set<String>? = null): JSONObject {
         val d = JSONObject().put("live_update", true).put("importance", "low")
             .put("notification_icon", if (active) "mdi:timer-outline" else "mdi:timer-pause-outline")
         if (total > 0) d.put("progress", (left.coerceIn(0, total) * 100L / total).toInt()).put("progress_max", 100)
         // ab 3.4.6rc3: Tasten auch im laufenden Timer (Tippen auf die Aktivität blendet sie ein); die Integration
         // (ab 3.2.7b1) erkennt die Kennung voice_timer:<id> und ändert den laufenden HA-Timer
-        d.put("voice_timer_id", id).put("actions", org.json.JSONArray()
-            .put(JSONObject().put("action", ACT_ADD).put("title", I18n.s(R.string.timer_plus5)).put("duration", 300))
-            .put(JSONObject().put("action", ACT_SET).put("title", I18n.s(R.string.timer_remaining) + " …").put("behavior", "duration").put("duration", left.coerceAtLeast(60)))
-            // ab 3.4.7b7: anhalten bzw. weiterlaufen lassen (Integration ab 3.2.8b5, lokale Timer in der App)
-            .put(if (active) JSONObject().put("action", ACT_PAUSE).put("title", I18n.s(R.string.timer_pause))
+        fun can(c: String) = controls == null || c in controls
+        val acts = org.json.JSONArray()
+        if (can("add")) acts.put(JSONObject().put("action", ACT_ADD).put("title", I18n.s(R.string.timer_plus5)).put("duration", 300))
+        if (can("set")) acts.put(JSONObject().put("action", ACT_SET).put("title", I18n.s(R.string.timer_remaining) + " …").put("behavior", "duration").put("duration", left.coerceAtLeast(60)))
+        // ab 3.4.7b7: anhalten bzw. weiterlaufen lassen (Integration ab 3.2.8b5, lokale Timer in der App)
+        if (can("pause")) acts.put(if (active) JSONObject().put("action", ACT_PAUSE).put("title", I18n.s(R.string.timer_pause))
                  else JSONObject().put("action", ACT_RESUME).put("title", I18n.s(R.string.timer_resume)))
-            .put(JSONObject().put("action", ACT_CANCEL).put("title", I18n.s(R.string.timer_stop))))
+        if (can("cancel")) acts.put(JSONObject().put("action", ACT_CANCEL).put("title", I18n.s(R.string.timer_stop)))
+        d.put("voice_timer_id", id)
+        if (acts.length() > 0) d.put("actions", acts)
         // ab 3.4.7b5: Timer-Liste für „Tippen auf den Timer“ (Karte/Seite/Mehr-Infos); lokale Timer haben keine
         if (entity.isNotEmpty() && !local) d.put("timer_entity", entity)
         val n = JSONObject().put("tag", TAG + id).put("title", label(name)).put("data", d)
@@ -144,7 +152,7 @@ object VoiceTimers {
         return n.put("message", if (active) running else I18n.s(R.string.timer_paused) + " · " + fmt(left))
     }
 
-    private fun publish(t: T) = Notifications.putLocal(liveItem(t.id, t.name, t.total, left(t), t.active, origin = t.origin, entity = t.entity))
+    private fun publish(t: T) = Notifications.putLocal(liveItem(t.id, t.name, t.total, left(t), t.active, origin = t.origin, entity = t.entity, controls = t.controls))
 
     private fun leftMs(t: T): Long = if (!t.active) t.left * 1000L else t.left * 1000L - (SystemClock.elapsedRealtime() - t.at)
 
