@@ -201,6 +201,8 @@
     <string name="timer_start_title" formatted="false">"Uruchom minutnik"</string>
     <string name="timer_plus5" formatted="false">"+5 min"</string>
     <string name="timer_stop" formatted="false">"Zatrzymaj"</string>
+    <string name="timer_pause" formatted="false">"Wstrzymaj"</string>
+    <string name="timer_resume" formatted="false">"Wznów"</string>
     <string name="timer_remaining" formatted="false">"Pozostały czas"</string>
     <string name="timer_apply" formatted="false">"Zastosuj"</string>
     <string name="timer_unavailable" formatted="false">"Niedostępny"</string>

@@ -1146,15 +1146,21 @@ object Notifications {
                 // ab 3.4.6rc3: im Schoner aufgeklappt gleich sichtbar (dort ist Halten unpraktisch)
                 visibility = if (truthy(d.opt("actions_visible")) || tag in openActs || (Screen.saverShown && peekTag == tag)) View.VISIBLE else View.GONE }
             actRow = row
-            for (i in 0 until minOf(3, acts.length())) {
+            // ab 3.4.7b7: eigene Timer tragen 4 Tasten (+5, Restzeit, Pause/Fortsetzen, Stopp), sonst wie Companion max. 3
+            val count = minOf(if (d.has("voice_timer_id")) 4 else 3, acts.length())
+            // vier Tasten teilen sich die Breite (kleine Displays wie X2), sonst wie bisher rechtsbündig
+            val shared = count > 3
+            for (i in 0 until count) {
                 val act = acts.optJSONObject(i) ?: continue
                 row.addView(TextView(a).apply {
                     text = act.optString("title").ifEmpty { act.optString("action") }
                     haFont("m", 14f, "medium", 500); setTextColor(col); gravity = Gravity.CENTER
-                    minHeight = a.dpi(36); minWidth = a.dpi(64); setPadding(a.dpi(12), 0, a.dpi(12), 0)
+                    minHeight = a.dpi(36); minWidth = if (shared) 0 else a.dpi(64)
+                    setPadding(a.dpi(if (shared) 4 else 12), 0, a.dpi(if (shared) 4 else 12), 0)
+                    if (shared) { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
                     background = HaUi.pressable(a, col, 0f); isClickable = true
                     setOnClickListener { action(n, act) }
-                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = a.dpi(4) })
+                }, LinearLayout.LayoutParams(if (shared) 0 else ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, if (shared) 1f else 0f).apply { marginStart = a.dpi(4) })
             }
             card.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = a.dpi(8) })
         }

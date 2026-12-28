@@ -201,6 +201,8 @@
     <string name="timer_start_title" formatted="false">"Start timer"</string>
     <string name="timer_plus5" formatted="false">"+5 min"</string>
     <string name="timer_stop" formatted="false">"Stop"</string>
+    <string name="timer_pause" formatted="false">"Pause"</string>
+    <string name="timer_resume" formatted="false">"Resume"</string>
     <string name="timer_remaining" formatted="false">"Time left"</string>
     <string name="timer_apply" formatted="false">"Apply"</string>
     <string name="timer_unavailable" formatted="false">"Unavailable"</string>

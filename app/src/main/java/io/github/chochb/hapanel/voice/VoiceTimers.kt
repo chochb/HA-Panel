@@ -23,6 +23,8 @@ import org.json.JSONObject
 // timer and is visible everywhere (timer cards, phone). Only without a connection or without a timer list (HA before
 // 2026.12) the timer runs locally as before. Tapping a timer with a list opens what the display is set to
 // (Tap on the timer: buttons, card, page, more info – TapOpen kind "timer").
+// ab 3.4.7b7 the running timer also carries Pause / Resume (integration 3.2.8b5+ pauses the timer in its timer list;
+// local timers pause in the app and are reported as paused to the mirroring displays).
 object VoiceTimers {
     private class T(val id: String, var name: String, var total: Int, var left: Int, var active: Boolean, var at: Long,
                     val local: Boolean = false, var origin: String = "", var entity: String = "")
@@ -33,15 +35,17 @@ object VoiceTimers {
     const val ACT_ADD = "HAPANEL_TIMER_ADD"
     const val ACT_SET = "HAPANEL_TIMER_SET"
     const val ACT_CANCEL = "HAPANEL_TIMER_CANCEL"
+    const val ACT_PAUSE = "HAPANEL_TIMER_PAUSE"
+    const val ACT_RESUME = "HAPANEL_TIMER_RESUME"
     const val LOCAL = "local-"
     private const val END_TAG = "timer_"
     private const val ALERT = "#ff9f1a"
     private val RING = mapOf("short" to 3, "until_confirmed" to 200)
     private var ctx: Context? = null
-    /** Stand eines lokalen Timers an die Integration melden (op started|updated|cancelled|finished, id, name, total, left);
-     *  sie gibt ihn an Displays mit „Timer anderer Displays zeigen“ weiter und löst beim Ablauf hapanel_timer_finished aus. */
-    var onReport: ((String, String, String, Int, Int) -> Unit)? = null
-    private fun report(op: String, t: T) { runCatching { onReport?.invoke(op, t.id, t.name, t.total, (leftMs(t) / 1000).toInt().coerceAtLeast(0)) } }
+    /** Stand eines lokalen Timers an die Integration melden (op started|updated|cancelled|finished, id, name, total, left,
+     *  läuft); sie gibt ihn an Displays mit „Timer anderer Displays zeigen“ weiter und löst beim Ablauf hapanel_timer_finished aus. */
+    var onReport: ((String, String, String, Int, Int, Boolean) -> Unit)? = null
+    private fun report(op: String, t: T) { runCatching { onReport?.invoke(op, t.id, t.name, t.total, (leftMs(t) / 1000).toInt().coerceAtLeast(0), t.active) } }
     /** Zuletzt gewählte Dauer (s) für „Timer starten“. */
     private var lastDuration = 300
     /** ab 3.4.7b5: Timer in der Timer-Liste des Displays anlegen (Dauer, Name, Antwort ok). null = keine Verbindung. */
@@ -104,6 +108,9 @@ object VoiceTimers {
         d.put("voice_timer_id", id).put("actions", org.json.JSONArray()
             .put(JSONObject().put("action", ACT_ADD).put("title", I18n.s(R.string.timer_plus5)).put("duration", 300))
             .put(JSONObject().put("action", ACT_SET).put("title", I18n.s(R.string.timer_remaining) + " …").put("behavior", "duration").put("duration", left.coerceAtLeast(60)))
+            // ab 3.4.7b7: anhalten bzw. weiterlaufen lassen (Integration ab 3.2.8b5, lokale Timer in der App)
+            .put(if (active) JSONObject().put("action", ACT_PAUSE).put("title", I18n.s(R.string.timer_pause))
+                 else JSONObject().put("action", ACT_RESUME).put("title", I18n.s(R.string.timer_resume)))
             .put(JSONObject().put("action", ACT_CANCEL).put("title", I18n.s(R.string.timer_stop))))
         // ab 3.4.7b5: Timer-Liste für „Tippen auf den Timer“ (Karte/Seite/Mehr-Infos); lokale Timer haben keine
         if (entity.isNotEmpty() && !local) d.put("timer_entity", entity)
@@ -117,7 +124,7 @@ object VoiceTimers {
 
     private fun publish(t: T) = Notifications.putLocal(liveItem(t.id, t.name, t.total, left(t), t.active, origin = t.origin, entity = t.entity))
 
-    private fun leftMs(t: T): Long = t.left * 1000L - (SystemClock.elapsedRealtime() - t.at)
+    private fun leftMs(t: T): Long = if (!t.active) t.left * 1000L else t.left * 1000L - (SystemClock.elapsedRealtime() - t.at)
 
     // the bar under the header ticks by itself (chronometer); the progress and the minutes of a badge follow every 10 s;
     // a local timer ends here (exactly on time: the next step waits at most until its end)
@@ -146,8 +153,10 @@ object VoiceTimers {
             val o = arr.optJSONObject(i) ?: continue
             val id = o.optString("id").takeIf { it.startsWith(LOCAL) } ?: continue
             if (timers.containsKey(id)) continue
-            val left = ((o.optLong("end") - now) / 1000).toInt()
-            val t = T(id, o.optString("name"), o.optInt("total"), left.coerceAtLeast(0), true, SystemClock.elapsedRealtime(), local = true)
+            // ab 3.4.7b7: angehaltener Timer speichert die Restzeit statt des Endes
+            val paused = o.optBoolean("paused")
+            val left = if (paused) o.optInt("left") else ((o.optLong("end") - now) / 1000).toInt()
+            val t = T(id, o.optString("name"), o.optInt("total"), left.coerceAtLeast(0), !paused, SystemClock.elapsedRealtime(), local = true)
             timers[id] = t
             if (left > 0) { publish(t); report("updated", t) }
         }
@@ -157,13 +166,14 @@ object VoiceTimers {
     private fun prefs() = ctx?.getSharedPreferences("timers", Context.MODE_PRIVATE)
 
     /** Nach dem (Neu-)Verbinden: laufende lokale Timer erneut melden (Spiegel-Displays holen sie nach). */
-    fun resend() { timers.values.filter { it.local && it.active }.forEach { report("updated", it) } }
+    fun resend() { timers.values.filter { it.local }.forEach { report("updated", it) } }
 
     private fun save() {
         val now = System.currentTimeMillis()
         val arr = org.json.JSONArray()
         for (t in timers.values.filter { it.local })
-            arr.put(JSONObject().put("id", t.id).put("name", t.name).put("total", t.total).put("end", now + leftMs(t)))
+            arr.put(JSONObject().put("id", t.id).put("name", t.name).put("total", t.total).apply {
+                if (t.active) put("end", now + leftMs(t)) else put("paused", true).put("left", (leftMs(t) / 1000).toInt()) })
         prefs()?.edit()?.putString("local", arr.toString())?.putInt("last", lastDuration)?.apply()
     }
 
@@ -215,6 +225,8 @@ object VoiceTimers {
         when (key) {
             ACT_ADD -> { val add = (duration ?: 300).coerceIn(1, 4 * 3600); t.left = left + add; t.total += add }
             ACT_SET -> { val d = (duration ?: left).coerceIn(1, 24 * 3600); t.left = d; t.total = maxOf(t.total, d) }
+            ACT_PAUSE -> { if (!t.active) return true; t.left = left; t.active = false }
+            ACT_RESUME -> { if (t.active) return true; t.left = left; t.active = true }
             ACT_CANCEL -> { report("cancelled", t); timers.remove(id); Notifications.clear(TAG + id); save(); schedule(); AppLog.add("Timer lokal gestoppt: ${label(t.name)}"); return true }
             else -> return false
         }

@@ -201,6 +201,8 @@
     <string name="timer_start_title" formatted="false">"Iniciar temporizador"</string>
     <string name="timer_plus5" formatted="false">"+5 min"</string>
     <string name="timer_stop" formatted="false">"Detener"</string>
+    <string name="timer_pause" formatted="false">"Pausa"</string>
+    <string name="timer_resume" formatted="false">"Reanudar"</string>
     <string name="timer_remaining" formatted="false">"Tiempo restante"</string>
     <string name="timer_apply" formatted="false">"Aplicar"</string>
     <string name="timer_unavailable" formatted="false">"No disponible"</string>

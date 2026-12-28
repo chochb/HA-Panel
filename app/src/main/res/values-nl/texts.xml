@@ -201,6 +201,8 @@
     <string name="timer_start_title" formatted="false">"Timer starten"</string>
     <string name="timer_plus5" formatted="false">"+5 min"</string>
     <string name="timer_stop" formatted="false">"Stoppen"</string>
+    <string name="timer_pause" formatted="false">"Pauze"</string>
+    <string name="timer_resume" formatted="false">"Hervatten"</string>
     <string name="timer_remaining" formatted="false">"Resterende tijd"</string>
     <string name="timer_apply" formatted="false">"Toepassen"</string>
     <string name="timer_unavailable" formatted="false">"Niet beschikbaar"</string>

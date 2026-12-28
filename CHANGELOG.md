@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.7b7
+
+Beta. Works with integration 3.1.2 and later. Contains 3.4.7b6; *Pause*/*Resume* on timers from Home Assistant needs integration 3.2.8b5.
+
+### New features
+
+- **Pause and resume a running timer:** tapping a timer's live activity now shows *+5 min*, *Time left …*, *Pause* (or *Resume* while paused) and *Stop*. Timers from the timer list pause in Home Assistant, so every display, timer card and phone follows; local timers pause in the app, stay paused after an app restart and show as paused on mirroring displays. Mirrored timers of other displays pause the original. The four buttons share the width so they fit on small displays.
+
 ## 3.4.7b6
 
 Beta. Works with integration 3.1.2 and later. Contains 3.4.7b5; best together with integration 3.2.8b4.

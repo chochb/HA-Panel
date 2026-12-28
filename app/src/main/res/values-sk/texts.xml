@@ -201,6 +201,8 @@
     <string name="timer_start_title" formatted="false">"Spustiť časovač"</string>
     <string name="timer_plus5" formatted="false">"+5 min"</string>
     <string name="timer_stop" formatted="false">"Zastaviť"</string>
+    <string name="timer_pause" formatted="false">"Pozastaviť"</string>
+    <string name="timer_resume" formatted="false">"Pokračovať"</string>
     <string name="timer_remaining" formatted="false">"Zostávajúci čas"</string>
     <string name="timer_apply" formatted="false">"Použiť"</string>
     <string name="timer_unavailable" formatted="false">"Nedostupné"</string>

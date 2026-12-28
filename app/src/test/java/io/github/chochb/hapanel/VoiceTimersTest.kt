@@ -40,12 +40,22 @@ class VoiceTimersTest {
         val d = VoiceTimers.liveItem("t4", "Tee", total = 300, left = 200, active = true).getJSONObject("data")
         assertEquals("t4", d.getString("voice_timer_id"))
         val a = d.getJSONArray("actions")
-        assertEquals(3, a.length())
+        assertEquals(4, a.length())
         assertEquals(VoiceTimers.ACT_ADD, a.getJSONObject(0).getString("action"))
         assertEquals(300, a.getJSONObject(0).getInt("duration"))
         assertEquals("duration", a.getJSONObject(1).getString("behavior"))
         assertEquals(VoiceTimers.ACT_SET, a.getJSONObject(1).getString("action"))
-        assertEquals(VoiceTimers.ACT_CANCEL, a.getJSONObject(2).getString("action"))
+        assertEquals(VoiceTimers.ACT_PAUSE, a.getJSONObject(2).getString("action"))
+        assertEquals(VoiceTimers.ACT_CANCEL, a.getJSONObject(3).getString("action"))
+    }
+
+    // ab 3.4.7b7: angehaltener Timer bietet „Fortsetzen“ statt „Pause“
+    @Test fun pausedTimerOffersResume() {
+        val n = VoiceTimers.liveItem("t8", "Tee", total = 300, left = 200, active = false)
+        val a = n.getJSONObject("data").getJSONArray("actions")
+        assertEquals(VoiceTimers.ACT_RESUME, a.getJSONObject(2).getString("action"))
+        assertFalse(n.has("when_ms"))
+        assertEquals("3:20", n.getJSONObject("data").getString("badge_text"))
     }
 
     // ab 3.4.6rc4: lokale und gespiegelte Timer

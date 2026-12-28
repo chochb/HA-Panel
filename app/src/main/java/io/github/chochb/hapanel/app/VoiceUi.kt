@@ -52,11 +52,13 @@ internal fun MainActivity.setupVoice() {
     CustomWakeWord.onStatus = { st -> reportVoiceCustom(st) }
     Voice.start(applicationContext)
     // ab 3.4.6rc4: lokale Timer (ohne HA) wiederherstellen; Ablauf an die Integration melden (Ereignis hapanel_timer_finished)
-    VoiceTimers.onReport = { op, id, name, total, left ->
+    VoiceTimers.onReport = { op, id, name, total, left, active ->
         val c = client
         if (c != null && connected && deviceId.isNotEmpty())
             c.request(JSONObject().put("type", "hapanel/device/timer").put("device_id", deviceId).put("op", op).put("timer_id", id)
-                .put("name", name).put("duration", total).put("left", left)) { ok, _ -> if (!ok && op == "finished") AppLog.add("Timer-Ablauf nicht gemeldet (Integration zu alt?)") }
+                .put("name", name).put("duration", total).put("left", left)
+                // ab 3.4.7b7: angehalten (Integration ab 3.2.8b5; nur dann mitschicken, ältere lehnen das Feld ab)
+                .apply { if (!active) put("active", false) }) { ok, _ -> if (!ok && op == "finished") AppLog.add("Timer-Ablauf nicht gemeldet (Integration zu alt?)") }
     }
     // ab 3.4.7b5: „Timer starten“ legt den Timer in der Timer-Liste des Displays an (Integration 3.2.8b3+);
     // ohne Verbindung oder bei Fehler (keine Liste, ältere Integration) startet VoiceTimers ihn lokal
