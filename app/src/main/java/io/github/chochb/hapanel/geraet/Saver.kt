@@ -473,7 +473,8 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
             val t = text(small * km, fg, "media").apply { maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END; maxWidth = (minDim * 0.7f).toInt() }
             cv?.let { row.addView(it, LinearLayout.LayoutParams((small * 2.6f * km).toInt(), (small * 2.6f * km).toInt()).apply { marginEnd = (small * 0.5f).toInt() }) }
             row.addView(t)
-            add("media", row, small * 0.6f)
+            // ab 3.4.7b7 (Forum 1037274): unter Uhr/Datum/Wetter in derselben Stelle mehr Luft vor der ersten Wiedergabe
+            add("media", row, mediaGap(small, first = i == 0, sharesClockCell = slot("media") == slot("clock") && hasElement("clock")))
             mediaRows += MediaRow(id, row, cv, t)
             if (!isPreview) { Probe.mark(t, "saver.media.text"); cv?.let { Probe.mark(it, "saver.media.cover") } }
             targets += row to id
@@ -1729,3 +1730,10 @@ private class Scrim(ctx: Context, private val mode: String, private val inset: F
         }
     }
 }
+
+/**
+ * ab 3.4.7b7 (Forum 1037274, Cyzor): Abstand vor einer Wiedergabe-Zeile im Schoner. Die erste Zeile unter der Uhr
+ * (gleiche Stelle, z. B. beide mittig) bekommt mehr Luft, weitere Zeilen und Wiedergaben an eigener Stelle bleiben eng.
+ */
+internal fun mediaGap(small: Float, first: Boolean, sharesClockCell: Boolean): Float =
+    small * (if (first && sharesClockCell) 1.4f else 0.6f)

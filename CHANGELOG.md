@@ -11,6 +11,10 @@ Beta. Works with integration 3.1.2 and later. Contains 3.4.7b6; *Pause*/*Resume*
 
 - **Pause and resume a running timer:** tapping a timer's live activity now shows *+5 min*, *Time left …*, *Pause* (or *Resume* while paused) and *Stop*. Timers from the timer list pause in Home Assistant, so every display, timer card and phone follows; local timers pause in the app, stay paused after an app restart and show as paused on mirroring displays. Mirrored timers of other displays pause the original. The four buttons share the width so they fit on small displays.
 
+### Changes
+
+- **Screensaver: more room between the clock and now playing:** when the playing title sits in the same position as the clock (e.g. both centred), it now has more space above it instead of sticking to the clock or weather line. Several players and now playing in its own position keep the tight spacing. (Suggestion from the community forum)
+
 ## 3.4.7b6
 
 Beta. Works with integration 3.1.2 and later. Contains 3.4.7b5; best together with integration 3.2.8b4.
