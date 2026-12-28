@@ -168,7 +168,7 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
                     c.request(m) { _, _ -> }
                 }
             }
-            "saver_test" -> runOnUiThread { if (ev.has("fx")) ev.optJSONObject("fx")?.let { Saver.testFx(it) } else if (ev.has("phase")) Saver.testTimeOfDay(ev.optString("phase")) else Saver.testWeather(ev.optString("weather")) }
+            "saver_test" -> runOnUiThread { if (ev.has("phase")) Saver.testTimeOfDay(ev.optString("phase")) else Saver.testWeather(ev.optString("weather")) }
             // ab 2.35: automatisches Dashboard neu berechnet (Integration ab 1.4.0)
             // ab 2.35b3: nur Live-Karten (Grafit) eines Dashboards neu (Integration ab 1.4.0b4)
             "dashboard_live" -> runOnUiThread { ev.optJSONObject("cards")?.let { Grafit.update(ev.optString("url_path"), it) } }

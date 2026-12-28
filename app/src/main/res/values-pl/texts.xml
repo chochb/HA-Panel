@@ -234,7 +234,4 @@
     <string name="timer_tap_close" formatted="false">"Dotknij, aby zamknąć"</string>
     <string name="timer_voice" formatted="false">"Minutnik głosowy"</string>
     <string name="timer_paused" formatted="false">"Wstrzymany"</string>
-    <!-- ab 3.4.7: Anlass-Animationen im Schoner -->
-    <string name="fx_birthday" formatted="true">Wszystkiego najlepszego, %1$s!</string>
-    <string name="fx_birthday_anon">Wszystkiego najlepszego!</string>
 </resources>
