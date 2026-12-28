@@ -195,7 +195,8 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         for ((id, tok) in autoWatched.entries.toList()) if (id !in want) { c?.unsubscribe(tok); autoWatched.remove(id) }
         if (c == null || want.isEmpty()) { autoPlaying = false; return }
         for (id in want) if (id !in autoWatched) c.watch(id) {}.takeIf { it >= 0 }?.let { autoWatched[id] = it }
-        val playing = a.panelReady && want.any { a.panel.state(it)?.let { st -> st.state == "playing" && musicApp(st) } == true }
+        // ab 3.4.7b9: Ansagen (kurzes „playing“ mit altem Titel) zählen nicht als Wiedergabe (AnnounceGuard)
+        val playing = a.panelReady && want.map { id -> a.panel.state(id).let { st -> AnnounceGuard.playing(id, st) && musicApp(st) } }.any { it }
         // nur beim Start der Wiedergabe, bei eingeschaltetem Bildschirm und ohne Berührung in den letzten 10 s
         if (playing && !autoPlaying && Screen.on && !Screen.saverShown && Screen.idleMs() > 10_000L) Screen.showSaver("Musik")
         autoPlaying = playing
@@ -751,7 +752,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         for ((id, t) in infoRows) t.text = infoLine(id, p.state(id))
         for (m in mediaRows) {
             val st = p.state(m.id)
-            val playing = st?.state == "playing"
+            val playing = AnnounceGuard.playing(m.id, st)
             val vis = if (playing) View.VISIBLE else View.GONE
             // ab 2.54 (HP-119): Kachel unter der Wiedergabe nach dem Layout neu zeichnen (blieb nach Ende stehen)
             if (m.row.visibility != vis) { m.row.visibility = vis; content?.post { scrim?.invalidate() } }
@@ -791,7 +792,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         val r = root ?: return
         val ids = if (cfg.optBoolean("music_view")) musicIds() else emptyList()
         val cur = music?.entity
-        val id = ids.firstOrNull { a.panel.state(it)?.let { st -> st.state == "playing" && musicApp(st) } == true }
+        val id = ids.firstOrNull { a.panel.state(it).let { st -> AnnounceGuard.playing(it, st) && musicApp(st) } }
             ?: cur?.takeIf { it in ids && a.panel.state(it)?.let { st -> st.state == "paused" && musicApp(st) } == true }
         if (id == null) {
             music?.let { r.removeView(it); music = null; content?.visibility = View.VISIBLE; scrim?.visibility = View.VISIBLE

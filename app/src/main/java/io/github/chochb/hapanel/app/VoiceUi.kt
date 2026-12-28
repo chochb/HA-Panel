@@ -349,7 +349,13 @@ private fun MainActivity.speak(urls: List<String>, text: String?, failed: (() ->
     if (both) play(urls, failed, onError, done) else { stopPlayer(); Voice.hold() }
     val gen = ++speakGen
     var settled = false
+    // ab 3.4.7b9: während der eigenen Ausgabe zählt der Lautsprecher im Schoner nicht als Wiedergabe
+    val speaker = Voice.speakerEntity
+    AnnounceGuard.hold(speaker, SPEAKER_TIMEOUT_MS)
+    var released = false
+    val release = { if (!released) { released = true; AnnounceGuard.release(speaker) } }
     val finish = { ok: Boolean ->
+        release()
         if (!settled && gen == speakGen && !both) {
             settled = true
             if (ok) done() else { AppLog.add("Sprachassistent: Lautsprecher spielt nicht, Display spielt selbst"); play(urls, failed, onError, done) }
@@ -357,6 +363,7 @@ private fun MainActivity.speak(urls: List<String>, text: String?, failed: (() ->
     }
     c.request(JSONObject().put("type", "hapanel/device/speaker").put("device_id", deviceId).put("urls", JSONArray(urls))
         .put("text", text.orEmpty())) { ok, _ -> handler.post { if (both && !ok) AppLog.add("Sprachassistent: Lautsprecher spielt nicht"); finish(ok) } }
+    handler.postDelayed({ release() }, SPEAKER_TIMEOUT_MS)
     if (!both) handler.postDelayed({ if (!settled && gen == speakGen) { AppLog.add("Sprachassistent: Lautsprecher meldet kein Ende"); settled = true; done() } }, SPEAKER_TIMEOUT_MS)
 }
 

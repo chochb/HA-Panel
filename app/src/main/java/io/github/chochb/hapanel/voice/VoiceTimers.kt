@@ -32,6 +32,8 @@ object VoiceTimers {
     private val timers = LinkedHashMap<String, T>()
     private val handler = Handler(Looper.getMainLooper())
     private const val TAG = "voice_timer:"
+    /** ab 3.4.7b9: so lang gilt der Lautsprecher nach einem Timer-Ende als belegt (Gong + Ansage). */
+    private const val SPEAKER_END_MS = 30_000L
     const val ACT_ADD = "HAPANEL_TIMER_ADD"
     const val ACT_SET = "HAPANEL_TIMER_SET"
     const val ACT_CANCEL = "HAPANEL_TIMER_CANCEL"
@@ -68,7 +70,7 @@ object VoiceTimers {
         if (timers[id]?.local == true) return  // eigener lokaler Timer kommt nie gespiegelt zurück
         when (ev.optString("event")) {
             "cancelled" -> { timers.remove(id); Notifications.clear(TAG + id) }
-            "finished" -> { timers.remove(id); Notifications.clear(TAG + id) }
+            "finished" -> { timers.remove(id); Notifications.clear(TAG + id); speakerEnd() }
             else -> {
                 val x = timers.getOrPut(id) { T(id, name, 0, 0, true, 0) }
                 x.name = name; x.total = t.optInt("total"); x.left = t.optInt("left"); x.active = t.optBoolean("active", true)
@@ -281,6 +283,12 @@ object VoiceTimers {
             handler.postDelayed({ Notifications.clear(tag) }, 600_000)  // wie die Integration: nach 10 min weg
         }
         report("finished", t)
+        speakerEnd()
+    }
+
+    /** ab 3.4.7b9: Timer-Ende spielt die Integration auf dem Lautsprecher – Gong/Ansage nicht als Musik im Schoner werten. */
+    private fun speakerEnd() {
+        if (Voice.speakerTimer != "display") AnnounceGuard.block(Voice.speakerEntity, SPEAKER_END_MS)
     }
 
     /** Test without HA (adb --es voice_timer "90:Nudeln" starts, "done:Nudeln" finishes, "clear" removes all,

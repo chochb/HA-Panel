@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.7b9
+
+Beta. Works with integration 3.1.2 and later. Contains 3.4.7b8.
+
+### Bug fixes
+
+- **Speaker announcements no longer open the *Now playing* screensaver:** Home Assistant does not mark an announcement on a player – Music Assistant reports *playing* with the last track's title while it speaks. The screensaver (auto on, *Now playing* view and *Playback* row) now counts a player as playing music only after 10 s of continuous playback, and never while the display's own voice reply, announcement or timer end plays on its speaker. Music that was already playing stays on screen.
+
 ## 3.4.7b8
 
 Beta. Works with integration 3.1.2 and later. Contains 3.4.7b7; *Pause*/*Resume* on timers from Home Assistant needs integration 3.2.8b5.
