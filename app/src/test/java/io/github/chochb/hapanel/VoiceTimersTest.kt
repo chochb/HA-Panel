@@ -88,7 +88,7 @@ class VoiceTimersTest {
         assertFalse(d.has("actions"))
         assertEquals(false, VoiceTimers.endItem("local-x", "", 0, end = true, sound = "off", ring = "short", edge = false)!!.getJSONObject("data").get("sound"))
         assertEquals(null, VoiceTimers.endItem("local-x", "", 0, end = false))
-        // ab 3.4.8b1: Klingeltöne, Klingeldauer, eigene Datei
+        // ab 3.4.7rc1: Klingeltöne, Klingeldauer, eigene Datei
         val f = VoiceTimers.endItem("local-x", "", 60, end = true, sound = "oxygen", ring = "1m", edge = false)!!.getJSONObject("data")
         assertEquals("oxygen", f.getString("sound")); assertEquals(60, f.getInt("sound_ring_s")); assertEquals(20, f.getInt("sound_repeat"))
         assertFalse(VoiceTimers.endItem("local-x", "", 60, end = true, sound = "chime", ring = "short", edge = false)!!

@@ -49,7 +49,7 @@ object Voice {
     var timerSound = "default"; private set
     var timerRing = "short"; private set
     var timerEdge = false; private set
-    /** ab 3.4.8b1: eigene Tondatei (timer_sound „custom“), relativ zu HA. */
+    /** ab 3.4.7rc1: eigene Tondatei (timer_sound „custom“), relativ zu HA. */
     var timerSoundUrl = ""; private set
     /** ab 3.4.7b5: Timer-Liste des Displays in HA (Integration 3.2.8b3+, voice_config timer_entity); leer = keine. */
     var timerEntity = ""; private set
@@ -75,7 +75,7 @@ object Voice {
 
     /** Hauptthread: Aktivwort erkannt – VoiceUi startet die Sitzung in HA. */
     var onWake: ((WakeHit) -> Unit)? = null
-    /** ab 3.4.8b1: Solange ein Timer klingelt (Notifications), hört das Mikrofon zusätzlich auf „Stopp“ (internes
+    /** ab 3.4.7rc1: Solange ein Timer klingelt (Notifications), hört das Mikrofon zusätzlich auf „Stopp“ (internes
      *  microWakeWord-Modell wie beim Voice PE); „Stopp“ oder das Aktivwort rufen dann [onStop] statt einer Sitzung. */
     @Volatile var stopWanted = false
     var onStop: (() -> Unit)? = null
@@ -285,7 +285,7 @@ object Voice {
 
     /** ab 3.2b1: Ton vorhören (Auftrag voice_preview der Integration bzw. adb --es voice_tone <id>). */
     // ab 3.4.6rc3: auch der Timer-Ton (Systemton „default“ bzw. Weckton „alarm“) über den Mitteilungsweg
-    // ab 3.4.8b1: Klingeltöne und eigene Tondatei (timer_sound_url)
+    // ab 3.4.7rc1: Klingeltöne und eigene Tondatei (timer_sound_url)
     fun preview(id: String, volume: Int) = if (id == "default" || id == "alarm" || TimerTones.isFile(id)) Notifications.playSound(id, timerSoundUrl)
         else Tones.play(id, volume)
 
@@ -383,7 +383,7 @@ object Voice {
                     AppLog.add("Sprachassistent: Aktivwort ${w.id} (Schwelle ${"%.2f".format(w.cutoff)})" +
                         (w2?.let { " und ${it.id} (Schwelle ${"%.2f".format(it.cutoff)})" } ?: ""))
                 }
-                // ab 3.4.8b1: „Stopp“-Modell nur während ein Timer klingelt (spart Rechenzeit)
+                // ab 3.4.7rc1: „Stopp“-Modell nur während ein Timer klingelt (spart Rechenzeit)
                 if (stopWanted && stopModel == null && !stopFailed) {
                     stopModel = runCatching { WakeWord.loadStop(ctx) }.onFailure { stopFailed = true; AppLog.add("Stopp-Modell: ${it.message}") }.getOrNull()
                     stopOpen = stopModel
@@ -419,7 +419,7 @@ object Voice {
                             for (e in ex) if (e.push(row, off)) e.reset()
                             if (stop != null && stop.push(row, off)) stopHit = true
                         }
-                        // ab 3.4.8b1: beim Klingeln beenden „Stopp“ und das Aktivwort das Klingeln, keine Sitzung
+                        // ab 3.4.7rc1: beim Klingeln beenden „Stopp“ und das Aktivwort das Klingeln, keine Sitzung
                         if ((stopHit || hit != null) && stopWanted && now - lastWake > COOLDOWN_MS) {
                             lastWake = now
                             AppLog.add("Sprachassistent: ${if (stopHit) "„Stopp“" else "Aktivwort"} beim Klingeln")

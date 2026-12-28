@@ -132,7 +132,7 @@ class WakeWord private constructor(private val ctx: Context, val id: String, pri
             }
         }
 
-        /** ab 3.4.8b1: internes „Stopp“-Modell (assets/wakewords/stop.*, wie beim Voice PE), nur beim Klingeln. */
+        /** ab 3.4.7rc1: internes „Stopp“-Modell (assets/wakewords/stop.*, wie beim Voice PE), nur beim Klingeln. */
         fun loadStop(ctx: Context): WakeWord {
             val j = JSONObject(ctx.assets.open("wakewords/stop.json").bufferedReader().use { it.readText() })
             val m = j.getJSONObject("micro")

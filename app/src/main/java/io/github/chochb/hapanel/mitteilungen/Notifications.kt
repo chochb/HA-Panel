@@ -506,7 +506,7 @@ object Notifications {
         if (alert && !(live && !liveVisible()) && seen.add(tag + ":" + n.optLong("created")) && !muted(tag)) {
             wakeFor(d)
             // ab 3.4.6rc2: data.sound_repeat = Ton mehrmals (alle 3 s), solange die Mitteilung da ist;
-            // ab 3.4.8b1 Klingeltöne (Dateien) und data.sound_ring_s = Klingeldauer (TimerTones)
+            // ab 3.4.7rc1 Klingeltöne (Dateien) und data.sound_ring_s = Klingeldauer (TimerTones)
             if (wantsSound(d)) startRing(tag, d, soundName(d))
             if (!live) showBanner(n)
             // ab 2.54 (HP-129): data.popup = Karte sofort zeigen
@@ -533,7 +533,7 @@ object Notifications {
 
     private fun isLocal(tag: String) = items.any { it.optString("tag") == tag && it.optBoolean("local") }
 
-    // --- Klingeln (ab 3.4.8b1) ---------------------------------------------------------------------------------
+    // --- Klingeln (ab 3.4.7rc1) ---------------------------------------------------------------------------------
 
     /** Tags abgelaufener Timer, die gerade klingeln; solange hört der Sprachassistent auch auf „Stopp“. */
     private val ringTags = HashSet<String>()
@@ -562,7 +562,7 @@ object Notifications {
     }
 
     /**
-     * ab 3.4.8b1: Klingeln per Sprache beenden („Stopp“ oder Aktivwort, während ein Timer klingelt): Ablaufmeldungen
+     * ab 3.4.7rc1: Klingeln per Sprache beenden („Stopp“ oder Aktivwort, während ein Timer klingelt): Ablaufmeldungen
      * bestätigen wie Antippen – die Integration räumt sie überall ab und hält den Lautsprecher an. false = nichts klingelt.
      */
     fun stopTimerRinging(): Boolean {
@@ -696,7 +696,7 @@ object Notifications {
         // ab 3.4.6rc4: auch die Ablaufmeldung eines lokalen Timers – weg und melden (Integration räumt die Spiegel ab)
         clear(tag)
         if (source == "display") { send(JSONObject().put("op", "dismiss").put("tag", tag)); return }
-        // ab 3.4.8b1: per Sprache bestätigt (Integration ab 3.2.9b1 kennt „source“; ältere lehnen ab → ohne nochmal)
+        // ab 3.4.7rc1: per Sprache bestätigt (Integration ab 3.2.8rc2 kennt „source“; ältere lehnen ab → ohne nochmal)
         val a = host ?: return
         val c = a.client ?: return
         if (a.deviceId.isEmpty()) return
@@ -888,7 +888,7 @@ object Notifications {
         val a = host ?: return
         // ab 3.4.6rc3: data.sound als Name – Töne des Sprachassistenten (blip, chime …) oder „alarm“ (Weckton)
         if (name in ToneSynth.IDS) { Tones.play(name, 100); AppLog.add("Mitteilung: Ton $name"); return }
-        // ab 3.4.8b1: Klingeltöne (Dateien) und eigene Tondatei
+        // ab 3.4.7rc1: Klingeltöne (Dateien) und eigene Tondatei
         if (TimerTones.isFile(name)) { TimerTones.play(a, name, url); return }
         runCatching {
             val alarm = name == "alarm"

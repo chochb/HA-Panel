@@ -34,7 +34,7 @@ private var verifyGen = 0
 
 internal fun MainActivity.setupVoice() {
     Voice.onWake = { hit ->
-        // ab 3.4.8b1: klingelt ein Timer, beendet das Aktivwort das Klingeln statt ein Gespräch zu starten
+        // ab 3.4.7rc1: klingelt ein Timer, beendet das Aktivwort das Klingeln statt ein Gespräch zu starten
         if (Notifications.timerRinging()) Notifications.stopTimerRinging()
         else { AppLog.add("Sprachassistent: Aktivwort ${hit.id} erkannt"); voiceStart(hit) }
     }

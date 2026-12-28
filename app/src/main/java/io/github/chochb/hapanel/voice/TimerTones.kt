@@ -8,7 +8,7 @@ import android.os.Looper
 import android.os.SystemClock
 
 /**
- * ab 3.4.8b1: Klingeltöne und Klingeldauer am Timer-Ende (Integration ab 3.2.9b1).
+ * ab 3.4.7rc1: Klingeltöne und Klingeldauer am Timer-Ende (Integration ab 3.2.8rc2).
  *
  * - Dateitöne (res/raw/timer_*.ogg, Herkunft/Lizenz assets/sounds/LICENSES.md): Android-Weckertöne (Apache 2.0) und der
  *   Timer-Ton des Voice PE (CC BY 4.0). Die Integration spielt dieselben Töne auf dem Lautsprecher.

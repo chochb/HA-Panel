@@ -265,7 +265,7 @@ object VoiceTimers {
         val d = JSONObject().put("live_update", true).put("importance", "high")
             .put("notification_icon", "mdi:timer-alert-outline").put("color", ALERT).put("badge_text", "0:00")
             .put("timer_name", cleanName(name)).put("voice_timer", true)
-        // ab 3.4.8b1: Klingeltöne, eigene Datei, Klingeldauer wie die Integration (timer_sounds.display_data)
+        // ab 3.4.7rc1: Klingeltöne, eigene Datei, Klingeldauer wie die Integration (timer_sounds.display_data)
         TimerTones.soundData(sound, ring, Voice.timerSoundUrl, d)
         if (edge) d.put("edge_glow", ALERT)
         return JSONObject().put("tag", END_TAG + id.takeLast(8).lowercase()).put("title", I18n.s(R.string.timer_finished_name, label(name)))
