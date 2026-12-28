@@ -66,6 +66,10 @@ object Voice {
     /** ab 3.2b1 (HA-Panel#48): Ton beim Aktivwort (ToneSynth.IDS) und seine Lautstärke 0–100. */
     var tone = "blip"; private set
     var toneVolume = 100; private set
+    /** ab 3.4.7rc3: Ton nach dem Sprechen („off“ oder ToneSynth.IDS) und seine Lautstärke – spielt am Display, sobald HA
+     *  das Satzende erkennt (Integration ab 3.2.8rc4; ältere schicken nichts → aus). */
+    var thinkTone = "off"; private set
+    var thinkVolume = 70; private set
     /** ab 3.2b1 (HA-Panel#48, Messmodus): Modelle gleichzeitig (1–4), 0 = aus. Nur per adb, nicht gespeichert. */
     @Volatile var benchModels = 0; private set
     @Volatile var problem: String? = null; private set
@@ -115,6 +119,8 @@ object Voice {
             dnd = p.getBoolean("paused", false)
             tone = p.getString("tone", tone) ?: tone
             toneVolume = p.getInt("tone_volume", toneVolume)
+            thinkTone = p.getString("think_tone", thinkTone) ?: thinkTone
+            thinkVolume = p.getInt("think_tone_volume", thinkVolume)
             VoiceOverlay.mode = p.getString("visual", "off") ?: "off"
             wakeWord2 = p.getString("wake_word_2", "off") ?: "off"
             sensitivity2 = p.getInt("sensitivity_2", 50)
@@ -151,6 +157,9 @@ object Voice {
         if (dnd != wasDnd) AppLog.add("Sprachassistent: ${if (dnd) "pausiert" else "fortgesetzt"}")
         tone = c.optString("tone", tone).takeIf { it in ToneSynth.IDS } ?: "blip"
         toneVolume = c.optInt("tone_volume", toneVolume).coerceIn(0, 100)
+        thinkTone = c.optString("think_tone", "off").takeIf { it in ToneSynth.IDS } ?: "off"
+        thinkVolume = c.optInt("think_tone_volume", 70).coerceIn(0, 100)
+        prefs()?.edit()?.putString("think_tone", thinkTone)?.putInt("think_tone_volume", thinkVolume)?.apply()
         // ab 3.2b3 (HA-Panel#48): optischer Hinweis off|edge|bubble|both und Farbe des Aktivworts
         VoiceOverlay.mode = c.optString("visual", "off").takeIf { it in listOf("off", "edge", "bubble", "both") } ?: "off"
         VoiceOverlay.color = VoiceOverlay.parseColor(c.optString("color", "#4fa3ff"))
@@ -275,6 +284,13 @@ object Voice {
         // ab 3.1b10 Medien-Pfad (Stargate stellt den Mitteilungs-Stream bei jedem Start auf 0), ab 3.2b1 Ton + Lautstärke wählbar,
         // ab 3.2b5 je Aktivwort
         if (isSecond(wakeWord)) Tones.play(tone2, toneVolume2) else Tones.play(tone, toneVolume)
+    }
+
+    /** ab 3.4.7rc3: Ton nach dem Sprechen – HA hat das Satzende erkannt, das Mikrofon sendet nicht mehr (State WAIT).
+     *  Immer am Display, auch wenn die Antwort auf einem Lautsprecher läuft. Pausiert („Nicht stören“) still. */
+    fun thinkBeep() {
+        if (thinkTone == "off" || dnd || state == State.STREAM) return
+        Tones.play(thinkTone, thinkVolume)
     }
 
     /** ab 3.2b5: gehört das erkannte Wort zum zweiten Platz? */

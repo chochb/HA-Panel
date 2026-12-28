@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.7rc3
+
+Beta. Contains 3.4.7rc2. Needs integration 3.2.8rc4 for the setting below.
+
+### New
+
+- **Tone after speaking:** optional short tone on the display as soon as Home Assistant has detected the end of your sentence, so the wait until the answer is filled – it always plays on the display, also when answers come from a speaker. Played only after the microphone has stopped sending, never while voice is paused. Two new tones for it: *Got it* and *Soft*.
+
 ## 3.4.7rc2
 
 Beta. Contains 3.4.7rc1. Needs integration 3.2.8rc3 for the fix below.

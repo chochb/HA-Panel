@@ -9,7 +9,8 @@ import kotlin.math.sin
 // Pure Kotlin (no Android) so the shapes are unit-tested; playback in voice/Tones.kt.
 object ToneSynth {
     const val RATE = 22050
-    val IDS = listOf("blip", "chime", "computer", "robot", "click")
+    // ab 3.4.7rc3: ack/soft für den Ton nach dem Sprechen (wählbar auch beim Aktivwort-Weg der App, die Integration bietet sie dort nicht an)
+    val IDS = listOf("blip", "chime", "computer", "robot", "click", "ack", "soft")
 
     /** PCM 16 bit mono at [RATE]; unknown ids fall back to "blip". Peak about 80 % of full scale, at most 400 ms. */
     fun render(id: String): ShortArray {
@@ -23,6 +24,10 @@ object ToneSynth {
             "robot" -> listOf(Part(900.0, 2400.0, 0.07, 0.015), Part(2400.0, 1200.0, 0.06, 0.015), Part(1500.0, 2900.0, 0.09, 0.0))
             // very short, discreet
             "click" -> listOf(Part(2000.0, 1600.0, 0.012, 0.0))
+            // ab 3.4.7rc3 „Verstanden“: two soft bell notes falling a fourth (answer to the rising wake chime)
+            "ack" -> listOf(Part(1047.0, 1047.0, 0.09, 0.02, bell = true), Part(784.0, 784.0, 0.2, 0.0, bell = true))
+            // ab 3.4.7rc3 „Sanft“: one low, round bell note
+            "soft" -> listOf(Part(587.0, 587.0, 0.24, 0.0, bell = true))
             else -> listOf(Part(880.0, 880.0, 0.12, 0.0))
         }
         val total = parts.sumOf { ((it.dur + it.gap) * RATE).toInt() }

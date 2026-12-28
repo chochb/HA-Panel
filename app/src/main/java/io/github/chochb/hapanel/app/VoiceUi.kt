@@ -31,6 +31,8 @@ private var viaEsp = false
 /** ab 3.4.5: HA prüft das Aktivwort (WAKE_WORD_AUDIO) – Ton/Overlay erst nach wake-word-end. */
 private var verifying = false
 private var verifyGen = 0
+/** ab 3.4.7rc3: Ton nach dem Sprechen in diesem Durchgang schon gespielt (stt-vad-end, sonst stt-end). */
+private var thinkPlayed = false
 
 internal fun MainActivity.setupVoice() {
     Voice.onWake = { hit ->
@@ -150,6 +152,7 @@ private fun MainActivity.voiceStart(hit: Voice.WakeHit?, followUp: Boolean = fal
     keepTalking = false
     answered = false
     streaming = false; intentDone = false; streamDone = false; endUrl = null; runEnded = false; answerText = null
+    thinkPlayed = false
     Screen.setOn(true, "voice")
     // Ton und Overlay erst nach wake-word-end, solange HA verifiziert (sonst sofort wie bisher)
     if (!verifying) Voice.beep(sessionWake)
@@ -205,9 +208,10 @@ internal fun MainActivity.onVoiceEvent(ev: JSONObject) {
             voiceShowListening()
         }
         "wake-word-rejected" -> voiceRejectWake("von HA abgelehnt")
-        "stt-vad-end" -> { Voice.endStream(); VoiceOverlay.show(this, VoiceOverlay.Phase.THINK) }
+        "stt-vad-end" -> { Voice.endStream(); voiceThinking(); VoiceOverlay.show(this, VoiceOverlay.Phase.THINK) }
         "stt-end" -> {
             Voice.endStream()
+            voiceThinking()
             VoiceOverlay.show(this, VoiceOverlay.Phase.THINK, null, text?.let { "„$it“" })
             if (!VoiceOverlay.bubbleOn) text?.let { notify("„$it“", 10_000, false) }
         }
@@ -256,6 +260,14 @@ internal fun MainActivity.onVoiceEvent(ev: JSONObject) {
             VoiceOverlay.hide(4000)
         }
     }
+}
+
+/** ab 3.4.7rc3: Satz ist angekommen – einmal je Durchgang der Ton nach dem Sprechen (erst nach endStream, das Mikrofon
+ *  sendet dann nicht mehr; ein Fehler-Ereignis ohne Satzende spielt keinen). */
+private fun voiceThinking() {
+    if (thinkPlayed || verifying) return
+    thinkPlayed = true
+    Voice.thinkBeep()
 }
 
 private fun MainActivity.voiceAfter() {
