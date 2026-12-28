@@ -3,6 +3,15 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.7b8
+
+Beta. Works with integration 3.1.2 and later. Contains 3.4.7b7; *Pause*/*Resume* on timers from Home Assistant needs integration 3.2.8b5.
+
+### Bug fixes
+
+- **Clock-weather card: night icons without `sun_entity`:** the card falls back to `sun.sun` like the original, but the panel did not follow it, so day icons could stay at night. ([#95](https://github.com/chochb/HA-Panel/pull/95), thanks @RReverser)
+- **Now playing screensaver with Music Assistant providers:** sources like `spotify--Y8WNHzSC://…` (provider instance IDs) are recognized, so the album, playlist or station badge, mini cover and queue show again. ([#93](https://github.com/chochb/HA-Panel/pull/93), thanks @slawekwawrzyniak-glitch)
+
 ## 3.4.7b7
 
 Beta. Works with integration 3.1.2 and later. Contains 3.4.7b6; *Pause*/*Resume* on timers from Home Assistant needs integration 3.2.8b5.
