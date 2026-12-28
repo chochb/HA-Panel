@@ -144,7 +144,7 @@ object TimerListCardType : CardType {
             shown.forEachIndexed { i, t ->
                 val status = t.optString("status"); val paused = status == "paused"; val finished = status == "finished"
                 val rem = remaining(t, now)
-                val name = t.optString("name").takeIf { !t.isNull("name") && it.isNotEmpty() } ?: durationName(t.optInt("created_duration"))
+                val name = VoiceTimers.cleanName(t.optString("name")).takeIf { !t.isNull("name") && it.isNotEmpty() } ?: durationName(t.optInt("created_duration"))
                 val item = LinearLayout(ctx).apply { orientation = VERTICAL }
                 val row = LinearLayout(ctx).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
                 val info = LinearLayout(ctx).apply { orientation = VERTICAL }

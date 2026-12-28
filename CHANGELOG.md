@@ -14,6 +14,7 @@ Beta. Works with integration 3.1.2 and later. Contains 3.4.7b6; *Pause*/*Resume*
 ### Changes
 
 - **Screensaver: more room between the clock and now playing:** when the playing title sits in the same position as the clock (e.g. both centred), it now has more space above it instead of sticking to the clock or weather line. Several players and now playing in its own position keep the tight spacing. (Suggestion from the community forum)
+- **Voice timers: names like “den” or “meinen”** (Assist misrecognition of “den Timer auf 3 Minuten”) are shown like a timer without a name – live activity, end notification and timer-list card. Real names stay.
 
 ## 3.4.7b6
 

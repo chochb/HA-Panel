@@ -56,7 +56,7 @@ object VoiceTimers {
         if (ev.optString("event") == "sync") { sync(ev); return }
         val t = ev.optJSONObject("timer") ?: return
         val id = t.optString("id").ifEmpty { return }
-        val name = t.optString("name")
+        val name = cleanName(t.optString("name"))
         // ab 3.4.6rc4: Timer eines anderen Displays (Integration spiegelt ihn, origin = dessen Name)
         val origin = ev.optString("origin")
         // ab 3.4.7b5: Timer-Liste, in der der Timer liegt (Integration 3.2.8b3+); eigene ESPHome-Timer: die des Displays
@@ -95,7 +95,23 @@ object VoiceTimers {
         return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
     }
 
-    private fun label(name: String) = name.ifEmpty { I18n.s(R.string.timer_default) }
+    private fun label(name: String) = cleanName(name).ifEmpty { I18n.s(R.string.timer_default) }
+
+    /** ab 3.4.7b7: Artikel/Possessivwort als ganzer Name („den Timer auf 3 Minuten“ → Assist-Name „Den“) = namenlos.
+     *  Gleiche Liste wie timer_names.py der Integration; „Den Pizza“ bleibt. */
+    private val FILLERS = setOf(
+        "der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer",
+        "mein", "meine", "meinen", "meinem", "meiner", "dein", "deine", "deinen", "unser", "unseren",
+        "the", "a", "an", "my", "your", "our",
+        "le", "la", "les", "l", "un", "une", "mon", "ma", "mes",
+        "de", "het", "een", "mijn",
+        "el", "los", "las", "una", "mi",
+        "il", "lo", "gli", "uno", "mio", "mia")
+
+    fun cleanName(name: String?): String {
+        val text = name.orEmpty().trim()
+        return if (text.trim(' ', '.', ',', '!', '?', ':', ';', '"', '\'', '„', '“', '”', '«', '»').lowercase() in FILLERS) "" else text
+    }
 
     /** Timer as live activity in the format of the notify service (live_update, chronometer + when_ms, progress). */
     internal fun liveItem(id: String, name: String, total: Int, left: Int, active: Boolean, now: Long = System.currentTimeMillis(),
@@ -243,7 +259,7 @@ object VoiceTimers {
         val d = JSONObject().put("live_update", true).put("importance", "high")
             .put("notification_icon", "mdi:timer-alert-outline").put("color", ALERT).put("badge_text", "0:00")
             .put("sound", when (sound) { "off" -> false; "default", "" -> true; else -> sound }).put("sound_repeat", RING[ring] ?: 3)
-            .put("timer_name", name).put("voice_timer", true)
+            .put("timer_name", cleanName(name)).put("voice_timer", true)
         if (edge) d.put("edge_glow", ALERT)
         return JSONObject().put("tag", END_TAG + id.takeLast(8).lowercase()).put("title", I18n.s(R.string.timer_finished_name, label(name)))
             .put("message", if (total > 0) Notifications.durationLabel(total) else "").put("created", System.currentTimeMillis()).put("data", d)

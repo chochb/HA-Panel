@@ -88,4 +88,10 @@ class VoiceTimersTest {
         assertEquals(false, VoiceTimers.endItem("local-x", "", 0, end = true, sound = "off", ring = "short", edge = false)!!.getJSONObject("data").get("sound"))
         assertEquals(null, VoiceTimers.endItem("local-x", "", 0, end = false))
     }
+    @Test fun articleOnlyNameIsNameless() {
+        for (raw in listOf("Den", "den", " Der ", "meinen", "Den.", "the", "My", "la", "het", "il", null, ""))
+            assertEquals(raw.toString(), "", VoiceTimers.cleanName(raw))
+        for (raw in listOf("Pizza", "Den Pizza", "Nudeln", "Dennis", "Eier", "Lasagne", "Tee"))
+            assertEquals(raw, VoiceTimers.cleanName(raw))
+    }
 }
