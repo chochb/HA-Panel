@@ -98,7 +98,7 @@ object Visibility {
                     "custom:m3-room-card" -> out += M3RoomCard.watched(o)
                     // m3-plant-card (2.20): Ventile je Pflanze/Bereich, Klima der Bereiche (gruppiert)
                     "custom:m3-plant-card" -> out += M3PlantCard.watched(o)
-                    "custom:m3-weather-card", "custom:weather-forecast-card" -> out += "sun.sun"
+                    "custom:clock-weather-card", "custom:m3-weather-card", "custom:weather-forecast-card" -> out += "sun.sun"
                     // power-flow-card-plus: entity als {consumption, production}, mehrere mit „|“, state_of_charge, entity_generator
                     "custom:power-flow-card-plus" -> out += PowerFlow.watched(o)
                     "custom:m3-solar-battery-card" -> {

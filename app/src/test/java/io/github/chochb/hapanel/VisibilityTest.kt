@@ -98,4 +98,10 @@ class VisibilityTest {
             "card":{"entity_id":["switch.c"]},"tap_action":{"entity":"kein_punkt"}}"""), out)
         assertEquals(setOf("light.a", "sensor.b", "switch.c"), out)
     }
+
+    @Test fun clockWeatherCardSubscribesToSun() {
+        val out = HashSet<String>()
+        Visibility.collectEntities(org.json.JSONObject("""{"type":"custom:clock-weather-card","entity":"weather.home"}"""), out)
+        assertEquals(setOf("weather.home", "sun.sun"), out)
+    }
 }
