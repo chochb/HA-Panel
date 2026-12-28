@@ -49,6 +49,8 @@ object Voice {
     var timerSound = "default"; private set
     var timerRing = "short"; private set
     var timerEdge = false; private set
+    /** ab 3.4.8b1: eigene Tondatei (timer_sound „custom“), relativ zu HA. */
+    var timerSoundUrl = ""; private set
     /** ab 3.4.7b5: Timer-Liste des Displays in HA (Integration 3.2.8b3+, voice_config timer_entity); leer = keine. */
     var timerEntity = ""; private set
     /** ab 3.4.7b8: Lautsprecher des Displays (Integration 3.2.8b8+, voice_config speaker*): Antworten/Ansagen und
@@ -73,6 +75,10 @@ object Voice {
 
     /** Hauptthread: Aktivwort erkannt – VoiceUi startet die Sitzung in HA. */
     var onWake: ((WakeHit) -> Unit)? = null
+    /** ab 3.4.8b1: Solange ein Timer klingelt (Notifications), hört das Mikrofon zusätzlich auf „Stopp“ (internes
+     *  microWakeWord-Modell wie beim Voice PE); „Stopp“ oder das Aktivwort rufen dann [onStop] statt einer Sitzung. */
+    @Volatile var stopWanted = false
+    var onStop: (() -> Unit)? = null
     /** Hauptthread: 100 ms PCM (16 Bit LE) der laufenden Sitzung. */
     var onAudio: ((ByteArray) -> Unit)? = null
     /** Hauptthread: Sitzung lokal beendet (Höchstdauer). */
@@ -121,6 +127,7 @@ object Voice {
             timerSound = p.getString("timer_sound", "default") ?: "default"
             timerRing = p.getString("timer_ring", "short") ?: "short"
             timerEdge = p.getBoolean("timer_edge", false)
+            timerSoundUrl = p.getString("timer_sound_url", "") ?: ""
         }
         CustomWakeWord.init(ctx.applicationContext)
         ensureCustom()
@@ -170,8 +177,9 @@ object Voice {
         if (c.has("timer_end")) {
             timerEnd = c.optBoolean("timer_end", true); timerSound = c.optString("timer_sound", "default").ifEmpty { "default" }
             timerRing = c.optString("timer_ring", "short").ifEmpty { "short" }; timerEdge = c.optBoolean("timer_edge", false)
+            timerSoundUrl = c.optString("timer_sound_url", "")
             prefs()?.edit()?.putBoolean("timer_end", timerEnd)?.putString("timer_sound", timerSound)?.putString("timer_ring", timerRing)
-                ?.putBoolean("timer_edge", timerEdge)?.apply()
+                ?.putBoolean("timer_edge", timerEdge)?.putString("timer_sound_url", timerSoundUrl)?.apply()
         }
         prefs()?.edit()?.putBoolean("enabled", enabled)?.putString("wake_word", wakeWordId)?.putInt("sensitivity", sensitivity)
             ?.putBoolean("sound", sound)?.putBoolean("paused", dnd)?.putString("tone", tone)?.putInt("tone_volume", toneVolume)?.apply()
@@ -277,7 +285,9 @@ object Voice {
 
     /** ab 3.2b1: Ton vorhören (Auftrag voice_preview der Integration bzw. adb --es voice_tone <id>). */
     // ab 3.4.6rc3: auch der Timer-Ton (Systemton „default“ bzw. Weckton „alarm“) über den Mitteilungsweg
-    fun preview(id: String, volume: Int) = if (id == "default" || id == "alarm") Notifications.playSound(id) else Tones.play(id, volume)
+    // ab 3.4.8b1: Klingeltöne und eigene Tondatei (timer_sound_url)
+    fun preview(id: String, volume: Int) = if (id == "default" || id == "alarm" || TimerTones.isFile(id)) Notifications.playSound(id, timerSoundUrl)
+        else Tones.play(id, volume)
 
     /** Messmodus (adb --ei voice_bench 1..4): so viele Modelle laufen gleichzeitig, Zusatzmodelle lösen nichts aus.
      *  Jede Minute eine Zeile im App-Log mit Rechenzeit je Modell und CPU des Mikrofon-Threads. */
@@ -289,6 +299,7 @@ object Voice {
 
     // --- Messmodus (ab 3.2b1, HA-Panel#48) ---
     private var extraOpen: List<WakeWord> = emptyList()
+    private var stopOpen: WakeWord? = null
     private var benchSince = 0L
     private var benchCpu = 0L
     private var benchMaxUs = 0L
@@ -360,6 +371,8 @@ object Voice {
             // Pre-wake-Ring nur solange HA WAKE_WORD_AUDIO will (kein Extraaufwand sonst)
             val preWake = PcmRing(PcmRing.PRE_WAKE_SAMPLES)
             var lastState = State.LISTEN
+            var stopModel: WakeWord? = null
+            var stopFailed = false
             while (running && gen == g && !Thread.currentThread().isInterrupted) {
                 if (reload) {
                     reload = false
@@ -370,12 +383,19 @@ object Voice {
                     AppLog.add("Sprachassistent: Aktivwort ${w.id} (Schwelle ${"%.2f".format(w.cutoff)})" +
                         (w2?.let { " und ${it.id} (Schwelle ${"%.2f".format(it.cutoff)})" } ?: ""))
                 }
+                // ab 3.4.8b1: „Stopp“-Modell nur während ein Timer klingelt (spart Rechenzeit)
+                if (stopWanted && stopModel == null && !stopFailed) {
+                    stopModel = runCatching { WakeWord.loadStop(ctx) }.onFailure { stopFailed = true; AppLog.add("Stopp-Modell: ${it.message}") }.getOrNull()
+                    stopOpen = stopModel
+                } else if (!stopWanted && stopModel != null) {
+                    stopModel.close(); stopModel = null; stopOpen = null
+                }
                 val n = rec.read(buf, 0, buf.size)
                 if (n <= 0) { if (n < 0) { problem = "Mikrofon liest nicht ($n)"; Thread.sleep(500) }; continue }
                 val s = state
                 if (s != lastState) {
                     if (s == State.LISTEN) {
-                        mel.reset(); w.reset(); w2?.reset(); extra.forEach { it.reset() }
+                        mel.reset(); w.reset(); w2?.reset(); extra.forEach { it.reset() }; stopModel?.reset()
                         preWake.clear()
                     }
                     outPos = 0
@@ -389,12 +409,23 @@ object Voice {
                         val cur = w
                         val cur2 = w2
                         val ex = extra
+                        val stop = stopModel
+                        var stopHit = false
                         val t0 = if (benchModels > 0) System.nanoTime() else 0L
                         mel.feed(buf, n) { row, off ->
                             // beide Modelle bekommen jede Zeile (Zustand im Modell), das erste erkannte gewinnt
                             if (cur.push(row, off) && hit == null) hit = cur
                             if (cur2 != null && cur2.push(row, off) && hit == null) hit = cur2
                             for (e in ex) if (e.push(row, off)) e.reset()
+                            if (stop != null && stop.push(row, off)) stopHit = true
+                        }
+                        // ab 3.4.8b1: beim Klingeln beenden „Stopp“ und das Aktivwort das Klingeln, keine Sitzung
+                        if ((stopHit || hit != null) && stopWanted && now - lastWake > COOLDOWN_MS) {
+                            lastWake = now
+                            AppLog.add("Sprachassistent: ${if (stopHit) "„Stopp“" else "Aktivwort"} beim Klingeln")
+                            mel.reset(); cur.reset(); cur2?.reset(); stop?.reset()
+                            hit = null
+                            main.post { onStop?.invoke() }
                         }
                         lastScore = maxOf(cur.lastScore, cur2?.lastScore ?: 0f)
                         if (benchModels > 0) benchStep(cur, listOfNotNull(cur2) + ex, (System.nanoTime() - t0) / 1000)
@@ -442,7 +473,7 @@ object Voice {
             runCatching { rec?.stop() }
             runCatching { rec?.release() }
             // nur die eigenen Modelle schließen – ww2/extraOpen können schon dem neuen Thread gehören
-            ww?.close(); own2?.close(); mel?.close(); ownExtra.forEach { it.close() }
+            ww?.close(); own2?.close(); mel?.close(); ownExtra.forEach { it.close() }; stopOpen?.close(); stopOpen = null
             if (gen == g) {
                 ww2 = null; extraOpen = emptyList()
                 if (thread === Thread.currentThread()) thread = null

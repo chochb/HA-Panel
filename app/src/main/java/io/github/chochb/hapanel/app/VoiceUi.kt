@@ -33,7 +33,12 @@ private var verifying = false
 private var verifyGen = 0
 
 internal fun MainActivity.setupVoice() {
-    Voice.onWake = { hit -> AppLog.add("Sprachassistent: Aktivwort ${hit.id} erkannt"); voiceStart(hit) }
+    Voice.onWake = { hit ->
+        // ab 3.4.8b1: klingelt ein Timer, beendet das Aktivwort das Klingeln statt ein Gespräch zu starten
+        if (Notifications.timerRinging()) Notifications.stopTimerRinging()
+        else { AppLog.add("Sprachassistent: Aktivwort ${hit.id} erkannt"); voiceStart(hit) }
+    }
+    Voice.onStop = { Notifications.stopTimerRinging() }
     Voice.onAudio = { b -> if (viaEsp) EspVoice.audio(b) else sendVoice("audio", JSONObject().put("data", Base64.encodeToString(b, Base64.NO_WRAP))) }
     Voice.onStreamTimeout = {
         AppLog.add("Sprachassistent: 15 s ohne Sprechende von HA, beende Zuhören")

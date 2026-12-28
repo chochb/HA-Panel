@@ -132,6 +132,14 @@ class WakeWord private constructor(private val ctx: Context, val id: String, pri
             }
         }
 
+        /** ab 3.4.8b1: internes „Stopp“-Modell (assets/wakewords/stop.*, wie beim Voice PE), nur beim Klingeln. */
+        fun loadStop(ctx: Context): WakeWord {
+            val j = JSONObject(ctx.assets.open("wakewords/stop.json").bufferedReader().use { it.readText() })
+            val m = j.getJSONObject("micro")
+            return WakeWord(ctx, "stop", j.optString("model", "stop.tflite"), m.optDouble("probability_cutoff", 0.5).toFloat(),
+                m.optInt("sliding_window_size", 5).coerceAtLeast(1)).also { it.open() }
+        }
+
         fun load(ctx: Context, id: String, sensitivity: Int): WakeWord {
             // eigenes Wort nur, wenn geladen und geprüft; sonst (und bei Fehler beim Öffnen) das eingebaute
             if (id == CustomWakeWord.ID) {

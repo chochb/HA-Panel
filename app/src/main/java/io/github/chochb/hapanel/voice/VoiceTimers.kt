@@ -42,7 +42,6 @@ object VoiceTimers {
     const val LOCAL = "local-"
     private const val END_TAG = "timer_"
     private const val ALERT = "#ff9f1a"
-    private val RING = mapOf("short" to 3, "until_confirmed" to 200)
     private var ctx: Context? = null
     /** Stand eines lokalen Timers an die Integration melden (op started|updated|cancelled|finished, id, name, total, left,
      *  läuft); sie gibt ihn an Displays mit „Timer anderer Displays zeigen“ weiter und löst beim Ablauf hapanel_timer_finished aus. */
@@ -265,8 +264,9 @@ object VoiceTimers {
         if (!end) return null
         val d = JSONObject().put("live_update", true).put("importance", "high")
             .put("notification_icon", "mdi:timer-alert-outline").put("color", ALERT).put("badge_text", "0:00")
-            .put("sound", when (sound) { "off" -> false; "default", "" -> true; else -> sound }).put("sound_repeat", RING[ring] ?: 3)
             .put("timer_name", cleanName(name)).put("voice_timer", true)
+        // ab 3.4.8b1: Klingeltöne, eigene Datei, Klingeldauer wie die Integration (timer_sounds.display_data)
+        TimerTones.soundData(sound, ring, Voice.timerSoundUrl, d)
         if (edge) d.put("edge_glow", ALERT)
         return JSONObject().put("tag", END_TAG + id.takeLast(8).lowercase()).put("title", I18n.s(R.string.timer_finished_name, label(name)))
             .put("message", if (total > 0) Notifications.durationLabel(total) else "").put("created", System.currentTimeMillis()).put("data", d)

@@ -3,6 +3,16 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.8b1
+
+Beta. Works with integration 3.1.2 and later; ringtones and ring duration from the configuration page need integration 3.2.9b1. Contains 3.4.7b9.
+
+### New features
+
+- **Timer ringtones:** ten alarm tones (Android Open Source Project, Apache 2.0) plus the Home Assistant Voice PE timer tone (CC BY 4.0), or your own sound file, besides the existing short tones.
+- **Ring duration:** short (3×), 30 s, 1, 2 or 5 minutes, or until confirmed.
+- **Stop the ringing by voice:** while a timer rings, say *Stop* (built-in model as on the Voice PE) or the wake word – the ringing ends on every display and on the speaker, without starting a conversation. Integration 3.2.9b1 reports it as `hapanel_timer_acknowledged`.
+
 ## 3.4.7b9
 
 Beta. Works with integration 3.1.2 and later. Contains 3.4.7b8.

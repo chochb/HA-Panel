@@ -505,13 +505,9 @@ object Notifications {
         // ab 2.47 (HP-118): verborgene Live-Aktivitäten (niemand da) melden sich nicht
         if (alert && !(live && !liveVisible()) && seen.add(tag + ":" + n.optLong("created")) && !muted(tag)) {
             wakeFor(d)
-            if (wantsSound(d)) {
-                val name = soundName(d)
-                playSound(name)
-                // ab 3.4.6rc2: data.sound_repeat = Ton mehrmals (alle 3 s), solange die Mitteilung da ist
-                for (i in 1 until d.optInt("sound_repeat", 1).coerceIn(1, 200))  // ab 3.4.6rc3: bis 200 (= 10 min, „bis zur Bestätigung“)
-                    handler.postDelayed({ if (items.any { it.optString("tag") == tag && !muted(tag) }) playSound(name) }, i * 3000L)
-            }
+            // ab 3.4.6rc2: data.sound_repeat = Ton mehrmals (alle 3 s), solange die Mitteilung da ist;
+            // ab 3.4.8b1 Klingeltöne (Dateien) und data.sound_ring_s = Klingeldauer (TimerTones)
+            if (wantsSound(d)) startRing(tag, d, soundName(d))
             if (!live) showBanner(n)
             // ab 2.54 (HP-129): data.popup = Karte sofort zeigen
             if (truthy(d.opt("popup")) && d.has("card")) handler.postDelayed({ if (showCard(n) && !live) hideBanner() }, 300)
@@ -537,7 +533,51 @@ object Notifications {
 
     private fun isLocal(tag: String) = items.any { it.optString("tag") == tag && it.optBoolean("local") }
 
+    // --- Klingeln (ab 3.4.8b1) ---------------------------------------------------------------------------------
+
+    /** Tags abgelaufener Timer, die gerade klingeln; solange hört der Sprachassistent auch auf „Stopp“. */
+    private val ringTags = HashSet<String>()
+
+    fun timerRinging(): Boolean = ringTags.isNotEmpty()
+
+    private fun startRing(tag: String, d: JSONObject, name: String) {
+        val a = host ?: return
+        val timer = truthy(d.opt("voice_timer"))
+        val secs = if (d.has("sound_ring_s")) d.optInt("sound_ring_s").coerceIn(1, 600) else null
+        val times = d.optInt("sound_repeat", 1).coerceIn(1, 200)  // ab 3.4.6rc3: bis 200 (= 10 min, „bis zur Bestätigung“)
+        if (timer) { ringTags.add(tag); Voice.stopWanted = true }
+        TimerTones.ring(a, name, d.optString("sound_url"), secs, times,
+            still = { items.any { it.optString("tag") == tag } && !muted(tag) && (!timer || tag in ringTags) },
+            playOther = { playSound(name) }, ended = { endRing(tag) })
+    }
+
+    private fun endRing(tag: String) {
+        if (ringTags.remove(tag) && ringTags.isEmpty()) Voice.stopWanted = false
+    }
+
+    private fun silence() {
+        TimerTones.stop()
+        ringing?.let { r -> runCatching { r.stop() } }
+        ringing = null
+    }
+
+    /**
+     * ab 3.4.8b1: Klingeln per Sprache beenden („Stopp“ oder Aktivwort, während ein Timer klingelt): Ablaufmeldungen
+     * bestätigen wie Antippen – die Integration räumt sie überall ab und hält den Lautsprecher an. false = nichts klingelt.
+     */
+    fun stopTimerRinging(): Boolean {
+        if (ringTags.isEmpty()) return false
+        val tags = ringTags.toList()
+        ringTags.clear()
+        Voice.stopWanted = false
+        silence()
+        AppLog.add("Timer-Klingeln per Sprache beendet")
+        for (t in tags) dismiss(t, "voice")
+        return true
+    }
+
     fun clear(tag: String) {
+        if (tag in ringTags) { endRing(tag); silence() }
         openActs.remove(tag)
         if (items.removeAll { it.optString("tag") == tag }) refresh()
         if (bannerTag == tag) hideBanner()
@@ -650,15 +690,18 @@ object Notifications {
     // --- Rückmeldungen an die Integration ---------------------------------------------------------------------
 
     /** Weggewischt/geschlossen: entfernen und melden (mobile_app_notification_cleared). */
-    fun dismiss(tag: String) {
+    fun dismiss(tag: String, source: String = "display") {
         // ab 3.4.6rc2: lokale Live-Aktivität (Sprach-Timer) läuft weiter, wird nur eingeklappt
-        if (isLocal(tag)) {
-            if (items.none { it.optString("tag") == tag && it.optBoolean("local_alert") }) { collapse(tag); return }
-            // ab 3.4.6rc4: Ablaufmeldung eines lokalen Timers – weg und melden (Integration räumt die Spiegel ab)
-            clear(tag); send(JSONObject().put("op", "dismiss").put("tag", tag)); return
-        }
+        if (isLocal(tag) && items.none { it.optString("tag") == tag && it.optBoolean("local_alert") }) { collapse(tag); return }
+        // ab 3.4.6rc4: auch die Ablaufmeldung eines lokalen Timers – weg und melden (Integration räumt die Spiegel ab)
         clear(tag)
-        send(JSONObject().put("op", "dismiss").put("tag", tag))
+        if (source == "display") { send(JSONObject().put("op", "dismiss").put("tag", tag)); return }
+        // ab 3.4.8b1: per Sprache bestätigt (Integration ab 3.2.9b1 kennt „source“; ältere lehnen ab → ohne nochmal)
+        val a = host ?: return
+        val c = a.client ?: return
+        if (a.deviceId.isEmpty()) return
+        val msg = JSONObject().put("type", "hapanel/device/notification").put("device_id", a.deviceId).put("op", "dismiss").put("tag", tag)
+        c.request(JSONObject(msg.toString()).put("source", source)) { ok, _ -> if (!ok) handler.post { c.request(msg) { _, _ -> } } }
     }
 
     fun dismissAll() { for (t in items.filter { !it.optBoolean("local") || it.optBoolean("local_alert") }.map { it.optString("tag") }) dismiss(t) }
@@ -833,7 +876,7 @@ object Notifications {
     private fun wantsSound(d: JSONObject): Boolean {
         val v = d.opt("sound")
         if (v == false || v == "false" || v == "none" || v == "off" || v == 0) return false
-        if (truthy(v) || v == "default" || v == "on" || v == "alarm" || (v is String && v in ToneSynth.IDS)) return true
+        if (truthy(v) || v == "default" || v == "on" || v == "alarm" || (v is String && (v in ToneSynth.IDS || TimerTones.isFile(v)))) return true
         return when (soundSetting()) { "all" -> true; "off" -> false; else -> loud(d) }
     }
 
@@ -841,10 +884,12 @@ object Notifications {
      * Mitteilungston über die Medien-Lautstärke (ab 1.88): Der Mitteilungs-Stream ist an den Displays oft stumm
      * (z. B. .120: Lautstärke 0), die Medien-Lautstärke nicht.
      */
-    fun playSound(name: String = "default") {
+    fun playSound(name: String = "default", url: String = "") {
         val a = host ?: return
         // ab 3.4.6rc3: data.sound als Name – Töne des Sprachassistenten (blip, chime …) oder „alarm“ (Weckton)
         if (name in ToneSynth.IDS) { Tones.play(name, 100); AppLog.add("Mitteilung: Ton $name"); return }
+        // ab 3.4.8b1: Klingeltöne (Dateien) und eigene Tondatei
+        if (TimerTones.isFile(name)) { TimerTones.play(a, name, url); return }
         runCatching {
             val alarm = name == "alarm"
             val uri = (if (alarm) RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) else null)
@@ -865,7 +910,7 @@ object Notifications {
 
     /** Name des Tons aus data.sound: „alarm“ oder ein Ton des Sprachassistenten, sonst „default“. */
     internal fun soundName(d: JSONObject): String =
-        d.optString("sound").lowercase().takeIf { it == "alarm" || it in ToneSynth.IDS } ?: "default"
+        d.optString("sound").lowercase().takeIf { it == "alarm" || it in ToneSynth.IDS || TimerTones.isFile(it) } ?: "default"
 
     /** Fläche deckend: Dialogfarbe des Themes über dem Seitenhintergrund (Glas-Themes haben halbtransparente Karten). */
     private fun surface(): Int {
