@@ -54,7 +54,8 @@ object TimerTones {
     fun play(ctx: Context, name: String, url: String = "", done: (() -> Unit)? = null) {
         stop()
         val g = ++gen
-        val finish = { if (g == gen) { player?.let { p -> runCatching { p.release() } }; player = null; done?.invoke() } }
+        var finished = false
+        val finish = { if (g == gen && !finished) { finished = true; player?.let { p -> runCatching { p.release() } }; player = null; done?.invoke() } }
         runCatching {
             val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
@@ -69,7 +70,14 @@ object TimerTones {
             }
             p.setOnCompletionListener { main.post { finish() } }
             p.setOnErrorListener { _, what, _ -> AppLog.add("Timer-Ton $name nicht abspielbar ($what)"); main.post { finish() }; true }
-            p.setOnPreparedListener { if (g == gen) it.start() }
+            p.setOnPreparedListener {
+                if (g == gen) {
+                    it.start()
+                    // Wächter: manche Geräte/Emulatoren melden das Ende nie – nach Dauer + 1,5 s trotzdem weiter
+                    val ms = runCatching { it.duration }.getOrDefault(-1)
+                    main.postDelayed({ finish() }, (if (ms > 0) ms.toLong() else 10_000L) + 1_500L)
+                }
+            }
             player = p
             p.prepareAsync()
             AppLog.add("Mitteilung: Ton $name")
