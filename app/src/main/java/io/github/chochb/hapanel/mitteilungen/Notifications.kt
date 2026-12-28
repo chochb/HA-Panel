@@ -979,12 +979,12 @@ object Notifications {
         val own = d.optString("badge_text")
         if (own != "auto") return own.take(40)
         val left = if (truthy(d.opt("chronometer")) && n.has("when_ms")) n.optLong("when_ms") - now else 0L
-        if (left > 0 && truthy(d.opt("badge_seconds"))) return clock(left)
+        if (left > 0 && truthy(d.opt("badge_seconds"))) return clockLeft(left)
         return if (left > 0) remaining(left) else if (prog > 0) pct else ""
     }
 
     /** ab 3.4.7b8: Restzeit mit Sekunden wie bei angehaltenen Timern, auf volle Sekunden aufgerundet: „4:05“, „1:02:03“. */
-    internal fun clock(ms: Long): String {
+    internal fun clockLeft(ms: Long): String {
         val s = (ms + 999) / 1000; val h = s / 3600; val m = s % 3600 / 60; val sec = s % 60
         return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
     }

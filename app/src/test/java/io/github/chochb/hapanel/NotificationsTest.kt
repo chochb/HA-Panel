@@ -20,6 +20,8 @@ class NotificationsTest {
     @Test fun countdownMinutes() = assertEquals("4:05", Notifications.clock(1_000_000L + 245_000L, 1_000_000L))
     @Test fun countdownHours() = assertEquals("1:02:03", Notifications.clock(3_723_000L, 0L))
     @Test fun elapsedAfterWhen() = assertEquals("0:10", Notifications.clock(0L, 10_000L))
+    // 3.4.7b8: die Karten-Uhr ruft clock(when) mit einem Argument auf, das muss der Countdown bis when bleiben
+    @Test fun cardClockOneArgIsCountdown() = assertEquals(true, Notifications.clock(System.currentTimeMillis() + 65_500L).let { it == "1:05" || it == "1:04" })
 
     private fun live(data: String, whenMs: Long? = null) = JSONObject().put("title", "Washer").put("message", "Rinse")
         .put("data", JSONObject(data)).apply { whenMs?.let { put("when_ms", it) } }
