@@ -112,6 +112,21 @@ internal fun MainActivity.buildPageInner(view: JSONObject, p: Panel): LinearLayo
     secs?.let { a ->
         var row: LinearLayout? = null
         var used = 0
+        // ab 3.4.7b6 (HA-Panel#94): wie computeSectionsBackgroundAlignment – Abschnitte ohne Hintergrund in einer Zeile
+        // mit Hintergrund-Abschnitt bekommen oben/unten 8 (--ha-space-2), damit sie mit dessen Innenrand fluchten
+        val alignBg = HashSet<Int>()
+        if (contentCols > 1) {
+            var idx = ArrayList<Int>(); var u = 0; var bgRow = false
+            fun flush() { if (bgRow) idx.filterTo(alignBg) { a.optJSONObject(it)?.let(SectionBox::has) != true }; idx = ArrayList(); u = 0; bgRow = false }
+            for (i in 0 until a.length()) {
+                val s = a.optJSONObject(i) ?: continue
+                val span = s.optInt("column_span", 1).coerceIn(1, contentCols)
+                if (u + span > contentCols) flush()
+                u += span; idx += i
+                if (SectionBox.has(s)) bgRow = true
+            }
+            flush()
+        }
         for (i in 0 until a.length()) {
             val s = a.optJSONObject(i) ?: continue
             // Option `theme` am Abschnitt (hui-section wendet sie wie an Karten an)
@@ -125,7 +140,8 @@ internal fun MainActivity.buildPageInner(view: JSONObject, p: Panel): LinearLayo
             val onlyPopups = cs != null && cs.length() > 0 && g.childCount == 0 &&
                 (0 until cs.length()).all { cs.optJSONObject(it)?.optString("card_type") == "pop-up" }
             g.hideWhenEmpty = !onlyPopups
-            if (contentCols == 1) { addBody(g, rowGap); continue }
+            val v: View = if (SectionBox.has(s)) SectionBox(this, g, s.opt("background"), s.optString("theme")) else g
+            if (contentCols == 1) { addBody(v, rowGap); continue }
             val span = s.optInt("column_span", 1).coerceIn(1, contentCols)
             var r = row
             if (r == null || used + span > contentCols) {
@@ -133,7 +149,10 @@ internal fun MainActivity.buildPageInner(view: JSONObject, p: Panel): LinearLayo
                 addBody(r, rowGap); row = r; used = 0
             }
             val wPx = (colPx * span + gapPx * (span - 1)).toInt()
-            r.addView(g, LinearLayout.LayoutParams(wPx, WRAP).apply { if (used > 0) marginStart = gapPx })
+            r.addView(v, LinearLayout.LayoutParams(wPx, WRAP).apply {
+                if (used > 0) marginStart = gapPx
+                if (i in alignBg) { topMargin = dpi(8); bottomMargin = dpi(8) }
+            })
             used += span
         }
     }
@@ -142,9 +161,10 @@ internal fun MainActivity.buildPageInner(view: JSONObject, p: Panel): LinearLayo
         for (i in 0 until a.length()) {
             val s = a.optJSONObject(i) ?: continue
             val g = section(s, 12).apply { hideWhenEmpty = true }
+            val v: View = if (SectionBox.has(s)) SectionBox(this, g, s.opt("background"), s.optString("theme")) else g
             val host = sideCol
-            if (host != null) host.addView(g, LinearLayout.LayoutParams(MATCH, WRAP))
-            else add(g, rowGap)
+            if (host != null) host.addView(v, LinearLayout.LayoutParams(MATCH, WRAP))
+            else add(v, rowGap)
         }
     }
     // Panel-Ansicht mit Karte „map“: Karte füllt die Ansicht (hui-panel-view, Höhe 100 %), ohne Bildlauf

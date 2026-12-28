@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.7b6
+
+Beta. Works with integration 3.1.2 and later. Contains 3.4.7b5.
+
+### New features
+
+- **Section background** (sections view): the section option `background` is drawn like in Home Assistant – a rounded panel behind the section's cards, `true` for the theme colour (`--ha-section-background-color`, otherwise `--secondary-background-color`) or `color` and `opacity` (default 50 %). Sections next to one with a background line up with it. Also in the sidebar. ([#94](https://github.com/chochb/HA-Panel/issues/94))
+
 ## 3.4.7b5
 
 Beta. Works with integration 3.1.2 and later; starting timers through the timer list and *Tap on the timer* need integration 3.2.8b3 (and Home Assistant 2026.12 for displays without ESPHome mode). Contains 3.4.7b4.

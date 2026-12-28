@@ -315,3 +315,45 @@ class MaxWidthFrame(ctx: Context, private val maxW: Int) : android.widget.FrameL
         super.onMeasure(spec, heightMeasureSpec)
     }
 }
+
+/**
+ * ab 3.4.7b6 (HA-Panel#94): Hintergrund eines Abschnitts wie hui-section-background/section-container (HA 2026.12):
+ * Option `background` am Abschnitt (true oder {color, opacity}). Fläche --ha-section-background-color bzw.
+ * --secondary-background-color (color über computeCssColor), Deckkraft opacity % (Standard 50), Rand 8
+ * (--ha-space-2), Rundung --ha-section-border-radius (16). Die Fläche liegt hinter dem Abschnitt, die Karten
+ * bleiben voll deckend. Ist der Abschnitt ausgeblendet, blendet sich die Fläche mit aus.
+ */
+class SectionBox(ctx: Context, val grid: SectionGrid, bg: Any?, theme: String?) : android.widget.FrameLayout(ctx) {
+    private val emptyCheck = android.view.ViewTreeObserver.OnGlobalLayoutListener { follow() }
+    init {
+        val o = bg as? org.json.JSONObject
+        val color = Theme.withVars(Theme.themeVars(theme.orEmpty())) {
+            o?.optString("color")?.trim()?.takeIf { it.isNotEmpty() && it != "null" }?.let { StateColor.named(it) }
+                ?: Theme.color(arrayOf("ha-section-background-color", "secondary-background-color"), C.BTN)
+        }
+        val opacity = (o?.opt("opacity") as? Number)?.toFloat()?.coerceIn(0f, 100f) ?: DEFAULT_OPACITY
+        val alpha = (android.graphics.Color.alpha(color) * opacity / 100f + 0.5f).toInt().coerceIn(0, 255)
+        val radius = ctx.dpf(Theme.len("var(--ha-section-border-radius, 16px)") ?: 16f)
+        background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(android.graphics.Color.argb(alpha, android.graphics.Color.red(color), android.graphics.Color.green(color), android.graphics.Color.blue(color)))
+            cornerRadius = radius
+        }
+        val pad = ctx.dpi(8)
+        setPadding(pad, pad, pad, pad)
+        addView(grid, android.widget.FrameLayout.LayoutParams(MATCH, WRAP))
+        visibility = grid.visibility
+    }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); viewTreeObserver.addOnGlobalLayoutListener(emptyCheck); follow() }
+    override fun onDetachedFromWindow() { viewTreeObserver.removeOnGlobalLayoutListener(emptyCheck); super.onDetachedFromWindow() }
+    private fun follow() { val v = if (grid.visibility == View.GONE) View.GONE else View.VISIBLE; if (visibility != v) visibility = v }
+
+    companion object {
+        const val DEFAULT_OPACITY = 50f
+        /** HA resolveSectionBackground: true → {}, false/fehlend → keiner, Objekt → Objekt. */
+        fun has(s: org.json.JSONObject): Boolean = when (val b = s.opt("background")) {
+            is Boolean -> b
+            is org.json.JSONObject -> true
+            else -> false
+        }
+    }
+}

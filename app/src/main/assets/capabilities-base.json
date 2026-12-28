@@ -94,7 +94,8 @@
       "cards",
       "visibility",
       "column_span",
-      "theme"
+      "theme",
+      "background"
     ],
     "superfluous": []
   },
