@@ -508,6 +508,7 @@ object Notifications {
             // ab 3.4.6rc2: data.sound_repeat = Ton mehrmals (alle 3 s), solange die Mitteilung da ist;
             // ab 3.4.7rc1 Klingeltöne (Dateien) und data.sound_ring_s = Klingeldauer (TimerTones)
             if (wantsSound(d)) startRing(tag, d, soundName(d))
+            else if (truthy(d.opt("voice_timer")) && d.optInt("speaker_ring_s") > 0) listenStop(tag, d.optInt("speaker_ring_s"))
             if (!live) showBanner(n)
             // ab 2.54 (HP-129): data.popup = Karte sofort zeigen
             if (truthy(d.opt("popup")) && d.has("card")) handler.postDelayed({ if (showCard(n) && !live) hideBanner() }, 300)
@@ -549,6 +550,16 @@ object Notifications {
         TimerTones.ring(a, name, d.optString("sound_url"), secs, times,
             still = { items.any { it.optString("tag") == tag } && !muted(tag) && (!timer || tag in ringTags) },
             playOther = { playSound(name) }, ended = { endRing(tag) })
+    }
+
+    /**
+     * ab 3.4.7rc2: Display still, aber der Lautsprecher klingelt (Integration ab 3.2.8rc3: data.speaker_ring_s) –
+     * solange hört der Sprachassistent auf „Stopp“ bzw. das Aktivwort und bestätigt dann überall.
+     */
+    private fun listenStop(tag: String, secs: Int) {
+        ringTags.add(tag)
+        Voice.stopWanted = true
+        handler.postDelayed({ endRing(tag) }, secs.coerceIn(5, 600) * 1000L)
     }
 
     private fun endRing(tag: String) {

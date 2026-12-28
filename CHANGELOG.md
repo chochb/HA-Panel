@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.7rc2
+
+Beta. Contains 3.4.7rc1. Needs integration 3.2.8rc3 for the fix below.
+
+### Bug fixes
+
+- **Stop by voice when only the speaker rings:** if a timer rings only on the speaker (the display stays silent), the display now also listens for *Stop* and the wake word for as long as the speaker rings, and the ringing ends everywhere.
+
 ## 3.4.7rc1
 
 Beta. Works with integration 3.1.2 and later; ringtones and ring duration from the configuration page need integration 3.2.8rc2. Contains 3.4.7b9. Timers of other displays on their speaker and the presence rule need integration 3.2.8rc2.
