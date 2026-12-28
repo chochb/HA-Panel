@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "3.4.7", "date": "2026-12-29", "kind": "app", "type": "release", "text": "Stable release of 3.4.7b1-3.4.7rc3"},
     {"version": "3.4.7b8", "date": "2026-12-28", "kind": "app", "type": "voice-timer", "text": "Running timer live badge shows the time left with seconds (m:ss, from 1 h h:mm:ss) like a paused one instead of whole minutes: liveItem sets data.badge_seconds; the badge ticks on the full second, digits tabular (tnum) and the label width fixed per digit count, so the tick only redraws the label. Other live activities with badge_text auto keep minutes every 10 s."},
     {"version": "3.4.7b8", "date": "2026-12-28", "kind": "card", "type": "custom:clock-weather-card", "text": "Night icons (moon instead of sun), the night background animation and sunrise/sunset in the hourly strip now also work without sun_entity in the card config."},
     {"version": "3.4.7b8", "date": "2026-12-28", "kind": "app", "type": "screensaver", "text": "Now playing screensaver, music_source: Music Assistant provider instance IDs in media_content_id (e.g. spotify--Y8WNHzSC://track/…) are recognized – schemes may contain hyphens, digits and uppercase; before only [a-z_]+ matched so source badge/mini-cover and queue lookup were skipped."},

@@ -3,6 +3,48 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.7
+
+**Who set that timer?** – *Timers on every display, voice on every speaker.*
+
+Stable release of 3.4.7b1–3.4.7rc3. Works with integration 3.1.2 and later; integration 3.2.8 is recommended (speaker output, ringtones, timers of other services, the timer list per display and the new mode settings are set up there).
+
+### New features
+
+- **Voice replies, announcements and timer ends on a speaker:** with a speaker chosen for the display (HomePod, Sonos, Music Assistant …), answers and announcements play there instead of, or together with, the display. Follow-up questions start once the speaker has finished, also with voice via ESPHome. If the speaker can't play, the display plays and rings itself.
+- **Timer ringtones and ring duration:** ten alarm tones (Android Open Source Project, Apache 2.0), the Home Assistant Voice PE timer tone (CC BY 4.0) or your own sound file. Ring duration short (3×), 30 s, 1, 2 or 5 minutes, or until confirmed.
+- **Stop the ringing by voice:** while a timer rings, say *Stop* or the wake word – the ringing ends on every display and on the speaker, without starting a conversation. This also works when only the speaker rings and the display stays silent.
+- **Timers of other services:** timers from timer helpers, other timer lists, Google Home, Alexa, end-time sensors and the like appear as live activity, badge and end message like your own. The live activity only shows the buttons the source supports.
+- **Pause and resume a running timer:** the timer's live activity now has *+5 min*, *Time left …*, *Pause*/*Resume* and *Stop*. Timers from Home Assistant pause there, so every display, timer card and phone follows; local timers pause in the app and stay paused after a restart.
+- **Timers through the display's timer list:** *Start timer* (gesture, key, settings page) creates the timer in the display's timer list in Home Assistant, the central place for all timers – visible in timer cards and on phones. Without a connection or timer list the timer runs locally as before. After reconnecting, timers that ended in the meantime disappear instead of hanging at 0:00.
+- **Tap on the timer:** *Show buttons* (default), *Card as pop-up*, *Open page* or *More info*, per display.
+- **Tone after speaking:** optional short tone on the display as soon as Home Assistant has detected the end of your sentence, so you know the assistant is working – also when answers come from a speaker. Two new tones: *Got it* and *Soft*.
+- **M3 Tasks Card** (`custom:m3-tasks-card`) and **AppleHAsync Reminders Card** (`custom:apple-hasync-reminders-card`): to-do lists natively, with notes, due date, adding, editing and deleting tasks; for Apple Reminders lists also priority, flag, location, repeat, link and tags.
+- **Section background** ([#94](https://github.com/chochb/HA-Panel/issues/94)): the section option `background` is drawn like in Home Assistant – a rounded panel behind the section's cards, theme colour or `color`/`opacity`; neighbouring sections line up with it.
+
+### Improvements
+
+- **Timers ring in every mode:** a timer that ends rings, wakes the display and shows its message like an alarm clock, also in *Do not disturb* and *Sleep* – unless the mode says *Rings on: Nowhere* (integration 3.2.8).
+- **Timer badge with seconds:** a running timer counts down with seconds (*4:05*, from one hour *1:02:03*).
+- **Screensaver: more room between the clock and now playing** when both sit in the same position. (Suggestion from the community forum)
+- **Voice timers: names like “den” or “meinen”** (misrecognised “den Timer auf 3 Minuten”) are treated as a timer without a name.
+- **Keyboard:** on Android 8–10 the keyboard no longer covers M3 sheets, and text fields in cards scroll above it.
+
+### Optimizations
+
+- Shorter log noise: the performance line for live Grafit cards is only written while a card is visible, so the Android log keeps more history for diagnosis.
+
+### Bug fixes
+
+- **Voice over ESPHome after a restart:** if Home Assistant reconnected without subscribing to voice again, commands silently went nowhere. The app now notices it, shows “Voice assistant not ready, reconnecting” and lets HA reconnect.
+- **Speaker announcements no longer open the *Now playing* screensaver:** a player counts as playing music only after 10 s of continuous playback, and never while the display's own reply, announcement or timer end plays on it.
+- **Clock-weather card: night icons without `sun_entity`** ([#95](https://github.com/chochb/HA-Panel/pull/95), thanks @RReverser).
+- **Now playing with Music Assistant provider instances** (`spotify--…://`): album, playlist or station badge, mini cover and queue show again ([#93](https://github.com/chochb/HA-Panel/pull/93), thanks @swglitch).
+
+### Known issues
+
+- **Ambient videos on weak displays:** on the Shelly X2 a video loop takes about three quarters of a CPU core and the display gets a few degrees warmer. If that is too much, set *Video quality › Still images only*.
+
 ## 3.4.7rc3
 
 Beta. Contains 3.4.7rc2. Needs integration 3.2.8rc4 for the setting below.
