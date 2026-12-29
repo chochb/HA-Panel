@@ -182,6 +182,8 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
                 Gestures.save((0 until a.length()).mapNotNull { Gestures.Combo.of(a.optJSONObject(it)) }, remote = true)
                 // ab 2.34: Tastenbelegung (Integration ab 1.3.0)
                 ev.optJSONArray("keys")?.let { k -> Gestures.saveKeys((0 until k.length()).mapNotNull { Gestures.KeyBind.of(k.optJSONObject(it)) }) }
+                // ab 3.4.8a1: Gesten im Schoner aus derselben Liste (Integration ab 3.2.9a12; fehlt der Schlüssel, gilt die alte Belegung)
+                Gestures.saveSaver(ev.optJSONArray("saver_gestures")?.let { s -> (0 until s.length()).mapNotNull { Gestures.Combo.of(s.optJSONObject(it)) } })
                 if (viewIndex == SETTINGS_INDEX) refreshSettingsPage()
             }
             "voice_event" -> runOnUiThread { onVoiceEvent(ev) }

@@ -201,6 +201,8 @@ object Screen : SensorEventListener {
     var saverGesture: ((String) -> Boolean)? = null
     var saverGesturesOn: (() -> Boolean)? = null
     var saverDoubleOn: (() -> Boolean)? = null
+    /** ab 3.4.8a1: Gesten mit mehreren Fingern im Schoner belegt? */
+    var saverMultiOn: (() -> Boolean)? = null
     private var saverGest = false
     private var saverGestOn = false
     private var saverDownId: String? = null
@@ -214,6 +216,7 @@ object Screen : SensorEventListener {
     var onSaverPassEnd: (() -> Unit)? = null
     private var saverPass = false
     private var saverMulti = false
+    private var saverFingers = 1
     private var lastSaverTap = 0L
     private var lastSaverTapX = 0f
     private var lastSaverTapY = 0f
@@ -615,7 +618,7 @@ object Screen : SensorEventListener {
             saverGestOn = saverGesturesOn?.invoke() == true
             saverGest = saverTapId == null && saverGestOn
             saverDownId = saverTapId
-            saverMulti = false
+            saverMulti = false; saverFingers = 1
             if (saverGest) handler.removeCallbacks(saverSingle)
             // ab 2.54b6: mit Ziel entscheidet ebenfalls erst das Loslassen (Tippen oder Wischen), sonst ging der Schoner beim Aufsetzen zu
             if (!saverKeep && !saverGest && saverTapId == null) hideSaver("Berührung")
@@ -625,10 +628,14 @@ object Screen : SensorEventListener {
             return TOUCH_PASS
         }
         if (saverSwallow && saverGest) {
-            if (e.actionMasked == MotionEvent.ACTION_POINTER_DOWN && !saverMulti) { saverMulti = true; handler.removeCallbacks(saverSingle); hideSaver("Berührung") }
+            // ab 3.4.8a1: mehrere Finger beenden den Schoner nur, wenn keine Geste mit mehreren Fingern belegt ist
+            if (e.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
+                saverFingers = maxOf(saverFingers, minOf(e.pointerCount, 3))
+                if (!saverMulti) { saverMulti = true; handler.removeCallbacks(saverSingle); if (saverMultiOn?.invoke() != true) hideSaver("Berührung") }
+            }
             if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) {
                 saverSwallow = false; saverGest = false; rearm()
-                if (e.actionMasked == MotionEvent.ACTION_CANCEL || saverMulti || !saverShown) return TOUCH_SWALLOW
+                if (e.actionMasked == MotionEvent.ACTION_CANCEL || !saverShown) return TOUCH_SWALLOW
                 val dens = act?.resources?.displayMetrics?.density ?: 1f
                 val dx = e.rawX - wakeX; val dy = e.rawY - wakeY
                 val th = 48 * dens
@@ -637,7 +644,8 @@ object Screen : SensorEventListener {
                     Math.abs(dy) >= th -> if (dy < 0) "up" else "down"
                     else -> null
                 }
-                if (kind != null) { handler.removeCallbacks(saverSingle); if (saverGesture?.invoke(kind) != true) hideSaver("Berührung"); return TOUCH_SWALLOW }
+                if (saverMulti) { if (kind == null || saverGesture?.invoke("$kind$saverFingers") != true) hideSaver("Berührung"); return TOUCH_SWALLOW }
+                if (kind != null) { handler.removeCallbacks(saverSingle); if (saverGesture?.invoke("${kind}1") != true) hideSaver("Berührung"); return TOUCH_SWALLOW }
                 val now = android.os.SystemClock.uptimeMillis()
                 val near = Math.abs(e.rawX - lastSaverTapX) < th && Math.abs(e.rawY - lastSaverTapY) < th
                 if (now - lastSaverTap < DOUBLE_MS && near) {
@@ -672,7 +680,7 @@ object Screen : SensorEventListener {
                 if (horiz && onSaverSwipe?.invoke(down, dx) == true) return TOUCH_SWALLOW
                 onSaverDrag?.invoke(down, 0f, true)
                 val kind = when { horiz -> if (dx < 0) "left" else "right"; Math.abs(dy) >= th -> if (dy < 0) "up" else "down"; else -> null }
-                if (!(saverGestOn && kind != null && saverGesture?.invoke(kind) == true)) hideSaver("Berührung")
+                if (!(saverGestOn && kind != null && saverGesture?.invoke("${kind}1") == true)) hideSaver("Berührung")
             }
             return TOUCH_SWALLOW
         }

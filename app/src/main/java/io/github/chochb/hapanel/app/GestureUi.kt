@@ -180,6 +180,8 @@ internal object GestureText {
         "view" -> I18n.s(R.string.settings_action_view)
         "dashboard" -> I18n.s(R.string.settings_action_dashboard)
         "screen" -> I18n.s(R.string.settings_action_screen)
+        // ab 3.4.8a1: nur im Schoner (Bezeichnung kommt aus der Integration, hier nur fürs Protokoll)
+        "saver_next" -> "Nächstes Foto"; "saver_prev" -> "Voriges Foto"; "saver_pause" -> "Diashow anhalten"; "saver_close" -> "Zum Dashboard"
         else -> id
     }
     fun label(seq: List<String>) = Gestures.label(seq, ::token)

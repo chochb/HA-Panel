@@ -1193,20 +1193,39 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
     fun gesturesOn(): Boolean = cfg.optBoolean("gestures", true)
     fun gestureAction(kind: String): String =
         cfg.optJSONObject("gesture_actions")?.optString(kind)?.takeIf { it in GESTURE_ACTIONS } ?: GESTURE_DEFAULTS[kind] ?: "none"
-    fun doubleOn(): Boolean = gesturesOn() && gestureAction("double") != "none"
+    fun doubleOn(): Boolean = gesturesOn() && (Gestures.saverCombos?.let { Gestures.saverMatch("double") != null } ?: (gestureAction("double") != "none"))
+
+    /** ab 3.4.8a1: andere Aktionen als die des Schoners führt die Aktivität aus (wie im Dashboard). */
+    var runCombo: ((Gestures.Combo) -> Unit)? = null
 
     /** Screen: Geste im Schoner ausführen; false = nicht belegt (dann beendet die Berührung den Schoner wie bisher). */
     fun gesture(kind: String): Boolean {
         val a = act ?: return false
-        val action = gestureAction(kind)
-        AppLog.add("Bildschirmschoner: Geste $kind → $action")
+        // ab 3.4.8a1: gemeinsame Gestenliste (kind = left1 … down3 oder double)
+        if (Gestures.saverCombos != null) {
+            val c = Gestures.saverMatch(kind) ?: return false
+            AppLog.add("Bildschirmschoner: Geste „${c.name}“ ($kind) → ${c.action}")
+            when (c.action) {
+                "saver_next" -> if (root != null) next(false)
+                "saver_prev" -> prev()
+                "saver_pause" -> togglePause()
+                "saver_close" -> Screen.hideSaver("Geste")
+                else -> runCombo?.invoke(c) ?: return false
+            }
+            return true
+        }
+        // alte feste Belegung: nur ein Finger
+        if (kind != "double" && !kind.endsWith("1")) return false
+        val base = kind.trimEnd('1')
+        val action = gestureAction(base)
+        AppLog.add("Bildschirmschoner: Geste $base → $action")
         when (action) {
             "next" -> if (root != null) next(false)
             "prev" -> prev()
             "pause" -> togglePause()
             "close" -> Screen.hideSaver("Geste")
             "screen_off" -> Screen.setOn(false, "Geste")
-            "ha" -> a.sendGesture(if (kind == "double") "tap" else "swipe", "saver_$kind")
+            "ha" -> a.sendGesture(if (base == "double") "tap" else "swipe", "saver_$base")
             else -> return false
         }
         return true

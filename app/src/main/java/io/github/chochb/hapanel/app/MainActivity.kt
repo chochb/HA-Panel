@@ -128,6 +128,12 @@ class MainActivity : Activity(), HaClient.Listener {
         Screen.saverGesture = { kind -> Saver.gesture(kind) }
         Screen.saverGesturesOn = { Saver.gesturesOn() }
         Screen.saverDoubleOn = { Saver.doubleOn() }
+        Screen.saverMultiOn = { Saver.gesturesOn() && Gestures.saverMulti() }
+        // ab 3.4.8a1: Gesten im Schoner können alles auslösen, was eine Geste im Dashboard kann; was eine Seite öffnet, beendet den Schoner
+        Saver.runCombo = { c ->
+            if (c.action in setOf("view", "dashboard", "home", "entity", "settings", "mode", "timer")) Screen.hideSaver("Geste")
+            runGesture(c)
+        }
         Screen.onSaverTap = { id -> MoreInfo.armFromSaver(); handler.postDelayed({ if (Notifications.isLiveTarget(id)) Notifications.tapFromSaver(id) else if (panelReady && id.startsWith(Saver.SOURCE)) id.removePrefix(Saver.SOURCE).let { eid -> MediaExtras.browse(panel, eid, panel.state(eid)?.attrs.let { at -> SaverMusic.browseStart(at, SaverMusic.queueInfo(eid, at), SaverMusic.playlistOf(eid, at)) }) } else if (panelReady && id.startsWith("agenda:")) Saver.agendaTap(this, id) else if (panelReady && !TapOpen.open(this, id)) MoreInfo.show(panel, id) }, 150) }
         Screen.onChange = { handler.removeCallbacks(reportScreen); handler.postDelayed(reportScreen, 300); handler.post { SettingsUi.update() } }
         // ab 1.57 (HP-039/HP-040): Sensoren, Relais, Tasten/Eingang

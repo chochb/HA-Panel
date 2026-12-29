@@ -28,7 +28,11 @@ object Gestures {
 
     /** Systemfunktionen (Wert von action); "ha" = als Ereignis „Geste“ an HA senden. Ab 2.29 (HP-108) auch Schoner,
      *  Bildschirm aus und – nur über den Gesten-Builder der Integration – Skript, Dienst, Entität öffnen. */
-    val ACTIONS = listOf("ha", "restart", "reboot", "settings", "home", "reconnect", "saver", "screen_off", "mode", "timer")
+    val ACTIONS = listOf("ha", "restart", "reboot", "settings", "home", "reconnect", "saver", "screen_off", "mode", "timer",
+        // ab 3.4.8a1: Aktionen nur im Bildschirmschoner (Gesten mit where = saver)
+        "saver_next", "saver_prev", "saver_pause", "saver_close")
+    /** ab 3.4.8a1: wo eine Geste gilt (Integration ab 3.2.9a12); im Schoner nur einzelnes Wischen (1–3 Finger) oder Doppeltippen. */
+    val WHERE = listOf("dashboard", "saver", "both")
     val HA_ACTIONS = listOf("script", "service", "entity", "toggle", "view", "dashboard", "screen")
     fun actionLabel(a: String) = when (a) {
         "ha" -> "An HA senden"; "restart" -> "App neu starten"; "reboot" -> "Display neu starten"; "settings" -> "Einstellungen öffnen"
@@ -42,10 +46,11 @@ object Gestures {
         // ab 2.54b5 (HP-115): mit 2 Fingern nach unten wischen startet den Schoner
         Combo("Bildschirmschoner", listOf("down2"), "saver"))
 
-    data class Combo(val name: String, val seq: List<String>, val action: String, val target: String = "", val data: String = "") {
+    data class Combo(val name: String, val seq: List<String>, val action: String, val target: String = "", val data: String = "", val where: String = "dashboard") {
         fun json(): JSONObject = JSONObject().put("name", name).put("seq", seq.joinToString(",")).put("action", action).apply {
             if (target.isNotEmpty()) put("target", target)
             if (data.isNotEmpty()) runCatching { put("data", JSONObject(data)) }
+            if (where != "dashboard") put("where", where)
         }
         companion object {
             fun of(o: JSONObject?): Combo? {
@@ -53,7 +58,8 @@ object Gestures {
                 val seq = parse(o.optString("seq"))
                 val name = o.optString("name").trim()
                 if (seq.isEmpty() || name.isEmpty()) return null
-                return Combo(name, seq, o.optString("action").ifEmpty { "ha" }, o.optString("target"), o.optJSONObject("data")?.toString().orEmpty())
+                return Combo(name, seq, o.optString("action").ifEmpty { "ha" }, o.optString("target"), o.optJSONObject("data")?.toString().orEmpty(),
+                    o.optString("where").takeIf { it in WHERE } ?: "dashboard")
             }
         }
     }
@@ -174,6 +180,9 @@ object Gestures {
         keys = try {
             val a = JSONArray(p.getString("keys", "[]")); (0 until a.length()).mapNotNull { KeyBind.of(a.optJSONObject(it)) }
         } catch (e: Exception) { emptyList() }
+        saverCombos = p.getString("saver_gestures", null)?.let { raw ->
+            runCatching { val a = JSONArray(raw); (0 until a.length()).mapNotNull { Combo.of(a.optJSONObject(it)) } }.getOrNull()
+        }
     }
 
     /** ab 2.34: Tastenbelegung (nur aus der Integration, Prefs „keys“). */
@@ -184,6 +193,25 @@ object Gestures {
         keys = list
         prefs?.edit()?.putString("keys", JSONArray(list.map { it.json() }).toString())?.apply()
     }
+
+    /** ab 3.4.8a1: Gesten im Schoner aus der gemeinsamen Liste (Auftrag set_gestures, Schlüssel saver_gestures);
+     *  null = ältere Integration, dann gilt die feste Belegung des Schoners (saver.gesture_actions). */
+    var saverCombos: List<Combo>? = null
+        private set
+
+    fun saveSaver(list: List<Combo>?) {
+        saverCombos = list
+        prefs?.edit()?.apply { if (list == null) remove("saver_gestures") else putString("saver_gestures", JSONArray(list.map { it.json() }).toString()) }?.apply()
+    }
+
+    /** Token im Schoner: left1 … down3 oder double (= zweimal tippen). */
+    fun saverMatch(token: String): Combo? {
+        val seq = if (token == "double") listOf("tap1", "tap1") else listOf(token)
+        return saverCombos?.firstOrNull { it.seq == seq }
+    }
+
+    /** Gibt es im Schoner Gesten mit mehreren Fingern (dann beendet ein zweiter Finger den Schoner nicht sofort)? */
+    fun saverMulti(): Boolean = saverCombos?.any { c -> c.seq.size == 1 && (c.seq[0].lastOrNull() ?: '1') > '1' } == true
 
     fun keyFor(src: String, press: String): KeyBind? = keys.firstOrNull { it.src == src && it.press == press }
 
