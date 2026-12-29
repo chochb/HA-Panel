@@ -45,7 +45,9 @@ object WhoBadge {
         val inset = a.dpi(if (show == "badge" || ind("place_$w", "edge") == "edge") 8 else 28)
         val g = (when (pos % 3) { 0 -> Gravity.START; 1 -> Gravity.CENTER_HORIZONTAL; else -> Gravity.END }) or
             (when (pos / 3) { 0 -> Gravity.TOP; 1 -> Gravity.CENTER_VERTICAL; else -> Gravity.BOTTOM })
-        root.addView(v, FrameLayout.LayoutParams(-2, -2, g).apply { setMargins(inset, inset, inset, inset) })
+        // im Dashboard oben unter die Titelleiste (sonst liegt das Symbol über Menü/Zahnrad)
+        val top = if (!saver && pos / 3 == 0) inset + a.dpi(56) else inset
+        root.addView(v, FrameLayout.LayoutParams(-2, -2, g).apply { setMargins(inset, top, inset, inset) })
         decor.addView(root, FrameLayout.LayoutParams(-1, -1))
         // Ebene selbst lässt Berührungen durch, nur das Symbol nimmt sie
         root.setOnTouchListener { _, _ -> false }
