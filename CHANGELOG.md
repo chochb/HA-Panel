@@ -3,6 +3,15 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.8b1
+
+Beta. Based on stable 3.4.7. Works with integration 3.1.2 and later.
+
+### New
+
+- **Compass Card** (`custom:compass-card`, [#96](https://github.com/chochb/HA-Panel/issues/96)): native like compass-card 4.0.0 – compass dial with arrow, circle, image or icon indicators per sensor, header with title and icon, values with units, north offset, tick marks, cardinal letters in the card language, dynamic colours/sizes per value band (`dynamic_style`), background image and `unknown_direction`.
+- **Horizon Card** (`custom:horizon-card`, [#97](https://github.com/chochb/HA-Panel/issues/97)): native like lovelace-horizon-card 1.5.3 – sun and moon on the day curve with dawn, sunrise, solar noon, sunset, dusk, azimuth/elevation, moon phase, moonrise/moonset, all field toggles, own latitude/longitude/elevation/time zone or the Home Assistant location, 39 languages.
+
 ## 3.4.7
 
 **Who set that timer?** – *Timers on every display, voice on every speaker.*

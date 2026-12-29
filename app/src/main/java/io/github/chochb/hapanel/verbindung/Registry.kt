@@ -77,7 +77,9 @@ object Registry {
                 val cfg = if (ok2) m2.optJSONObject("result") else null
                 snap.put("config", JSONObject().put("time_zone", cfg?.optString("time_zone").orEmpty()).put("language", cfg?.optString("language").orEmpty())
                     .put("location_name", cfg?.optString("location_name").orEmpty()).put("currency", cfg?.optString("currency").orEmpty())
-                    .put("version", cfg?.optString("version").orEmpty()))
+                    .put("version", cfg?.optString("version").orEmpty())
+                    .put("latitude", cfg?.opt("latitude") ?: JSONObject.NULL).put("longitude", cfg?.opt("longitude") ?: JSONObject.NULL)
+                    .put("elevation", cfg?.opt("elevation") ?: JSONObject.NULL))
                 // Sprache sofort setzen: die Übersetzungen werden in dieser Sprache geholt
                 applyLanguage(snap)
                 loadAll(c, snap, done)
@@ -165,6 +167,9 @@ object Registry {
         HaTime.applyProfile(v)
         HaTime.haVersion = cfg.optString("version")
         locationName = cfg.optString("location_name").ifEmpty { null }; currency = cfg.optString("currency").ifEmpty { null }
+        latitude = cfg.optDouble("latitude", Double.NaN).takeUnless { it.isNaN() }
+        longitude = cfg.optDouble("longitude", Double.NaN).takeUnless { it.isNaN() }
+        elevation = cfg.optDouble("elevation", Double.NaN).takeUnless { it.isNaN() }
         I18n.setLanguage(v.optString("language").ifEmpty { cfg.optString("language") })
     }
 
@@ -273,6 +278,10 @@ object Registry {
     /** get_config: location_name und currency (für Energiekarten). */
     @Volatile private var locationName: String? = null
     @Volatile var currency: String? = null; private set
+    /** get_config: Standort von HA (ab 3.4.8b1 für custom:horizon-card); null = noch nicht geladen. */
+    @Volatile var latitude: Double? = null; private set
+    @Volatile var longitude: Double? = null; private set
+    @Volatile var elevation: Double? = null; private set
     fun locationName(): String? = locationName
     /** location_name nachladen, falls der Registerstand noch keinen hat (älterer gespeicherter Stand). */
     fun ensureConfig(c: HaClient, done: () -> Unit) {
