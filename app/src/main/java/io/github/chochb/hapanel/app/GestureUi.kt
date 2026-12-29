@@ -73,7 +73,9 @@ internal fun MainActivity.runAction(action: String, target: String, data: String
         // ab 2.29 (HP-108)
         "saver" -> Screen.showSaver(why)
         // ab 3.1b9: Modus wählen (Schnellwahl)
-        "mode" -> pickOpMode()
+        // ab 3.4.9a2: Ziel = Modus-ID (direkt setzen) oder „cycle“ (nächster); leer = Auswahl
+        "mode" -> when { target == "cycle" -> cycleOpMode(); target.isNotEmpty() -> OpMode.set(target); else -> pickOpMode() }
+        "person" -> when { target == "cycle" -> cyclePerson(); target.isNotEmpty() -> OpMode.persons.firstOrNull { it.id == target }?.let { switchPerson(it) }; else -> pickPerson() }
         // ab 3.4.6rc4: lokaler Timer (Dauer wählen, läuft ohne HA)
         "timer" -> VoiceTimers.pickLocal()
         "screen_off" -> Screen.setOn(false, why)
@@ -171,6 +173,7 @@ internal object GestureText {
         "reconnect" -> I18n.s(R.string.settings_reconnect)
         "saver" -> I18n.s(R.string.settings_action_saver)
         "mode" -> I18n.s(R.string.mode_action)
+        "person" -> I18n.s(R.string.person_action)
         "timer" -> I18n.s(R.string.timer_start_title)
         "screen_off" -> I18n.s(R.string.settings_action_screen_off)
         "script" -> I18n.s(R.string.settings_action_script)

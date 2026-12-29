@@ -229,6 +229,9 @@
     <string name="settings_android_settings_missing" formatted="false">Nastavenia Androidu nie sú na tomto zariadení dostupné</string>
     <string name="mode_title" formatted="false">"Režim"</string>
     <string name="mode_action" formatted="false">"Vybrať režim"</string>
+    <string name="person_title" formatted="false">"Používateľ"</string>
+    <string name="person_action" formatted="false">"Zmeniť používateľa"</string>
+    <string name="who_title" formatted="false">"Režim a používateľ"</string>
     <string name="mode_unavailable" formatted="false">"Režimy vyžadujú integráciu HA Panel 3.0.1 alebo novšiu"</string>
     <string name="mode_until_changed" formatted="false">"Do zmeny"</string>
     <string name="mode_1h" formatted="false">"Na 1 hodinu"</string>

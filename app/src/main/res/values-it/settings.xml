@@ -229,6 +229,9 @@
     <string name="settings_android_settings_missing" formatted="false">Le impostazioni Android non sono disponibili su questo dispositivo</string>
     <string name="mode_title" formatted="false">"Modalità"</string>
     <string name="mode_action" formatted="false">"Scegli modalità"</string>
+    <string name="person_title" formatted="false">"Utente"</string>
+    <string name="person_action" formatted="false">"Cambia utente"</string>
+    <string name="who_title" formatted="false">"Modalità e utente"</string>
     <string name="mode_unavailable" formatted="false">"Le modalità richiedono l’integrazione HA Panel 3.0.1 o successiva"</string>
     <string name="mode_until_changed" formatted="false">"Fino alla modifica"</string>
     <string name="mode_1h" formatted="false">"Per 1 ora"</string>

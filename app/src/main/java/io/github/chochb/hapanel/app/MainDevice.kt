@@ -75,6 +75,7 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
         // ab 3.1b9: Modus des Displays (Integration ab 3.0.1b9)
         result?.optJSONObject("op_mode")?.let { m ->
             OpMode.sender = { mode, minutes -> sendOpMode(mode, minutes) }
+            OpMode.personSender = { id -> sendPerson(id) }
             OpMode.onChange = { if (viewIndex == SETTINGS_INDEX) refreshSettingsPage() }
             SettingsLock.onChange = { runOnUiThread { enforceSettingsLock(); if (viewIndex != SETTINGS_INDEX) render() } }
             runOnUiThread { OpMode.apply(m) }
@@ -274,6 +275,59 @@ internal fun MainActivity.pickOpMode() {
         val durations = listOf<Int?>(null, 60, 180, 480)
         val labels = listOf(I18n.s(R.string.mode_until_changed), I18n.s(R.string.mode_1h), I18n.s(R.string.mode_3h), I18n.s(R.string.mode_8h))
         HaUi.choose(this, m.name, labels, labels.map { "mdi:timer-outline" }, 0) { j -> OpMode.set(m.id, durations.getOrNull(j)) }
+    }
+}
+
+/** ab 3.4.9a2: Benutzer wechseln (Integration ab 3.2.9a18, „hapanel/device/person“). */
+internal fun MainActivity.sendPerson(id: String) {
+    val c = client ?: return
+    if (deviceId.isEmpty() || !registered) return
+    c.request(JSONObject().put("type", "hapanel/device/person").put("device_id", deviceId).put("person_id", id)) { ok, msg ->
+        if (!ok) AppLog.add("Benutzer nicht gesetzt: ${msg.optJSONObject("error")?.optString("message")}")
+    }
+}
+
+/** ab 3.4.9a2: zu einem Benutzer wechseln; mehr Rechte (Einstellungszugang) als jetzt nur mit der Einstellungs-PIN. */
+internal fun MainActivity.switchPerson(p: OpMode.Person) {
+    if (p.id == OpMode.person?.id) return
+    val now = OpMode.rank(OpMode.person?.access ?: OpMode.persons.firstOrNull()?.access ?: "always")
+    if (OpMode.rank(p.access) > now && SettingsLock.hasPin) askSettingsPin(force = true) { OpMode.setPerson(p.id) } else OpMode.setPerson(p.id)
+}
+
+internal fun MainActivity.pickPerson() {
+    val ps = OpMode.persons
+    if (ps.size < 2) { notify(I18n.s(R.string.mode_unavailable), 4000, error = false); return }
+    HaUi.choose(this, I18n.s(R.string.person_title), ps.map { it.name }, ps.map { it.icon }, ps.indexOfFirst { it.id == OpMode.person?.id }) { i ->
+        ps.getOrNull(i)?.let { switchPerson(it) }
+    }
+}
+
+internal fun MainActivity.cyclePerson() {
+    val ps = OpMode.persons
+    if (ps.size < 2) return
+    val i = ps.indexOfFirst { it.id == OpMode.person?.id }
+    switchPerson(ps[(i + 1).mod(ps.size)])
+}
+
+internal fun MainActivity.cycleOpMode() {
+    val ms = OpMode.modes
+    if (ms.isEmpty()) return
+    val i = ms.indexOfFirst { it.id == OpMode.id }
+    OpMode.set(ms[(i + 1).mod(ms.size)].id)
+}
+
+/** ab 3.4.9a2: Antippen des Symbols am Display – Modi und Benutzer in einer Liste. */
+internal fun MainActivity.pickWho() {
+    val withUser = OpMode.indicator.optBoolean("user", true) && OpMode.persons.size > 1
+    val withMode = OpMode.indicator.optBoolean("mode", true) && OpMode.known
+    if (withMode && !withUser) { pickOpMode(); return }
+    if (withUser && !withMode) { pickPerson(); return }
+    val ms = OpMode.modes; val ps = OpMode.persons
+    val labels = ms.map { "${I18n.s(R.string.mode_title)}: ${it.name}" } + ps.map { "${I18n.s(R.string.person_title)}: ${it.name}" }
+    val icons = ms.map { it.icon } + ps.map { it.icon }
+    val sel = ms.indexOfFirst { it.id == OpMode.id }
+    HaUi.choose(this, I18n.s(R.string.who_title), labels, icons, sel) { i ->
+        if (i < ms.size) OpMode.set(ms[i].id) else ps.getOrNull(i - ms.size)?.let { switchPerson(it) }
     }
 }
 

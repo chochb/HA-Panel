@@ -229,6 +229,9 @@
     <string name="settings_android_settings_missing" formatted="false">Ustawienia Androida nie są dostępne na tym urządzeniu</string>
     <string name="mode_title" formatted="false">"Tryb"</string>
     <string name="mode_action" formatted="false">"Wybierz tryb"</string>
+    <string name="person_title" formatted="false">"Użytkownik"</string>
+    <string name="person_action" formatted="false">"Zmień użytkownika"</string>
+    <string name="who_title" formatted="false">"Tryb i użytkownik"</string>
     <string name="mode_unavailable" formatted="false">"Tryby wymagają integracji HA Panel 3.0.1 lub nowszej"</string>
     <string name="mode_until_changed" formatted="false">"Do zmiany"</string>
     <string name="mode_1h" formatted="false">"Na 1 godzinę"</string>

@@ -28,7 +28,7 @@ object Gestures {
 
     /** Systemfunktionen (Wert von action); "ha" = als Ereignis „Geste“ an HA senden. Ab 2.29 (HP-108) auch Schoner,
      *  Bildschirm aus und – nur über den Gesten-Builder der Integration – Skript, Dienst, Entität öffnen. */
-    val ACTIONS = listOf("ha", "restart", "reboot", "settings", "home", "reconnect", "saver", "screen_off", "mode", "timer",
+    val ACTIONS = listOf("ha", "restart", "reboot", "settings", "home", "reconnect", "saver", "screen_off", "mode", "person", "timer",
         // ab 3.4.8a1: Aktionen nur im Bildschirmschoner (Gesten mit where = saver)
         "saver_next", "saver_prev", "saver_pause", "saver_close")
     /** ab 3.4.8a1: wo eine Geste gilt (Integration ab 3.2.9a12); im Schoner nur einzelnes Wischen (1–3 Finger) oder Doppeltippen. */
@@ -36,7 +36,7 @@ object Gestures {
     val HA_ACTIONS = listOf("script", "service", "entity", "toggle", "view", "dashboard", "screen")
     fun actionLabel(a: String) = when (a) {
         "ha" -> "An HA senden"; "restart" -> "App neu starten"; "reboot" -> "Display neu starten"; "settings" -> "Einstellungen öffnen"
-        "home" -> "Startansicht"; "reconnect" -> "Neu verbinden"; "saver" -> "Bildschirmschoner"; "screen_off" -> "Bildschirm aus"; "mode" -> "Modus wählen"; "timer" -> "Timer starten"
+        "home" -> "Startansicht"; "reconnect" -> "Neu verbinden"; "saver" -> "Bildschirmschoner"; "screen_off" -> "Bildschirm aus"; "mode" -> "Modus wählen"; "person" -> "Benutzer wechseln"; "timer" -> "Timer starten"
         "script" -> "Skript ausführen"; "service" -> "Dienst ausführen"; "entity" -> "Entität öffnen"
         "toggle" -> "Entität umschalten"; "view" -> "Ansicht öffnen"; "dashboard" -> "Dashboard öffnen"; "screen" -> "Bildschirm an/aus"; else -> a
     }

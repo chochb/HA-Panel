@@ -111,7 +111,7 @@ internal fun MainActivity.openSettingsPage(why: String) {
  * opens the Android keyboard; before, the field opened the keyboard, which on small landscape displays (NSPanel Pro)
  * showed its own full-screen box (extract UI) – two boxes for one PIN. Keys shrink on low displays (480 px).
  */
-internal fun MainActivity.askSettingsPin(onOk: () -> Unit) {
+internal fun MainActivity.askSettingsPin(force: Boolean = false, onOk: () -> Unit) {
     val d = HaDialog(this, I18n.s(R.string.settings_pin_title))
     val hDp = resources.configuration.screenHeightDp
     val small = hDp in 1 until 560
@@ -133,9 +133,9 @@ internal fun MainActivity.askSettingsPin(onOk: () -> Unit) {
         setTextColor(Theme.color("error-color", 0xFFDB4437.toInt())); visibility = View.GONE; text = I18n.s(R.string.settings_pin_wrong) }
     d.content.addView(err, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dpi(2) })
     fun submit() {
-        if (!SettingsLock.pinNeeded(connected)) { d.dismiss(); return }   // reconnected meanwhile
+        if (!force && !SettingsLock.pinNeeded(connected)) { d.dismiss(); return }   // reconnected meanwhile
         if (SettingsLock.check(f.text.toString().trim())) {
-            SettingsLock.unlocked = true; d.dismiss(); AppLog.add("Einstellungen mit PIN geöffnet"); onOk()
+            if (!force) SettingsLock.unlocked = true; d.dismiss(); AppLog.add(if (force) "PIN für Benutzerwechsel ok" else "Einstellungen mit PIN geöffnet"); onOk()
         } else {
             AppLog.add("Einstellungen: falsche PIN")
             f.setText(""); err.visibility = View.VISIBLE

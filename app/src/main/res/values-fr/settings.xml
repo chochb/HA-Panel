@@ -229,6 +229,9 @@
     <string name="settings_android_settings_missing" formatted="false">Les paramètres Android ne sont pas disponibles sur cet appareil</string>
     <string name="mode_title" formatted="false">"Mode"</string>
     <string name="mode_action" formatted="false">"Choisir le mode"</string>
+    <string name="person_title" formatted="false">"Utilisateur"</string>
+    <string name="person_action" formatted="false">"Changer d\'utilisateur"</string>
+    <string name="who_title" formatted="false">"Mode et utilisateur"</string>
     <string name="mode_unavailable" formatted="false">"Les modes nécessitent l’intégration HA Panel 3.0.1 ou plus récente"</string>
     <string name="mode_until_changed" formatted="false">"Jusqu’au prochain changement"</string>
     <string name="mode_1h" formatted="false">"Pendant 1 heure"</string>
