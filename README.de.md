@@ -39,6 +39,15 @@ Shelly Wall Display (X1, X1i, X2, X2i, XL) und Sonoff NSPanel Pro (Gen1 und Gen2
   Hardware-Tasten als Ereignisse, Akkuautomatik für Tablets.
 - Einstellungsseite am Display (vom ersten Tab nach rechts wischen), funktioniert ohne HA; 8 Sprachen.
 
+## Live-Kameras
+
+Öffne eine Kamera im Vollbild und tippe auf den Verbindungsstatus, um die Wiedergabe für diese Kamera auf diesem
+Display auszuwählen. Die Auswahl gilt auch beim nächsten Öffnen einer Live-Karte. HLS bleibt der Standard, sofern
+verfügbar. Bietet Home Assistant WebRTC an, kannst du damit die Verzögerung verringern. Probiere bei Bildfehlern
+den WebRTC-Kompatibilitätsmodus. Schlägt die Verbindung fehl oder bleibt das Bild stehen, versucht der Player
+HLS, sofern verfügbar. Live-Karten sind stumm. Im Vollbild kannst du den Ton ein- und ausschalten.
+Gegensprechen wird nicht unterstützt.
+
 ## Mitmachen
 
 Neue Karten sind willkommen: [CONTRIBUTING.md](CONTRIBUTING.md) und

@@ -166,13 +166,14 @@
     <string name="cam_unmute">Zrušiť stlmenie</string>
     <string name="cam_reset_zoom">Obnoviť priblíženie</string>
     <string name="cam_stream_title">Pripojenie streamu</string>
-    <string name="cam_stream_intro">HA Panel prehráva streamy z kamier cez HLS, ktoré funguje takmer v každej sieti.</string>
+    <string name="cam_stream_intro">Vyberte spôsob prehrávania tejto kamery na tomto displeji.</string>
     <string name="cam_stream_unavailable">Kamera je nedostupná, takže stream sa nemôže spustiť. Pripojí sa znova, hneď ako bude kamera opäť dostupná.</string>
     <string name="cam_stream_disconnected">Spojenie s Home Assistant sa prerušilo, takže stream sa zastavil. Spustí sa znova, hneď ako bude Home Assistant dostupný.</string>
     <string name="cam_stream_in_use">Používa sa</string>
-    <string name="cam_stream_not_in_app">Nie je dostupné v HA Panel</string>
+    <string name="cam_stream_compat">Režim kompatibility WebRTC</string>
+    <string name="cam_stream_compat_help">Ak je obraz skreslený, skúste tento režim. Môže vyžadovať vyšší výkon.</string>
     <string name="cam_stream_hls">Video sa posiela po krátkych častiach cez Home Assistant. Funguje takmer v každej sieti a na každom zariadení, ale má oneskorenie niekoľko sekúnd.</string>
-    <string name="cam_stream_webrtc">Video v reálnom čase s najnižším oneskorením, zvyčajne pod sekundu. Potrebné na rozhovor cez kameru.</string>
+    <string name="cam_stream_webrtc">Prehrávanie s nízkym oneskorením bez obojsmerného zvuku.</string>
     <string name="settings_locked">Nastavenia sú na tomto displeji zamknuté</string>
     <string name="settings_pin_title">Zadajte PIN</string>
     <string name="settings_pin_message">Lokálne nastavenia sú chránené. Zadajte PIN nastavený v Home Assistant.</string>

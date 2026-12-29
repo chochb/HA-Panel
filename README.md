@@ -39,6 +39,14 @@ Any device with Android 7.0 or newer, e.g. a tablet or a wall panel. Extra hardw
   and hardware buttons as events, battery automation for tablets.
 - Settings page on the display (swipe right from the first view), works without HA; 8 languages.
 
+## Live cameras
+
+Open a camera full screen and tap the connection badge to choose a playback mode for that camera on this display.
+The choice also applies the next time a live card opens. HLS remains the default when available. If Home Assistant
+offers WebRTC, select it for lower latency. Try **WebRTC compatibility mode** if the picture looks distorted.
+If WebRTC fails to connect or video stops, the player tries HLS when available. Live cards are silent.
+Full-screen playback supports listening and muting. Two-way audio is unsupported.
+
 ## Contributing
 
 New cards are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) and

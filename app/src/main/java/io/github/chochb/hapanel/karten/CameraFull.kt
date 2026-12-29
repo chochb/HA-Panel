@@ -2,15 +2,10 @@ package io.github.chochb.hapanel
 
 import android.app.Dialog
 import android.graphics.Color
-import android.graphics.Matrix
-import android.graphics.SurfaceTexture
 import android.graphics.drawable.ColorDrawable
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import android.view.Gravity
-import android.view.Surface
-import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
@@ -19,19 +14,13 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.media3.common.MediaItem
-import androidx.media3.common.MimeTypes
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
-import androidx.media3.common.VideoSize
-import androidx.media3.exoplayer.ExoPlayer
 import org.json.JSONObject
 
 /**
  * Kamera-Vollbild (ab 2.27, HP-103): Antippen einer Kamera öffnet statt der Details das Live-Bild bildschirmfüllend auf
  * Schwarz (Bild ganz sichtbar, „contain“), mit Ton (Lautsprecher-Taste schaltet stumm), Name oben, Schließen-Taste und
- * „Details“ für die bisherigen Mehr-Infos. Wiedergabe wie in Karten über HLS (camera/stream), Standbild bis zum ersten
- * Frame. Gegensprechen (Mikrofon) braucht WebRTC und ist mit HLS nicht möglich; für Klingeln Tasten per
+ * „Details“ für die bisherigen Mehr-Infos. HLS oder WebRTC, Standbild bis zum ersten
+ * Frame. Kein Gegensprechen; für Klingeln Tasten per
  * Daten der Kamera-Entität (Attribut „hapanel_actions“: Liste {name, icon, action, data}) ausführbar.
  */
 object CameraFull {
@@ -76,7 +65,7 @@ object CameraFull {
         val stage = FrameLayout(act).apply { pivotX = 0f; pivotY = 0f }
         val still = ImageView(act).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
         stage.addView(still, FrameLayout.LayoutParams(MATCH, MATCH))
-        val player = Player(act, cam, p, still)
+        val player = CameraPlayer(act, cam, p, still)
         stage.addView(player.view, FrameLayout.LayoutParams(MATCH, MATCH))
         root.addView(stage, FrameLayout.LayoutParams(MATCH, MATCH))
         val pic = p.state(cam)?.attrs?.optString("entity_picture")?.ifEmpty { null }
@@ -160,7 +149,7 @@ object CameraFull {
             poke()
         }
         sound.contentDescription = I18n.s(R.string.cam_mute)
-        badge.setOnClickListener { streamInfo(act, badge.state); poke() }
+        badge.setOnClickListener { streamInfo(act, badge.state, player); poke() }
         player.onStatus = { st -> badge.state = st; applyControls() }
         player.onAudio = { a -> hasAudio = a; applyControls() }
 
@@ -299,103 +288,35 @@ object CameraFull {
         }
     }
 
-    /** Verbindungsinfo (ha-camera-stream-info-dialog): Einleitung, HLS in Benutzung, WebRTC im Panel nicht verfügbar. */
-    private fun streamInfo(act: android.app.Activity, state: String) {
+    /** Per-camera choice on this display. Always report the actual transport after fallback. */
+    private fun streamInfo(act: android.app.Activity, state: String, player: CameraPlayer) {
         val dlg = HaDialog(act, I18n.s(R.string.cam_stream_title))
-        dlg.content.addView(dlg.text(I18n.s(when (state) {
+        val intro = when (state) {
             "unavailable" -> R.string.cam_stream_unavailable
             "disconnected" -> R.string.cam_stream_disconnected
-            else -> R.string.cam_stream_intro
-        })))
-        fun entry(name: String, status: String, desc: String) {
-            dlg.content.addView(TextView(act).apply {
-                text = "$name · $status"; haFont("m", 16f); setTextColor(C.TEXT)
-                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-            }, LinearLayout.LayoutParams(MATCH, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = act.dpi(16) })
-            dlg.content.addView(dlg.text(desc).apply { setTextColor(C.DIM) })
+            else -> if (player.active == null) R.string.cam_connecting else R.string.cam_stream_intro
         }
-        entry("HLS", I18n.s(if (state == "live") R.string.cam_stream_in_use else R.string.cam_connecting), I18n.s(R.string.cam_stream_hls))
-        entry("WebRTC", I18n.s(R.string.cam_stream_not_in_app), I18n.s(R.string.cam_stream_webrtc))
+        dlg.content.setPadding(act.space(6), act.space(4), act.space(6), 0)
+        dlg.content.addView(dlg.text(I18n.s(intro)))
+        fun choice(mode: CameraMode, label: String, detail: Int) {
+            val active = player.active == mode
+            val status = if (state == "live") R.string.cam_stream_in_use else R.string.cam_connecting
+            val title = if (active) "$label · ${I18n.s(status)}" else label
+            val button = dlg.button(title, active) { dlg.dismiss(); player.select(mode) }
+            dlg.content.addView(button, LinearLayout.LayoutParams(MATCH, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = act.dpi(12)
+            })
+            dlg.content.addView(dlg.text(I18n.s(detail)).apply {
+                setTextColor(C.DIM)
+                setPadding(0, act.dpi(4), 0, 0)
+            })
+        }
+        if (player.available.hls) choice(CameraMode.HLS, "HLS", R.string.cam_stream_hls)
+        if (player.available.webRtc) {
+            choice(CameraMode.WEB_RTC, "WebRTC", R.string.cam_stream_webrtc)
+            choice(CameraMode.COMPATIBILITY, I18n.s(R.string.cam_stream_compat), R.string.cam_stream_compat_help)
+        }
         dlg.footerAction(I18n.s(R.string.close), true) { dlg.dismiss() }
         dlg.show()
-    }
-
-    /** Wie die Live-Wiedergabe der Karten, aber mit Ton und „contain“. */
-    private class Player(ctx: android.content.Context, val cam: String, val p: Panel, val still: ImageView) : TextureView.SurfaceTextureListener {
-        val view = TextureView(ctx).apply { alpha = 0f }
-        private val h = Handler(Looper.getMainLooper())
-        private var mp: ExoPlayer? = null
-        private var surface: Surface? = null
-        private var wanted = false
-        private var retries = 0
-        private var vw = 0; private var vh = 0
-        var muted = false
-            set(v) { field = v; mp?.volume = if (v) 0f else 1f }
-        var onStatus: (String) -> Unit = {}
-        var onAudio: (Boolean) -> Unit = {}
-        fun videoSize() = vw to vh
-
-        init { view.surfaceTextureListener = this }
-
-        fun start() { wanted = true; open() }
-        fun stop() { wanted = false; h.removeCallbacksAndMessages(null); release() }
-
-        private fun open() {
-            if (surface == null || mp != null || !wanted) return
-            val c = p.client ?: return later()
-            val id = c.request(JSONObject().put("type", "camera/stream").put("entity_id", cam).put("format", "hls")) { ok, msg ->
-                h.post {
-                    if (!wanted || mp != null) return@post
-                    val url = msg.optJSONObject("result")?.optString("url")?.ifEmpty { null }
-                    if (!ok || url == null) { later(); return@post }
-                    play(Images.abs(url), surface ?: return@post)
-                }
-            }
-            if (id < 0) later()
-        }
-
-        private fun play(url: String, s: Surface) {
-            try {
-                val m = ExoPlayer.Builder(view.context).build()
-                mp = m
-                m.volume = if (muted) 0f else 1f
-                m.setVideoSurface(s)
-                m.addListener(object : androidx.media3.common.Player.Listener {
-                    override fun onRenderedFirstFrame() { retries = 0; view.alpha = 1f; still.visibility = View.INVISIBLE; onStatus("live") }
-                    override fun onVideoSizeChanged(size: VideoSize) { vw = size.width; vh = size.height; fit() }
-                    override fun onTracksChanged(tracks: androidx.media3.common.Tracks) { onAudio(tracks.containsType(androidx.media3.common.C.TRACK_TYPE_AUDIO)) }
-                    override fun onPlayerError(error: PlaybackException) { Log.w(HaClient.TAG, "Vollbild $cam: ${error.errorCodeName}"); release(); later() }
-                    override fun onPlaybackStateChanged(state: Int) { if (state == androidx.media3.common.Player.STATE_ENDED) { release(); later() } }
-                })
-                m.setMediaItem(MediaItem.Builder().setUri(url).setMimeType(MimeTypes.APPLICATION_M3U8).build())
-                m.playWhenReady = true
-                m.prepare()
-            } catch (e: Exception) { release(); later() }
-        }
-
-        private fun later() {
-            if (!wanted) return
-            if (p.state(cam)?.state == "unavailable") onStatus("unavailable")
-            else if (p.client == null || retries >= 6) onStatus("disconnected") else onStatus("connecting")
-            if (++retries <= 6) h.postDelayed({ open() }, 5_000)
-        }
-
-        private fun release() {
-            mp?.let { try { it.clearVideoSurface(); it.release() } catch (_: Exception) {} }
-            mp = null; view.alpha = 0f; still.visibility = View.VISIBLE
-        }
-
-        /** object-fit: contain */
-        private fun fit() {
-            val w = view.width.toFloat(); val hh = view.height.toFloat()
-            if (vw <= 0 || vh <= 0 || w <= 0f || hh <= 0f) return
-            val scale = minOf(w / vw, hh / vh)
-            view.setTransform(Matrix().apply { setScale(vw * scale / w, vh * scale / hh, w / 2, hh / 2) })
-        }
-
-        override fun onSurfaceTextureAvailable(st: SurfaceTexture, width: Int, height: Int) { surface = Surface(st); fit(); open() }
-        override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, width: Int, height: Int) = fit()
-        override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean { release(); surface?.release(); surface = null; return true }
-        override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
     }
 }

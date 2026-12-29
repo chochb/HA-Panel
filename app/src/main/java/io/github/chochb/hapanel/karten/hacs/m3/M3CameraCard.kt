@@ -12,10 +12,10 @@ import org.json.JSONObject
 /**
  * m3-camera-card / m3-doorbell-card (src/m3-camera-card.ts, shared/camera-*.ts, shared/doorbell-config.ts):
  * Kopf (Symbol in Ereignisfarbe, „Zuletzt: Klingel um 14:12“, bis 2 Messwerte + Akku-Pille 32/16), Bühne 16:9 Radius 22
- * (Standbild alle snapshot_refresh s, Live auf Wunsch über den App-Player = HLS, Pillen Standbild/Live/Ereignis, Vollbild 40/12),
+ * (Standbild alle snapshot_refresh s, Live auf Wunsch über den App-Player (WebRTC/HLS), Pillen Standbild/Live/Ereignis, Vollbild 40/12),
  * Knöpfe (Live 56/28 grün, runde 56 für Tür/Aktionen, max. 3), Klingeln (doorbell-Ereignis < ring_timeout: Fläche blau,
  * Live, Sprechen/Tür/Ignorieren), Kamera-Chips 36/18 und Ereignisleiste (Verlauf der event./binary_sensor-Entitäten).
- * Abweichungen: Tür-Schieber = Knopf ohne Rückfrage; Schwenken/Neigen und Positionen fehlen; Live über HLS statt WebRTC.
+ * Abweichungen: Tür-Schieber = Knopf ohne Rückfrage; Schwenken/Neigen und Positionen fehlen.
  */
 object M3CameraCard : CardType {
     override val types = setOf("custom:m3-camera-card", "custom:m3-doorbell-card")

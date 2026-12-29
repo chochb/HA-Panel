@@ -8,7 +8,7 @@ import org.json.JSONObject
 /**
  * Kamera live (custom:advanced-camera-card, früher custom:frigate-card; dermotduffy/advanced-camera-card), ab 2.49b1
  * (HA-Panel#15): nur die Live-Ansicht. Gezeigt wird die erste Kamera aus `cameras` (camera_entity) wie picture-entity
- * mit `camera_view: live` (HLS über HA, wie die Bildkarten). Mehrere Kameras: Tippen wechselt zur nächsten, sonst
+ * mit `camera_view: live` (WebRTC/HLS über HA, wie die Bildkarten). Mehrere Kameras: Tippen wechselt zur nächsten, sonst
  * öffnet Tippen die Kamera groß. Clips, Snapshots, Timeline, Menü und Frigate-Ereignisse gibt es nicht.
  */
 object AdvancedCameraCard : CardType {
@@ -19,7 +19,7 @@ object AdvancedCameraCard : CardType {
           "keys": ["cameras", "dimensions", "type"],
           "partial": {
             "view": {"en": "Live view only", "de": "Nur Live-Ansicht"},
-            "live": {"en": "Live view with the default player (HLS via Home Assistant)", "de": "Live-Ansicht mit dem Standard-Player (HLS über Home Assistant)"},
+            "live": {"en": "Live view with the default player (WebRTC/HLS via Home Assistant)", "de": "Live-Ansicht mit dem Standard-Player (WebRTC/HLS über Home Assistant)"},
             "menu": {"en": "No menu", "de": "Ohne Menü"},
             "media_viewer": {"en": "No clips or snapshots", "de": "Ohne Clips und Schnappschüsse"},
             "media_gallery": {"en": "No clips or snapshots", "de": "Ohne Clips und Schnappschüsse"},

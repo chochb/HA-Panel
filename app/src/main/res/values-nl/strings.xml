@@ -154,13 +154,14 @@
     <string name="cam_unmute">Geluid aan</string>
     <string name="cam_reset_zoom">Zoom herstellen</string>
     <string name="cam_stream_title">Streamverbinding</string>
-    <string name="cam_stream_intro">HA Panel speelt camerastreams af via HLS, dat op bijna elk netwerk werkt.</string>
+    <string name="cam_stream_intro">Kies hoe deze camera op dit scherm wordt weergegeven.</string>
     <string name="cam_stream_unavailable">De camera is niet beschikbaar, dus er kan geen stream starten. Hij verbindt opnieuw zodra de camera terug is.</string>
     <string name="cam_stream_disconnected">De verbinding met Home Assistant is verbroken, dus de stream is gestopt. Hij start opnieuw zodra Home Assistant bereikbaar is.</string>
     <string name="cam_stream_in_use">In gebruik</string>
-    <string name="cam_stream_not_in_app">Niet beschikbaar in HA Panel</string>
+    <string name="cam_stream_compat">WebRTC-compatibiliteitsmodus</string>
+    <string name="cam_stream_compat_help">Probeer dit bij vervormd beeld. Dit kan meer rekenkracht kosten.</string>
     <string name="cam_stream_hls">De video wordt in korte stukjes via Home Assistant verstuurd. Werkt op bijna elk netwerk en apparaat, maar loopt enkele seconden achter.</string>
-    <string name="cam_stream_webrtc">Realtime video met de kleinste vertraging, meestal onder een seconde. Nodig om met de camera te praten.</string>
+    <string name="cam_stream_webrtc">Weergave met weinig vertraging zonder terugspreken.</string>
     <string name="settings_locked">Instellingen zijn vergrendeld op dit scherm</string>
     <string name="settings_pin_title">Pincode invoeren</string>
     <string name="settings_pin_message">De lokale instellingen zijn beveiligd. Voer de pincode in die in Home Assistant is ingesteld.</string>

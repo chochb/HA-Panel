@@ -102,6 +102,7 @@ dependencies {
     // Architektur) statt des Mini-Auswerters – Benutzer schreiben dort beliebiges JS (const, map/filter, `${…}`, Intl)
     implementation(libs.quickjs)
     implementation(libs.media3hls)
+    implementation(libs.webrtc)
     testImplementation(libs.junit)
     // Android liefert org.json nur als Attrappe ohne Funktion; für Tests die echte Bibliothek
     testImplementation(libs.orgjson)
