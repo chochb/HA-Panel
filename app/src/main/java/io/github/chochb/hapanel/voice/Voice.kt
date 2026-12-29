@@ -65,6 +65,7 @@ object Voice {
     var dnd = false; private set
     /** ab 3.2b1 (HA-Panel#48): Ton beim Aktivwort (ToneSynth.IDS) und seine Lautstärke 0–100. */
     var tone = "blip"; private set
+    var displayGainDb = 0; private set
     var toneVolume = 100; private set
     /** ab 3.4.7rc3: Ton nach dem Sprechen („off“ oder ToneSynth.IDS) und seine Lautstärke – spielt am Display, sobald HA
      *  das Satzende erkennt (Integration ab 3.2.8rc4; ältere schicken nichts → aus). */
@@ -118,6 +119,7 @@ object Voice {
             sound = p.getBoolean("sound", true)
             dnd = p.getBoolean("paused", false)
             tone = p.getString("tone", tone) ?: tone
+            displayGainDb = p.getInt("display_gain_db", 0).coerceIn(0, 15)
             toneVolume = p.getInt("tone_volume", toneVolume)
             thinkTone = p.getString("think_tone", thinkTone) ?: thinkTone
             thinkVolume = p.getInt("think_tone_volume", thinkVolume)
@@ -158,8 +160,10 @@ object Voice {
         tone = c.optString("tone", tone).takeIf { it in ToneSynth.IDS } ?: "blip"
         toneVolume = c.optInt("tone_volume", toneVolume).coerceIn(0, 100)
         thinkTone = c.optString("think_tone", "off").takeIf { it in ToneSynth.IDS } ?: "off"
+        displayGainDb = c.optInt("display_gain_db", 0).coerceIn(0, 15)
         thinkVolume = c.optInt("think_tone_volume", 70).coerceIn(0, 100)
-        prefs()?.edit()?.putString("think_tone", thinkTone)?.putInt("think_tone_volume", thinkVolume)?.apply()
+        prefs()?.edit()?.putInt("display_gain_db", displayGainDb)
+            ?.putString("think_tone", thinkTone)?.putInt("think_tone_volume", thinkVolume)?.apply()
         // ab 3.2b3 (HA-Panel#48): optischer Hinweis off|edge|bubble|both und Farbe des Aktivworts
         VoiceOverlay.mode = c.optString("visual", "off").takeIf { it in listOf("off", "edge", "bubble", "both") } ?: "off"
         VoiceOverlay.color = VoiceOverlay.parseColor(c.optString("color", "#4fa3ff"))
