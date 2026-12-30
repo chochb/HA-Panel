@@ -15,6 +15,8 @@ import kotlin.math.abs
  * Waagerechtes Wischen zwischen Ansichten. Greift erst bei deutlich waagerechter Bewegung
  * (3x Touch-Slop, doppelt so weit wie senkrecht). Regler sperren das Abfangen selbst
  * (requestDisallowInterceptTouchEvent), sobald sie gezogen werden – dann wird nicht gewischt.
+ * Ab 3.4.8b3 (#101): Berührungen, die in einer Webansicht (iframe-Karte, Web-Karte) beginnen, gehören ganz der Seite
+ * (eigene waagerechte Regler mit touch-action: none); ohne Ziel in der Richtung (nur eine Ansicht) wird gar nicht gewischt.
  * Mit onDrag/onDragEnd folgt die Seite dem Finger (dx ab dem Erkennen der Geste, vx in px/s); ohne nur onSwipe beim Loslassen.
  */
 class SwipeFrame(ctx: Context, private val onSwipe: (Int) -> Unit) : FrameLayout(ctx) {
@@ -25,6 +27,8 @@ class SwipeFrame(ctx: Context, private val onSwipe: (Int) -> Unit) : FrameLayout
     var onPrime: ((Int) -> Unit)? = null
     /** Berührung ohne Wischen beendet (nach onPrime). */
     var onRelease: (() -> Unit)? = null
+    /** Ab 3.4.8b3 (#101): gibt es in Richtung dir (1 = nach links wischen, -1 = nach rechts) ein Ziel? Sonst kein Wischen. */
+    var canSwipe: ((Int) -> Boolean)? = null
     private var primed = false
     private val slop1 = ViewConfiguration.get(ctx).scaledTouchSlop
     private var xs = 0f
@@ -43,7 +47,7 @@ class SwipeFrame(ctx: Context, private val onSwipe: (Int) -> Unit) : FrameLayout
         v.getLocationOnScreen(loc)
         rect.set(loc[0], loc[1], loc[0] + v.width, loc[1] + v.height)
         if (!rect.contains(x, y)) return false
-        if (v is Slider) return true
+        if (v is Slider || v is android.webkit.WebView) return true
         if (v is ViewGroup) for (i in v.childCount - 1 downTo 0) if (onSlider(v.getChildAt(i), x, y)) return true
         return false
     }
@@ -51,6 +55,7 @@ class SwipeFrame(ctx: Context, private val onSwipe: (Int) -> Unit) : FrameLayout
     private fun check(e: MotionEvent): Boolean {
         val dx = e.x - x0
         val dy = e.y - y0
+        if (!swiping && canSwipe?.invoke(if (dx < 0) 1 else -1) == false) return false
         if (!primed && !swiping && abs(dx) > slop1 && abs(dx) > abs(dy)) { primed = true; onPrime?.invoke(if (dx < 0) 1 else -1) }
         if (!swiping && abs(dx) > slop && abs(dx) > 2 * abs(dy)) { swiping = true; xs = e.x }
         return swiping

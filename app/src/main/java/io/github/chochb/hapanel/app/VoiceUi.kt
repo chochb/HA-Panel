@@ -12,6 +12,16 @@ import java.util.UUID
 
 private var session = ""
 private var player: MediaPlayer? = null
+private var speechGain: android.media.audiofx.LoudnessEnhancer? = null
+
+private fun releasePlayer(mp: MediaPlayer) {
+    if (player !== mp) return
+    player = null
+    runCatching { speechGain?.release() }
+    speechGain = null
+    runCatching { mp.release() }
+}
+
 private var keepTalking = false
 private var answered = false
 /** ab 3.3.9b2 (Int#62): Antwort läuft schon als Stream (intent-progress), tts-end wird übersprungen. */
@@ -317,20 +327,25 @@ private fun MainActivity.play(urls: List<String>, failed: (() -> Unit)? = null, 
     val next = {
         if (!finished) {
             finished = true
-            if (player === mp) { player = null; runCatching { mp.release() } }
+            releasePlayer(mp)
             handler.post { play(urls.drop(1), onError = onError, done = done) }
         }
     }
     var prepared = false
     val fail = {
-        if (failed != null && !finished) { finished = true; if (player === mp) { player = null; runCatching { mp.release() } }; handler.post { failed() } }
+        if (failed != null && !finished) { finished = true; releasePlayer(mp); handler.post { failed() } }
         else if (!finished) { onError?.invoke(); next() }
     }
     try {
         mp.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
         mp.setDataSource(absolute(urls[0]))
-        mp.setOnPreparedListener { prepared = true; it.start() }
+        mp.setOnPreparedListener {
+            if (player !== mp || finished) return@setOnPreparedListener
+            prepared = true
+            speechGain = speechEnhancer(mp, Voice.displayGainDb)
+            it.start()
+        }
         mp.setOnCompletionListener { next() }
         mp.setOnErrorListener { _, what, extra ->
             AppLog.add("Sprachassistent: Wiedergabe $what/$extra")
@@ -386,8 +401,7 @@ private fun MainActivity.speak(urls: List<String>, text: String?, failed: (() ->
 
 private fun stopPlayer() {
     speakGen++
-    player?.let { runCatching { it.stop() }; runCatching { it.release() } }
-    player = null
+    player?.let { runCatching { it.stop() }; releasePlayer(it) }
 }
 
 /**

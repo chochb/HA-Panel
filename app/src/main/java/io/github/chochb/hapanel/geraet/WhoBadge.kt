@@ -125,7 +125,16 @@ object WhoBadge {
             minimumHeight = a.dpi(36); setPadding(a.dpi(10), 0, a.dpi(12), 0)
             background = GradientDrawable().apply { cornerRadius = a.dpf(18f); setColor(Notifications.surface()); setStroke(a.dpi(2), HaUi.alpha(col, 0.8f)) }
             elevation = a.dpf(6f); contentDescription = label(wantMode, wantUser) }
-        if (wantUser) l.addView(IconView(a, 20, false).apply { set(p?.icon ?: "mdi:account-outline", userCol ?: C.TEXT, false); gravity = Gravity.CENTER },
+        // ab 3.4.9a4: Benutzerbild (aus HA oder eigenes) rund wie das Bild eines Live-Badges, sonst Symbol
+        val pic = p?.picture?.takeIf { wantUser && it.isNotEmpty() }
+        if (pic != null) {
+            l.setPadding(a.dpi(6), 0, a.dpi(12), 0)
+            val iv = ImageView(a).apply { scaleType = ImageView.ScaleType.CENTER_CROP; clipToOutline = true
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFF303134.toInt()) }
+                outlineProvider = android.view.ViewOutlineProvider.BACKGROUND }
+            Images.load(pic, iv, a.dpi(24))
+            l.addView(iv, LinearLayout.LayoutParams(a.dpi(24), a.dpi(24)))
+        } else if (wantUser) l.addView(IconView(a, 20, false).apply { set(p?.icon ?: "mdi:account-outline", userCol ?: C.TEXT, false); gravity = Gravity.CENTER },
             LinearLayout.LayoutParams(a.dpi(20), a.dpi(20)))
         if (wantMode && (modeSet || !wantUser)) l.addView(IconView(a, 20, false).apply { set(OpMode.icon, modeCol, false); gravity = Gravity.CENTER },
             LinearLayout.LayoutParams(a.dpi(20), a.dpi(20)).apply { if (wantUser) marginStart = a.dpi(4) })

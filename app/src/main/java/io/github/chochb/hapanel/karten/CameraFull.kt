@@ -41,9 +41,31 @@ object CameraFull {
     private const val MAX_ZOOM = 5f
     private const val MINIMAP = 64
 
-    fun show(p: Panel, cam: String) {
+    /** Tag des per Aktion geöffneten Vollbilds (hapanel.show_camera), "" ohne Tag; null = keins per Aktion offen. */
+    private var remoteTag: String? = null
+
+    /**
+     * ab 3.4.8b3 (Int#73): Aktion hapanel.show_camera – Live-Bild als Vollbild über der aktuellen Ansicht, Bildschirm an.
+     * Tippen schließt (statt Bedienelemente umzuschalten), nach duration s schließt es von selbst; ein neuer Aufruf ersetzt
+     * das offene Bild, notify clear_notification mit gleichem Tag schließt es.
+     */
+    fun showRemote(p: Panel, cam: String, duration: Int, tag: String) {
+        Screen.wake("on", "Aktion show_camera")
+        show(p, cam, remote = true)
+        val d = open ?: return
+        remoteTag = tag
+        if (duration > 0) Handler(Looper.getMainLooper()).postDelayed({ if (open === d) d.dismiss() }, duration * 1000L)
+        AppLog.add("Aktion show_camera: $cam" + (if (duration > 0) " für $duration s" else "") + (if (tag.isNotEmpty()) " (Tag $tag)" else ""))
+    }
+
+    fun clearRemote(tag: String) {
+        if (tag.isNotEmpty() && remoteTag == tag) open?.dismiss()
+    }
+
+    fun show(p: Panel, cam: String, remote: Boolean = false) {
         val act = p.act
         open?.dismiss()
+        remoteTag = null
         val d = Dialog(act, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         d.window?.setBackgroundDrawable(ColorDrawable(Color.BLACK))
@@ -189,6 +211,7 @@ object CameraFull {
         val gestDet = android.view.GestureDetector(act, object : android.view.GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: android.view.MotionEvent) = true
             override fun onSingleTapConfirmed(e: android.view.MotionEvent): Boolean {
+                if (remote) { d.dismiss(); return true }
                 if (controls) { controls = false; h.removeCallbacks(hide); applyControls() } else poke()
                 return true
             }
@@ -206,7 +229,7 @@ object CameraFull {
 
         d.setContentView(root)
         d.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        d.setOnDismissListener { h.removeCallbacksAndMessages(null); player.stop(); if (open === d) open = null }
+        d.setOnDismissListener { h.removeCallbacksAndMessages(null); player.stop(); if (open === d) { open = null; remoteTag = null } }
         open = d
         d.show()
         if (p.state(cam)?.state == "unavailable") badge.state = "unavailable"
