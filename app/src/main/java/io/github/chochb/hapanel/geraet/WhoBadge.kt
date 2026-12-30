@@ -27,6 +27,9 @@ object WhoBadge {
 
     private fun ind(k: String, d: String) = OpMode.indicator.optString(k).ifEmpty { d }
     private var lastInRow = false
+    /** ab 3.4.9a5 (Christoph: „Leiste weicht aus“): Platz, den der Kreis oben braucht, [links, oben, rechts] in px. */
+    var reserve = intArrayOf(0, 0, 0); private set
+    private fun setReserve(r: IntArray) { if (!reserve.contentEquals(r)) { reserve = r; Notifications.whoChanged() } }
 
     private fun wantMode() = OpMode.indicator.optBoolean("mode", true) && OpMode.known
     private fun wantUser() = OpMode.indicator.optBoolean("user", true) && OpMode.persons.size > 1
@@ -61,7 +64,7 @@ object WhoBadge {
         // Badge-Form neu an/aus: Ansichten neu bauen (die Leiste entsteht beim Aufbau)
         val row = inRow()
         if (row != lastInRow) { lastInRow = row; a.requestRender("who_badge") }
-        if (row || !visibleNow()) return
+        if (row || !visibleNow()) { setReserve(intArrayOf(0, 0, 0)); return }
         val wantMode = wantMode(); val wantUser = wantUser()
         val saver = Screen.saverShown
         val w = if (saver) "saver" else "dash"
@@ -76,6 +79,22 @@ object WhoBadge {
         // im Dashboard oben unter die Titelleiste (sonst liegt das Symbol über Menü/Zahnrad)
         val top = if (!saver && pos / 3 == 0) inset + a.dpi(56) else inset
         root.addView(v, FrameLayout.LayoutParams(-2, -2, g).apply { setMargins(inset, top, inset, inset) })
+        // oben: die Badge-Leisten lassen auf seiner Seite Platz (Mitte: Badges darunter)
+        val need = inset + a.dpi(sizeDp(w))
+        val rtl = decor.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        setReserve(if (pos / 3 != 0) intArrayOf(0, 0, 0) else when (pos % 3) {
+            0 -> if (rtl) intArrayOf(0, 0, need) else intArrayOf(need, 0, 0)
+            2 -> if (rtl) intArrayOf(need, 0, 0) else intArrayOf(0, 0, need)
+            else -> intArrayOf(0, need, 0)
+        })
+        // unten im Schoner: über die Felder (Datum, Wetter, Termine) statt darauf
+        if (saver && pos / 3 == 2) root.post {
+            if (box !== root) return@post
+            val r = android.graphics.Rect()
+            if (!v.getGlobalVisibleRect(r)) return@post
+            val lift = Saver.liftFor(r)
+            if (lift > 0) (v.layoutParams as? FrameLayout.LayoutParams)?.let { it.bottomMargin += lift; v.layoutParams = it }
+        }
         decor.addView(root, FrameLayout.LayoutParams(-1, -1))
         // Ebene selbst lässt Berührungen durch, nur das Symbol nimmt sie
         root.setOnTouchListener { _, _ -> false }

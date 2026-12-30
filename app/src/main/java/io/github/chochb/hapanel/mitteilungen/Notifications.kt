@@ -167,6 +167,7 @@ object Notifications {
         val a = host ?: return
         val row = saverRow?.get() ?: return
         row.removeAllViews()
+        row.reserve = WhoBadge.reserve  // ab 3.4.9a5: Kreis oben → Leiste lässt Platz
         // ab 3.1rc2: Modus-Symbol (nicht Standard) links vorn, dann linksbündig; ohne Symbol mittig wie bisher
         // ab 3.4.9a3: Badge „Am Display“ (Modus/Benutzer) vorn; ersetzt dann das alte Modus-Symbol
         val who = WhoBadge.rowBadge(a)
@@ -378,6 +379,9 @@ object Notifications {
         fill(sl)
     }
 
+    /** ab 3.4.9a5: Kreis „Am Display“ neu gelegt → Badge-Leisten neu füllen (Platz für den Kreis). */
+    fun whoChanged() { fillHeaders(); fillSaver() }
+
     private fun fillHeaders() { slots.removeAll { it.row.get() == null }; for (sl in slots) fill(sl) }
 
     private fun fill(sl: Slot) {
@@ -390,6 +394,7 @@ object Notifications {
         for (n in dyn) row.addView(dynBadge(a, n).apply { tag = DYN_MARK }, at++)
         // ab 3.4.9a3: Badge „Am Display“ (Modus/Benutzer) immer ganz vorn
         WhoBadge.rowBadge(a)?.let { row.addView(it, 0) }
+        row.reserve = WhoBadge.reserve  // ab 3.4.9a5: Kreis oben → Leiste lässt Platz
         sl.box?.get()?.visibility = if (row.childCount == 0) View.GONE else View.VISIBLE
     }
 

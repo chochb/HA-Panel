@@ -255,10 +255,14 @@ class FlowRow(ctx: Context) : ViewGroup(ctx) {
     var lineCount = 0; private set
     /** Kinder, die wegen [maxRows] nicht gezeigt werden. */
     var hiddenCount = 0; private set
+    /** ab 3.4.9a5: freier Rand [links, oben, rechts] in px, z. B. Platz für den Kreis „Am Display“ (Padding kennt FlowRow bewusst nicht). */
+    var reserve = intArrayOf(0, 0, 0)
+        set(v) { if (!field.contentEquals(v)) { field = v.copyOf(); requestLayout() } }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val mode = MeasureSpec.getMode(widthMeasureSpec)
-        val avail = MeasureSpec.getSize(widthMeasureSpec)
+        val full = MeasureSpec.getSize(widthMeasureSpec)
+        val avail = (full - reserve[0] - reserve[2]).coerceAtLeast(0)
         pos.clear()
         val rows = ArrayList<MutableList<Int>>()
         var cur = mutableListOf<Int>()
@@ -280,10 +284,10 @@ class FlowRow(ctx: Context) : ViewGroup(ctx) {
         val widest = rows.maxOfOrNull { r -> r.sumOf { getChildAt(it).measuredWidth } + gap * (r.size - 1) } ?: 0
         // nowrap/UNSPECIFIED: so breit wie der Inhalt, sonst die angebotene Breite (Ausrichtung je Zeile)
         val w = if (nowrap || mode == MeasureSpec.UNSPECIFIED) widest else avail
-        var y = 0
+        var y = reserve[1]
         for (r in rows) {
             val rowW = r.sumOf { getChildAt(it).measuredWidth } + gap * (r.size - 1)
-            var cx = when { align < 0 -> 0; align > 0 -> w - rowW; else -> (w - rowW) / 2 }.coerceAtLeast(0)
+            var cx = reserve[0] + when { align < 0 -> 0; align > 0 -> w - rowW; else -> (w - rowW) / 2 }.coerceAtLeast(0)
             val rh = r.maxOf { getChildAt(it).measuredHeight }
             for (i in r) {
                 val c = getChildAt(i)
@@ -292,7 +296,7 @@ class FlowRow(ctx: Context) : ViewGroup(ctx) {
             }
             y += rh + gap
         }
-        setMeasuredDimension(w, if (rows.isEmpty()) 0 else y - gap)
+        setMeasuredDimension(w + reserve[0] + reserve[2], if (rows.isEmpty()) 0 else y - gap)
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {

@@ -217,6 +217,18 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
      * ab 2.54b8: Live-Badges oben im Schoner – Felder, die sie verdecken würden, gleiten kurz darunter;
      * sonst bleiben sie stehen (bzw. gleiten zurück, wenn die Badges weg sind). badges = Bildschirmfläche, null = keine.
      */
+    /** ab 3.4.9a5: wie weit ein Kreis „Am Display“ (Bildschirm-Rechteck) nach oben muss, damit er kein Feld verdeckt (z. B. Datum/Termine unten). */
+    fun liftFor(r: android.graphics.Rect): Int {
+        val a = act ?: return 0
+        val loc = IntArray(2); var need = 0
+        for (v in cellViews) {
+            if (v.width == 0 || !v.isShown) continue
+            v.getLocationOnScreen(loc)
+            if (loc[0] < r.right && loc[0] + v.width > r.left && loc[1] < r.bottom && loc[1] + v.height > r.top) need = maxOf(need, r.bottom - loc[1] + a.dpi(8))
+        }
+        return need
+    }
+
     fun avoid(badges: android.graphics.Rect?) {
         val a = act ?: return
         if (root == null) return
