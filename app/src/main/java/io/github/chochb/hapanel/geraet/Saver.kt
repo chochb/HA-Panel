@@ -37,7 +37,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
     val SLOTS = setOf("tl", "tc", "tr", "ml", "c", "mr", "bl", "bc", "br")
     private val handler = Handler(Looper.getMainLooper())
     private var cfg = JSONObject()
-    /** ab 3.4.9a7 (Christoph: „wie Live-Aktivitäten“): Symbol „Am Display“ im Schoner bzw. in der großen Wiedergabe-Ansicht */
+    /** ab 3.4.9a7 („wie Live-Aktivitäten“): Symbol „Am Display“ im Schoner bzw. in der großen Wiedergabe-Ansicht */
     fun whoOn() = cfg.optBoolean("who", true)
     fun musicWhoOn() = cfg.optBoolean("music_who", false)
     fun musicBadgesBottom() = cfg.optString("music_badges_pos", "top") == "bottom"
@@ -513,7 +513,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
             agendaBox = box; agendaC = ac; agendaSig = null; agendaDay = 0L
             if (!isPreview) Probe.mark(box, "saver.agenda")
         }
-        // ab 3.4.9a7 (Christoph: „wie Live-Aktivitäten“): Kreis „Am Display“ als Feld der Anordnung (überdeckt nichts)
+        // ab 3.4.9a7 („wie Live-Aktivitäten“): Kreis „Am Display“ als Feld der Anordnung (überdeckt nichts)
         whoBox = null
         if (!isPreview && whoOn() && WhoBadge.circleMode()) {
             val wb = FrameLayout(a)

@@ -17,7 +17,7 @@ import android.widget.TextView
  * Kreis liegt als eigene Ebene über allem (decorView), im Schoner über der Schoner-Ansicht.
  * ab 3.4.9a3: Badge steht wie ein Live-Badge vorn in der Badge-Leiste der Ansicht bzw. des Schoners (Notifications),
  * ohne eigene Lage. Bei Standard und Gast kein Symbol, außer „always“ (Auch bei Standard und Gast zeigen).
- * ab 3.4.9a7 (Christoph: „wie Live-Aktivitäten“): ob es im Schoner bzw. in der großen Wiedergabe-Ansicht erscheint, steht in
+ * ab 3.4.9a7 („wie Live-Aktivitäten“): ob es im Schoner bzw. in der großen Wiedergabe-Ansicht erscheint, steht in
  * den Schoner-Einstellungen (saver.who / saver.music_who). Im Schoner ist der Kreis ein Feld der Anordnung (3×3-Raster,
  * positions.who/sizes.who) und überdeckt damit nichts; in der Wiedergabe-Ansicht Badge-Größe neben den Live-Badges.
  */
@@ -30,7 +30,7 @@ object WhoBadge {
 
     private fun ind(k: String, d: String) = OpMode.indicator.optString(k).ifEmpty { d }
     private var lastInRow = false
-    /** ab 3.4.9a5 (Christoph: „Leiste weicht aus“): Platz, den der Kreis oben braucht, [links, oben, rechts] in px. */
+    /** ab 3.4.9a5 („Leiste weicht aus“): Platz, den der Kreis oben braucht, [links, oben, rechts] in px. */
     var reserve = intArrayOf(0, 0, 0); private set
     /** ab 3.4.9a6: Höhe der Titelleiste in px (0 = ausgeblendet); der Kreis oben sitzt darunter, auf Höhe der Badge-Leiste. */
     var headerPx = 0
