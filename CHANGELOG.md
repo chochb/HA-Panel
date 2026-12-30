@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.8b2
+
+Beta. Contains 3.4.8b1.
+
+### Bug fixes
+
+- **Compass Card:** the value line (e.g. a value sensor under the direction) no longer sits almost on top of the direction – text lines use Home Assistant's line height.
+
 ## 3.4.8b1
 
 Beta. Based on stable 3.4.7. Works with integration 3.1.2 and later.

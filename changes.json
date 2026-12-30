@@ -1,6 +1,7 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "3.4.8b2", "date": "2026-12-30", "kind": "card", "type": "custom:compass-card", "text": "Sensor text lines get half-leading like HA's body line-height 1.6 (--ha-line-height-normal), so value-sensor lines with margin-top -0.8rem no longer crowd the direction line."},
     {"version": "3.4.8b1", "date": "2026-12-29", "kind": "card", "type": "custom:compass-card", "text": "New native card like compass-card 4.0.0 (#96): indicators arrow_inward/arrow_outward/circle/image/mdi icon per sensor, header title/icon, values, north offset, ticks, localized cardinal directions (23 languages), dynamic_style bands, background image, unknown_direction north/last/hide, tap/hold actions."},
     {"version": "3.4.8b1", "date": "2026-12-29", "kind": "card", "type": "custom:horizon-card", "text": "New native card like lovelace-horizon-card 1.5.3 (#97): sun and moon position on the day curve (suncalc3 port incl. dateAsIs patch), all fields (dawn, sunrise, noon, sunset, dusk, azimuth, elevation, moonrise, moonset, moon phase), latitude/longitude/elevation/time_zone or HA location, refresh_period, 39 languages."},
     {"version": "3.4.7", "date": "2026-12-29", "kind": "app", "type": "release", "text": "Stable release of 3.4.7b1-3.4.7rc3"},

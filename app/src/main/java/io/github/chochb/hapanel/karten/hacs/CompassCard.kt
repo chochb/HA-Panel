@@ -484,7 +484,11 @@ object CompassCard : CardType {
             fun span(text: String, sizeDp: Float, color: Int, weight: Int = 400, padLeft: Boolean = false) = TextView(context).apply {
                 this.text = text; setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, sizeDp); setTextColor(color)
                 typeface = Theme.typeface(weight); includeFontPadding = false; maxLines = 1
-                if (padLeft) setPadding((3.2f * px).toInt(), 0, 0, 0)
+                // line-height wie HA (body: --ha-line-height-normal 1.6): halber Zeilenabstand oben/unten,
+                // sonst rückt die Wertzeile mit margin-top −0.8rem zu nah an die Richtungszeile (Compat 30.12.)
+                val fm = paint.fontMetrics
+                val lead = ((1.6f * sizeDp * px - (fm.descent - fm.ascent)) / 2).coerceAtLeast(0f).toInt()
+                setPadding(if (padLeft) (3.2f * px).toInt() else 0, lead, 0, lead)
             }
             fun row(): LinearLayout = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_HORIZONTAL; isBaselineAligned = true }
             for (s in m.indicators) {
