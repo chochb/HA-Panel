@@ -101,9 +101,10 @@ class MainActivity : Activity(), HaClient.Listener {
         // ab 2.16 (HP-043): Bildschirmschoner-Ansicht
         Saver.attach(this)
         Screen.onSaver = { show -> handler.post { if (show) { leaveTempDashboard(); Saver.show(this) } else { val keep = Screen.saverKeepPage; Screen.saverKeepPage = false; Saver.hide(this, restore = !keep) }
-            // ab 3.4.9a2: Symbol am Display über Schoner bzw. Dashboard; „Zurück zu Gast mit dem Schoner“
+            // ab 3.4.9a2: Symbol am Display über Schoner bzw. Dashboard
             WhoBadge.refresh()
-            if (show && OpMode.indicator.optString("reset") == "saver" && OpMode.person?.id?.let { it != "guest" } == true) OpMode.setPerson("guest") } }
+            // ab 3.4.9a3: „Zurück zu Gast nach dem Schoner“ beim Aufwachen (der Schoner zeigt noch Fotos/Termine des Benutzers)
+            if (!show && OpMode.indicator.optString("reset") == "saver" && OpMode.person?.id?.let { it != "guest" } == true) OpMode.setPerson("guest") } }
         WhoBadge.attach(this)
         if (Screen.saverShown) handler.post { Saver.show(this) }
         // ab 2.22: Tippen im Schoner auf Wetter/Wiedergabe → Details der Entität

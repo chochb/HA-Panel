@@ -168,8 +168,11 @@ object Notifications {
         val row = saverRow?.get() ?: return
         row.removeAllViews()
         // ab 3.1rc2: Modus-Symbol (nicht Standard) links vorn, dann linksbündig; ohne Symbol mittig wie bisher
-        val mode = saverMode() && OpMode.known && OpMode.id != "standard"
-        row.align = if (mode) -1 else 0
+        // ab 3.4.9a3: Badge „Am Display“ (Modus/Benutzer) vorn; ersetzt dann das alte Modus-Symbol
+        val who = WhoBadge.rowBadge(a)
+        val mode = who == null && !WhoBadge.inRow() && saverMode() && OpMode.known && OpMode.id != "standard"
+        row.align = if (mode || who != null) -1 else 0
+        if (who != null) row.addView(who)
         if (mode) row.addView(modeBadge(a))
         val single = saverLine() == "single"
         row.maxRows = if (single) 1 else 0
@@ -209,7 +212,7 @@ object Notifications {
     }
 
     /** Wechsel des Modus (OpMode.apply): Badge-Leiste des Schoners neu füllen. */
-    fun modeChanged() { fillSaver() }
+    fun modeChanged() { fillHeaders(); fillSaver() }
 
     /** Rundes Badge nur mit dem Symbol des aktiven Modus, Rahmen in der Farbe des Modus. */
     private fun modeBadge(a: MainActivity): View {
@@ -380,11 +383,13 @@ object Notifications {
     private fun fill(sl: Slot) {
         val a = host ?: return
         val row = sl.row.get() ?: return
-        for (i in row.childCount - 1 downTo 0) if (row.getChildAt(i).tag === DYN_MARK) row.removeViewAt(i)
+        for (i in row.childCount - 1 downTo 0) row.getChildAt(i).tag.let { t -> if (t === DYN_MARK || t == WhoBadge.ID) row.removeViewAt(i) }
         val dyn = if (dynEnabled() && liveVisible()) items.filter { isLive(it) && isCollapsed(it.optString("tag")) } else emptyList()
         val fixed = row.childCount
         var at = when (dynPos()) { "start" -> 0; "end" -> fixed; else -> fixed / 2 }
         for (n in dyn) row.addView(dynBadge(a, n).apply { tag = DYN_MARK }, at++)
+        // ab 3.4.9a3: Badge „Am Display“ (Modus/Benutzer) immer ganz vorn
+        WhoBadge.rowBadge(a)?.let { row.addView(it, 0) }
         sl.box?.get()?.visibility = if (row.childCount == 0) View.GONE else View.VISIBLE
     }
 
@@ -924,7 +929,7 @@ object Notifications {
         d.optString("sound").lowercase().takeIf { it == "alarm" || it in ToneSynth.IDS || TimerTones.isFile(it) } ?: "default"
 
     /** Fläche deckend: Dialogfarbe des Themes über dem Seitenhintergrund (Glas-Themes haben halbtransparente Karten). */
-    private fun surface(): Int {
+    fun surface(): Int {
         val top = C.DIALOG; val base = C.BG or 0xFF000000.toInt()
         val a = Color.alpha(top) / 255f
         fun mix(t: Int, b: Int) = (t * a + b * (1 - a)).toInt().coerceIn(0, 255)

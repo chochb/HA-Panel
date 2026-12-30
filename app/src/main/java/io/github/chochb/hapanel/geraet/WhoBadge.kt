@@ -13,8 +13,10 @@ import android.widget.TextView
 /**
  * ab 3.4.9a2 (Integration ab 3.2.9a18, Karte „Am Display“): Modus und Benutzer am Display.
  * Kreis = Benutzerbild (oder Symbol) mit Ring in der Modusfarbe und kleinem Modus-Symbol; Lage (9er-Raster, Rand/Bild)
- * und Größe je Dashboard und Schoner. Badge = kleine Pille oben rechts. Antippen: nichts, Auswahl oder Durchschalten.
- * Liegt als eigene Ebene über allem (decorView), im Schoner über der Schoner-Ansicht.
+ * und Größe je Dashboard und Schoner. Antippen: nichts, Auswahl oder Durchschalten.
+ * Kreis liegt als eigene Ebene über allem (decorView), im Schoner über der Schoner-Ansicht.
+ * ab 3.4.9a3: Badge steht wie ein Live-Badge vorn in der Badge-Leiste der Ansicht bzw. des Schoners (Notifications),
+ * ohne eigene Lage. Bei Standard und Gast kein Symbol, außer „always“ (Auch bei Standard und Gast zeigen).
  */
 object WhoBadge {
     private var act: MainActivity? = null
@@ -24,6 +26,31 @@ object WhoBadge {
     fun attach(a: MainActivity) { act = a; refresh() }
 
     private fun ind(k: String, d: String) = OpMode.indicator.optString(k).ifEmpty { d }
+    private var lastInRow = false
+
+    private fun wantMode() = OpMode.indicator.optBoolean("mode", true) && OpMode.known
+    private fun wantUser() = OpMode.indicator.optBoolean("user", true) && OpMode.persons.size > 1
+
+    /** Symbol jetzt zeigen? Aus, nichts gewählt oder (ohne „always“) Standard und Gast → nein. */
+    private fun visibleNow(): Boolean {
+        if (ind("show", "off") == "off") return false
+        val m = wantMode(); val u = wantUser()
+        if (!m && !u) return false
+        if (OpMode.indicator.optBoolean("always", false)) return true
+        val modeSet = m && OpMode.id.isNotEmpty() && OpMode.id != "standard"
+        val userSet = u && OpMode.person?.id?.let { it != "guest" } == true
+        return modeSet || userSet
+    }
+
+    /** Badge-Form: die Badge-Leisten (Ansicht, Schoner) nehmen es auf; die Ansicht braucht dafür eine Leiste. */
+    fun inRow(): Boolean = ind("show", "off") == "badge" && (wantMode() || wantUser())
+
+    /** Badge für die Badge-Leiste (vorn), sonst null. */
+    fun rowBadge(a: MainActivity): View? {
+        if (!inRow() || !visibleNow()) return null
+        val modeCol = OpMode.color?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: C.TEXT
+        return badge(a, wantMode(), wantUser(), modeCol).apply { tag = ID; setOnClickListener { tap() } }
+    }
 
     /** Neu zeichnen (Modus/Benutzer/Einstellung geändert, Schoner an/aus). */
     fun refresh() {
@@ -31,18 +58,19 @@ object WhoBadge {
         val decor = a.window?.decorView as? ViewGroup ?: return
         box?.let { (it.parent as? ViewGroup)?.removeView(it) }
         box = null
-        val show = ind("show", "off")
-        val wantMode = OpMode.indicator.optBoolean("mode", true) && OpMode.known
-        val wantUser = OpMode.indicator.optBoolean("user", true) && OpMode.persons.size > 1
-        if (show == "off" || (!wantMode && !wantUser)) return
+        // Badge-Form neu an/aus: Ansichten neu bauen (die Leiste entsteht beim Aufbau)
+        val row = inRow()
+        if (row != lastInRow) { lastInRow = row; a.requestRender("who_badge") }
+        if (row || !visibleNow()) return
+        val wantMode = wantMode(); val wantUser = wantUser()
         val saver = Screen.saverShown
         val w = if (saver) "saver" else "dash"
         val modeCol = OpMode.color?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: C.TEXT
-        val v: View = if (show == "badge") badge(a, wantMode, wantUser, modeCol) else circle(a, w, wantMode, wantUser, modeCol)
+        val v: View = circle(a, w, wantMode, wantUser, modeCol)
         v.setOnClickListener { tap() }
         val root = FrameLayout(a).apply { isClickable = false; isFocusable = false }
-        val pos = if (show == "badge") 2 else OpMode.indicator.optInt("pos_$w", if (saver) 8 else 2).coerceIn(0, 8)
-        val inset = a.dpi(if (show == "badge" || ind("place_$w", "edge") == "edge") 8 else 28)
+        val pos = OpMode.indicator.optInt("pos_$w", if (saver) 8 else 2).coerceIn(0, 8)
+        val inset = a.dpi(if (ind("place_$w", "edge") == "edge") 8 else 28)
         val g = (when (pos % 3) { 0 -> Gravity.START; 1 -> Gravity.CENTER_HORIZONTAL; else -> Gravity.END }) or
             (when (pos / 3) { 0 -> Gravity.TOP; 1 -> Gravity.CENTER_VERTICAL; else -> Gravity.BOTTOM })
         // im Dashboard oben unter die Titelleiste (sonst liegt das Symbol über Menü/Zahnrad)
@@ -87,13 +115,22 @@ object WhoBadge {
         return FrameLayout(a).apply { addView(f, FrameLayout.LayoutParams(s, s)); contentDescription = label() }
     }
 
+    /** Wie ein Live-Badge: Pille 36 dp, Rahmen in der Modusfarbe (Benutzer: seine Farbe), Symbol + Name. */
     private fun badge(a: MainActivity, wantMode: Boolean, wantUser: Boolean, modeCol: Int): View {
+        val p = OpMode.person
+        val userCol = p?.color?.let { runCatching { Color.parseColor(it) }.getOrNull() }
+        val modeSet = wantMode && OpMode.id != "standard"
+        val col = if (modeSet || !wantUser) modeCol else (userCol ?: C.TEXT)
         val l = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(a.dpi(8), a.dpi(4), a.dpi(10), a.dpi(4))
-            background = GradientDrawable().apply { cornerRadius = a.dpi(14).toFloat(); setColor(0xCC202124.toInt()); setStroke(a.dpi(1), modeCol) } }
-        if (wantMode) l.addView(IconView(a, 16, false).apply { set(OpMode.icon, modeCol, false); gravity = Gravity.CENTER })
-        val t = TextView(a).apply { setTextColor(Color.WHITE); textSize = 13f; text = label(wantMode, wantUser); setPadding(a.dpi(6), 0, 0, 0) }
-        l.addView(t)
+            minimumHeight = a.dpi(36); setPadding(a.dpi(10), 0, a.dpi(12), 0)
+            background = GradientDrawable().apply { cornerRadius = a.dpf(18f); setColor(Notifications.surface()); setStroke(a.dpi(2), HaUi.alpha(col, 0.8f)) }
+            elevation = a.dpf(6f); contentDescription = label(wantMode, wantUser) }
+        if (wantUser) l.addView(IconView(a, 20, false).apply { set(p?.icon ?: "mdi:account-outline", userCol ?: C.TEXT, false); gravity = Gravity.CENTER },
+            LinearLayout.LayoutParams(a.dpi(20), a.dpi(20)))
+        if (wantMode && (modeSet || !wantUser)) l.addView(IconView(a, 20, false).apply { set(OpMode.icon, modeCol, false); gravity = Gravity.CENTER },
+            LinearLayout.LayoutParams(a.dpi(20), a.dpi(20)).apply { if (wantUser) marginStart = a.dpi(4) })
+        val t = TextView(a).apply { haFont("m", 12f); setTextColor(C.TEXT); maxLines = 1; text = label(wantMode, wantUser) }
+        l.addView(t, LinearLayout.LayoutParams(-2, -2).apply { marginStart = a.dpi(8) })
         return l
     }
 
