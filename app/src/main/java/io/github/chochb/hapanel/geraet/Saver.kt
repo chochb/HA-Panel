@@ -166,6 +166,8 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
     private val agendaTick = Runnable { renderAgenda() }
     /** ab 3.3.6b9 (HP-149): Ansicht „Musik läuft“ über dem Schoner (cfg music_view), null = nicht gezeigt */
     private var music: SaverMusic? = null
+    /** ab 3.4.9a7: große Wiedergabe-Ansicht gerade zu sehen (für den Kreis „Am Display“). */
+    val musicShown: Boolean get() = music != null
     /** Tasten der Ansicht „Musik läuft“ bedienen sich selbst, statt den Schoner zu beenden. */
     fun passThrough(id: String?): Boolean = id?.startsWith("music:") == true
     private fun mediaIds(): List<String> = cfg.optJSONArray("media")?.let { m -> (0 until m.length()).map { m.optString(it) } }.orEmpty().filter { it.contains('.') }
@@ -808,7 +810,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
             ?: cur?.takeIf { it in ids && a.panel.state(it)?.let { st -> st.state == "paused" && musicApp(st) } == true }
         if (id == null) {
             music?.let { r.removeView(it); music = null; content?.visibility = View.VISIBLE; scrim?.visibility = View.VISIBLE
-                Notifications.placeSaverRow(false, null) }
+                Notifications.placeSaverRow(false, null); WhoBadge.musicChanged() }
             return
         }
         val st = a.panel.state(id) ?: return
@@ -823,6 +825,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
                 // ab 3.4.5 (HP-155): Live-Badges oben (Standard), unten oder unter der Uhr-/Wetterzeile
                 it.onHeader = { hb -> musicBadges(hb) }
                 content?.visibility = View.INVISIBLE
+                r.post { WhoBadge.musicChanged() }
                 // ab 3.3.7b2: Kachel-Hinterlegung der verdeckten Felder würde beim Foto-Hintergrund durchscheinen
                 scrim?.visibility = View.INVISIBLE
             }

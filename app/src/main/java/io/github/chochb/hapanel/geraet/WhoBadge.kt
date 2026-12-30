@@ -40,6 +40,8 @@ object WhoBadge {
     /** Symbol jetzt zeigen? Aus, nichts gewählt oder (ohne „always“) Standard und Gast → nein. */
     private fun visibleNow(): Boolean {
         if (ind("show", "off") == "off") return false
+        // ab 3.4.9a7 (Christoph): in der großen Wiedergabe-Ansicht des Schoners nur auf Wunsch
+        if (inMusic() && !OpMode.indicator.optBoolean("music", false)) return false
         val m = wantMode(); val u = wantUser()
         if (!m && !u) return false
         if (OpMode.indicator.optBoolean("always", false)) return true
@@ -49,6 +51,12 @@ object WhoBadge {
     }
 
     /** Badge-Form: die Badge-Leisten (Ansicht, Schoner) nehmen es auf; die Ansicht braucht dafür eine Leiste. */
+    /** ab 3.4.9a7: Schoner zeigt gerade die große Wiedergabe-Ansicht („Musik läuft“). */
+    private fun inMusic() = Screen.saverShown && Saver.musicShown
+    /** ab 3.4.9a7: Ansicht „Musik läuft“ kam oder ging → Kreis neu legen, Schoner-Leiste neu füllen (Badge-Form). */
+    fun musicChanged() { refresh(); Notifications.whoChanged() }
+    private var small = false
+
     fun inRow(): Boolean = ind("show", "off") == "badge" && (wantMode() || wantUser())
 
     /** Badge für die Badge-Leiste (vorn), sonst null. */
@@ -72,11 +80,14 @@ object WhoBadge {
         val saver = Screen.saverShown
         val w = if (saver) "saver" else "dash"
         val modeCol = OpMode.color?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: C.TEXT
+        // ab 3.4.9a7: in der Wiedergabe-Ansicht oben rechts in Badge-Größe (nie über Cover, Titel, Tasten)
+        val music = saver && Saver.musicShown
+        small = music
         val v: View = circle(a, w, wantMode, wantUser, modeCol)
         v.setOnClickListener { tap() }
         val root = FrameLayout(a).apply { isClickable = false; isFocusable = false }
-        val pos = OpMode.indicator.optInt("pos_$w", if (saver) 8 else 2).coerceIn(0, 8)
-        val inset = a.dpi(if (ind("place_$w", "edge") == "edge") 8 else 28)
+        val pos = if (music) 2 else OpMode.indicator.optInt("pos_$w", if (saver) 8 else 2).coerceIn(0, 8)
+        val inset = a.dpi(if (music) 16 else if (ind("place_$w", "edge") == "edge") 8 else 28)
         val g = (when (pos % 3) { 0 -> Gravity.START; 1 -> Gravity.CENTER_HORIZONTAL; else -> Gravity.END }) or
             (when (pos / 3) { 0 -> Gravity.TOP; 1 -> Gravity.CENTER_VERTICAL; else -> Gravity.BOTTOM })
         // im Dashboard oben unter die Titelleiste (sonst liegt das Symbol über Menü/Zahnrad); ohne Titelleiste ganz oben
@@ -91,7 +102,7 @@ object WhoBadge {
             else -> intArrayOf(0, need, 0)
         })
         // unten im Schoner: über die Felder (Datum, Wetter, Termine) statt darauf
-        if (saver && pos / 3 == 2) root.post {
+        if (saver && !music && pos / 3 == 2) root.post {
             if (box !== root) return@post
             val r = android.graphics.Rect()
             if (!v.getGlobalVisibleRect(r)) return@post
@@ -104,7 +115,7 @@ object WhoBadge {
         box = root
     }
 
-    private fun sizeDp(w: String) = when (ind("size_$w", "m")) { "s" -> 36; "l" -> 72; else -> 52 }
+    private fun sizeDp(w: String) = if (small) 36 else when (ind("size_$w", "m")) { "s" -> 36; "l" -> 72; else -> 52 }
 
     private fun circle(a: MainActivity, w: String, wantMode: Boolean, wantUser: Boolean, modeCol: Int): View {
         val s = a.dpi(sizeDp(w))
