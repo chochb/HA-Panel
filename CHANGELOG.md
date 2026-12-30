@@ -3,6 +3,28 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.8
+
+**Who's at the door?** – *Camera and views on command, louder answers, compass and horizon.*
+
+Stable release of 3.4.8b1–3.4.8b3. Works with integration 3.1.2 and later; the two new actions and the speech gain need integration 3.2.9, integration 3.2.9 recommended.
+
+### New features
+
+- **Action `hapanel.show_camera`** ([Int#73](https://github.com/chochb/HA-Panel-Integration/issues/73)): an automation shows a camera's live picture full screen over the current view and turns the screen on, e.g. the door camera when someone rings. Tapping closes it, `duration` closes it by itself, a new call replaces it, and `notify` with `clear_notification` and the same `tag` closes it, e.g. once the door was opened.
+- **Action `hapanel.navigate`** ([Int#72](https://github.com/chochb/HA-Panel-Integration/issues/72)): an automation opens a view on the display, like a card's navigate action; optionally the display goes back to where it was after `return_after`.
+- **Compass Card** (`custom:compass-card`, [#96](https://github.com/chochb/HA-Panel/issues/96)): native like compass-card 4.0.0 – compass dial with arrow, circle, image or icon indicators per sensor, header with title and icon, values with units, north offset, tick marks, cardinal letters in the card language, colours and sizes per value band (`dynamic_style`), background image and `unknown_direction`.
+- **Horizon Card** (`custom:horizon-card`, [#97](https://github.com/chochb/HA-Panel/issues/97)): native like lovelace-horizon-card 1.5.3 – sun and moon on the day curve with dawn, sunrise, solar noon, sunset, dusk, azimuth/elevation, moon phase, moonrise/moonset, all field toggles, own location and time zone or the Home Assistant location, 39 languages.
+
+### Improvements
+
+- **Louder voice replies per display** ([#100](https://github.com/chochb/HA-Panel/pull/100), thanks @swglitch): spoken replies and announcements can be made 0–15 dB louder (*Voice assistant › Output*, integration 3.2.9). Only the reply's own player is amplified; music, timers and system volume stay as they are.
+
+### Bug fixes
+
+- **iframe and web cards** ([#101](https://github.com/chochb/HA-Panel/issues/101)): a touch that starts inside the page stays with the page, so horizontal sliders in your own HTML work. With nothing to swipe to (only one view), the view no longer moves with the finger.
+- **Compass Card:** the value line no longer sits almost on top of the direction – text lines use Home Assistant's line height.
+
 ## 3.4.8b3
 
 Beta. Contains 3.4.8b2. The two actions and the speech gain need integration 3.2.9b1.
