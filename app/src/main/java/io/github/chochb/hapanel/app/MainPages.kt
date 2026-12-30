@@ -292,6 +292,8 @@ internal fun MainActivity.viewHeader(header: JSONObject?, badges: org.json.JSONA
             addView(f, FrameLayout.LayoutParams(WRAP, WRAP))
         }
     }
+    // ab 3.4.9a6: jede Badge-Leiste im Kopf lässt Platz für den Kreis „Am Display“ (auch ohne Dynamic Badges)
+    flow?.let { Notifications.trackReserve(it) }
     val head = card?.let { c -> MaxWidthFrame(this, dpi(700)).apply { addView(c, FrameLayout.LayoutParams(MATCH, WRAP)) } }
     val box = LinearLayout(this).apply { orientation = if (row) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL }
     val parts = listOfNotNull(head, badgeView).let { if (top && !row) it.reversed() else it }

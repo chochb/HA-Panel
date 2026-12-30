@@ -380,7 +380,18 @@ object Notifications {
     }
 
     /** ab 3.4.9a5: Kreis „Am Display“ neu gelegt → Badge-Leisten neu füllen (Platz für den Kreis). */
-    fun whoChanged() { fillHeaders(); fillSaver() }
+    fun whoChanged() { reserveRows.removeAll { it.get() == null }; for (w in reserveRows) w.get()?.let { applyReserve(it) }; fillHeaders(); fillSaver() }
+
+    // ab 3.4.9a6: alle Kopf-Badge-Leisten (auch ohne Dynamic Badges) halten Platz für den Kreis frei
+    private val reserveRows = ArrayList<java.lang.ref.WeakReference<FlowRow>>()
+    fun trackReserve(row: FlowRow) { reserveRows.removeAll { it.get() == null }; reserveRows += java.lang.ref.WeakReference(row); applyReserve(row) }
+    /** Platz für den Kreis: Umbruch-Leiste über [FlowRow.reserve], Leiste mit Bildlauf über den Rand des Bildlaufs (Inhalt endet vor dem Kreis). */
+    private fun applyReserve(row: FlowRow) {
+        val r = WhoBadge.reserve
+        val hs = row.parent as? android.widget.HorizontalScrollView
+        if (row.nowrap && hs != null) { row.reserve = intArrayOf(0, 0, 0); if (hs.paddingLeft != r[0] || hs.paddingTop != r[1] || hs.paddingRight != r[2]) hs.setPadding(r[0], r[1], r[2], 0) }
+        else row.reserve = r
+    }
 
     private fun fillHeaders() { slots.removeAll { it.row.get() == null }; for (sl in slots) fill(sl) }
 
@@ -394,7 +405,7 @@ object Notifications {
         for (n in dyn) row.addView(dynBadge(a, n).apply { tag = DYN_MARK }, at++)
         // ab 3.4.9a3: Badge „Am Display“ (Modus/Benutzer) immer ganz vorn
         WhoBadge.rowBadge(a)?.let { row.addView(it, 0) }
-        row.reserve = WhoBadge.reserve  // ab 3.4.9a5: Kreis oben → Leiste lässt Platz
+        applyReserve(row)  // ab 3.4.9a5: Kreis oben → Leiste lässt Platz (a6: auch mit Bildlauf)
         sl.box?.get()?.visibility = if (row.childCount == 0) View.GONE else View.VISIBLE
     }
 

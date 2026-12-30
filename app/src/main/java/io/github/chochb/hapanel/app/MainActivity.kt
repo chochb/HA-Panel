@@ -869,7 +869,9 @@ class MainActivity : Activity(), HaClient.Listener {
         frame.onPrime = { d -> dragPrime(frame, page, d) }
         frame.onRelease = { dragUnprime(frame, page) }
         // Kopfzeile wie HA (Schalter „Titelleiste“ der Integration, Dashboard kiosk_mode.hide_header)
-        if (HeaderBar.wanted(cfg, prefs.getBoolean("header", true))) {
+        val headerOn = HeaderBar.wanted(cfg, prefs.getBoolean("header", true))
+        WhoBadge.headerPx = if (headerOn) dpf(HeaderBar.heightDp()).toInt() else 0
+        if (headerOn) {
             val hh = dpf(HeaderBar.heightDp()).toInt()
             page.setPadding(0, hh, 0, 0)
             // Titel wie hui-root: config.title, sonst Titel des Dashboards (Seitenleiste, get_panels)

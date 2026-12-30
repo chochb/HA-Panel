@@ -29,6 +29,9 @@ object WhoBadge {
     private var lastInRow = false
     /** ab 3.4.9a5 (Christoph: „Leiste weicht aus“): Platz, den der Kreis oben braucht, [links, oben, rechts] in px. */
     var reserve = intArrayOf(0, 0, 0); private set
+    /** ab 3.4.9a6: Höhe der Titelleiste in px (0 = ausgeblendet); der Kreis oben sitzt darunter, auf Höhe der Badge-Leiste. */
+    var headerPx = 0
+        set(v) { if (field != v) { field = v; act?.window?.decorView?.post { refresh() } } }
     private fun setReserve(r: IntArray) { if (!reserve.contentEquals(r)) { reserve = r; Notifications.whoChanged() } }
 
     private fun wantMode() = OpMode.indicator.optBoolean("mode", true) && OpMode.known
@@ -76,8 +79,8 @@ object WhoBadge {
         val inset = a.dpi(if (ind("place_$w", "edge") == "edge") 8 else 28)
         val g = (when (pos % 3) { 0 -> Gravity.START; 1 -> Gravity.CENTER_HORIZONTAL; else -> Gravity.END }) or
             (when (pos / 3) { 0 -> Gravity.TOP; 1 -> Gravity.CENTER_VERTICAL; else -> Gravity.BOTTOM })
-        // im Dashboard oben unter die Titelleiste (sonst liegt das Symbol über Menü/Zahnrad)
-        val top = if (!saver && pos / 3 == 0) inset + a.dpi(56) else inset
+        // im Dashboard oben unter die Titelleiste (sonst liegt das Symbol über Menü/Zahnrad); ohne Titelleiste ganz oben
+        val top = if (!saver && pos / 3 == 0) inset + headerPx else inset
         root.addView(v, FrameLayout.LayoutParams(-2, -2, g).apply { setMargins(inset, top, inset, inset) })
         // oben: die Badge-Leisten lassen auf seiner Seite Platz (Mitte: Badges darunter)
         val need = inset + a.dpi(sizeDp(w))
