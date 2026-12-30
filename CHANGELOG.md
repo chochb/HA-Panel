@@ -3,6 +3,20 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.8b3
+
+Beta. Contains 3.4.8b2. The two actions and the speech gain need integration 3.2.9b1.
+
+### New
+
+- **Action `hapanel.navigate`** ([Int#72](https://github.com/chochb/HA-Panel-Integration/issues/72)): opens a view on the display from an automation, like a card's navigate action. Optionally goes back to where the display was after `return_after`.
+- **Action `hapanel.show_camera`** ([Int#73](https://github.com/chochb/HA-Panel-Integration/issues/73)): shows a camera's live picture full screen over the current view and turns the screen on. Tapping closes it, `duration` closes it by itself, a new call replaces it, and `notify` with `clear_notification` and the same `tag` closes it.
+- **Speech gain per display** ([#100](https://github.com/chochb/HA-Panel/pull/100), thanks @swglitch): spoken replies and announcements can be made 0–15 dB louder (Voice Assistant › Output). Only the reply's own player is amplified; music, timers and system volume stay as they are.
+
+### Bug fixes
+
+- **iframe card** ([#101](https://github.com/chochb/HA-Panel/issues/101)): a touch that starts inside an iframe or web card stays with the page, so horizontal sliders in your own HTML work. With nothing to swipe to (only one view), the view no longer moves with the finger.
+
 ## 3.4.8b2
 
 Beta. Contains 3.4.8b1.

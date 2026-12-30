@@ -192,6 +192,12 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
             "voice_timer" -> runOnUiThread { VoiceTimers.onEvent(this, ev) }
             // ab 3.4.6rc4: lokaler Timer per Aktion hapanel.start_timer bzw. Taste an einem gespiegelten Timer (Integration ab 3.2.7b3)
             "timer_start" -> runOnUiThread { VoiceTimers.startLocal(ev.optInt("duration", 300), ev.optString("name")) }
+            // ab 3.4.8b3: Aktionen hapanel.navigate (Int#72) und hapanel.show_camera (Int#73), Integration ab 3.2.9b1
+            "navigate" -> runOnUiThread { RemoteNav.go(this, ev.optString("path"), ev.optInt("return_after", 0)) }
+            "show_camera" -> runOnUiThread {
+                val cam = ev.optString("entity_id")
+                if (cam.startsWith("camera.") && panelReady) CameraFull.showRemote(panel, cam, ev.optInt("duration", 0), ev.optString("tag"))
+            }
             "timer_action" -> runOnUiThread {
                 VoiceTimers.localAction(ev.optString("id"), ev.optString("action"), if (ev.has("duration")) ev.optInt("duration") else null)
             }
@@ -232,7 +238,7 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
             "set_features" -> Hardware.setOff((0 until (ev.optJSONArray("off")?.length() ?: 0)).map { ev.getJSONArray("off").optString(it) })
             // ab 1.76 (HP-074/HP-075): Mitteilungen und Live-Aktivitäten (Integration ab 0.41.0)
             "notify" -> runOnUiThread { Notifications.add(ev.optJSONObject("notification")) }
-            "notify_clear" -> runOnUiThread { Notifications.clear(ev.optString("tag")) }
+            "notify_clear" -> runOnUiThread { Notifications.clear(ev.optString("tag")); CameraFull.clearRemote(ev.optString("tag")) }
             "notify_sync" -> runOnUiThread {
                 // ab 2.28: Dynamic-Badge-Einstellungen aus der Integration (0.59.0); ältere senden keine
                 Notifications.applyDyn(ev.optJSONObject("badges"))
