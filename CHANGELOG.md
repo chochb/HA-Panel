@@ -3,6 +3,20 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.9b1
+
+**Make yourself at home** – *Users and modes on every display, a rebuilt settings page and a wiki with pictures.*
+
+Beta. Contains stable 3.4.8 and 3.4.8b4 (Xiaomi Vacuum Map Card). Needs integration 3.3.0b1 – please update both: users, the circle on the display and the shared gesture list only work together.
+
+### New
+
+- **Users and modes on the display**: the active mode and user appear as a circle – a coloured ring with the mode's icon, the user's picture in the middle – or as a badge at the front of the badge row. Tapping opens *Mode and user* or cycles through; switching to a user with more rights asks for the PIN. With the default mode and no user nothing is shown, unless *Also without mode and user* is on. The user's settings (dashboard, theme, screensaver, calendars and to-dos, voice and more) come from the integration and apply right away.
+- **Circle in the screensaver**: a field of the screensaver layout with its own position and size, optionally in the music screensaver's large view next to the live badges. In the dashboard without a title bar it sits at the very top; badge rows in the header, also scrolling ones, make room for it.
+- **End the user**: back to *No user* after the screensaver or when presence reports that nobody is there.
+- **Screensaver gestures from the shared gesture list**: swipes with one to three fingers and double tap, with all actions of the dashboard gestures plus the photo actions.
+- **Xiaomi Vacuum Map Card** (`custom:xiaomi-vacuum-map-card`, [#99](https://github.com/chochb/HA-Panel/issues/99)), stage 1 from 3.4.8b4: map from a camera or image (with crop), calibration, presets with conditions, room selection, repeats, service call templates of all 20 vacuum platforms, pinch zoom and pan. Not yet: zones, points, go to, path, tiles and icons.
+
 ## 3.4.8b4
 
 Beta. Contains 3.4.8b3 (its actions and speech gain need integration 3.2.9b1); the new card works with integration 3.1.2 and later.
