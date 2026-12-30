@@ -102,6 +102,8 @@ object Visibility {
                     // compass-card: Sensoren stehen unter „sensor“ (auch in dynamic_style); horizon-card: zone.home als Standort-Ersatz
                     "custom:compass-card" -> out += CompassCard.watched(o)
                     "custom:horizon-card" -> out += HorizonCard.watched(o)
+                    // xiaomi-vacuum-map-card: Sauger, Kartenkamera, Kalibrier- und Bedingungsentitäten aller Presets
+                    "custom:xiaomi-vacuum-map-card" -> out += XiaomiVacuumMapCard.watched(o)
                     // power-flow-card-plus: entity als {consumption, production}, mehrere mit „|“, state_of_charge, entity_generator
                     "custom:power-flow-card-plus" -> out += PowerFlow.watched(o)
                     "custom:m3-solar-battery-card" -> {
