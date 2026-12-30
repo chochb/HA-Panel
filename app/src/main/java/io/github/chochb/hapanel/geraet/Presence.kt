@@ -41,6 +41,8 @@ object Presence {
                     "saver" -> if (Screen.on && !Screen.saverShown) Screen.showSaver("Abwesenheit")
                     "off" -> Screen.setOn(false, "Abwesenheit")
                 }
+                // ab 3.4.9a7: Benutzer beenden „Wenn niemand da ist“ (Karte Benutzer) → wieder kein Benutzer
+                if (OpMode.indicator.optString("reset") == "absent" && OpMode.person?.id?.let { it != "guest" } == true) OpMode.setPerson("guest")
             }
             true -> AppLog.add("Anwesenheit: jemand da ($presentAction)")
             null -> AppLog.add("Anwesenheit: aus")
