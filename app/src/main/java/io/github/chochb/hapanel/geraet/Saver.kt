@@ -37,6 +37,15 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
     val SLOTS = setOf("tl", "tc", "tr", "ml", "c", "mr", "bl", "bc", "br")
     private val handler = Handler(Looper.getMainLooper())
     private var cfg = JSONObject()
+    /** ab 3.4.9a7 (Christoph: „wie Live-Aktivitäten“): Symbol „Am Display“ im Schoner bzw. in der großen Wiedergabe-Ansicht */
+    fun whoOn() = cfg.optBoolean("who", true)
+    fun musicWhoOn() = cfg.optBoolean("music_who", false)
+    fun musicBadgesBottom() = cfg.optString("music_badges_pos", "top") == "bottom"
+    /** Feld „who“ im Raster (Kreis „Am Display“), Größe in dp */
+    private var whoBox: FrameLayout? = null
+    private var whoDp = 52
+    fun whoChanged() { if (isPreview) return; val a = act ?: return; whoBox?.let { WhoBadge.fillCell(a, it, whoDp) } }
+    fun whoView(): View? = whoBox?.takeIf { it.childCount > 0 }?.getChildAt(0)
     private var act: MainActivity? = null
     private var root: FrameLayout? = null
     private var content: View? = null
@@ -378,7 +387,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         val pos = cfg.optJSONObject("positions") ?: JSONObject()
         val sizes = cfg.optJSONObject("sizes") ?: JSONObject()
         val defSlot = if (photosMode) "bl" else "c"
-        fun slot(e: String) = pos.optString(e).takeIf { it in SLOTS } ?: defSlot
+        fun slot(e: String) = pos.optString(e).takeIf { it in SLOTS } ?: if (e == "who") "tr" else defSlot
         fun k(e: String) = when (sizes.optString(e)) { "s" -> 0.7f; "l" -> 1.4f; else -> 1f }
         fun hg(sl: String) = when (sl.last()) { 'l' -> Gravity.START; 'r' -> Gravity.END; else -> Gravity.CENTER_HORIZONTAL }
         val cells = HashMap<String, LinearLayout>()
@@ -504,6 +513,17 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
             agendaBox = box; agendaC = ac; agendaSig = null; agendaDay = 0L
             if (!isPreview) Probe.mark(box, "saver.agenda")
         }
+        // ab 3.4.9a7 (Christoph: „wie Live-Aktivitäten“): Kreis „Am Display“ als Feld der Anordnung (überdeckt nichts)
+        whoBox = null
+        if (!isPreview && whoOn() && WhoBadge.circleMode()) {
+            val wb = FrameLayout(a)
+            whoDp = when (sizes.optString("who")) { "s" -> 36; "l" -> 72; else -> 52 }
+            add("who", wb, small * 0.6f)
+            whoBox = wb
+            WhoBadge.fillCell(a, wb, whoDp)
+        }
+        val whoCell = cells[slot("who")]?.takeIf { whoBox != null &&
+            listOf("clock", "weather", "entities", "media", "agenda").none { e -> slot(e) == slot("who") && hasElement(e) } }
         // ab 2.30b5: die Uhr steht frei auf dem Foto (Schatten); Hinterlegung nur mit „Hintergrund“ der Uhr (clock_backdrop)
         val clockCell = cells[slot("clock")]
         // Feld der Uhr ohne Hinterlegung, solange dort nur Uhr und Datum stehen
@@ -515,7 +535,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         if (photosMode) scrim = Scrim(a, backdrop, small * 0.6f, opacity).also {
             // ab 2.33b3: Analoguhr mit Hintergrund bekommt nur die runde Scheibe, keine Kachel;
             // ab 2.54: beim weichen Schein bekommt auch die freie Uhr einen (sonst auf hellen Fotos unlesbar)
-            it.targets = cells.values.filter { c -> c !== agendaCell && (!onlyClock || c !== clockCell || (clockBackdrop && !analog) ||
+            it.targets = cells.values.filter { c -> c !== agendaCell && c !== whoCell && (!onlyClock || c !== clockCell || (clockBackdrop && !analog) ||
                 (backdrop == "scrim" && !(clockBackdrop && analog))) }
             it.probes = cells.values.toList()
             it.onLum = { v, l -> adapt(v, l, backdrop, clockBackdrop, it) }
@@ -591,7 +611,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         val had = root != null
         root?.let { (it.parent as? ViewGroup)?.removeView(it) }
         music = null; lastBadges = null
-        root = null; content = null; clockText = null; clockView = null; dateText = null; clockDateText = null; weatherText = null; weatherIcon = null; photo = null; photoNext = null; caption = null; scrim = null; fx = null; cellViews = emptyList()
+        root = null; content = null; whoBox = null; clockText = null; clockView = null; dateText = null; clockDateText = null; weatherText = null; weatherIcon = null; photo = null; photoNext = null; caption = null; scrim = null; fx = null; cellViews = emptyList()
         video?.release(); video = null
         infoRows.clear(); mediaRows.clear(); targets.clear(); kenBurns?.cancel(); kenBurns = null; shownUrl = null
         gridViews.clear(); entItem = null; paused = false; pauseMark = null; history.clear(); pinUrl = null

@@ -17,6 +17,9 @@ import android.widget.TextView
  * Kreis liegt als eigene Ebene über allem (decorView), im Schoner über der Schoner-Ansicht.
  * ab 3.4.9a3: Badge steht wie ein Live-Badge vorn in der Badge-Leiste der Ansicht bzw. des Schoners (Notifications),
  * ohne eigene Lage. Bei Standard und Gast kein Symbol, außer „always“ (Auch bei Standard und Gast zeigen).
+ * ab 3.4.9a7 (Christoph: „wie Live-Aktivitäten“): ob es im Schoner bzw. in der großen Wiedergabe-Ansicht erscheint, steht in
+ * den Schoner-Einstellungen (saver.who / saver.music_who). Im Schoner ist der Kreis ein Feld der Anordnung (3×3-Raster,
+ * positions.who/sizes.who) und überdeckt damit nichts; in der Wiedergabe-Ansicht Badge-Größe neben den Live-Badges.
  */
 object WhoBadge {
     private var act: MainActivity? = null
@@ -37,11 +40,12 @@ object WhoBadge {
     private fun wantMode() = OpMode.indicator.optBoolean("mode", true) && OpMode.known
     private fun wantUser() = OpMode.indicator.optBoolean("user", true) && OpMode.persons.size > 1
 
-    /** Symbol jetzt zeigen? Aus, nichts gewählt oder (ohne „always“) Standard und Gast → nein. */
-    private fun visibleNow(): Boolean {
+    /** Symbol jetzt zeigen? Aus, nichts gewählt oder (ohne „always“) Standard und Gast → nein.
+     *  where: dash | saver | music – Schoner und Wiedergabe-Ansicht nur, wenn dort eingeschaltet (ab 3.4.9a7). */
+    private fun visibleNow(where: String): Boolean {
         if (ind("show", "off") == "off") return false
-        // ab 3.4.9a7 (Christoph): in der großen Wiedergabe-Ansicht des Schoners nur auf Wunsch
-        if (inMusic() && !OpMode.indicator.optBoolean("music", false)) return false
+        if (where == "saver" && !Saver.whoOn()) return false
+        if (where == "music" && !Saver.musicWhoOn()) return false
         val m = wantMode(); val u = wantUser()
         if (!m && !u) return false
         if (OpMode.indicator.optBoolean("always", false)) return true
@@ -50,18 +54,20 @@ object WhoBadge {
         return modeSet || userSet
     }
 
-    /** Badge-Form: die Badge-Leisten (Ansicht, Schoner) nehmen es auf; die Ansicht braucht dafür eine Leiste. */
-    /** ab 3.4.9a7: Schoner zeigt gerade die große Wiedergabe-Ansicht („Musik läuft“). */
-    private fun inMusic() = Screen.saverShown && Saver.musicShown
     /** ab 3.4.9a7: Ansicht „Musik läuft“ kam oder ging → Kreis neu legen, Schoner-Leiste neu füllen (Badge-Form). */
     fun musicChanged() { refresh(); Notifications.whoChanged() }
-    private var small = false
 
+    /** Badge-Form: die Badge-Leisten (Ansicht, Schoner) nehmen es auf; die Ansicht braucht dafür eine Leiste. */
     fun inRow(): Boolean = ind("show", "off") == "badge" && (wantMode() || wantUser())
+    /** ab 3.4.9a7: Kreis-Form – im Schoner ein Feld der Anordnung (Saver legt dafür ein Feld „who“ an). */
+    fun circleMode(): Boolean = ind("show", "off") == "circle" && (wantMode() || wantUser())
+    /** ab 3.4.9a7: Schoner zeigt das Symbol (Kreis im Raster oder Badge in der Leiste) → altes Modus-Symbol entfällt dort. */
+    fun inSaver(): Boolean = (inRow() || circleMode()) && Saver.whoOn()
 
-    /** Badge für die Badge-Leiste (vorn), sonst null. */
-    fun rowBadge(a: MainActivity): View? {
-        if (!inRow() || !visibleNow()) return null
+    /** Badge für die Badge-Leiste (vorn), sonst null. saver = Leiste des Schoners (sonst Ansicht). */
+    fun rowBadge(a: MainActivity, saver: Boolean = false): View? {
+        val where = if (!saver) "dash" else if (Saver.musicShown) "music" else "saver"
+        if (!inRow() || !visibleNow(where)) return null
         val modeCol = OpMode.color?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: C.TEXT
         return badge(a, wantMode(), wantUser(), modeCol).apply { tag = ID; setOnClickListener { tap() } }
     }
@@ -75,18 +81,22 @@ object WhoBadge {
         // Badge-Form neu an/aus: Ansichten neu bauen (die Leiste entsteht beim Aufbau)
         val row = inRow()
         if (row != lastInRow) { lastInRow = row; a.requestRender("who_badge") }
-        if (row || !visibleNow()) { setReserve(intArrayOf(0, 0, 0)); return }
-        val wantMode = wantMode(); val wantUser = wantUser()
         val saver = Screen.saverShown
+        val music = saver && Saver.musicShown
+        // ab 3.4.9a7: im Schoner ist der Kreis ein Feld im Raster – das Feld neu füllen (leert sich selbst, wenn nicht gewünscht)
+        if (saver) Saver.whoChanged()
+        val where = if (music) "music" else if (saver) "saver" else "dash"
+        if (row || !visibleNow(where) || (saver && !music)) { setReserve(intArrayOf(0, 0, 0)); return }
+        val wantMode = wantMode(); val wantUser = wantUser()
         val w = if (saver) "saver" else "dash"
         val modeCol = OpMode.color?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: C.TEXT
-        // ab 3.4.9a7: in der Wiedergabe-Ansicht oben rechts in Badge-Größe (nie über Cover, Titel, Tasten)
-        val music = saver && Saver.musicShown
-        small = music
-        val v: View = circle(a, w, wantMode, wantUser, modeCol)
+        // ab 3.4.9a7: in der Wiedergabe-Ansicht in Badge-Größe neben den Live-Badges (oben bzw. unten wie diese),
+        // nie über Cover, Titel, Tasten
+        val force = if (music) 36 else null
+        val v: View = circle(a, w, wantMode, wantUser, modeCol, force)
         v.setOnClickListener { tap() }
         val root = FrameLayout(a).apply { isClickable = false; isFocusable = false }
-        val pos = if (music) 2 else OpMode.indicator.optInt("pos_$w", if (saver) 8 else 2).coerceIn(0, 8)
+        val pos = if (music) (if (Saver.musicBadgesBottom()) 8 else 2) else OpMode.indicator.optInt("pos_$w", 2).coerceIn(0, 8)
         val inset = a.dpi(if (music) 16 else if (ind("place_$w", "edge") == "edge") 8 else 28)
         val g = (when (pos % 3) { 0 -> Gravity.START; 1 -> Gravity.CENTER_HORIZONTAL; else -> Gravity.END }) or
             (when (pos / 3) { 0 -> Gravity.TOP; 1 -> Gravity.CENTER_VERTICAL; else -> Gravity.BOTTOM })
@@ -94,31 +104,35 @@ object WhoBadge {
         val top = if (!saver && pos / 3 == 0) inset + headerPx else inset
         root.addView(v, FrameLayout.LayoutParams(-2, -2, g).apply { setMargins(inset, top, inset, inset) })
         // oben: die Badge-Leisten lassen auf seiner Seite Platz (Mitte: Badges darunter)
-        val need = inset + a.dpi(sizeDp(w))
+        val need = inset + a.dpi(force ?: sizeDp(w))
         val rtl = decor.layoutDirection == View.LAYOUT_DIRECTION_RTL
-        setReserve(if (pos / 3 != 0) intArrayOf(0, 0, 0) else when (pos % 3) {
+        // Wiedergabe-Ansicht: die Leiste lässt auch unten Platz (Live-Badges unten = gleiche Zeile)
+        setReserve(if (pos / 3 != 0 && !music) intArrayOf(0, 0, 0) else when (pos % 3) {
             0 -> if (rtl) intArrayOf(0, 0, need) else intArrayOf(need, 0, 0)
             2 -> if (rtl) intArrayOf(need, 0, 0) else intArrayOf(0, 0, need)
             else -> intArrayOf(0, need, 0)
         })
-        // unten im Schoner: über die Felder (Datum, Wetter, Termine) statt darauf
-        if (saver && !music && pos / 3 == 2) root.post {
-            if (box !== root) return@post
-            val r = android.graphics.Rect()
-            if (!v.getGlobalVisibleRect(r)) return@post
-            val lift = Saver.liftFor(r)
-            if (lift > 0) (v.layoutParams as? FrameLayout.LayoutParams)?.let { it.bottomMargin += lift; v.layoutParams = it }
-        }
         decor.addView(root, FrameLayout.LayoutParams(-1, -1))
         // Ebene selbst lässt Berührungen durch, nur das Symbol nimmt sie
         root.setOnTouchListener { _, _ -> false }
         box = root
     }
 
-    private fun sizeDp(w: String) = if (small) 36 else when (ind("size_$w", "m")) { "s" -> 36; "l" -> 72; else -> 52 }
+    private fun sizeDp(w: String) = when (ind("size_$w", "m")) { "s" -> 36; "l" -> 72; else -> 52 }
 
-    private fun circle(a: MainActivity, w: String, wantMode: Boolean, wantUser: Boolean, modeCol: Int): View {
-        val s = a.dpi(sizeDp(w))
+    /** ab 3.4.9a7: Feld „who“ im Schoner-Raster füllen (dp = Größe aus saver.sizes.who); leer, wenn es nicht erscheinen soll. */
+    fun fillCell(a: MainActivity, cell: FrameLayout, dp: Int) {
+        cell.removeAllViews()
+        if (!circleMode() || Saver.musicShown || !visibleNow("saver")) return
+        val modeCol = OpMode.color?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: C.TEXT
+        val v = circle(a, "saver", wantMode(), wantUser(), modeCol, dp)
+        v.setOnClickListener { tap() }
+        cell.addView(v, FrameLayout.LayoutParams(-2, -2))
+    }
+
+    private fun circle(a: MainActivity, w: String, wantMode: Boolean, wantUser: Boolean, modeCol: Int, force: Int? = null): View {
+        val dp = force ?: sizeDp(w)
+        val s = a.dpi(dp)
         val ring = (s * 0.08f).toInt().coerceAtLeast(a.dpi(2))
         val f = FrameLayout(a)
         val bg = View(a).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL
@@ -135,13 +149,13 @@ object WhoBadge {
         } else {
             val icon = if (wantUser) (p?.icon ?: "mdi:account-outline") else OpMode.icon
             val col = if (wantUser) (p?.color?.let { runCatching { Color.parseColor(it) }.getOrNull() } ?: C.TEXT) else modeCol
-            f.addView(IconView(a, (sizeDp(w) * 0.5f).toInt(), false).apply { set(icon, col, false); gravity = Gravity.CENTER },
+            f.addView(IconView(a, (dp * 0.5f).toInt(), false).apply { set(icon, col, false); gravity = Gravity.CENTER },
                 FrameLayout.LayoutParams(inner, inner, Gravity.CENTER))
         }
         if (wantUser && wantMode) {
             val m = (s * 0.38f).toInt()
             val mini = FrameLayout(a).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(modeCol) } }
-            mini.addView(IconView(a, (sizeDp(w) * 0.22f).toInt(), false).apply { set(OpMode.icon, Color.WHITE, false); gravity = Gravity.CENTER },
+            mini.addView(IconView(a, (dp * 0.22f).toInt(), false).apply { set(OpMode.icon, Color.WHITE, false); gravity = Gravity.CENTER },
                 FrameLayout.LayoutParams(-1, -1))
             f.addView(mini, FrameLayout.LayoutParams(m, m, Gravity.END or Gravity.BOTTOM))
         }
@@ -182,10 +196,14 @@ object WhoBadge {
 
     /** Für den Schoner (nimmt alle Berührungen): liegt (x, y) auf dem Symbol? */
     fun targetAt(x: Float, y: Float): String? {
-        val v = (box?.getChildAt(0)) ?: return null
         if (ind("tap", "pick") == "none") return null
-        v.getLocationOnScreen(loc)
-        return if (x >= loc[0] && y >= loc[1] && x < loc[0] + v.width && y < loc[1] + v.height) ID else null
+        // ab 3.4.9a7: Ebene (Dashboard, Wiedergabe-Ansicht) oder Feld im Schoner-Raster
+        for (v in listOfNotNull(box?.getChildAt(0), Saver.whoView())) {
+            if (!v.isShown) continue
+            v.getLocationOnScreen(loc)
+            if (x >= loc[0] && y >= loc[1] && x < loc[0] + v.width && y < loc[1] + v.height) return ID
+        }
+        return null
     }
 
     const val ID = "who:badge"

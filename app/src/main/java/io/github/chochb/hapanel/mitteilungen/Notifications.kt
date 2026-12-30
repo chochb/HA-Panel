@@ -170,8 +170,9 @@ object Notifications {
         row.reserve = WhoBadge.reserve  // ab 3.4.9a5: Kreis oben → Leiste lässt Platz
         // ab 3.1rc2: Modus-Symbol (nicht Standard) links vorn, dann linksbündig; ohne Symbol mittig wie bisher
         // ab 3.4.9a3: Badge „Am Display“ (Modus/Benutzer) vorn; ersetzt dann das alte Modus-Symbol
-        val who = WhoBadge.rowBadge(a)
-        val mode = who == null && !WhoBadge.inRow() && saverMode() && OpMode.known && OpMode.id != "standard"
+        val who = WhoBadge.rowBadge(a, true)
+        // ab 3.4.9a7: zeigt der Schoner „Am Display“ (Badge oder Kreis im Raster), entfällt das alte Modus-Symbol
+        val mode = who == null && !WhoBadge.inSaver() && saverMode() && OpMode.known && OpMode.id != "standard"
         row.align = if (mode || who != null) -1 else 0
         if (who != null) row.addView(who)
         if (mode) row.addView(modeBadge(a))
