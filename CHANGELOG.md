@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.8b4
+
+Beta. Contains 3.4.8b3 (its actions and speech gain need integration 3.2.9b1); the new card works with integration 3.1.2 and later.
+
+### New
+
+- **Xiaomi Vacuum Map Card** (`custom:xiaomi-vacuum-map-card`, [#99](https://github.com/chochb/HA-Panel/issues/99)), stage 1: native like lovelace-xiaomi-vacuum-map-card – map from a camera or image (with crop), calibration from the camera, an entity, own 3/4 calibration points, identity or the platform, presets with conditions (e.g. one per floor), room selection with outline, icon and label, repeats (×N), start button or run immediately, service call templates of all 20 vacuum platforms of the original, pinch zoom and pan with lock and zoom buttons. Not yet: zones, points, go to, path, tiles and icons.
+
 ## 3.4.8b3
 
 Beta. Contains 3.4.8b2. The two actions and the speech gain need integration 3.2.9b1.
