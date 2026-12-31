@@ -23,3 +23,4 @@ jobs:
           keytool -genkeypair -keystore ~/.android/hapanel-signing.keystore -storepass android -keypass android \
             -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=CI"
       - run: chmod +x gradlew && ./gradlew --no-daemon testDebugUnitTest assembleDebug
+      - run: python3 tools/webrtc_assets.py debug dist

@@ -161,6 +161,9 @@
     <string name="cam_stream_compat">Tryb zgodności WebRTC</string>
     <string name="cam_stream_compat_help">Wypróbuj ten tryb, jeśli obraz jest zniekształcony. Może wymagać większej mocy obliczeniowej.</string>
     <string name="cam_stream_hls">Wideo jest wysyłane krótkimi fragmentami przez Home Assistant. Działa w prawie każdej sieci i na każdym urządzeniu, ale z kilkusekundowym opóźnieniem.</string>
+    <string name="rtc_notice">Wybór WebRTC pobierze z GitHub moduł z weryfikacją integralności.</string>
+    <string name="rtc_download">Pobieranie WebRTC…</string>
+    <string name="rtc_failed">Nie udało się załadować WebRTC. Spróbuj ponownie.</string>
     <string name="cam_stream_webrtc">Małe opóźnienie bez funkcji rozmowy.</string>
     <string name="settings_locked">Ustawienia są zablokowane na tym wyświetlaczu</string>
     <string name="settings_pin_title">Wprowadź PIN</string>

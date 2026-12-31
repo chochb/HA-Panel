@@ -73,3 +73,13 @@ Releases provide `hapanel.apk` and `hapanel.json`, which the integration downloa
 
 MIT, see [LICENSE](LICENSE). Weather photos: CC0 / public domain ([credits](weather/CREDITS.md)). Bundled wake word
 models: microWakeWord (Apache-2.0). Not affiliated with Home Assistant, Shelly or Sonoff.
+
+### Optional WebRTC engine (#98)
+
+Open a full-screen camera and tap the connection badge. Choosing either WebRTC mode
+installs the engine once per display from the matching GitHub release. HLS keeps
+playing during installation when already active. A WebRTC-only camera needs an
+explicit selection before its first download. No talkback or new permissions.
+The APK pins SHA-256 per ABI. Subsequent sessions reuse the verified private file.
+After an SDK upgrade, a saved WebRTC choice authorizes the updated module.
+For local testing before a release, see [the module build notes](docs/webrtc.md).

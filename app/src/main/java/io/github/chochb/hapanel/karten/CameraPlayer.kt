@@ -26,6 +26,7 @@ internal class CameraPlayer(
     private val main = Handler(Looper.getMainLooper())
     private var surface: Surface? = null
     private var wanted = false
+    private var selection = 0
     private var generation = 0
     private var busy = false
     private var retries = 0
@@ -41,6 +42,18 @@ internal class CameraPlayer(
 
     fun select(mode: CameraMode) {
         if (!wanted || available.select(mode) != mode) return
+        if (mode != CameraMode.HLS && !WebRtcLibrary.loaded) {
+            // Keep the existing HLS stream playing while the user installs the module.
+            val choice = ++selection
+            android.widget.Toast.makeText(view.context, I18n.s(R.string.rtc_download), android.widget.Toast.LENGTH_SHORT).show()
+            WebRtcLibrary.prepare(view.context) { ok ->
+                if (selection != choice || !wanted) return@prepare
+                if (ok) select(mode)
+                else android.widget.Toast.makeText(view.context, I18n.s(R.string.rtc_failed), android.widget.Toast.LENGTH_LONG).show()
+            }
+            return
+        }
+        selection++
         p.act.prefs.edit().putString(preferenceKey, mode.name).apply()
         if (active == mode) return
         release()
@@ -86,7 +99,29 @@ internal class CameraPlayer(
             available = CameraTransports.from(caps)
             val saved = p.act.prefs.getString(preferenceKey, null)
             val mode = available.fromPreference(saved) ?: return@request retry()
-            if (mode == CameraMode.HLS) startHls(c) else startWebRtc(c, mode)
+            when {
+                mode == CameraMode.HLS -> startHls(c)
+                saved != CameraMode.WEB_RTC.name && saved != CameraMode.COMPATIBILITY.name -> {
+                    // A WebRTC-only camera must not trigger a download without consent.
+                    busy = false
+                    onStatus("disconnected")
+                }
+                WebRtcLibrary.loaded -> startWebRtc(c, mode)
+                else -> {
+                    val token = generation
+                    WebRtcLibrary.prepare(view.context) { ok ->
+                        if (generation != token || !wanted) return@prepare
+                        when {
+                            ok -> startWebRtc(c, mode)
+                            available.hls -> startHls(c)
+                            else -> {
+                                busy = false
+                                onStatus("disconnected")
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 

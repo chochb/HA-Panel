@@ -74,3 +74,5 @@ Integration lädt. Änderungen: [CHANGELOG.md](CHANGELOG.md); je Karte: [changes
 
 MIT, siehe [LICENSE](LICENSE). Wetterfotos: CC0 / gemeinfrei ([Credits](weather/CREDITS.md)). Mitgelieferte
 Aktivwort-Modelle: microWakeWord (Apache-2.0). Keine Verbindung zu Home Assistant, Shelly oder Sonoff.
+
+Bei der ersten Auswahl von WebRTC im Verbindungsdialog lädt das Display das passende Modul von GitHub und prüft dessen SHA-256-Prüfsumme. HLS bleibt die Standardeinstellung.

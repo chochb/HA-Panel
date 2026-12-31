@@ -161,6 +161,9 @@
     <string name="cam_stream_compat">WebRTC compatibility mode</string>
     <string name="cam_stream_compat_help">Try this if the picture is distorted. It may use more processing power.</string>
     <string name="cam_stream_hls">The video is sent in short pieces through Home Assistant. It works on almost every network and device, but is a few seconds behind.</string>
+    <string name="rtc_notice">Selecting WebRTC downloads a verified module from GitHub.</string>
+    <string name="rtc_download">Downloading WebRTC…</string>
+    <string name="rtc_failed">Could not load WebRTC. Try again.</string>
     <string name="cam_stream_webrtc">Low-latency playback without talkback.</string>
     <string name="settings_locked">Settings are locked on this display</string>
     <string name="settings_pin_title">Enter PIN</string>

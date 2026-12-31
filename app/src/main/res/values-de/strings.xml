@@ -160,6 +160,9 @@
     <string name="cam_stream_compat">WebRTC-Kompatibilitätsmodus</string>
     <string name="cam_stream_compat_help">Bei verzerrtem Bild ausprobieren. Benötigt möglicherweise mehr Rechenleistung.</string>
     <string name="cam_stream_hls">Das Video kommt in kurzen Stücken über Home Assistant. Funktioniert in fast jedem Netz und auf jedem Gerät, ist aber einige Sekunden verzögert.</string>
+    <string name="rtc_notice">Bei Auswahl von WebRTC wird ein geprüftes Modul von GitHub geladen.</string>
+    <string name="rtc_download">WebRTC wird geladen…</string>
+    <string name="rtc_failed">WebRTC konnte nicht geladen werden. Bitte erneut versuchen.</string>
     <string name="cam_stream_webrtc">Geringe Verzögerung ohne Gegensprechen.</string>
     <string name="settings_locked">Einstellungen sind auf diesem Display gesperrt</string>
     <string name="settings_pin_title">PIN eingeben</string>

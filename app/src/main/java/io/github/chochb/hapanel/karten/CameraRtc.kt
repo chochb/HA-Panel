@@ -112,7 +112,9 @@ internal class CameraRtc(
         main.postDelayed(watchdog, 10000)
         if (!initialized) {
             PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions
-                .builder(context.applicationContext).createInitializationOptions())
+                .builder(context.applicationContext)
+                .setNativeLibraryLoader { WebRtcLibrary.loaded }
+                .createInitializationOptions())
             initialized = true
         }
         val gl = EglBase.create().also { egl = it }.eglBaseContext

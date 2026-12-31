@@ -313,6 +313,7 @@ object CameraFull {
         }
         if (player.available.hls) choice(CameraMode.HLS, "HLS", R.string.cam_stream_hls)
         if (player.available.webRtc) {
+            if (!WebRtcLibrary.loaded) dlg.content.addView(dlg.text(I18n.s(R.string.rtc_notice)))
             choice(CameraMode.WEB_RTC, "WebRTC", R.string.cam_stream_webrtc)
             choice(CameraMode.COMPATIBILITY, I18n.s(R.string.cam_stream_compat), R.string.cam_stream_compat_help)
         }

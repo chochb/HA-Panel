@@ -161,6 +161,9 @@
     <string name="cam_stream_compat">WebRTC-compatibiliteitsmodus</string>
     <string name="cam_stream_compat_help">Probeer dit bij vervormd beeld. Dit kan meer rekenkracht kosten.</string>
     <string name="cam_stream_hls">De video wordt in korte stukjes via Home Assistant verstuurd. Werkt op bijna elk netwerk en apparaat, maar loopt enkele seconden achter.</string>
+    <string name="rtc_notice">Bij selectie van WebRTC wordt een gecontroleerde module van GitHub gedownload.</string>
+    <string name="rtc_download">WebRTC downloaden…</string>
+    <string name="rtc_failed">Laden van WebRTC mislukt. Probeer opnieuw.</string>
     <string name="cam_stream_webrtc">Weergave met weinig vertraging zonder terugspreken.</string>
     <string name="settings_locked">Instellingen zijn vergrendeld op dit scherm</string>
     <string name="settings_pin_title">Pincode invoeren</string>
