@@ -9,6 +9,7 @@ Beta. Contains 3.4.9b1 (needs integration 3.3.0b1).
 
 ### Bug fixes
 
+- **Xiaomi Vacuum Map Card** (#99): pinch zoom works – two fingers on the map no longer count as an app gesture. Switching floors loads the new floor's map image: the camera image is reloaded whenever its picture or attributes change (not only its state) and once more three seconds after the preset changes.
 - **Covers without position:** *Open* is only disabled for an open cover that cannot be stopped. A cover with stop that was stopped partway also reports *open*, so *Open* stays usable – as in Home Assistant frontend 20261230.0. Applies to the open/close tile feature, entities rows, more-info and Bubble Card covers.
 - **Logbook card:** entries written with `logbook.log` for an entity show the name they were logged with instead of the entity name, as in Home Assistant frontend 20261230.0. Automation and script runs keep the entity name.
 

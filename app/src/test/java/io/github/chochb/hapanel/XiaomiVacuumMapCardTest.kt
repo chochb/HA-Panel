@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -135,5 +136,13 @@ class XiaomiVacuumMapCardTest {
         assertTrue(Xvmc.conditionsMet(ps[1], emptyMap()) { dg[it] })
         assertTrue(Xvmc.conditionMet(JSONObject().put("internal_variable", "mode").put("value_not", "turbo"), mapOf("mode" to "eco")) { null })
         assertEquals(setOf("vacuum.p50", "camera.p50_map", "select.p50_map"), Xvmc.watched(cfg))
+    }
+
+    @Test fun imageKeyFollowsAttributes() {
+        val a = JSONObject().put("entity_picture", "/api/camera_proxy/camera.map?token=1").put("rooms", JSONObject().put("1", "EG"))
+        val k1 = Xvmc.imageKey("/api/camera_proxy/camera.map?token=1", a)
+        assertEquals(k1, Xvmc.imageKey("/api/camera_proxy/camera.map?token=1", JSONObject(a.toString())))
+        a.put("rooms", JSONObject().put("1", "DG"))
+        assertNotEquals(k1, Xvmc.imageKey("/api/camera_proxy/camera.map?token=1", a))
     }
 }

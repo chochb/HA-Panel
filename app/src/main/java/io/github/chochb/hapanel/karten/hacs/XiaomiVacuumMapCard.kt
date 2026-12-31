@@ -13,6 +13,7 @@ import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.GestureDetector
 import android.view.Gravity
@@ -46,6 +47,9 @@ import kotlin.math.min
 object XiaomiVacuumMapCard : CardType {
     const val TYPE = "custom:xiaomi-vacuum-map-card"
     override val types = setOf(TYPE)
+    /** ab 3.4.9b2 (#99): Kamerabild höchstens so oft neu laden; nach Preset-/Etagenwechsel noch einmal nach dieser Zeit. */
+    private const val MIN_FETCH_MS = 1500L
+    private const val SWITCH_RELOAD_MS = 3000L
 
     override val specs = mapOf(
         TYPE to """
@@ -139,7 +143,12 @@ object XiaomiVacuumMapCard : CardType {
         private val presetRow = LinearLayout(ctx)
         private val warning = TextView(ctx)
         private val controls = LinearLayout(ctx)
-        private var lastImgUrl: String? = null
+        private val ui = Handler(Looper.getMainLooper())
+        private var imgKey: String? = null
+        private var lastFetch = 0L
+        private var fetchSeq = 0
+        private val reload = Runnable { loadImage() }
+        private val switchReload = Runnable { loadImage(force = true) }
 
         private fun preset() = presets.getOrElse(presetIdx) { cfg }
         private fun st(id: String) = p.state(id)
@@ -171,9 +180,10 @@ object XiaomiVacuumMapCard : CardType {
             modes = Xvmc.modes(preset(), all) { t(it) }
             locked = preset().optBoolean("map_locked", false)
             stage.resetView()
-            calibKey = null; lastImgUrl = null
+            calibKey = null; imgKey = null; lastFetch = 0L
             setMode(modes.indexOfFirst { it.supported }.coerceAtLeast(0))
             update()
+            ui.removeCallbacks(switchReload); ui.postDelayed(switchReload, SWITCH_RELOAD_MS)
         }
 
         private fun setMode(i: Int) {
@@ -197,18 +207,29 @@ object XiaomiVacuumMapCard : CardType {
             renderControls()
         }
 
-        private fun loadImage() {
+        /**
+         * Kartenbild laden. Kamera wie xvmc (`entity_picture` + `v=last_updated`): neu laden, sobald sich Bild-URL oder Attribute
+         * der Kamera ändern – last_changed allein reicht nicht, Dreame & Co. tauschen beim Etagenwechsel nur Bild und Attribute (#99).
+         * Höchstens alle [MIN_FETCH_MS] (nachgezogen), nach einem Preset-Wechsel zusätzlich nach [SWITCH_RELOAD_MS] noch einmal,
+         * weil das Bild der neuen Etage oft erst nach der Auswahl kommt.
+         */
+        private fun loadImage(force: Boolean = false) {
             val ms = preset().optJSONObject("map_source") ?: JSONObject()
             val cam = ms.optString("camera").ifEmpty { null }
-            val url = if (cam != null) st(cam)?.attrs?.optString("entity_picture")?.ifEmpty { null } else ms.optString("image").ifEmpty { null }
-            if (url == null || url == lastImgUrl && cam == null) return
-            if (url == lastImgUrl && cam != null && st(cam)?.lc == stage.camLc) return
-            lastImgUrl = url; stage.camLc = cam?.let { st(it)?.lc }
+            val camSt = cam?.let { st(it) }
+            val url = if (cam != null) camSt?.attrs?.optString("entity_picture")?.ifEmpty { null } else ms.optString("image").ifEmpty { null }
+            if (url == null) return
+            val key = if (camSt != null) Xvmc.imageKey(url, camSt.attrs) else url
+            if (!force && key == imgKey) return
+            val now = SystemClock.uptimeMillis()
+            val wait = lastFetch + MIN_FETCH_MS - now
+            if (cam != null && !force && wait > 0) { ui.removeCallbacks(reload); ui.postDelayed(reload, wait); return }
+            imgKey = key; lastFetch = now
+            val seq = ++fetchSeq
             val full = if (cam != null) url + (if (url.contains('?')) "&" else "?") + "v=${System.currentTimeMillis()}" else url
-            val h = Handler(Looper.getMainLooper())
             Images.fetch(full) { bytes ->
                 val bmp = bytes?.let { try { BitmapFactory.decodeByteArray(it, 0, it.size) } catch (e: Throwable) { null } }
-                if (bmp != null) h.post { stage.setBitmap(bmp) }
+                if (bmp != null) ui.post { if (seq == fetchSeq) stage.setBitmap(bmp) }
             }
         }
 
@@ -313,8 +334,9 @@ object XiaomiVacuumMapCard : CardType {
 
         /** Kartenfläche: Bild + Räume, Zoomen/Verschieben, Schloss und Zoom-Knöpfe (wie #map-zoomer-overlay). */
         @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
-        private inner class Stage : FrameLayout(ctx) {
-            var camLc: Double? = null
+        private inner class Stage : FrameLayout(ctx), OwnsMultiTouch {
+            /** ab 3.4.9b2 (#99): ohne Schloss gehören zwei Finger dem Pinch-Zoom, nicht den App-Gesten (die brachen ihn ab). */
+            override val ownsMultiTouch get() = !locked
             private var bmp: Bitmap? = null
             private var zoom = 1f
             private var tx = 0f

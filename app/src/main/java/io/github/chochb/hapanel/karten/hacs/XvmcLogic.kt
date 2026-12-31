@@ -265,4 +265,10 @@ internal object Xvmc {
         }
         return out
     }
+
+    /**
+     * ab 3.4.9b2 (#99): Schlüssel fürs Neuladen des Kamerabilds – Bild-URL plus alle Attribute (wie last_updated bei xvmc).
+     * Etagenwechsel ändern bei Dreame nur Bild und Attribute (Räume, Kalibrierung), last_changed bleibt gleich.
+     */
+    fun imageKey(url: String, attrs: JSONObject): String = url + "|" + attrs.toString().hashCode()
 }

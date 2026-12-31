@@ -38,12 +38,16 @@ internal fun MainActivity.setupGestures() {
 
 private val hitLoc = IntArray(2)
 
-/** Karte (Karte mit Zwei-Finger-Zoom) unter dem Punkt? */
+/** ab 3.4.9b2 (#99): Ansicht mit eigenem Zwei-Finger-Zoom – zwei Finger darauf sind keine Geste. */
+internal interface OwnsMultiTouch { val ownsMultiTouch: Boolean }
+
+/** Karte (Karte mit Zwei-Finger-Zoom, ab 3.4.9b2 auch [OwnsMultiTouch]) unter dem Punkt? */
 private fun hitMap(v: View, x: Int, y: Int): Boolean {
     if (v.visibility != View.VISIBLE) return false
     v.getLocationOnScreen(hitLoc)
     if (x < hitLoc[0] || y < hitLoc[1] || x >= hitLoc[0] + v.width || y >= hitLoc[1] + v.height) return false
     if (v is MapCardView) return true
+    if (v is OwnsMultiTouch && v.ownsMultiTouch) return true
     if (v is ViewGroup) for (i in v.childCount - 1 downTo 0) if (hitMap(v.getChildAt(i), x, y)) return true
     return false
 }
