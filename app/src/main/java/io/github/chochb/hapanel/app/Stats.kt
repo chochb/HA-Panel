@@ -55,6 +55,7 @@ object Stats {
             o.put("storage_free", r1(st.availableBytes / 1073741824.0)).put("storage_total_gb", r1(st.totalBytes / 1073741824.0))
         }
         cpuTemp()?.let { o.put("cpu_temp", it) }
+        wifiRssi(ctx)?.let { o.put("wifi_rssi", it) }   // ab 3.4.10a: Verbindungsanalyse (schwacher Empfang)
         if (android.os.Build.VERSION.SDK_INT >= 29) runCatching {
             val pm = ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
             // number, not text: the integration's stats schema only takes numbers (older ones would drop the whole message)
@@ -62,6 +63,13 @@ object Stats {
         }
         return o
     }
+
+    /** WLAN-Empfang in dBm (null: kein WLAN, z. B. LAN, oder nicht lesbar). */
+    @Suppress("DEPRECATION")
+    fun wifiRssi(ctx: Context): Int? = runCatching {
+        val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+        wm.connectionInfo?.rssi?.takeIf { it in -126..-1 }
+    }.getOrNull()
 
     private var thermalZone: File? = null
     private var thermalSearched = false

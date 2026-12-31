@@ -305,6 +305,7 @@ class MainActivity : Activity(), HaClient.Listener {
     private val screenOn = object : android.content.BroadcastReceiver() {
         override fun onReceive(c: android.content.Context?, i: Intent?) {
             Screen.screenTurnedOn()
+            screenOnAt = System.currentTimeMillis()  // ab 3.4.10a: Verbindungsanalyse der Integration (Trennung kurz nach dem Aufwachen)
             client?.probe()  // ab 3.4.2b2: halb offene Verbindung nach dem Schlaf sofort erkennen
             handler.postDelayed({ warmUp() }, 800)
         }
@@ -986,12 +987,21 @@ class MainActivity : Activity(), HaClient.Listener {
     internal var lastDrop: JSONObject? = null
     private var dropAt = 0L
     private var dropReason = ""
+    private var dropSinceOn = -1L
+    private var dropRssi = 0
+    internal var screenOnAt = 0L
 
     override fun onConnection(text: String, ok: Boolean) {
-        if (!ok && connected) { dropAt = System.currentTimeMillis(); dropReason = text.substringBefore(" – neu in") }
+        if (!ok && connected) {
+            dropAt = System.currentTimeMillis(); dropReason = text.substringBefore(" – neu in")
+            // ab 3.4.10a: Sekunden seit „Bildschirm an“ und WLAN-Empfang zum Zeitpunkt der Trennung (Verbindungsanalyse)
+            dropSinceOn = if (screenOnAt > 0) (dropAt - screenOnAt) / 1000 else -1L
+            dropRssi = Stats.wifiRssi(applicationContext) ?: 0
+        }
         if (ok && dropAt > 0) {
             lastDrop = JSONObject().put("at", java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", java.util.Locale.ROOT).format(java.util.Date(dropAt)))
                 .put("reason", dropReason).put("offline_s", (System.currentTimeMillis() - dropAt) / 1000)
+                .also { d -> if (dropSinceOn >= 0) d.put("since_on", dropSinceOn); if (dropRssi < 0) d.put("rssi", dropRssi) }
             dropAt = 0L
         }
         if (ok) {
