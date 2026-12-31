@@ -172,7 +172,16 @@ object LogbookCardType : CardType {
                 val sameDayNext = next != null && dayOf((next.optDouble("when") * 1000).toLong()) == day
                 val id = ev.optString("entity_id")
                 val st = EntityState(ev.optString("state"), p.state(id)?.attrs ?: JSONObject())
-                val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP; minimumHeight = ctx.dpi(62) }
+                // ab 3.4.9b3: Meldung höchstens 60 % der Textbreite und umbrechen, der Name kürzt mit „…“ (wie .value/.subject in
+                // ha-logbook-entry) – vorher drückte eine lange Meldung den Namen auf 0 px und schob das Chevron hinaus
+                var valueTv: TextView? = null
+                val row = object : LinearLayout(ctx) {
+                    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                        val w = MeasureSpec.getSize(widthMeasureSpec)
+                        if (w > 0) valueTv?.maxWidth = logbookValueMax(w - paddingLeft - paddingRight - ctx.dpi(16 + 20 + 32 + 8))
+                        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+                    }
+                }.apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP; minimumHeight = ctx.dpi(62) }
                 // Zeitleiste: Punkt in Zustandsfarbe, Linie zum nächsten Eintrag desselben Tages
                 val dotCol = if (st.state == "unavailable") 0 else (StateColor.stateColor(id, st) ?: if (StateColor.isActive(id, st)) C.PRIMARY else StateColor.INACTIVE)
                 val line = object : View(ctx) {
@@ -199,12 +208,12 @@ object LogbookCardType : CardType {
                 // name_detail (auto: eine Entität → none, sonst Name; area zusätzlich Bereich)
                 if (nameDetail == "none") texts.addView(StdUtil.text(ctx, 16f, C.TEXT).apply { text = stTxt })
                 else {
-                    texts.addView(StdUtil.text(ctx, 16f, C.TEXT, 500).apply { text = name })
+                    texts.addView(StdUtil.text(ctx, 16f, C.TEXT, 500).apply { text = name; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
                     secondary?.let { a -> texts.addView(StdUtil.text(ctx, 14f, C.DIM).apply { text = a; setPadding(0, ctx.dpi(8), 0, 0) }) }
                 }
                 row.addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f).apply { leftMargin = ctx.dpi(20) })
                 val right = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
-                if (nameDetail != "none") right.addView(StdUtil.text(ctx, 16f, C.TEXT).apply { text = stTxt; gravity = Gravity.END })
+                if (nameDetail != "none") right.addView(StdUtil.text(ctx, 16f, C.TEXT).apply { text = stTxt; gravity = Gravity.END; maxLines = Int.MAX_VALUE; ellipsize = null; valueTv = this })
                 right.addView(StdUtil.text(ctx, 14f, C.DIM).apply {
                     text = HaTime.timeWithSeconds(whenMs); gravity = Gravity.END; if (nameDetail != "none") setPadding(0, ctx.dpi(8), 0, 0) })
                 row.addView(right, LinearLayout.LayoutParams(WRAP, WRAP))
@@ -338,6 +347,9 @@ object DistributionCardType : CardType {
         return root
     }
 }
+
+/** ab 3.4.9b3: größte Breite der Meldung in einer Logbuch-Zeile – 60 % der Textbreite (ha-logbook-entry .value max-width). */
+internal fun logbookValueMax(textWidth: Int): Int = (textWidth.coerceAtLeast(0) * 0.6f).toInt()
 
 /** ab 3.4.9b2: Name eines Logbuch-Eintrags wie computeLogbookItem (HA-Frontend 20261230.0, #57243): ein Eintrag ohne
  *  Zustand (logbook.log mit Entität) zeigt den geloggten Namen, außer Automations-/Skript-Läufe; sonst wie bisher

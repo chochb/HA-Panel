@@ -27,4 +27,9 @@ class LogbookNameTest {
         assertEquals("Friendly", logbookName(JSONObject("""{"state": "on"}"""), "light.a", null) { "Friendly" })
         assertEquals("Shown", logbookName(JSONObject("""{"message": "hi"}"""), "light.a", "Shown") { "Friendly" })
     }
+
+    @Test fun valueTakesAtMostSixtyPercent() {
+        assertEquals(300, logbookValueMax(500))
+        assertEquals(0, logbookValueMax(-20))
+    }
 }
