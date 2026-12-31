@@ -244,6 +244,11 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     val (connCard, cBox) = card(I18n.s(R.string.settings_connection), "mdi:home-assistant")
     infoRow(cBox, "mdi:lan-connect", I18n.s(R.string.settings_status), { if (!configured) I18n.s(R.string.settings_not_configured) else if (connected) I18n.s(R.string.settings_connected) else I18n.s(R.string.settings_disconnected) })
     infoRow(cBox, "mdi:web", "Home Assistant", { prefs.getString("url", "").orEmpty().ifEmpty { "–" } }) { editUrl() }
+    if (android.os.Build.VERSION.SDK_INT >= 26) {
+        switchRow(cBox, "mdi:speaker", "Sendspin", { sendspin.enabled }, { sendspin.enable(it) })
+        infoRow(cBox, "mdi:music", "Music Assistant", { sendspin.name + " · " + sendspin.address.ifBlank { "Auto" } }) { sendspin.edit() }
+        infoRow(cBox, "mdi:lan-connect", "Sendspin · " + I18n.s(R.string.settings_status), { sendspin.status })
+    }
     infoRow(cBox, "mdi:view-dashboard-outline", I18n.s(R.string.settings_dashboard), { dashboard.ifEmpty { "–" } })
     infoRow(cBox, "mdi:ip-network-outline", I18n.s(R.string.settings_ip), { Stats.network().optString("ip").ifEmpty { "–" } })
     infoRow(cBox, "mdi:information-outline", I18n.s(R.string.settings_version), { "HA Panel ${BuildConfigLite.VERSION} · ${Hardware.modelId}" })
