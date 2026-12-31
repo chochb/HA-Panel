@@ -281,7 +281,7 @@ internal fun MainActivity.viewHeader(header: JSONObject?, badges: org.json.JSONA
         Theme.withVars(mapOf("card-text-align" to if (center) "center" else "start")) { Cards.create(c, p) } }
     val hasBadges = badges != null && badges.length() > 0
     // ab 2.27b7 (HP-079): Dynamic Badges sortieren sich in die Badge-Leiste ein; ohne Leiste wird eine angelegt
-    val dyn = Notifications.dynOnView(viewKeys, hasBadges) || WhoBadge.inRow()
+    val dyn = Notifications.dynOnView(viewKeys, hasBadges) || WhoBadge.inRow("dash")
     if (card == null && !hasBadges && !dyn) return null
     val row = layout == "responsive" && card != null && wDp >= 768
     val flow = if (hasBadges || dyn) (if (hasBadges) Badges.row(badges!!, p) else FlowRow(this))

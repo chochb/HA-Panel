@@ -48,9 +48,16 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
     private val coverSize: Int
     // ab 3.4.1b3: Live-Badges oben im Schoner – Uhr/Wetter oben und der Inhalt weichen aus wie die Felder im normalen Schoner
     private var badges: android.graphics.Rect? = null
+    // ab 3.4.10a1: Kreis „Am Display“ (Bildschirmfläche) – oben/unten wie die Badges, in der mittleren Reihe seitlich
+    private var who: android.graphics.Rect? = null
+    private var sideL = 0
+    private var sideR = 0
     private var gap = 0
     private var padTop = 0
     private var inset = 0
+    // ab 3.4.10a1 vor init deklariert (place() im init setzt sie; später deklariert hätte der Initialisierer sie wieder genullt)
+    private var bottomInset = 0
+    private var padBottom = 0
     private val avoidNow = Runnable { applyAvoid() }
     private val bar = View(a)
     private val barBg = FrameLayout(a)
@@ -201,7 +208,7 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
         val room = (minDim * (if (same) 0.15f else 0.1f)).toInt()
         padTop = pad + (if (top) room else 0)
         padBottom = pad + (if (bottom) room else 0)
-        box.setPadding(pad, maxOf(padTop, inset), pad, maxOf(padBottom, bottomInset))
+        box.setPadding(maxOf(pad, sideL), maxOf(padTop, inset), maxOf(pad, sideR), maxOf(padBottom, bottomInset))
     }
 
     /**
@@ -213,10 +220,19 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
         removeCallbacks(avoidNow); post(avoidNow)
     }
 
+    /** ab 3.4.10a1: Kreis „Am Display“ verdeckt Uhr, Wetter und Inhalt nicht (gleiches Ausweichen wie bei den Badges). */
+    fun avoidWho(r: android.graphics.Rect?) {
+        if (r == who) return
+        who = r
+        removeCallbacks(avoidNow); post(avoidNow)
+    }
+
+    private fun avoiding() = badges != null || who != null || inset != 0 || bottomInset != 0 || sideL != 0 || sideR != 0
+
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed, l, t, r, b)
         placeSource()
-        if (changed && (badges != null || inset != 0)) { removeCallbacks(avoidNow); post(avoidNow) }
+        if (changed && avoiding()) { removeCallbacks(avoidNow); post(avoidNow) }
         reportHeader()
     }
 
@@ -249,73 +265,77 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
         post { cb(hb) }
     }
 
+    /**
+     * ab 3.4.10a1: Hindernisse sind die Live-Badges und der Kreis „Am Display“. Oben: verdeckte Felder gleiten darunter, der
+     * Inhalt bekommt oben Abstand. Unten: verdeckte Felder rücken hoch, der Inhalt bekommt unten Abstand (HP-155).
+     * Mittlere Reihe (nur der Kreis): der Inhalt bekommt seitlich Abstand. Einmal verschoben bleibt der Inhalt, bis das
+     * Hindernis weg ist.
+     */
     private fun applyAvoid() {
         if (!isAttachedToWindow || width == 0) return
-        val b = badges
         val loc = IntArray(2)
         getLocationOnScreen(loc)
-        val myTop = loc[1]
-        // ab 3.4.5 (HP-155): Badges am unteren Rand – untere Uhr/Wetter rücken hoch, der Inhalt bekommt unten Abstand
-        if (b != null && b.top > myTop + height / 2) { avoidBottom(b, loc[1] + height); return }
-        if (bottomInset != 0) { bottomInset = 0; box.setPadding(box.paddingLeft, box.paddingTop, pad, padBottom) }
-        for ((k, slot) in slots) if (k.startsWith("bottom") && slot.translationY != 0f) slot.animate().translationY(0f).setDuration(260).start()
-        var limit = b?.bottom ?: Int.MIN_VALUE
+        val myLeft = loc[0]; val myTop = loc[1]; val myBottom = myTop + height
+        val tops = ArrayList<android.graphics.Rect>(); val bottoms = ArrayList<android.graphics.Rect>(); val sides = ArrayList<android.graphics.Rect>()
+        badges?.let { if (it.top > myTop + height / 2) bottoms.add(it) else tops.add(it) }
+        who?.let { val cy = it.centerY() - myTop; when { cy < height / 3 -> tops.add(it); cy > height * 2 / 3 -> bottoms.add(it); else -> sides.add(it) } }
+        val ease = android.view.animation.DecelerateInterpolator()
+        // oben
+        var limit = tops.maxOfOrNull { it.bottom } ?: Int.MIN_VALUE
+        val movedTop = ArrayList<android.graphics.Rect>()
         for ((k, slot) in slots) {
             if (!k.startsWith("top")) continue
-            var dy = 0f
-            if (b != null && slot.childCount > 0 && slot.width > 0) {
-                slot.getLocationOnScreen(loc)
-                val top = loc[1] - slot.translationY.toInt()
-                val x = loc[0] - slot.translationX.toInt()
-                if (x < b.right && x + slot.width > b.left && top < b.bottom + gap && top + slot.height > b.top) {
-                    dy = (b.bottom + gap - top).toFloat().coerceAtLeast(0f)
-                    limit = maxOf(limit, top + slot.height + dy.toInt())
-                }
-            }
-            if (Math.abs(slot.translationY - dy) >= 1f)
-                slot.animate().translationY(dy).setDuration(260).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
-        }
-        // Inhalt (Cover + Text/Tasten): nur ausweichen, wenn er verdeckt würde; einmal verschoben bleibt er bis die Badges weg sind
-        var want = 0
-        if (b != null) {
-            val c = android.graphics.Rect(); val q = android.graphics.Rect()
-            for (v in listOf(coverBox, info)) if (v.visibility == VISIBLE && v.width > 0) {
-                v.getLocationOnScreen(loc); q.set(loc[0], loc[1], loc[0] + v.width, loc[1] + v.height); c.union(q)
-            }
-            val need = limit + gap - myTop
-            val hit = !c.isEmpty && c.left < b.right && c.right > b.left && c.top < limit + gap
-            if (need > padTop && (hit || inset > 0)) want = need
-        }
-        if (want != inset) {
-            inset = want
-            box.setPadding(pad, maxOf(padTop, inset), pad, box.paddingBottom)
-        }
-    }
-
-    private var bottomInset = 0
-    private var padBottom = 0
-    private fun avoidBottom(b: android.graphics.Rect, myBottom: Int) {
-        val loc = IntArray(2)
-        var limit = b.top
-        for ((k, slot) in slots) {
-            if (k.startsWith("top")) { if (slot.translationY != 0f) slot.animate().translationY(0f).setDuration(260).start(); continue }
-            var dy = 0f
+            var dy = 0
             if (slot.childCount > 0 && slot.width > 0) {
                 slot.getLocationOnScreen(loc)
                 val top = loc[1] - slot.translationY.toInt()
                 val x = loc[0] - slot.translationX.toInt()
-                if (x < b.right && x + slot.width > b.left && top + slot.height > b.top - gap && top < b.bottom) {
-                    dy = -(top + slot.height - (b.top - gap)).toFloat().coerceAtLeast(0f)
-                    limit = minOf(limit, top + dy.toInt())
-                }
+                for (b in tops) if (x < b.right && x + slot.width > b.left && top < b.bottom + gap && top + slot.height > b.top)
+                    dy = maxOf(dy, b.bottom + gap - top)
+                if (dy > 0) { limit = maxOf(limit, top + slot.height + dy); movedTop.add(android.graphics.Rect(x, top + dy, x + slot.width, top + slot.height + dy)) }
             }
-            if (Math.abs(slot.translationY - dy) >= 1f)
-                slot.animate().translationY(dy).setDuration(260).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+            if (Math.abs(slot.translationY - dy) >= 1f) slot.animate().translationY(dy.toFloat()).setDuration(260).setInterpolator(ease).start()
         }
-        val need = myBottom - limit + gap
-        if (inset != 0) { inset = 0; box.setPadding(pad, padTop, pad, box.paddingBottom) }
-        val want = if (need > padBottom) need else 0
-        if (want != bottomInset) { bottomInset = want; box.setPadding(pad, box.paddingTop, pad, maxOf(padBottom, want)) }
+        // unten
+        var limitB = bottoms.minOfOrNull { it.top } ?: Int.MAX_VALUE
+        val movedBottom = ArrayList<android.graphics.Rect>()
+        for ((k, slot) in slots) {
+            if (!k.startsWith("bottom")) continue
+            var dy = 0
+            if (slot.childCount > 0 && slot.width > 0) {
+                slot.getLocationOnScreen(loc)
+                val top = loc[1] - slot.translationY.toInt()
+                val x = loc[0] - slot.translationX.toInt()
+                for (b in bottoms) if (x < b.right && x + slot.width > b.left && top + slot.height > b.top - gap && top < b.bottom)
+                    dy = minOf(dy, b.top - gap - (top + slot.height))
+                if (dy < 0) { limitB = minOf(limitB, top + dy); movedBottom.add(android.graphics.Rect(x, top + dy, x + slot.width, top + slot.height + dy)) }
+            }
+            if (Math.abs(slot.translationY - dy) >= 1f) slot.animate().translationY(dy.toFloat()).setDuration(260).setInterpolator(ease).start()
+        }
+        // Inhalt (Cover + Text/Tasten): nur ausweichen, wenn er verdeckt würde
+        val c = android.graphics.Rect(); val q = android.graphics.Rect()
+        for (v in listOf(coverBox, info)) if (v.visibility == VISIBLE && v.width > 0) {
+            v.getLocationOnScreen(loc); q.set(loc[0], loc[1], loc[0] + v.width, loc[1] + v.height); c.union(q)
+        }
+        fun across(list: List<android.graphics.Rect>) = !c.isEmpty && list.any { c.left < it.right && c.right > it.left }
+        var want = 0
+        if (tops.isNotEmpty()) {
+            val need = limit + gap - myTop
+            if (need > padTop && ((across(tops + movedTop) && c.top < limit + gap) || inset > 0)) want = need
+        }
+        var wantB = 0
+        if (bottoms.isNotEmpty()) {
+            val need = myBottom - limitB + gap
+            // Badges unten: wie bisher immer Abstand; der Kreis nur, wenn er den Inhalt verdecken würde
+            val hit = bottoms.any { it === badges } || (across(bottoms + movedBottom) && c.bottom > limitB - gap)
+            if (need > padBottom && (hit || bottomInset > 0)) wantB = need
+        }
+        var sl = 0; var sr = 0
+        for (b in sides) if (b.centerX() < myLeft + width / 2) sl = maxOf(sl, b.right + gap - myLeft) else sr = maxOf(sr, myLeft + width - b.left + gap)
+        if (want != inset || wantB != bottomInset || sl != sideL || sr != sideR) {
+            inset = want; bottomInset = wantB; sideL = sl; sideR = sr
+            box.setPadding(maxOf(pad, sideL), maxOf(padTop, inset), maxOf(pad, sideR), maxOf(padBottom, bottomInset))
+        }
     }
 
     /** ab 3.4.1b3: rückt der Inhalt unter die Badges und passt nicht mehr, wird das Cover kleiner statt unten abgeschnitten. */
@@ -401,7 +421,7 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
         }
         tick()
         // ab 3.4.1b3: Cover/Text können sich geändert haben – Ausweichen neu prüfen
-        if (badges != null || inset != 0) { removeCallbacks(avoidNow); post(avoidNow) }
+        if (avoiding()) { removeCallbacks(avoidNow); post(avoidNow) }
     }
 
     /** Hintergrund: ruhiger Verlauf aus der mittleren Cover-Farbe (abgedunkelt) nach fast Schwarz. */

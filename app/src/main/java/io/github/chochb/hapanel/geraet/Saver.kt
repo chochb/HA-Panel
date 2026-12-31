@@ -46,6 +46,11 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
     private var whoDp = 52
     fun whoChanged() { if (isPreview) return; val a = act ?: return; whoBox?.let { WhoBadge.fillCell(a, it, whoDp) } }
     fun whoView(): View? = whoBox?.takeIf { it.childCount > 0 }?.getChildAt(0)
+    /** ab 3.4.10a1: Feld des Kreises „Am Display“ als Index 0–8 (für die Lage „Auf dem Rand“). */
+    fun whoSlot(): Int = WHO_ORDER.indexOf(cfg.optJSONObject("positions")?.optString("who")?.takeIf { it in SLOTS } ?: "tr").coerceAtLeast(0)
+    /** ab 3.4.10a1: Größe des Kreises im Schoner (sizes.who) in dp. */
+    fun whoSizeDp(): Int = when (cfg.optJSONObject("sizes")?.optString("who")) { "s" -> 36; "l" -> 72; else -> 52 }
+    private val WHO_ORDER = listOf("tl", "tc", "tr", "ml", "c", "mr", "bl", "bc", "br")
     private var act: MainActivity? = null
     private var root: FrameLayout? = null
     private var content: View? = null
@@ -223,6 +228,10 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
     private var cellViews: List<View> = emptyList()
     /** ab 3.4.1b3: zuletzt gemeldete Badge-Fläche – für „Musik läuft“, das erst nach den Badges erscheint */
     private var lastBadges: android.graphics.Rect? = null
+    private var lastWho: android.graphics.Rect? = null
+
+    /** ab 3.4.10a1: Kreis „Am Display“ im Musikschoner (Bildschirmfläche, null = keiner) – Uhr, Wetter und Inhalt weichen aus. */
+    fun whoRect(r: android.graphics.Rect?) { lastWho = r; music?.avoidWho(r) }
 
     /**
      * ab 2.54b8: Live-Badges oben im Schoner – Felder, die sie verdecken würden, gleiten kurz darunter;
@@ -515,7 +524,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
         }
         // ab 3.4.9a7 („wie Live-Aktivitäten“): Kreis „Am Display“ als Feld der Anordnung (überdeckt nichts)
         whoBox = null
-        if (!isPreview && whoOn() && WhoBadge.circleMode()) {
+        if (!isPreview && whoOn() && WhoBadge.circleMode("saver")) {
             val wb = FrameLayout(a)
             whoDp = when (sizes.optString("who")) { "s" -> 36; "l" -> 72; else -> 52 }
             add("who", wb, small * 0.6f)
@@ -842,6 +851,7 @@ open class SaverCore internal constructor(private val isPreview: Boolean) {
                 r.addView(it, at, FrameLayout.LayoutParams(-1, -1))
                 music = it
                 it.avoid(lastBadges, a.dpi(8))
+                it.avoidWho(lastWho)
                 // ab 3.4.5 (HP-155): Live-Badges oben (Standard), unten oder unter der Uhr-/Wetterzeile
                 it.onHeader = { hb -> musicBadges(hb) }
                 content?.visibility = View.INVISIBLE

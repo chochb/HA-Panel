@@ -3,6 +3,18 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.10b1
+
+Beta. Based on 3.4.9b3, needs integration 3.3.2b1 or newer for the new settings.
+
+### Improvements
+
+- **On the display (mode and user circle):** dashboard, screensaver and music screensaver each have their own settings: show, show as (circle or badge), shows (mode, user or both), also without mode and user, position, placement, size and tap.
+- **Screensaver:** placement "In the image" keeps the circle as a field in the grid (as before); "On the edge" puts it close to the screen edge and keeps its grid field free, so nothing is covered. In the top row, other content of the same grid field starts below the circle.
+- **Music screensaver:** the circle can sit in any of the eight outer positions (the middle belongs to the cover). Clock, weather, cover and live badges make room for it instead of being covered.
+
+Support HA Panel: [GitHub Sponsors](https://github.com/sponsors/chochb) · [Buy Me a Coffee](https://buymeacoffee.com/chochb)
+
 ## 3.4.9b3
 
 Beta. Contains 3.4.9b2 (needs integration 3.3.0b1).
