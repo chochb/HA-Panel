@@ -3,6 +3,15 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.9b2
+
+Beta. Contains 3.4.9b1 (needs integration 3.3.0b1).
+
+### Bug fixes
+
+- **Covers without position:** *Open* is only disabled for an open cover that cannot be stopped. A cover with stop that was stopped partway also reports *open*, so *Open* stays usable – as in Home Assistant frontend 20261230.0. Applies to the open/close tile feature, entities rows, more-info and Bubble Card covers.
+- **Logbook card:** entries written with `logbook.log` for an entity show the name they were logged with instead of the entity name, as in Home Assistant frontend 20261230.0. Automation and script runs keep the entity name.
+
 ## 3.4.9b1
 
 **Make yourself at home** – *Users and modes on every display, a rebuilt settings page and a wiki with pictures.*

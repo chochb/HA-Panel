@@ -191,7 +191,7 @@ object LogbookCardType : CardType {
                 val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
                 // entityDisplay: primär eigener Entitätsname oder Gerät, sekundär Bereich ▸ Gerät (Gerät nur, wenn die Entität einen eigenen Namen hat)
                 val (enName, devName, areaNm) = Registry.nameParts(id)
-                val name = enName ?: devName ?: ev.optString("name").ifEmpty { p.state(id)?.let { Ha.friendly(it, id) } ?: id }
+                val name = logbookName(ev, id, enName ?: devName) { p.state(id)?.let { Ha.friendly(it, id) } ?: id }
                 val devQ = if (enName != null) devName else null
                 val secondary = when (nameDetail) { "device" -> listOfNotNull(devQ); "area" -> listOfNotNull(areaNm, devQ); else -> emptyList() }
                     .joinToString(" ▸ ").ifEmpty { null }
@@ -337,4 +337,17 @@ object DistributionCardType : CardType {
         }
         return root
     }
+}
+
+/** ab 3.4.9b2: Name eines Logbuch-Eintrags wie computeLogbookItem (HA-Frontend 20261230.0, #57243): ein Eintrag ohne
+ *  Zustand (logbook.log mit Entität) zeigt den geloggten Namen, außer Automations-/Skript-Läufe; sonst wie bisher
+ *  der Anzeigename der Entität (eigener Name oder Gerät), ersatzweise der Name aus dem Eintrag. */
+internal fun logbookName(ev: JSONObject, id: String, display: String?, friendly: () -> String): String {
+    val domain = id.substringBefore('.')
+    val msg = if (ev.has("message") && !ev.isNull("message")) ev.optString("message") else null
+    val run = (domain == "automation" || domain == "script") &&
+        (msg == null || (if (domain == "script") msg == "started" else msg == "triggered" || msg.startsWith("triggered by ")))
+    val logged = !ev.has("state") && !run
+    val own = ev.optString("name").takeIf { it.isNotEmpty() && !ev.isNull("name") }
+    return if (logged) own ?: display ?: friendly() else display ?: own ?: friendly()
 }

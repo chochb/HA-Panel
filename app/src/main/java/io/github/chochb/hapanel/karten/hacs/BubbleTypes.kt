@@ -81,7 +81,7 @@ object BubbleTypes {
             val pos = st?.attrs?.optDouble("current_position", Double.NaN) ?: Double.NaN
             val assumed = st?.attrs?.optBoolean("assumed_state") == true
             // wie bubble-card/HA: Auf gesperrt, wenn ganz offen oder öffnet; Zu gesperrt, wenn zu oder schließt
-            val canOpen = st != null && st.state != "unavailable" && (assumed || (st.state != "opening" && !(pos == 100.0 || (pos.isNaN() && st.state == "open"))))
+            val canOpen = st != null && st.state != "unavailable" && (assumed || (st.state != "opening" && !CoverState.fullyOpen(st)))
             val canClose = st != null && st.state != "unavailable" && (assumed || (st.state != "closing" && !(pos == 0.0 || (pos.isNaN() && st.state == "closed"))))
             open.isEnabled = canOpen; open.alpha = if (canOpen) 1f else 0.3f
             close.isEnabled = canClose; close.alpha = if (canClose) 1f else 0.3f

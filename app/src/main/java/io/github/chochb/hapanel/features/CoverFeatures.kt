@@ -26,7 +26,7 @@ object CoverOpenCloseFeature : FeatureType {
                 val unav = st == null || st.state == "unavailable"
                 val assumed = a().optBoolean("assumed_state")
                 val pos = if (a().has("current_position")) a().optInt("current_position") else null
-                val fullyOpen = pos?.let { it == 100 } ?: (st?.state == "open")
+                val fullyOpen = CoverState.fullyOpen(st)
                 val fullyClosed = pos?.let { it == 0 } ?: (st?.state == "closed")
                 setDisabled(g.getChildAt(0), unav || !(assumed || (!fullyOpen && st?.state != "opening")))
                 setDisabled(g.getChildAt(1), unav)
@@ -198,4 +198,15 @@ internal fun tiltSlats(a: JSONObject): FloatArray {
         out[n - 1 - i] = (0.2 + 0.8 * closedness).toFloat()
     }
     return out
+}
+
+/** ab 3.4.9b2: isFullyOpen (data/cover.ts, HA-Frontend 20261230.0): mit Position nur bei 100; ohne Position nur „open“
+ *  ohne Stopp-Funktion – ein unterwegs angehaltener Rollladen meldet auch „open“, Auf bleibt dann bedienbar. */
+object CoverState {
+    const val STOP = 8
+    fun fullyOpen(state: String?, attrs: JSONObject?): Boolean {
+        if (attrs != null && attrs.has("current_position")) return !attrs.isNull("current_position") && attrs.optDouble("current_position") == 100.0
+        return state == "open" && ((attrs?.optInt("supported_features") ?: 0) and STOP) == 0
+    }
+    fun fullyOpen(st: EntityState?): Boolean = fullyOpen(st?.state, st?.attrs)
 }

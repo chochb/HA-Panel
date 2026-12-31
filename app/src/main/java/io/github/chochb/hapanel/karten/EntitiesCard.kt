@@ -250,7 +250,7 @@ object EntitiesCard : CardType {
             val st = p.state(id); val s = st?.state
             val f = st?.attrs?.optInt("supported_features") ?: 0
             val pos = st?.attrs?.optDouble("current_position", Double.NaN) ?: Double.NaN
-            val fullyOpen = if (!pos.isNaN()) pos >= 100 else s == "open"
+            val fullyOpen = CoverState.fullyOpen(st)
             val fullyClosed = if (!pos.isNaN()) pos <= 0 else s == "closed"
             fun en(v: IconView, on: Boolean, supported: Boolean) {
                 v.visibility = if (supported) View.VISIBLE else View.INVISIBLE

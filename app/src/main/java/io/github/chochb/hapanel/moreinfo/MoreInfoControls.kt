@@ -244,7 +244,7 @@ object MoreInfoControls {
                 // HA canOpen/canClose/canStop: nicht bei Endlage bzw. gleicher Fahrtrichtung, Stopp nur während Fahrt (bzw. immer bei assumed_state)
                 val assumed = a.optBoolean("assumed_state")
                 b.isEnabled = !off && when (k) {
-                    "open" -> assumed || (s != "opening" && (posV?.let { it < 100 } ?: (s != "open")))
+                    "open" -> assumed || (s != "opening" && !CoverState.fullyOpen(s, a))
                     "close" -> assumed || (s != "closing" && (posV?.let { it > 0 } ?: (s != "closed")))
                     "open-tilt" -> assumed || (tiltV?.let { it < 100 } ?: true)
                     "close-tilt" -> assumed || (tiltV?.let { it > 0 } ?: true)

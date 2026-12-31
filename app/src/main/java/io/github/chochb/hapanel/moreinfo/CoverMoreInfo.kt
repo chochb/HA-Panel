@@ -276,7 +276,7 @@ object CoverMoreInfo {
                 k == "stop" -> true
                 mode == "tilt" && k == "open" -> assumed || tilt != openTilt
                 mode == "tilt" -> assumed || !(tilt != null && tilt in closedTilt)
-                k == "open" -> assumed || (pos != 100 && st.state != "opening")
+                k == "open" -> assumed || (!CoverState.fullyOpen(st) && st.state != "opening")
                 else -> assumed || (!(if (pos != null) pos == 0 else st.state == "closed") && st.state != "closing")
             }
             b.alpha = if (b.isEnabled) 1f else 0.5f
