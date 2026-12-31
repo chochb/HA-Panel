@@ -29,6 +29,11 @@ internal class IceQueue<T> {
     }
 }
 
+// Android WebRTC converts the MID to UTF-8 in JNI even when the m-line
+// index is present. Passing null aborts the process before Kotlin can catch it.
+internal fun candidateMid(c: JSONObject): String =
+    if (c.isNull("sdpMid")) "" else c.getString("sdpMid")
+
 internal enum class CameraMode { HLS, WEB_RTC, COMPATIBILITY }
 
 internal data class CameraTransports(val webRtc: Boolean, val hls: Boolean) {
@@ -186,7 +191,7 @@ internal class CameraRtc(
                 val c = event.optJSONObject("candidate") ?: return
                 val sdp = c.optString("candidate")
                 if (sdp.isBlank()) return // end of candidates
-                val mid = if (c.isNull("sdpMid")) null else c.getString("sdpMid")
+                val mid = candidateMid(c)
                 remote.add(IceCandidate(mid, c.optInt("sdpMLineIndex", 0), sdp))
             }
             "error" -> failed("signaling")

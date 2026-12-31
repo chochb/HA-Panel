@@ -6,6 +6,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class CameraRtcTest {
+    @Test fun missingMidUsesIndexWithoutPassingNullToJni() {
+        assertEquals("", candidateMid(JSONObject()))
+        assertEquals("", candidateMid(JSONObject().put("sdpMid", JSONObject.NULL)))
+        assertEquals("video", candidateMid(JSONObject().put("sdpMid", "video")))
+    }
+
     private fun supported(vararg names: String) = CameraTransports.from(
         JSONObject().put("frontend_stream_types", JSONArray(names.toList()))
     )
