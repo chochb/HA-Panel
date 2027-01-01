@@ -5,11 +5,11 @@ Per-card details: [changes.json](changes.json). Integration changes:
 
 ## 3.4.12b1
 
-Beta. Based on 3.4.11b3. Relay names, hiding relays and the gesture action need integration 3.3.4b1; with an older integration the new view still works with default names.
+Beta. Based on 3.4.11b3. Relay names, hiding relays, the gesture action and *When HA is down* need integration 3.3.4b1; with an older integration the new view still works with default names and the old thermostat option.
 
 ### New features
 
-- **Local controls view:** thermostat, relays and local timers now have their own view that works without Home Assistant. Switch relays directly on the display, start timers (+1 min, stop) and see what the thermostat is doing. A relay used by the thermostat shows as “controlled by the thermostat”. Open it from the settings, with the new gesture action *Local controls* (no gesture by default) or with the navigation path `__local`. If the thermostat runs with *Without HA*, the view opens on its own when the connection to Home Assistant is lost and closes again when it is back.
+- **Local controls view:** thermostat, relays and local timers now have their own view that works without Home Assistant. Switch relays directly on the display, start timers (+1 min, stop) and see what the thermostat is doing. A relay used by the thermostat shows as “controlled by the thermostat”. Open it from the settings, with the new gesture action *Local controls* (no gesture by default) or with the navigation path `__local`. With the new integration setting *When HA is down › Show local controls* (per display, not tied to the thermostat) the view opens on its own after about 2 minutes without Home Assistant and closes again when it is back. The screen is only turned on for it if you choose so; otherwise the view is there once someone wakes the display.
 
 ### Improvements
 

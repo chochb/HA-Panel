@@ -79,7 +79,7 @@ internal fun MainActivity.thermoConnection(ok: Boolean) {
         if (thermoAuto) { thermoAuto = false; thermoDialog?.dismiss() }
         if (LocalUi.auto) closeLocal()
         leaveStandalone()
-    } else if (LocalThermostat.offlineFront) handler.postDelayed(offlineFront(), OFFLINE_FRONT_MS)
+    } else if (LocalRelays.offlineLocal()) handler.postDelayed(offlineFront(), OFFLINE_FRONT_MS)
 }
 
 /** Eigenständig ohne HA (ab 2.03): Ersatz-Dashboard mit einer Ansicht „Thermostat“ statt des Dashboards. */
@@ -123,8 +123,9 @@ private var offlineRunnable: Runnable? = null
 
 private fun MainActivity.offlineFront(): Runnable = offlineRunnable ?: Runnable {
     // ab 3.4.12a1: statt des Ersatz-Dashboards die Lokale Steuerung (Thermostat, Relais, Timer)
-    if (!connected && LocalThermostat.offlineFront && localHasControls()) {
-        Screen.setOn(true, I18n.s(R.string.local_title))
+    // ab 3.4.12b1: eigene Einstellung „Bei HA-Ausfall“ (nicht mehr ans Thermostat gebunden); Bildschirm nur auf Wunsch an
+    if (!connected && LocalRelays.offlineLocal() && (LocalRelays.offlineOwn() || localHasControls())) {
+        if (LocalRelays.offlineWakes()) Screen.setOn(true, I18n.s(R.string.local_title))
         showLocal("ohne HA", auto = true)
     }
 }.also { offlineRunnable = it }

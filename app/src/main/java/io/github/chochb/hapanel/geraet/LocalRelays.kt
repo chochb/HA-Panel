@@ -13,6 +13,9 @@ internal object LocalRelays {
     @Volatile private var hidden: Set<String> = emptySet()
     @Volatile private var names: Map<String, String> = emptyMap()
     @Volatile private var icons: Map<String, String> = emptyMap()
+    // ab 3.4.12b1 (Integration ab 3.3.4b1): „Bei HA-Ausfall“ je Display, unabhängig vom Thermostat; null = ältere Integration
+    @Volatile private var offlineMode: String? = null
+    @Volatile private var offlineWake = false
 
     private fun prefs() = app?.getSharedPreferences("local", Context.MODE_PRIVATE)
 
@@ -33,7 +36,19 @@ internal object LocalRelays {
         hidden = j.optJSONArray("hidden")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet()
         names = j.optJSONObject("names")?.let { o -> o.keys().asSequence().associateWith { o.optString(it) } } ?: emptyMap()
         icons = j.optJSONObject("icons")?.let { o -> o.keys().asSequence().associateWith { o.optString(it) } } ?: emptyMap()
+        val off = j.optJSONObject("offline")
+        offlineMode = off?.optString("mode")?.ifEmpty { null }
+        offlineWake = off?.optBoolean("wake", false) ?: false
     }
+
+    /** Ohne HA die Lokale Steuerung öffnen? Eigene Einstellung, sonst (ältere Integration) der Thermostat-Schalter. */
+    fun offlineLocal(): Boolean = offlineMode?.let { it == "local" } ?: LocalThermostat.offlineFront
+
+    /** Dafür den Bildschirm einschalten? Ältere Integration: wie bisher ja. */
+    fun offlineWakes(): Boolean = if (offlineMode != null) offlineWake else true
+
+    /** Eigene Einstellung vorhanden (dann öffnet die Ansicht auch nur mit Timern). */
+    fun offlineOwn(): Boolean = offlineMode != null
 
     /** Relais, die die App selbst schalten kann (Gen2: nur die Integration per adb). */
     fun switchable(): List<Int> =

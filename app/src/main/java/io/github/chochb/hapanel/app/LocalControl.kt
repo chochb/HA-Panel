@@ -14,7 +14,7 @@ import org.json.JSONObject
  * Thermostat (wenn in HA eingeschaltet), Relais (schaltbar, nicht ausgeblendet; das Relais des Thermostats nur als
  * Anzeige) und lokale Timer. Keine Einstellung: das Zahnrad oben und „Zeitplan“ folgen der Einstellungssperre (#56),
  * Bedienen geht immer. Erreichbar über die oberste Zeile der Einstellungen, die Gestenaktion „local“, den
- * Navigationspfad __local und von selbst nach 1 Minute ohne HA (Option „Bei HA-Ausfall Lokale Steuerung zeigen“).
+ * Navigationspfad __local und von selbst ohne HA (Einstellung „Bei HA-Ausfall“ der Integration, ab 3.4.12b1 unabhängig vom Thermostat).
  */
 internal object LocalUi {
     var dialog: HaDialog? = null
