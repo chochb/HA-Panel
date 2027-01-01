@@ -3,6 +3,21 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.12b1
+
+Beta. Based on 3.4.11b3. Relay names, hiding relays and the gesture action need integration 3.3.4b1; with an older integration the new view still works with default names.
+
+### New features
+
+- **Local controls view:** thermostat, relays and local timers now have their own view that works without Home Assistant. Switch relays directly on the display, start timers (+1 min, stop) and see what the thermostat is doing. A relay used by the thermostat shows as “controlled by the thermostat”. Open it from the settings, with the new gesture action *Local controls* (no gesture by default) or with the navigation path `__local`. If the thermostat runs with *Without HA*, the view opens on its own when the connection to Home Assistant is lost and closes again when it is back.
+
+### Improvements
+
+- **Settings on the display reorganised** like the integration's config page: *Display*, *Functions* and *Device*. On large displays (XL) the list is on the left and the details on the right; on smaller displays (X2, NSPanel) a tap opens a sub-page.
+- Relay icons like in Home Assistant (electric switch), shorter gesture status.
+
+Support HA Panel: [GitHub Sponsors](https://github.com/sponsors/chochb) · [Buy Me a Coffee](https://buymeacoffee.com/chochb)
+
 ## 3.4.11b3
 
 Beta. Based on 3.4.11b2. Works with any integration.
