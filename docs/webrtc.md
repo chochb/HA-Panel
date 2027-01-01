@@ -6,6 +6,11 @@ extracts the exact Maven Central AAR, checks its pinned hash and each ABI agains
 app/src/main/assets/webrtc.properties and publishes .so and .sha256 files.
 On SDK changes, review the upstream artifact and update the catalog and pins together.
 The app trusts the pins inside the signed APK, never a remote checksum.
+It downloads from the release matching its versionName and falls back to the
+latest stable release (same file as long as the SDK pin is unchanged), so
+alphas and local builds without an own release work too. The release job
+takes the AAR from the Gradle cache and only falls back to Maven Central
+(with backoff) when it is missing.
 
 For a debug build before release, run the following from the repository root
 with a connected test display. Use the **process** ABI, e.g. armeabi-v7a on a

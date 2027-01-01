@@ -2,6 +2,7 @@
 from pathlib import Path
 import hashlib
 import sys
+import time
 import tomllib
 import urllib.request
 import zipfile
@@ -35,10 +36,27 @@ def prepare(aar, dest, apks):
             (dest / (name + ".sha256")).write_text(f"{expected}  {name}\n")
 
 
+def fetch(version, aar):
+    """Prefer the AAR Gradle already resolved (no extra Maven request), else Maven Central with backoff (429)."""
+    cache = Path.home() / ".gradle/caches/modules-2/files-2.1/io.github.webrtc-sdk/android" / version
+    cached = sorted(cache.glob(f"*/android-{version}.aar"))
+    if cached:
+        aar.write_bytes(cached[0].read_bytes())
+        return
+    url = f"https://repo.maven.apache.org/maven2/io/github/webrtc-sdk/android/{version}/android-{version}.aar"
+    for attempt in range(5):
+        try:
+            urllib.request.urlretrieve(url, aar)
+            return
+        except OSError:
+            if attempt == 4:
+                raise
+            time.sleep(30 * (attempt + 1))
+
+
 if __name__ == "__main__":
     variant, output = sys.argv[1:]
     version = tomllib.loads(Path("gradle/libs.versions.toml").read_text())["versions"]["webrtc"]
     aar = Path("app/build") / f"webrtc-{version}.aar"
-    urllib.request.urlretrieve(
-        f"https://repo.maven.apache.org/maven2/io/github/webrtc-sdk/android/{version}/android-{version}.aar", aar)
+    fetch(version, aar)
     prepare(aar, Path(output), list(Path(f"app/build/outputs/apk/{variant}").glob("*.apk")))

@@ -41,13 +41,26 @@ internal object WebRtcLibrary {
         val abi = abis.first { pins.containsKey(it) }
         val name = "webrtc-${pins.getProperty("version")}-$abi.so"
         val file = File(app.noBackupFilesDir, name)
-        return verified(file, pins.getProperty(abi)) {
-            val url = "https://github.com/chochb/HA-Panel/releases/download/v${BuildConfig.VERSION_NAME}/$name"
-            val connection = URL(url).openConnection() as HttpsURLConnection
-            connection.connectTimeout = 10000
-            connection.readTimeout = 15000
-            connection.inputStream
+        // The module is identical for every app version with the same SDK pin. Try the own release first, then the
+        // latest stable release, so alphas and local builds without an own GitHub release still find it.
+        val base = "https://github.com/chochb/HA-Panel/releases"
+        val urls = listOf("$base/download/v${BuildConfig.VERSION_NAME}/$name", "$base/latest/download/$name")
+        var error: Exception? = null
+        for (url in urls) {
+            try {
+                return verified(file, pins.getProperty(abi)) {
+                    val connection = URL(url).openConnection() as HttpsURLConnection
+                    connection.connectTimeout = 10000
+                    connection.readTimeout = 15000
+                    connection.inputStream
+                }
+            } catch (e: java.io.IOException) {
+                error = e
+            } catch (e: IllegalStateException) {
+                error = e
+            }
         }
+        throw checkNotNull(error)
     }
 
     internal fun verified(file: File, expected: String, download: () -> InputStream): File {
