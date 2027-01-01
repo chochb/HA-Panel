@@ -3,6 +3,36 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.10
+
+**Happy New Year!** – *Users and modes on every display, a connection check and the Xiaomi vacuum map.*
+
+Stable release of 3.4.9b1–3.4.10b3 plus the connection analysis. Works with integration 3.1.2 and later; users, modes, the circle on the display and the shared gesture list need integration 3.3.2 – please update both.
+
+### New features
+
+- **Users and modes on the display:** the active mode and user appear as a circle – a coloured ring with the mode's icon, the user's picture in the middle – or as a badge at the front of the badge row. Tapping opens *Mode and user* or cycles through; switching to a user with more rights asks for the PIN. The user's settings (dashboard, theme, screensaver, calendars and to-dos, voice and more) come from the integration and apply right away.
+- **Circle per place:** dashboard, screensaver and music screensaver each have their own settings (show, show as circle or badge, shows mode/user/both, position, placement, size, tap). In the screensaver *In the image* makes it a field of the layout, *On the edge* puts it close to the screen edge; in the music screensaver clock, weather, cover and live badges make room for it.
+- **End the user:** back to *No user* after the screensaver or when presence reports that nobody is there.
+- **Xiaomi Vacuum Map Card** (`custom:xiaomi-vacuum-map-card`, [#99](https://github.com/chochb/HA-Panel/issues/99)): native like lovelace-xiaomi-vacuum-map-card – map from a camera or image (with crop), calibration, presets with conditions (e.g. one per floor), room selection, zones (add, move, resize, delete), points and go to, predefined zones and points, repeats, service call templates of all 20 vacuum platforms, pinch zoom and pan with lock. Not yet: path, tiles and icons.
+- **Connection analysis:** when the connection to Home Assistant drops, the app reports how many seconds after "screen on" it happened and the Wi-Fi signal; the Wi-Fi signal is also part of the measurements every 60 s. Integration 3.3.2 uses this to tell drops after waking up and drops caused by weak Wi-Fi apart and suggests a fix as a repair.
+
+### Improvements
+
+- **Screensaver gestures from the shared gesture list:** swipes with one to three fingers and double tap, with all actions of the dashboard gestures plus the photo actions.
+- **Badge rows make room for the circle**, also scrolling ones in the header; without a title bar the circle sits at the very top.
+
+### Optimizations
+
+- **Logbook card:** as in Home Assistant, a long message takes at most 60 % of the width and wraps, the name is shortened with "…"; entries written with `logbook.log` show the name they were logged with (Home Assistant frontend 20261230.0).
+
+### Bug fixes
+
+- **Covers without position:** *Open* is only disabled for an open cover that cannot be stopped; a cover stopped partway keeps *Open* usable (Home Assistant frontend 20261230.0). Applies to the open/close tile feature, entities rows, more-info and Bubble Card covers.
+- **Logbook card:** a long message no longer squeezes the name to nothing and pushes the arrow out of the row.
+
+Support HA Panel: [GitHub Sponsors](https://github.com/sponsors/chochb) · [Buy Me a Coffee](https://buymeacoffee.com/chochb)
+
 ## 3.4.10b3
 
 Beta. Contains 3.4.10b2 (needs integration 3.3.2b1 or newer for the new settings).

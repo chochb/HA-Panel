@@ -1,6 +1,8 @@
 {
   "_info": "Verhaltensänderungen je Karte/Funktion und Release. kind: card, feature, badge, heading-badge oder app (Funktionen von HA Panel selbst); type wie im Dashboard (z. B. markdown, custom:bubble-card/pop-up). Neue Einträge oben. Neue Schlüssel ermittelt hapanel-dev zusätzlich automatisch aus Git.",
   "changes": [
+    {"version": "3.4.10", "date": "2027-01-01", "kind": "app", "type": "release", "text": "Stable release of 3.4.9b1-3.4.10b3 plus connection analysis"},
+    {"version": "3.4.10", "date": "2027-01-01", "kind": "app", "type": "connection", "text": "Connection analysis: every drop reports seconds since screen on (since_on) and the Wi-Fi signal (rssi, last_drop); stats carry wifi_rssi every 60 s (ACCESS_WIFI_STATE)."},
     {"version": "3.4.10b3", "date": "2027-01-01", "kind": "card", "type": "custom:xiaomi-vacuum-map-card", "text": "Stage 2 (#99): zones (add, move, resize, delete, size in m), points and go to (tap to set), predefined zones/points (also from entities), coordinates_rounding and coordinates_to_meters_divider. Path, tiles and icons not yet."},
     {"version": "3.4.10b2", "date": "2027-01-01", "kind": "card", "type": "custom:xiaomi-vacuum-map-card", "text": "map_locked: the lock button and zoom buttons follow the preset's map_locked from the start (locked icon, zoom hidden); before, the icon showed unlocked until the first two taps (#99)."},
     {"version": "3.4.10b1", "date": "2026-12-31", "kind": "app", "type": "who_badge", "text": "Mode/user circle: show as (circle/badge), shows (mode/user/both) and also without mode and user per place (show_/mode_/user_/always_<place>, falls back to the shared values). Screensaver \"On the edge\" in the top row: the grid field's other content starts below the circle."},
