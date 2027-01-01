@@ -43,6 +43,7 @@ class MainActivity : Activity(), HaClient.Listener {
     private val hideStatus = Runnable { status?.visibility = View.GONE }
     private val refreshIcons = Runnable { panels().forEach { it.refreshAll() } }
     internal val handler = Handler(Looper.getMainLooper())
+    internal val sendspin by lazy { PanelSendspin(this) }
     private val ticker = object : Runnable {
         override fun run() { panels().forEach { it.tick() }; handler.postDelayed(this, 30_000) }
     }
@@ -89,6 +90,8 @@ class MainActivity : Activity(), HaClient.Listener {
         AdbCtl.scheduleIfMissing(this)  // ab 3.3.5b5 (#64): nicht bei jedem Start neu stellen
         DeviceReboot.afterBoot(this)
         Screen.attach(this)
+        Voice.onChange = { sendspin.updateVoice() }  // Alpha 3.4.11a3: Sendspin nativ
+        sendspin.restart()
         SettingsLock.attach(this)
         Notifications.attach(this)  // ab 1.76 (HP-074): Ebene für Mitteilungen über dem Inhalt
         Screen.onDensity = { handler.post { recreate() } }
@@ -316,6 +319,8 @@ class MainActivity : Activity(), HaClient.Listener {
 
     override fun onDestroy() {
         if (handedOver) { super.onDestroy(); return }
+        Voice.onChange = null
+        sendspin.close()
         handler.removeCallbacks(statsTick)
         Hardware.onChange = null; Hardware.onEvent = null; Hardware.stop()
         MotionCam.onIndicator = null; MotionCam.onPermission = null; MotionCam.pause()

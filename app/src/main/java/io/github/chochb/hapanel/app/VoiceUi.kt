@@ -12,11 +12,13 @@ import java.util.UUID
 
 private var session = ""
 private var player: MediaPlayer? = null
+internal fun voicePlaybackActive() = player != null
 private var speechGain: android.media.audiofx.LoudnessEnhancer? = null
 
-private fun releasePlayer(mp: MediaPlayer) {
+private fun MainActivity.releasePlayer(mp: MediaPlayer) {
     if (player !== mp) return
     player = null
+    sendspin.updateVoice()
     runCatching { speechGain?.release() }
     speechGain = null
     runCatching { mp.release() }
@@ -323,6 +325,7 @@ private fun MainActivity.play(urls: List<String>, failed: (() -> Unit)? = null, 
     Voice.hold()
     val mp = MediaPlayer()
     player = mp
+    sendspin.updateVoice()
     var finished = false
     val next = {
         if (!finished) {
@@ -399,7 +402,7 @@ private fun MainActivity.speak(urls: List<String>, text: String?, failed: (() ->
     if (!both) handler.postDelayed({ if (!settled && gen == speakGen) { AppLog.add("Sprachassistent: Lautsprecher meldet kein Ende"); settled = true; done() } }, SPEAKER_TIMEOUT_MS)
 }
 
-private fun stopPlayer() {
+private fun MainActivity.stopPlayer() {
     speakGen++
     player?.let { runCatching { it.stop() }; releasePlayer(it) }
 }

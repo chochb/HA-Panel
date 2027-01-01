@@ -82,6 +82,8 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
         }
         // ab 2.13 (HP-095): Bluetooth-Proxy laut Integration (ab 0.54.0), danach Zustand melden
         result?.optJSONObject("bt_proxy")?.let { b -> BtProxy.configure(this, b); handler.postDelayed({ reportBtProxy() }, 1500) }
+        // ab 3.4.11b2: Sendspin-Player laut Integration (ab 3.3.3b2); ältere Integration schickt nichts → bleibt wie gespeichert
+        result?.optJSONObject("sendspin")?.let { s -> runOnUiThread { sendspin.configure(s) } }
         // HA laedt eigene Integrationen nach dem Start verzoegert: spaeter erneut versuchen
         if (!ok) handler.postDelayed({ if (client === c && connected) registerDevice(c) }, 30_000)
     }) { ev ->
@@ -149,6 +151,8 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
                 ev.optString("request_id").ifEmpty { null }?.let { rid -> c.request(JSONObject().put("type", "hapanel/device/render_result").put("request_id", rid).put("ok", true)) { _, _ -> } }
                 handler.postDelayed({ reportBtProxy() }, 1500)
             }
+            // ab 3.4.11b2: Sendspin-Player ein/aus, Kopplung, Server (Integration ab 3.3.3b2)
+            "set_sendspin" -> runOnUiThread { sendspin.configure(ev) }
             // ab 1.94 (HP-085): Sprachassistent (Integration ab 0.46.0)
             "voice_config" -> runOnUiThread { ev.optJSONObject("config")?.let { Voice.configure(it) }; VoiceTimers.resend() }
             // ab 3.2b1 (HA-Panel#48): Ton vorhören aus der Konfigseite
@@ -351,6 +355,14 @@ internal fun MainActivity.reportBtProxy(want: Boolean? = null) {
     val st = BtProxy.state().put("esphome_voice", EspVoice.state())
     want?.let { st.put("want", it) }
     c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("bt_proxy", st)) { _, _ -> }
+}
+
+/** ab 3.4.11b2: Zustand des Sendspin-Players an die Integration {status, server, token}; false = nicht gesendet. */
+internal fun MainActivity.reportSendspin(st: JSONObject): Boolean {
+    val c = client ?: return false
+    if (deviceId.isEmpty() || !registered) return false
+    c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("sendspin", st)) { _, _ -> }
+    return true
 }
 
 /** adb-Zustand an die Integration (eigene Meldung: ältere Integration lehnt „adb“ ab, ohne andere Werte zu verlieren). */

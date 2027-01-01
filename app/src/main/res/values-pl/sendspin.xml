@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ab 3.4.11b2: Sendspin-Player (eigene Datei, damit settings.xml frei bleibt) -->
+<resources>
+    <string name="sendspin_title">Odtwarzacz muzyki (Sendspin)</string>
+    <string name="sendspin_off">Wył.</string>
+    <string name="sendspin_connecting">Łączenie …</string>
+    <string name="sendspin_searching">Szukanie Music Assistant …</string>
+    <string name="sendspin_waiting">Czeka na parowanie przez %1$s</string>
+    <string name="sendspin_pairing">Parowanie z %1$s …</string>
+    <string name="sendspin_ready">Gotowy (%1$s)</string>
+    <string name="sendspin_playing">Odtwarza z %1$s</string>
+</resources>

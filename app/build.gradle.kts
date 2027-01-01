@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.chochb.hapanel"
         minSdk = 24
         targetSdk = 36
-        versionCode = 600
-        versionName = "3.4.11b1"
+        versionCode = 640
+        versionName = "3.4.11b2"
         // ab 1.94 (HP-085): Mel-Frontend fürs Aktivwort als native Bibliothek; X2/XL 32 Bit, X2i 64 Bit
         // ab 2.25: Architekturen über splits (unten); cmake baut nur diese beiden
         externalNativeBuild { cmake { cppFlags("-std=c++17"); abiFilters(*abis.toTypedArray()) } }
@@ -93,6 +93,7 @@ dependencies {
     coreLibraryDesugaring(libs.desugar)
     implementation(platform(libs.okhttpbom))
     implementation(libs.okhttp)
+    implementation("dev.glassworks:sendspin:0.3.0")  // Alpha 3.4.11a3: Sendspin nativ (MIT)
     // ab 1.94 (HP-085): Aktivwort-Modelle (microWakeWord) über LiteRT
     implementation(libs.litert)
     // ab 2.15 (HP-064): Kamera live per HLS. Der Android-Player (NuPlayer) kann die fMP4-Segmente von HA nicht lesen

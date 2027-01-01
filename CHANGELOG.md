@@ -3,6 +3,16 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.11b2
+
+Beta. Based on 3.4.11b1. The music player needs integration 3.3.3b3; with an older integration it stays off.
+
+### New features
+
+- **Display as music player (Sendspin):** the display can join Music Assistant as a Sendspin player and play in sync with your other Sendspin players. Turn it on per display in HA Panel › display › Hardware › Music player. It finds Music Assistant on its own (or use a fixed address), and pairs with the pairing token shown there – or allow it without pairing. While the voice assistant listens or replies, the music is muted and comes back afterwards. Native player (Glassworks Sendspin library, MIT), no web view: about 17 MB more memory while idle and no audio focus held. Thanks to swglitch for the idea and the first version (#108).
+
+Support HA Panel: [GitHub Sponsors](https://github.com/sponsors/chochb) · [Buy Me a Coffee](https://buymeacoffee.com/chochb)
+
 ## 3.4.11b1
 
 Beta. Based on 3.4.10. Works with any integration; the new Wi-Fi details are used by integration 3.3.3b1.

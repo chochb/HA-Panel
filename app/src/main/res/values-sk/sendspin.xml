@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ab 3.4.11b2: Sendspin-Player (eigene Datei, damit settings.xml frei bleibt) -->
+<resources>
+    <string name="sendspin_title">Hudobný prehrávač (Sendspin)</string>
+    <string name="sendspin_off">Vyp.</string>
+    <string name="sendspin_connecting">Pripája sa …</string>
+    <string name="sendspin_searching">Hľadá sa Music Assistant …</string>
+    <string name="sendspin_waiting">Čaká na spárovanie cez %1$s</string>
+    <string name="sendspin_pairing">Páruje sa s %1$s …</string>
+    <string name="sendspin_ready">Pripravený (%1$s)</string>
+    <string name="sendspin_playing">Prehráva z %1$s</string>
+</resources>
