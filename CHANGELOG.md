@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.10b2
+
+Beta. Contains 3.4.10b1 (needs integration 3.3.2b1 or newer for the new settings).
+
+### Bug fixes
+
+- **Xiaomi Vacuum Map Card** ([#99](https://github.com/chochb/HA-Panel/issues/99)): with `map_locked: true` the lock button shows the locked state right away and the zoom buttons stay hidden; before, it showed an open lock until it was tapped twice.
+
 ## 3.4.10b1
 
 Beta. Based on 3.4.9b3, needs integration 3.3.2b1 or newer for the new settings.

@@ -179,6 +179,8 @@ object XiaomiVacuumMapCard : CardType {
             presetIdx = i
             modes = Xvmc.modes(preset(), all) { t(it) }
             locked = preset().optBoolean("map_locked", false)
+            // ab 3.4.10b2 (#99): Schloss-Symbol und Zoom-Knöpfe sofort nach map_locked, nicht erst nach dem ersten Tippen
+            stage.syncOverlay()
             stage.resetView()
             calibKey = null; imgKey = null; lastFetch = 0L
             setMode(modes.indexOfFirst { it.supported }.coerceAtLeast(0))

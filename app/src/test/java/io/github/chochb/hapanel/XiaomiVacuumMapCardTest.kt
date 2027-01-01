@@ -145,4 +145,13 @@ class XiaomiVacuumMapCardTest {
         a.put("rooms", JSONObject().put("1", "DG"))
         assertNotEquals(k1, Xvmc.imageKey("/api/camera_proxy/camera.map?token=1", a))
     }
+
+    // #99 (3.4.10b2): map_locked: true zeigte das offene Schloss, bis man zweimal tippte – setPreset muss das Overlay nachziehen
+    @Test fun setPresetSyncsLockOverlay() {
+        val src = File("src/main/java/io/github/chochb/hapanel/karten/hacs/XiaomiVacuumMapCard.kt").readText()
+        val body = src.substringAfter("private fun setPreset(").substringBefore("private fun setMode(")
+        val lock = body.indexOf("locked = preset().optBoolean(\"map_locked\"")
+        assertTrue(lock >= 0)
+        assertTrue(body.indexOf("stage.syncOverlay()") > lock)
+    }
 }
