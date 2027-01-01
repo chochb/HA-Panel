@@ -852,7 +852,10 @@ class MainActivity : Activity(), HaClient.Listener {
         val frame = SwipeFrame(this) { swipe(it) }
         frame.background = Backdrop.page(frame, bgSpec)
         frame.swipeEnabled = true   // ab 2.35b4: in a sub page swiping right goes back (MainSwipe.backSwipe)
-        frame.canSwipe = { dir -> swipeTarget(dir) != null || backSwipe(dir) != null }   // ab 3.4.8b3 (#101): ohne Ziel kein Gummiband
+        frame.canSwipe = { dir -> swipeTarget(dir) != null || backSwipe(dir) != null ||
+            // ab 3.4.12b2: Einstellungen mit PIN – Wischen nach rechts auf der ersten Ansicht fragt nach der PIN (MainSwipe.dragEnd);
+            // seit 3.4.8b3 (#101) verhinderte „ohne Ziel kein Gummiband“ genau dieses Wischen
+            (dir < 0 && viewIndex == firstMain() && SettingsLock.pinNeeded(connected)) }   // ab 3.4.8b3 (#101): ohne Ziel kein Gummiband
         // vorgebaute Seite nehmen, sonst jetzt bauen; Seiten außerhalb von aktuell ± 1 freigeben
         if (navPending) { navPending = false; Debug.page(view.optString("path").ifEmpty { viewIndex.toString() }, pages[viewIndex] != null) }
         if (!settings && !view.optBoolean("subview")) lastMain = viewIndex

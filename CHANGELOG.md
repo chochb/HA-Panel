@@ -3,6 +3,16 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.12b2
+
+Beta. Based on 3.4.12b1.
+
+### Bug fixes
+
+- **Settings with a PIN could not be opened by swiping:** with *Settings on the display › With PIN*, swiping right on the first view did nothing instead of asking for the PIN (since 3.4.8b3). It asks for the PIN again.
+
+Support HA Panel: [GitHub Sponsors](https://github.com/sponsors/chochb) · [Buy Me a Coffee](https://buymeacoffee.com/chochb)
+
 ## 3.4.12b1
 
 Beta. Based on 3.4.11b3. Relay names, hiding relays, the gesture action and *When HA is down* need integration 3.3.4b1; with an older integration the new view still works with default names and the old thermostat option.
