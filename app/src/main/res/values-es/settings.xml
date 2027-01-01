@@ -266,7 +266,7 @@
     <string name="settings_card_light" formatted="false">"Brillo"</string>
     <string name="settings_saver_now" formatted="false">"Salvapantallas ahora"</string>
     <string name="settings_notif_count" formatted="false">"%1$d abiertas"</string>
-    <string name="settings_gesture_count" formatted="false">"%1$d gestos · %2$d botones"</string>
+    <string name="settings_gesture_count" formatted="false">"%1$d gestos"</string>
     <string name="settings_stays_on" formatted="false">"Siempre encendido"</string>
     <string name="settings_off_after" formatted="false">"Apagado tras %1$s"</string>
 </resources>

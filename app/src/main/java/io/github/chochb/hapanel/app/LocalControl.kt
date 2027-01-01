@@ -120,7 +120,9 @@ internal fun MainActivity.showLocal(why: String, auto: Boolean = false) {
                 refreshers += {
                     val on = Hardware.relay(i) == true
                     sw.checked = on
-                    sub.text = I18n.s(R.string.local_relay_n, i + 1) + " · " + I18n.s(if (on) R.string.local_on else R.string.local_off)
+                    val state = I18n.s(if (on) R.string.local_on else R.string.local_off)
+                    val nr = I18n.s(R.string.local_relay_n, i + 1)
+                    sub.text = if (name.text.toString() == nr) state else "$nr · $state"
                     ic.set(LocalRelays.icon(i, on), if (on) (Theme.parse("var(--state-switch-on-color, var(--amber-color, #ffc107))") ?: 0xFFFFC107.toInt()) else C.DIM, false)
                 }
             }
@@ -133,7 +135,7 @@ internal fun MainActivity.showLocal(why: String, auto: Boolean = false) {
     val (timerCard, tBox) = card(I18n.s(R.string.local_timer), "mdi:timer-outline", (Theme.parse("var(--amber-color, #ffc107)") ?: 0xFFFFC107.toInt()))
     val runList = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
     tBox.addView(runList, LinearLayout.LayoutParams(MATCH, WRAP))
-    val chips = FlowRow(ctx, dpi(8))
+    val chips = ChipFlow(ctx, dpi(8))
     for (m in listOf(1, 3, 5, 10, 15, 30)) chips.addView(textButton("$m min") { VoiceTimers.startLocal(m * 60); refreshers.forEach { it() } })
     chips.addView(textButton(I18n.s(R.string.local_custom)) { VoiceTimers.pickLocalOnly() })
     tBox.addView(chips, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dpi(8) })
@@ -201,7 +203,7 @@ internal fun MainActivity.showLocal(why: String, auto: Boolean = false) {
 }
 
 /** Einfache umbrechende Zeile (Schnellstart-Knöpfe). */
-internal class FlowRow(ctx: android.content.Context, private val gapPx: Int) : android.view.ViewGroup(ctx) {
+private class ChipFlow(ctx: android.content.Context, private val gapPx: Int) : android.view.ViewGroup(ctx) {
     override fun onMeasure(wSpec: Int, hSpec: Int) {
         val maxW = MeasureSpec.getSize(wSpec)
         var x = 0; var y = 0; var rowH = 0

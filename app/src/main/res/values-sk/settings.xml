@@ -266,7 +266,7 @@
     <string name="settings_card_light" formatted="false">"Jas"</string>
     <string name="settings_saver_now" formatted="false">"Šetrič teraz"</string>
     <string name="settings_notif_count" formatted="false">"%1$d otvorené"</string>
-    <string name="settings_gesture_count" formatted="false">"%1$d gest · %2$d tlačidiel"</string>
+    <string name="settings_gesture_count" formatted="false">"%1$d gest"</string>
     <string name="settings_stays_on" formatted="false">"Zostáva zapnutý"</string>
     <string name="settings_off_after" formatted="false">"Vyp. po %1$s"</string>
 </resources>

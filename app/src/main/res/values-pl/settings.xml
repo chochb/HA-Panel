@@ -266,7 +266,7 @@
     <string name="settings_card_light" formatted="false">"Jasność"</string>
     <string name="settings_saver_now" formatted="false">"Wygaszacz teraz"</string>
     <string name="settings_notif_count" formatted="false">"%1$d otwarte"</string>
-    <string name="settings_gesture_count" formatted="false">"%1$d gestów · %2$d przycisków"</string>
+    <string name="settings_gesture_count" formatted="false">"%1$d gestów"</string>
     <string name="settings_stays_on" formatted="false">"Pozostaje włączony"</string>
     <string name="settings_off_after" formatted="false">"Wył. po %1$s"</string>
 </resources>

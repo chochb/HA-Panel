@@ -266,7 +266,7 @@
     <string name="settings_card_light" formatted="false">"Helligkeit"</string>
     <string name="settings_saver_now" formatted="false">"Bildschirmschoner jetzt"</string>
     <string name="settings_notif_count" formatted="false">"%1$d offen"</string>
-    <string name="settings_gesture_count" formatted="false">"%1$d Gesten · %2$d Tasten"</string>
+    <string name="settings_gesture_count" formatted="false">"%1$d Gesten"</string>
     <string name="settings_stays_on" formatted="false">"Bleibt an"</string>
     <string name="settings_off_after" formatted="false">"Aus nach %1$s"</string>
 </resources>

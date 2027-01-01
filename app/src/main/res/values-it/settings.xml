@@ -266,7 +266,7 @@
     <string name="settings_card_light" formatted="false">"Luminosità"</string>
     <string name="settings_saver_now" formatted="false">"Salvaschermo ora"</string>
     <string name="settings_notif_count" formatted="false">"%1$d aperte"</string>
-    <string name="settings_gesture_count" formatted="false">"%1$d gesti · %2$d tasti"</string>
+    <string name="settings_gesture_count" formatted="false">"%1$d gesti"</string>
     <string name="settings_stays_on" formatted="false">"Resta acceso"</string>
     <string name="settings_off_after" formatted="false">"Spento dopo %1$s"</string>
 </resources>

@@ -266,7 +266,7 @@
     <string name="settings_card_light" formatted="false">"Brightness"</string>
     <string name="settings_saver_now" formatted="false">"Screensaver now"</string>
     <string name="settings_notif_count" formatted="false">"%1$d open"</string>
-    <string name="settings_gesture_count" formatted="false">"%1$d gestures · %2$d buttons"</string>
+    <string name="settings_gesture_count" formatted="false">"%1$d gestures"</string>
     <string name="settings_stays_on" formatted="false">"Stays on"</string>
     <string name="settings_off_after" formatted="false">"Off after %1$s"</string>
 </resources>

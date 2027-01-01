@@ -44,5 +44,5 @@ internal object LocalRelays {
     fun shown(): List<Int> = switchable().filter { LocalThermostat.ownsRelay(it) || "relay_${it + 1}" !in hidden }
 
     fun name(i: Int): String = names["relay_${i + 1}"]?.ifEmpty { null } ?: I18n.s(R.string.local_relay_n, i + 1)
-    fun icon(i: Int, on: Boolean): String = icons["relay_${i + 1}"]?.ifEmpty { null } ?: if (on) "mdi:toggle-switch-variant" else "mdi:toggle-switch-variant-off"
+    fun icon(i: Int, on: Boolean): String = icons["relay_${i + 1}"]?.ifEmpty { null } ?: if (on) "mdi:electric-switch-closed" else "mdi:electric-switch"
 }

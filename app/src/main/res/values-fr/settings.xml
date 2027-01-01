@@ -266,7 +266,7 @@
     <string name="settings_card_light" formatted="false">"Luminosité"</string>
     <string name="settings_saver_now" formatted="false">"Économiseur maintenant"</string>
     <string name="settings_notif_count" formatted="false">"%1$d ouvertes"</string>
-    <string name="settings_gesture_count" formatted="false">"%1$d gestes · %2$d boutons"</string>
+    <string name="settings_gesture_count" formatted="false">"%1$d gestes"</string>
     <string name="settings_stays_on" formatted="false">"Reste allumé"</string>
     <string name="settings_off_after" formatted="false">"Éteint après %1$s"</string>
 </resources>
