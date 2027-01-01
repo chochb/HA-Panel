@@ -3,6 +3,16 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.11b1
+
+Beta. Based on 3.4.10. Works with any integration; the new Wi-Fi details are used by integration 3.3.3b1.
+
+### Improvements
+
+- **Connection analysis, Wi-Fi details:** with every connection drop the app also reports the Wi-Fi band (2.4/5/6 GHz), the link speed and a short code of the access point before and after the drop. The code is a hash – the access point's address never leaves the display. A different access point after the drop means the display roamed. Reading only, no Wi-Fi setting is changed.
+
+Support HA Panel: [GitHub Sponsors](https://github.com/sponsors/chochb) · [Buy Me a Coffee](https://buymeacoffee.com/chochb)
+
 ## 3.4.10
 
 **Happy New Year!** – *Users and modes on every display, a connection check and the Xiaomi vacuum map.*

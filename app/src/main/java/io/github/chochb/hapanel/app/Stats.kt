@@ -71,6 +71,25 @@ object Stats {
         wm.connectionInfo?.rssi?.takeIf { it in -126..-1 }
     }.getOrNull()
 
+    /**
+     * WLAN-Details für die Verbindungsanalyse (ab 3.4.11): Band in GHz, Verbindungsgeschwindigkeit in Mbit/s und eine
+     * kurze Kennung des Access Points (Hash der BSSID – die MAC selbst verlässt das Display nicht). null ohne WLAN.
+     */
+    @Suppress("DEPRECATION")
+    fun wifiDetails(ctx: Context): JSONObject? = runCatching {
+        val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+        val info = wm.connectionInfo ?: return@runCatching null
+        if (info.networkId == -1 && info.rssi <= -127) return@runCatching null
+        val o = JSONObject()
+        info.frequency.takeIf { it > 0 }?.let { f -> o.put("band", if (f >= 5900) 6 else if (f >= 4900) 5 else 2.4) }
+        info.linkSpeed.takeIf { it > 0 }?.let { o.put("link_mbps", it) }
+        info.bssid?.takeIf { it != "02:00:00:00:00:00" && it.isNotEmpty() }?.let { b ->
+            val h = java.security.MessageDigest.getInstance("SHA-256").digest(b.lowercase().toByteArray())
+            o.put("ap", h.take(3).joinToString("") { "%02x".format(it) })
+        }
+        o.takeIf { it.length() > 0 }
+    }.getOrNull()
+
     private var thermalZone: File? = null
     private var thermalSearched = false
 

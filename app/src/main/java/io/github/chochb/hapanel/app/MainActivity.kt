@@ -989,6 +989,7 @@ class MainActivity : Activity(), HaClient.Listener {
     private var dropReason = ""
     private var dropSinceOn = -1L
     private var dropRssi = 0
+    private var dropWifi: JSONObject? = null
     internal var screenOnAt = 0L
 
     override fun onConnection(text: String, ok: Boolean) {
@@ -997,11 +998,17 @@ class MainActivity : Activity(), HaClient.Listener {
             // ab 3.4.10a: Sekunden seit „Bildschirm an“ und WLAN-Empfang zum Zeitpunkt der Trennung (Verbindungsanalyse)
             dropSinceOn = if (screenOnAt > 0) (dropAt - screenOnAt) / 1000 else -1L
             dropRssi = Stats.wifiRssi(applicationContext) ?: 0
+            dropWifi = Stats.wifiDetails(applicationContext)   // ab 3.4.11: Band, Geschwindigkeit, Access Point
         }
         if (ok && dropAt > 0) {
             lastDrop = JSONObject().put("at", java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", java.util.Locale.ROOT).format(java.util.Date(dropAt)))
                 .put("reason", dropReason).put("offline_s", (System.currentTimeMillis() - dropAt) / 1000)
                 .also { d -> if (dropSinceOn >= 0) d.put("since_on", dropSinceOn); if (dropRssi < 0) d.put("rssi", dropRssi) }
+                .also { d ->
+                    // ab 3.4.11: WLAN beim Abbruch und danach – anderer Access Point = Roaming während des Abbruchs
+                    dropWifi?.let { w -> w.optDouble("band").takeIf { !it.isNaN() }?.let { d.put("band", it) }; w.optInt("link_mbps").takeIf { it > 0 }?.let { d.put("link_mbps", it) }; w.optString("ap").takeIf { it.isNotEmpty() }?.let { d.put("ap", it) } }
+                    Stats.wifiDetails(applicationContext)?.optString("ap")?.takeIf { it.isNotEmpty() }?.let { d.put("ap_after", it) }
+                }
             dropAt = 0L
         }
         if (ok) {

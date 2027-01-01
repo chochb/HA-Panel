@@ -1,0 +1,964 @@
+kotlin version: 2.2.10
+error message: org.jetbrains.kotlin.codegen.CompilationException: Back-end (JVM) Internal error: Couldn't transform method node:
+chart (Landroid/graphics/Canvas;)V:
+    // annotable parameter count: 1 (visible)
+    // annotable parameter count: 1 (invisible)
+   L0
+    LINENUMBER 175 L0
+    INVOKESTATIC java/lang/System.currentTimeMillis ()J
+    LSTORE 2
+   L1
+    ALOAD 0
+    INVOKESPECIAL io/github/chochb/hapanel/HistoryChart.start ()J
+    LSTORE 4
+   L2
+    LINENUMBER 176 L2
+    LDC 1.7976931348623157E308
+    DSTORE 6
+   L3
+    LDC -1.7976931348623157E308
+    DSTORE 8
+   L4
+    LINENUMBER 177 L4
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.pts : Ljava/util/ArrayList;
+    INVOKEVIRTUAL java/util/ArrayList.iterator ()Ljava/util/Iterator;
+    ASTORE 11
+   L5
+    ALOAD 11
+    LDC "iterator(...)"
+    INVOKESTATIC kotlin/jvm/internal/Intrinsics.checkNotNullExpressionValue (Ljava/lang/Object;Ljava/lang/String;)V
+    ALOAD 11
+   L6
+    CHECKCAST java/util/Iterator
+    ASTORE 10
+   L7
+   L8
+    ALOAD 10
+    INVOKEINTERFACE java/util/Iterator.hasNext ()Z (itf)
+    IFEQ L9
+    ALOAD 10
+    INVOKEINTERFACE java/util/Iterator.next ()Ljava/lang/Object; (itf)
+    ASTORE 12
+   L10
+    ALOAD 12
+    LDC "next(...)"
+    INVOKESTATIC kotlin/jvm/internal/Intrinsics.checkNotNullExpressionValue (Ljava/lang/Object;Ljava/lang/String;)V
+    ALOAD 12
+   L11
+    CHECKCAST [D
+    ASTORE 11
+   L12
+    ALOAD 11
+    ARRAYLENGTH
+    ICONST_2
+    IF_ICMPLE L13
+    ALOAD 11
+    ICONST_2
+    DALOAD
+    GOTO L14
+   L13
+    ALOAD 11
+    ICONST_1
+    DALOAD
+   L14
+    DSTORE 12
+   L15
+    ALOAD 11
+    ARRAYLENGTH
+    ICONST_3
+    IF_ICMPLE L16
+    ALOAD 11
+    ICONST_3
+    DALOAD
+    GOTO L17
+   L16
+    ALOAD 11
+    ICONST_1
+    DALOAD
+   L17
+    DSTORE 14
+   L18
+    NOP
+   L19
+    DLOAD 6
+    DLOAD 12
+    INVOKESTATIC java/lang/Math.min (DD)D
+    NOP
+    GOTO L20
+   L20
+    LINENUMBER 177 L20
+    DSTORE 6
+    NOP
+   L21
+    DLOAD 8
+    DLOAD 14
+    INVOKESTATIC java/lang/Math.max (DD)D
+    NOP
+    GOTO L22
+   L22
+    LINENUMBER 177 L22
+    DSTORE 8
+   L23
+    GOTO L8
+   L9
+   L24
+    LINENUMBER 178 L24
+    DLOAD 6
+    DLOAD 8
+    DCMPG
+    IFNE L25
+    ICONST_1
+    GOTO L26
+   L25
+    ICONST_0
+   L26
+    IFEQ L27
+    DLOAD 6
+    ICONST_1
+    I2D
+    DSUB
+    DSTORE 6
+    DLOAD 8
+    ICONST_1
+    I2D
+    DADD
+    DSTORE 8
+   L27
+    LINENUMBER 179 L27
+    GETSTATIC io/github/chochb/hapanel/ChartAxis.INSTANCE : Lio/github/chochb/hapanel/ChartAxis;
+    DLOAD 8
+    DLOAD 6
+    DSUB
+    ICONST_0
+    ICONST_2
+    ACONST_NULL
+    INVOKESTATIC io/github/chochb/hapanel/ChartAxis.step$default (Lio/github/chochb/hapanel/ChartAxis;DIILjava/lang/Object;)D
+    DSTORE 10
+   L28
+    LINENUMBER 180 L28
+    NOP
+   L29
+    DLOAD 6
+    DLOAD 10
+    DDIV
+    INVOKESTATIC java/lang/Math.floor (D)D
+    NOP
+    GOTO L30
+   L30
+    LINENUMBER 180 L30
+    DLOAD 10
+    DMUL
+    DSTORE 12
+   L31
+    NOP
+   L32
+    DLOAD 8
+    DLOAD 10
+    DDIV
+    INVOKESTATIC java/lang/Math.ceil (D)D
+    NOP
+    GOTO L33
+   L33
+    LINENUMBER 180 L33
+    DLOAD 10
+    DMUL
+    DSTORE 14
+   L34
+    LINENUMBER 182 L34
+    FCONST_0
+    FSTORE 16
+   L35
+    LINENUMBER 183 L35
+    DLOAD 12
+    DSTORE 17
+   L36
+   L37
+   L38
+    LINENUMBER 184 L38
+    DLOAD 17
+    DLOAD 14
+    DLOAD 10
+    ICONST_2
+    I2D
+    DDIV
+    DADD
+    DCMPG
+    IFGT L39
+    NOP
+   L40
+    FLOAD 16
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.text : Landroid/graphics/Paint;
+    ALOAD 0
+    DLOAD 17
+    DLOAD 10
+    INVOKESPECIAL io/github/chochb/hapanel/HistoryChart.fmt (DD)Ljava/lang/String;
+    NOP
+   L41
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.unit : Ljava/lang/String;
+    CHECKCAST java/lang/CharSequence
+    INVOKEINTERFACE java/lang/CharSequence.length ()I (itf)
+    IFLE L42
+    ICONST_1
+    GOTO L43
+   L42
+    ICONST_0
+   L43
+    NOP
+    GOTO L44
+   L44
+    LINENUMBER 184 L44
+    IFEQ L45
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.unit : Ljava/lang/String;
+    INVOKEDYNAMIC makeConcatWithConstants(Ljava/lang/String;)Ljava/lang/String; [
+      // handle kind 0x6 : INVOKESTATIC
+      java/lang/invoke/StringConcatFactory.makeConcatWithConstants(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/invoke/CallSite;
+      // arguments:
+      " \u0001"
+    ]
+    GOTO L46
+   L45
+    LDC ""
+   L46
+    INVOKEDYNAMIC makeConcatWithConstants(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String; [
+      // handle kind 0x6 : INVOKESTATIC
+      java/lang/invoke/StringConcatFactory.makeConcatWithConstants(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/invoke/CallSite;
+      // arguments:
+      "\u0001\u0001"
+    ]
+    INVOKEVIRTUAL android/graphics/Paint.measureText (Ljava/lang/String;)F
+    INVOKESTATIC java/lang/Math.max (FF)F
+    NOP
+    GOTO L47
+   L47
+    LINENUMBER 184 L47
+    FSTORE 16
+    DLOAD 17
+    DLOAD 10
+    DADD
+    DSTORE 17
+    GOTO L37
+   L39
+   L48
+    LINENUMBER 185 L48
+    FLOAD 16
+    BIPUSH 8
+    I2F
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.dp : F
+    FMUL
+    FADD
+    FSTORE 19
+   L49
+    ALOAD 0
+    INVOKEVIRTUAL io/github/chochb/hapanel/HistoryChart.getWidth ()I
+    I2F
+    ICONST_4
+    I2F
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.dp : F
+    FMUL
+    FSUB
+    FSTORE 20
+   L50
+    BIPUSH 8
+    I2F
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.dp : F
+    FMUL
+    FSTORE 21
+   L51
+    ALOAD 0
+    INVOKEVIRTUAL io/github/chochb/hapanel/HistoryChart.getHeight ()I
+    I2F
+    BIPUSH 24
+    I2F
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.dp : F
+    FMUL
+    FSUB
+    FSTORE 22
+   L52
+    LINENUMBER 188 L52
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.grid : Landroid/graphics/Paint;
+    GETSTATIC io/github/chochb/hapanel/Theme.INSTANCE : Lio/github/chochb/hapanel/Theme;
+    LDC "divider-color"
+    GETSTATIC io/github/chochb/hapanel/HaUi.INSTANCE : Lio/github/chochb/hapanel/HaUi;
+    GETSTATIC io/github/chochb/hapanel/C.INSTANCE : Lio/github/chochb/hapanel/C;
+    INVOKEVIRTUAL io/github/chochb/hapanel/C.getDIM ()I
+    LDC 0.3
+    INVOKEVIRTUAL io/github/chochb/hapanel/HaUi.alpha (IF)I
+    INVOKEVIRTUAL io/github/chochb/hapanel/Theme.color (Ljava/lang/String;I)I
+    INVOKEVIRTUAL android/graphics/Paint.setColor (I)V
+   L53
+    LINENUMBER 189 L53
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.text : Landroid/graphics/Paint;
+    GETSTATIC io/github/chochb/hapanel/C.INSTANCE : Lio/github/chochb/hapanel/C;
+    INVOKEVIRTUAL io/github/chochb/hapanel/C.getDIM ()I
+    INVOKEVIRTUAL android/graphics/Paint.setColor (I)V
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.text : Landroid/graphics/Paint;
+    GETSTATIC android/graphics/Paint$Align.RIGHT : Landroid/graphics/Paint$Align;
+    INVOKEVIRTUAL android/graphics/Paint.setTextAlign (Landroid/graphics/Paint$Align;)V
+   L54
+    LINENUMBER 190 L54
+    DLOAD 12
+    DSTORE 17
+   L55
+   L56
+    LINENUMBER 191 L56
+    DLOAD 17
+    DLOAD 14
+    DLOAD 10
+    ICONST_2
+    I2D
+    DDIV
+    DADD
+    DCMPG
+    IFGT L57
+   L58
+    LINENUMBER 192 L58
+    FLOAD 22
+    DLOAD 12
+    DLOAD 14
+    FLOAD 21
+    DLOAD 17
+    INVOKESTATIC io/github/chochb/hapanel/HistoryChart.chart$Y (FDDFD)F
+    FSTORE 23
+   L59
+    LINENUMBER 193 L59
+    ALOAD 1
+    FLOAD 19
+    FLOAD 23
+    FLOAD 20
+    FLOAD 23
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.grid : Landroid/graphics/Paint;
+    INVOKEVIRTUAL android/graphics/Canvas.drawLine (FFFFLandroid/graphics/Paint;)V
+   L60
+    LINENUMBER 194 L60
+    ALOAD 1
+    ALOAD 0
+    DLOAD 17
+    DLOAD 10
+    INVOKESPECIAL io/github/chochb/hapanel/HistoryChart.fmt (DD)Ljava/lang/String;
+    NOP
+   L61
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.unit : Ljava/lang/String;
+    CHECKCAST java/lang/CharSequence
+    INVOKEINTERFACE java/lang/CharSequence.length ()I (itf)
+    IFLE L62
+    ICONST_1
+    GOTO L63
+   L62
+    ICONST_0
+   L63
+    NOP
+    GOTO L64
+   L64
+    LINENUMBER 194 L64
+    IFEQ L65
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.unit : Ljava/lang/String;
+    INVOKEDYNAMIC makeConcatWithConstants(Ljava/lang/String;)Ljava/lang/String; [
+      // handle kind 0x6 : INVOKESTATIC
+      java/lang/invoke/StringConcatFactory.makeConcatWithConstants(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/invoke/CallSite;
+      // arguments:
+      " \u0001"
+    ]
+    GOTO L66
+   L65
+    LDC ""
+   L66
+    INVOKEDYNAMIC makeConcatWithConstants(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String; [
+      // handle kind 0x6 : INVOKESTATIC
+      java/lang/invoke/StringConcatFactory.makeConcatWithConstants(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/invoke/CallSite;
+      // arguments:
+      "\u0001\u0001"
+    ]
+    FLOAD 19
+    BIPUSH 6
+    I2F
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.dp : F
+    FMUL
+    FSUB
+    FLOAD 23
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.text : Landroid/graphics/Paint;
+    INVOKEVIRTUAL android/graphics/Paint.getTextSize ()F
+    ICONST_3
+    I2F
+    FDIV
+    FADD
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.text : Landroid/graphics/Paint;
+    INVOKEVIRTUAL android/graphics/Canvas.drawText (Ljava/lang/String;FFLandroid/graphics/Paint;)V
+   L67
+    LINENUMBER 195 L67
+    DLOAD 17
+    DLOAD 10
+    DADD
+    DSTORE 17
+   L68
+    GOTO L55
+   L57
+   L69
+    LINENUMBER 197 L69
+    ALOAD 0
+    ALOAD 1
+    FLOAD 19
+    FLOAD 20
+    ALOAD 0
+    INVOKEVIRTUAL io/github/chochb/hapanel/HistoryChart.getHeight ()I
+    I2F
+    BIPUSH 6
+    I2F
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.dp : F
+    FMUL
+    FSUB
+    LLOAD 4
+    LLOAD 2
+    INVOKESPECIAL io/github/chochb/hapanel/HistoryChart.xAxis (Landroid/graphics/Canvas;FFFJJ)V
+   L70
+    LINENUMBER 198 L70
+    GETSTATIC io/github/chochb/hapanel/Theme.INSTANCE : Lio/github/chochb/hapanel/Theme;
+    LDC "graph-color-1"
+    LDC -12424752
+    INVOKEVIRTUAL io/github/chochb/hapanel/Theme.color (Ljava/lang/String;I)I
+    ISTORE 23
+   L71
+    LINENUMBER 199 L71
+    ALOAD 1
+    INVOKEVIRTUAL android/graphics/Canvas.save ()I
+    POP
+    ALOAD 1
+    FLOAD 19
+    FCONST_0
+    FLOAD 20
+    ALOAD 0
+    INVOKEVIRTUAL io/github/chochb/hapanel/HistoryChart.getHeight ()I
+    I2F
+    INVOKEVIRTUAL android/graphics/Canvas.clipRect (FFFF)Z
+    POP
+   L72
+    LINENUMBER 200 L72
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.mode : Lio/github/chochb/hapanel/HistoryChart$Mode;
+    GETSTATIC io/github/chochb/hapanel/HistoryChart$Mode.STATS : Lio/github/chochb/hapanel/HistoryChart$Mode;
+    IF_ACMPNE L73
+    NOP
+   L74
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.pts : Ljava/util/ArrayList;
+    CHECKCAST java/util/Collection
+    INVOKEINTERFACE java/util/Collection.isEmpty ()Z (itf)
+    IFNE L75
+    ICONST_1
+    GOTO L76
+   L75
+    ICONST_0
+   L76
+    NOP
+    GOTO L77
+   L77
+    LINENUMBER 200 L77
+    IFEQ L73
+   L78
+    LINENUMBER 202 L78
+    NEW android/graphics/Path
+    DUP
+    INVOKESPECIAL android/graphics/Path.<init> ()V
+    ASTORE 24
+   L79
+    LINENUMBER 203 L79
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.pts : Ljava/util/ArrayList;
+    CHECKCAST java/lang/Iterable
+    ASTORE 25
+    NOP
+   L80
+    ICONST_0
+    ISTORE 26
+   L81
+    LINENUMBER 267 L81
+    ICONST_0
+    ISTORE 27
+   L82
+    LINENUMBER 268 L82
+    ALOAD 25
+    INVOKEINTERFACE java/lang/Iterable.iterator ()Ljava/util/Iterator; (itf)
+    ASTORE 28
+   L83
+    ALOAD 28
+    INVOKEINTERFACE java/util/Iterator.hasNext ()Z (itf)
+    IFEQ L84
+    ALOAD 28
+    INVOKEINTERFACE java/util/Iterator.next ()Ljava/lang/Object; (itf)
+    ASTORE 29
+   L85
+    ILOAD 27
+    IINC 27 1
+    ISTORE 30
+    ILOAD 30
+    IFGE L86
+    INVOKESTATIC kotlin/collections/CollectionsKt.throwIndexOverflow ()V
+   L86
+    ILOAD 30
+    INVOKESTATIC java/lang/Integer.valueOf (I)Ljava/lang/Integer;
+   L87
+    LINENUMBER 268 L87
+    ALOAD 29
+    CHECKCAST [D
+    ASTORE 31
+    CHECKCAST java/lang/Number
+    INVOKEVIRTUAL java/lang/Number.intValue ()I
+    ISTORE 32
+   L88
+    ICONST_0
+    ISTORE 33
+   L89
+    LINENUMBER 203 L89
+    ILOAD 32
+    IFNE L90
+    ALOAD 24
+    FLOAD 19
+    LLOAD 4
+    LLOAD 2
+    FLOAD 20
+    ALOAD 31
+    ICONST_0
+    DALOAD
+    INVOKESTATIC io/github/chochb/hapanel/HistoryChart.chart$X (FJJFD)F
+    FLOAD 22
+    DLOAD 12
+    DLOAD 14
+    FLOAD 21
+    ALOAD 31
+    ICONST_3
+    DALOAD
+    INVOKESTATIC io/github/chochb/hapanel/HistoryChart.chart$Y (FDDFD)F
+    INVOKEVIRTUAL android/graphics/Path.moveTo (FF)V
+    GOTO L91
+   L90
+    ALOAD 24
+    FLOAD 19
+    LLOAD 4
+    LLOAD 2
+    FLOAD 20
+    ALOAD 31
+    ICONST_0
+    DALOAD
+    INVOKESTATIC io/github/chochb/hapanel/HistoryChart.chart$X (FJJFD)F
+    FLOAD 22
+    DLOAD 12
+    DLOAD 14
+    FLOAD 21
+    ALOAD 31
+    ICONST_3
+    DALOAD
+    INVOKESTATIC io/github/chochb/hapanel/HistoryChart.chart$Y (FDDFD)F
+    INVOKEVIRTUAL android/graphics/Path.lineTo (FF)V
+   L91
+    NOP
+    GOTO L92
+   L92
+    GETSTATIC kotlin/Unit.INSTANCE : Lkotlin/Unit;
+   L93
+    LINENUMBER 268 L93
+    POP
+   L94
+    GOTO L83
+   L84
+    LINENUMBER 269 L84
+    NOP
+    GOTO L95
+   L95
+   L96
+    LINENUMBER 204 L96
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.pts : Ljava/util/ArrayList;
+    CHECKCAST java/util/Collection
+    INVOKEINTERFACE java/util/Collection.size ()I (itf)
+    ICONST_M1
+    IADD
+    ISTORE 25
+   L97
+    ICONST_0
+    ILOAD 25
+    IF_ICMPGT L98
+   L99
+    ILOAD 25
+    ISTORE 26
+   L100
+    IINC 25 -1
+    ILOAD 25
+    POP
+    ALOAD 24
+    FLOAD 19
+    LLOAD 4
+    LLOAD 2
+    FLOAD 20
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.pts : Ljava/util/ArrayList;
+    ILOAD 26
+    INVOKEVIRTUAL java/util/ArrayList.get (I)Ljava/lang/Object;
+    CHECKCAST [D
+    ICONST_0
+    DALOAD
+    INVOKESTATIC io/github/chochb/hapanel/HistoryChart.chart$X (FJJFD)F
+    FLOAD 22
+    DLOAD 12
+    DLOAD 14
+    FLOAD 21
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.pts : Ljava/util/ArrayList;
+    ILOAD 26
+    INVOKEVIRTUAL java/util/ArrayList.get (I)Ljava/lang/Object;
+    CHECKCAST [D
+    ICONST_2
+    DALOAD
+    INVOKESTATIC io/github/chochb/hapanel/HistoryChart.chart$Y (FDDFD)F
+    INVOKEVIRTUAL android/graphics/Path.lineTo (FF)V
+   L101
+    ICONST_0
+    ILOAD 25
+    IF_ICMPLE L99
+   L102
+   L98
+    LINENUMBER 205 L98
+    ALOAD 24
+    INVOKEVIRTUAL android/graphics/Path.close ()V
+   L103
+    LINENUMBER 206 L103
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.fill : Landroid/graphics/Paint;
+    GETSTATIC io/github/chochb/hapanel/HaUi.INSTANCE : Lio/github/chochb/hapanel/HaUi;
+    ILOAD 23
+    LDC 0.2
+    INVOKEVIRTUAL io/github/chochb/hapanel/HaUi.alpha (IF)I
+    INVOKEVIRTUAL android/graphics/Paint.setColor (I)V
+    ALOAD 1
+    ALOAD 24
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.fill : Landroid/graphics/Paint;
+    INVOKEVIRTUAL android/graphics/Canvas.drawPath (Landroid/graphics/Path;Landroid/graphics/Paint;)V
+   L73
+    LINENUMBER 208 L73
+    NEW android/graphics/Path
+    DUP
+    INVOKESPECIAL android/graphics/Path.<init> ()V
+    ASTORE 24
+   L104
+    LINENUMBER 209 L104
+    NEW kotlin/jvm/internal/Ref$FloatRef
+    DUP
+    INVOKESPECIAL kotlin/jvm/internal/Ref$FloatRef.<init> ()V
+    ASTORE 25
+   L105
+    NEW kotlin/jvm/internal/Ref$FloatRef
+    DUP
+    INVOKESPECIAL kotlin/jvm/internal/Ref$FloatRef.<init> ()V
+    ASTORE 26
+   L106
+    LINENUMBER 210 L106
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.pts : Ljava/util/ArrayList;
+    CHECKCAST java/lang/Iterable
+    ASTORE 27
+    NOP
+   L107
+    ICONST_0
+    ISTORE 28
+   L108
+    LINENUMBER 270 L108
+    ICONST_0
+    ISTORE 29
+   L109
+    LINENUMBER 271 L109
+    ALOAD 27
+    INVOKEINTERFACE java/lang/Iterable.iterator ()Ljava/util/Iterator; (itf)
+    ASTORE 30
+   L110
+    ALOAD 30
+    INVOKEINTERFACE java/util/Iterator.hasNext ()Z (itf)
+    IFEQ L111
+    ALOAD 30
+    INVOKEINTERFACE java/util/Iterator.next ()Ljava/lang/Object; (itf)
+    ASTORE 31
+   L112
+    ILOAD 29
+    IINC 29 1
+    ISTORE 32
+    ILOAD 32
+    IFGE L113
+    INVOKESTATIC kotlin/collections/CollectionsKt.throwIndexOverflow ()V
+   L113
+    ILOAD 32
+    INVOKESTATIC java/lang/Integer.valueOf (I)Ljava/lang/Integer;
+   L114
+    LINENUMBER 271 L114
+    ALOAD 31
+    CHECKCAST [D
+    ASTORE 33
+    CHECKCAST java/lang/Number
+    INVOKEVIRTUAL java/lang/Number.intValue ()I
+    ISTORE 34
+   L115
+    ICONST_0
+    ISTORE 35
+   L116
+    LINENUMBER 211 L116
+    FLOAD 19
+    LLOAD 4
+    LLOAD 2
+    FLOAD 20
+    ALOAD 33
+    ICONST_0
+    DALOAD
+    INVOKESTATIC io/github/chochb/hapanel/HistoryChart.chart$X (FJJFD)F
+    FSTORE 36
+   L117
+    FLOAD 22
+    DLOAD 12
+    DLOAD 14
+    FLOAD 21
+    ALOAD 33
+    ICONST_1
+    DALOAD
+    INVOKESTATIC io/github/chochb/hapanel/HistoryChart.chart$Y (FDDFD)F
+    FSTORE 37
+   L118
+    LINENUMBER 212 L118
+    ILOAD 34
+    IFNE L119
+    ALOAD 24
+    FLOAD 36
+    FLOAD 37
+    INVOKEVIRTUAL android/graphics/Path.moveTo (FF)V
+    GOTO L120
+   L119
+    LINENUMBER 213 L119
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.mode : Lio/github/chochb/hapanel/HistoryChart$Mode;
+    GETSTATIC io/github/chochb/hapanel/HistoryChart$Mode.LINE : Lio/github/chochb/hapanel/HistoryChart$Mode;
+    IF_ACMPNE L121
+    ALOAD 24
+    FLOAD 36
+    ALOAD 26
+    GETFIELD kotlin/jvm/internal/Ref$FloatRef.element : F
+    INVOKEVIRTUAL android/graphics/Path.lineTo (FF)V
+    ALOAD 24
+    FLOAD 36
+    FLOAD 37
+    INVOKEVIRTUAL android/graphics/Path.lineTo (FF)V
+    GOTO L120
+   L121
+    ALOAD 24
+    FLOAD 36
+    FLOAD 37
+    INVOKEVIRTUAL android/graphics/Path.lineTo (FF)V
+   L120
+    LINENUMBER 214 L120
+    ALOAD 25
+    FLOAD 36
+    PUTFIELD kotlin/jvm/internal/Ref$FloatRef.element : F
+    ALOAD 26
+    FLOAD 37
+    PUTFIELD kotlin/jvm/internal/Ref$FloatRef.element : F
+   L122
+    LINENUMBER 215 L122
+    NOP
+    GOTO L123
+   L123
+    GETSTATIC kotlin/Unit.INSTANCE : Lkotlin/Unit;
+   L124
+    LINENUMBER 271 L124
+    POP
+   L125
+    GOTO L110
+   L111
+    LINENUMBER 272 L111
+    NOP
+    GOTO L126
+   L126
+   L127
+    LINENUMBER 217 L127
+    NOP
+   L128
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.pts : Ljava/util/ArrayList;
+    CHECKCAST java/util/Collection
+    INVOKEINTERFACE java/util/Collection.isEmpty ()Z (itf)
+    IFNE L129
+    ICONST_1
+    GOTO L130
+   L129
+    ICONST_0
+   L130
+    NOP
+    GOTO L131
+   L131
+    LINENUMBER 217 L131
+    IFEQ L132
+    ALOAD 24
+    FLOAD 20
+    ALOAD 26
+    GETFIELD kotlin/jvm/internal/Ref$FloatRef.element : F
+    INVOKEVIRTUAL android/graphics/Path.lineTo (FF)V
+   L132
+    LINENUMBER 218 L132
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.line : Landroid/graphics/Paint;
+    ILOAD 23
+    INVOKEVIRTUAL android/graphics/Paint.setColor (I)V
+   L133
+    LINENUMBER 219 L133
+    ALOAD 1
+    ALOAD 24
+    ALOAD 0
+    GETFIELD io/github/chochb/hapanel/HistoryChart.line : Landroid/graphics/Paint;
+    INVOKEVIRTUAL android/graphics/Canvas.drawPath (Landroid/graphics/Path;Landroid/graphics/Paint;)V
+   L134
+    LINENUMBER 220 L134
+    ALOAD 1
+    INVOKEVIRTUAL android/graphics/Canvas.restore ()V
+   L135
+    LINENUMBER 221 L135
+    NOP
+    RETURN
+   L136
+    LOCALVARIABLE a D L15 L23 12
+    LOCALVARIABLE b D L18 L23 14
+    LOCALVARIABLE q [D L12 L23 11
+    LOCALVARIABLE y F L59 L68 23
+    LOCALVARIABLE $i$a$-forEachIndexed-HistoryChart$chart$1\2\268\0 I L89 L92 33
+    LOCALVARIABLE i\2 I L88 L92 32
+    LOCALVARIABLE q\2 [D L88 L92 31
+    LOCALVARIABLE item\1 Ljava/lang/Object; L85 L94 29
+    LOCALVARIABLE $i$f$forEachIndexed\1\203 I L81 L95 26
+    LOCALVARIABLE index\1 I L82 L95 27
+    LOCALVARIABLE $this$forEachIndexed\1 Ljava/lang/Iterable; L80 L95 25
+    LOCALVARIABLE i I L100 L98 26
+    LOCALVARIABLE band Landroid/graphics/Path; L79 L73 24
+    LOCALVARIABLE $i$a$-forEachIndexed-HistoryChart$chart$2\4\271\0 I L116 L123 35
+    LOCALVARIABLE x\4 F L117 L123 36
+    LOCALVARIABLE y\4 F L118 L123 37
+    LOCALVARIABLE i\4 I L115 L123 34
+    LOCALVARIABLE q\4 [D L115 L123 33
+    LOCALVARIABLE item\3 Ljava/lang/Object; L112 L125 31
+    LOCALVARIABLE $i$f$forEachIndexed\3\210 I L108 L126 28
+    LOCALVARIABLE index\3 I L109 L126 29
+    LOCALVARIABLE $this$forEachIndexed\3 Ljava/lang/Iterable; L107 L126 27
+    LOCALVARIABLE t1 J L1 L136 2
+    LOCALVARIABLE t0 J L2 L136 4
+    LOCALVARIABLE lo D L3 L136 6
+    LOCALVARIABLE hi D L4 L136 8
+    LOCALVARIABLE step D L28 L136 10
+    LOCALVARIABLE yMin D L31 L136 12
+    LOCALVARIABLE yMax D L34 L136 14
+    LOCALVARIABLE lw F L35 L136 16
+    LOCALVARIABLE v D L36 L136 17
+    LOCALVARIABLE left F L49 L136 19
+    LOCALVARIABLE right F L50 L136 20
+    LOCALVARIABLE top F L51 L136 21
+    LOCALVARIABLE bottom F L52 L136 22
+    LOCALVARIABLE col I L71 L136 23
+    LOCALVARIABLE path Landroid/graphics/Path; L104 L136 24
+    LOCALVARIABLE px Lkotlin/jvm/internal/Ref$FloatRef; L105 L136 25
+    LOCALVARIABLE py Lkotlin/jvm/internal/Ref$FloatRef; L106 L136 26
+    LOCALVARIABLE this Lio/github/chochb/hapanel/HistoryChart; L0 L136 0
+    LOCALVARIABLE c Landroid/graphics/Canvas; L0 L136 1
+    MAXSTACK = 10
+    MAXLOCALS = 38
+
+File is unknown
+The root cause java.lang.OutOfMemoryError was thrown at: org.jetbrains.org.objectweb.asm.tree.analysis.Frame.<init>(Frame.java:96)
+	at org.jetbrains.kotlin.codegen.TransformationMethodVisitor.visitEnd(TransformationMethodVisitor.kt:89)
+	at org.jetbrains.org.objectweb.asm.MethodVisitor.visitEnd(MethodVisitor.java:796)
+	at org.jetbrains.org.objectweb.asm.tree.MethodNode.accept(MethodNode.java:770)
+	at org.jetbrains.kotlin.backend.jvm.codegen.ClassCodegen.generateMethod(ClassCodegen.kt:469)
+	at org.jetbrains.kotlin.backend.jvm.codegen.ClassCodegen.generate(ClassCodegen.kt:164)
+	at org.jetbrains.kotlin.backend.jvm.JvmIrCodegenFactory.generateFile(JvmIrCodegenFactory.kt:419)
+	at org.jetbrains.kotlin.backend.jvm.JvmIrCodegenFactory.invokeCodegen(JvmIrCodegenFactory.kt:388)
+	at org.jetbrains.kotlin.cli.jvm.compiler.KotlinToJVMBytecodeCompiler.runCodegen$cli(KotlinToJVMBytecodeCompiler.kt:431)
+	at org.jetbrains.kotlin.cli.pipeline.jvm.JvmBackendPipelinePhase.executePhase(JvmBackendPipelinePhase.kt:95)
+	at org.jetbrains.kotlin.cli.pipeline.jvm.JvmBackendPipelinePhase.executePhase(JvmBackendPipelinePhase.kt:36)
+	at org.jetbrains.kotlin.cli.pipeline.jvm.JvmBackendPipelinePhase.executePhase(JvmBackendPipelinePhase.kt:29)
+	at org.jetbrains.kotlin.cli.pipeline.PipelinePhase.phaseBody(PipelinePhase.kt:68)
+	at org.jetbrains.kotlin.cli.pipeline.PipelinePhase.phaseBody(PipelinePhase.kt:58)
+	at org.jetbrains.kotlin.config.phaser.NamedCompilerPhase.invoke(CompilerPhase.kt:102)
+	at org.jetbrains.kotlin.backend.common.phaser.CompositePhase.invoke(PhaseBuilders.kt:22)
+	at org.jetbrains.kotlin.config.phaser.CompilerPhaseKt.invokeToplevel(CompilerPhase.kt:53)
+	at org.jetbrains.kotlin.cli.pipeline.AbstractCliPipeline.runPhasedPipeline(AbstractCliPipeline.kt:109)
+	at org.jetbrains.kotlin.cli.pipeline.AbstractCliPipeline.execute(AbstractCliPipeline.kt:68)
+	at org.jetbrains.kotlin.cli.jvm.K2JVMCompiler.doExecutePhased(K2JVMCompiler.kt:78)
+	at org.jetbrains.kotlin.cli.jvm.K2JVMCompiler.doExecutePhased(K2JVMCompiler.kt:44)
+	at org.jetbrains.kotlin.cli.common.CLICompiler.execImpl(CLICompiler.kt:90)
+	at org.jetbrains.kotlin.cli.common.CLICompiler.exec(CLICompiler.kt:352)
+	at org.jetbrains.kotlin.incremental.IncrementalJvmCompilerRunnerBase.runCompiler(IncrementalJvmCompilerRunnerBase.kt:175)
+	at org.jetbrains.kotlin.incremental.IncrementalJvmCompilerRunnerBase.runCompiler(IncrementalJvmCompilerRunnerBase.kt:38)
+	at org.jetbrains.kotlin.incremental.IncrementalCompilerRunner.doCompile(IncrementalCompilerRunner.kt:504)
+	at org.jetbrains.kotlin.incremental.IncrementalCompilerRunner.compileImpl(IncrementalCompilerRunner.kt:421)
+	at org.jetbrains.kotlin.incremental.IncrementalCompilerRunner.compileNonIncrementally(IncrementalCompilerRunner.kt:306)
+	at org.jetbrains.kotlin.incremental.IncrementalCompilerRunner.compile(IncrementalCompilerRunner.kt:133)
+	at org.jetbrains.kotlin.daemon.CompileServiceImplBase.execIncrementalCompiler(CompileServiceImpl.kt:679)
+	at org.jetbrains.kotlin.daemon.CompileServiceImplBase.access$execIncrementalCompiler(CompileServiceImpl.kt:93)
+	at org.jetbrains.kotlin.daemon.CompileServiceImpl.compile(CompileServiceImpl.kt:1806)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at java.rmi/sun.rmi.server.UnicastServerRef.dispatch(UnicastServerRef.java:360)
+	at java.rmi/sun.rmi.transport.Transport$1.run(Transport.java:200)
+	at java.rmi/sun.rmi.transport.Transport$1.run(Transport.java:197)
+	at java.base/java.security.AccessController.doPrivileged(AccessController.java:714)
+	at java.rmi/sun.rmi.transport.Transport.serviceCall(Transport.java:196)
+	at java.rmi/sun.rmi.transport.tcp.TCPTransport.handleMessages(TCPTransport.java:598)
+	at java.rmi/sun.rmi.transport.tcp.TCPTransport$ConnectionHandler.run0(TCPTransport.java:844)
+	at java.rmi/sun.rmi.transport.tcp.TCPTransport$ConnectionHandler.lambda$run$0(TCPTransport.java:721)
+	at java.base/java.security.AccessController.doPrivileged(AccessController.java:400)
+	at java.rmi/sun.rmi.transport.tcp.TCPTransport$ConnectionHandler.run(TCPTransport.java:720)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1144)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:642)
+	at java.base/java.lang.Thread.run(Thread.java:1583)
+Caused by: java.lang.OutOfMemoryError: GC overhead limit exceeded
+	at org.jetbrains.org.objectweb.asm.tree.analysis.Frame.<init>(Frame.java:96)
+	at org.jetbrains.kotlin.codegen.coroutines.UninitializedStoresProcessor$UninitializedNewValueFrame.<init>(processUninitializedStores.kt:133)
+	at org.jetbrains.kotlin.codegen.coroutines.UninitializedStoresProcessor.run$lambda$1(processUninitializedStores.kt:91)
+	at org.jetbrains.kotlin.codegen.coroutines.UninitializedStoresProcessor$$Lambda/0x00007f14a897bd00.invoke(Unknown Source)
+	at org.jetbrains.kotlin.codegen.optimization.common.FastAnalyzer.fullMergeControlFlowEdge(FastAnalyzer.kt:233)
+	at org.jetbrains.kotlin.codegen.optimization.common.FastAnalyzer.mergeControlFlowEdge(FastAnalyzer.kt:216)
+	at org.jetbrains.kotlin.codegen.optimization.common.FastAnalyzer.processControlFlowEdge(FastAnalyzer.kt:208)
+	at org.jetbrains.kotlin.codegen.optimization.common.FastAnalyzer.processControlFlowEdge$default(FastAnalyzer.kt:206)
+	at org.jetbrains.kotlin.codegen.optimization.common.FastAnalyzer.visitOpInsn(FastAnalyzer.kt:292)
+	at org.jetbrains.kotlin.codegen.optimization.common.FastAnalyzer.visitMeaningfulInstruction(FastAnalyzer.kt:281)
+	at org.jetbrains.kotlin.codegen.optimization.common.FastAnalyzer.analyzeInstruction(FastAnalyzer.kt:113)
+	at org.jetbrains.kotlin.codegen.optimization.common.FastAnalyzer.analyzeMainLoop(FastAnalyzer.kt:74)
+	at org.jetbrains.kotlin.codegen.optimization.common.FastAnalyzer.analyze(FastAnalyzer.kt:53)
+	at org.jetbrains.kotlin.codegen.coroutines.UninitializedStoresProcessor.run(processUninitializedStores.kt:92)
+	at org.jetbrains.kotlin.codegen.optimization.OptimizationMethodVisitor.performTransformations(OptimizationMethodVisitor.kt:71)
+	at org.jetbrains.kotlin.codegen.TransformationMethodVisitor.visitEnd(TransformationMethodVisitor.kt:67)
+	at org.jetbrains.org.objectweb.asm.MethodVisitor.visitEnd(MethodVisitor.java:796)
+	at org.jetbrains.org.objectweb.asm.tree.MethodNode.accept(MethodNode.java:770)
+	at org.jetbrains.kotlin.backend.jvm.codegen.ClassCodegen.generateMethod(ClassCodegen.kt:469)
+	at org.jetbrains.kotlin.backend.jvm.codegen.ClassCodegen.generate(ClassCodegen.kt:164)
+	at org.jetbrains.kotlin.backend.jvm.JvmIrCodegenFactory.generateFile(JvmIrCodegenFactory.kt:419)
+	at org.jetbrains.kotlin.backend.jvm.JvmIrCodegenFactory.invokeCodegen(JvmIrCodegenFactory.kt:388)
+	at org.jetbrains.kotlin.cli.jvm.compiler.KotlinToJVMBytecodeCompiler.runCodegen$cli(KotlinToJVMBytecodeCompiler.kt:431)
+	at org.jetbrains.kotlin.cli.pipeline.jvm.JvmBackendPipelinePhase.executePhase(JvmBackendPipelinePhase.kt:95)
+	at org.jetbrains.kotlin.cli.pipeline.jvm.JvmBackendPipelinePhase.executePhase(JvmBackendPipelinePhase.kt:36)
+	at org.jetbrains.kotlin.cli.pipeline.jvm.JvmBackendPipelinePhase.executePhase(JvmBackendPipelinePhase.kt:29)
+	at org.jetbrains.kotlin.cli.pipeline.PipelinePhase.phaseBody(PipelinePhase.kt:68)
+	at org.jetbrains.kotlin.cli.pipeline.PipelinePhase.phaseBody(PipelinePhase.kt:58)
+	at org.jetbrains.kotlin.config.phaser.NamedCompilerPhase.invoke(CompilerPhase.kt:102)
+	at org.jetbrains.kotlin.backend.common.phaser.CompositePhase.invoke(PhaseBuilders.kt:22)
+	at org.jetbrains.kotlin.config.phaser.CompilerPhaseKt.invokeToplevel(CompilerPhase.kt:53)
+	at org.jetbrains.kotlin.cli.pipeline.AbstractCliPipeline.runPhasedPipeline(AbstractCliPipeline.kt:109)
+
+
