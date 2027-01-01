@@ -164,6 +164,15 @@
     <string name="rtc_download">WebRTC wird geladen…</string>
     <string name="rtc_failed">WebRTC konnte nicht geladen werden. Bitte erneut versuchen.</string>
     <string name="cam_stream_webrtc">Geringe Verzögerung ohne Gegensprechen.</string>
+    <string name="rtc_title">Kamera-Livebild (WebRTC)</string>
+    <string name="rtc_module">Modul</string>
+    <string name="rtc_ready">Geladen · %1$s MB</string>
+    <string name="rtc_missing">Nicht geladen · tippen zum Laden</string>
+    <string name="rtc_error">Fehler · tippen zum Wiederholen</string>
+    <string name="rtc_delete_question">WebRTC-Modul löschen?</string>
+    <string name="rtc_delete_message">Das Modul wird von diesem Display entfernt. WebRTC bleibt an und lädt es wieder, sobald eine Kamera es braucht. Schalte WebRTC aus, damit es weg bleibt.</string>
+    <string name="rtc_delete">Löschen</string>
+    <string name="rtc_off">WebRTC ist auf diesem Display aus. Schalte es in den Display-Einstellungen (System) oder auf der Konfigseite in Home Assistant ein.</string>
     <string name="settings_locked">Einstellungen sind auf diesem Display gesperrt</string>
     <string name="settings_pin_title">PIN eingeben</string>
     <string name="settings_pin_message">Die lokalen Einstellungen sind geschützt. Gib die in Home Assistant festgelegte PIN ein.</string>

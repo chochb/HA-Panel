@@ -362,6 +362,29 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     actionRow(rBox, "mdi:magnify-remove-outline", I18n.s(R.string.settings_reset_appearance), I18n.s(R.string.settings_reset)) {
         localSettings(JSONObject().put("mode", "auto").put("theme", "").put("header", true).put("screen", JSONObject().put("density", 0)))
     }
+    // ab 3.4.12b3: Kamera-Livebild per WebRTC je Display ein/aus, Modul laden/löschen (auch auf der Konfigseite der Integration)
+    val (rtcCard, rtcBox) = card(I18n.s(R.string.rtc_title), "mdi:cctv")
+    switchRow(rtcBox, "mdi:cctv", "WebRTC", { WebRtcLibrary.enabled(ctx) }) { on ->
+        if (WebRtcLibrary.setEnabled(ctx, on)) reportWebRtc(want = on)
+    }
+    infoRow(rtcBox, "mdi:package-variant", I18n.s(R.string.rtc_module), {
+        val st = WebRtcLibrary.state(ctx)
+        when {
+            !WebRtcLibrary.enabled(ctx) && st.optString("module") != "ready" -> "–"
+            else -> when (st.optString("module")) {
+                "ready" -> I18n.s(R.string.rtc_ready, st.optDouble("size_mb").toString())
+                "loading" -> I18n.s(R.string.rtc_download)
+                "error" -> I18n.s(R.string.rtc_error)
+                else -> I18n.s(R.string.rtc_missing)
+            }
+        }
+    }) {
+        when (WebRtcLibrary.state(ctx).optString("module")) {
+            "ready" -> HaDialog.confirm(this, I18n.s(R.string.rtc_delete_question), I18n.s(R.string.rtc_delete_message), I18n.s(R.string.rtc_delete), danger = true) { WebRtcLibrary.delete(ctx) }
+            "loading" -> {}
+            else -> if (WebRtcLibrary.enabled(ctx)) WebRtcLibrary.prepare(ctx, force = true) {}
+        }
+    }
     val (advCard, aBox) = card(I18n.s(R.string.settings_advanced), "mdi:cog-outline")
     // ab 3.2.1b4 (#21): Android-Tablets – Display wirklich aus (Geräteadministrator per Dialog) und Akku-Optimierung
     if (Screen.generic) {
@@ -398,7 +421,7 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
             Area(I18n.s(R.string.settings_area_badges), "mdi:bell-badge-outline", { Notifications.items.size.let { if (it > 0) I18n.s(R.string.settings_notif_count, it) else "" } }, listOf(msgCard, msgSetCard)),
             Area(I18n.s(R.string.settings_area_gestures), "mdi:gesture-tap", { I18n.s(R.string.settings_gesture_count, Gestures.combos.size, Gestures.keys.size) }, listOf(gestCard))),
         I18n.s(R.string.settings_group_device) to listOf(
-            Area(I18n.s(R.string.settings_system), "mdi:cog-outline", { UpdateInfo.latestText() }, listOf(connCard, updCard, langCard, recCard, advCard))))
+            Area(I18n.s(R.string.settings_system), "mdi:cog-outline", { UpdateInfo.latestText() }, listOf(connCard, updCard, langCard, rtcCard, recCard, advCard))))
 
     // Liste: oben die Lokale Steuerung, dann je Gruppe die Bereiche
     val wide = wDp >= 840

@@ -39,9 +39,13 @@ internal class CameraPlayer(
         private set
     var active: CameraMode? = null
         private set
+    /** ab 3.4.12b3: the camera offers WebRTC, but WebRTC is off on this display (available then hides it). */
+    var rtcOff = false
+        private set
 
     fun select(mode: CameraMode) {
         if (!wanted || available.select(mode) != mode) return
+        if (mode != CameraMode.HLS && !WebRtcLibrary.enabled(view.context)) return
         if (mode != CameraMode.HLS && !WebRtcLibrary.loaded) {
             // Keep the existing HLS stream playing while the user installs the module.
             val choice = ++selection
@@ -96,10 +100,19 @@ internal class CameraPlayer(
         val c = p.client?.takeIf { it.ready } ?: return retry()
         onStatus(if (p.state(cam)?.state == "unavailable") "unavailable" else "connecting")
         request(c, "camera/capabilities") { caps ->
-            available = CameraTransports.from(caps)
+            val offered = CameraTransports.from(caps)
+            // ab 3.4.12b3: WebRTC only when it is on for this display (HA config page or display settings)
+            rtcOff = offered.webRtc && !WebRtcLibrary.enabled(view.context)
+            available = if (rtcOff) offered.copy(webRtc = false) else offered
             val saved = p.act.prefs.getString(preferenceKey, null)
-            val mode = available.fromPreference(saved) ?: return@request retry()
+            val mode = available.fromPreference(saved)
             when {
+                mode == null && rtcOff -> {
+                    // WebRTC-only camera while WebRTC is off: say so instead of retrying or reporting a lost connection
+                    busy = false
+                    onStatus("rtc_off")
+                }
+                mode == null -> retry()
                 mode == CameraMode.HLS -> startHls(c)
                 saved != CameraMode.WEB_RTC.name && saved != CameraMode.COMPATIBILITY.name -> {
                     // A WebRTC-only camera must not trigger a download without consent: ask instead of reporting a lost connection.

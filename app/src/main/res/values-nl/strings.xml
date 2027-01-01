@@ -165,6 +165,15 @@
     <string name="rtc_download">WebRTC downloaden…</string>
     <string name="rtc_failed">Laden van WebRTC mislukt. Probeer opnieuw.</string>
     <string name="cam_stream_webrtc">Weergave met weinig vertraging zonder terugspreken.</string>
+    <string name="rtc_title">Live camerabeeld (WebRTC)</string>
+    <string name="rtc_module">Module</string>
+    <string name="rtc_ready">Geladen · %1$s MB</string>
+    <string name="rtc_missing">Niet geladen · tik om te laden</string>
+    <string name="rtc_error">Mislukt · tik om opnieuw te proberen</string>
+    <string name="rtc_delete_question">WebRTC-module verwijderen?</string>
+    <string name="rtc_delete_message">De module wordt van dit display verwijderd. WebRTC blijft aan en laadt hem opnieuw zodra een camera hem nodig heeft. Zet WebRTC uit om hem weg te houden.</string>
+    <string name="rtc_delete">Verwijderen</string>
+    <string name="rtc_off">WebRTC staat uit op dit display. Zet het aan in de display-instellingen (Systeem) of op de configuratiepagina in Home Assistant.</string>
     <string name="settings_locked">Instellingen zijn vergrendeld op dit scherm</string>
     <string name="settings_pin_title">Pincode invoeren</string>
     <string name="settings_pin_message">De lokale instellingen zijn beveiligd. Voer de pincode in die in Home Assistant is ingesteld.</string>

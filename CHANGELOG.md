@@ -3,6 +3,18 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.12b3
+
+Beta. Based on 3.4.12b2. The switch in Home Assistant needs integration 3.3.4b3; with an older integration it works on the display alone.
+
+### New features
+
+- **WebRTC per display:** new switch *Camera live view (WebRTC)* in the display settings (System) and on the integration config page (Hardware). Off by default; displays where a camera already uses WebRTC keep it on. Turning it on loads the checked module (7–12 MB) in the background, turning it off deletes it. The module can also be loaded or deleted on its own. While it is off, cameras offer only HLS, and a WebRTC-only camera says that WebRTC is off.
+
+### Bug fixes
+
+- **WebRTC module not found on some builds:** builds without their own GitHub release (and while the latest stable release carries no module) could not download the module. The app now also tries the release that first shipped it; the checksum built into the app still decides.
+
 ## 3.4.12b2
 
 Beta. Based on 3.4.12b1.

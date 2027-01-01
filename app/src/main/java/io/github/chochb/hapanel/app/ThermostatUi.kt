@@ -23,6 +23,8 @@ internal fun MainActivity.setupThermostat() {
     // ab 3.4.2b2: Schalter „Bluetooth proxy“ am ESPHome-Gerät → Integration übernimmt ihn als Einstellung
     BtProxy.onSwitch = { on -> handler.post { reportBtProxy(want = on) } }
     BtProxy.start(applicationContext)
+    // ab 3.4.12b3: WebRTC-Modul geladen/gelöscht/Fehler → Integration + Einstellungsseite
+    WebRtcLibrary.onChange = { reportWebRtc(); SettingsUi.update() }
     LocalThermostat.haTemp = { haValue(LocalThermostat.sensorEntity) }
     LocalThermostat.haHumidity = { haHumidity() }
     LocalThermostat.addListener { handler.post { thermoChanged() } }

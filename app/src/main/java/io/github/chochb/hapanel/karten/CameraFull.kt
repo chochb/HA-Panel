@@ -259,7 +259,7 @@ object CameraFull {
         private fun render() {
             pulse?.cancel(); dot.alpha = 1f
             dotBg.setColor(when (state) { "live" -> 0xFF3BA55C.toInt(); "disconnected" -> 0xFFE0453A.toInt(); "unavailable" -> 0x80FFFFFF.toInt(); else -> 0xCCFFFFFF.toInt() })
-            label.text = if (state == "choose") "WebRTC" else I18n.s(when (state) { "live" -> R.string.cam_live; "disconnected" -> R.string.cam_disconnected; "unavailable" -> R.string.unavailable; else -> R.string.cam_connecting })
+            label.text = if (state == "choose" || state == "rtc_off") "WebRTC" else I18n.s(when (state) { "live" -> R.string.cam_live; "disconnected" -> R.string.cam_disconnected; "unavailable" -> R.string.unavailable; else -> R.string.cam_connecting })
             if (state == "connecting") pulse = android.animation.ObjectAnimator.ofFloat(dot, "alpha", 1f, 0.3f, 1f).apply {
                 duration = 1200; repeatCount = android.animation.ValueAnimator.INFINITE; start() }
         }
@@ -294,6 +294,7 @@ object CameraFull {
         val intro = when (state) {
             "unavailable" -> R.string.cam_stream_unavailable
             "disconnected" -> R.string.cam_stream_disconnected
+            "rtc_off" -> R.string.rtc_off
             else -> if (player.active == null) R.string.cam_connecting else R.string.cam_stream_intro
         }
         dlg.content.setPadding(act.space(6), act.space(4), act.space(6), 0)
@@ -317,6 +318,11 @@ object CameraFull {
             choice(CameraMode.WEB_RTC, "WebRTC", R.string.cam_stream_webrtc)
             choice(CameraMode.COMPATIBILITY, I18n.s(R.string.cam_stream_compat), R.string.cam_stream_compat_help)
         }
+        // ab 3.4.12b3: WebRTC is off on this display – point to the switch instead of offering it
+        if (player.rtcOff && state != "rtc_off") dlg.content.addView(dlg.text(I18n.s(R.string.rtc_off)).apply {
+            setTextColor(C.DIM)
+            setPadding(0, act.dpi(12), 0, 0)
+        })
         dlg.footerAction(I18n.s(R.string.close), true) { dlg.dismiss() }
         dlg.show()
     }

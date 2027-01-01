@@ -161,6 +161,15 @@
     <string name="rtc_download">Téléchargement de WebRTC…</string>
     <string name="rtc_failed">Impossible de charger WebRTC. Réessayez.</string>
     <string name="cam_stream_webrtc">Lecture à faible latence sans interphonie.</string>
+    <string name="rtc_title">Vue caméra en direct (WebRTC)</string>
+    <string name="rtc_module">Module</string>
+    <string name="rtc_ready">Chargé · %1$s Mo</string>
+    <string name="rtc_missing">Non chargé · toucher pour charger</string>
+    <string name="rtc_error">Échec · toucher pour réessayer</string>
+    <string name="rtc_delete_question">Supprimer le module WebRTC ?</string>
+    <string name="rtc_delete_message">Le module est retiré de cet écran. WebRTC reste activé et le recharge dès qu’une caméra en a besoin. Désactivez WebRTC pour qu’il ne revienne pas.</string>
+    <string name="rtc_delete">Supprimer</string>
+    <string name="rtc_off">WebRTC est désactivé sur cet écran. Activez-le dans les réglages de l’écran (Système) ou sur la page de configuration dans Home Assistant.</string>
     <string name="settings_locked">Les paramètres sont verrouillés sur cet écran</string>
     <string name="settings_pin_title">Saisir le code PIN</string>
     <string name="settings_pin_message">Les paramètres locaux sont protégés. Saisissez le code PIN défini dans Home Assistant.</string>

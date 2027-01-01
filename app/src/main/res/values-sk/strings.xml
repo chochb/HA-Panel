@@ -177,6 +177,15 @@
     <string name="rtc_download">Sťahuje sa WebRTC…</string>
     <string name="rtc_failed">WebRTC sa nepodarilo načítať. Skúste znova.</string>
     <string name="cam_stream_webrtc">Prehrávanie s nízkym oneskorením bez obojsmerného zvuku.</string>
+    <string name="rtc_title">Živý obraz kamery (WebRTC)</string>
+    <string name="rtc_module">Modul</string>
+    <string name="rtc_ready">Načítaný · %1$s MB</string>
+    <string name="rtc_missing">Nenačítaný · ťuknite na načítanie</string>
+    <string name="rtc_error">Chyba · ťuknite na opakovanie</string>
+    <string name="rtc_delete_question">Odstrániť modul WebRTC?</string>
+    <string name="rtc_delete_message">Modul sa z tohto displeja odstráni. WebRTC zostane zapnuté a znova ho načíta, keď ho kamera bude potrebovať. Vypnite WebRTC, aby sa nevrátil.</string>
+    <string name="rtc_delete">Odstrániť</string>
+    <string name="rtc_off">WebRTC je na tomto displeji vypnuté. Zapnite ho v nastaveniach displeja (Systém) alebo na konfiguračnej stránke v Home Assistant.</string>
     <string name="settings_locked">Nastavenia sú na tomto displeji zamknuté</string>
     <string name="settings_pin_title">Zadajte PIN</string>
     <string name="settings_pin_message">Lokálne nastavenia sú chránené. Zadajte PIN nastavený v Home Assistant.</string>

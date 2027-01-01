@@ -84,6 +84,15 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
         result?.optJSONObject("bt_proxy")?.let { b -> BtProxy.configure(this, b); handler.postDelayed({ reportBtProxy() }, 1500) }
         // ab 3.4.11b2: Sendspin-Player laut Integration (ab 3.3.3b2); ältere Integration schickt nichts → bleibt wie gespeichert
         result?.optJSONObject("sendspin")?.let { s -> runOnUiThread { sendspin.configure(s) } }
+        // ab 3.4.12b3: WebRTC laut Integration (ab 3.3.4b3); fehlt es, meldet das Display seinen Stand (want) –
+        // so bleibt WebRTC an, wo es schon unter 3.4.11b3 genutzt wird
+        if (ok) {
+            val w = result?.optJSONObject("webrtc")
+            handler.post {
+                if (w != null && w.has("enabled")) { if (!WebRtcLibrary.setEnabled(this, w.optBoolean("enabled"))) reportWebRtc() }
+                else reportWebRtc(want = WebRtcLibrary.enabled(this))
+            }
+        }
         // HA laedt eigene Integrationen nach dem Start verzoegert: spaeter erneut versuchen
         if (!ok) handler.postDelayed({ if (client === c && connected) registerDevice(c) }, 30_000)
     }) { ev ->
@@ -153,6 +162,15 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
             }
             // ab 3.4.11b2: Sendspin-Player ein/aus, Kopplung, Server (Integration ab 3.3.3b2)
             "set_sendspin" -> runOnUiThread { sendspin.configure(ev) }
+            // ab 3.4.12b3: WebRTC ein/aus, Modul laden/löschen (Integration ab 3.3.4b3)
+            "set_webrtc" -> runOnUiThread {
+                val changed = ev.has("enabled") && WebRtcLibrary.setEnabled(this, ev.optBoolean("enabled"))
+                when (ev.optString("action")) {
+                    "download" -> if (WebRtcLibrary.enabled(this)) WebRtcLibrary.prepare(this, force = true) {}
+                    "delete" -> WebRtcLibrary.delete(this)
+                    else -> if (!changed) reportWebRtc()
+                }
+            }
             // ab 1.94 (HP-085): Sprachassistent (Integration ab 0.46.0)
             "voice_config" -> runOnUiThread { ev.optJSONObject("config")?.let { Voice.configure(it) }; VoiceTimers.resend() }
             // ab 3.2b1 (HA-Panel#48): Ton vorhören aus der Konfigseite
@@ -367,6 +385,15 @@ internal fun MainActivity.reportSendspin(st: JSONObject): Boolean {
     if (deviceId.isEmpty() || !registered) return false
     c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("sendspin", st)) { _, _ -> }
     return true
+}
+
+/** ab 3.4.12b3: WebRTC-Modul an die Integration {module, size_mb, error}; want = am Display umgeschaltet. */
+internal fun MainActivity.reportWebRtc(want: Boolean? = null) {
+    val c = client ?: return
+    if (deviceId.isEmpty() || !registered) return
+    val st = WebRtcLibrary.state(this)
+    want?.let { st.put("want", it) }
+    c.request(JSONObject().put("type", "hapanel/device/state").put("device_id", deviceId).put("webrtc", st)) { _, _ -> }
 }
 
 /** adb-Zustand an die Integration (eigene Meldung: ältere Integration lehnt „adb“ ab, ohne andere Werte zu verlieren). */
