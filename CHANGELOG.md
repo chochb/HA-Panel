@@ -3,6 +3,16 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.10b3
+
+Beta. Contains 3.4.10b2 (needs integration 3.3.2b1 or newer for the new settings).
+
+### New
+
+- **Xiaomi Vacuum Map Card** ([#99](https://github.com/chochb/HA-Panel/issues/99)), stage 2: the mode button now also offers zones, points and go to – from `map_modes` or the platform's templates (e.g. Dreame: clean zone, clean spot, go to). Zones: add with **+**, drag to move, resize with the corner handle, delete with ×, size in metres. Points and go to: tap the map to set the point, then start (or right away with `run_immediately`). Predefined zones and points (`PREDEFINED_RECTANGLE`, `PREDEFINED_POINT`, also from entities) can be selected like rooms. `coordinates_rounding` and `coordinates_to_meters_divider` are honoured. Not yet: path (`MANUAL_PATH`), `tiles`, `icons`.
+
+Support HA Panel: [GitHub Sponsors](https://github.com/sponsors/chochb) · [Buy Me a Coffee](https://buymeacoffee.com/chochb)
+
 ## 3.4.10b2
 
 Beta. Contains 3.4.10b1 (needs integration 3.3.2b1 or newer for the new settings).

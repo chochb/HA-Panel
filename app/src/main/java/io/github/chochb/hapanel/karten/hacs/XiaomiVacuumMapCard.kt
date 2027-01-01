@@ -42,7 +42,9 @@ import kotlin.math.min
  * Wiederholungen (×N, repeats_type INTERNAL/EXTERNAL/REPEAT), Start-Knopf bzw. `run_immediately`, Dienstaufruf mit
  * Platzhaltern `[[…]]` (auch `evaluate_data_as_template` über HA), `clean_selection_on_start`, Zoomen/Verschieben
  * (`map_locked`, `two_finger_pan`, Schloss, +/−, Zurücksetzen). Farben/Maße aus den Standard-CSS-Variablen der Karte.
- * Noch nicht (Stufe 2): Zonen zeichnen, Punkte/Hinfahren, Pfad, vordefinierte Zonen/Punkte, `tiles`, `icons`, `activate`.
+ * Ab 3.4.10b3 (Stufe 2): freie Zonen (MANUAL_RECTANGLE: „+“, verschieben, Größe ändern, löschen, Maße in m), freier Punkt bzw.
+ * Hinfahren (MANUAL_POINT, auch `run_immediately`), vordefinierte Zonen/Punkte (PREDEFINED_RECTANGLE/POINT, auch aus Entitäten),
+ * `coordinates_rounding`, `coordinates_to_meters_divider`. Noch nicht: Pfad (MANUAL_PATH), `tiles`, `icons`, `activate`.
  */
 object XiaomiVacuumMapCard : CardType {
     const val TYPE = "custom:xiaomi-vacuum-map-card"
@@ -63,8 +65,8 @@ object XiaomiVacuumMapCard : CardType {
               ],
               "superfluous": ["debug"],
               "partial": {
-                "map_modes": {"en": "Supported: room selection (selection_type ROOM, also via template, e.g. vacuum_clean_segment). Not yet: zones, points, go to, path, predefined zones/points",
-                              "de": "Unterstützt: Raumauswahl (selection_type ROOM, auch per Vorlage, z. B. vacuum_clean_segment). Noch nicht: Zonen, Punkte, Hinfahren, Pfad, vordefinierte Zonen/Punkte"},
+                "map_modes": {"en": "Supported: rooms, zones, points and go to, also predefined zones/points (selection_type ROOM, MANUAL_RECTANGLE, MANUAL_POINT, PREDEFINED_RECTANGLE, PREDEFINED_POINT, also via templates). Not yet: path (MANUAL_PATH)",
+                              "de": "Unterstützt: Räume, Zonen, Punkte und Hinfahren, auch vordefinierte Zonen/Punkte (selection_type ROOM, MANUAL_RECTANGLE, MANUAL_POINT, PREDEFINED_RECTANGLE, PREDEFINED_POINT, auch per Vorlage). Noch nicht: Pfad (MANUAL_PATH)"},
                 "tiles": {"en": "Not shown yet", "de": "Werden noch nicht angezeigt"},
                 "icons": {"en": "Not shown yet", "de": "Werden noch nicht angezeigt"},
                 "activate": {"en": "Not supported yet", "de": "Noch nicht unterstützt"}
@@ -108,8 +110,24 @@ object XiaomiVacuumMapCard : CardType {
 
     private fun pill(ctx: Context, color: Int, radiusDp: Float) = GradientDrawable().apply { setColor(color); cornerRadius = ctx.dpf(radiusDp) }
 
-    private class Room(val id: Any?, val outline: List<DoubleArray>, val icon: String?, val iconX: Double, val iconY: Double,
-                       val label: String?, val labelX: Double, val labelY: Double, val offX: Float, val offY: Float, val variables: JSONObject)
+    /**
+     * Wählbares Objekt auf der Karte: Raum (Umriss), ab 3.4.10b3 auch vordefinierte Zone (ein oder mehrere Rechtecke, [zones]) oder
+     * vordefinierter Punkt ([point]). Umrisse in Sauger-Koordinaten, gezeichnet über die Kalibrierung (auch gedreht).
+     */
+    private class Room(val id: Any?, val outlines: List<List<DoubleArray>>, val icon: String?, val iconX: Double, val iconY: Double,
+                       val label: String?, val labelX: Double, val labelY: Double, val offX: Float, val offY: Float, val variables: JSONObject,
+                       val zones: List<DoubleArray> = emptyList(), val point: DoubleArray? = null)
+
+    /** Rechteck [x1, y1, x2, y2] in Sauger-Koordinaten → vier Ecken (vacuumToMapRect). */
+    private fun corners(r: DoubleArray) = listOf(doubleArrayOf(r[0], r[1]), doubleArrayOf(r[2], r[1]), doubleArrayOf(r[2], r[3]), doubleArrayOf(r[0], r[3]))
+
+    /** Vordefinierte Zonen/Punkte als wählbare Objekte (wie PredefinedMultiRectangle / PredefinedPoint). */
+    private fun predefined(list: List<Xvmc.Predefined>): List<Room> = list.map { d ->
+        val ic = d.icon; val lb = d.label
+        Room(d.id, d.zones.map { corners(it) }, ic?.optString("name")?.ifEmpty { null }, ic?.optDouble("x") ?: Double.NaN, ic?.optDouble("y") ?: Double.NaN,
+            lb?.optString("text")?.ifEmpty { null }, lb?.optDouble("x") ?: Double.NaN, lb?.optDouble("y") ?: Double.NaN,
+            lb?.optDouble("offset_x", 0.0)?.toFloat() ?: 0f, lb?.optDouble("offset_y", 0.0)?.toFloat() ?: 0f, d.variables, d.zones, d.position)
+    }
 
     private fun rooms(mode: Xvmc.Mode): List<Room> = (0 until mode.predefined.length()).mapNotNull { i ->
         val r = mode.predefined.optJSONObject(i) ?: return@mapNotNull null
@@ -117,7 +135,7 @@ object XiaomiVacuumMapCard : CardType {
         val pts = (0 until ol.length()).mapNotNull { k -> ol.optJSONArray(k)?.let { a -> doubleArrayOf(a.optDouble(0), a.optDouble(1)) } }
             .filter { !it[0].isNaN() && !it[1].isNaN() }
         val ic = r.optJSONObject("icon"); val lb = r.optJSONObject("label")
-        Room(r.opt("id"), pts, ic?.optString("name")?.ifEmpty { null }, ic?.optDouble("x") ?: Double.NaN, ic?.optDouble("y") ?: Double.NaN,
+        Room(r.opt("id"), listOf(pts), ic?.optString("name")?.ifEmpty { null }, ic?.optDouble("x") ?: Double.NaN, ic?.optDouble("y") ?: Double.NaN,
             lb?.optString("text")?.ifEmpty { null }, lb?.optDouble("x") ?: Double.NaN, lb?.optDouble("y") ?: Double.NaN,
             lb?.optDouble("offset_x", 0.0)?.toFloat() ?: 0f, lb?.optDouble("offset_y", 0.0)?.toFloat() ?: 0f,
             r.optJSONObject("variables") ?: JSONObject())
@@ -136,6 +154,9 @@ object XiaomiVacuumMapCard : CardType {
         private var repeats = 1
         private var locked = false
         private val selected = ArrayList<Room>()
+        /** ab 3.4.10b3 (#99, Stufe 2): freie Zonen (Sauger-Koordinaten, geordnet) und freier Punkt. */
+        private val manualRects = ArrayList<DoubleArray>()
+        private var manualPoint: DoubleArray? = null
         private var rooms: List<Room> = emptyList()
         private var conv: Xvmc.Converter? = null
         private var calibKey: String? = null
@@ -191,7 +212,14 @@ object XiaomiVacuumMapCard : CardType {
         private fun setMode(i: Int) {
             modeIdx = i
             selected.clear(); repeats = 1
-            rooms = mode()?.takeIf { it.supported && it.selection == "ROOM" }?.let { rooms(it) } ?: emptyList()
+            manualRects.clear(); manualPoint = null
+            val m = mode()?.takeIf { it.supported }
+            rooms = when (m?.selection) {
+                "ROOM" -> rooms(m)
+                "PREDEFINED_RECTANGLE" -> predefined(Xvmc.predefinedZones(m, ::st))
+                "PREDEFINED_POINT" -> predefined(Xvmc.predefinedPoints(m, ::st))
+                else -> emptyList()
+            }
             renderControls(); stage.invalidate()
         }
 
@@ -274,6 +302,12 @@ object XiaomiVacuumMapCard : CardType {
                 controls.addView(dd, LayoutParams(LayoutParams.WRAP_CONTENT, ctx.dpi(50)))
             }
             controls.addView(View(ctx), LayoutParams(0, 1, 1f))
+            if (m.selection == "MANUAL_RECTANGLE") {
+                controls.addView(IconView(ctx, 24, false).apply {
+                    set("mdi:plus", C.TEXT); gravity = Gravity.CENTER
+                    setOnClickListener { addRectangle() }
+                }, LayoutParams(ctx.dpi(50), ctx.dpi(50)))
+            }
             if (m.repeatsType != "NONE") {
                 controls.addView(TextView(ctx).apply {
                     text = "×$repeats"; gravity = Gravity.CENTER; setTextColor(C.TEXT); setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f)
@@ -298,9 +332,18 @@ object XiaomiVacuumMapCard : CardType {
         /** _run: Auswahl → Dienstaufruf mit Platzhaltern; danach Auswahl leeren (clean_selection_on_start). */
         private fun run() {
             val m = mode() ?: return
-            if (selected.isEmpty()) { toast("popups.no_selection"); stage.performHapticFeedback(HapticFeedbackConstants.REJECT); return }
-            val sel = Xvmc.roomSelection(selected.map { it.id }, m, repeats)
-            val roomVars = Xvmc.toMap(selected.first().variables) + mapOf("variables" to JSONArray().also { a -> selected.forEach { a.put(it.variables) } })
+            val sel = when (m.selection) {
+                "ROOM" -> Xvmc.roomSelection(selected.map { it.id }, m, repeats)
+                "PREDEFINED_RECTANGLE" -> Xvmc.zoneSelection(selected.flatMap { it.zones }, m, repeats)
+                "PREDEFINED_POINT" -> Xvmc.pointSelection(selected.firstOrNull()?.point, m, repeats)
+                "MANUAL_RECTANGLE" -> Xvmc.zoneSelection(manualRects, m, repeats)
+                "MANUAL_POINT" -> Xvmc.pointSelection(manualPoint, m, repeats)
+                else -> JSONArray()
+            }
+            if (sel.length() == 0) { toast("popups.no_selection"); stage.performHapticFeedback(HapticFeedbackConstants.REJECT); return }
+            // variablesExtractor: Variablen des ersten Objekts + Liste aller (freie Zonen/Punkte haben keine)
+            val objVars = if (m.selection.startsWith("MANUAL")) List(max(1, if (m.selection == "MANUAL_RECTANGLE") manualRects.size else 1)) { JSONObject() } else selected.map { it.variables }
+            val roomVars = Xvmc.toMap(objVars.firstOrNull()) + mapOf("variables" to JSONArray().also { a -> objVars.forEach { a.put(it) } })
             val vars = Xvmc.toMap(m.variables) + internal() + roomVars
             val call = Xvmc.serviceCall(m, preset().optString("entity"), sel, repeats, vars)
             if (call == null) { toast("popups.failed"); return }
@@ -327,10 +370,36 @@ object XiaomiVacuumMapCard : CardType {
 
         private fun tapRoom(r: Room) {
             val m = mode() ?: return
-            if (r !in selected && selected.size >= m.maxSelections) { stage.performHapticFeedback(HapticFeedbackConstants.REJECT); return }
-            if (!selected.remove(r)) selected += r
+            val count = if (m.selection == "PREDEFINED_RECTANGLE") selected.sumOf { it.zones.size } + r.zones.size else selected.size + 1
+            if (m.selection == "PREDEFINED_POINT") { if (!selected.remove(r)) { selected.clear(); selected += r } }
+            else {
+                if (r !in selected && count > m.maxSelections) { stage.performHapticFeedback(HapticFeedbackConstants.REJECT); return }
+                if (!selected.remove(r)) selected += r
+            }
             if (m.runImmediately) { run(); selected.clear() }
             stage.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            stage.invalidate()
+        }
+
+        /** _addRectangle: neue Zone im mittleren Drittel der sichtbaren Fläche (höchstens max_selections). */
+        private fun addRectangle() {
+            val m = mode() ?: return
+            if (manualRects.size >= m.maxSelections || conv == null) { stage.performHapticFeedback(HapticFeedbackConstants.REJECT); return }
+            val w = stage.width.toFloat(); val h = stage.height.toFloat()
+            val a = stage.viewToVac(w / 3, h / 3) ?: return
+            val b = stage.viewToVac(2 * w / 3, 2 * h / 3) ?: return
+            val ra = Xvmc.round(a, m); val rb = Xvmc.round(b, m)
+            manualRects += doubleArrayOf(minOf(ra[0], rb[0]), minOf(ra[1], rb[1]), maxOf(ra[0], rb[0]), maxOf(ra[1], rb[1]))
+            stage.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            stage.invalidate()
+        }
+
+        /** MANUAL_POINT: Tippen setzt den Punkt (gerundet), bei run_immediately sofort ausführen. */
+        private fun setPoint(x: Float, y: Float) {
+            val m = mode() ?: return
+            manualPoint = Xvmc.round(stage.viewToVac(x, y) ?: return, m)
+            stage.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            if (m.runImmediately) run()
             stage.invalidate()
         }
 
@@ -404,11 +473,22 @@ object XiaomiVacuumMapCard : CardType {
 
             private fun vac(x: Double, y: Double): FloatArray? = conv?.vacuumToMap(x, y)?.let { toView(it[0], it[1]) }
 
+            /** Ansicht → Sauger-Koordinaten (ungerundet), Umkehrung von [toView]. */
+            fun viewToVac(x: Float, y: Float): DoubleArray? {
+                val s = base(width) * zoom
+                if (s == 0f) return null
+                return conv?.mapToVacuum(((x - tx + crop("left") * zoom) / s).toDouble(), ((y - ty + crop("top") * zoom) / s).toDouble())
+            }
+
             private fun roomPath(r: Room): Path? {
-                if (r.outline.size < 2) return null
                 val path = Path()
-                r.outline.forEachIndexed { i, pt -> val v = vac(pt[0], pt[1]) ?: return null; if (i == 0) path.moveTo(v[0], v[1]) else path.lineTo(v[0], v[1]) }
-                path.close(); return path
+                var any = false
+                for (ol in r.outlines) {
+                    if (ol.size < 2) continue
+                    ol.forEachIndexed { i, pt -> val v = vac(pt[0], pt[1]) ?: return null; if (i == 0) path.moveTo(v[0], v[1]) else path.lineTo(v[0], v[1]) }
+                    path.close(); any = true
+                }
+                return if (any) path else null
             }
 
             override fun onDraw(c: Canvas) {
@@ -419,7 +499,7 @@ object XiaomiVacuumMapCard : CardType {
                 paint.isFilterBitmap = s <= 1f   // image-rendering: pixelated beim Vergrößern
                 c.save(); c.clipRect(0f, 0f, width.toFloat(), height.toFloat())
                 c.drawBitmap(b, img, paint)
-                if (conv != null) drawRooms(c)
+                if (conv != null) { drawRooms(c); drawManual(c) }
                 c.restore()
             }
 
@@ -454,6 +534,125 @@ object XiaomiVacuumMapCard : CardType {
                 }
             }
 
+            // --- ab 3.4.10b3 (#99, Stufe 2): freie Zonen (ziehen, Größe, löschen) und freier Punkt ---
+            private val solid = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+            private val desc = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.LEFT; setShadowLayer(3 * ctx.resources.displayMetrics.density, 0f, 0f, 0xCC000000.toInt()) }
+            private var dragIdx = -1
+            private var dragResize = false
+            private var dragStart: DoubleArray? = null
+            private var dragSnap: DoubleArray? = null
+            private var delIdx = -1
+
+            /** Ecken einer Zone in der Ansicht ab der oberen linken (Beschriftung); [2] = Größe ändern, [3] = Löschen (wie vacuumToMapRect). */
+            private fun rectView(r: DoubleArray): List<FloatArray>? {
+                val pts = corners(r).map { vac(it[0], it[1]) ?: return null }
+                val first = topLeft(pts)
+                return List(4) { pts[(first + it) % 4] }
+            }
+
+            private fun topLeft(pts: List<FloatArray>) = pts.indices.minByOrNull { pts[it][0] + pts[it][1] } ?: 0
+
+            private fun handle(c: Canvas, at: FloatArray, icon: String) {
+                fill.color = secondary; c.drawCircle(at[0], at[1], 12 * dens, fill)
+                Mdi.glyph(icon)?.let { g ->
+                    iconP.color = secondaryText; iconP.textSize = 16 * dens
+                    val fm = iconP.fontMetrics
+                    c.drawText(g, at[0], at[1] - (fm.ascent + fm.descent) / 2, iconP)
+                }
+            }
+
+            private fun drawManual(c: Canvas) {
+                val m = mode() ?: return
+                if (m.selection == "MANUAL_RECTANGLE") manualRects.forEachIndexed { i, r ->
+                    val v = rectView(r) ?: return@forEachIndexed
+                    val path = Path().apply { moveTo(v[0][0], v[0][1]); for (k in 1..3) lineTo(v[k][0], v[k][1]); close() }
+                    fill.color = if (i == dragIdx) 0x4DFFFFFF else 0x26FFFFFF
+                    c.drawPath(path, fill)
+                    line.color = 0xFFFFFFFF.toInt(); c.drawPath(path, line)
+                    desc.color = 0xFFFFFFFF.toInt(); desc.textSize = 12 * dens
+                    c.drawText("${i + 1} ${Xvmc.dimensions(r, m, t("unit.meter_shortcut"))}".trim(), v[0][0] + 2 * dens, v[0][1] - 4 * dens, desc)
+                    handle(c, v[3], "mdi:close")
+                    handle(c, v[2], "mdi:arrow-top-left-bottom-right")
+                }
+                if (m.selection == "MANUAL_POINT") manualPoint?.let { p ->
+                    vac(p[0], p[1])?.let { v ->
+                        fill.color = primary; c.drawCircle(v[0], v[1], 6 * dens, fill)
+                        solid.color = 0xFFFFFFFF.toInt(); solid.strokeWidth = 2 * dens; c.drawCircle(v[0], v[1], 6 * dens, solid)
+                    }
+                }
+            }
+
+            private fun inside(v: List<FloatArray>, x: Float, y: Float): Boolean {
+                var odd = false
+                var j = v.size - 1
+                for (i in v.indices) {
+                    if ((v[i][1] > y) != (v[j][1] > y) && x < (v[j][0] - v[i][0]) * (y - v[i][1]) / (v[j][1] - v[i][1]) + v[i][0]) odd = !odd
+                    j = i
+                }
+                return odd
+            }
+
+            /** Treffer auf eine freie Zone: (Index, 0 = verschieben, 1 = Größe ändern, 2 = löschen); oberste zuerst. */
+            private fun rectHit(x: Float, y: Float): Pair<Int, Int>? {
+                if (mode()?.selection != "MANUAL_RECTANGLE" || conv == null) return null
+                val r2 = (20 * dens) * (20 * dens)
+                fun near(p: FloatArray) = (p[0] - x) * (p[0] - x) + (p[1] - y) * (p[1] - y) <= r2
+                for (i in manualRects.indices.reversed()) {
+                    val v = rectView(manualRects[i]) ?: continue
+                    if (near(v[3])) return i to 2
+                    if (near(v[2])) return i to 1
+                    if (inside(v, x, y)) return i to 0
+                }
+                return null
+            }
+
+            private fun dragTo(x: Float, y: Float) {
+                val m = mode() ?: return
+                val cur = viewToVac(x, y) ?: return
+                val st = dragStart ?: return
+                val sn = dragSnap ?: return
+                val r = if (!dragResize) {
+                    val dx = cur[0] - st[0]; val dy = cur[1] - st[1]
+                    doubleArrayOf(sn[0] + dx, sn[1] + dy, sn[2] + dx, sn[3] + dy)
+                } else {
+                    // Größe: die Ecke oben links (Beschriftung) bleibt, die gegenüberliegende folgt dem Finger
+                    val cs = corners(sn)
+                    val anchor = cs[topLeft(cs.map { vac(it[0], it[1]) ?: floatArrayOf(0f, 0f) })]
+                    doubleArrayOf(anchor[0], anchor[1], cur[0], cur[1])
+                }
+                val a = Xvmc.round(doubleArrayOf(r[0], r[1]), m); val b = Xvmc.round(doubleArrayOf(r[2], r[3]), m)
+                if (dragIdx in manualRects.indices) manualRects[dragIdx] = doubleArrayOf(minOf(a[0], b[0]), minOf(a[1], b[1]), maxOf(a[0], b[0]), maxOf(a[1], b[1]))
+                invalidate()
+            }
+
+            private fun endDrag() {
+                if (dragIdx >= 0) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                dragIdx = -1; delIdx = -1; dragStart = null; dragSnap = null
+                invalidate()
+            }
+
+            /** Zonen-Griffe zuerst: ziehen/Größe/löschen auch bei gesperrter Karte. true = Berührung gehört der Zone. */
+            private fun touchManual(e: MotionEvent): Boolean {
+                if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+                    val h = rectHit(e.x, e.y) ?: return false
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    if (h.second == 2) delIdx = h.first
+                    else { dragIdx = h.first; dragResize = h.second == 1; dragStart = viewToVac(e.x, e.y); dragSnap = manualRects[h.first].copyOf(); invalidate() }
+                    return true
+                }
+                if (dragIdx < 0 && delIdx < 0) return false
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_MOVE -> if (dragIdx >= 0 && e.pointerCount == 1) dragTo(e.x, e.y)
+                    MotionEvent.ACTION_UP -> {
+                        val d = delIdx
+                        if (d in manualRects.indices && rectHit(e.x, e.y) == (d to 2)) { manualRects.removeAt(d); performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY) }
+                        endDrag()
+                    }
+                    MotionEvent.ACTION_CANCEL -> endDrag()
+                }
+                return true
+            }
+
             // --- Gesten: Tippen wählt Raum (Symbol vor Umriss), sonst Zoomen/Verschieben, falls nicht gesperrt ---
             private fun hit(x: Float, y: Float): Room? {
                 if (conv == null) return null
@@ -475,7 +674,11 @@ object XiaomiVacuumMapCard : CardType {
             })
             private val gestDet = GestureDetector(ctx, object : GestureDetector.SimpleOnGestureListener() {
                 override fun onDown(e: MotionEvent) = true
-                override fun onSingleTapUp(e: MotionEvent): Boolean { hit(e.x, e.y)?.let { tapRoom(it) }; return true }
+                override fun onSingleTapUp(e: MotionEvent): Boolean {
+                    val r = hit(e.x, e.y)
+                    if (r != null) tapRoom(r) else if (mode()?.selection == "MANUAL_POINT" && conv != null) setPoint(e.x, e.y)
+                    return true
+                }
                 override fun onScroll(e1: MotionEvent?, e2: MotionEvent, dx: Float, dy: Float): Boolean {
                     if (locked || scaleDet.isInProgress) return false
                     if (preset().optBoolean("two_finger_pan") && pointers < 2) return false
@@ -484,6 +687,7 @@ object XiaomiVacuumMapCard : CardType {
             })
 
             override fun onTouchEvent(e: MotionEvent): Boolean {
+                if (touchManual(e)) return true
                 pointers = e.pointerCount
                 // gesperrt bzw. two_finger_pan mit einem Finger: Seite darf scrollen (touch-action wie pinch-zoom no-default-pan)
                 val own = !locked && (!preset().optBoolean("two_finger_pan") || e.pointerCount >= 2)

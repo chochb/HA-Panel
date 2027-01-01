@@ -44,7 +44,7 @@ class XiaomiVacuumMapCardTest {
         assertEquals("EXTERNAL", m[0].repeatsType)
         assertEquals(3, m[0].maxRepeats)
         assertTrue(m[0].supported)
-        assertFalse(m[1].supported)   // Zone kommt in Stufe 2
+        assertTrue(m[1].supported)    // Zone seit Stufe 2 (3.4.10b3)
         // ohne map_modes: default_templates der Plattform (Dreame: Zone, Punkt, Hinfahren)
         val d = Xvmc.modes(JSONObject().put("vacuum_platform", "Tasshack/dreame-vacuum"), all, ::tr)
         assertEquals(listOf("MANUAL_RECTANGLE", "MANUAL_POINT", "MANUAL_POINT"), d.map { it.selection })
@@ -153,5 +153,71 @@ class XiaomiVacuumMapCardTest {
         val lock = body.indexOf("locked = preset().optBoolean(\"map_locked\"")
         assertTrue(lock >= 0)
         assertTrue(body.indexOf("stage.syncOverlay()") > lock)
+    }
+
+    private fun dreameMode(tpl: String): Xvmc.Mode {
+        val all = JSONObject(File("src/main/assets/xvmc-platforms.json").readText())
+        val pf = all.getJSONObject("Tasshack/dreame-vacuum").getJSONObject("map_modes").getJSONObject("templates")
+        return Xvmc.mode(JSONObject().put("template", tpl), pf.getJSONObject(tpl), ::tr)
+    }
+
+    @Test fun stage2ModesSupported() {
+        val all = JSONObject(File("src/main/assets/xvmc-platforms.json").readText())
+        val modes = Xvmc.modes(JSONObject().put("vacuum_platform", "Tasshack/dreame-vacuum"), all, ::tr)
+        assertEquals(listOf("MANUAL_RECTANGLE", "MANUAL_POINT", "MANUAL_POINT"), modes.map { it.selection })
+        assertTrue(modes.all { it.supported })
+        assertFalse(dreameMode("vacuum_follow_path").supported)
+    }
+
+    @Test fun manualZoneServiceCall() {
+        val m = dreameMode("vacuum_clean_zone")
+        val sel = Xvmc.zoneSelection(listOf(doubleArrayOf(1000.0, -500.0, 200.0, 300.0)), m, 2)
+        assertEquals("[[200,-500,1000,300]]", sel.toString())
+        val call = Xvmc.serviceCall(m, "vacuum.p50", sel, 2, emptyMap())!!
+        assertEquals("dreame_vacuum.vacuum_clean_zone", call.domain + "." + call.service)
+        assertEquals("[[200,-500,1000,300]]", call.data!!.get("zone").toString())
+        assertEquals(2, call.data!!.get("repeats"))
+    }
+
+    @Test fun gotoUsesPointXY() {
+        val m = dreameMode("vacuum_goto")
+        val sel = Xvmc.pointSelection(Xvmc.round(doubleArrayOf(1234.4, -56.6), m), m, 1)
+        assertEquals("[1234,-57]", sel.toString())
+        val call = Xvmc.serviceCall(m, "vacuum.p50", sel, 1, emptyMap())!!
+        assertEquals(1234L, call.data!!.get("x"))
+        assertEquals(-57L, call.data!!.get("y"))
+        assertEquals("[]", Xvmc.pointSelection(null, m, 1).toString())
+    }
+
+    @Test fun internalAndRepeatRepeats() {
+        val internal = Xvmc.mode(JSONObject().put("selection_type", "MANUAL_RECTANGLE").put("repeats_type", "INTERNAL"), null, ::tr)
+        assertEquals("[[0,0,10,10,3]]", Xvmc.zoneSelection(listOf(doubleArrayOf(0.0, 0.0, 10.0, 10.0)), internal, 3).toString())
+        val rep = Xvmc.mode(JSONObject().put("selection_type", "MANUAL_POINT").put("repeats_type", "REPEAT"), null, ::tr)
+        assertEquals("[1,2,1,2]", Xvmc.pointSelection(doubleArrayOf(1.0, 2.0), rep, 2).toString())
+    }
+
+    @Test fun dimensionsAndRounding() {
+        val m = Xvmc.mode(JSONObject().put("selection_type", "MANUAL_RECTANGLE").put("coordinates_rounding", false), null, ::tr)
+        assertEquals(1.5, Xvmc.round(doubleArrayOf(1.5, 2.0), m)[0], 0.0)
+        assertEquals("1.2m x 3.5m", Xvmc.dimensions(doubleArrayOf(0.0, 0.0, 1234.0, 3456.0), m, "m"))
+        val off = Xvmc.mode(JSONObject().put("selection_type", "MANUAL_RECTANGLE").put("coordinates_to_meters_divider", -1), null, ::tr)
+        assertEquals("", Xvmc.dimensions(doubleArrayOf(0.0, 0.0, 1.0, 1.0), off, "m"))
+    }
+
+    @Test fun predefinedZonesAndPoints() {
+        val zm = Xvmc.mode(JSONObject("""{"selection_type":"PREDEFINED_RECTANGLE","predefined_selections":[
+            {"zones":[[0,0,10,10],[20,20,30,30]],"icon":{"x":5,"y":5,"name":"mdi:sofa"},"label":{"text":"Sofa","x":5,"y":5}},
+            {"zones":"sensor.zones.attributes.list"}]}"""), null, ::tr)
+        val zs = Xvmc.predefinedZones(zm) { id -> if (id == "sensor.zones") st("x", JSONObject().put("list", JSONArray("[[100,100,200,300]]"))) else null }
+        assertEquals(2, zs.size)
+        assertEquals("mdi:broom", zs[0].icon!!.getString("name"))
+        assertEquals(150.0, zs[0].icon!!.getDouble("x"), 0.0)
+        assertEquals(2, zs[1].zones.size)
+        assertEquals("[[0,0,10,10],[20,20,30,30]]", Xvmc.zoneSelection(zs[1].zones, zm, 1).toString())
+        val pm = Xvmc.mode(JSONObject("""{"selection_type":"PREDEFINED_POINT","predefined_selections":[{"position":[25,-5]},{"position":"sensor.pts"}]}"""), null, ::tr)
+        val ps = Xvmc.predefinedPoints(pm) { id -> if (id == "sensor.pts") st("[[1,2],[3,4]]") else null }
+        assertEquals(3, ps.size)
+        assertEquals("mdi:map-marker", ps[2].icon!!.getString("name"))
+        assertEquals("[25,-5]", Xvmc.pointSelection(ps[2].position, pm, 1).toString())
     }
 }

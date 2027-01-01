@@ -16,8 +16,8 @@ internal object Xvmc {
     const val JSONIFY_JINJA = "|[[jsonify_jinja]]"
     private val PREDEFINED = setOf("MANUAL_POINT", "PREDEFINED_RECTANGLE", "ROOM", "PREDEFINED_POINT")
 
-    /** Bisher nachgebaute Auswahlarten (Stufe 1: nur Räume). */
-    val SUPPORTED = setOf("ROOM")
+    /** Nachgebaute Auswahlarten: Stufe 1 Räume, ab 3.4.10b3 (#99, Stufe 2) Zonen und Punkte (frei und vordefiniert). Pfad fehlt noch. */
+    val SUPPORTED = setOf("ROOM", "MANUAL_RECTANGLE", "MANUAL_POINT", "PREDEFINED_RECTANGLE", "PREDEFINED_POINT")
 
     fun platformName(p: String?): String = if (p.isNullOrEmpty() || p == "default") DEFAULT_PLATFORM else p
 
@@ -26,12 +26,14 @@ internal object Xvmc {
 
     private fun str(o: JSONObject, k: String): String? = if (o.has(k) && !o.isNull(k)) o.opt(k)?.toString()?.ifEmpty { null } else null
     private fun int(o: JSONObject, k: String): Int? = if (o.has(k) && !o.isNull(k)) o.optInt(k, 0).takeIf { it != 0 } else null
+    private fun dbl(o: JSONObject, k: String): Double? = if (o.has(k) && !o.isNull(k)) o.optDouble(k).takeIf { !it.isNaN() } else null
     private fun bool(o: JSONObject, k: String): Boolean? = if (o.has(k) && !o.isNull(k)) o.optBoolean(k) else null
 
     class Mode(
         val name: String, val icon: String, val selection: String, val idType: String?, val maxSelections: Int,
         val repeatsType: String, val maxRepeats: Int, val schema: JSONObject?, val predefined: JSONArray,
         val variables: JSONObject, val runImmediately: Boolean,
+        val rounding: Boolean = true, val metersDivider: Double = 1000.0,
     ) {
         val supported get() = selection in SUPPORTED
     }
@@ -65,6 +67,8 @@ internal object Xvmc {
             predefined = c.optJSONArray("predefined_selections") ?: JSONArray(),
             variables = c.optJSONObject("variables") ?: JSONObject(),
             runImmediately = run,
+            rounding = bool(c, "coordinates_rounding") ?: bool(tt, "coordinates_rounding") ?: true,
+            metersDivider = dbl(c, "coordinates_to_meters_divider") ?: dbl(tt, "coordinates_to_meters_divider") ?: 1000.0,
         )
     }
 
@@ -271,4 +275,101 @@ internal object Xvmc {
      * Etagenwechsel ändern bei Dreame nur Bild und Attribute (Räume, Kalibrierung), last_changed bleibt gleich.
      */
     fun imageKey(url: String, attrs: JSONObject): String = url + "|" + attrs.toString().hashCode()
+
+    // --- Stufe 2 (ab 3.4.10b3, #99): Zonen und Punkte ------------------------------------------------------------------
+
+    /** Context.roundMap: mit coordinates_rounding (Standard) ganzzahlig runden. */
+    fun round(p: DoubleArray, mode: Mode): DoubleArray = if (mode.rounding) doubleArrayOf(Math.round(p[0]).toDouble(), Math.round(p[1]).toDouble()) else p
+
+    /** Zahl wie in JS-Arrays: ganze Werte als Long (JSON ohne „.0“). */
+    private fun num(v: Double): Any = if (v == Math.floor(v) && !v.isInfinite() && kotlin.math.abs(v) < 1e15) v.toLong() else v
+
+    /** ManualRectangle.toVacuum: [min x, min y, max x, max y] (+ Wiederholungen bei INTERNAL). */
+    fun zone(r: DoubleArray, repeats: Int?): JSONArray = JSONArray().apply {
+        put(num(minOf(r[0], r[2]))); put(num(minOf(r[1], r[3]))); put(num(maxOf(r[0], r[2]))); put(num(maxOf(r[1], r[3])))
+        repeats?.let { put(it) }
+    }
+
+    /** ManualPoint/PredefinedPoint.toVacuum: [x, y] (+ Wiederholungen bei INTERNAL). */
+    fun point(p: DoubleArray, repeats: Int?): JSONArray = JSONArray().apply { put(num(p[0])); put(num(p[1])); repeats?.let { put(it) } }
+
+    private fun internalRepeats(mode: Mode, repeats: Int): Int? = if (mode.repeatsType == "INTERNAL") repeats else null
+
+    /** _getSelection für REPEAT: Auswahl n-mal hintereinander. */
+    private fun repeated(items: List<Any?>, mode: Mode, repeats: Int): JSONArray {
+        val out = if (mode.repeatsType == "REPEAT") (1..repeats).flatMap { items } else items
+        return JSONArray().also { a -> out.forEach { a.put(it ?: JSONObject.NULL) } }
+    }
+
+    /** MANUAL_RECTANGLE bzw. PREDEFINED_RECTANGLE: Liste der Zonen. */
+    fun zoneSelection(zones: List<DoubleArray>, mode: Mode, repeats: Int): JSONArray =
+        repeated(zones.map { zone(it, internalRepeats(mode, repeats)) }, mode, repeats)
+
+    /** MANUAL_POINT bzw. PREDEFINED_POINT: der Punkt selbst ([x, y]), leer ohne Punkt. */
+    fun pointSelection(p: DoubleArray?, mode: Mode, repeats: Int): JSONArray {
+        if (p == null) return JSONArray()
+        val pt = point(p, internalRepeats(mode, repeats))
+        return repeated((0 until pt.length()).map { pt.opt(it) }, mode, repeats)
+    }
+
+    /** ManualRectangle._getDimensions: „1.2m x 3.4m“; leer bei coordinates_to_meters_divider −1. */
+    fun dimensions(r: DoubleArray, mode: Mode, meter: String): String {
+        if (mode.metersDivider == -1.0) return ""
+        fun f(v: Double) = String.format(java.util.Locale.US, "%.1f", kotlin.math.abs(v) / mode.metersDivider)
+        return "${f(r[2] - r[0])}$meter x ${f(r[3] - r[1])}$meter"
+    }
+
+    /** Vordefinierte Zone/Punkt: zones bzw. position, Symbol, Beschriftung, Variablen. */
+    class Predefined(val zones: List<DoubleArray>, val position: DoubleArray?, val icon: JSONObject?, val label: JSONObject?, val variables: JSONObject, val id: Any?)
+
+    private fun nums(a: JSONArray?, n: Int): DoubleArray? {
+        if (a == null || a.length() < n) return null
+        val d = DoubleArray(n) { a.optDouble(it) }
+        return if (d.any { it.isNaN() }) null else d
+    }
+
+    /** Wert „entity“ bzw. „entity.attributes.attr“ (JSON-Text oder Liste), wie getFromEntities. */
+    private fun entityValue(ref: String, st: (String) -> EntityState?): JSONArray? {
+        val parts = ref.split(".attributes.")
+        val s = st(parts[0]) ?: return null
+        return asArray(if (parts.size == 2) s.attrs.opt(parts[1]) else s.state)
+    }
+
+    /** PREDEFINED_RECTANGLE: zones als Liste, oder Text mit Entität → je Zone ein Eintrag mit Besen in der Mitte. */
+    fun predefinedZones(mode: Mode, st: (String) -> EntityState?): List<Predefined> {
+        val out = ArrayList<Predefined>()
+        val fromEntities = ArrayList<Predefined>()
+        for (i in 0 until mode.predefined.length()) {
+            val c = mode.predefined.optJSONObject(i) ?: continue
+            val z = c.opt("zones")
+            if (z is String) {
+                val arr = entityValue(z, st) ?: continue
+                for (k in 0 until arr.length()) nums(arr.optJSONArray(k), 4)?.let { r ->
+                    fromEntities += Predefined(listOf(r), null, JSONObject().put("x", (r[0] + r[2]) / 2).put("y", (r[1] + r[3]) / 2).put("name", "mdi:broom"), null, JSONObject(), null)
+                }
+            } else if (z is JSONArray) {
+                val zs = (0 until z.length()).mapNotNull { nums(z.optJSONArray(it), 4) }
+                if (zs.isNotEmpty()) out += Predefined(zs, null, c.optJSONObject("icon"), c.optJSONObject("label"), c.optJSONObject("variables") ?: JSONObject(), c.opt("id"))
+            }
+        }
+        return fromEntities + out
+    }
+
+    /** PREDEFINED_POINT: position als [x, y], oder Text mit Entität → je Punkt ein Eintrag; Symbol ohne Angabe mdi:map-marker. */
+    fun predefinedPoints(mode: Mode, st: (String) -> EntityState?): List<Predefined> {
+        val out = ArrayList<Predefined>()
+        val fromEntities = ArrayList<Predefined>()
+        fun marker(p: DoubleArray) = JSONObject().put("x", p[0]).put("y", p[1]).put("name", "mdi:map-marker")
+        for (i in 0 until mode.predefined.length()) {
+            val c = mode.predefined.optJSONObject(i) ?: continue
+            val pos = c.opt("position")
+            if (pos is String) {
+                val arr = entityValue(pos, st) ?: continue
+                for (k in 0 until arr.length()) nums(arr.optJSONArray(k), 2)?.let { p -> fromEntities += Predefined(emptyList(), p, marker(p), null, JSONObject(), null) }
+            } else nums(pos as? JSONArray, 2)?.let { p ->
+                out += Predefined(emptyList(), p, c.optJSONObject("icon") ?: marker(p), c.optJSONObject("label"), c.optJSONObject("variables") ?: JSONObject(), c.opt("id"))
+            }
+        }
+        return fromEntities + out
+    }
 }
