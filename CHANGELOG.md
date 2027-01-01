@@ -3,6 +3,16 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.11b3
+
+Beta. Based on 3.4.11b2. Works with any integration.
+
+### New features
+
+- **Camera live view over WebRTC (optional):** in the full-screen camera view, tap the connection badge and choose *WebRTC* for that camera on this display. The picture is then practically live (measured on the XL: about 0 s behind the camera clock, HLS 2–3 s). HLS stays the default, nothing changes until you choose. The WebRTC module is not in the app: on first use it is downloaded from the GitHub release for your display's architecture and only loaded if its checksum matches the one built into the app. If WebRTC fails, the app falls back to HLS. *Compatibility mode* helps with distorted pictures. Cameras that only offer WebRTC (e.g. some doorbells) need this choice once. No talkback. About 50–100 MB more memory once WebRTC is in use. Thanks to swglitch and jasonkuster (#98, PR #107).
+
+Support HA Panel: [GitHub Sponsors](https://github.com/sponsors/chochb) · [Buy Me a Coffee](https://buymeacoffee.com/chochb)
+
 ## 3.4.11b2
 
 Beta. Based on 3.4.11b1. The music player needs integration 3.3.3b3; with an older integration it stays off.
