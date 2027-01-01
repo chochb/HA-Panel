@@ -46,7 +46,7 @@ internal class CameraPlayer(
             // Keep the existing HLS stream playing while the user installs the module.
             val choice = ++selection
             android.widget.Toast.makeText(view.context, I18n.s(R.string.rtc_download), android.widget.Toast.LENGTH_SHORT).show()
-            WebRtcLibrary.prepare(view.context) { ok ->
+            WebRtcLibrary.prepare(view.context, force = true) { ok ->
                 if (selection != choice || !wanted) return@prepare
                 if (ok) select(mode)
                 else android.widget.Toast.makeText(view.context, I18n.s(R.string.rtc_failed), android.widget.Toast.LENGTH_LONG).show()
@@ -102,15 +102,16 @@ internal class CameraPlayer(
             when {
                 mode == CameraMode.HLS -> startHls(c)
                 saved != CameraMode.WEB_RTC.name && saved != CameraMode.COMPATIBILITY.name -> {
-                    // A WebRTC-only camera must not trigger a download without consent.
+                    // A WebRTC-only camera must not trigger a download without consent: ask instead of reporting a lost connection.
                     busy = false
-                    onStatus("disconnected")
+                    onStatus("choose")
                 }
                 WebRtcLibrary.loaded -> startWebRtc(c, mode)
                 else -> {
                     val token = generation
                     WebRtcLibrary.prepare(view.context) { ok ->
                         if (generation != token || !wanted) return@prepare
+                        if (!ok) android.widget.Toast.makeText(view.context, I18n.s(R.string.rtc_failed), android.widget.Toast.LENGTH_LONG).show()
                         when {
                             ok -> startWebRtc(c, mode)
                             available.hls -> startHls(c)

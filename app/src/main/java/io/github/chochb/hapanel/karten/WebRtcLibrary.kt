@@ -17,17 +17,22 @@ internal object WebRtcLibrary {
     private val worker = Executors.newSingleThreadExecutor()
     @Volatile var loaded = false
         private set
+    // Several cards ask at once when a view opens; after a failed download only an explicit choice retries soon.
+    @Volatile private var failedAt = 0L
 
-    fun prepare(context: Context, done: (Boolean) -> Unit) {
+    fun prepare(context: Context, force: Boolean = false, done: (Boolean) -> Unit) {
         val app = context.applicationContext
         worker.execute {
-            if (!loaded) {
+            val recent = android.os.SystemClock.elapsedRealtime() - failedAt < 60_000 && failedAt != 0L
+            if (!loaded && (force || !recent)) {
                 try {
                     System.load(resolve(app).absolutePath)
                     loaded = true
                 } catch (e: Exception) {
+                    failedAt = android.os.SystemClock.elapsedRealtime()
                     android.util.Log.w("WebRTC", "Module unavailable", e)
                 } catch (e: LinkageError) {
+                    failedAt = android.os.SystemClock.elapsedRealtime()
                     android.util.Log.w("WebRTC", "Cannot link module", e)
                 }
             }

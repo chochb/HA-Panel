@@ -78,6 +78,7 @@ internal class CameraRtc(
     private var subscription = -1
     private var egl: EglBase? = null
     private var factory: PeerConnectionFactory? = null
+    private var adm: org.webrtc.audio.AudioDeviceModule? = null
     private var pc: PeerConnection? = null
     private var channel: DataChannel? = null
     private var renderer: EglRenderer? = null
@@ -124,7 +125,14 @@ internal class CameraRtc(
         }
         val gl = EglBase.create().also { egl = it }.eglBaseContext
         // No shared context asks MediaCodec for linear frames instead of a decoder texture.
+        // Camera sound is media (volume, ducking and output like HLS), not a voice call; receive-only never records.
+        val audioModule = org.webrtc.audio.JavaAudioDeviceModule.builder(context.applicationContext)
+            .setAudioAttributes(android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MOVIE).build())
+            .createAudioDeviceModule().also { adm = it }
         val f = PeerConnectionFactory.builder()
+            .setAudioDeviceModule(audioModule)
             .setVideoDecoderFactory(DefaultVideoDecoderFactory(if (compatibility) null else gl))
             .createPeerConnectionFactory().also { factory = it }
         val options = config.optJSONObject("configuration") ?: JSONObject()
@@ -242,6 +250,7 @@ internal class CameraRtc(
         pc?.dispose()
         renderer?.release()
         factory?.dispose()
+        adm?.release()
         egl?.release()
     }
 

@@ -259,7 +259,7 @@ object CameraFull {
         private fun render() {
             pulse?.cancel(); dot.alpha = 1f
             dotBg.setColor(when (state) { "live" -> 0xFF3BA55C.toInt(); "disconnected" -> 0xFFE0453A.toInt(); "unavailable" -> 0x80FFFFFF.toInt(); else -> 0xCCFFFFFF.toInt() })
-            label.text = I18n.s(when (state) { "live" -> R.string.cam_live; "disconnected" -> R.string.cam_disconnected; "unavailable" -> R.string.unavailable; else -> R.string.cam_connecting })
+            label.text = if (state == "choose") "WebRTC" else I18n.s(when (state) { "live" -> R.string.cam_live; "disconnected" -> R.string.cam_disconnected; "unavailable" -> R.string.unavailable; else -> R.string.cam_connecting })
             if (state == "connecting") pulse = android.animation.ObjectAnimator.ofFloat(dot, "alpha", 1f, 0.3f, 1f).apply {
                 duration = 1200; repeatCount = android.animation.ValueAnimator.INFINITE; start() }
         }
