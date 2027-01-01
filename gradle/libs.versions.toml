@@ -7,8 +7,10 @@ litert = "2.1.6"
 media3 = "1.8.0"
 desugar = "2.1.5"
 quickjs = "3.2.3"
+webrtc = "150.7871.10"
 
 [libraries]
+webrtc = { group = "io.github.webrtc-sdk", name = "android", version.ref = "webrtc" }
 desugar = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "desugar" }
 okhttpbom = { group = "com.squareup.okhttp3", name = "okhttp-bom", version.ref = "okhttp" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp" }

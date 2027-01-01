@@ -39,6 +39,14 @@ Any device with Android 7.0 or newer, e.g. a tablet or a wall panel. Extra hardw
   and hardware buttons as events, battery automation for tablets.
 - Settings page on the display (swipe right from the first view), works without HA; 8 languages.
 
+## Live cameras
+
+Open a camera full screen and tap the connection badge to choose a playback mode for that camera on this display.
+The choice also applies the next time a live card opens. HLS remains the default when available. If Home Assistant
+offers WebRTC, select it for lower latency. Try **WebRTC compatibility mode** if the picture looks distorted.
+If WebRTC fails to connect or video stops, the player tries HLS when available. Live cards are silent.
+Full-screen playback supports listening and muting. Two-way audio is unsupported.
+
 ## Contributing
 
 New cards are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) and
@@ -65,3 +73,13 @@ Releases provide `hapanel.apk` and `hapanel.json`, which the integration downloa
 
 MIT, see [LICENSE](LICENSE). Weather photos: CC0 / public domain ([credits](weather/CREDITS.md)). Bundled wake word
 models: microWakeWord (Apache-2.0). Not affiliated with Home Assistant, Shelly or Sonoff.
+
+### Optional WebRTC engine (#98)
+
+Open a full-screen camera and tap the connection badge. Choosing either WebRTC mode
+installs the engine once per display from the matching GitHub release. HLS keeps
+playing during installation when already active. A WebRTC-only camera needs an
+explicit selection before its first download. No talkback or new permissions.
+The APK pins SHA-256 per ABI. Subsequent sessions reuse the verified private file.
+After an SDK upgrade, a saved WebRTC choice authorizes the updated module.
+For local testing before a release, see [the module build notes](docs/webrtc.md).
