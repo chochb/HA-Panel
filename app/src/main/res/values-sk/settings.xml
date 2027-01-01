@@ -238,4 +238,35 @@
     <string name="mode_3h" formatted="false">"Na 3 hodiny"</string>
     <string name="mode_8h" formatted="false">"Na 8 hodín"</string>
     <string name="mode_temporary" formatted="false">"do %s"</string>
+    <string name="local_title" formatted="false">"Lokálne ovládanie"</string>
+    <string name="local_summary" formatted="false">"Termostat, relé, časovače · funguje bez Home Assistant"</string>
+    <string name="local_offline" formatted="false">"Bez spojenia s Home Assistant · beží ďalej lokálne"</string>
+    <string name="local_relays" formatted="false">"Relé"</string>
+    <string name="local_relay_n" formatted="false">"Relé %1$d"</string>
+    <string name="local_heating" formatted="false">"Kúrenie"</string>
+    <string name="local_thermo_owned" formatted="false">"Relé %1$d · riadené termostatom"</string>
+    <string name="local_no_relays" formatted="false">"Tento displej nemá relé."</string>
+    <string name="local_timer" formatted="false">"Časovač"</string>
+    <string name="local_custom" formatted="false">"Iný…"</string>
+    <string name="local_stop" formatted="false">"Stop"</string>
+    <string name="local_on" formatted="false">"Zap."</string>
+    <string name="local_off" formatted="false">"Vyp."</string>
+    <string name="local_action" formatted="false">"Otvoriť lokálne ovládanie"</string>
+    <string name="settings_group_display" formatted="false">"Zobrazenie"</string>
+    <string name="settings_group_functions" formatted="false">"Funkcie"</string>
+    <string name="settings_group_device" formatted="false">"Zariadenie"</string>
+    <string name="settings_area_dash" formatted="false">"Dashboard a vzhľad"</string>
+    <string name="settings_area_modes" formatted="false">"Používatelia a režimy"</string>
+    <string name="settings_area_badges" formatted="false">"Živé aktivity a odznaky"</string>
+    <string name="settings_area_gestures" formatted="false">"Gestá a tlačidlá"</string>
+    <string name="settings_card_look" formatted="false">"Vzhľad"</string>
+    <string name="settings_card_touch" formatted="false">"Ovládanie"</string>
+    <string name="settings_card_timing" formatted="false">"Bez dotyku"</string>
+    <string name="settings_card_wake" formatted="false">"Prebudenie a udržanie"</string>
+    <string name="settings_card_light" formatted="false">"Jas"</string>
+    <string name="settings_saver_now" formatted="false">"Šetrič teraz"</string>
+    <string name="settings_notif_count" formatted="false">"%1$d otvorené"</string>
+    <string name="settings_gesture_count" formatted="false">"%1$d gest · %2$d tlačidiel"</string>
+    <string name="settings_stays_on" formatted="false">"Zostáva zapnutý"</string>
+    <string name="settings_off_after" formatted="false">"Vyp. po %1$s"</string>
 </resources>

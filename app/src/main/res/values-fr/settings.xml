@@ -238,4 +238,35 @@
     <string name="mode_3h" formatted="false">"Pendant 3 heures"</string>
     <string name="mode_8h" formatted="false">"Pendant 8 heures"</string>
     <string name="mode_temporary" formatted="false">"jusqu\'à %s"</string>
+    <string name="local_title" formatted="false">"Commandes locales"</string>
+    <string name="local_summary" formatted="false">"Thermostat, relais, minuteurs · fonctionne sans Home Assistant"</string>
+    <string name="local_offline" formatted="false">"Pas de connexion à Home Assistant · continue en local"</string>
+    <string name="local_relays" formatted="false">"Relais"</string>
+    <string name="local_relay_n" formatted="false">"Relais %1$d"</string>
+    <string name="local_heating" formatted="false">"Chauffage"</string>
+    <string name="local_thermo_owned" formatted="false">"Relais %1$d · piloté par le thermostat"</string>
+    <string name="local_no_relays" formatted="false">"Cet écran n’a pas de relais."</string>
+    <string name="local_timer" formatted="false">"Minuteur"</string>
+    <string name="local_custom" formatted="false">"Autre…"</string>
+    <string name="local_stop" formatted="false">"Arrêter"</string>
+    <string name="local_on" formatted="false">"Allumé"</string>
+    <string name="local_off" formatted="false">"Éteint"</string>
+    <string name="local_action" formatted="false">"Ouvrir les commandes locales"</string>
+    <string name="settings_group_display" formatted="false">"Affichage"</string>
+    <string name="settings_group_functions" formatted="false">"Fonctions"</string>
+    <string name="settings_group_device" formatted="false">"Appareil"</string>
+    <string name="settings_area_dash" formatted="false">"Tableau de bord et apparence"</string>
+    <string name="settings_area_modes" formatted="false">"Utilisateurs et modes"</string>
+    <string name="settings_area_badges" formatted="false">"Activités en direct et badges"</string>
+    <string name="settings_area_gestures" formatted="false">"Gestes et boutons"</string>
+    <string name="settings_card_look" formatted="false">"Apparence"</string>
+    <string name="settings_card_touch" formatted="false">"Utilisation"</string>
+    <string name="settings_card_timing" formatted="false">"Sans contact"</string>
+    <string name="settings_card_wake" formatted="false">"Réveiller et garder éveillé"</string>
+    <string name="settings_card_light" formatted="false">"Luminosité"</string>
+    <string name="settings_saver_now" formatted="false">"Économiseur maintenant"</string>
+    <string name="settings_notif_count" formatted="false">"%1$d ouvertes"</string>
+    <string name="settings_gesture_count" formatted="false">"%1$d gestes · %2$d boutons"</string>
+    <string name="settings_stays_on" formatted="false">"Reste allumé"</string>
+    <string name="settings_off_after" formatted="false">"Éteint après %1$s"</string>
 </resources>

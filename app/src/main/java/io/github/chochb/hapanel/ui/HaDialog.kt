@@ -19,7 +19,8 @@ import android.widget.TextView
  * (--mdc-dialog-scroll-divider-color); Inhalt scrollbar; Fuß mit ha-button (plain / gefüllt, Höhe
  * --ha-button-height, Radius --ha-button-border-radius). Vorlage für alle eigenen Dialoge der App.
  */
-class HaDialog(private val ctx: android.app.Activity, title: String, subtitle: String? = null, heightFraction: Float = 0f, subtitleAbove: Boolean = false) {
+class HaDialog(private val ctx: android.app.Activity, title: String, subtitle: String? = null, heightFraction: Float = 0f, subtitleAbove: Boolean = false,
+               /** ab 3.4.12a1: Vollbild ohne Rundung (Lokale Steuerung) */ full: Boolean = false) {
     val dialog = Dialog(ctx)
     /** Inhalt (senkrecht); Abstände wie .content der HA-Dialoge selbst setzen. */
     val content = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
@@ -32,10 +33,11 @@ class HaDialog(private val ctx: android.app.Activity, title: String, subtitle: S
     private lateinit var navView: TextView
     private var navAction: () -> Unit = { dialog.dismiss() }
     var onDismiss: (() -> Unit)? = null
+    private val isFull = full
 
     init {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        val r = ctx.dpf(Theme.len("var(--ha-dialog-border-radius, var(--ha-border-radius-3xl))") ?: 24f)
+        val r = if (full) 0f else ctx.dpf(Theme.len("var(--ha-dialog-border-radius, var(--ha-border-radius-3xl))") ?: 24f)
         val bg = Theme.color(arrayOf("ha-dialog-surface-background", "mdc-theme-surface", "card-background-color", "ha-color-surface-default"), C.DIALOG)
         // ab 2.29b8: Tippen neben ein Textfeld schließt die Tastatur
         val root = object : LinearLayout(ctx) {
@@ -65,7 +67,7 @@ class HaDialog(private val ctx: android.app.Activity, title: String, subtitle: S
         root.addView(View(ctx).apply { setBackgroundColor(Theme.parse("var(--mdc-dialog-scroll-divider-color, var(--divider-color))") ?: HaUi.alpha(C.TEXT, 0.12f)) },
             LinearLayout.LayoutParams(MATCH, ctx.dpi(1)))
         val scroll = ScrollView(ctx).apply { addView(content); isVerticalScrollBarEnabled = false }
-        root.addView(scroll, if (heightFraction > 0f) LinearLayout.LayoutParams(MATCH, 0, 1f) else LinearLayout.LayoutParams(MATCH, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(scroll, if (heightFraction > 0f || full) LinearLayout.LayoutParams(MATCH, 0, 1f) else LinearLayout.LayoutParams(MATCH, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         footer.setPadding(ctx.space(6), ctx.space(4), ctx.space(6), ctx.space(6))
         footer.addView(footerStart, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         footer.addView(footerEnd)
@@ -76,7 +78,15 @@ class HaDialog(private val ctx: android.app.Activity, title: String, subtitle: S
         dialog.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         val dm = ctx.resources.displayMetrics
         val w = (dm.widthPixels * 0.94).toInt().coerceAtMost(ctx.dpi(560))
-        dialog.window?.setLayout(w, if (heightFraction > 0f) (dm.heightPixels * heightFraction).toInt() else LinearLayout.LayoutParams.WRAP_CONTENT)
+        if (full) dialog.window?.apply {
+            setLayout(MATCH, MATCH)
+            // wie MoreInfo (2.52b3): Vollbild der App behalten – beim Zeigen nicht fokussierbar, Leisten-Flags übernehmen
+            addFlags(android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN or android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                or android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+            @Suppress("DEPRECATION")
+            ctx.window?.decorView?.systemUiVisibility?.let { decorView.systemUiVisibility = it }
+        }
+        else dialog.window?.setLayout(w, if (heightFraction > 0f) (dm.heightPixels * heightFraction).toInt() else LinearLayout.LayoutParams.WRAP_CONTENT)
     }
 
     /** ha-icon-button: 48 × 48, Symbol 24, durchsichtig mit runder Welle. */
@@ -137,6 +147,7 @@ class HaDialog(private val ctx: android.app.Activity, title: String, subtitle: S
             "var(--ha-dialog-scrim-backdrop-filter, var(--dialog-backdrop-filter, none))")
         dialog.setOnDismissListener { unscrim(); onDismiss?.invoke() }
         dialog.show()
+        if (isFull) dialog.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
     }
 
     fun dismiss() = dialog.dismiss()

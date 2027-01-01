@@ -238,4 +238,35 @@
     <string name="mode_3h" formatted="false">"Na 3 godziny"</string>
     <string name="mode_8h" formatted="false">"Na 8 godzin"</string>
     <string name="mode_temporary" formatted="false">"do %s"</string>
+    <string name="local_title" formatted="false">"Sterowanie lokalne"</string>
+    <string name="local_summary" formatted="false">"Termostat, przekaźniki, minutniki · działa bez Home Assistant"</string>
+    <string name="local_offline" formatted="false">"Brak połączenia z Home Assistant · działa dalej lokalnie"</string>
+    <string name="local_relays" formatted="false">"Przekaźniki"</string>
+    <string name="local_relay_n" formatted="false">"Przekaźnik %1$d"</string>
+    <string name="local_heating" formatted="false">"Ogrzewanie"</string>
+    <string name="local_thermo_owned" formatted="false">"Przekaźnik %1$d · sterowany przez termostat"</string>
+    <string name="local_no_relays" formatted="false">"Ten wyświetlacz nie ma przekaźnika."</string>
+    <string name="local_timer" formatted="false">"Minutnik"</string>
+    <string name="local_custom" formatted="false">"Inny…"</string>
+    <string name="local_stop" formatted="false">"Stop"</string>
+    <string name="local_on" formatted="false">"Wł."</string>
+    <string name="local_off" formatted="false">"Wył."</string>
+    <string name="local_action" formatted="false">"Otwórz sterowanie lokalne"</string>
+    <string name="settings_group_display" formatted="false">"Wyświetlanie"</string>
+    <string name="settings_group_functions" formatted="false">"Funkcje"</string>
+    <string name="settings_group_device" formatted="false">"Urządzenie"</string>
+    <string name="settings_area_dash" formatted="false">"Pulpit i wygląd"</string>
+    <string name="settings_area_modes" formatted="false">"Użytkownicy i tryby"</string>
+    <string name="settings_area_badges" formatted="false">"Aktywności na żywo i plakietki"</string>
+    <string name="settings_area_gestures" formatted="false">"Gesty i przyciski"</string>
+    <string name="settings_card_look" formatted="false">"Wygląd"</string>
+    <string name="settings_card_touch" formatted="false">"Obsługa"</string>
+    <string name="settings_card_timing" formatted="false">"Bez dotyku"</string>
+    <string name="settings_card_wake" formatted="false">"Wybudzanie i podtrzymanie"</string>
+    <string name="settings_card_light" formatted="false">"Jasność"</string>
+    <string name="settings_saver_now" formatted="false">"Wygaszacz teraz"</string>
+    <string name="settings_notif_count" formatted="false">"%1$d otwarte"</string>
+    <string name="settings_gesture_count" formatted="false">"%1$d gestów · %2$d przycisków"</string>
+    <string name="settings_stays_on" formatted="false">"Pozostaje włączony"</string>
+    <string name="settings_off_after" formatted="false">"Wył. po %1$s"</string>
 </resources>

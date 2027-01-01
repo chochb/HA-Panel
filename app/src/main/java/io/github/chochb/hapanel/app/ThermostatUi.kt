@@ -49,6 +49,7 @@ private fun MainActivity.thermoChanged() {
     lastThermoIds = ids
     panels().forEach { it.changed(ids) }
     thermoPanel?.changed(ids)
+    LocalUi.panel?.changed(ids)
     SettingsUi.update()
     if (!LocalThermostat.enabled) { thermoDialog?.dismiss(); leaveStandalone() }
 }
@@ -76,6 +77,7 @@ internal fun MainActivity.thermoConnection(ok: Boolean) {
     if (ok) {
         sensorWatch = -1; sensorWatched = ""
         if (thermoAuto) { thermoAuto = false; thermoDialog?.dismiss() }
+        if (LocalUi.auto) closeLocal()
         leaveStandalone()
     } else if (LocalThermostat.offlineFront) handler.postDelayed(offlineFront(), OFFLINE_FRONT_MS)
 }
@@ -120,9 +122,10 @@ internal fun standaloneConfig(real: JSONObject?): JSONObject {
 private var offlineRunnable: Runnable? = null
 
 private fun MainActivity.offlineFront(): Runnable = offlineRunnable ?: Runnable {
-    if (!connected && LocalThermostat.offlineFront) {
-        Screen.setOn(true, I18n.s(R.string.settings_thermostat))
-        enterStandalone()
+    // ab 3.4.12a1: statt des Ersatz-Dashboards die Lokale Steuerung (Thermostat, Relais, Timer)
+    if (!connected && LocalThermostat.offlineFront && localHasControls()) {
+        Screen.setOn(true, I18n.s(R.string.local_title))
+        showLocal("ohne HA", auto = true)
     }
 }.also { offlineRunnable = it }
 

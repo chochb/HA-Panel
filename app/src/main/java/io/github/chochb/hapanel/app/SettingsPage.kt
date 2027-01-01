@@ -178,50 +178,30 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
         box.addRow(l)
     }
 
-    // --- Bildschirm ---
-    val (screenCard, sBox) = card(I18n.s(R.string.settings_screen), "mdi:tablet-dashboard")
-    // ab 3.1b9: Modus des Displays (Integration ab 3.0.1b9); Tippen öffnet die Schnellwahl
-    // vorübergehend: „bis HH:MM“ als zweite Zeile der Beschriftung (Wert bleibt kurz, kein Abschneiden)
-    if (OpMode.known) infoRow(sBox, OpMode.icon, I18n.s(R.string.mode_title) + (OpMode.untilClock()?.let { "\n" + I18n.s(R.string.mode_temporary, it) } ?: ""), { OpMode.name }) { pickOpMode() }
-    sliderRow(sBox, "mdi:brightness-6", I18n.s(R.string.settings_brightness), 1.0, 255.0, 1.0, { Screen.brightness.toDouble() }, ::pct) { v ->
+    // ab 3.4.12a1: gegliedert wie die Konfigseite der Integration (Anzeige / Funktionen / Gerät), je Bereich flache Karten
+    // mit denselben Namen; Thermostat und „Timer starten“ sind in die Lokale Steuerung gewandert (LocalControl.kt)
+
+    // --- Bildschirm: Ohne Berührung / Aufwecken und wach halten / Helligkeit ---
+    val (timingCard, sBox) = card(I18n.s(R.string.settings_card_timing), "mdi:timer-outline")
+    switchRow(sBox, "mdi:timer-off-outline", I18n.s(R.string.settings_auto_off), { Screen.enabled }) { localScreen("enabled", it) }
+    fun delayText(v: Double) = if (v >= 60) "${(v / 60).toInt()}:${"%02d".format((v % 60).toInt())} min" else "${v.toInt()} s"
+    sliderRow(sBox, "mdi:timer-outline", I18n.s(R.string.settings_off_delay), 5.0, 600.0, 5.0, { Screen.delay.toDouble() }, ::delayText) { localScreen("delay", it.toInt()) }
+    actionRow(sBox, "mdi:power-sleep", I18n.s(R.string.settings_screen_off), I18n.s(R.string.settings_off)) { Screen.setOn(false, I18n.s(R.string.settings_settings)) }
+    val (wakeCard, wBox) = card(I18n.s(R.string.settings_card_wake), "mdi:gesture-tap")
+    switchRow(wBox, "mdi:gesture-tap", I18n.s(R.string.settings_touch_wake), { Screen.wakeTouch }) { localScreen("wake_touch", it) }
+    // ab 2.27 (HP-098): Auswahl statt Schalter
+    selectRow(wBox, "mdi:motion-sensor", I18n.s(R.string.settings_proximity), { Screen.TARGETS }, { Notifications.targetLabel(it) },
+        { Screen.proximityTarget }) { localScreen("proximity_target", it) }
+    val (lightCard, hBox) = card(I18n.s(R.string.settings_card_light), "mdi:brightness-6")
+    switchRow(hBox, "mdi:brightness-auto", I18n.s(R.string.settings_auto_brightness), { Screen.autoBrightness }) { localScreen("auto_brightness", it) }
+    sliderRow(hBox, "mdi:brightness-6", I18n.s(R.string.settings_brightness), 1.0, 255.0, 1.0, { Screen.brightness.toDouble() }, ::pct) { v ->
         // Helligkeit von Hand schaltet die Automatik aus (wie Licht „Bildschirm“ der Integration)
         localSettings(JSONObject().put("screen", JSONObject().put("brightness", v.toInt()).put("auto_brightness", false).put("on", true)))
     }
-    switchRow(sBox, "mdi:brightness-auto", I18n.s(R.string.settings_auto_brightness), { Screen.autoBrightness }) { localScreen("auto_brightness", it) }
-    sliderRow(sBox, "mdi:brightness-4", I18n.s(R.string.settings_min_brightness), 1.0, 255.0, 1.0, { Screen.minBrightness.toDouble() }, ::pct) { localScreen("min_brightness", it.toInt()) }
-    switchRow(sBox, "mdi:timer-off-outline", I18n.s(R.string.settings_auto_off), { Screen.enabled }) { localScreen("enabled", it) }
-    sliderRow(sBox, "mdi:timer-outline", I18n.s(R.string.settings_off_delay), 5.0, 600.0, 5.0, { Screen.delay.toDouble() },
-        { v -> if (v >= 60) "${(v / 60).toInt()}:${"%02d".format((v % 60).toInt())} min" else "${v.toInt()} s" }) { localScreen("delay", it.toInt()) }
-    // ab 2.27 (HP-098): Auswahl statt Schalter
-    selectRow(sBox, "mdi:motion-sensor", I18n.s(R.string.settings_proximity), { Screen.TARGETS }, { Notifications.targetLabel(it) },
-        { Screen.proximityTarget }) { localScreen("proximity_target", it) }
-    switchRow(sBox, "mdi:gesture-tap", I18n.s(R.string.settings_touch_wake), { Screen.wakeTouch }) { localScreen("wake_touch", it) }
-    // ab 2.54b10: Tippton statt Haptik (kein Vibrationsmotor)
-    switchRow(sBox, "mdi:volume-high", I18n.s(R.string.settings_touch_sound), { Screen.touchSound }) { localScreen("touch_sound", it) }
-    // ab 3.4.6b3 (HP-157): größere Tippfläche um kleine Elemente
-    selectRow(sBox, "mdi:gesture-tap-button", I18n.s(R.string.settings_tap_assist), { TapAssist.LEVELS },
-        { when (it) { "off" -> I18n.s(R.string.settings_tap_assist_off); "large" -> I18n.s(R.string.settings_tap_assist_large); else -> I18n.s(R.string.settings_tap_assist_normal) } },
-        { Screen.tapAssist }) { localScreen("tap_assist", it) }
-    // ab 3.2b6 (Int#40): card_mod-Animationen und animierte Bilder
-    switchRow(sBox, "mdi:animation-play", I18n.s(R.string.settings_animations), { Screen.animations }) { localScreen("animations", it) }
-    // ab 3.3.6b6 (HP-150): runder Zurück-Knopf auf Unterseiten ohne Kopfzeile
-    switchRow(sBox, "mdi:arrow-left-circle-outline", I18n.s(R.string.settings_sub_back), { Screen.subBack }) { localScreen("sub_back", it) }
-    // ab 3.0b3: Lautstärke des Tipptons (Test-Klick beim Loslassen)
-    sliderRow(sBox, "mdi:volume-medium", I18n.s(R.string.settings_touch_volume), 5.0, 100.0, 5.0, { Screen.touchVolume.toDouble() }, { "${it.toInt()} %" }) { localScreen("touch_volume", it.toInt()); TouchSound.test(ctx) }
-    actionRow(sBox, "mdi:power-sleep", I18n.s(R.string.settings_screen_off), I18n.s(R.string.settings_off)) { Screen.setOn(false, I18n.s(R.string.settings_settings)) }
+    sliderRow(hBox, "mdi:brightness-4", I18n.s(R.string.settings_min_brightness), 1.0, 255.0, 1.0, { Screen.minBrightness.toDouble() }, ::pct) { localScreen("min_brightness", it.toInt()) }
 
-    // --- Darstellung ---
-    val (lookCard, lBox) = card(I18n.s(R.string.settings_appearance), "mdi:palette-outline")
-    selectRow(lBox, "mdi:translate", I18n.s(R.string.settings_language),
-        { listOf("") + LanguageChoice.LANGUAGES.map { it.first } },
-        { code -> LanguageChoice.LANGUAGES.firstOrNull { it.first == code }?.second ?: I18n.s(R.string.settings_follow_ha) },
-        { I18n.forced.orEmpty() }) { language ->
-        I18n.force(language)
-        render(rebuild = true)
-        client?.takeIf { connected }?.let { c ->
-            Registry.load(c) { runOnUiThread { if (config != null) render(rebuild = true) } }
-        }
-    }
+    // --- Dashboard und Aussehen: Aussehen / Bedienung ---
+    val (lookCard, lBox) = card(I18n.s(R.string.settings_card_look), "mdi:palette-outline")
     selectRow(lBox, "mdi:theme-light-dark", I18n.s(R.string.settings_mode), { listOf("auto", "light", "dark") },
         { when (it) { "light" -> I18n.s(R.string.settings_light); "dark" -> I18n.s(R.string.settings_dark); else -> I18n.s(R.string.settings_automatic) } },
         { prefs.getString("mode", null) ?: "auto" }) { localSettings(JSONObject().put("mode", it)) }
@@ -239,23 +219,34 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
         localScreen("density", d)
     }
     switchRow(lBox, "mdi:page-layout-header", I18n.s(R.string.settings_header), { prefs.getBoolean("header", true) }) { localSettings(JSONObject().put("header", it)) }
+    val (touchCard, oBox) = card(I18n.s(R.string.settings_card_touch), "mdi:gesture-tap-button")
+    // ab 2.54b10: Tippton statt Haptik (kein Vibrationsmotor)
+    switchRow(oBox, "mdi:volume-high", I18n.s(R.string.settings_touch_sound), { Screen.touchSound }) { localScreen("touch_sound", it) }
+    // ab 3.0b3: Lautstärke des Tipptons (Test-Klick beim Loslassen)
+    sliderRow(oBox, "mdi:volume-medium", I18n.s(R.string.settings_touch_volume), 5.0, 100.0, 5.0, { Screen.touchVolume.toDouble() }, { "${it.toInt()} %" }) { localScreen("touch_volume", it.toInt()); TouchSound.test(ctx) }
+    // ab 3.4.6b3 (HP-157): größere Tippfläche um kleine Elemente
+    selectRow(oBox, "mdi:gesture-tap-button", I18n.s(R.string.settings_tap_assist), { TapAssist.LEVELS },
+        { when (it) { "off" -> I18n.s(R.string.settings_tap_assist_off); "large" -> I18n.s(R.string.settings_tap_assist_large); else -> I18n.s(R.string.settings_tap_assist_normal) } },
+        { Screen.tapAssist }) { localScreen("tap_assist", it) }
+    // ab 3.2b6 (Int#40): card_mod-Animationen und animierte Bilder
+    switchRow(oBox, "mdi:animation-play", I18n.s(R.string.settings_animations), { Screen.animations }) { localScreen("animations", it) }
+    // ab 3.3.6b6 (HP-150): runder Zurück-Knopf auf Unterseiten ohne Kopfzeile
+    switchRow(oBox, "mdi:arrow-left-circle-outline", I18n.s(R.string.settings_sub_back), { Screen.subBack }) { localScreen("sub_back", it) }
 
-    // --- Verbindung ---
-    val (connCard, cBox) = card(I18n.s(R.string.settings_connection), "mdi:home-assistant")
-    infoRow(cBox, "mdi:lan-connect", I18n.s(R.string.settings_status), { if (!configured) I18n.s(R.string.settings_not_configured) else if (connected) I18n.s(R.string.settings_connected) else I18n.s(R.string.settings_disconnected) })
-    infoRow(cBox, "mdi:web", "Home Assistant", { prefs.getString("url", "").orEmpty().ifEmpty { "–" } }) { editUrl() }
-    // ab 3.4.11b2: Sendspin-Player – ein/aus und Kopplung auf der Konfigseite der Integration (Hardware › Musik-Player)
-    infoRow(cBox, "mdi:speaker-wireless", I18n.s(R.string.sendspin_title), { sendspin.statusText() })
-    infoRow(cBox, "mdi:view-dashboard-outline", I18n.s(R.string.settings_dashboard), { dashboard.ifEmpty { "–" } })
-    infoRow(cBox, "mdi:ip-network-outline", I18n.s(R.string.settings_ip), { Stats.network().optString("ip").ifEmpty { "–" } })
-    infoRow(cBox, "mdi:information-outline", I18n.s(R.string.settings_version), { "HA Panel ${BuildConfigLite.VERSION} · ${Hardware.modelId}" })
+    // --- Bildschirmschoner: Einstellungen in HA, am Display nur „jetzt zeigen“ ---
+    val (saverCard, vBox) = card(I18n.s(R.string.settings_action_saver), "mdi:image-filter-hdr")
+    actionRow(vBox, "mdi:image-filter-hdr", I18n.s(R.string.settings_saver_now), I18n.s(R.string.settings_show)) { Screen.showSaver(I18n.s(R.string.settings_settings)) }
+
+    // --- Benutzer und Modi (ab 3.1b9 Modus, ab 3.4.9a2 Benutzer): Tippen öffnet die Schnellwahl ---
+    val (modeCard, dBox) = card(I18n.s(R.string.settings_area_modes), "mdi:account-switch-outline")
+    // vorübergehend: „bis HH:MM“ als zweite Zeile der Beschriftung (Wert bleibt kurz, kein Abschneiden)
+    if (OpMode.known) infoRow(dBox, OpMode.icon, I18n.s(R.string.mode_title) + (OpMode.untilClock()?.let { "\n" + I18n.s(R.string.mode_temporary, it) } ?: ""), { OpMode.name }) { pickOpMode() }
+    if (OpMode.persons.isNotEmpty()) infoRow(dBox, "mdi:account-outline", I18n.s(R.string.person_title), { OpMode.person?.name ?: "–" }) { pickPerson() }
 
     // --- Mitteilungen (ab 1.76, HP-074): offene aus notify.hapanel_<display>, wegwischen = löschen ---
     val (msgCard, mBox) = card(I18n.s(R.string.settings_notifications), "mdi:message-badge-outline")
     val mList = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
     mBox.addRow(mList)
-    // ab 3.4.6rc4: lokaler Timer (läuft ohne HA, erscheint als Live-Aktivität oben in der Liste)
-    actionRow(mBox, "mdi:timer-plus-outline", I18n.s(R.string.timer_start_title), I18n.s(R.string.timer_start)) { VoiceTimers.pickLocal() }
     var mShown = ""
     refreshers += {
         val sig = Notifications.items.joinToString("|") { it.optString("tag") + it.optLong("created") + it.optString("message") }
@@ -314,8 +305,6 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     sliderRow(mBox2, "mdi:timer-outline", I18n.s(R.string.settings_banner_duration), 2.0, 60.0, 1.0, { Notifications.bannerSeconds().toDouble() },
         { "${it.toInt()} s" }) { Notifications.setBannerSeconds(it.toInt()) }
 
-    navRow(mBox, "mdi:message-cog-outline", I18n.s(R.string.settings_more_settings), { Notifications.soundLabel(Notifications.soundSetting()) },
-        subPage(I18n.s(R.string.settings_notifications), msgSetCard))
 
     // --- Update (ab 1.93, HP-077): bereitgestellte Version aus HA, Installation über den Update-Eintrag ---
     val (updCard, uBox) = card(I18n.s(R.string.settings_update), "mdi:package-up")
@@ -327,15 +316,6 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     actionRow(uBox, "mdi:refresh", I18n.s(R.string.settings_check_updates), I18n.s(R.string.settings_check)) { checkUpdate(false) }
     actionRow(uBox, "mdi:download", I18n.s(R.string.settings_install_update), I18n.s(R.string.settings_install)) { checkUpdate(true) }
 
-    // --- Thermostat (ab 1.93, HP-083): nur wenn in HA eingeschaltet ---
-    val (thermoCard, tBox) = card(I18n.s(R.string.settings_thermostat), "mdi:thermostat")
-    infoRow(tBox, "mdi:thermometer", I18n.s(R.string.settings_now), { LocalThermostat.current()?.let { "%.1f °C".format(it.value) } ?: "–" })
-    infoRow(tBox, "mdi:target", I18n.s(R.string.settings_target), { if (LocalThermostat.mode == "off") I18n.s(R.string.settings_off) else LocalThermostat.target()?.let { "%.1f °C".format(it) } ?: "–" })
-    infoRow(tBox, "mdi:fire", I18n.s(R.string.settings_heating), { when (LocalThermostat.action()) { "heating" -> I18n.s(R.string.settings_heating_active); "idle" -> I18n.s(R.string.settings_target_reached); else -> I18n.s(R.string.settings_heating_off) } })
-    actionRow(tBox, "mdi:tune-variant", I18n.s(R.string.settings_thermostat), I18n.s(R.string.settings_open)) { showThermostat() }
-    actionRow(tBox, "mdi:calendar-clock", I18n.s(R.string.settings_schedule_presets), I18n.s(R.string.settings_edit)) { showScheduleEditor() }
-    refreshers += { thermoCard.visibility = if (LocalThermostat.enabled) View.VISIBLE else View.GONE }
-
     // --- Gesten (ab 1.99, HP-068): Kombinationen für Systemfunktionen oder als Ereignis „Geste“ an HA ---
     val (gestCard, gBox) = card(I18n.s(R.string.settings_gestures), "mdi:gesture")
     for ((i, g) in Gestures.combos.withIndex())
@@ -346,6 +326,29 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     for (k in Gestures.keys)
         infoRow(gBox, "mdi:gesture-tap-button", GestureText.key(k.src, k.press),
             { GestureText.action(k.action) + (if (k.target.isNotEmpty()) " ${k.target}" else "") })
+
+    // --- Verbindung ---
+    val (connCard, cBox) = card(I18n.s(R.string.settings_connection), "mdi:home-assistant")
+    infoRow(cBox, "mdi:lan-connect", I18n.s(R.string.settings_status), { if (!configured) I18n.s(R.string.settings_not_configured) else if (connected) I18n.s(R.string.settings_connected) else I18n.s(R.string.settings_disconnected) })
+    infoRow(cBox, "mdi:web", "Home Assistant", { prefs.getString("url", "").orEmpty().ifEmpty { "–" } }) { editUrl() }
+    // ab 3.4.11b2: Sendspin-Player – ein/aus und Kopplung auf der Konfigseite der Integration (Hardware › Musik-Player)
+    infoRow(cBox, "mdi:speaker-wireless", I18n.s(R.string.sendspin_title), { sendspin.statusText() })
+    infoRow(cBox, "mdi:view-dashboard-outline", I18n.s(R.string.settings_dashboard), { dashboard.ifEmpty { "–" } })
+    infoRow(cBox, "mdi:ip-network-outline", I18n.s(R.string.settings_ip), { Stats.network().optString("ip").ifEmpty { "–" } })
+    infoRow(cBox, "mdi:information-outline", I18n.s(R.string.settings_version), { "HA Panel ${BuildConfigLite.VERSION} · ${Hardware.modelId}" })
+
+    // --- Sprache (ab 3.4.12a1 unter System, wie die Konfigseite) ---
+    val (langCard, gLBox) = card(I18n.s(R.string.settings_language), "mdi:translate")
+    selectRow(gLBox, "mdi:translate", I18n.s(R.string.settings_language),
+        { listOf("") + LanguageChoice.LANGUAGES.map { it.first } },
+        { code -> LanguageChoice.LANGUAGES.firstOrNull { it.first == code }?.second ?: I18n.s(R.string.settings_follow_ha) },
+        { I18n.forced.orEmpty() }) { language ->
+        I18n.force(language)
+        render(rebuild = true)
+        client?.takeIf { connected }?.let { c ->
+            Registry.load(c) { runOnUiThread { if (config != null) render(rebuild = true) } }
+        }
+    }
 
     // --- Wiederherstellung ---
     val (recCard, rBox) = card(I18n.s(R.string.settings_maintenance), "mdi:lifebuoy")
@@ -383,27 +386,74 @@ internal fun MainActivity.buildSettingsPage(): LinearLayout {
     }
     actionRow(aBox, "mdi:text-box-search-outline", I18n.s(R.string.settings_log), I18n.s(R.string.settings_show)) { showLog() }
 
-    // --- System (ab 2.20): selten Gebrauchtes auf Unterseiten ---
-    val (sysCard, yBox) = card(I18n.s(R.string.settings_system), "mdi:cog")
-    navRow(yBox, "mdi:home-assistant", I18n.s(R.string.settings_connection_info), { if (!configured) I18n.s(R.string.settings_not_configured) else if (connected) I18n.s(R.string.settings_connected) else I18n.s(R.string.settings_disconnected) },
-        subPage(I18n.s(R.string.settings_connection_info), connCard))
-    navRow(yBox, "mdi:package-up", I18n.s(R.string.settings_update), { UpdateInfo.latestText() }, subPage(I18n.s(R.string.settings_update), updCard))
-    navRow(yBox, "mdi:wrench-outline", I18n.s(R.string.settings_maintenance_advanced), null, subPage(I18n.s(R.string.settings_maintenance_advanced), recCard, advCard))
+    // --- Bereiche wie die Konfigseite; nur mit Inhalt am Display ---
+    class Area(val title: String, val icon: String, val status: (() -> String)?, val cards: List<View>, val show: Boolean = true)
+    val groups = listOf(
+        I18n.s(R.string.settings_group_display) to listOf(
+            Area(I18n.s(R.string.settings_area_dash), "mdi:view-dashboard-outline", { prefs.getString("profile_theme", null).orEmpty().ifEmpty { I18n.s(R.string.settings_profile) } }, listOf(lookCard, touchCard)),
+            Area(I18n.s(R.string.settings_screen), "mdi:monitor", { if (Screen.enabled) I18n.s(R.string.settings_off_after, delayText(Screen.delay.toDouble())) else I18n.s(R.string.settings_stays_on) }, listOf(timingCard, wakeCard, lightCard)),
+            Area(I18n.s(R.string.settings_action_saver), "mdi:image-filter-hdr", null, listOf(saverCard))),
+        I18n.s(R.string.settings_group_functions) to listOf(
+            Area(I18n.s(R.string.settings_area_modes), "mdi:account-switch-outline", { if (OpMode.known) OpMode.name else "" }, listOf(modeCard), OpMode.known || OpMode.persons.isNotEmpty()),
+            Area(I18n.s(R.string.settings_area_badges), "mdi:bell-badge-outline", { Notifications.items.size.let { if (it > 0) I18n.s(R.string.settings_notif_count, it) else "" } }, listOf(msgCard, msgSetCard)),
+            Area(I18n.s(R.string.settings_area_gestures), "mdi:gesture-tap", { I18n.s(R.string.settings_gesture_count, Gestures.combos.size, Gestures.keys.size) }, listOf(gestCard))),
+        I18n.s(R.string.settings_group_device) to listOf(
+            Area(I18n.s(R.string.settings_system), "mdi:cog-outline", { UpdateInfo.latestText() }, listOf(connCard, updCard, langCard, recCard, advCard))))
 
-    // Karten wie Abschnitte nebeneinander (zeilenweise, oben bündig)
-    val cards = listOf(screenCard, lookCard, thermoCard, msgCard, gestCard, sysCard)
-    val gapPx = dpi(colGap)
-    val colPx = (resources.displayMetrics.widthPixels - 2 * dpi(side) - (cols - 1) * gapPx) / cols
-    var row: LinearLayout? = null
-    for ((i, c) in cards.withIndex()) {
-        if (i % cols == 0) {
-            row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
-            col.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dpi(rowGap) })
-        }
-        row!!.addView(c, LinearLayout.LayoutParams(if (cols == 1) MATCH else colPx, WRAP).apply { if (i % cols > 0) marginStart = gapPx })
+    // Liste: oben die Lokale Steuerung, dann je Gruppe die Bereiche
+    val wide = wDp >= 840
+    val listBox = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+    fun groupLabel(t: String) = TextView(ctx).apply {
+        text = t.uppercase(); haFont("s", 12f, "medium"); setTextColor(C.DIM); letterSpacing = 0.06f; setPadding(dpi(8), dpi(16), 0, dpi(4))
     }
-    scroll.addView(col)
-    holder.addView(scroll, FrameLayout.LayoutParams(MATCH, MATCH))
+    val (localCard, locBox) = card(I18n.s(R.string.local_title), "mdi:gesture-tap-button")
+    navRow(locBox, "mdi:thermostat-box", I18n.s(R.string.local_summary), null) { showLocal("Einstellungen") }
+    listBox.addView(localCard, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dpi(rowGap) })
+    val detail = ShadowHost(ctx).apply { orientation = LinearLayout.VERTICAL }
+    val detailTitle = TextView(ctx).apply { haFont("l", 20f, "medium"); setTextColor(C.TEXT); setPadding(dpi(4), dpi(rowGap), 0, 0) }
+    val areaRows = ArrayList<Pair<View, Area>>()
+    fun select(a: Area) {
+        detail.removeAllViews()
+        detail.addView(detailTitle); detailTitle.text = a.title
+        for (c in a.cards) { (c.parent as? android.view.ViewGroup)?.removeView(c); detail.addView(c, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dpi(16) }) }
+        for ((row, ar) in areaRows) row.isSelected = ar === a
+        refreshers.forEach { it() }
+    }
+    for ((g, areas) in groups) {
+        val vis = areas.filter { it.show }
+        if (vis.isEmpty()) continue
+        listBox.addView(groupLabel(g))
+        val (gCard, gBox) = card("", "")
+        gCard.getChildAt(0).visibility = View.GONE  // Gruppenkarte ohne Kopf
+        gBox.setPadding(gBox.paddingLeft, space(2), gBox.paddingRight, space(2))
+        for (a in vis) {
+            val open: () -> Unit = if (wide) ({ select(a) }) else subPage(a.title, *a.cards.toTypedArray())
+            navRow(gBox, a.icon, a.title, a.status, open)
+            val row = gBox.getChildAt(gBox.childCount - 1)
+            if (wide) row.background = android.graphics.drawable.StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_selected), HaUi.pressable(ctx, C.PRIMARY, 0.16f))
+                addState(intArrayOf(), HaUi.pressable(ctx, C.TEXT, 0f))
+            }
+            areaRows += row to a
+        }
+        listBox.addView(gCard, LinearLayout.LayoutParams(MATCH, WRAP))
+    }
+    if (wide) {
+        // breit: Liste links (feste Breite), gewählter Bereich rechts – wie die Konfigseite
+        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false; setPadding(dpi(colGap), 0, dpi(colGap), 0) }
+        val lsc = ScrollView(ctx).apply { isFillViewport = true; isVerticalScrollBarEnabled = false }
+        lsc.addView(listBox.apply { setPadding(0, 0, 0, dpi(rowGap)) })
+        row.addView(lsc, LinearLayout.LayoutParams(dpi(340), MATCH))
+        val dsc = ScrollView(ctx).apply { isFillViewport = true; isVerticalScrollBarEnabled = false }
+        dsc.addView(detail.apply { setPadding(0, 0, 0, dpi(rowGap)) })
+        row.addView(dsc, LinearLayout.LayoutParams(0, MATCH, 1f).apply { marginStart = dpi(colGap) })
+        holder.addView(row, FrameLayout.LayoutParams(MATCH, MATCH))
+        areaRows.firstOrNull()?.second?.let { select(it) }
+    } else {
+        col.addView(listBox, LinearLayout.LayoutParams(MATCH, WRAP))
+        scroll.addView(col)
+        holder.addView(scroll, FrameLayout.LayoutParams(MATCH, MATCH))
+    }
     page.addView(holder, LinearLayout.LayoutParams(MATCH, 0, 1f))
     val all = { refreshers.forEach { it() } }
     all()

@@ -238,4 +238,35 @@
     <string name="mode_3h" formatted="false">"3 uur"</string>
     <string name="mode_8h" formatted="false">"8 uur"</string>
     <string name="mode_temporary" formatted="false">"tot %s"</string>
+    <string name="local_title" formatted="false">"Lokale bediening"</string>
+    <string name="local_summary" formatted="false">"Thermostaat, relais, timers · werkt zonder Home Assistant"</string>
+    <string name="local_offline" formatted="false">"Geen verbinding met Home Assistant · werkt lokaal door"</string>
+    <string name="local_relays" formatted="false">"Relais"</string>
+    <string name="local_relay_n" formatted="false">"Relais %1$d"</string>
+    <string name="local_heating" formatted="false">"Verwarming"</string>
+    <string name="local_thermo_owned" formatted="false">"Relais %1$d · gestuurd door de thermostaat"</string>
+    <string name="local_no_relays" formatted="false">"Dit display heeft geen relais."</string>
+    <string name="local_timer" formatted="false">"Timer"</string>
+    <string name="local_custom" formatted="false">"Anders…"</string>
+    <string name="local_stop" formatted="false">"Stop"</string>
+    <string name="local_on" formatted="false">"Aan"</string>
+    <string name="local_off" formatted="false">"Uit"</string>
+    <string name="local_action" formatted="false">"Lokale bediening openen"</string>
+    <string name="settings_group_display" formatted="false">"Weergave"</string>
+    <string name="settings_group_functions" formatted="false">"Functies"</string>
+    <string name="settings_group_device" formatted="false">"Apparaat"</string>
+    <string name="settings_area_dash" formatted="false">"Dashboard en uiterlijk"</string>
+    <string name="settings_area_modes" formatted="false">"Gebruikers en modi"</string>
+    <string name="settings_area_badges" formatted="false">"Live-activiteiten en badges"</string>
+    <string name="settings_area_gestures" formatted="false">"Gebaren en knoppen"</string>
+    <string name="settings_card_look" formatted="false">"Uiterlijk"</string>
+    <string name="settings_card_touch" formatted="false">"Bediening"</string>
+    <string name="settings_card_timing" formatted="false">"Zonder aanraking"</string>
+    <string name="settings_card_wake" formatted="false">"Wekken en wakker houden"</string>
+    <string name="settings_card_light" formatted="false">"Helderheid"</string>
+    <string name="settings_saver_now" formatted="false">"Schermbeveiliging nu"</string>
+    <string name="settings_notif_count" formatted="false">"%1$d open"</string>
+    <string name="settings_gesture_count" formatted="false">"%1$d gebaren · %2$d knoppen"</string>
+    <string name="settings_stays_on" formatted="false">"Blijft aan"</string>
+    <string name="settings_off_after" formatted="false">"Uit na %1$s"</string>
 </resources>

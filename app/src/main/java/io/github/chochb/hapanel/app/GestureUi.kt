@@ -72,6 +72,7 @@ internal fun MainActivity.runAction(action: String, target: String, data: String
         // ab 3.2b6
         "reboot" -> rebootDevice(why)
         "settings" -> openSettingsPage(why)  // ab 3.3.2b6 (#56): Zugriffsregel
+        "local" -> showLocal(why)  // ab 3.4.12a1
         "home" -> { if (!leaveTempDashboard()) firstMain()?.let { lastSwipeDir = 0; viewIndex = it; viewExplicit = false; navPending = true; render() } }
         "reconnect" -> reconnect()
         // ab 2.29 (HP-108)
@@ -173,6 +174,7 @@ internal object GestureText {
         "restart" -> I18n.s(R.string.settings_restart)
         "reboot" -> I18n.s(R.string.settings_reboot_display)
         "settings" -> I18n.s(R.string.settings_open_settings)
+        "local" -> I18n.s(R.string.local_action)
         "home" -> I18n.s(R.string.settings_home_view)
         "reconnect" -> I18n.s(R.string.settings_reconnect)
         "saver" -> I18n.s(R.string.settings_action_saver)

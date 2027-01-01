@@ -238,4 +238,35 @@
     <string name="mode_3h" formatted="false">"For 3 hours"</string>
     <string name="mode_8h" formatted="false">"For 8 hours"</string>
     <string name="mode_temporary" formatted="false">"until %s"</string>
+    <string name="local_title" formatted="false">"Local controls"</string>
+    <string name="local_summary" formatted="false">"Thermostat, relays, timers · works without Home Assistant"</string>
+    <string name="local_offline" formatted="false">"No connection to Home Assistant · keeps running locally"</string>
+    <string name="local_relays" formatted="false">"Relays"</string>
+    <string name="local_relay_n" formatted="false">"Relay %1$d"</string>
+    <string name="local_heating" formatted="false">"Heating"</string>
+    <string name="local_thermo_owned" formatted="false">"Relay %1$d · controlled by the thermostat"</string>
+    <string name="local_no_relays" formatted="false">"This display has no relay."</string>
+    <string name="local_timer" formatted="false">"Timer"</string>
+    <string name="local_custom" formatted="false">"Other…"</string>
+    <string name="local_stop" formatted="false">"Stop"</string>
+    <string name="local_on" formatted="false">"On"</string>
+    <string name="local_off" formatted="false">"Off"</string>
+    <string name="local_action" formatted="false">"Open local controls"</string>
+    <string name="settings_group_display" formatted="false">"Display"</string>
+    <string name="settings_group_functions" formatted="false">"Functions"</string>
+    <string name="settings_group_device" formatted="false">"Device"</string>
+    <string name="settings_area_dash" formatted="false">"Dashboard and appearance"</string>
+    <string name="settings_area_modes" formatted="false">"Users and modes"</string>
+    <string name="settings_area_badges" formatted="false">"Live activities and badges"</string>
+    <string name="settings_area_gestures" formatted="false">"Gestures and buttons"</string>
+    <string name="settings_card_look" formatted="false">"Appearance"</string>
+    <string name="settings_card_touch" formatted="false">"Operation"</string>
+    <string name="settings_card_timing" formatted="false">"Without touch"</string>
+    <string name="settings_card_wake" formatted="false">"Wake and keep awake"</string>
+    <string name="settings_card_light" formatted="false">"Brightness"</string>
+    <string name="settings_saver_now" formatted="false">"Screensaver now"</string>
+    <string name="settings_notif_count" formatted="false">"%1$d open"</string>
+    <string name="settings_gesture_count" formatted="false">"%1$d gestures · %2$d buttons"</string>
+    <string name="settings_stays_on" formatted="false">"Stays on"</string>
+    <string name="settings_off_after" formatted="false">"Off after %1$s"</string>
 </resources>

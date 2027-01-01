@@ -242,7 +242,11 @@ internal fun MainActivity.registerDevice(c: HaClient, withCaps: Boolean = true, 
             }
             // ab 3.1b7: Protokoll „ausführlich“ (Integration ab 3.0.1b8, folgt HAs „Debug-Protokollierung aktivieren“)
             "set_debug" -> AppLog.setVerbose(ev.optBoolean("enabled"))
-            "set_features" -> Hardware.setOff((0 until (ev.optJSONArray("off")?.length() ?: 0)).map { ev.getJSONArray("off").optString(it) })
+            "set_features" -> {
+                Hardware.setOff((0 until (ev.optJSONArray("off")?.length() ?: 0)).map { ev.getJSONArray("off").optString(it) })
+                // ab 3.4.12a1: Relais der Lokalen Steuerung (Integration ab 3.3.4a1)
+                LocalRelays.apply(ev.optJSONObject("local"))
+            }
             // ab 1.76 (HP-074/HP-075): Mitteilungen und Live-Aktivitäten (Integration ab 0.41.0)
             "notify" -> runOnUiThread { Notifications.add(ev.optJSONObject("notification")) }
             "notify_clear" -> runOnUiThread { Notifications.clear(ev.optString("tag")); CameraFull.clearRemote(ev.optString("tag")) }

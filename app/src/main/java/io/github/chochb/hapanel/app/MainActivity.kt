@@ -139,7 +139,7 @@ class MainActivity : Activity(), HaClient.Listener {
         Screen.saverMultiOn = { Saver.gesturesOn() && Gestures.saverMulti() }
         // ab 3.4.8a1: Gesten im Schoner können alles auslösen, was eine Geste im Dashboard kann; was eine Seite öffnet, beendet den Schoner
         Saver.runCombo = { c ->
-            if (c.action in setOf("view", "dashboard", "home", "entity", "settings", "mode", "timer")) Screen.hideSaver("Geste")
+            if (c.action in setOf("view", "dashboard", "home", "entity", "settings", "local", "mode", "timer")) Screen.hideSaver("Geste")
             runGesture(c)
         }
         Screen.onSaverTap = { id -> if (id == WhoBadge.ID) { handler.post { WhoBadge.tap() } } else { MoreInfo.armFromSaver(); handler.postDelayed({ if (Notifications.isLiveTarget(id)) Notifications.tapFromSaver(id) else if (panelReady && id.startsWith(Saver.SOURCE)) id.removePrefix(Saver.SOURCE).let { eid -> MediaExtras.browse(panel, eid, panel.state(eid)?.attrs.let { at -> SaverMusic.browseStart(at, SaverMusic.queueInfo(eid, at), SaverMusic.playlistOf(eid, at)) }) } else if (panelReady && id.startsWith("agenda:")) Saver.agendaTap(this, id) else if (panelReady && !TapOpen.open(this, id)) MoreInfo.show(panel, id) }, 150) } }
@@ -148,6 +148,7 @@ class MainActivity : Activity(), HaClient.Listener {
         Hardware.onChange = { handler.removeCallbacks(reportHw); handler.postDelayed(reportHw, 300) }
         Hardware.onEvent = { src, press -> handler.post { sendHwEvent(src, press); runKey(src, press) } }
         Hardware.start(applicationContext)
+        LocalRelays.start(applicationContext)  // ab 3.4.12a1: Lokale Steuerung
         // ab 2.37b1: camera motion (opt-in): indicator while running, ask for the permission if adb didn't grant it
         MotionCam.onIndicator = { on -> camIndicator(on) }
         MotionCam.onPermission = { runOnUiThread { try { requestPermissions(arrayOf(android.Manifest.permission.CAMERA), REQ_CAMERA) } catch (_: Exception) {} } }
@@ -558,6 +559,8 @@ class MainActivity : Activity(), HaClient.Listener {
         val key = parts.getOrNull(1)
         // ab 1.75: Einstellungsseite gezielt öffnen (hapanel-dev, Intent --es nav /<dashboard>/__settings)
         if (key == "__settings") { openSettingsPage("nav"); return }
+        // ab 3.4.12a1: Lokale Steuerung (Thermostat, Relais, Timer)
+        if (key == "__local") { showLocal("nav"); return }
         val views = config?.optJSONArray("views") ?: return
         val idx = when {
             key == null -> (0 until views.length()).firstOrNull { viewVisible(views.optJSONObject(it)) } ?: 0

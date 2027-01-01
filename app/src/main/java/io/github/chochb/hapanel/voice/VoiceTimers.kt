@@ -207,6 +207,11 @@ object VoiceTimers {
         prefs()?.edit()?.putString("local", arr.toString())?.putInt("last", lastDuration)?.apply()
     }
 
+    /** ab 3.4.12a1: lokale Timer für die Lokale Steuerung (id, Name, Restsekunden, läuft). */
+    data class Local(val id: String, val name: String, val left: Int, val active: Boolean)
+    fun locals(): List<Local> = timers.values.filter { it.local }.map { Local(it.id, label(it.name), (leftMs(it) / 1000).toInt().coerceAtLeast(0), it.active) }
+    fun timeText(s: Int): String = fmt(s)
+
     /** Lokalen Timer starten (Geste, Taste, Einstellungsseite, Test). */
     fun startLocal(seconds: Int, name: String = ""): String {
         val s = seconds.coerceIn(1, 24 * 3600)
@@ -225,6 +230,11 @@ object VoiceTimers {
     /** „Timer starten“: Dauer per Schieberegler wählen (wie die Timer-Tasten), dann starten. */
     fun pickLocal() {
         Notifications.durationDialog(I18n.s(R.string.timer_start_title), "", lastDuration, R.string.timer_start) { s -> start(s) }
+    }
+
+    /** ab 3.4.12a1: Dauer wählen und sicher lokal starten (Lokale Steuerung, auch ohne HA). */
+    fun pickLocalOnly() {
+        Notifications.durationDialog(I18n.s(R.string.timer_start_title), "", lastDuration, R.string.timer_start) { s -> startLocal(s) }
     }
 
     /** ab 3.4.7b5: Timer starten – in der Timer-Liste des Displays in HA (zentrale Stelle); ohne Verbindung, ohne
