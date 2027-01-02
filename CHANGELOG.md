@@ -11,6 +11,10 @@ Beta. Based on 3.4.12b4. Works with any integration.
 
 - **Less drawing while music plays:** the wavy progress line of the M3 media card (and the waves of the M3 vacuum, navigation, humidifier and progress cards) now moves in the shared animation beat – 20 frames per second, 10 on Android 7/8 displays such as the X2 – instead of on every screen refresh. Before, a playing player kept the dashboard drawing at about 60 frames per second even when nobody touched the display. The wave moves at the same speed as before.
 
+### Bug fixes
+
+- **Playlist cover in the music screensaver:** playlists with up to 500 titles (before: 100) now show their mini cover right away instead of only the “Playlists” badge until tapped; the origin is fetched once per queue.
+
 ## 3.4.12b4
 
 Beta. Based on 3.4.12b3. Works with any integration.
