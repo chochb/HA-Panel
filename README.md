@@ -38,7 +38,7 @@ Any device with Android 7.0 or newer, e.g. a tablet or a wall panel. Extra hardw
   Do not disturb; shown on the display as a circle or badge · [modes](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Modes.md).
 - Notifications in Companion App format, live activities, live badges, presence.
 - Thermostat that keeps regulating without HA, voice assistant with on-device wake word (paused in Do not disturb or Sleep), Bluetooth proxy, gestures
-  and hardware buttons as events, battery automation for tablets.
+  and hardware buttons as events, battery automation for tablets, Music Assistant player (Sendspin).
 - Settings page on the display (swipe right from the first view), works without HA; 8 languages.
 - Reports why a connection dropped (screen on, Wi-Fi signal, crash), so Home Assistant can name the cause ·
   [connection drops](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Connection-Drops.md).
