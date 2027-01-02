@@ -344,6 +344,8 @@ object BtProxy {
 
     private fun registerNsd() {
         val ctx = app ?: return
+        // ab 3.4.13b2: im Emulator keine Ankündigung ins Heimnetz (SLIRP leitet Multicast weiter), außer hwsim_mdns
+        if (!HwSim.mdns) { AppLog.add("BT-Proxy: mDNS im Emulator aus (hwsim_mdns)"); return }
         try {
             val info = NsdServiceInfo().apply {
                 serviceName = name; serviceType = "_esphomelib._tcp"; port = PORT

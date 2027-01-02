@@ -16,6 +16,7 @@ import java.io.File
  * - Climate (profiles with sht3x, X2): `--es hwsim_climate 21.5:45` (temperature °C : humidity %).
  * - Screen (ab 2.50b3): `--ez hwsim_screen true` simulates a locked backlight (on by default for NSPanel profiles).
  * - Lux and proximity use the emulator's virtual sensors (`adb emu sensor set light 120`, `… proximity 0`).
+ * - mDNS (ab 3.4.13b2, Testumgebung): im Emulator keine ESPHome-Ankündigung, außer `--ez hwsim_mdns true` (siehe [mdns]).
  */
 object HwSim {
     private var app: Context? = null
@@ -43,6 +44,13 @@ object HwSim {
     val screen: Boolean by lazy {
         active && (prefs()?.getBoolean("screen", false) == true || profile?.startsWith("NSPanelPro") == true)
     }
+
+    /**
+     * ab 3.4.13b2: ESPHome-Ankündigung (_esphomelib._tcp) im Emulator nur auf ausdrücklichen Wunsch (`--ez hwsim_mdns true`,
+     * wirkt nach Neustart). Das Emulator-Netz (SLIRP) gibt Multicast über den Host ins Heimnetz weiter – das echte HA fand
+     * so den Emulator als „Shelly Wall Display X2i (Android)“. Gilt für jedes Emulator-Gerät, nicht nur mit HwSim-Profil.
+     */
+    val mdns: Boolean by lazy { !emulator || prefs()?.getBoolean("mdns", false) == true }
 
     fun relayPath(i: Int): String? {
         val dir = File(app?.filesDir ?: return null, "hwsim").apply { mkdirs() }
@@ -73,12 +81,13 @@ object HwSim {
         i.getStringExtra("hwsim")?.let { prefs()?.edit()?.putString("profile", it.trim())?.commit(); AppLog.add("HwSim: Profil $it (wirkt nach Neustart)"); hit = true }
         i.getStringExtra("hwsim_climate")?.let { prefs()?.edit()?.putString("climate", it.trim())?.commit(); Hardware.poll(); Hardware.notifyChanged(); hit = true }
         if (i.hasExtra("hwsim_screen")) { prefs()?.edit()?.putBoolean("screen", i.getBooleanExtra("hwsim_screen", false))?.commit(); AppLog.add("HwSim: Bildschirm (wirkt nach Neustart)"); hit = true }
+        if (i.hasExtra("hwsim_mdns")) { prefs()?.edit()?.putBoolean("mdns", i.getBooleanExtra("hwsim_mdns", false))?.commit(); AppLog.add("HwSim: mDNS (wirkt nach Neustart)"); hit = true }
         if (i.hasExtra("hwsim_input")) { Hardware.simInput(i.getBooleanExtra("hwsim_input", false)); hit = true }
         i.getStringExtra("hwsim_key")?.let { k ->
             val p = k.split(":")
             Hardware.simPress(p[0].trim(), p.getOrNull(1)?.trim() ?: "short"); hit = true
         }
-        for (k in listOf("hwsim", "hwsim_climate", "hwsim_input", "hwsim_key", "hwsim_screen")) i.removeExtra(k)
+        for (k in listOf("hwsim", "hwsim_climate", "hwsim_input", "hwsim_key", "hwsim_screen", "hwsim_mdns")) i.removeExtra(k)
         return hit
     }
 }
