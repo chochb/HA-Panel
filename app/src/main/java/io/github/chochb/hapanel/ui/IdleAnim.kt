@@ -60,7 +60,9 @@ object IdleAnim {
      */
     fun redraw(v: View, delayMs: Long = 0L) {
         when {
-            covered(v) -> v.postInvalidateDelayed(COVERED_CHECK_MS)
+            // ab 3.4.12b5 aufs Sekundenraster: jedes fremde invalidate() (z. B. Positionsmeldung) startete sonst eine weitere,
+            // versetzte 1-s-Kette, die nie zusammenfiel – die Wellenleiste zeichnete unter dem Musik-Schoner so mit ~16 Bildern/s
+            covered(v) -> v.postInvalidateDelayed(delayToGrid(COVERED_CHECK_MS.toDouble()))
             delayMs <= 0L -> v.postInvalidateOnAnimation()
             else -> v.postInvalidateDelayed(delayMs)
         }

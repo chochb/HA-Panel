@@ -401,6 +401,9 @@ object M3MediaCard : CardType {
 
         val ticker = object : Runnable { override fun run() {
             if (!playing) return
+            // ab 3.4.12b5: unter dem deckenden Schoner keine Position setzen (Text + Balken lösten jede Sekunde ein Layout des
+            // ganzen Fensters aus, auch im Musik-Schoner); nach dem Schoner stimmt sie mit dem nächsten Takt wieder
+            if (IdleAnim.covered(f)) { f.postDelayed(this, 1000); return }
             val pos = min(position(), if (duration > 0) duration else Double.MAX_VALUE)
             if (duration > 0) { progress.set((pos / duration).toFloat(), true); cProgress.set((pos / duration).toFloat(), true) }
             val endTxt = if (duration > 0) (if (card.optString("time_display") == "total") fmtTime(duration) else "-" + fmtTime(duration - pos)) else M3.t(ctx, "media_live")
