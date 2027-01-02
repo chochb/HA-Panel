@@ -608,9 +608,10 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
         /**
          * ab 3.4.5b7: Herkunft der Warteschlange (Playlist/Album, aus dem sie gestartet wurde). Music Assistant kennt sie
          * (QueueItem.origin.container), HA gibt sie nicht weiter – die HOMEii Flow Engine schon (homeii_flow/queue/get).
-         * Gilt, solange Warteschlange und Anzahl der Titel gleich bleiben.
+         * Gilt, solange Warteschlange und Anzahl der Titel gleich bleiben. ab 3.4.12b5 auch „keine Herkunft“ (hit null),
+         * damit große Warteschlangen nicht bei jedem Titelwechsel neu geholt werden.
          */
-        private data class Origin(val queueId: String?, val items: Int, val hit: PlaylistHit)
+        private data class Origin(val queueId: String?, val items: Int, val hit: PlaylistHit?)
         private val origins = java.util.concurrent.ConcurrentHashMap<String, Origin>()
         @Volatile private var engineMissing = false
         /** Herkunft aus der Antwort von homeii_flow/queue/get (current_item.origin.container), nur Playlist/Album. */
@@ -627,7 +628,7 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
         fun originKnown(eid: String, at: JSONObject?): PlaylistHit? {
             val o = origins[eid] ?: return null
             val q = queueInfo(eid, at) ?: return null
-            return o.hit.takeIf { o.queueId == q.queueId && o.items == q.items }
+            return o.hit?.takeIf { o.queueId == q.queueId && o.items == q.items }
         }
         /** Fragt die HOMEii Flow Engine nach der Herkunft; ohne Engine einmal merken und nicht wieder fragen. */
         fun fetchOrigin(c: HaClient?, eid: String, at: JSONObject?, done: (PlaylistHit?) -> Unit) {
@@ -636,7 +637,7 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
             c.request(JSONObject().put("type", "homeii_flow/queue/get").put("entity_id", eid)) { ok, msg ->
                 if (!ok) { if (msg.optJSONObject("error")?.optString("code") == "unknown_command") engineMissing = true; done(null); return@request }
                 val hit = originOf(msg.optJSONObject("result"))
-                if (hit != null) origins[eid] = Origin(q?.queueId, q?.items ?: 0, hit)
+                if (hit != null || q?.queueId != null) origins[eid] = Origin(q?.queueId, q?.items ?: 0, hit)
                 done(hit)
             }
         }
@@ -660,6 +661,15 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
         }
         /** Bild für das Mini-Cover: gefundene Playlist, sonst Sender/Album aus der Warteschlange. */
         fun queueImage(eid: String, at: JSONObject?): String? = playlistOf(eid, at)?.thumb ?: queueInfo(eid, at)?.image
+        /**
+         * Bis zu so vielen Titeln holt die App die Herkunft (ganze Queue von der HOMEii Flow Engine) vorab, einmal je
+         * Warteschlange. ab 3.4.12b5 500 statt 100: Playlists mit 150 Titeln zeigten sonst nur das Badge „Playlists“
+         * statt des Mini-Covers, bis man darauf tippte.
+         */
+        const val ORIGIN_PREFETCH_MAX = 500
+        /** Herkunft vorab holen? Nur bei Titeln, passender Größe und neuer/geänderter Warteschlange. */
+        fun needsOrigin(isTrack: Boolean, items: Int, queueId: String?, knownQueueId: String?, knownItems: Int?): Boolean =
+            isTrack && items in 1..ORIGIN_PREFETCH_MAX && (knownItems == null || knownQueueId != queueId || knownItems != items)
         /** Fragt die Warteschlange einmal je Titel/Sender ab; [done] läuft nach der Antwort (Pille neu zeichnen). */
         fun checkQueue(c: HaClient?, eid: String, at: JSONObject?, done: () -> Unit) {
             val key = queueKey(eid, at) ?: return
@@ -670,11 +680,11 @@ class SaverMusic(private val a: MainActivity, private val minDim: Float, land: B
                 if (queues.size > 64) queues.clear()
                 val info = if (ok) queueInfoOf(msg.optJSONObject("result")?.optJSONObject("response")?.optJSONObject(eid)) else QueueInfo(false, null, null, null, null)
                 queues[key] = info
-                // Herkunft (Playlist/Album) von der HOMEii Flow Engine – sie liefert alle Titel mit, daher nur bei kleinen Warteschlangen
-                // vorab; größere erst beim Tippen. Neue Warteschlange oder andere Anzahl → neu fragen.
+                // Herkunft (Playlist/Album) von der HOMEii Flow Engine – sie liefert alle Titel mit, daher nur bis ORIGIN_PREFETCH_MAX
+                // vorab (einmal je Warteschlange); größere erst beim Tippen. Neue Warteschlange oder andere Anzahl → neu fragen.
                 val o = origins[eid]
-                if (massUri(at?.optString("media_content_id").orEmpty(), "track/") && info.items in 1..100 &&
-                    (o == null || o.queueId != info.queueId || o.items != info.items)) fetchOrigin(c, eid, at) { done() } else done()
+                if (needsOrigin(massUri(at?.optString("media_content_id").orEmpty(), "track/"), info.items, info.queueId, o?.queueId, o?.items))
+                    fetchOrigin(c, eid, at) { done() } else done()
             }
         }
         val POSITIONS = listOf("top_start", "top_center", "top_end", "bottom_start", "bottom_center", "bottom_end")
