@@ -340,6 +340,37 @@ object MoreInfo {
     }
 
     /** more-info-content: Steuerung je Domäne; ohne eigene Steuerung die Attribute (more-info-default). */
+    /** HA computeImageUrl (data/image.ts): Bild über den Image-Proxy, nur mit Zugangstoken. */
+    internal fun imageUrl(id: String, st: EntityState?): String? {
+        val tok = st?.attrs?.takeUnless { it.isNull("access_token") }?.optString("access_token").orEmpty()
+        if (tok.isEmpty()) return null
+        return "/api/image_proxy/$id?token=$tok&state=${android.net.Uri.encode(st!!.state)}"
+    }
+
+    /**
+     * ab 3.4.12b4 (HA-Panel#110): wie more-info-image – Bild mittig, höchstens so breit wie der Dialog, sonst in
+     * natürlicher Größe (1 Bildpunkt = 1 CSS-Pixel); neues Bild bei jedem Zustandswechsel (neues Token bzw. Bild).
+     */
+    private fun image(p: Panel, id: String, content: LinearLayout) {
+        val ctx = p.act
+        val iv = android.widget.ImageView(ctx).apply { adjustViewBounds = true; scaleType = android.widget.ImageView.ScaleType.FIT_CENTER }
+        content.addView(iv, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.space(2); gravity = Gravity.CENTER_HORIZONTAL })
+        var last: String? = null
+        p.bind(id) {
+            val url = imageUrl(id, p.state(id))
+            iv.visibility = if (url == null) View.GONE else View.VISIBLE
+            if (url == null || url == last) return@bind
+            last = url
+            Images.load(url, iv, ctx.resources.displayMetrics.widthPixels, useCache = false) { ok ->
+                val w = iv.drawable?.intrinsicWidth ?: 0
+                if (!ok || w <= 0) return@load
+                val avail = (content.width - content.paddingLeft - content.paddingRight).takeIf { it > 0 } ?: Int.MAX_VALUE
+                val want = ctx.dpi(w)
+                iv.layoutParams = (iv.layoutParams as LinearLayout.LayoutParams).apply { width = if (want >= avail) MATCH else want }
+            }
+        }
+    }
+
     private fun controls(p: Panel, id: String, content: LinearLayout) {
         val ctx = p.act
         val d = Ha.domain(id)
@@ -361,6 +392,8 @@ object MoreInfo {
             "input_datetime", "date", "time", "datetime" -> { MoreInfoDomains.dateTime(p, id, content); attributes(p, id, content); return }
             "script" -> { MoreInfoDomains.script(p, id, content); attributes(p, id, content); return }
             // more-info-timer_list: nur die Timer-Liste (ha-timer-list create-at-end), ohne Attribute
+            // ab 3.4.12b4 (HA-Panel#110): more-info-image – das Bild selbst, ohne Attribute
+            "image" -> { image(p, id, content); return }
             "timer_list" -> { TimerListCardType.create(JSONObject().put("entity", id), p)?.let { content.addView(it, LinearLayout.LayoutParams(MATCH, WRAP)) }; return }
         }
         val feats = when (d) {

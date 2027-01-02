@@ -3,6 +3,19 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.12b4
+
+Beta. Based on 3.4.12b3. Works with any integration.
+
+### New features
+
+- **Streamline Card:** `custom:streamline-card` is now drawn natively. Templates come from `streamline_templates` in the dashboard (plus the built-in `example_tile`); `[[variables]]` with `default` and `variables` as a list or an object, and keys ending in `_javascript` (with `states`, `user` and `variables`) are evaluated like in the card and again when an entity they read changes. Not yet: templates from a `streamline_templates.yaml` file and `element` templates (#111).
+
+### Bug fixes
+
+- **Image entities in *More info*:** the dialog of an image entity (e.g. a Wi-Fi QR code) now shows the image, centred and up to the width of the dialog, like Home Assistant (#110).
+- **Navigation to the default dashboard:** a *Navigate* action to a dashboard whose path has no “-” – such as the default dashboard `lovelace` – and to its sub views now opens it on the display (back arrow returns); before, nothing happened (#109).
+
 ## 3.4.12b3
 
 Beta. Based on 3.4.12b2. The switch in Home Assistant needs integration 3.3.4b3; with an older integration it works on the display alone.

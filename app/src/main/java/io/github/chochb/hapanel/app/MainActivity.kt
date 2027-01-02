@@ -26,7 +26,9 @@ class MainActivity : Activity(), HaClient.Listener {
     var client: HaClient? = null
         private set
     internal lateinit var panel: Panel
+    // ab 3.4.12b4 (HA-Panel#111): streamline_templates des gezeigten Dashboards für die Größe der streamline-card
     internal var config: JSONObject? = null
+        set(v) { field = v; StreamlineCard.dashboard(v) }
     fun dashboardConfig(): JSONObject? = config
     fun dashboardId(): String = dashboard
     internal var configJson = ""
@@ -551,7 +553,9 @@ class MainActivity : Activity(), HaClient.Listener {
         val first = parts.firstOrNull() ?: return
         if (first != dashboard) {
             // another dashboard (url_path with "-") or a panel the Overview links to: show it for now (back arrow returns)
-            if (first == homeDashboard || first.contains('-') || first in HA_PANELS) openDashboard(abs.trim('/'))
+            // ab 3.4.12b4 (HA-Panel#109): also dashboards without "-" (default dashboard "lovelace", see get_panels)
+            if (first == homeDashboard || first.contains('-') || first in HA_PANELS || NavInfo.isDashboard(first)) openDashboard(abs.trim('/'))
+            else AppLog.add("Navigieren: $abs ist kein Dashboard – bleibt")
             return
         }
         // wie HA/bubble-card: ein Pfad ohne #hash schließt ein offenes Pop-up

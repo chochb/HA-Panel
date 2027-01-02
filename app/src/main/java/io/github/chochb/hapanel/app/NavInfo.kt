@@ -30,6 +30,13 @@ object NavInfo {
         }
     }
 
+    /**
+     * ab 3.4.12b4 (HA-Panel#109): Dashboard laut get_panels (component_name lovelace) – auch ohne Bindestrich im Pfad,
+     * z. B. das Standard-Dashboard „lovelace“ oder „map“. Ohne geladene Panels nur „lovelace“.
+     */
+    fun isDashboard(path: String): Boolean =
+        path == "lovelace" || panels?.optJSONObject(path)?.optString("component_name") == "lovelace"
+
     /** Titel eines Dashboards aus get_panels (wie in der Seitenleiste); null, wenn unbekannt. */
     fun panelTitle(dashboard: String?): String? =
         dashboard?.let { panels?.optJSONObject(it)?.optString("title") }?.takeIf { it.isNotEmpty() && it != "null" }
