@@ -156,11 +156,24 @@ object M3CalendarCard : CardType {
             return when { same(d, now) -> M3.t(ctx, "calendar_today"); same(d, addDays(now, 1)) -> M3.t(ctx, "calendar_tomorrow"); else -> weekday.format(Date(d)) } }
         fun relative(ms: Long): String = M3.rel(ms)
 
+        /** Inhalt der Termine (für „hat sich etwas geändert?“). */
+        fun dataSig(): Int = events.fold(failed.hashCode()) { h, e -> 31 * h + java.util.Objects.hash(e.cal, e.summary, e.desc, e.loc, e.start, e.end, e.allDay) }
+        /**
+         * ab 3.4.13b4: alles, was sich im Bild allein durch die Zeit ändert (Tag, „in 5 Min.“, läuft/vorbei, ganztägig
+         * ausgeblendet). Der Minutentakt baut nur neu auf, wenn sich das geändert hat.
+         */
+        fun timeKey(): String { val now = System.currentTimeMillis(); val sh = shown()
+            return buildString { append(dayStart(now)).append('|').append(sh.firstOrNull { it.start > now }?.let { relative(it.start) }).append('|')
+                for (e in sh) append(if (e.start <= now) '1' else '0').append(if (e.end <= now) '1' else '0')
+                append('|').append(eventsOn(now).size) } }
         lateinit var render: () -> Unit
+        var lastKey = ""; var lastSig = 0
         fun load() { val ids = cals().map { it.id }; val (s, e) = range(); val t = ++token; lastFetch = System.currentTimeMillis()
             fetch(p, ids, s, e) { evs, fl -> if (t == token) {
                 events = evs.filter { ev -> srcCfg[ev.cal]?.let { c -> titlePasses(ev.summary, c.opt("include"), c.opt("exclude")) } ?: true }
-                failed = fl; loading = false; render() } } }
+                failed = fl
+                // ab 3.4.13b4: gleiche Termine wie vorher und zeitabhängige Texte unverändert → nicht neu aufbauen (X2: bis 0,3 s Hauptthread je Aufbau)
+                val sig = dataSig(); if (loading || sig != lastSig || timeKey() != lastKey) { lastSig = sig; loading = false; render() } } } }
 
         // show_add_event: + im Kopf, Kalender mit CREATE_EVENT
         fun writable() = cals().filter { c -> val st = p.state(c.id); st != null && st.state != "unavailable" && (st.attrs.optInt("supported_features", 0) and CREATE_EVENT) != 0 }
@@ -281,6 +294,7 @@ object M3CalendarCard : CardType {
         }
 
         render = render@{
+            lastKey = timeKey(); lastSig = dataSig()
             f.removeAllViews()
             val now = System.currentTimeMillis()
             // Kopf
@@ -408,7 +422,9 @@ object M3CalendarCard : CardType {
         }
 
         val tick = object : Runnable { override fun run() { if (!f.isAttachedToWindow) return
-            if (System.currentTimeMillis() - lastFetch >= 300_000) load() else render(); f.postDelayed(this, 60_000) } }
+            // ab 3.4.13b4: unter dem deckenden Schoner unsichtbar → nichts aufbauen, alle 5 s nachsehen (danach sofort aktuell)
+            if (Saver.covers(f)) { f.postDelayed(this, 5_000); return }
+            if (System.currentTimeMillis() - lastFetch >= 300_000) load() else if (timeKey() != lastKey) render(); f.postDelayed(this, 60_000) } }
         f.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: View) { f.removeCallbacks(tick); f.postDelayed(tick, 60_000) }
             override fun onViewDetachedFromWindow(v: View) { f.removeCallbacks(tick) } })

@@ -3,6 +3,16 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.13b4
+
+Beta. Based on 3.4.13b3. Works with integration 3.1.2 and later.
+
+### Optimisations
+
+- **Fewer short freezes from the M3 calendar card:** the card refreshed itself completely every minute, which blocked the X2 for up to 0.3 s each time. It now only rebuilds when the events or a time-dependent text (today, "in 5 min", running/past) actually change.
+- **Fewer short freezes from the clock-weather card:** the forecast strip was rebuilt whenever any watched entity changed, about 0.2 s on the X2. It now stays as it is while the shown forecast is the same (the scroll position is kept too), and the forecast is prepared at most once per minute.
+- **Calendar and clock-weather cards rest under the screensaver:** hidden behind a covering screensaver they no longer refresh at all; once the screensaver is gone they catch up within 5 seconds.
+
 ## 3.4.13b3
 
 Beta. Based on 3.4.13b2. Works with integration 3.1.2 and later.

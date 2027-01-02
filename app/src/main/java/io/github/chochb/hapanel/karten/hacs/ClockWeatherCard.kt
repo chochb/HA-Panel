@@ -318,8 +318,8 @@ object ClockWeatherCard : CardType {
                 }
                 return true
             }
-            if (!stripHide && !stripSubscribed) stripSubscribed = sub(stripEntity, stripType) { stripData = it; stripLoaded = true; renderStrip() }
-            if (!listHide && !listSubscribed) listSubscribed = sub(listEntity, listType) { listData = it; listLoaded = true; renderList() }
+            if (!stripHide && !stripSubscribed) stripSubscribed = sub(stripEntity, stripType) { stripData = it; stripLoaded = true; if (!hiddenBySaver()) renderStrip() }
+            if (!listHide && !listSubscribed) listSubscribed = sub(listEntity, listType) { listData = it; listLoaded = true; if (!hiddenBySaver()) renderList() }
         }
 
         private fun supports(entity: String, type: String): Boolean {
@@ -366,7 +366,7 @@ object ClockWeatherCard : CardType {
         }
 
         override fun onAttachedToWindow() { super.onAttachedToWindow(); schedule() }
-        override fun onDetachedFromWindow() { super.onDetachedFromWindow(); removeCallbacks(tick) }
+        override fun onDetachedFromWindow() { super.onDetachedFromWindow(); removeCallbacks(tick); removeCallbacks(coveredCheck) }
 
         private fun schedule() {
             removeCallbacks(tick)
@@ -424,7 +424,22 @@ object ClockWeatherCard : CardType {
         private fun iconPath(state: String, night: Boolean, type: String, compact: Boolean = false) = "meteocons/${if (type in setOf("fill", "flat", "line", "monochrome")) type else "line"}/${iconFile(state, night, compact)}.svg"
 
         // --- Darstellung ---
+        private var coveredPending = false
+        private val coveredCheck = Runnable { if (coveredPending) renderAll() }
+
+        /**
+         * ab 3.4.13b4: unter dem deckenden Schoner nicht neu aufbauen (X2: bis 0,2 s je Aufbau, unsichtbar); alle 5 s
+         * nachsehen, ob er weg ist, dann einmal nachholen.
+         */
+        private fun hiddenBySaver(): Boolean {
+            if (!Saver.covers(this)) { coveredPending = false; return false }
+            if (!coveredPending) { coveredPending = true; postDelayed(coveredCheck, 5_000) }
+            else { removeCallbacks(coveredCheck); postDelayed(coveredCheck, 5_000) }
+            return true
+        }
+
         fun renderAll() {
+            if (hiddenBySaver()) return
             updateScene()
             if (!hdrHide) renderHeader()
             renderStrip(); renderList()
@@ -640,8 +655,23 @@ object ClockWeatherCard : CardType {
         private class Row(val f: JSONObject, val at: ZonedDateTime, val current: Boolean, val label: String, val night: Boolean)
 
         /** abstract-forecast-section.ts visibleRows: stündlich ab dem laufenden Eintrag, täglich ab heute; Temperaturen umgerechnet. */
+        private var visMinute = -1L
+        private val visCache = HashMap<String, List<Row>>()
+
+        /**
+         * ab 3.4.13b4: Ergebnis je Datensatz (Identität), Einstellungen und Minute zwischengespeichert – renderAll läuft bei
+         * jeder Änderung beobachteter Entitäten, und jedes Mal alle Vorhersage-Einträge zu kopieren kostete am X2 spürbar.
+         */
         private fun visible(data: JSONArray?, entity: String, type: String, count: Int, pattern: String, labelToday: Boolean = true): List<Row> {
             val d = data ?: return emptyList()
+            val minute = System.currentTimeMillis() / 60_000
+            if (minute != visMinute) { visMinute = minute; visCache.clear() }
+            val key = "${System.identityHashCode(d)}|${d.length()}|$entity|$type|$count|$pattern|$labelToday|${attr(entity, "temperature_unit")}|$tempUnit"
+            visCache[key]?.let { return it }
+            return visibleRows(d, entity, type, count, pattern, labelToday).also { visCache[key] = it }
+        }
+
+        private fun visibleRows(d: JSONArray, entity: String, type: String, count: Int, pattern: String, labelToday: Boolean): List<Row> {
             val src = attr(entity, "temperature_unit") as? String
             val n = now()
             val timed = (0 until d.length()).mapNotNull { k ->
@@ -669,12 +699,13 @@ object ClockWeatherCard : CardType {
 
         private fun num(f: JSONObject, k: String): Double? = (f.opt(k) as? Number)?.toDouble()?.takeIf { !it.isNaN() && !it.isInfinite() }
 
+        private var stripSig: String? = null
+
         private fun renderStrip() {
             if (stripHide) return
-            stripBox.removeAllViews()
             val type = stripType
-            if (sourceType(stripEntity, type) == null) { warning(stripBox, "$stripEntity: $type forecast not supported"); return }
-            if (!stripLoaded) { skeleton(stripBox, 1, 56f); return }
+            if (sourceType(stripEntity, type) == null) { stripSig = null; stripBox.removeAllViews(); warning(stripBox, "$stripEntity: $type forecast not supported"); return }
+            if (!stripLoaded) { stripSig = null; stripBox.removeAllViews(); skeleton(stripBox, 1, 56f); return }
             val em = len(s(strip, "font_size"), REM) ?: REM
             val iconDp = if (s(strip, "font_size") != null) 2.5f * em else 40f
             val count = i(strip, "count", 24)
@@ -688,8 +719,8 @@ object ClockWeatherCard : CardType {
                 ?: if (strip.has("attribute") || icType == "monochrome") null else 0xFF3988EF.toInt()
             val unit = s(strip, "attribute_unit") ?: if (attribute in setOf("temperature", "apparent_temperature", "dew_point")) tempUnit else attrUnit(stripEntity, attribute, false)
             val rows = visible(stripData, stripEntity, type, count, pattern)
-            if (rows.isEmpty()) return
-            if (strip.has("attribute") && !hideAttr && rows.none { it.f.has(attribute) }) { warning(stripBox, "$stripEntity: forecast attribute \"$attribute\" not found"); return }
+            if (rows.isEmpty()) { stripSig = null; stripBox.removeAllViews(); return }
+            if (strip.has("attribute") && !hideAttr && rows.none { it.f.has(attribute) }) { stripSig = null; stripBox.removeAllViews(); warning(stripBox, "$stripEntity: forecast attribute \"$attribute\" not found"); return }
             val hideZero = attribute == "precipitation" || attribute == "precipitation_probability"
             fun rt(v: Double?) = v?.let { fmtNum(if (round) Math.round(it).toDouble() else it) }
             val sensorT = if (type == "hourly") sensorTemp() else null
@@ -718,7 +749,12 @@ object ClockWeatherCard : CardType {
             }
             items.sortBy { it.at.toInstant().toEpochMilli() }
             val shown = items.take(count)
-
+            // ab 3.4.13b4: gleiches Bild wie zuletzt → Streifen stehen lassen (Neuaufbau ~0,2 s am X2, Scrollposition bleibt)
+            val sig = shown.joinToString("\u0001") { "${it.label}|${it.cond}|${it.night}|${it.temp}|${it.low}|${it.sunKind}|${it.attr}" } +
+                "|$em|$iconDp|$icType|$anim|$hideAttr|$attrIcon|$attrColor|$tempUnit|${Theme.color("info-color", 0)}"
+            if (sig == stripSig && stripBox.childCount > 0) return
+            stripSig = sig
+            stripBox.removeAllViews()
             divider(stripBox)
             val rowView = CwStripRow(ctx)
             shown.forEachIndexed { idx, it ->
