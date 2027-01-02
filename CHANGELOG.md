@@ -3,6 +3,38 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.12
+
+*Local controls without Home Assistant, the display as a music player and live camera pictures.*
+
+Stable release of 3.4.11b1–3.4.12b5. Works with integration 3.1.2 and later; relay names, *When HA is down*, the music player and the WebRTC switch in HA need integration 3.3.4 – please update both.
+
+### New features
+
+- **Local controls view:** thermostat, relays and local timers get their own view that works without Home Assistant. Switch relays, start timers (+1 min, stop) and see what the thermostat is doing; a relay used by the thermostat shows as “controlled by the thermostat”. Open it from the settings, with the gesture action *Local controls* or the navigation path `__local`. With *When HA is down › Show local controls* (integration) the view opens on its own after about 2 minutes without Home Assistant and closes when it is back; the screen is only turned on for it if you choose so.
+- **Display as music player (Sendspin):** the display can join Music Assistant as a Sendspin player and play in sync with your other Sendspin players. Turn it on per display (*Hardware › Music player*). Finds Music Assistant on its own, pairs with a token or without. Muted while the voice assistant listens or replies. Native player, about 17 MB more memory while idle. Thanks to swglitch (#108).
+- **Camera live view over WebRTC (optional):** in the full-screen camera view tap the connection badge and choose *WebRTC* – the picture is practically live (about 0 s behind the camera clock, HLS 2–5 s). New switch *Camera live view (WebRTC)* per display (display settings › System, or in HA); off by default. Turning it on downloads the module (7–12 MB) for your display's architecture, loaded only if its checksum matches the one built into the app; turning it off deletes it. Falls back to HLS if WebRTC fails; cameras that only offer WebRTC (e.g. some doorbells) need the choice once. About 50–100 MB more memory while WebRTC is in use. Thanks to swglitch and jasonkuster (#98, PR #107).
+- **Streamline Card:** `custom:streamline-card` is drawn natively – templates from `streamline_templates`, `[[variables]]` with defaults and `_javascript` keys. Not yet: templates from a YAML file and `element` templates (#111).
+
+### Improvements
+
+- **Settings on the display reorganised** like the integration's config page: *Display*, *Functions* and *Device*. On the XL list left, details right; on X2 and NSPanel a tap opens a sub-page.
+- **Connection analysis:** with every connection drop the app also reports Wi-Fi band, link speed and a short code (hash) of the access point before and after; the integration recognises roaming from it. Reading only, the access point's address never leaves the display.
+- Relay icons like in Home Assistant, shorter gesture status.
+
+### Optimisations
+
+- **Less drawing while music plays:** the wavy line of the M3 media card (and the waves of the M3 vacuum, navigation, humidifier and progress cards, and the M3 clock card) now moves in the shared animation beat – 20 frames per second, 10 on X2 – instead of every screen refresh. Measured on an X2 with music playing: about 11 instead of 60 frames per second while idle. Under the screensaver the media card no longer updates its position every second.
+
+### Bug fixes
+
+- **Settings with a PIN could not be opened by swiping** (since 3.4.8b3): swiping asks for the PIN again.
+- **Image entities in *More info*** show the image, like Home Assistant (#110).
+- **Navigation to the default dashboard** (`lovelace`, `map` and sub views) opens it on the display (#109).
+- **Playlist cover in the music screensaver:** playlists with up to 500 titles (before 100) show their mini cover right away.
+
+Support HA Panel: [GitHub Sponsors](https://github.com/sponsors/chochb) · [Buy Me a Coffee](https://buymeacoffee.com/chochb)
+
 ## 3.4.12b5
 
 Beta. Based on 3.4.12b4. Works with any integration.
