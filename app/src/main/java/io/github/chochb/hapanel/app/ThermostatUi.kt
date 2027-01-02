@@ -75,13 +75,18 @@ internal fun MainActivity.thermoWatchSensor() {
  * „Thermostat“ (Startseite) und die Einstellungsseite. Mit HA wieder das Dashboard.
  */
 internal fun MainActivity.thermoConnection(ok: Boolean) {
-    handler.removeCallbacks(offlineFront())
+    // ab 3.4.13: jeder fehlgeschlagene Verbindungsversuch (alle ≤30 s) meldet ok=false – früher setzte das den
+    // 60-s-Wecker jedes Mal neu, sodass „Bei HA-Ausfall“ nie auslöste. Jetzt nur beim ersten Ausfall planen.
+    if (ok || !LocalRelays.offlineLocal()) { handler.removeCallbacks(offlineFront()); offlinePending = false }
     if (ok) {
         sensorWatch = -1; sensorWatched = ""
         if (thermoAuto) { thermoAuto = false; thermoDialog?.dismiss() }
         if (LocalUi.auto) closeLocal()
         leaveStandalone()
-    } else if (LocalRelays.offlineLocal()) handler.postDelayed(offlineFront(), OFFLINE_FRONT_MS)
+    } else if (LocalRelays.offlineLocal() && !offlinePending) {
+        offlinePending = true
+        handler.postDelayed(offlineFront(), OFFLINE_FRONT_MS)
+    }
 }
 
 /** Eigenständig ohne HA (ab 2.03): Ersatz-Dashboard mit einer Ansicht „Thermostat“ statt des Dashboards. */
@@ -122,8 +127,10 @@ internal fun standaloneConfig(real: JSONObject?): JSONObject {
 }
 
 private var offlineRunnable: Runnable? = null
+private var offlinePending = false
 
 private fun MainActivity.offlineFront(): Runnable = offlineRunnable ?: Runnable {
+    offlinePending = false
     // ab 3.4.12a1: statt des Ersatz-Dashboards die Lokale Steuerung (Thermostat, Relais, Timer)
     // ab 3.4.12b1: eigene Einstellung „Bei HA-Ausfall“ (nicht mehr ans Thermostat gebunden); Bildschirm nur auf Wunsch an
     if (!connected && LocalRelays.offlineLocal() && (LocalRelays.offlineOwn() || localHasControls())) {
