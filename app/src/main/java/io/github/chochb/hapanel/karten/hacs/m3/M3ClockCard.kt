@@ -165,7 +165,10 @@ object M3ClockCard : CardType {
         private val tick = object : Runnable { override fun run() { invalidate()
             val anim = motion && (style == "shapes" || style == "scallop" || style == "lockscreen")
             val ms = System.currentTimeMillis()
-            if (anim || (style == "tiles" && showSeconds && card.optString("seconds_style", "bar") == "bar")) postDelayed(this, 66)
+            // ab 3.4.12b5: Bewegung im gemeinsamen Takt (IdleAnim, 20 bzw. 10 Bilder/s, unter dem Schoner 1/s) statt eigener 66 ms –
+            // der eigene Takt fiel neben Welle/Regler auf eigene Bilder (X2 Leerlauf 26 statt ~10 Bilder/s)
+            if (anim || (style == "tiles" && showSeconds && card.optString("seconds_style", "bar") == "bar"))
+                postDelayed(this, if (IdleAnim.covered(this@Face)) 1000L else IdleAnim.delayToGrid(IdleAnim.PERIOD_MS.toDouble()))
             else postDelayed(this, 1000 - ms % 1000) } }
         override fun onAttachedToWindow() { super.onAttachedToWindow(); removeCallbacks(tick); post(tick) }
         override fun onDetachedFromWindow() { removeCallbacks(tick); super.onDetachedFromWindow() }

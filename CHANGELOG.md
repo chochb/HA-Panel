@@ -9,7 +9,7 @@ Beta. Based on 3.4.12b4. Works with any integration.
 
 ### Optimisations
 
-- **Less drawing while music plays:** the wavy progress line of the M3 media card (and the waves of the M3 vacuum, navigation, humidifier and progress cards) now moves in the shared animation beat – 20 frames per second, 10 on Android 7/8 displays such as the X2 – instead of on every screen refresh. Before, a playing player kept the dashboard drawing at about 60 frames per second even when nobody touched the display. The wave moves at the same speed as before.
+- **Less drawing while music plays:** the wavy progress line of the M3 media card (and the waves of the M3 vacuum, navigation, humidifier and progress cards, plus the moving shapes and seconds bar of the M3 clock card) now moves in the shared animation beat – 20 frames per second, 10 on Android 7/8 displays such as the X2 – instead of on every screen refresh. Before, a playing player kept the dashboard drawing at about 60 frames per second even when nobody touched the display. The wave moves at the same speed as before.
 
 ### Bug fixes
 
