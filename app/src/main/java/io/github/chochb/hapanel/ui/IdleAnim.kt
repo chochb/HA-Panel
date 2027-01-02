@@ -22,20 +22,31 @@ object IdleAnim {
     private val handler = Handler(Looper.getMainLooper())
     private val views: MutableSet<View> = java.util.Collections.newSetFromMap(java.util.WeakHashMap())
     private val paused: MutableSet<View> = java.util.Collections.newSetFromMap(java.util.WeakHashMap())
+    private val checks = java.util.WeakHashMap<View, Change>()
     private var posted = false
     private var pausedPosted = false
+
+    /** ab 3.4.12b6: fragt im Takt, ob sich das Bild einer Ansicht sichtbar ändert; sonst kein invalidate(). */
+    fun interface Change { fun changed(): Boolean }
 
     /** true, wenn v gerade ganz verdeckt ist (Schoner über dem Dashboard); dann ruht seine Animation. */
     var covered: (View) -> Boolean = { false }
 
-    private val tick = Runnable {
+    private val tick: Runnable = Runnable {
         posted = false
         val list = views.toList()
         views.clear()
+        var again: MutableList<View>? = null
         for (v in list) {
-            if (!v.isAttachedToWindow) continue
-            if (covered(v)) paused.add(v) else v.invalidate()
+            if (!v.isAttachedToWindow) { checks.remove(v); continue }
+            val ch = checks[v]
+            when {
+                covered(v) -> paused.add(v)
+                ch == null || ch.changed() -> { checks.remove(v); v.invalidate() }
+                else -> (again ?: mutableListOf<View>().also { again = it }).add(v)
+            }
         }
+        again?.let { for (v in it) views.add(v); if (!posted) { posted = true; handler.postDelayed(tick, delayToGrid(PERIOD_MS.toDouble())) } }
         if (paused.isNotEmpty() && !pausedPosted) { pausedPosted = true; handler.postDelayed(recheck, COVERED_CHECK_MS) }
     }
 
@@ -45,6 +56,13 @@ object IdleAnim {
         paused.clear()
         for (v in list) if (v.isAttachedToWindow) schedule(v)
     }
+
+    /**
+     * ab 3.4.12b6: wie [schedule], zeichnet v aber erst neu, wenn [change] eine sichtbare Änderung meldet (bis dahin nur
+     * die Frage je Takt). Kleine Wettersymbole im Streifen bewegen sich je Takt oft nur um Bruchteile eines Pixels –
+     * vorher zeichnete die clock-weather-card am X2 alle ~21 Symbole in jedem Takt neu.
+     */
+    fun scheduleIfChanged(v: View, change: Change) { checks[v] = change; schedule(v) }
 
     /** v im nächsten gemeinsamen Takt neu zeichnen (aus onDraw aufrufen, solange animiert wird). */
     fun schedule(v: View) {

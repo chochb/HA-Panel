@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.13b1
+
+Beta. Based on 3.4.12. Works with integration 3.1.2 and later.
+
+### Optimisations
+
+- **Less drawing by the clock-weather card:** animated weather icons only redraw when they move by at least about a pixel. The small icons in the forecast strip often stood still for several beats but were redrawn every time anyway – on the X2 about 21 icons ten times per second. The animations look the same.
+
 ## 3.4.12
 
 *Local controls without Home Assistant, the display as a music player and live camera pictures.*

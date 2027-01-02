@@ -91,36 +91,72 @@ internal class CwWeatherIcon(ctx: Context, private val path: String, private val
     }
 }
 
-/** HP-055: animierte Wettersymbole – Sonne dreht, Wolken treiben, Regen/Schnee wippt, Gewitter flackert, Nebel/Wind pendelt. */
+/**
+ * HP-055: animierte Wettersymbole – Sonne dreht, Wolken treiben, Regen/Schnee wippt, Gewitter flackert, Nebel/Wind pendelt.
+ * ab 3.4.12b6: Lage auf ganze Pixel (Drehung: ~0,75 px am Rand) gerastert; neu gezeichnet wird nur, wenn sich die
+ * gerasterte Lage ändert (IdleAnim.scheduleIfChanged). Kleine Symbole im Streifen stehen so meist mehrere Takte still.
+ */
 internal object CwAnim {
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val state = java.util.WeakHashMap<View, St>()
+
+    /** Gerasterte Lage: dx/dy in px, Drehung in Schritten von step Grad, Deckkraft. */
+    private class St(var file: String, var w: Float, var h: Float) : IdleAnim.Change {
+        var key = Long.MIN_VALUE
+        override fun changed(): Boolean = keyAt(file, w, h, IdleAnim.now()) != key
+    }
+
+    private fun kind(file: String): Int = when {
+        file.startsWith("thunderstorms") -> 1
+        file.startsWith("clear-day") || file == "sunrise.svg" || file == "sunset.svg" -> 2
+        file.startsWith("clear-night") -> 3
+        file.contains("rain") || file.contains("snow") || file.contains("sleet") || file.contains("hail") || file.contains("drizzle") -> 4
+        file.contains("cloud") || file.startsWith("fog") || file.startsWith("wind") -> 5
+        else -> 0
+    }
+
+    /** Drehschritt (Grad), bei dem sich der Rand eines Symbols der Größe w×h um ~0,75 px bewegt. */
+    private fun rotStep(w: Float, h: Float): Double = Math.toDegrees(0.75 / (maxOf(w, h) / 2.0).coerceAtLeast(1.0))
+
+    /** Lage zur Zeit ms als [dx, dy, Drehschritte, alpha] – ganzzahlig gerastert. */
+    private fun pose(k: Int, w: Float, h: Float, ms: Long): IntArray {
+        val t = (ms % 60_000L) / 1000.0
+        val phase = (2 * Math.PI * t / 4.0)
+        val step = rotStep(w, h)
+        return when (k) {
+            1 -> { val f = (t * 10).toInt() % 40; intArrayOf(0, Math.round(Math.sin(phase) * h * 0.02).toInt(), 0, if (f == 0 || f == 2) 140 else 255) }
+            2 -> intArrayOf(0, 0, Math.round((t * 12 % 360) / step).toInt(), 255)
+            3 -> intArrayOf(0, 0, Math.round(Math.sin(phase / 2) * 8 / step).toInt(), 255)
+            4 -> intArrayOf(0, Math.round(Math.sin(phase * 1.5) * h * 0.03).toInt(), 0, 255)
+            else -> intArrayOf(Math.round(Math.sin(phase / 2) * w * 0.04).toInt(), 0, 0, 255)
+        }
+    }
+
+    private fun keyOf(p: IntArray): Long =
+        ((p[0].toLong() and 0xFFFF) shl 48) or ((p[1].toLong() and 0xFFFF) shl 32) or ((p[2].toLong() and 0xFFFF) shl 16) or (p[3].toLong() and 0xFFFF)
+
+    private fun keyAt(file: String, w: Float, h: Float, ms: Long): Long {
+        val k = kind(file)
+        return if (k == 0) 0L else keyOf(pose(k, w, h, ms))
+    }
+
     fun draw(v: View, c: Canvas, path: String, bmp: android.graphics.Bitmap, x: Float, y: Float): Boolean {
         if (!v.isShown) return false
         val file = path.substringAfterLast('/')
-        val t = (IdleAnim.now() % 60_000L) / 1000.0
+        val k = kind(file)
+        if (k == 0) return false
         val w = bmp.width.toFloat(); val h = bmp.height.toFloat()
+        val p = pose(k, w, h, IdleAnim.now())
         val cx = x + w / 2; val cy = y + h / 2
-        val phase = (2 * Math.PI * t / 4.0)
         c.save()
-        paint.alpha = 255
-        when {
-            file.startsWith("thunderstorms") -> {
-                val k = (t * 10).toInt() % 40
-                paint.alpha = if (k == 0 || k == 2) 140 else 255
-                c.translate(0f, (Math.sin(phase) * h * 0.02).toFloat())
-            }
-            file.startsWith("clear-day") || file == "sunrise.svg" || file == "sunset.svg" ->
-                c.rotate((t * 12 % 360).toFloat(), cx, cy)
-            file.startsWith("clear-night") -> c.rotate((Math.sin(phase / 2) * 8).toFloat(), cx, cy)
-            file.contains("rain") || file.contains("snow") || file.contains("sleet") || file.contains("hail") || file.contains("drizzle") ->
-                c.translate(0f, (Math.sin(phase * 1.5) * h * 0.03).toFloat())
-            file.contains("cloud") || file.startsWith("fog") || file.startsWith("wind") ->
-                c.translate((Math.sin(phase / 2) * w * 0.04).toFloat(), 0f)
-            else -> { c.restore(); return false }
-        }
+        paint.alpha = p[3]
+        if (p[2] != 0) c.rotate((p[2] * rotStep(w, h)).toFloat(), cx, cy)
+        if (p[0] != 0 || p[1] != 0) c.translate(p[0].toFloat(), p[1].toFloat())
         c.drawBitmap(bmp, x, y, paint)
         c.restore()
-        IdleAnim.schedule(v)
+        val st = state[v]?.also { it.file = file; it.w = w; it.h = h } ?: St(file, w, h).also { state[v] = it }
+        st.key = keyOf(p)
+        IdleAnim.scheduleIfChanged(v, st)
         return true
     }
 }
