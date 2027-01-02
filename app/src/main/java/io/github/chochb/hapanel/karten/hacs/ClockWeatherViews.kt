@@ -82,22 +82,37 @@ internal class CwHeaderLayout(ctx: Context) : ViewGroup(ctx) {
 /** Wettersymbol (Meteocons) als Bitmap in Viewgröße. */
 @SuppressLint("ViewConstructor")
 internal class CwWeatherIcon(ctx: Context, private val path: String, private val animated: Boolean = false) : View(ctx) {
+    /** ab 3.4.13b1: true, solange das Symbol außerhalb des sichtbaren Bereichs ruht (z. B. im Wetterstreifen weggescrollt). */
+    private var resting = false
+    private val onScroll = android.view.ViewTreeObserver.OnScrollChangedListener { if (resting) invalidate() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); if (animated) viewTreeObserver.addOnScrollChangedListener(onScroll) }
+    override fun onDetachedFromWindow() { if (animated) viewTreeObserver.removeOnScrollChangedListener(onScroll); super.onDetachedFromWindow() }
     override fun onDraw(c: Canvas) {
         val s = min(width, height)
         val bmp = SvgLite.bitmap(context, path, s, C.TEXT) ?: return
         val x = (width - s) / 2f; val y = (height - s) / 2f
-        if (animated && CwAnim.draw(this, c, path, bmp, x, y)) return
+        if (animated) {
+            // ab 3.4.13b1: nur sichtbare Symbole animieren. Der Stundenstreifen hat bis zu 24 Einträge, am X2 passen ~5 ins Bild;
+            // vorher zeichneten alle in jedem Takt neu (am X2 Arbeitszimmer 2400 von ~2900 neu gezeichneten Ansichten je 10 s).
+            // Weggescrollte ruhen: Scrollen weckt sie sofort, sonst sehen sie einmal je Sekunde nach (Seitenwechsel ohne Scrollen).
+            resting = !CwAnim.visible(this)
+            if (resting) { c.drawBitmap(bmp, x, y, null); postInvalidateDelayed(IdleAnim.delayToGrid(1000.0)); return }
+            if (CwAnim.draw(this, c, path, bmp, x, y)) return
+        }
         c.drawBitmap(bmp, x, y, null)
     }
 }
 
 /**
  * HP-055: animierte Wettersymbole – Sonne dreht, Wolken treiben, Regen/Schnee wippt, Gewitter flackert, Nebel/Wind pendelt.
- * ab 3.4.12b6: Lage auf ganze Pixel (Drehung: ~0,75 px am Rand) gerastert; neu gezeichnet wird nur, wenn sich die
+ * ab 3.4.13b1: Lage auf ganze Pixel (Drehung: ~0,75 px am Rand) gerastert; neu gezeichnet wird nur, wenn sich die
  * gerasterte Lage ändert (IdleAnim.scheduleIfChanged). Kleine Symbole im Streifen stehen so meist mehrere Takte still.
  */
 internal object CwAnim {
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val vis = android.graphics.Rect()
+    /** ab 3.4.13b1: true, wenn ein Teil von v im Fenster zu sehen ist (berücksichtigt Scrollen und Beschneiden der Eltern). */
+    fun visible(v: View): Boolean = v.isShown && v.getLocalVisibleRect(vis) && !vis.isEmpty
     private val state = java.util.WeakHashMap<View, St>()
 
     /** Gerasterte Lage: dx/dy in px, Drehung in Schritten von step Grad, Deckkraft. */

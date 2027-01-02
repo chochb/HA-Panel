@@ -26,7 +26,7 @@ object IdleAnim {
     private var posted = false
     private var pausedPosted = false
 
-    /** ab 3.4.12b6: fragt im Takt, ob sich das Bild einer Ansicht sichtbar ändert; sonst kein invalidate(). */
+    /** ab 3.4.13b1: fragt im Takt, ob sich das Bild einer Ansicht sichtbar ändert; sonst kein invalidate(). */
     fun interface Change { fun changed(): Boolean }
 
     /** true, wenn v gerade ganz verdeckt ist (Schoner über dem Dashboard); dann ruht seine Animation. */
@@ -58,7 +58,7 @@ object IdleAnim {
     }
 
     /**
-     * ab 3.4.12b6: wie [schedule], zeichnet v aber erst neu, wenn [change] eine sichtbare Änderung meldet (bis dahin nur
+     * ab 3.4.13b1: wie [schedule], zeichnet v aber erst neu, wenn [change] eine sichtbare Änderung meldet (bis dahin nur
      * die Frage je Takt). Kleine Wettersymbole im Streifen bewegen sich je Takt oft nur um Bruchteile eines Pixels –
      * vorher zeichnete die clock-weather-card am X2 alle ~21 Symbole in jedem Takt neu.
      */

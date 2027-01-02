@@ -9,7 +9,7 @@ Beta. Based on 3.4.12. Works with integration 3.1.2 and later.
 
 ### Optimisations
 
-- **Less drawing by the clock-weather card:** animated weather icons only redraw when they move by at least about a pixel. The small icons in the forecast strip often stood still for several beats but were redrawn every time anyway – on the X2 about 21 icons ten times per second. The animations look the same.
+- **Less drawing by the clock-weather card:** animated weather icons only redraw when they move by at least about a pixel. The small icons in the forecast strip often stood still for several beats but were redrawn every time anyway – on the X2 about 21 icons ten times per second. The animations look the same. Icons scrolled out of view in the hourly strip (up to 24 entries, about 5 visible on the X2) rest until they are scrolled back into view.
 
 ## 3.4.12
 
