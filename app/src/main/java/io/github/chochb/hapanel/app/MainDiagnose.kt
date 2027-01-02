@@ -153,3 +153,9 @@ internal fun MainActivity.probe(seconds: Int) {
         Probe.log(o)
     }, seconds * 1000L)
 }
+
+/** ab 3.4.13b3: Hauptthread-Mitschnitt per adb (--ei main_probe N), Ausgabe Tag HaPanelMain. Siehe [MainProbe]. */
+internal fun MainActivity.mainProbe(seconds: Int) {
+    if (!MainProbe.run(seconds, 25) { lines -> lines.forEach { Log.i(MainProbe.TAG, it) }; Log.i(MainProbe.TAG, "done") })
+        Log.i(MainProbe.TAG, "läuft schon")
+}

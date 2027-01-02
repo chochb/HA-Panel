@@ -133,7 +133,8 @@ class MainActivity : Activity(), HaClient.Listener {
             else { c.request(JSONObject().put("type", "hapanel/device/log").put("device_id", deviceId).put("lines", org.json.JSONArray(lines))) { ok, msg ->
                 if (!ok && msg.optJSONObject("error")?.optString("code") == "unknown_command") AppLog.setVerbose(false) }; true }
         }
-        AppLog.onVerbose = { on -> handler.post { Screen.onVerbose(on) } }
+        AppLog.onVerbose = { on -> handler.post { Screen.onVerbose(on); MainProbe.onVerbose(on) } }
+        MainProbe.root = java.lang.ref.WeakReference(window.decorView)  // ab 3.4.13b3: Bilder zählen
         Screen.onSaverDrag = { id, dx, end -> Notifications.dragInSaver(id, dx, end) }
         Screen.saverGesture = { kind -> Saver.gesture(kind) }
         Screen.saverGesturesOn = { Saver.gesturesOn() }
@@ -243,6 +244,7 @@ class MainActivity : Activity(), HaClient.Listener {
         // ab 3.4.1b7: Zusammenspiel-Diagnose (--ei probe 10): Bilder, Layouts, Flächen benannter Teile, rohe IDs
         if (intent.hasExtra("probe")) { probe(intent.getIntExtra("probe", 10).coerceIn(0, 60)); return }
         if (intent.hasExtra("redraw_probe")) { redrawProbe(intent.getIntExtra("redraw_probe", 5).coerceIn(1, 60)); return }
+        if (intent.hasExtra("main_probe")) { mainProbe(intent.getIntExtra("main_probe", 20).coerceIn(1, 120)); return }
         intent.getStringExtra("lang")?.let { I18n.force(it.trim()); client?.let { c -> Registry.load(c) { runOnUiThread { if (config != null) render(true) } } }; return }
         if (intent.getBooleanExtra("log", false)) { showLog(); return }
         // ab 3.4.5b6 (HA-Panel#88): Speicherbericht sofort (adb … --ez mem_report true)

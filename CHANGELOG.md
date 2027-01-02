@@ -3,6 +3,15 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.13b3
+
+Beta. Based on 3.4.13b2. Works with integration 3.1.2 and later.
+
+### Optimisations
+
+- **Diagnosis of the main thread:** when debug logging is turned on for the integration, the app now also records every 10 minutes for one minute what keeps it busy – CPU time per thread, how long each task of the main loop takes, and samples of what the main thread is doing. A short summary goes to the Home Assistant log, the full record into the device's diagnostics download. Works in the normal release build, also on Android 7/8 displays; it is off as long as debug logging is off.
+- **Test environment:** in the emulator the app no longer announces itself on the network as a Bluetooth proxy.
+
 ## 3.4.13b2
 
 Beta. Based on 3.4.13b1. Works with integration 3.1.2 and later.
