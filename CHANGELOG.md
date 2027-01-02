@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.13b2
+
+Beta. Based on 3.4.13b1. Works with integration 3.1.2 and later.
+
+### Bug fixes
+
+- **When HA is down never opened the local controls:** every failed reconnect attempt (every 1–30 s) restarted the waiting time, so the view never opened and *Turn the screen on for it* never woke the display (since 3.4.12b1; the old thermostat option had the same problem). The waiting time now starts with the first drop.
+
 ## 3.4.13b1
 
 Beta. Based on 3.4.12. Works with integration 3.1.2 and later.
