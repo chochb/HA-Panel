@@ -3,6 +3,14 @@
 Per-card details: [changes.json](changes.json). Integration changes:
 [HA-Panel-Integration › CHANGELOG](https://github.com/chochb/HA-Panel-Integration/blob/main/CHANGELOG.md).
 
+## 3.4.12b5
+
+Beta. Based on 3.4.12b4. Works with any integration.
+
+### Optimisations
+
+- **Less drawing while music plays:** the wavy progress line of the M3 media card (and the waves of the M3 vacuum, navigation, humidifier and progress cards) now moves in the shared animation beat – 20 frames per second, 10 on Android 7/8 displays such as the X2 – instead of on every screen refresh. Before, a playing player kept the dashboard drawing at about 60 frames per second even when nobody touched the display. The wave moves at the same speed as before.
+
 ## 3.4.12b4
 
 Beta. Based on 3.4.12b3. Works with any integration.

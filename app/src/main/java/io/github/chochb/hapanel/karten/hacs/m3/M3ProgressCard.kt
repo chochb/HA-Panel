@@ -153,10 +153,12 @@ object M3ProgressCard : CardType {
                 if (trackEnd > ts) { pnt.color = track; c.drawLine(ts, mid, trackEnd, mid, pnt) }
             }
             dp.color = dot; c.drawCircle(trackEnd, mid, r, dp)
-            var again = indet && animate
-            if (abs(amp - targetAmp) > 0.01f) { amp += (targetAmp - amp) * 0.12f; again = true } else amp = targetAmp
-            if (animate && wavy) { phase -= 0.09f; again = true }
-            if (again && isShown) IdleAnim.redraw(this)
+            val easing = abs(amp - targetAmp) > 0.01f
+            if (easing) amp += (targetAmp - amp) * 0.12f else amp = targetAmp
+            val waving = (indet && animate) || (animate && wavy)
+            if (animate && wavy) phase = IdleAnim.wavePhase(0.09f)
+            // ab 3.4.12b5: laufende Welle/Sweep im Takt (20/10 Bilder/s) statt jedes vsync
+            if (isShown) { if (easing) IdleAnim.redraw(this) else if (waving) IdleAnim.loop(this) }
         }
     }
 }

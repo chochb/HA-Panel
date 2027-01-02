@@ -101,7 +101,7 @@ object M3VacuumCard : CardType {
                 path.moveTo(px, mid + amp * d * Math.sin((px / wl * 2 * Math.PI + phase)).toFloat())
                 while (px < end - 3 * d) { px += d; path.lineTo(px, mid + amp * d * Math.sin((px / wl * 2 * Math.PI + phase)).toFloat()) }
                 c.drawPath(path, pnt) }
-            if (running && isAttachedToWindow) { phase -= 0.12f; IdleAnim.redraw(this) }
+            if (running && isAttachedToWindow) { phase = IdleAnim.wavePhase(0.12f); IdleAnim.loop(this) }  // ab 3.4.12b5 im Takt
         }
     }
 

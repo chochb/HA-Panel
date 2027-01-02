@@ -66,6 +66,17 @@ object IdleAnim {
         }
     }
 
+    /**
+     * ab 3.4.12b5: nächstes Bild einer Dauer-Animation im gemeinsamen Takt (20 bzw. 10 Bilder/s) statt in jedem vsync.
+     * Für Wellen, die laufen, solange etwas läuft (Wiedergabe, Saugroboter, Fortschritt) – die Wellenleiste der
+     * M3-Medienkarte zeichnete bei laufender Wiedergabe mit 60 Bildern/s (X2 Zusammenspiel S4 rot seit 3.4.9b1).
+     * Kurze Übergänge (Amplitude ein/aus) weiter mit [redraw] ohne Verzögerung.
+     */
+    fun loop(v: View) = redraw(v, delayToGrid(PERIOD_MS.toDouble()))
+
+    /** ab 3.4.12b5: Wellenphase aus der Zeit statt je Bild; radPerFrame = bisheriger Schritt je Bild bei 60 Bildern/s (Tempo bleibt). */
+    fun wavePhase(radPerFrame: Float): Float = -((now() * radPerFrame * 0.06) % (2 * Math.PI)).toFloat()
+
     /** Zeit auf den Takt gerundet (ms): alle Ansichten eines Bildes rechnen mit derselben Zeit. */
     fun now(): Long = SystemClock.uptimeMillis() / PERIOD_MS * PERIOD_MS
 

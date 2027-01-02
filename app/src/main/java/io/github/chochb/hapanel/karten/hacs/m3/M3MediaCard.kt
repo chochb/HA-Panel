@@ -695,11 +695,12 @@ object M3MediaCard : CardType {
             if (ts < trackEnd - dotR) { pnt.color = track; c.drawLine(ts, mid, trackEnd - dotR - inset / 2, mid, pnt) }
             dot.color = accent; c.drawCircle(trackEnd, mid, dotR, dot)
             if (dragging) { dot.color = accent; c.drawCircle(activeEnd, mid, 6f * d, dot) }
-            var again = false
-            if (abs(amp - targetAmp) > 0.01f) { amp += (targetAmp - amp) * 0.1f; again = true } else amp = targetAmp
-            if (targetAmp > 0f && isShown) { phase -= 0.06f * 2; again = true }
-            // ab 3.4.2b1: unter dem deckenden Schoner nur 1 Bild/s (Welle lief dort mit bis zu 60 Bildern/s weiter)
-            if (again) IdleAnim.redraw(this)
+            val easing = abs(amp - targetAmp) > 0.01f
+            if (easing) amp += (targetAmp - amp) * 0.1f else amp = targetAmp
+            val waving = targetAmp > 0f && isShown
+            if (waving) phase = IdleAnim.wavePhase(0.12f)
+            // ab 3.4.2b1: unter dem deckenden Schoner nur 1 Bild/s; ab 3.4.12b5: laufende Welle im Takt (20/10 Bilder/s) statt jedes vsync
+            if (easing) IdleAnim.redraw(this) else if (waving) IdleAnim.loop(this)
         }
         private fun drawLive(c: Canvas, d: Float, mid: Float, inset: Float, dotR: Float, trackEnd: Float) {
             val span = trackEnd * 0.28f
@@ -719,10 +720,11 @@ object M3MediaCard : CardType {
             pnt.color = track
             if (ts < trackEnd - dotR) c.drawLine(ts, mid, trackEnd - dotR - inset / 2, mid, pnt)
             dot.color = accent; c.drawCircle(trackEnd, mid, dotR, dot)
-            if (abs(amp - targetAmp) > 0.01f) amp += (targetAmp - amp) * 0.1f else amp = targetAmp
-            if (targetAmp > 0f) phase -= 0.06f * 2
-            // wandert nur bei Wiedergabe; unter dem Schoner drosselt IdleAnim
-            if (targetAmp > 0f && isShown || abs(amp - targetAmp) > 0.01f) IdleAnim.redraw(this)
+            val easing = abs(amp - targetAmp) > 0.01f
+            if (easing) amp += (targetAmp - amp) * 0.1f else amp = targetAmp
+            if (targetAmp > 0f) phase = IdleAnim.wavePhase(0.12f)
+            // wandert nur bei Wiedergabe; unter dem Schoner drosselt IdleAnim, ab 3.4.12b5 im Takt statt jedes vsync
+            if (easing) IdleAnim.redraw(this) else if (targetAmp > 0f && isShown) IdleAnim.loop(this)
         }
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouchEvent(e: MotionEvent): Boolean {

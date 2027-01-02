@@ -69,10 +69,12 @@ object M3HumidifierCard : CardType {
             }
             if (trackStart < w - d) { pnt.color = track; c.drawLine(trackStart, mid, w, mid, pnt) }
             fillP.color = handle; rect.set(hx - hw / 2, mid - 13 * d, hx + hw / 2, mid + 13 * d); c.drawRoundRect(rect, 2.5f * d, 2.5f * d, fillP)
-            var again = false
-            if (abs(amp - targetAmp) > 0.01f) { amp += (targetAmp - amp) * 0.12f; again = true } else amp = targetAmp
-            if (targetAmp > 0f && isShown) { phase -= 0.1f; again = true }
-            if (again) IdleAnim.redraw(this)
+            val easing = abs(amp - targetAmp) > 0.01f
+            if (easing) amp += (targetAmp - amp) * 0.12f else amp = targetAmp
+            val waving = targetAmp > 0f && isShown
+            if (waving) phase = IdleAnim.wavePhase(0.1f)
+            // ab 3.4.12b5: laufende Welle im Takt statt jedes vsync
+            if (easing) IdleAnim.redraw(this) else if (waving) IdleAnim.loop(this)
         }
         private fun move(x: Float) { frac = (x / max(1, width)).coerceIn(0f, 1f); onValue(frac, false); invalidate() }
         @SuppressLint("ClickableViewAccessibility")
