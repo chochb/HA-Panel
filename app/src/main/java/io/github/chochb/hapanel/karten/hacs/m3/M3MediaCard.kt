@@ -407,8 +407,15 @@ object M3MediaCard : CardType {
             val pos = min(position(), if (duration > 0) duration else Double.MAX_VALUE)
             if (duration > 0) { progress.set((pos / duration).toFloat(), true); cProgress.set((pos / duration).toFloat(), true) }
             val endTxt = if (duration > 0) (if (card.optString("time_display") == "total") fmtTime(duration) else "-" + fmtTime(duration - pos)) else M3.t(ctx, "media_live")
-            tStart.text = fmtTime(pos); tEnd.text = endTxt; cStart.text = tStart.text; cEnd.text = endTxt
-            (cBarFill.layoutParams as FrameLayout.LayoutParams).width = if (duration > 0) (cBarBox.width * pos / duration).toInt() else 0; cBarFill.requestLayout()
+            // ab 3.4.12b5: nur Geändertes setzen – jedes setText (auch gleicher Text) und requestLayout des kompakten Balkens
+            // (auch ausgeblendet) löste ein Layout des ganzen Fensters aus, jede Sekunde
+            val startTxt = fmtTime(pos)
+            for ((tv, t) in listOf(tStart to startTxt, cStart to startTxt, tEnd to endTxt, cEnd to endTxt)) if (tv.text.toString() != t) tv.text = t
+            if (cBarBox.visibility == View.VISIBLE) {
+                val lp = cBarFill.layoutParams as FrameLayout.LayoutParams
+                val w = if (duration > 0) (cBarBox.width * pos / duration).toInt() else 0
+                if (lp.width != w) { lp.width = w; cBarFill.requestLayout() }
+            }
             f.postDelayed(this, 1000)
         } }
 
