@@ -25,7 +25,7 @@ installiert, eingerichtet und aktualisiert; diese APK installierst du nicht von 
 ## Geräte
 
 Jedes Gerät mit Android 7.0 oder neuer, z. B. ein Tablet oder ein Wandpanel. Zusätzliche Hardware-Unterstützung für
-Shelly Wall Display (X1, X1i, X2, X2i, XL) und Sonoff NSPanel Pro (Gen1 und Gen2). Stand je Gerät: [Integrations-README](https://github.com/chochb/HA-Panel-Integration/blob/main/README.de.md#geräte).
+Shelly Wall Display (X1, X1i, X2, X2i, XL) und Sonoff NSPanel Pro (Gen1 und Gen2). Stand je Gerät: [Integrations-README](https://github.com/chochb/HA-Panel-Integration/blob/main/README.de.md#läuft-auf).
 
 ## Funktionen
 
@@ -34,10 +34,14 @@ Shelly Wall Display (X1, X1i, X2, X2i, XL) und Sonoff NSPanel Pro (Gen1 und Gen2
 - Automatische Dashboards (Übersicht, Bereiche, simon42, Grafit) und Custom Cards: Mushroom, Bubble Card,
   button-card, alle 65 M3 Cards, card_mod, UIX Forge und mehr; iframe-Karten und optional nicht unterstützte Karten im Web · [alle Karten](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Cards.de.md).
 - Bildschirmschoner mit Uhr, Fotos, Wetter hinter Glas und Terminen & To-dos; Bildschirmzustände als HA-Entitäten.
+- Benutzer und Modi: jeder Benutzer mit eigenem Dashboard, Schoner, Kalendern und Sprache; Modi wie Schlafen oder
+  Nicht stören; am Display als Kreis oder Badge · [Modi](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Modes.de.md).
 - Mitteilungen im Companion-App-Format, Live-Aktivitäten, Live-Badges, Anwesenheit.
 - Thermostat, das auch ohne HA weiterregelt, Sprachassistent mit Aktivwort am Gerät (pausiert in Nicht stören oder Schlafen), Bluetooth-Proxy, Gesten und
   Hardware-Tasten als Ereignisse, Akkuautomatik für Tablets.
 - Einstellungsseite am Display (vom ersten Tab nach rechts wischen), funktioniert ohne HA; 8 Sprachen.
+- Meldet, warum eine Verbindung abbrach (Bildschirm an, WLAN-Signal, Absturz), damit Home Assistant die Ursache nennt ·
+  [Verbindungsabbrüche](https://github.com/chochb/HA-Panel-Integration/blob/main/docs/wiki/Connection-Drops.de.md).
 
 ## Live-Kameras
 
